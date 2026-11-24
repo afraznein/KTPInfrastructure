@@ -407,6 +407,31 @@ class Sanitize(unittest.TestCase):
         self.assertNotIn("SECRET", body)
         assert_sanitized(dto)
 
+    def test_spatial_grenade_detonations_copied_unattributed(self):
+        rep = internal_report()
+        rep["spatial_layers"]["layers"]["grenade_detonations"] = {
+            "cells": [{"col": 0, "row": 0, "detonations": 3, "team1": 2, "team2": 1, "frag": 3, "stick": 0}],
+            "points": [{"half": 1, "game_time": 12.5, "grenade": "frag", "team": 1, "x": 40.0, "y": 50.0},
+                       {"half": 2, "game_time": None, "grenade": "stick", "team": None, "x": 1.0, "y": 2.0}],
+        }
+        sp = sanitize_report(rep)["spatial"]
+        self.assertEqual(sp["grenade_detonations"]["cells"],
+                         [{"col": 0, "row": 0, "detonations": 3, "team1": 2, "team2": 1, "frag": 3, "stick": 0}])
+        self.assertEqual(sp["grenade_detonations"]["points"][0],
+                         {"half": 1, "game_time": 12.5, "grenade": "frag", "team": 1, "x": 40.0, "y": 50.0})
+        self.assertIsNone(sp["grenade_detonations"]["points"][1]["team"])
+        # The site's fixture test forbids these words anywhere outside kill_paths.
+        body = json.dumps({k: v for k, v in sp.items() if k != "kill_paths"})
+        for leak in ("attacker", "victim", "player", "weapon", "steam", '"name"'):
+            self.assertNotIn(leak, body)
+        assert_sanitized(sanitize_report(rep))
+
+    def test_spatial_grenade_detonations_empty_when_producer_predates_layer(self):
+        rep = internal_report()
+        rep["spatial_layers"]["layers"].pop("grenade_detonations", None)
+        sp = sanitize_report(rep)["spatial"]
+        self.assertEqual(sp["grenade_detonations"], {"cells": [], "points": []})
+
     def test_spatial_paths_withheld_when_not_published(self):
         rep = internal_report()
         rep["spatial_layers"]["layers"]["frag_vectors"]["published"] = False
@@ -492,7 +517,7 @@ class Sanitize(unittest.TestCase):
         self.assertEqual((ph["status"], ph["rows"]), ("unavailable", []))
 
     def test_contract_is_v1_14_0(self):
-        self.assertEqual(CONTRACT_VERSION, "analytics-report-dto-v1.23.0")
+        self.assertEqual(CONTRACT_VERSION, "analytics-report-dto-v1.24.0")
 
     def test_connection_block_publishes_the_box_and_never_a_player(self):
         rep = internal_report()

@@ -567,6 +567,37 @@ class AggregatesSynthetic(unittest.TestCase):
         self.assertEqual(m["flags"][0]["flag_name"], "L")
         self.assertNotIn("player", json.dumps(ss))
 
+    def test_season_spatial_pools_grenade_detonations(self):
+        def rep(n, t1, t2, frag, stick):
+            r = self._report("dod_saints2_b5e", [])
+            r["spatial_layers"] = {
+                "status": "available", "definition_version": 2,
+                "parameters": {"sample_seconds": 2.0, "grid_size": 128.0},
+                "flags": [],
+                "layers": {
+                    "occupancy": {"cells": []}, "kill_hotspots": {"cells": []},
+                    "death_hotspots": {"cells": []}, "recurring_lanes": {"vectors": []},
+                    "grenade_detonations": {
+                        "cells": [{"col": 3, "row": 1, "detonations": n, "team1": t1, "team2": t2,
+                                   "frag": frag, "stick": stick}],
+                        "points": [{"half": 1, "game_time": 1.0, "grenade": "frag", "team": 1,
+                                    "x": 400.0, "y": 130.0}]},
+                }}
+            return r
+
+        ss = build_aggregates([rep(5, 3, 2, 4, 1), rep(2, 0, 2, 0, 2)])["season_spatial"]
+        m = ss["maps"][0]
+        self.assertEqual(m["grenade_detonations"],
+                         [{"col": 3, "row": 1, "detonations": 7, "team1": 3, "team2": 4, "frag": 4, "stick": 3}])
+        self.assertNotIn("points", json.dumps(m))  # season pools cells only
+        self.assertEqual((m["lattice"]["column_index_min"], m["lattice"]["row_index_min"]), (3, 1))
+        # A report from before the layer existed pools as zero, not as an error.
+        old = self._report("dod_saints2_b5e", [])
+        old["spatial_layers"] = rep(1, 1, 0, 1, 0)["spatial_layers"]
+        old["spatial_layers"]["layers"].pop("grenade_detonations")
+        ss = build_aggregates([old])["season_spatial"]
+        self.assertEqual(ss["maps"][0]["grenade_detonations"], [])
+
     def test_leaderboard_provisional_named_min_matches(self):
         rows = [{"player_id": 1, "team": 1, "rating": 1.0,
                  "player_name_at_match": "One"},
