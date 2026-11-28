@@ -7,6 +7,7 @@ from starlette.concurrency import run_in_threadpool
 
 from .. import auth, bracket, common, db, notify, parse, seeding, stations
 from .. import schedule as sched
+from ..config import edition
 from ..templating import templates
 
 router = APIRouter()
@@ -44,7 +45,8 @@ def bracket_page(request: Request):
         rank_map = {int(k): v for k, v in json.loads(seeding.get_setting("playoff_seeds") or "{}").items()}
     except Exception:
         rank_map = {}
-    teamrows = {t["id"]: t for t in db.query_all("SELECT id, name FROM lan_teams")}
+    teamrows = {t["id"]: t for t in db.query_all(
+        "SELECT id, name FROM lan_teams WHERE edition=%s", (edition(),))}
     seed_of = {tid: rank for rank, tid in rank_map.items()}
 
     # Seeding stays blind on the bracket too: while the seeding poll is open,

@@ -10,6 +10,8 @@ from __future__ import annotations
 import random
 from functools import lru_cache
 
+from .config import edition
+
 MIN_TEAMS, MAX_TEAMS = 4, 24
 GROUP_ROUNDS = 6
 
@@ -136,7 +138,7 @@ def team_count() -> int:
     """Number of registered teams (drives which group schedule is active)."""
     from . import db
     try:
-        return db.query_one("SELECT COUNT(*) AS c FROM lan_teams")["c"] or 0
+        return db.query_one("SELECT COUNT(*) AS c FROM lan_teams WHERE edition=%s", (edition(),))["c"] or 0
     except Exception:
         return 0
 
@@ -175,7 +177,8 @@ def seed_map() -> dict[int, dict]:
     Resilient: returns {} if the DB is unreachable so the template still renders."""
     from . import db
     try:
-        rows = db.query_all("SELECT id, name, tag, seed FROM lan_teams WHERE seed IS NOT NULL")
+        rows = db.query_all("SELECT id, name, tag, seed FROM lan_teams WHERE seed IS NOT NULL AND edition=%s",
+                            (edition(),))
     except Exception:
         return {}
     return {r["seed"]: r for r in rows}

@@ -139,3 +139,8 @@ def load() -> Settings:
 
 
 settings = load()
+
+
+def edition() -> str:
+    """The edition team and player reads scope to, looked up at call time."""
+    return settings.edition
