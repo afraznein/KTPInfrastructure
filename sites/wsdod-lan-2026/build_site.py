@@ -10,11 +10,16 @@ This emits a page per edition, each carrying only its own data, with the edition
 bar as real links. Sections are flat in the source (verified: max nesting depth
 1), so they can be routed by their data-ed attribute without an HTML parser.
 
-  dist/index.html          Philly 2026   (the default edition lives at the root)
+  dist/index.html          Denver 2027   (the upcoming edition lives at the root)
+  dist/2026/index.html     Philly 2026
+  dist/2026/match/<slug>/  Philly 2026 match pages
   dist/2025/index.html     Philly 2025
-  dist/next/index.html     Coming soon
   dist/assets/site.css     shared, cached across editions
   dist/assets/site.js
+
+Philly 2026 used to sit at the root while the site was also mounted at /2026, so
+its pages were shared under both. Redirect stubs keep every old address
+answering: LEGACY_REDIRECTS for edition pages, build_match_pages for matches.
 
 CSS and JS move to shared files rather than being inlined three times: the point
 of a multi-page site is that moving between editions re-fetches only the page.
@@ -37,7 +42,7 @@ OWNED = {
                     "awards-data", "veto-data", "match-teams", "match-notes",
                     "uploads"],
     "philly-2025": ["lan-data-2025"],
-    "next": [],
+    "denver-2027": [],
 }
 
 # Keys to keep from a data block, by block id -- everything else in that block
@@ -53,15 +58,27 @@ TRIM_KEYS = {
     "awards-data": ["vote", "ballots"],
 }
 PAGE = {                       # slug, title, description
-    "philly-2026": ("", "Philly 2026",
+    "denver-2027": ("", "Denver 2027",
+                    "The World Series of Day of Defeat, Denver 2027: 16–18 July at "
+                    "LocalHost Denver in Lakewood, Colorado. Entry fee and "
+                    "registration dates to be announced."),
+    "philly-2026": ("2026", "Philly 2026",
                     "The World Series of Day of Defeat, Philadelphia 2026: "
                     "ten companies, 100 matches, full player stats, brackets and demos."),
     "philly-2025": ("2025", "Philly 2025",
                     "DoD LAN 2025, Philadelphia: twelve teams, the Sunday bracket, "
                     "and the player stats Jane compiled by hand."),
-    "next": ("next", "Coming soon",
-             "The next World Series of Day of Defeat — dates and venue publish here."),
 }
+
+# Old edition address -> where it lives now, both relative to dist/. The 2026/
+# keys exist because the old site was served at /2026 as well as at the root.
+LEGACY_REDIRECTS = {
+    "next": "",
+    "2026/2025": "2025",
+    "2026/next": "",
+}
+
+MATCH_DIR = "2026/match"
 
 
 _ROW_RE = re.compile(
@@ -86,6 +103,31 @@ def linkify_match_log(html, slugs):
         sys.exit("match log: linked %d rows but have %d slugs -- a row's shape "
                   "changed under _ROW_RE" % (linked, len(slugs)))
     return out
+
+
+def write_redirect(dist, from_path, to_path, title, desc="", canonical=None):
+    """A static redirect page at dist/<from_path>/ pointing at dist/<to_path>/,
+    with the target's title and OG tags so an old link still unfurls."""
+    depth = len([p for p in from_path.split("/") if p])
+    to = to_path.strip("/")
+    href = ("../" * depth + (to + "/" if to else "")) or "./"
+    page = (
+        "<!doctype html>\n<html lang=\"en\">\n<head>\n"
+        "<meta charset=\"utf-8\">\n"
+        "<meta http-equiv=\"refresh\" content=\"0; url=%s\">\n"
+        "<title>%s</title>\n"
+        "<meta property=\"og:title\" content=\"%s\">\n"
+        "<meta property=\"og:description\" content=\"%s\">\n"
+        "%s"
+        "</head>\n<body><p><a href=\"%s\">%s</a></p></body>\n</html>\n"
+        % (href, _esc(title), _esc(title), _esc(desc),
+           ("<link rel=\"canonical\" href=\"%s\">\n" % canonical) if canonical else "",
+           href, _esc(title)))
+    path = os.path.join(dist, *from_path.split("/"), "index.html")
+    if os.path.exists(path):
+        sys.exit("redirect: %s/ already holds a page; a stub would replace it" % from_path)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    open(path, "w", encoding="utf-8", newline="").write(page)
 
 
 def rel(from_slug, to_slug):
@@ -265,7 +307,7 @@ def build_match_pages(dist, data, editions):
             '<span class="meta">this match\'s own single-match candidates</span></div>'
             '<div id="match-awards"></div></section>'
             '<footer class="mt16" style="padding:24px 0"><p class="hint">'
-            'WSDoD Philly 2026 &middot; <a href="../../">dodworldseries.com</a></p></footer>'
+            'WSDoD Philly 2026 &middot; <a href="../../../">dodworldseries.com</a></p></footer>'
             '</div>'
             % (_esc(teams[0]), _esc(teams[1]), _esc(ex["map"]), day, _esc(ex["round"]),
                note_html, _points_table(teams, ex.get("points")),
@@ -281,39 +323,28 @@ def build_match_pages(dist, data, editions):
             "<meta name=\"description\" content=\"%s\">\n"
             "<meta property=\"og:title\" content=\"%s\">\n"
             "<meta property=\"og:description\" content=\"%s\">\n"
-            "<link rel=\"canonical\" href=\"https://dodworldseries.com/match/%s/\">\n"
-            "<link rel=\"stylesheet\" href=\"../../assets/site.css\">\n"
+            "<link rel=\"canonical\" href=\"https://dodworldseries.com/%s/%s/\">\n"
+            "<link rel=\"stylesheet\" href=\"../../../assets/site.css\">\n"
             "</head>\n<body data-match-key=\"%s\">\n"
             "%s\n"
-            "<script src=\"../../assets/site.js\"></script>\n</body>\n</html>\n"
-            % (_esc(title), _esc(desc), _esc(title), _esc(desc), slug, mid, body)
+            "<script src=\"../../../assets/site.js\"></script>\n</body>\n</html>\n"
+            % (_esc(title), _esc(desc), _esc(title), _esc(desc), MATCH_DIR, slug, mid, body)
         )
 
-        path = os.path.join(dist, "match", slug, "index.html")
+        path = os.path.join(dist, *MATCH_DIR.split("/"), slug, "index.html")
         os.makedirs(os.path.dirname(path), exist_ok=True)
         open(path, "w", encoding="utf-8", newline="").write(page)
 
-        # Raw match key -> slug redirect. Same title/OG tags as the real page
-        # so a link built from the key (anything that predates the slug)
-        # still unfurls correctly even though the visit bounces onward.
-        redirect = (
-            "<!doctype html>\n<html lang=\"en\">\n<head>\n"
-            "<meta charset=\"utf-8\">\n"
-            "<meta http-equiv=\"refresh\" content=\"0; url=../%s/\">\n"
-            "<title>%s</title>\n"
-            "<meta property=\"og:title\" content=\"%s\">\n"
-            "<meta property=\"og:description\" content=\"%s\">\n"
-            "<link rel=\"canonical\" href=\"https://dodworldseries.com/match/%s/\">\n"
-            "</head>\n<body><p><a href=\"../%s/\">%s</a></p></body>\n</html>\n"
-            % (slug, _esc(title), _esc(title), _esc(desc), slug, slug, _esc(title))
-        )
-        rpath = os.path.join(dist, "match", mid, "index.html")
-        os.makedirs(os.path.dirname(rpath), exist_ok=True)
-        open(rpath, "w", encoding="utf-8", newline="").write(redirect)
+        # The raw key, and both pre-2027 forms (the old site served match pages
+        # at /match/ as well as /2026/match/), all land on the slug page.
+        canonical = "https://dodworldseries.com/%s/%s/" % (MATCH_DIR, slug)
+        for old in ("%s/%s" % (MATCH_DIR, mid), "match/%s" % slug, "match/%s" % mid):
+            write_redirect(dist, old, "%s/%s" % (MATCH_DIR, slug), title, desc, canonical)
 
         built += 1
 
-    print("match pages: %d built (dist/match/<slug>/, plus a redirect per raw key)" % built)
+    print("match pages: %d built (dist/%s/<slug>/, plus redirects from the raw key "
+          "and the old /match/ paths)" % (built, MATCH_DIR))
     return slugs
 
 
@@ -410,6 +441,11 @@ def main():
         os.makedirs(os.path.dirname(path), exist_ok=True)
         open(path, "w", encoding="utf-8", newline="").write(page)
         built.append((eid, path, len(page)))
+
+    by_slug = {slug: (title, desc) for slug, title, desc in PAGE.values()}
+    for old, new in LEGACY_REDIRECTS.items():
+        title, desc = by_slug[new]
+        write_redirect(DIST, old, new, "%s — WSDoD · World Series of Day of Defeat" % title, desc)
 
     print("assets: site.css %.0f KB   site.js %.0f KB" % (len(css) / 1024, len(js) / 1024))
     for eid, path, n in built:

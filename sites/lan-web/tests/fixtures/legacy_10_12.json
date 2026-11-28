@@ -1,0 +1,1726 @@
+{
+ "draws": {
+  "balanced": [
+   [
+    [
+     1,
+     9
+    ],
+    [
+     2,
+     7
+    ],
+    [
+     3,
+     10
+    ],
+    [
+     4,
+     5
+    ],
+    [
+     6,
+     8
+    ]
+   ],
+   [
+    [
+     1,
+     5
+    ],
+    [
+     2,
+     10
+    ],
+    [
+     3,
+     6
+    ],
+    [
+     4,
+     9
+    ],
+    [
+     7,
+     8
+    ]
+   ],
+   [
+    [
+     1,
+     8
+    ],
+    [
+     2,
+     6
+    ],
+    [
+     3,
+     7
+    ],
+    [
+     4,
+     10
+    ],
+    [
+     5,
+     9
+    ]
+   ],
+   [
+    [
+     1,
+     4
+    ],
+    [
+     2,
+     3
+    ],
+    [
+     5,
+     8
+    ],
+    [
+     6,
+     7
+    ],
+    [
+     9,
+     10
+    ]
+   ],
+   [
+    [
+     1,
+     3
+    ],
+    [
+     2,
+     4
+    ],
+    [
+     5,
+     7
+    ],
+    [
+     6,
+     9
+    ],
+    [
+     8,
+     10
+    ]
+   ],
+   [
+    [
+     1,
+     2
+    ],
+    [
+     3,
+     4
+    ],
+    [
+     5,
+     6
+    ],
+    [
+     7,
+     10
+    ],
+    [
+     8,
+     9
+    ]
+   ]
+  ],
+  "fairest": [
+   [
+    [
+     1,
+     6
+    ],
+    [
+     2,
+     5
+    ],
+    [
+     3,
+     7
+    ],
+    [
+     4,
+     9
+    ],
+    [
+     8,
+     10
+    ]
+   ],
+   [
+    [
+     1,
+     5
+    ],
+    [
+     2,
+     8
+    ],
+    [
+     3,
+     10
+    ],
+    [
+     4,
+     7
+    ],
+    [
+     6,
+     9
+    ]
+   ],
+   [
+    [
+     1,
+     8
+    ],
+    [
+     2,
+     9
+    ],
+    [
+     3,
+     6
+    ],
+    [
+     4,
+     10
+    ],
+    [
+     5,
+     7
+    ]
+   ],
+   [
+    [
+     1,
+     4
+    ],
+    [
+     2,
+     3
+    ],
+    [
+     5,
+     10
+    ],
+    [
+     6,
+     8
+    ],
+    [
+     7,
+     9
+    ]
+   ],
+   [
+    [
+     1,
+     7
+    ],
+    [
+     2,
+     4
+    ],
+    [
+     3,
+     8
+    ],
+    [
+     5,
+     9
+    ],
+    [
+     6,
+     10
+    ]
+   ],
+   [
+    [
+     1,
+     3
+    ],
+    [
+     2,
+     6
+    ],
+    [
+     4,
+     5
+    ],
+    [
+     7,
+     10
+    ],
+    [
+     8,
+     9
+    ]
+   ]
+  ],
+  "locked": [
+   [
+    [
+     1,
+     9
+    ],
+    [
+     2,
+     10
+    ],
+    [
+     3,
+     6
+    ],
+    [
+     4,
+     8
+    ],
+    [
+     5,
+     7
+    ]
+   ],
+   [
+    [
+     1,
+     5
+    ],
+    [
+     2,
+     8
+    ],
+    [
+     3,
+     7
+    ],
+    [
+     4,
+     10
+    ],
+    [
+     6,
+     9
+    ]
+   ],
+   [
+    [
+     1,
+     7
+    ],
+    [
+     2,
+     5
+    ],
+    [
+     3,
+     10
+    ],
+    [
+     4,
+     6
+    ],
+    [
+     8,
+     9
+    ]
+   ],
+   [
+    [
+     1,
+     4
+    ],
+    [
+     2,
+     3
+    ],
+    [
+     5,
+     6
+    ],
+    [
+     7,
+     9
+    ],
+    [
+     8,
+     10
+    ]
+   ],
+   [
+    [
+     1,
+     3
+    ],
+    [
+     2,
+     4
+    ],
+    [
+     5,
+     8
+    ],
+    [
+     6,
+     7
+    ],
+    [
+     9,
+     10
+    ]
+   ],
+   [
+    [
+     1,
+     2
+    ],
+    [
+     3,
+     4
+    ],
+    [
+     5,
+     9
+    ],
+    [
+     6,
+     8
+    ],
+    [
+     7,
+     10
+    ]
+   ]
+  ]
+ },
+ "layouts": {
+  "10": {
+   "consolation_groups": [
+    {
+     "mkeys": [
+      "P910"
+     ],
+     "title": "9th / 10th \u00b7 play-in losers"
+    },
+    {
+     "mkeys": [
+      "LS1",
+      "LS2"
+     ],
+     "title": "Lower semifinals \u00b7 QF losers"
+    },
+    {
+     "mkeys": [
+      "P34",
+      "P56",
+      "P78"
+     ],
+     "title": "Placement finals \u00b7 3/4 \u00b7 5/6 \u00b7 7/8"
+    }
+   ],
+   "matches": [
+    {
+     "a": "seed:7",
+     "b": "seed:10",
+     "best_of": 1,
+     "bracket": "upper",
+     "key": "PI1",
+     "label": "Play-in 1",
+     "slot": 1,
+     "stage": "PI"
+    },
+    {
+     "a": "seed:8",
+     "b": "seed:9",
+     "best_of": 1,
+     "bracket": "upper",
+     "key": "PI2",
+     "label": "Play-in 2",
+     "slot": 2,
+     "stage": "PI"
+    },
+    {
+     "a": "seed:1",
+     "b": "W:PI2",
+     "best_of": 3,
+     "bracket": "upper",
+     "key": "QF1",
+     "label": "Quarterfinal 1",
+     "slot": 1,
+     "stage": "QF"
+    },
+    {
+     "a": "seed:4",
+     "b": "seed:5",
+     "best_of": 3,
+     "bracket": "upper",
+     "key": "QF2",
+     "label": "Quarterfinal 2",
+     "slot": 2,
+     "stage": "QF"
+    },
+    {
+     "a": "seed:3",
+     "b": "seed:6",
+     "best_of": 3,
+     "bracket": "upper",
+     "key": "QF3",
+     "label": "Quarterfinal 3",
+     "slot": 3,
+     "stage": "QF"
+    },
+    {
+     "a": "seed:2",
+     "b": "W:PI1",
+     "best_of": 3,
+     "bracket": "upper",
+     "key": "QF4",
+     "label": "Quarterfinal 4",
+     "slot": 4,
+     "stage": "QF"
+    },
+    {
+     "a": "W:QF1",
+     "b": "W:QF2",
+     "best_of": 3,
+     "bracket": "upper",
+     "key": "SF1",
+     "label": "Semifinal 1",
+     "slot": 1,
+     "stage": "SF"
+    },
+    {
+     "a": "W:QF3",
+     "b": "W:QF4",
+     "best_of": 3,
+     "bracket": "upper",
+     "key": "SF2",
+     "label": "Semifinal 2",
+     "slot": 2,
+     "stage": "SF"
+    },
+    {
+     "a": "W:SF1",
+     "b": "W:SF2",
+     "best_of": 3,
+     "bracket": "upper",
+     "key": "F",
+     "label": "Final",
+     "slot": 1,
+     "stage": "F"
+    },
+    {
+     "a": "L:SF1",
+     "b": "L:SF2",
+     "best_of": 1,
+     "bracket": "placement",
+     "key": "P34",
+     "label": "3rd / 4th place",
+     "slot": 1,
+     "stage": "P34"
+    },
+    {
+     "a": "L:QF1",
+     "b": "L:QF2",
+     "best_of": 3,
+     "bracket": "placement",
+     "key": "LS1",
+     "label": "Lower Semifinal 1",
+     "slot": 1,
+     "stage": "LS"
+    },
+    {
+     "a": "L:QF3",
+     "b": "L:QF4",
+     "best_of": 3,
+     "bracket": "placement",
+     "key": "LS2",
+     "label": "Lower Semifinal 2",
+     "slot": 2,
+     "stage": "LS"
+    },
+    {
+     "a": "W:LS1",
+     "b": "W:LS2",
+     "best_of": 1,
+     "bracket": "placement",
+     "key": "P56",
+     "label": "5th / 6th place",
+     "slot": 1,
+     "stage": "P56"
+    },
+    {
+     "a": "L:LS1",
+     "b": "L:LS2",
+     "best_of": 1,
+     "bracket": "placement",
+     "key": "P78",
+     "label": "7th / 8th place",
+     "slot": 1,
+     "stage": "P78"
+    },
+    {
+     "a": "L:PI1",
+     "b": "L:PI2",
+     "best_of": 3,
+     "bracket": "placement",
+     "key": "P910",
+     "label": "9th / 10th place",
+     "slot": 1,
+     "stage": "P910"
+    }
+   ],
+   "placement": [
+    [
+     1,
+     "W:F"
+    ],
+    [
+     2,
+     "L:F"
+    ],
+    [
+     3,
+     "W:P34"
+    ],
+    [
+     4,
+     "L:P34"
+    ],
+    [
+     5,
+     "W:P56"
+    ],
+    [
+     6,
+     "L:P56"
+    ],
+    [
+     7,
+     "W:P78"
+    ],
+    [
+     8,
+     "L:P78"
+    ],
+    [
+     9,
+     "W:P910"
+    ],
+    [
+     10,
+     "L:P910"
+    ]
+   ],
+   "times": {
+    "F": "8:30 PM",
+    "LS1": "3:30 PM",
+    "LS2": "3:30 PM",
+    "P34": "7:30 PM",
+    "P56": "7:30 PM",
+    "P78": "7:30 PM",
+    "P910": "12:00 PM",
+    "PI1": "11:00 AM",
+    "PI2": "11:00 AM",
+    "QF1": "12:00 PM",
+    "QF2": "12:00 PM",
+    "QF3": "12:00 PM",
+    "QF4": "12:00 PM",
+    "SF1": "3:30 PM",
+    "SF2": "3:30 PM"
+   }
+  },
+  "11": {
+   "consolation_groups": [
+    {
+     "mkeys": [
+      "P11"
+     ],
+     "title": "11th place \u00b7 play-in losers"
+    },
+    {
+     "mkeys": [
+      "P910"
+     ],
+     "title": "9th / 10th"
+    },
+    {
+     "mkeys": [
+      "LS1",
+      "LS2"
+     ],
+     "title": "Lower semifinals \u00b7 QF losers"
+    },
+    {
+     "mkeys": [
+      "P34",
+      "P56",
+      "P78"
+     ],
+     "title": "Placement finals \u00b7 3/4 \u00b7 5/6 \u00b7 7/8"
+    }
+   ],
+   "matches": [
+    {
+     "a": "seed:6",
+     "b": "seed:11",
+     "best_of": 1,
+     "bracket": "upper",
+     "key": "PI1",
+     "label": "Play-in 1",
+     "slot": 1,
+     "stage": "PI"
+    },
+    {
+     "a": "seed:7",
+     "b": "seed:10",
+     "best_of": 1,
+     "bracket": "upper",
+     "key": "PI2",
+     "label": "Play-in 2",
+     "slot": 2,
+     "stage": "PI"
+    },
+    {
+     "a": "seed:8",
+     "b": "seed:9",
+     "best_of": 1,
+     "bracket": "upper",
+     "key": "PI3",
+     "label": "Play-in 3",
+     "slot": 3,
+     "stage": "PI"
+    },
+    {
+     "a": "seed:1",
+     "b": "W:PI3",
+     "best_of": 3,
+     "bracket": "upper",
+     "key": "QF1",
+     "label": "Quarterfinal 1",
+     "slot": 1,
+     "stage": "QF"
+    },
+    {
+     "a": "seed:4",
+     "b": "seed:5",
+     "best_of": 3,
+     "bracket": "upper",
+     "key": "QF2",
+     "label": "Quarterfinal 2",
+     "slot": 2,
+     "stage": "QF"
+    },
+    {
+     "a": "seed:2",
+     "b": "W:PI2",
+     "best_of": 3,
+     "bracket": "upper",
+     "key": "QF3",
+     "label": "Quarterfinal 3",
+     "slot": 3,
+     "stage": "QF"
+    },
+    {
+     "a": "seed:3",
+     "b": "W:PI1",
+     "best_of": 3,
+     "bracket": "upper",
+     "key": "QF4",
+     "label": "Quarterfinal 4",
+     "slot": 4,
+     "stage": "QF"
+    },
+    {
+     "a": "W:QF1",
+     "b": "W:QF2",
+     "best_of": 3,
+     "bracket": "upper",
+     "key": "SF1",
+     "label": "Semifinal 1",
+     "slot": 1,
+     "stage": "SF"
+    },
+    {
+     "a": "W:QF3",
+     "b": "W:QF4",
+     "best_of": 3,
+     "bracket": "upper",
+     "key": "SF2",
+     "label": "Semifinal 2",
+     "slot": 2,
+     "stage": "SF"
+    },
+    {
+     "a": "W:SF1",
+     "b": "W:SF2",
+     "best_of": 3,
+     "bracket": "upper",
+     "key": "F",
+     "label": "Final",
+     "slot": 1,
+     "stage": "F"
+    },
+    {
+     "a": "L:SF1",
+     "b": "L:SF2",
+     "best_of": 1,
+     "bracket": "placement",
+     "key": "P34",
+     "label": "3rd / 4th place",
+     "slot": 1,
+     "stage": "P34"
+    },
+    {
+     "a": "L:QF1",
+     "b": "L:QF2",
+     "best_of": 3,
+     "bracket": "placement",
+     "key": "LS1",
+     "label": "Lower Semifinal 1",
+     "slot": 1,
+     "stage": "LS"
+    },
+    {
+     "a": "L:QF3",
+     "b": "L:QF4",
+     "best_of": 3,
+     "bracket": "placement",
+     "key": "LS2",
+     "label": "Lower Semifinal 2",
+     "slot": 2,
+     "stage": "LS"
+    },
+    {
+     "a": "W:LS1",
+     "b": "W:LS2",
+     "best_of": 1,
+     "bracket": "placement",
+     "key": "P56",
+     "label": "5th / 6th place",
+     "slot": 1,
+     "stage": "P56"
+    },
+    {
+     "a": "L:LS1",
+     "b": "L:LS2",
+     "best_of": 1,
+     "bracket": "placement",
+     "key": "P78",
+     "label": "7th / 8th place",
+     "slot": 1,
+     "stage": "P78"
+    },
+    {
+     "a": "L:PI1",
+     "b": "L:PI2",
+     "best_of": 1,
+     "bracket": "placement",
+     "key": "P11",
+     "label": "11th-place match",
+     "slot": 1,
+     "stage": "P11"
+    },
+    {
+     "a": "L:PI3",
+     "b": "W:P11",
+     "best_of": 3,
+     "bracket": "placement",
+     "key": "P910",
+     "label": "9th / 10th place",
+     "slot": 1,
+     "stage": "P910"
+    }
+   ],
+   "placement": [
+    [
+     1,
+     "W:F"
+    ],
+    [
+     2,
+     "L:F"
+    ],
+    [
+     3,
+     "W:P34"
+    ],
+    [
+     4,
+     "L:P34"
+    ],
+    [
+     5,
+     "W:P56"
+    ],
+    [
+     6,
+     "L:P56"
+    ],
+    [
+     7,
+     "W:P78"
+    ],
+    [
+     8,
+     "L:P78"
+    ],
+    [
+     9,
+     "W:P910"
+    ],
+    [
+     10,
+     "L:P910"
+    ],
+    [
+     11,
+     "L:P11"
+    ]
+   ],
+   "times": {
+    "F": "8:30 PM",
+    "LS1": "3:30 PM",
+    "LS2": "3:30 PM",
+    "P11": "12:00 PM",
+    "P34": "7:30 PM",
+    "P56": "7:30 PM",
+    "P78": "7:30 PM",
+    "P910": "3:30 PM",
+    "PI1": "11:00 AM",
+    "PI2": "11:00 AM",
+    "PI3": "11:00 AM",
+    "QF1": "12:00 PM",
+    "QF2": "12:00 PM",
+    "QF3": "12:00 PM",
+    "QF4": "12:00 PM",
+    "SF1": "3:30 PM",
+    "SF2": "3:30 PM"
+   }
+  },
+  "12": {
+   "consolation_groups": [
+    {
+     "mkeys": [
+      "LPI1",
+      "LPI2"
+     ],
+     "title": "Lower play-in \u00b7 9th\u201312th"
+    },
+    {
+     "mkeys": [
+      "P910",
+      "P1112"
+     ],
+     "title": "9/10 \u00b7 11/12"
+    },
+    {
+     "mkeys": [
+      "LS1",
+      "LS2"
+     ],
+     "title": "Lower semifinals \u00b7 QF losers"
+    },
+    {
+     "mkeys": [
+      "P34",
+      "P56",
+      "P78"
+     ],
+     "title": "Placement finals \u00b7 3/4 \u00b7 5/6 \u00b7 7/8"
+    }
+   ],
+   "matches": [
+    {
+     "a": "seed:5",
+     "b": "seed:12",
+     "best_of": 1,
+     "bracket": "upper",
+     "key": "PI1",
+     "label": "Play-in 1",
+     "slot": 1,
+     "stage": "PI"
+    },
+    {
+     "a": "seed:6",
+     "b": "seed:11",
+     "best_of": 1,
+     "bracket": "upper",
+     "key": "PI2",
+     "label": "Play-in 2",
+     "slot": 2,
+     "stage": "PI"
+    },
+    {
+     "a": "seed:7",
+     "b": "seed:10",
+     "best_of": 1,
+     "bracket": "upper",
+     "key": "PI3",
+     "label": "Play-in 3",
+     "slot": 3,
+     "stage": "PI"
+    },
+    {
+     "a": "seed:8",
+     "b": "seed:9",
+     "best_of": 1,
+     "bracket": "upper",
+     "key": "PI4",
+     "label": "Play-in 4",
+     "slot": 4,
+     "stage": "PI"
+    },
+    {
+     "a": "seed:1",
+     "b": "W:PI4",
+     "best_of": 3,
+     "bracket": "upper",
+     "key": "QF1",
+     "label": "Quarterfinal 1",
+     "slot": 1,
+     "stage": "QF"
+    },
+    {
+     "a": "seed:4",
+     "b": "W:PI1",
+     "best_of": 3,
+     "bracket": "upper",
+     "key": "QF2",
+     "label": "Quarterfinal 2",
+     "slot": 2,
+     "stage": "QF"
+    },
+    {
+     "a": "seed:2",
+     "b": "W:PI3",
+     "best_of": 3,
+     "bracket": "upper",
+     "key": "QF3",
+     "label": "Quarterfinal 3",
+     "slot": 3,
+     "stage": "QF"
+    },
+    {
+     "a": "seed:3",
+     "b": "W:PI2",
+     "best_of": 3,
+     "bracket": "upper",
+     "key": "QF4",
+     "label": "Quarterfinal 4",
+     "slot": 4,
+     "stage": "QF"
+    },
+    {
+     "a": "W:QF1",
+     "b": "W:QF2",
+     "best_of": 3,
+     "bracket": "upper",
+     "key": "SF1",
+     "label": "Semifinal 1",
+     "slot": 1,
+     "stage": "SF"
+    },
+    {
+     "a": "W:QF3",
+     "b": "W:QF4",
+     "best_of": 3,
+     "bracket": "upper",
+     "key": "SF2",
+     "label": "Semifinal 2",
+     "slot": 2,
+     "stage": "SF"
+    },
+    {
+     "a": "W:SF1",
+     "b": "W:SF2",
+     "best_of": 3,
+     "bracket": "upper",
+     "key": "F",
+     "label": "Final",
+     "slot": 1,
+     "stage": "F"
+    },
+    {
+     "a": "L:SF1",
+     "b": "L:SF2",
+     "best_of": 1,
+     "bracket": "placement",
+     "key": "P34",
+     "label": "3rd / 4th place",
+     "slot": 1,
+     "stage": "P34"
+    },
+    {
+     "a": "L:QF1",
+     "b": "L:QF2",
+     "best_of": 3,
+     "bracket": "placement",
+     "key": "LS1",
+     "label": "Lower Semifinal 1",
+     "slot": 1,
+     "stage": "LS"
+    },
+    {
+     "a": "L:QF3",
+     "b": "L:QF4",
+     "best_of": 3,
+     "bracket": "placement",
+     "key": "LS2",
+     "label": "Lower Semifinal 2",
+     "slot": 2,
+     "stage": "LS"
+    },
+    {
+     "a": "W:LS1",
+     "b": "W:LS2",
+     "best_of": 1,
+     "bracket": "placement",
+     "key": "P56",
+     "label": "5th / 6th place",
+     "slot": 1,
+     "stage": "P56"
+    },
+    {
+     "a": "L:LS1",
+     "b": "L:LS2",
+     "best_of": 1,
+     "bracket": "placement",
+     "key": "P78",
+     "label": "7th / 8th place",
+     "slot": 1,
+     "stage": "P78"
+    },
+    {
+     "a": "L:PI1",
+     "b": "L:PI4",
+     "best_of": 3,
+     "bracket": "placement",
+     "key": "LPI1",
+     "label": "Lower Play-in 1",
+     "slot": 1,
+     "stage": "LPI"
+    },
+    {
+     "a": "L:PI2",
+     "b": "L:PI3",
+     "best_of": 3,
+     "bracket": "placement",
+     "key": "LPI2",
+     "label": "Lower Play-in 2",
+     "slot": 2,
+     "stage": "LPI"
+    },
+    {
+     "a": "W:LPI1",
+     "b": "W:LPI2",
+     "best_of": 3,
+     "bracket": "placement",
+     "key": "P910",
+     "label": "9th / 10th place",
+     "slot": 1,
+     "stage": "P910"
+    },
+    {
+     "a": "L:LPI1",
+     "b": "L:LPI2",
+     "best_of": 1,
+     "bracket": "placement",
+     "key": "P1112",
+     "label": "11th / 12th place",
+     "slot": 1,
+     "stage": "P1112"
+    }
+   ],
+   "placement": [
+    [
+     1,
+     "W:F"
+    ],
+    [
+     2,
+     "L:F"
+    ],
+    [
+     3,
+     "W:P34"
+    ],
+    [
+     4,
+     "L:P34"
+    ],
+    [
+     5,
+     "W:P56"
+    ],
+    [
+     6,
+     "L:P56"
+    ],
+    [
+     7,
+     "W:P78"
+    ],
+    [
+     8,
+     "L:P78"
+    ],
+    [
+     9,
+     "W:P910"
+    ],
+    [
+     10,
+     "L:P910"
+    ],
+    [
+     11,
+     "W:P1112"
+    ],
+    [
+     12,
+     "L:P1112"
+    ]
+   ],
+   "times": {
+    "F": "8:30 PM",
+    "LPI1": "12:00 PM",
+    "LPI2": "12:00 PM",
+    "LS1": "3:30 PM",
+    "LS2": "3:30 PM",
+    "P1112": "3:30 PM",
+    "P34": "7:30 PM",
+    "P56": "7:30 PM",
+    "P78": "7:30 PM",
+    "P910": "3:30 PM",
+    "PI1": "11:00 AM",
+    "PI2": "11:00 AM",
+    "PI3": "11:00 AM",
+    "PI4": "11:00 AM",
+    "QF1": "12:00 PM",
+    "QF2": "12:00 PM",
+    "QF3": "12:00 PM",
+    "QF4": "12:00 PM",
+    "SF1": "3:30 PM",
+    "SF2": "3:30 PM"
+   }
+  }
+ },
+ "saturday_timetable": [
+  [
+   "12:30 PM \u2013 1:00 PM",
+   "Player Check In / Setup",
+   "setup"
+  ],
+  [
+   "1:00 PM \u2013 2:00 PM",
+   "Round 1",
+   "round"
+  ],
+  [
+   "2:00 PM \u2013 3:00 PM",
+   "Round 2",
+   "round"
+  ],
+  [
+   "3:00 PM \u2013 4:00 PM",
+   "Round 3",
+   "round"
+  ],
+  [
+   "4:00 PM \u2013 6:00 PM",
+   "Food Break",
+   "break"
+  ],
+  [
+   "6:00 PM \u2013 7:00 PM",
+   "Round 4",
+   "round"
+  ],
+  [
+   "7:00 PM \u2013 8:00 PM",
+   "Round 5",
+   "round"
+  ],
+  [
+   "8:00 PM \u2013 9:00 PM",
+   "Round 6",
+   "round"
+  ]
+ ],
+ "schedules": {
+  "10": [
+   [
+    [
+     1,
+     9
+    ],
+    [
+     2,
+     10
+    ],
+    [
+     3,
+     6
+    ],
+    [
+     4,
+     8
+    ],
+    [
+     5,
+     7
+    ]
+   ],
+   [
+    [
+     1,
+     5
+    ],
+    [
+     2,
+     8
+    ],
+    [
+     3,
+     7
+    ],
+    [
+     4,
+     10
+    ],
+    [
+     6,
+     9
+    ]
+   ],
+   [
+    [
+     1,
+     7
+    ],
+    [
+     2,
+     5
+    ],
+    [
+     3,
+     10
+    ],
+    [
+     4,
+     6
+    ],
+    [
+     8,
+     9
+    ]
+   ],
+   [
+    [
+     1,
+     4
+    ],
+    [
+     2,
+     3
+    ],
+    [
+     5,
+     6
+    ],
+    [
+     7,
+     9
+    ],
+    [
+     8,
+     10
+    ]
+   ],
+   [
+    [
+     1,
+     3
+    ],
+    [
+     2,
+     4
+    ],
+    [
+     5,
+     8
+    ],
+    [
+     6,
+     7
+    ],
+    [
+     9,
+     10
+    ]
+   ],
+   [
+    [
+     1,
+     2
+    ],
+    [
+     3,
+     4
+    ],
+    [
+     5,
+     9
+    ],
+    [
+     6,
+     8
+    ],
+    [
+     7,
+     10
+    ]
+   ]
+  ],
+  "11": [
+   [
+    [
+     10,
+     7
+    ],
+    [
+     6,
+     2
+    ],
+    [
+     4,
+     8
+    ],
+    [
+     1,
+     9
+    ],
+    [
+     5,
+     11
+    ]
+   ],
+   [
+    [
+     10,
+     4
+    ],
+    [
+     1,
+     6
+    ],
+    [
+     5,
+     3
+    ],
+    [
+     11,
+     7
+    ],
+    [
+     8,
+     2
+    ]
+   ],
+   [
+    [
+     10,
+     9
+    ],
+    [
+     8,
+     11
+    ],
+    [
+     2,
+     5
+    ],
+    [
+     7,
+     4
+    ],
+    [
+     3,
+     6
+    ]
+   ],
+   [
+    [
+     10,
+     1
+    ],
+    [
+     5,
+     4
+    ],
+    [
+     11,
+     6
+    ],
+    [
+     9,
+     3
+    ],
+    [
+     8,
+     7
+    ]
+   ],
+   [
+    [
+     10,
+     6
+    ],
+    [
+     4,
+     3
+    ],
+    [
+     1,
+     7
+    ],
+    [
+     11,
+     2
+    ],
+    [
+     9,
+     8
+    ]
+   ],
+   [
+    [
+     10,
+     3
+    ],
+    [
+     6,
+     7
+    ],
+    [
+     1,
+     2
+    ],
+    [
+     5,
+     8
+    ],
+    [
+     11,
+     9
+    ]
+   ]
+  ],
+  "12": [
+   [
+    [
+     2,
+     7
+    ],
+    [
+     4,
+     12
+    ],
+    [
+     9,
+     8
+    ],
+    [
+     11,
+     3
+    ],
+    [
+     6,
+     10
+    ],
+    [
+     1,
+     5
+    ]
+   ],
+   [
+    [
+     2,
+     5
+    ],
+    [
+     10,
+     1
+    ],
+    [
+     3,
+     6
+    ],
+    [
+     8,
+     11
+    ],
+    [
+     12,
+     9
+    ],
+    [
+     7,
+     4
+    ]
+   ],
+   [
+    [
+     2,
+     9
+    ],
+    [
+     11,
+     4
+    ],
+    [
+     6,
+     7
+    ],
+    [
+     1,
+     12
+    ],
+    [
+     5,
+     8
+    ],
+    [
+     10,
+     3
+    ]
+   ],
+   [
+    [
+     2,
+     11
+    ],
+    [
+     6,
+     9
+    ],
+    [
+     1,
+     4
+    ],
+    [
+     5,
+     7
+    ],
+    [
+     10,
+     12
+    ],
+    [
+     3,
+     8
+    ]
+   ],
+   [
+    [
+     2,
+     4
+    ],
+    [
+     9,
+     7
+    ],
+    [
+     11,
+     12
+    ],
+    [
+     6,
+     8
+    ],
+    [
+     1,
+     3
+    ],
+    [
+     5,
+     10
+    ]
+   ],
+   [
+    [
+     2,
+     1
+    ],
+    [
+     5,
+     6
+    ],
+    [
+     10,
+     11
+    ],
+    [
+     3,
+     9
+    ],
+    [
+     8,
+     4
+    ],
+    [
+     12,
+     7
+    ]
+   ]
+  ]
+ },
+ "sunday_timetable": [
+  [
+   "11:00 AM \u2013 12:00 PM",
+   "Play-in (BO1)",
+   "round"
+  ],
+  [
+   "12:00 PM \u2013 3:00 PM",
+   "Quarterfinals (BO3)",
+   "round"
+  ],
+  [
+   "3:00 PM \u2013 3:30 PM",
+   "Buffer",
+   "break"
+  ],
+  [
+   "3:30 PM \u2013 6:30 PM",
+   "Semifinals (BO3)",
+   "round"
+  ],
+  [
+   "6:30 PM \u2013 7:30 PM",
+   "Food break",
+   "break"
+  ],
+  [
+   "7:30 PM \u2013 8:30 PM",
+   "Placement finals (3/4, 5/6, 7/8)",
+   "round"
+  ],
+  [
+   "8:30 PM \u2013 11:30 PM",
+   "Final (BO3)",
+   "round"
+  ]
+ ]
+}
