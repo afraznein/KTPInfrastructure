@@ -84,3 +84,5 @@ scripts/data/*.txt text eol=lf
 .githooks/* text eol=lf
 # The Lane B game DLL is the fleet binary, pinned by sha256; never let a checkout touch its bytes.
 build/lane-b/gamedll/*.so binary
+# new_bot waypoint files are packed binary; the generated one must stay byte-identical to `encode`.
+*.wpt binary
