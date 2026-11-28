@@ -42,8 +42,10 @@ def api_photos(request: Request):
     """Gallery photos, newest first."""
     rows = db.query_all(
         "SELECT ph.id, ph.stored_name, ph.caption, ph.uploaded_at, "
-        "       COALESCE(p.display_name, ph.uploaded_name) AS credit "
-        "FROM lan_photos ph LEFT JOIN lan_players p ON p.discord_id = ph.uploaded_by "
+        "       COALESCE((SELECT p.display_name FROM lan_players p "
+        "                 WHERE p.discord_id = ph.uploaded_by ORDER BY p.id DESC LIMIT 1), "
+        "                ph.uploaded_name) AS credit "
+        "FROM lan_photos ph "
         "ORDER BY ph.uploaded_at DESC, ph.id DESC"
     )
     out = []
