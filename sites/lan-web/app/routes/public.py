@@ -8,7 +8,7 @@ from fastapi.responses import Response
 from .. import auth, bracket as bkt
 from .. import common, db, ics, seeding
 from .. import schedule as sched
-from ..config import settings
+from ..config import edition, settings
 from ..templating import templates
 
 router = APIRouter()
@@ -51,7 +51,8 @@ def team_ics(team_id: int):
 
 def get_rosters() -> list[dict]:
     """All teams with their rosters, ordered by seed then name."""
-    teams = db.query_all("SELECT * FROM lan_teams ORDER BY COALESCE(seed, 999), name")
+    teams = db.query_all("SELECT * FROM lan_teams WHERE edition=%s ORDER BY COALESCE(seed, 999), name",
+                         (edition(),))
     for t in teams:
         t["players"] = db.query_all(
             "SELECT display_name, is_captain FROM lan_players "
@@ -67,7 +68,8 @@ def get_rosters() -> list[dict]:
 def index(request: Request):
     ctx = common.base_ctx(request, "briefing")
     try:
-        ctx["team_count"] = db.query_one("SELECT COUNT(*) AS n FROM lan_teams")["n"]
+        ctx["team_count"] = db.query_one("SELECT COUNT(*) AS n FROM lan_teams WHERE edition=%s",
+                                         (edition(),))["n"]
     except Exception:
         ctx["team_count"] = 0  # home stays up even if the DB is briefly down
     return templates.TemplateResponse(request, "index.html", ctx)
@@ -123,7 +125,9 @@ def team_detail(request: Request, team_id: int):
 
 @router.get("/rules", name="rules")
 def rules(request: Request):
-    return templates.TemplateResponse(request, "rules.html", common.base_ctx(request, "rules"))
+    ctx = common.base_ctx(request, "rules")
+    ctx["fmt"] = bkt.format_facts()
+    return templates.TemplateResponse(request, "rules.html", ctx)
 
 
 @router.get("/watch", name="watch")

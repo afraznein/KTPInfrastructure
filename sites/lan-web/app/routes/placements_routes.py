@@ -6,6 +6,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import RedirectResponse
 
 from .. import auth, common, db, parse, placements, seeding
+from ..config import edition
 from ..templating import templates
 
 router = APIRouter()
@@ -18,7 +19,7 @@ def placements_page(request: Request):
     champ = placements.bracket_champion()
     is_admin = auth.is_admin(request)
 
-    all_teams = db.query_all("SELECT id, name, tag FROM lan_teams ORDER BY name")
+    all_teams = db.query_all("SELECT id, name, tag FROM lan_teams WHERE edition=%s ORDER BY name", (edition(),))
     slots = []
     if is_admin:
         # current published order, else the suggestion, as one selected id per place
@@ -44,7 +45,7 @@ async def placements_set(request: Request):
     if f.get("clear"):
         seeding.set_setting("final_placements", "[]")
         return RedirectResponse(request.url_for("placements"), status_code=303)
-    n = db.query_one("SELECT COUNT(*) AS n FROM lan_teams")["n"]
+    n = db.query_one("SELECT COUNT(*) AS n FROM lan_teams WHERE edition=%s", (edition(),))["n"]
     order, seen = [], set()
     for i in range(1, n + 1):
         tid = parse.as_int(f.get(f"place_{i}"))
