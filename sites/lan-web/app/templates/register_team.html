@@ -1,0 +1,153 @@
+{% extends "reg_base.html" %}
+{% set nav = 'mine' %}
+{% block title %}My team{% endblock %}
+{% block content %}
+<header class="hero">
+  <div class="eyebrow">Team registration · {{ reg.edition }}</div>
+  {% if team %}
+  <h1>{{ team.name }}{% if team.tag %} <span class="accent">{{ team.tag }}</span>{% endif %}</h1>
+  <p class="lede">
+    {% if not team.registered_by %}Added by staff.
+    {% elif team.approved_at %}<span class="pill ok">approved</span> Listed on the public teams page.
+    {% else %}<span class="pill warn">awaiting approval</span> Staff review each registration before it is listed.{% endif %}
+  </p>
+  {% else %}
+  <h1>Register a <span class="accent">team</span></h1>
+  <p class="lede">You register the team and become its captain. Then you send each player a link;
+    they sign in with Discord, confirm their SteamID and accept.</p>
+  {% endif %}
+  {% include "_reg_terms.html" %}
+</header>
+
+{% if error %}<div class="note-box"><b>Not saved.</b> {{ error }}</div>{% endif %}
+
+{% if links %}
+<section>
+  <div class="panel">
+    <div class="head">New invite links <span class="n">shown once — copy them now</span></div>
+    <div class="body">
+      {% for l in links %}
+      <p class="prose{{ ' mt16' if not loop.first }}"><b>{{ l.label }}</b></p>
+      <code class="linkbox mt8">{{ l.url }}</code>
+      {% endfor %}
+      <p class="hint mt16">Each link seats one player on your team and stops working when it is used,
+        when registration closes, or when you send a new one. Send it to the player directly.</p>
+    </div>
+  </div>
+</section>
+{% endif %}
+
+{% if not team %}
+<section>
+  {% if not reg.open %}
+  <div class="note-box">{{ reg.reason }}</div>
+  {% elif cap_reached %}
+  <div class="note-box">Registration is full.</div>
+  {% else %}
+  <div class="panel measure">
+    <div class="head">Your team</div>
+    <div class="body">
+      <span class="fb-id">Captain: <b>{{ session_user.discord_name }}</b></span>
+      <form method="post" action="{{ url_for('register_create') }}">
+        <div class="fields2">
+          <div class="field"><label for="name">Team name</label>
+            <input type="text" id="name" name="name" maxlength="64" required value="{{ form.name }}"></div>
+          <div class="field"><label for="tag">Tag <span class="soft">(optional)</span></label>
+            <input type="text" id="tag" name="tag" maxlength="16" value="{{ form.tag }}"></div>
+        </div>
+        <div class="field"><label for="display_name">Your player alias</label>
+          <input type="text" id="display_name" name="display_name" maxlength="64" required
+                 value="{{ form.display_name or session_user.discord_name }}"></div>
+        <div class="field"><label for="steam_id">Your SteamID</label>
+          <input type="text" id="steam_id" name="steam_id" maxlength="40" required
+                 placeholder="STEAM_0:1:12345" value="{{ form.steam_id }}">
+          <p class="hint">{{ steam_help }}</p></div>
+        <button class="btn" type="submit">Register team</button>
+      </form>
+    </div>
+  </div>
+  {% endif %}
+</section>
+{% else %}
+<section>
+  <div class="sec-head">
+    <h2>Roster</h2>
+    <span class="meta">{{ used }} of {{ reg.roster_max }} seats used · an invite holds its seat until it is accepted or cancelled</span>
+  </div>
+  <div class="twocol">
+    <div class="panel">
+      <div class="head">Players <span class="n">{{ players|length }} confirmed · {{ invites|length }} invited</span></div>
+      <div class="body">
+        <ol class="roster">
+          {% for p in players %}
+          <li><span class="num">{{ loop.index }}</span>
+            <span class="nm">{{ p.display_name }}</span>
+            {% if p.is_captain %}<span class="cpt">CPT</span>{% elif p.is_sub %}<span class="sub">SUB</span>{% endif %}
+            <span class="end"><span class="pill ok">confirmed</span>
+            {% if mine.is_captain and not p.is_captain and reg.open %}
+              <form method="post" action="{{ url_for('register_player_remove') }}"
+                    onsubmit="return confirm('Remove this player from the roster?');">
+                <input type="hidden" name="player_id" value="{{ p.id }}">
+                <button class="btn ghost small" type="submit">Remove</button></form>
+            {% endif %}</span></li>
+          {% endfor %}
+          {% for i in invites %}
+          <li><span class="num">·</span>
+            <span class="nm">{{ i.label }}</span>
+            {% if i.is_sub %}<span class="sub">SUB</span>{% endif %}
+            <span class="end"><span class="pill warn">invited</span>
+            {% if reg.open %}
+              <form method="post" action="{{ url_for('register_invite_resend') }}">
+                <input type="hidden" name="invite_id" value="{{ i.id }}">
+                <button class="btn ghost small" type="submit" title="Makes a new link; the old one stops working">New link</button></form>
+              <form method="post" action="{{ url_for('register_invite_cancel') }}">
+                <input type="hidden" name="invite_id" value="{{ i.id }}">
+                <button class="btn ghost small" type="submit">Cancel</button></form>
+            {% endif %}</span></li>
+          {% endfor %}
+        </ol>
+      </div>
+    </div>
+
+    {% if mine.is_captain and reg.open %}
+    <div>
+      <div class="panel">
+        <div class="head">Invite a player</div>
+        <div class="body">
+          {% if used >= reg.roster_max %}
+          <p class="prose">Your roster is full. Cancel an invite or remove a player to free a seat.</p>
+          {% else %}
+          <form method="post" action="{{ url_for('register_invite_add') }}">
+            <div class="field"><label for="label">Player</label>
+              <input type="text" id="label" name="label" maxlength="64" required placeholder="their alias">
+              <p class="hint">Only for you to tell the links apart. The player picks their own alias when they accept.</p></div>
+            <div class="field"><label for="steam_hint">SteamID <span class="soft">(optional)</span></label>
+              <input type="text" id="steam_hint" name="steam_hint" maxlength="40" placeholder="STEAM_0:1:12345">
+              <p class="hint">Pre-fills their form. They confirm or correct it.</p></div>
+            <label class="check"><input type="checkbox" name="is_sub" value="1"> Substitute</label>
+            <button class="btn" type="submit">Make invite link</button>
+          </form>
+          {% endif %}
+        </div>
+      </div>
+      <div class="panel">
+        <div class="head">Team details</div>
+        <div class="body">
+          <form method="post" action="{{ url_for('register_edit') }}">
+            <div class="field"><label for="name">Team name</label>
+              <input type="text" id="name" name="name" maxlength="64" required value="{{ team.name }}"></div>
+            <div class="field"><label for="tag">Tag</label>
+              <input type="text" id="tag" name="tag" maxlength="16" value="{{ team.tag or '' }}"></div>
+            {% if team.registered_by and team.approved_at %}<p class="hint">Changing the name or tag sends the team back to staff for approval.</p>{% endif %}
+            <button class="btn ghost mt8" type="submit">Save</button>
+          </form>
+        </div>
+      </div>
+    </div>
+    {% elif not reg.open %}
+    <div class="note-box">{{ reg.reason }} The roster can no longer be changed here; ask staff.</div>
+    {% endif %}
+  </div>
+</section>
+{% endif %}
+{% endblock %}

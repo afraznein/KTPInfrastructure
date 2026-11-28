@@ -5,7 +5,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import RedirectResponse
 from starlette.concurrency import run_in_threadpool
 
-from .. import auth, bracket, common, db, notify, parse, seeding
+from .. import auth, bracket, common, db, notify, parse, seeding, stations
 from .. import schedule as sched
 from ..templating import templates
 
@@ -62,15 +62,17 @@ def bracket_page(request: Request):
         return {"name": name, "seed": seed_of.get(tid), "score": slot["score_%s" % side],
                 "win": slot["winner_team_id"] == tid, "tbd": False}
 
+    meta = bracket.active_by_key()
+
     def _match(mkey):
         s = by[mkey]
         return {"top": _comp(s, "a"), "bottom": _comp(s, "b"), "slot": s,
-                "best_of": bracket.BY_KEY[mkey]["best_of"],
-                "label": bracket.BY_KEY[mkey]["label"],
+                "best_of": meta[mkey]["best_of"],
+                "label": meta[mkey]["label"],
                 "time": bracket.match_time(mkey), "map": s.get("map")}
 
     # Group the active layout's matches by stage so the championship and
-    # consolation render the same regardless of team count (10/11/12).
+    # consolation render the same regardless of team count.
     by_stage: dict[str, list[str]] = {}
     for m in mats:
         by_stage.setdefault(m["stage"], []).append(m["key"])
@@ -81,32 +83,43 @@ def bracket_page(request: Request):
                 "bo": ms[0]["best_of"] if ms else 3, "matches": ms}
 
     # Championship — single elim, rendered as ONE bracket: a Play-in column
-    # aligned to the QF rows it feeds, then a clean QF -> SF -> Final tree.
+    # aligned to the first-round rows it feeds, then a clean merge tree.
     playin = [_match(k) for k in by_stage.get("PI", [])]
     pi_by_key = {k: _match(k) for k in by_stage.get("PI", [])}
-    # For each QF (in order), the play-in match feeding it (via "W:PIx"), or None.
-    # Same-index alignment lets a straight connector line up the PI box with its QF.
-    playin_cells, qf_matches = [], []
-    for k in by_stage.get("QF", []):
+    main_stages = [st for st in dict.fromkeys(m["stage"] for m in mats if m["bracket"] == "upper")
+                   if st != "PI"]
+    # For each first-round match, the play-in matches feeding it (via "W:PIx") —
+    # none, one, or both sides once the Play-in outnumbers the byes. Same-index
+    # alignment lets a straight connector line up the PI boxes with their row.
+    playin_cells, first_matches = [], []
+    for k in by_stage.get(main_stages[0], []):
         s = by[k]
-        feeder = next((pi_by_key.get(s[side].split(":", 1)[1])
-                       for side in ("source_a", "source_b")
-                       if s[side].startswith("W:PI")), None)
-        playin_cells.append(feeder)
+        feeders = [pi_by_key[s[side].split(":", 1)[1]] for side in ("source_a", "source_b")
+                   if s[side].startswith("W:PI")]
+        playin_cells.append(feeders)
         mm = _match(k)
-        mm["fed"] = feeder is not None
-        qf_matches.append(mm)
+        mm["fed"] = bool(feeders)
+        first_matches.append(mm)
+    n = bracket.active_count()
+    first = {"title": bracket.first_round_name(n),
+             "time": first_matches[0]["time"] if first_matches else None,
+             "bo": first_matches[0]["best_of"] if first_matches else 3, "matches": first_matches}
     upper_rounds = [
         {"title": "Play-in", "bo": 1, "playin": True, "cells": playin_cells,
          "time": playin[0]["time"] if playin else None},
-        {"title": "Quarterfinals", "time": qf_matches[0]["time"] if qf_matches else None,
-         "bo": qf_matches[0]["best_of"] if qf_matches else 3, "matches": qf_matches},
-        _round("Semifinals", by_stage.get("SF", [])),
-        _round("Final", by_stage.get("F", [])),
-    ]
+        first,
+    ] + [_round(bracket.stage_title(st), by_stage[st]) for st in main_stages[1:]]
     # Consolation / lower bracket — parallel, never feeds the championship.
-    # Groups (and their depth) come from the active layout.
-    consolation_rounds = [_round(g["title"], g["mkeys"]) for g in bracket.consolation_groups()]
+    # Groups (and their depth) come from the active layout; a generated layout
+    # also names a tier per group, rendered as one row of columns each.
+    groups = bracket.consolation_groups()
+    consolation_rounds = [_round(g["title"], g["mkeys"]) for g in groups]
+    consolation_tiers = []
+    for g, rnd in zip(groups, consolation_rounds):
+        if g.get("tier"):
+            if not consolation_tiers or consolation_tiers[-1]["title"] != g["tier"]:
+                consolation_tiers.append({"title": g["tier"], "rounds": []})
+            consolation_tiers[-1]["rounds"].append(rnd)
 
     def _runner(row):
         if not row or row["status"] != "final" or not row["winner_team_id"]:
@@ -115,14 +128,19 @@ def bracket_page(request: Request):
 
     matches = sched.get_matches()
     ident = ctx["ident"]
-    n = bracket.active_count()
-    byes = 16 - n                      # main bracket is always 8
+    byes = bracket.bye_count(n)
     ctx.update(
         generated=bool(db_rows),
         n_teams=n, bye_seeds=byes, playin_lo=byes + 1, playin_hi=n,
         playin=playin,
         upper_rounds=upper_rounds,
         consolation_rounds=consolation_rounds,
+        consolation_tiers=consolation_tiers,
+        hand_layout=n in bracket.LAYOUTS,
+        sunday_timetable=bracket.sunday_timetable(n),
+        station_count=stations.match_capacity(),
+        tree_rows=max(4, len(first_matches), len(playin)),
+        placement_bo3=any(m["bracket"] == "placement" and m["best_of"] == 3 for m in mats),
         champion=_champ(by.get("F")),
         runner_up=_runner(by.get("F")),
         placements=bracket.placement_order() if db_rows else [],
@@ -196,7 +214,7 @@ async def set_station(request: Request):
     mkey = f.get("mkey", "")
     if not db.query_one("SELECT 1 FROM lan_bracket WHERE mkey=%s", (mkey,)):
         raise HTTPException(404, "No such bracket match.")
-    station = parse.bounded(f.get("station"), 1, 5)
+    station = parse.bounded(f.get("station"), 1, stations.match_capacity())
     bracket.set_station(mkey, station)
     if station:
         row = db.query_one(
