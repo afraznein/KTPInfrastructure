@@ -223,5 +223,5 @@ def test_the_team_count_has_no_fixed_cap(client, fake_db, path):
 @pytest.mark.parametrize("path", ["/", "/teams"])
 def test_a_configured_cap_is_shown(client, fake_db, monkeypatch, path):
     _pages(fake_db, 7)
-    monkeypatch.setattr(config, "settings", SimpleNamespace(**asdict(config.settings), team_cap=16))
+    monkeypatch.setattr(config, "settings", SimpleNamespace(**{**asdict(config.settings), "team_cap": 16}))
     assert "7/16" in _text(client.get(path))
