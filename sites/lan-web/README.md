@@ -36,7 +36,8 @@ app/
   stat_awards.py generated awards: candidates, staff nomination, master select
   admin_audit.py lan_admin_audit writer + reader
   match_stats.py per-match scoreboard, gated on stats_published
-  templates/     field-manual base + per-feature pages
+  templates/     base.html (property look: static/property.css + site.css), admin_base.html
+                 (adds the staff bar; every /admin page extends it) + per-feature pages
   registration.py  team registration rules: SteamID normalising, open/closed, invite tokens
   roster_history.py  past LAN teams + league history shown beside a registration
   free_agents.py   free-agent list reads; the public one never selects an unticked SteamID
