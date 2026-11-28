@@ -38,7 +38,7 @@ CREATE TABLE lan_players (
   id INTEGER PRIMARY KEY AUTOINCREMENT, edition TEXT NOT NULL, team_id INTEGER NOT NULL,
   discord_id INTEGER, discord_name TEXT, steam_id TEXT, display_name TEXT NOT NULL,
   is_captain INTEGER NOT NULL DEFAULT 0, is_sub INTEGER NOT NULL DEFAULT 0, invite_id INTEGER UNIQUE,
-  checked_in_at TEXT, UNIQUE (edition, discord_id),
+  checked_in_at TEXT, paid_at TEXT, paid_by INTEGER, UNIQUE (edition, discord_id),
   FOREIGN KEY (team_id, edition) REFERENCES lan_teams (id, edition) ON DELETE CASCADE);
 CREATE TABLE lan_admin_audit (
   id INTEGER PRIMARY KEY AUTOINCREMENT, actor, actor_name, action, target, old_value, new_value);

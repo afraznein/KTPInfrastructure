@@ -299,7 +299,7 @@ def test_the_strip_matches_the_real_built_markup():
     """The fixture page is written to match; the shipped one is the one that can
     drift. Values below are read out of the real dataset, so this fails if the
     build stops emitting them rather than passing vacuously."""
-    raw = _real("index.html")
+    raw = _real("2026/index.html")
     blocks = dict(re.findall(
         r'<script id="([a-z0-9_-]+)" type="application/json">(.*?)</script>', raw, re.S))
     data = json.loads(blocks["lan-data"])

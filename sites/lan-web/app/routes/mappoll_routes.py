@@ -7,13 +7,15 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import RedirectResponse
 
 from .. import auth, common, db, mapskip, seeding
+from ..config import edition
 from ..templating import templates
 
 router = APIRouter()
 
 
 def _teams_by_id() -> dict[int, dict]:
-    return {t["id"]: t for t in db.query_all("SELECT id, name, tag FROM lan_teams ORDER BY name")}
+    return {t["id"]: t for t in db.query_all(
+        "SELECT id, name, tag FROM lan_teams WHERE edition=%s ORDER BY name", (edition(),))}
 
 
 @router.get("/mappoll", name="mappoll")

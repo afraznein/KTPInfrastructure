@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
+<title>{{ teams[0].display_name }} vs {{ teams[1].display_name }} · {{ map }} · WSDoD match report</title>
+<link rel="stylesheet" href="{{ url_for('static', path='report.css') }}">
+</head>
+<body>
+{%- macro pct(v) -%}{{ '—' if v is none else '%.1f%%'|format(v * 100) }}{%- endmacro -%}
+{%- macro num(v) -%}{{ '—' if v is none else '{:,}'.format(v) }}{%- endmacro -%}
+{%- macro signed(v) -%}{{ '—' if v is none else '%+d'|format(v) }}{%- endmacro -%}
+<div class="wrap">
+  <div class="brand"><span><b>WSDoD</b> · World Series of DoD</span>
+    <a class="pill" href="{{ url_for('match_reports_index') }}">All reports</a></div>
+
+  <div class="eyebrow">Match report{% if day %} · {{ day }}{% endif %}</div>
+  <h1>{{ teams[0].display_name }}<span class="vs">vs</span>{{ teams[1].display_name }}</h1>
+  <p class="facts">{{ map }} · {{ halves }} half{{ '' if halves == 1 else 's' }}{% if duration %} · {{ (duration // 60)|int }} min{% endif %}</p>
+
+  {% if preview %}
+  <div class="preview">Staff preview. {% if not released %}This day's batch has not been released.{% else %}Stats are not published yet.{% endif %} The public cannot see this page.</div>
+  {% endif %}
+
+  <nav class="tabs">
+    <a href="{{ url_for('match_report_box', match_key=key) }}" class="{{ 'on' if section == 'box' }}">Box score</a>
+    <a href="{{ url_for('match_report_weapons', match_key=key) }}" class="{{ 'on' if section == 'weapons' }}">Weapons</a>
+    <a href="{{ url_for('match_report_duels', match_key=key) }}" class="{{ 'on' if section == 'duels' }}">Duels</a>
+  </nav>
+
+  {% if section == 'box' %}
+  {% for t in teams %}
+  <section class="panel">
+    <h2>{{ t.display_name }}</h2>
+    <div class="side">{% for s in t.side_by_half %}H{{ s.half }} {{ s.side|capitalize }}{% if not loop.last %} · {% endif %}{% endfor %}</div>
+    <div class="scroll"><table>
+      <thead><tr><th>Player</th><th class="r">K</th><th class="r">D</th><th class="r">+/−</th><th class="r">A</th><th class="r">HS</th><th class="r">Dmg</th><th class="r">Acc</th><th class="r">Caps</th><th class="r">Breaks</th><th class="r">TK</th></tr></thead>
+      <tbody>
+      {% for p in players if p.team_key == t.team_key %}
+      <tr><td>{{ p.name }}</td><td class="r">{{ num(p.kills) }}</td><td class="r">{{ num(p.deaths) }}</td><td class="r">{{ signed(p.plus_minus) }}</td><td class="r">{{ num(p.assists) }}</td><td class="r">{{ num(p.headshots) }}</td><td class="r">{{ num(p.damage_dealt) }}</td><td class="r">{{ pct(p.raw_accuracy) }}</td><td class="r">{{ num(p.capture_credits) }}</td><td class="r">{{ num(p.cap_breaks) }}</td><td class="r">{{ num(p.team_kills) }}</td></tr>
+      {% endfor %}
+      </tbody>
+      <tfoot><tr><td>Team ({{ t.players }})</td><td class="r">{{ num(t.kills) }}</td><td class="r">{{ num(t.deaths) }}</td><td class="r">{{ signed(t.plus_minus) }}</td><td class="r">{{ num(t.assists) }}</td><td class="r">{{ num(t.headshots) }}</td><td class="r">{{ num(t.damage_dealt) }}</td><td class="r">{{ pct(t.raw_accuracy) }}</td><td class="r">{{ num(t.capture_credits) }}</td><td class="r">{{ num(t.cap_breaks) }}</td><td class="r">{{ num(t.team_kills) }}</td></tr></tfoot>
+    </table></div>
+  </section>
+  {% endfor %}
+  <p class="note">No final score is shown: the report records play, not the result. Damage taken is not recorded for live play only, so it is left out.</p>
+
+  {% elif section == 'weapons' %}
+  {% if weapons is none %}
+  <section class="panel"><p class="note">No weapon breakdown was recorded for this match.</p></section>
+  {% else %}
+  {% for t in teams %}
+  <section class="panel">
+    <h2>{{ t.display_name }}</h2>
+    <div class="scroll"><table>
+      <thead><tr><th>Player</th><th>Weapon</th><th class="r">Kills</th><th class="r">Dmg</th><th class="r">Shots</th><th class="r">Hits</th><th class="r">Acc</th><th class="r">HS</th><th class="r">Head / Chest / Stom / Arms / Legs</th></tr></thead>
+      <tbody>
+      {% for w in weapons if w.team_key == t.team_key %}
+      <tr><td>{{ w.name }}</td><td>{{ w.weapon }}</td><td class="r">{{ num(w.kills) }}</td><td class="r">{{ num(w.damage_dealt) }}</td><td class="r">{{ num(w.shots) }}</td><td class="r">{{ num(w.hits) }}</td><td class="r">{{ pct(w.raw_accuracy) }}</td><td class="r">{{ num(w.headshots) }}</td>
+        {% if w.hit_groups %}<td class="r">{{ w.hit_groups.head }} / {{ w.hit_groups.chest }} / {{ w.hit_groups.stomach }} / {{ w.hit_groups.arms }} / {{ w.hit_groups.legs }}</td>{% else %}<td class="r na">—</td>{% endif %}</tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+  </section>
+  {% endfor %}
+  <p class="note">Weapon kills include team kills, so they can run above the box score's kills.</p>
+  {% endif %}
+
+  {% else %}
+  {% if not duels.present %}
+  <section class="panel"><p class="note">No duel record was kept for this match.</p></section>
+  {% else %}
+  <section class="panel">
+    <h2>Head to head</h2>
+    <p class="note">Each cell reads the row player's kills on the column player, then the reverse.</p>
+    <div class="scroll"><table>
+      <thead><tr><th>{{ teams[0].display_name }} \ {{ teams[1].display_name }}</th>{% for c in duels.cols %}<th class="r">{{ c }}</th>{% endfor %}<th class="r">Net</th></tr></thead>
+      <tbody>
+      {% for r in duels.rows %}{% set i = loop.index0 %}
+      <tr><td>{{ r }}</td>{% for a, b in duels.cells[i] %}<td class="c {{ 'win' if a > b else ('loss' if a < b else '') }}">{{ a }}–{{ b }}</td>{% endfor %}<td class="r">{{ signed(duels.net[i]) }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+    {% if duels.team_kills %}<p class="note">Team kills: {% for d in duels.team_kills %}{{ d.killer_name }} → {{ d.victim_name }} ×{{ d.kills }}{% if not loop.last %}; {% endif %}{% endfor %}.</p>{% endif %}
+  </section>
+  {% endif %}
+  {% endif %}
+</div>
+</body>
+</html>

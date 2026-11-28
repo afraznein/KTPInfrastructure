@@ -5,6 +5,7 @@ from starlette.concurrency import run_in_threadpool
 
 from .. import auth, bracket, common, db, notify, parse, seeding, standings, stations
 from .. import schedule as sched
+from ..config import edition
 from ..templating import templates
 
 router = APIRouter()
@@ -14,7 +15,8 @@ router = APIRouter()
 def schedule_page(request: Request):
     ctx = common.base_ctx(request, "schedule")
     matches = sched.get_matches()
-    teams = db.query_all("SELECT id, name, tag, seed FROM lan_teams") if matches else []
+    teams = db.query_all("SELECT id, name, tag, seed FROM lan_teams WHERE edition=%s",
+                         (edition(),)) if matches else []
     ident = ctx["ident"]
     n = sched.team_count() or 10
     field = n if sched.field_ok(n) else 10
@@ -29,7 +31,7 @@ def schedule_page(request: Request):
         n_rounds=len(rounds),
         station_count=stations.match_capacity(),
         first_round=bracket.first_round_name(field),
-        n_teams=n, bye_seeds=bracket.bye_count(field),
+        n_teams=n, bye_seeds=bracket.bye_count(field), fmt=bracket.format_facts(field),
         seeds_locked=sched.seeds_locked(),
         standings=standings.compute_standings(teams, matches) if matches else [],
         is_admin=auth.is_admin(request),

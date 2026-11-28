@@ -1,0 +1,12 @@
+{% set logos = sponsor_logos() %}
+{% if logos %}
+<ul class="sponsor-strip" aria-label="Sponsors">
+  {% for s in logos %}
+  <li>
+    {% if s.link %}<a href="{{ s.link }}" target="_blank" rel="noopener noreferrer" aria-label="{{ s.name }}">{% else %}<span role="img" aria-label="{{ s.name }}">{% endif %}
+      <span class="sp-logo" aria-hidden="true" style="aspect-ratio:{{ s.width or 3 }}/{{ s.height or 1 }};-webkit-mask-image:url({{ s.logo }});mask-image:url({{ s.logo }})"></span>
+    {% if s.link %}</a>{% else %}</span>{% endif %}
+  </li>
+  {% endfor %}
+</ul>
+{% endif %}
