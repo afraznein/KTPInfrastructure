@@ -834,6 +834,18 @@ footer .col { max-width: 46ch; }
 footer h4 { color: var(--text); font-size: 0.72rem; letter-spacing: 1.6px; text-transform: uppercase; margin-bottom: 8px; }
 footer p { margin: 4px 0; }
 footer .accent { color: var(--red); white-space: nowrap; }
+/* sponsors: build_site.py fills these from sponsors/<edition>.json, absent when empty */
+.sp-logo { display:block; height: 32px; max-width: 150px; background: currentColor;
+  -webkit-mask-repeat:no-repeat; mask-repeat:no-repeat; -webkit-mask-position:center; mask-position:center;
+  -webkit-mask-size:contain; mask-size:contain; }
+.sponsor-strip { flex-basis: 100%; display:flex; flex-wrap:wrap; align-items:center; gap: 20px 36px;
+  list-style:none; margin: 8px 0 0; padding: 20px 0 0; border-top: 1px solid var(--border); }
+.sponsor-strip a, .sponsor-strip span[role] { display:block; color: var(--dim); opacity: .75; }
+.sponsor-strip a:hover, .sponsor-strip a:focus-visible { opacity: 1; color: var(--text); }
+.backers { list-style:none; margin:0; padding:0; display:flex; flex-wrap:wrap; gap: 14px 32px; }
+.backers li { display:flex; align-items:center; gap: 12px; color: var(--text); font-weight: 700; }
+.backers .sp-logo { color: var(--dim); height: 28px; }
+.backers .tier { font-size: 0.72rem; font-weight: 400; color: var(--faint); letter-spacing: 0.4px; }
 
 /* ---- stats publication gate ---- */
 /* #stats only -- 2026. #stats-25 is a past event with its own baked payload

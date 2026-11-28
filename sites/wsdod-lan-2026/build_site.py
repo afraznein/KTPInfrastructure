@@ -26,6 +26,7 @@ of a multi-page site is that moving between editions re-fetches only the page.
 The single-file build still exists for the artifact preview — see the scratchpad
 build_artifact.py — and is unaffected.
 """
+import base64
 import json
 import os
 import re
@@ -79,6 +80,123 @@ LEGACY_REDIRECTS = {
 }
 
 MATCH_DIR = "2026/match"
+
+# One list per edition: sponsors/<edition>.json. Logos live in sponsors/logos/.
+SPONSORS_DIR = os.path.join(HERE, "sponsors")
+SPONSOR_KEYS = {"name", "link", "logo", "width", "height", "tier"}
+LOGO_TYPES = {".svg": "image/svg+xml", ".png": "image/png"}
+LOGO_MAX_BYTES = 64 * 1024
+
+
+def load_sponsors(eid, sponsors_dir=None):
+    """The edition's sponsor list, validated, with each logo inlined as a data
+    URI so every page depth (and lan-web, which reads the copy in dist/) can
+    paint it without a path to resolve.
+
+    Each entry is {"name", "link"?, "logo"?, "width"?, "height"?, "tier"?}.
+    A missing file is an error rather than an empty list, so a misnamed file
+    cannot hide a sponsor without the build saying so."""
+    sponsors_dir = sponsors_dir or SPONSORS_DIR
+    path = os.path.join(sponsors_dir, eid + ".json")
+    if not os.path.isfile(path):
+        sys.exit("sponsors: %s is missing -- every edition needs one, [] for none" % path)
+    entries = json.load(open(path, encoding="utf-8"))
+    if not isinstance(entries, list):
+        sys.exit("sponsors: %s must hold a JSON list" % path)
+    out = []
+    for i, e in enumerate(entries):
+        where = "%s[%d]" % (os.path.basename(path), i)
+        if not isinstance(e, dict) or not str(e.get("name") or "").strip():
+            sys.exit("sponsors: %s needs a name" % where)
+        unknown = set(e) - SPONSOR_KEYS
+        if unknown:
+            sys.exit("sponsors: %s has unknown key(s) %s" % (where, sorted(unknown)))
+        link = e.get("link")
+        if link is not None and not str(link).startswith("https://"):
+            sys.exit("sponsors: %s link must be an https:// URL" % where)
+        item = {"name": str(e["name"]).strip(), "link": link, "tier": e.get("tier"),
+                "logo": None, "width": 3, "height": 1}
+        if e.get("logo"):
+            name = str(e["logo"])
+            ext = os.path.splitext(name)[1].lower()
+            lp = os.path.join(sponsors_dir, "logos", name)
+            if os.path.basename(name) != name or ext not in LOGO_TYPES:
+                sys.exit("sponsors: %s logo must be a bare .svg or .png file name" % where)
+            if not os.path.isfile(lp):
+                sys.exit("sponsors: %s logo %s is not in sponsors/logos/" % (where, name))
+            raw = open(lp, "rb").read()
+            if len(raw) > LOGO_MAX_BYTES:
+                sys.exit("sponsors: %s logo is over %d KB; it is inlined into every page"
+                         % (where, LOGO_MAX_BYTES // 1024))
+            item["logo"] = "data:%s;base64,%s" % (LOGO_TYPES[ext],
+                                                  base64.b64encode(raw).decode("ascii"))
+            for k in ("width", "height"):
+                if k in e:
+                    if not isinstance(e[k], (int, float)) or e[k] <= 0:
+                        sys.exit("sponsors: %s %s must be a positive number" % (where, k))
+                    item[k] = e[k]
+        out.append(item)
+    return out
+
+
+def _logo_mark(sp):
+    # Painted as a mask over currentColor, so any logo takes the theme's text colour.
+    return ('<span class="sp-logo" aria-hidden="true" style="aspect-ratio:%s/%s;'
+            '-webkit-mask-image:url(%s);mask-image:url(%s)"></span>'
+            % (sp["width"], sp["height"], sp["logo"], sp["logo"]))
+
+
+def sponsor_strip(sponsors):
+    """The footer logo row: sponsors that have a logo, nothing at all otherwise."""
+    items = []
+    for sp in sponsors:
+        if not sp["logo"]:
+            continue
+        if sp["link"]:
+            items.append('<li><a href="%s" target="_blank" rel="noopener noreferrer" '
+                         'aria-label="%s">%s</a></li>'
+                         % (_esc(sp["link"]), _esc(sp["name"]), _logo_mark(sp)))
+        else:
+            items.append('<li><span role="img" aria-label="%s">%s</span></li>'
+                         % (_esc(sp["name"]), _logo_mark(sp)))
+    if not items:
+        return ""
+    return '<ul class="sponsor-strip" aria-label="Sponsors">%s</ul>' % "".join(items)
+
+
+def backed_by_section(sponsors):
+    """The home page's credits: everyone on the list, people as well as companies."""
+    if not sponsors:
+        return ""
+    items = []
+    for sp in sponsors:
+        name = _esc(sp["name"])
+        if sp["link"]:
+            name = '<a href="%s" target="_blank" rel="noopener noreferrer">%s</a>' % (
+                _esc(sp["link"]), name)
+        items.append('<li>%s<span class="nm">%s</span>%s</li>'
+                     % (_logo_mark(sp) if sp["logo"] else "", name,
+                        ('<span class="tier">%s</span>' % _esc(sp["tier"])) if sp["tier"] else ""))
+    return ('<section id="backed-by"><div class="sec-head"><h2>Backed by</h2>'
+            '<span class="meta">the people and companies who paid for this event</span></div>'
+            '<ul class="backers">%s</ul></section>\n  ' % "".join(items))
+
+
+def add_sponsors(page_html, sponsors, home=True):
+    """Drops the strip into the page's footer and, on an edition home page, the
+    Backed by section above it. An empty list leaves the page byte-identical."""
+    if not sponsors:
+        return page_html
+    if page_html.count("</footer>") != 1:
+        sys.exit("sponsors: expected exactly one </footer> to hang the strip on")
+    out = page_html.replace("</footer>", sponsor_strip(sponsors) + "</footer>", 1)
+    if home:
+        n = out.count("<footer")
+        if n != 1:
+            sys.exit("sponsors: expected exactly one <footer, found %d" % n)
+        i = out.index("<footer")
+        out = out[:i] + backed_by_section(sponsors) + out[i:]
+    return out
 
 
 _ROW_RE = re.compile(
@@ -238,7 +356,7 @@ def _demo_list(urls):
     return '<ul class="crit" style="flex-direction:column;align-items:flex-start">%s</ul>' % items
 
 
-def build_match_pages(dist, data, editions):
+def build_match_pages(dist, data, editions, sponsors=()):
     """Returns the match_id -> slug map (empty if the two lan-stats/ inputs
     aren't there yet), so the Results match-log linkifier and this function
     agree on the exact same set without loading the file twice."""
@@ -331,6 +449,8 @@ def build_match_pages(dist, data, editions):
             % (_esc(title), _esc(desc), _esc(title), _esc(desc), MATCH_DIR, slug, mid, body)
         )
 
+        page = add_sponsors(page, sponsors, home=False)
+
         path = os.path.join(dist, *MATCH_DIR.split("/"), slug, "index.html")
         os.makedirs(os.path.dirname(path), exist_ok=True)
         open(path, "w", encoding="utf-8", newline="").write(page)
@@ -386,7 +506,14 @@ def main():
     open(os.path.join(DIST, "assets", "site.css"), "w", encoding="utf-8").write(css)
     open(os.path.join(DIST, "assets", "site.js"), "w", encoding="utf-8").write(js)
 
-    match_slugs = build_match_pages(DIST, data, editions)
+    sponsors = {eid: load_sponsors(eid) for eid in PAGE}
+    # lan-web reads these to put the same strip on its own pages.
+    os.makedirs(os.path.join(DIST, "assets", "sponsors"))
+    for eid, lst in sponsors.items():
+        open(os.path.join(DIST, "assets", "sponsors", eid + ".json"), "w",
+             encoding="utf-8", newline="").write(json.dumps(lst, ensure_ascii=False))
+
+    match_slugs = build_match_pages(DIST, data, editions, sponsors["philly-2026"])
 
     built = []
     for eid, (slug, title, desc) in PAGE.items():
@@ -396,6 +523,7 @@ def main():
             out = out.replace("\x00%s\x00" % id(s), s["html"] if keep else "")
         if eid == "philly-2026" and match_slugs:
             out = linkify_match_log(out, match_slugs)
+        out = add_sponsors(out, sponsors[eid])
 
         # Only this edition's payload. Other editions keep just what the bar
         # needs -- label, status and where to go -- so 2025's rosters and

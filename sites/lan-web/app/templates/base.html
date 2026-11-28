@@ -26,6 +26,14 @@
   .announce-tag { font-family:var(--stencil); letter-spacing:.18em; font-size:12px; text-transform:uppercase;
                   background:rgba(0,0,0,.22); padding:2px 9px; white-space:nowrap; flex:0 0 auto; }
   .announce-body { font-family:var(--typed); font-size:14.5px; line-height:1.35; }
+  /* sponsor logos are masks over currentColor, so any logo takes the ink colour */
+  .sponsor-strip { list-style:none; margin:14px 0 0; padding:0; display:flex; flex-wrap:wrap;
+                   justify-content:center; align-items:center; gap:16px 32px; }
+  .sponsor-strip a, .sponsor-strip span[role] { display:block; color:var(--ink-faint); opacity:.8; }
+  .sponsor-strip a:hover, .sponsor-strip a:focus-visible { opacity:1; color:var(--ink-soft); }
+  .sponsor-strip .sp-logo { display:block; height:28px; max-width:140px; background:currentColor;
+                   -webkit-mask-repeat:no-repeat; mask-repeat:no-repeat; -webkit-mask-position:center;
+                   mask-position:center; -webkit-mask-size:contain; mask-size:contain; }
 </style>
 </head>
 <body class="page-{{ active_page or 'home' }}">
@@ -110,6 +118,7 @@
 
   <footer style="margin-top:48px;border-top:var(--rule-thick);padding-top:18px;font-family:var(--typed);font-size:12px;color:var(--ink-faint);text-align:center;">
     WSDoD — World Series of Day of Defeat · LAN 2026 · transmitted via KTP infrastructure
+    {% include "_sponsor_strip.html" %}
   </footer>
 
 </article>
