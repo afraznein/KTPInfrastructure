@@ -14,8 +14,14 @@ not a one-off bot placement.
   run, including that the goal can only be reached through the doorway. With
   `KTP_THUNDER2_BSP` pointing at the pinned BSP it also checks that every node stands,
   every edge walks, and every allied spawn reaches a node. Each check is mutation-tested.
+- `scripts/lane_b_waypoints.py encode` turns the graph into `dod_thunder2.wpt`, new_bot's
+  own binary waypoint format, and `build/lane-b/Dockerfile` installs it in
+  `/opt/hlds/dod/new_bot/waypoints/`. The layout was reversed from new_bot 0.2.2's stock
+  files (read as data from the pinned archive, none committed): every stock file decodes and
+  re-encodes byte-identically. Every node is a plain neutral path node with two-way paths.
+- `tests/unit/test_lane_b_wpt.py` holds the committed `.wpt` byte-identical to `encode` and
+  checks the codec. The stock round-trip runs only with `KTP_NEWBOT_WAYPOINTS` pointing at
+  new_bot's files, and skips without them.
 
-⚠️ Not wired into the image yet. new_bot's `.wpt` layout is not documented in this repo,
-and the archive comes from a third-party host, so no encoder was written against a guessed
-format. Until a `.wpt` built from this graph is installed in `new_bot/waypoints/`, the door
-scenario still reports `not_exercised`.
+⚠️ Unproven until a Lane B door run: that new_bot loads the file and spawns a bot on the
+map, and that the bot stays on the drive's spot rather than walking the graph.

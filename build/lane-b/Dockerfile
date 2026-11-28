@@ -248,6 +248,13 @@ RUN set -eux; \
 
 LABEL ktp.door_map="dod_thunder2"
 
+# Our own dod_thunder2 waypoints: new_bot ships none, and without them `addbot`
+# on this map never yields a live player. Generated from waypoints/dod_thunder2.json
+# by scripts/lane_b_waypoints.py, which a unit test holds byte-identical.
+# new_bot looks for <map>.wpt in this directory, so it must come after the unzip.
+COPY waypoints/dod_thunder2.wpt /opt/hlds/dod/new_bot/waypoints/dod_thunder2.wpt
+RUN chmod 0644 /opt/hlds/dod/new_bot/waypoints/dod_thunder2.wpt
+
 # ---------------------------------------------------------------------------
 # The fleet's game DLL — dlls/dod_i386.so, the file every instance's
 # liblist.gam loads.
