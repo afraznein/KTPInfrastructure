@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% block title %}WSDoD / Staff / Registration{% endblock %}
+{% block content %}
+  <section class="chapter">
+    <header class="chapter-head">
+      <div class="chapter-num">&#9733;</div>
+      <h2 class="chapter-title">Team registration — {{ reg.edition }}</h2>
+      <span class="chapter-stamp">RESTRICTED</span>
+    </header>
+    <div class="chapter-body">
+      <p><a href="{{ url_for('admin') }}">&larr; Event control</a> ·
+         <a href="{{ url_for('registration') }}">public list</a> ·
+         <a href="{{ url_for('admin_registration_csv') }}">export CSV</a></p>
+
+      <table>
+        <tbody>
+          <tr><td>Registration</td><td><strong>{{ 'OPEN' if reg.open else 'closed' }}</strong>{% if not reg.open %} — {{ reg.reason }}{% endif %}
+            {% if reg.bad_close %}<span style="color:var(--alert);"> LAN_REGISTRATION_CLOSES is set but unreadable, so registration counts as closed.</span>{% endif %}</td></tr>
+          <tr><td>Closes</td><td>{{ reg.closes_at or 'not set (open while LAN_REGISTRATION=1)' }}</td></tr>
+          <tr><td>Roster max</td><td>{{ reg.roster_max }} (subs included)</td></tr>
+          <tr><td>Team cap</td><td>{{ reg.team_cap or 'not set' }} · {{ teams|length }} teams in this edition</td></tr>
+          <tr><td>Entry fee</td><td>{{ reg.entry_fee or 'TBA' }}</td></tr>
+          <tr><td>Players</td><td>{{ confirmed }} confirmed · {{ invited }} invites not yet accepted</td></tr>
+          <tr><td>Entry fee paid</td><td><strong>{{ fee.paid }}</strong> paid · <strong{% if fee.unpaid %} style="color:var(--alert);"{% endif %}>{{ fee.unpaid }}</strong> unpaid · {{ fee.confirmed }} confirmed</td></tr>
+        </tbody>
+      </table>
+      <p style="font-size:12px;color:var(--ink-faint);">All of these are environment settings (<code>LAN_REGISTRATION</code>, <code>LAN_REGISTRATION_CLOSES</code>,
+        <code>LAN_ROSTER_MAX</code>, <code>LAN_TEAM_CAP</code>, <code>LAN_ENTRY_FEE</code>). A registered team is public only once approved.
+        A new link for an invite replaces the old one, which stops working. Approvals, new links, removals and paid marks go in the
+        <a href="{{ url_for('admin_audit_log') }}">staff action log</a>.
+        Paid is a flag staff set by hand once a fee is received off-site; no payment details are kept here.</p>
+
+      {% if links %}
+      <div style="border:2px dashed var(--olive);padding:10px 14px;margin:14px 0;">
+        <strong>New invite links — shown once, pass them on now</strong>
+        {% for l in links %}<div style="margin-top:6px;font-size:13px;">{{ l.label }}: <code style="word-break:break-all;">{{ l.url }}</code></div>{% endfor %}
+      </div>
+      {% endif %}
+
+      {% for t in teams %}
+      <h3 style="margin-top:26px;">{{ t.name }}{% if t.tag %} <span style="color:var(--ink-faint);">[{{ t.tag }}]</span>{% endif %}
+        {% if not t.registered_by %}<span style="font-size:12px;color:var(--ink-faint);">staff-added</span>
+        {% elif t.approved_at %}<span style="font-size:12px;color:var(--olive);">APPROVED</span>
+        {% else %}<span style="font-size:12px;color:var(--alert);">PENDING</span>{% endif %}
+        {% if t.registered_by %}
+        <form method="post" action="{{ url_for('admin_registration_approve') }}" style="display:inline;margin-left:8px;">
+          <input type="hidden" name="team_id" value="{{ t.id }}">
+          {% if not t.approved_at %}<input type="hidden" name="approve" value="1">{% endif %}
+          <button type="submit" style="font-size:11px;">{{ 'Unapprove' if t.approved_at else 'Approve' }}</button>
+        </form>{% endif %}
+      </h3>
+      {% if t.registered_at %}<p style="font-size:12px;color:var(--ink-faint);">registered {{ t.registered_at }} by discord {{ t.registered_by }}{% if t.approved_at %} · approved {{ t.approved_at }}{% endif %}</p>{% endif %}
+      <p style="font-size:12px;">Fee: <strong>{{ t.fee.paid }}</strong> paid · <span{% if t.fee.unpaid %} style="color:var(--alert);"{% endif %}>{{ t.fee.unpaid }} unpaid</span> · {{ t.fee.confirmed }} confirmed</p>
+      <table>
+        <thead><tr><th>Alias</th><th>Role</th><th>Status</th><th>Fee</th><th>Discord</th><th>SteamID</th><th></th></tr></thead>
+        <tbody>
+          {% for p in t.players %}
+          <tr id="player-{{ p.id }}"><td>{{ p.display_name }}</td>
+            <td>{{ 'captain' if p.is_captain else ('sub' if p.is_sub else 'player') }}</td>
+            <td style="color:var(--olive);">confirmed</td>
+            <td style="white-space:nowrap;">{% if p.confirmed %}
+              <form method="post" action="{{ url_for('admin_player_paid') }}" style="display:inline;">
+                <input type="hidden" name="player_id" value="{{ p.id }}">
+                {% if not p.paid_at %}<input type="hidden" name="paid" value="1">{% endif %}
+                <button type="submit" style="font-size:11px;" title="{% if p.paid_at %}marked {{ p.paid_at }} by discord {{ p.paid_by }} — click to mark unpaid{% else %}click to mark paid{% endif %}">{{ 'PAID' if p.paid_at else 'unpaid' }}</button>
+              </form>{% endif %}</td>
+            <td style="font-size:12px;">{{ p.discord_name or '' }} {% if p.discord_id %}<span style="color:var(--ink-faint);">{{ p.discord_id }}</span>{% endif %}</td>
+            <td style="font-size:12px;">{{ p.steam_id or '' }}</td><td></td></tr>
+          {% endfor %}
+          {% for i in t.invites %}
+          <tr><td>{{ i.label }}</td>
+            <td>{{ 'sub' if i.is_sub else 'player' }}</td>
+            <td style="color:var(--alert);">invited</td>
+            <td></td>
+            <td style="font-size:12px;color:var(--ink-faint);">link made {{ i.sent_at or i.created_at }}{% if i.send_count > 1 %} · {{ i.send_count }} links{% endif %}</td>
+            <td style="font-size:12px;color:var(--ink-faint);">{{ i.steam_hint or '' }}</td>
+            <td style="white-space:nowrap;">
+              <form method="post" action="{{ url_for('admin_invite_resend') }}" style="display:inline;">
+                <input type="hidden" name="invite_id" value="{{ i.id }}"><button type="submit" style="font-size:11px;">New link</button></form>
+              <form method="post" action="{{ url_for('admin_invite_remove') }}" style="display:inline;" onsubmit="return confirm('Remove this invite? Its link stops working.');">
+                <input type="hidden" name="invite_id" value="{{ i.id }}"><button type="submit" style="font-size:11px;">Remove</button></form>
+            </td></tr>
+          {% endfor %}
+          {% if not t.players and not t.invites %}<tr><td colspan="7" style="color:var(--ink-faint);">Empty roster.</td></tr>{% endif %}
+        </tbody>
+      </table>
+      {% else %}
+      <p style="color:var(--ink-faint);">No teams in {{ reg.edition }} yet.</p>
+      {% endfor %}
+    </div>
+  </section>
+{% endblock %}

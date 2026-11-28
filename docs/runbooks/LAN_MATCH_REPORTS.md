@@ -1,0 +1,69 @@
+# LAN match reports: the nightly batch
+
+Box score, weapons and duels for every match of a LAN day, shown on
+`/reports/` in lan-web. Built by `sites/lan-web/tools/build_lan_reports.py`
+from `scripts/build_public_report_v1.py` (report contract 1.3.0).
+
+## The rules this follows
+
+- **One batch per day, after that day's last match.** Never per match, and
+  never while a game is live: the tool refuses if any half is still open on
+  the stats box, or if one of the day's matches has an unfinished half.
+- **Public nightly, after a staff look.** A new batch is visible to staff
+  only. The public sees a day once `stats_published` is on **and** staff have
+  released that day's batch.
+- **Nothing is served from the site folder.** Reports live in
+  `ktp_lan.lan_match_reports`, and every report route checks the publish flag
+  before it reads anything.
+
+## Before the event
+
+1. Migration `0022_match_reports.sql` applied (`python migrate.py`).
+2. `LAN_EDITION` set to the event's edition (for 2027, `denver-2027` or
+   whatever the roster rows carry). The site gate follows it, so the event's
+   stats board is withheld until `stats_published` is on.
+3. Rosters loaded with SteamIDs in `lan_players`, so the batch can name
+   players. A player not on the roster shows under their in-game name, and a
+   name the report's name check rejects shows as `Player N`.
+4. A KTPInfrastructure checkout at `origin/main` on the box that runs the
+   batch, with `pip install -r sites/lan-web/requirements.txt` (the batch
+   needs `jsonschema`). The batch loads the generator from that checkout; set
+   `LAN_REPORT_GENERATOR` to its path if the tool runs from elsewhere.
+5. A read-only MySQL user on the stats database, in the batch's environment:
+   `LAN_STATS_DB_HOST`, `LAN_STATS_DB_PORT`, `LAN_STATS_DB_USER`,
+   `LAN_STATS_DB_PASSWORD`, `LAN_STATS_DB_NAME` (default `hlstatsx_lan`). The
+   batch writes to `ktp_lan` with lan-web's own `LAN_DB_*` settings.
+
+## Each night
+
+Run from `sites/lan-web` in the checkout, once the day's last match has ended.
+
+1. **Dry run.** `python tools/build_lan_reports.py build --day 2027-07-31 --dry-run`
+   lists every match it would write, the team names, and any fallback names.
+   A `FAILED` line names a match it could not build; the others still build.
+2. **Build.** The same command without `--dry-run`. The day is now in staff
+   preview.
+3. **Staff preview.** Signed in as staff, open `/reports/` and check every
+   match of the day. Each page carries a red *Staff preview* banner until the
+   public can see it. Check at least:
+   - both team names, and that each player is on the right team;
+   - any `Player N` fallback names from step 1;
+   - kills and assists look like the match staff watched (assists come from the
+     per-kill assist feed, not the live scoreboard's assist column);
+   - the weapons and duels pages load and are not empty;
+   - every match of the day is listed, and none from another day.
+   If something is wrong, fix the cause and rebuild with `--rerun`. A rerun
+   puts the day back into preview.
+4. **Release.** `python tools/build_lan_reports.py release --day 2027-07-31 --by <your name>`.
+5. **Day 1 only:** turn on `stats_published` from the admin page. Later days
+   appear as soon as their batch is released.
+
+`python tools/build_lan_reports.py status` lists each day's batch and whether
+it is released. `withdraw --day …` pulls a released day back to preview.
+
+## What a report does not carry
+
+No final score (the report contract records play, not the result), no damage
+taken (nothing match-gated records damage received), and no timeline or
+momentum. Sides per half are read off the weapons each team fired; a half
+whose weapons do not clearly point one way shows `Unknown`.

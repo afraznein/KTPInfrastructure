@@ -21,11 +21,13 @@ def all_awards() -> list[dict]:
 def targets(kind: str) -> list[dict]:
     """Selectable options for a category: players (id+label) or teams."""
     if kind == "team":
-        return db.query_all("SELECT id, name AS label FROM lan_teams ORDER BY name")
+        return db.query_all("SELECT id, name AS label FROM lan_teams WHERE edition=%s ORDER BY name",
+                            (settings.edition,))
     return db.query_all(
         "SELECT p.id, CONCAT(p.display_name, ' · ', t.name) AS label "
         "FROM lan_players p JOIN lan_teams t ON t.id = p.team_id "
-        "ORDER BY t.name, p.display_name"
+        "WHERE p.edition=%s ORDER BY t.name, p.display_name",
+        (settings.edition,),
     )
 
 

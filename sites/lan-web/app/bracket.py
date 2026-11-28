@@ -17,6 +17,7 @@ from __future__ import annotations
 import json
 from functools import lru_cache
 
+from .config import edition
 from .schedule import MAX_TEAMS, MIN_TEAMS
 
 BEST_OF = 3                       # default series length
@@ -394,6 +395,28 @@ def first_round_name(n: int) -> str:
         first["stage"], first["label"].rsplit(" · ", 1)[0])
 
 
+def format_facts(n: int | None = None) -> dict:
+    """The weekend's shape for an n-team field, for the pages that explain it."""
+    from . import schedule as sched
+    if n is None:
+        n = sched.team_count()
+    n = n if sched.field_ok(n) else 10
+    rounds = sched.group_rounds(n)
+    playins = n - (1 << (n.bit_length() - 1))
+    return {
+        "n": n,
+        "rounds": rounds,
+        "full_round_robin": rounds == (n - 1 if n % 2 == 0 else n),
+        # An odd field sits one team out per round, and no team twice.
+        "sitting_out": min(rounds, n) if n % 2 else 0,
+        # The generator only holds this as a hard rule from nine teams up.
+        "top4_apart": n >= 9,
+        "byes": bye_count(n) if playins else 0,
+        "playin_teams": 2 * playins,
+        "first_round": first_round_name(n),
+    }
+
+
 # Merged key->meta across all layouts, for label/best_of lookups by callers that
 # don't care which count is active. Hand-built layouts win a shared key; read
 # best_of from active_by_key(), since a generated layout can differ on it.
@@ -422,7 +445,7 @@ def active_count() -> int:
         except ValueError:
             pass
     try:
-        c = db.query_one("SELECT COUNT(*) AS c FROM lan_teams")["c"] or 0
+        c = db.query_one("SELECT COUNT(*) AS c FROM lan_teams WHERE edition=%s", (edition(),))["c"] or 0
     except Exception:
         return 10
     return 10 if c < MIN_TEAMS else MAX_TEAMS if c > MAX_TEAMS else c
@@ -487,7 +510,7 @@ def resolve_slots(rank_map: dict[int, int], outcomes: dict[str, tuple],
 def _rank_map_from_standings():
     from . import db, standings
     from . import schedule as sched
-    teams = db.query_all("SELECT id, name, tag, seed FROM lan_teams")
+    teams = db.query_all("SELECT id, name, tag, seed FROM lan_teams WHERE edition=%s", (edition(),))
     matches = sched.get_matches()
     incomplete = (not matches) or any(m["status"] != "final" for m in matches)
     st = standings.compute_standings(teams, matches) if matches else []

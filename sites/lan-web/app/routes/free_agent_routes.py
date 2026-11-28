@@ -1,0 +1,205 @@
+"""Free agents: the public list, the player's own listing, and the staff view
+that places a free agent on a team.
+
+Placement seats the player directly rather than sending an invite: the invite
+exists so a player agrees to join and gives their own alias and SteamID, and a
+free agent did both when they listed. The new roster row is confirmed at once
+and the listing goes."""
+from __future__ import annotations
+
+from fastapi import APIRouter, HTTPException, Request
+from fastapi.responses import RedirectResponse
+
+from .. import admin_audit, auth, common, db, parse
+from .. import free_agents as fa
+from .. import registration as reg
+from ..config import settings
+from ..templating import templates
+
+router = APIRouter()
+
+
+def _me(request: Request) -> int | None:
+    u = auth.session_user(request)
+    return int(u["discord_id"]) if u else None
+
+
+def _need_me(request: Request) -> int:
+    me = _me(request)
+    if me is None:
+        raise HTTPException(401, "Sign in with Discord first.")
+    return me
+
+
+def _clean(raw, limit: int) -> str:
+    return " ".join((raw or "").split())[:limit]
+
+
+def _ctx(request: Request, **extra) -> dict:
+    ctx = common.base_ctx(request, "registration")
+    ctx["reg"] = reg.status()
+    ctx["steam_help"] = reg.STEAM_ID_HELP
+    ctx["home"] = common.home_url(request)
+    ctx["roles"] = fa.ROLES
+    ctx.update(extra)
+    return ctx
+
+
+# ── public ───────────────────────────────────────────────────────────────
+@router.get("/free-agents", name="free_agents")
+def free_agents_page(request: Request):
+    me = _me(request)
+    return templates.TemplateResponse(request, "free_agents.html", _ctx(
+        request, agents=fa.public_list(),
+        listing=fa.mine(me) if me is not None else None,
+        on_team=reg.my_player(me) if me is not None else None))
+
+
+# ── the player's own listing ─────────────────────────────────────────────
+def _form_page(request: Request, me: int, error: str = "", form: dict | None = None,
+               code: int = 200):
+    listing = fa.mine(me)
+    return templates.TemplateResponse(request, "free_agent_form.html", _ctx(
+        request, listing=listing, on_team=reg.my_player(me), error=error,
+        form=form if form is not None else (listing or {})), status_code=code)
+
+
+@router.get("/free-agents/me", name="free_agent_me")
+def free_agent_me(request: Request):
+    me = _me(request)
+    if me is None:
+        return RedirectResponse(str(request.url_for("login")) + "?next=/free-agents/me",
+                                status_code=303)
+    return _form_page(request, me)
+
+
+@router.post("/free-agents/me", name="free_agent_save")
+async def free_agent_save(request: Request):
+    me = _need_me(request)
+    f = await request.form()
+    form = {
+        "display_name": _clean(f.get("display_name"), fa.ALIAS_MAX),
+        "steam_id": (f.get("steam_id") or "").strip(),
+        "show_steam": 1 if f.get("show_steam") else 0,
+        "role": _clean(f.get("role"), 64),
+        "experience": _clean(f.get("experience"), fa.SHORT_MAX),
+        "availability": _clean(f.get("availability"), fa.SHORT_MAX),
+        "notes": fa.clean_notes(f.get("notes")),
+    }
+
+    def fail(msg):
+        return _form_page(request, me, msg, form, 400)
+
+    if not reg.is_open():
+        return fail(reg.status()["reason"])
+    if reg.my_player(me):
+        return fail(f"You are already on a {settings.edition} roster.")
+    if not form["display_name"]:
+        return fail("Your player alias is required.")
+    if form["role"] not in fa.ROLES:
+        return fail("Pick a preferred class or role.")
+    steam, err = reg.steam_or_error(form["steam_id"])
+    if err:
+        return fail(err)
+    if reg.steam_taken(steam):
+        return fail("That SteamID is already on a roster for this event.")
+    values = (form["display_name"], steam, form["show_steam"], form["role"],
+              form["experience"] or None, form["availability"] or None, form["notes"] or None)
+    if fa.mine(me):
+        db.execute(
+            "UPDATE lan_free_agents SET display_name=%s, steam_id=%s, show_steam=%s, role=%s, "
+            "experience=%s, availability=%s, notes=%s, updated_at=NOW() "
+            "WHERE discord_id=%s AND edition=%s", (*values, me, settings.edition))
+    else:
+        u = auth.session_user(request)
+        try:
+            db.execute(
+                "INSERT INTO lan_free_agents (edition, discord_id, discord_name, display_name, "
+                "steam_id, show_steam, role, experience, availability, notes) "
+                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+                (settings.edition, me, _clean(u.get("discord_name"), 64) or None, *values))
+        except Exception:
+            return fail("You are already listed.")
+    return RedirectResponse(request.url_for("free_agent_me"), status_code=303)
+
+
+@router.post("/free-agents/me/withdraw", name="free_agent_withdraw")
+async def free_agent_withdraw(request: Request):
+    # Not gated on registration being open: taking your details off a public
+    # page should never depend on a switch.
+    me = _need_me(request)
+    db.execute("DELETE FROM lan_free_agents WHERE discord_id=%s AND edition=%s",
+               (me, settings.edition))
+    return RedirectResponse(request.url_for("free_agents"), status_code=303)
+
+
+# ── staff ────────────────────────────────────────────────────────────────
+@router.get("/admin/free-agents", name="admin_free_agents")
+def admin_free_agents(request: Request):
+    auth.require_admin(request)
+    teams = reg.admin_teams()
+    for t in teams:
+        t["used"] = reg.roster_used(t["id"])
+    ctx = common.base_ctx(request, "admin")
+    ctx.update(reg=reg.status(), agents=fa.admin_list(), teams=teams,
+               error=request.session.pop("fa_error", None))
+    return templates.TemplateResponse(request, "admin_free_agents.html", ctx)
+
+
+def _back(request: Request, error: str | None = None) -> RedirectResponse:
+    if error:
+        request.session["fa_error"] = error
+    return RedirectResponse(request.url_for("admin_free_agents"), status_code=303)
+
+
+@router.post("/admin/free-agents/place", name="admin_free_agent_place")
+async def admin_free_agent_place(request: Request):
+    auth.require_admin(request)
+    f = await request.form()
+    aid, tid = parse.as_int(f.get("agent_id")), parse.as_int(f.get("team_id"))
+    agent = fa.by_id(aid) if aid is not None else None
+    team = reg.team(tid) if tid is not None else None
+    if agent is None:
+        return _back(request, "That free agent is no longer listed.")
+    if team is None:
+        return _back(request, "Pick a team in this edition.")
+    if db.query_one("SELECT id FROM lan_players WHERE discord_id=%s AND edition=%s",
+                    (agent["discord_id"], settings.edition)):
+        return _back(request, f"{agent['display_name']} is already on a roster.")
+    if reg.steam_taken(agent["steam_id"]):
+        return _back(request, f"{agent['display_name']}'s SteamID is already on a roster.")
+    if reg.roster_used(tid) >= settings.roster_max:
+        return _back(request, f"{team['name']} has no free seat ({settings.roster_max} max, "
+                              "pending invites included).")
+    is_sub = 1 if f.get("is_sub") else 0
+    try:
+        db.execute_all([
+            ("INSERT INTO lan_players (edition, team_id, discord_id, discord_name, steam_id, "
+             "display_name, is_captain, is_sub) "
+             "SELECT edition, %s, discord_id, discord_name, steam_id, display_name, 0, %s "
+             "FROM lan_free_agents WHERE id=%s AND edition=%s",
+             (tid, is_sub, aid, settings.edition)),
+            ("DELETE FROM lan_free_agents WHERE id=%s AND edition=%s", (aid, settings.edition)),
+            admin_audit.stmt_request(request, "free_agent_place", f"team:{tid}",
+                                     None, f"{agent['display_name']}{' (sub)' if is_sub else ''}"),
+        ])
+    except Exception:
+        return _back(request, f"{agent['display_name']} could not be placed. "
+                              "They may have just joined a roster.")
+    return _back(request)
+
+
+@router.post("/admin/free-agents/remove", name="admin_free_agent_remove")
+async def admin_free_agent_remove(request: Request):
+    auth.require_admin(request)
+    f = await request.form()
+    aid = parse.as_int(f.get("agent_id"))
+    agent = fa.by_id(aid) if aid is not None else None
+    if agent is None:
+        return _back(request)
+    db.execute_all([
+        ("DELETE FROM lan_free_agents WHERE id=%s AND edition=%s", (aid, settings.edition)),
+        admin_audit.stmt_request(request, "free_agent_remove", f"free_agent:{aid}",
+                                 agent["display_name"], None),
+    ])
+    return _back(request)

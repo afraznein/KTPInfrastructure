@@ -4,13 +4,15 @@ from fastapi.responses import RedirectResponse
 
 from .. import auth, common, db, seeding
 from .. import schedule as sched
+from ..config import edition
 from ..templating import templates
 
 router = APIRouter()
 
 
 def _teams_by_id() -> dict[int, dict]:
-    return {t["id"]: t for t in db.query_all("SELECT id, name, tag, seed FROM lan_teams ORDER BY name")}
+    return {t["id"]: t for t in db.query_all(
+        "SELECT id, name, tag, seed FROM lan_teams WHERE edition=%s ORDER BY name", (edition(),))}
 
 
 @router.get("/poll", name="poll")
@@ -36,7 +38,8 @@ async def poll_submit(request: Request):
         raise HTTPException(403, "The seeding poll is closed.")
     form = await request.form()
     ranks = {int(k[5:]): int(v) for k, v in form.items() if k.startswith("rank_") and v}
-    others = [t["id"] for t in db.query_all("SELECT id FROM lan_teams") if t["id"] != ident["team_id"]]
+    others = [t["id"] for t in db.query_all("SELECT id FROM lan_teams WHERE edition=%s", (edition(),))
+              if t["id"] != ident["team_id"]]
     # must rank every other team exactly once with a clean 1..N permutation
     if set(ranks) != set(others) or sorted(ranks.values()) != list(range(1, len(others) + 1)):
         raise HTTPException(400, "Rank every other team exactly once, 1..N with no repeats.")

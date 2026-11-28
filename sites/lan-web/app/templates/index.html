@@ -16,7 +16,7 @@
         <dt>Saturday</dt>  <dd>01 AUGUST 2026 · GROUP STAGE</dd>
         <dt>Sunday</dt>    <dd>02 AUGUST 2026 · PLAYOFFS &amp; FINALS</dd>
         <dt>Venue</dt>     <dd>Philadelphia, Pennsylvania — TAP Esport Center (Chinatown), basement floor, 924 Cherry St.</dd>
-        <dt>Teams</dt>     <dd>12 teams max, 5–7 players each. <strong>{{ team_count }}/12</strong> teams confirmed.</dd>
+        <dt>Teams</dt>     <dd>{% set cap = team_cap() %}{% if cap %}{{ cap }} teams max, {% endif %}5–7 players each. <strong>{{ team_count }}{% if cap %}/{{ cap }}{% endif %}</strong> teams confirmed.</dd>
         <dt>Entry fee</dt> <dd><strong>$160</strong> full weekend &nbsp;·&nbsp; <strong>$50</strong> Friday draft only</dd>
         <dt>Payment</dt>   <dd>Through your captain. Initial deposit fronted by <strong>las1k64</strong> — much obliged.</dd>
         <dt>Discord</dt>   <dd>Official Discord: <a href="https://discord.gg/bDw2NmEFj2">discord.gg/bDw2NmEFj2</a></dd>

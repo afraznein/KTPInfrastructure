@@ -12,6 +12,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import RedirectResponse, Response
 
 from .. import auth, common, db
+from ..config import edition
 from ..templating import templates
 
 router = APIRouter()
@@ -61,7 +62,8 @@ def _draft_pool() -> list[list[str]]:
 
 @router.get("/checkin", name="checkin")
 def checkin_page(request: Request):
-    teams = db.query_all("SELECT id, name, tag, checked_in_at FROM lan_teams ORDER BY name")
+    teams = db.query_all("SELECT id, name, tag, checked_in_at FROM lan_teams WHERE edition=%s ORDER BY name",
+                         (edition(),))
     for t in teams:
         roster = db.query_all(
             "SELECT display_name, is_captain, checked_in_at FROM lan_players "
@@ -130,6 +132,8 @@ def checkin_team(request: Request):
 def checkin_reset(request: Request):
     """Staff: clear the whole board so the next pass (Friday -> Saturday) starts fresh."""
     auth.require_admin(request)
-    db.execute("UPDATE lan_players SET checked_in_at=NULL WHERE checked_in_at IS NOT NULL")
-    db.execute("UPDATE lan_teams SET checked_in_at=NULL WHERE checked_in_at IS NOT NULL")
+    db.execute("UPDATE lan_players SET checked_in_at=NULL WHERE checked_in_at IS NOT NULL AND edition=%s",
+               (edition(),))
+    db.execute("UPDATE lan_teams SET checked_in_at=NULL WHERE checked_in_at IS NOT NULL AND edition=%s",
+               (edition(),))
     return RedirectResponse(request.url_for("checkin"), status_code=303)

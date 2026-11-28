@@ -21,6 +21,32 @@ only when every player value is available, and must equal the player sum.
 Every metric has closed `availability`, `confidence`, and `reason_code` fields.
 Null/status contradictions are invalid, not presentation choices.
 
+## Weapons and duels (contract 1.3.0)
+
+Contract 1.3.0 adds two optional report sections. A bundle built without them
+is byte-identical to 1.2.0 and still carries `contract_version: 1.2.0`; a
+bundle that carries either one moves all three families to `1.3.0` together.
+A 1.2.0 report carrying either section is invalid. Consumers of 1.3.0 must
+treat each section as optional.
+
+- `weapons[]`: one row per player and weapon, with `name`, `team_key`,
+  `weapon` (a public token), `kills`, `headshots`, `damage_dealt`, `shots`,
+  `hits`, `raw_accuracy` and `hit_groups` (`head`, `chest`, `stomach`, `arms`,
+  `legs`, or null when not supplied). `raw_accuracy = hits / shots`, null when
+  shots are zero; it is not capped at 1, because one projectile can hit more
+  than one player.
+- `duels[]`: one row per ordered killer/victim pairing, with both display names
+  and team keys, `kills`, `headshots` (nullable) and `cross_team`, which the
+  producer derives from the two team keys. Team-kill pairings are kept and
+  marked `cross_team: false`.
+
+Rows reference players by `(team_key, name)`, so names must be unique within a
+team when either section is present. Both sections are descriptive and are
+not reconciled against the box score: weapon kills come from per-weapon
+counters that include team kills. Rows are canonically ordered by team key,
+then case-folded name, then weapon or victim. No identifier field exists in
+either row, and the same recursive privacy guard scans both.
+
 ## Team identity
 
 `team_a` and `team_b` are match-scoped public keys. `display_name` is validated

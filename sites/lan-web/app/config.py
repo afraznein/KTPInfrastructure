@@ -33,6 +33,11 @@ class Settings:
     match_slugs_path: str
     owner_discord_id: str
     edition: str
+    registration_enabled: bool
+    registration_closes: str
+    roster_max: int
+    team_cap: int | None
+    entry_fee: str
     photo_thumb_px: int
     admin_discord_ids: frozenset
     master_admin_discord_ids: frozenset
@@ -103,6 +108,14 @@ def load() -> Settings:
         # The edition registration reads and writes. Rosters are kept between
         # events, so the next one starts by changing this, not by clearing them.
         edition=(os.getenv("LAN_EDITION") or "").strip() or "philly-2026",
+        # Off unless set, so deploying this cannot open sign-ups on a past
+        # edition: switching LAN_EDITION and this together is the opening act.
+        registration_enabled=os.getenv("LAN_REGISTRATION", "").lower() in ("1", "true", "yes"),
+        # ISO 8601 with an offset, e.g. 2027-06-30T23:59:00-06:00. Unset = open.
+        registration_closes=(os.getenv("LAN_REGISTRATION_CLOSES") or "").strip(),
+        roster_max=as_int(os.getenv("LAN_ROSTER_MAX"), 10) or 10,
+        team_cap=as_int(os.getenv("LAN_TEAM_CAP")) or None,
+        entry_fee=(os.getenv("LAN_ENTRY_FEE") or "").strip(),
         photo_thumb_px=int(os.getenv("LAN_PHOTO_THUMB_PX", "480")),
         admin_discord_ids=_parse_ids(os.getenv("LAN_ADMIN_DISCORD_IDS", "")),
         master_admin_discord_ids=_parse_ids(
@@ -126,3 +139,8 @@ def load() -> Settings:
 
 
 settings = load()
+
+
+def edition() -> str:
+    """The edition team and player reads scope to, looked up at call time."""
+    return settings.edition

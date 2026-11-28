@@ -9,3 +9,6 @@ python-multipart>=0.0.9
 # optional: gallery thumbnails. Without it uploads still work, the grid
 # just loads originals (app/photos.py degrades rather than failing).
 pillow>=10.0
+# tools/build_lan_reports.py only: the report generator validates its output
+# against the JSON schemas.
+jsonschema>=4.18
