@@ -10,6 +10,10 @@ development candidates. It is not wire-compatible with their incomplete
 payload versioning and must be consumed as the three family names plus the full
 `contract_version: 1.2.0`; no earlier candidate is a production release.
 
+Contract `1.3.0` adds optional `weapons` and `duels` report sections; see
+`metric-contract.md` § Weapons and duels and decision 17. Output without them
+stays `1.2.0`.
+
 ## Public documents
 
 The website may consume only these three validated documents:

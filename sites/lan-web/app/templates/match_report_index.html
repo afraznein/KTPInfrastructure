@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
+<title>Match reports · WSDoD</title>
+<link rel="stylesheet" href="{{ url_for('static', path='report.css') }}">
+</head>
+<body>
+<div class="wrap">
+  <div class="brand"><span><b>WSDoD</b> · World Series of DoD</span></div>
+  <div class="eyebrow">Match reports</div>
+  <h1>Box scores, weapons and duels</h1>
+  {% if is_staff and not published %}<div class="preview">Staff preview. Stats are not published, so the public cannot see this page.</div>{% endif %}
+  {% if not days %}
+  <section class="panel"><p class="note">No reports yet. Each day's reports appear the night after its last match.</p></section>
+  {% endif %}
+  {% for day, rows in days.items() %}
+  <section class="panel day">
+    <h2>{{ day }}</h2>
+    <ul>
+    {% for r in rows %}
+      <li><a href="{{ url_for('match_report_box', match_key=r.match_key) }}">{{ r.team_a }} vs {{ r.team_b }}</a> · {{ r.map_name|replace('dod_', '') }}{% if is_staff and r.released_at is none %}<span class="tag">unreleased</span>{% endif %}</li>
+    {% endfor %}
+    </ul>
+  </section>
+  {% endfor %}
+</div>
+</body>
+</html>

@@ -8,7 +8,7 @@ from fastapi.responses import Response
 from .. import auth, bracket as bkt
 from .. import common, db, ics, registration, seeding
 from .. import schedule as sched
-from ..config import settings
+from ..config import edition, settings
 from ..templating import templates
 
 router = APIRouter()
@@ -121,7 +121,9 @@ def team_detail(request: Request, team_id: int):
 
 @router.get("/rules", name="rules")
 def rules(request: Request):
-    return templates.TemplateResponse(request, "rules.html", common.base_ctx(request, "rules"))
+    ctx = common.base_ctx(request, "rules")
+    ctx["fmt"] = bkt.format_facts()
+    return templates.TemplateResponse(request, "rules.html", ctx)
 
 
 @router.get("/watch", name="watch")

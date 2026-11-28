@@ -1,0 +1,62 @@
+{% extends "reg_base.html" %}
+{% set nav = 'fa' %}
+{% block title %}My free-agent listing{% endblock %}
+{% block content %}
+<header class="hero">
+  <div class="eyebrow">Free agents · {{ reg.edition }}</div>
+  <h1>{% if listing %}Your <span class="accent">listing</span>{% else %}List yourself as a <span class="accent">free agent</span>{% endif %}</h1>
+  <p class="lede">For players without a team. Captains browse the list, and staff can place you on a
+    team, which takes you off it.</p>
+</header>
+
+{% if error %}<div class="note-box"><b>Not saved.</b> {{ error }}</div>{% endif %}
+
+<section>
+  {% if on_team %}
+  <div class="note-box">You are on <b>{{ on_team.team_name }}</b> for {{ reg.edition }}, so you cannot list yourself as a free agent.</div>
+  {% elif not reg.open and not listing %}
+  <div class="note-box">{{ reg.reason }}</div>
+  {% else %}
+  <div class="panel measure">
+    <div class="head">{{ 'Edit your listing' if listing else 'Your listing' }}</div>
+    <div class="body">
+      <div class="note-box public-warn"><b>Everything you enter here is shown publicly</b> on the free-agent
+        list, except your SteamID unless you tick the box to include it.</div>
+      {% if not reg.open %}<div class="note-box">{{ reg.reason }} Your listing can no longer be edited, but you can still withdraw it.</div>{% endif %}
+      <form method="post" action="{{ url_for('free_agent_save') }}">
+        <div class="field"><label for="display_name">Player alias</label>
+          <input type="text" id="display_name" name="display_name" maxlength="64" required
+                 value="{{ form.display_name or session_user.discord_name }}"></div>
+        <div class="field"><label for="role">Preferred class or role</label>
+          <select id="role" name="role" required>
+            <option value="">Choose one</option>
+            {% for r in roles %}<option value="{{ r }}"{{ ' selected' if form.role == r }}>{{ r }}</option>{% endfor %}
+          </select></div>
+        <div class="field"><label for="experience">Experience <span class="soft">(optional)</span></label>
+          <input type="text" id="experience" name="experience" maxlength="200"
+                 placeholder="leagues, seasons, LANs" value="{{ form.experience or '' }}"></div>
+        <div class="field"><label for="availability">Availability <span class="soft">(optional)</span></label>
+          <input type="text" id="availability" name="availability" maxlength="200"
+                 placeholder="practice nights, time zone" value="{{ form.availability or '' }}"></div>
+        <div class="field"><label for="steam_id">SteamID</label>
+          <input type="text" id="steam_id" name="steam_id" maxlength="40" required
+                 placeholder="STEAM_0:1:12345" value="{{ form.steam_id or '' }}">
+          <p class="hint">{{ steam_help }} Staff need it to place you on a team.</p></div>
+        <label class="check"><input type="checkbox" name="show_steam" value="1"{{ ' checked' if form.show_steam }}>
+          Show my SteamID on the public list</label>
+        <div class="field"><label for="notes">Notes <span class="soft">(optional)</span></label>
+          <p class="hint" id="notes-public"><b>Shown publicly.</b> Anyone can read what you write here.</p>
+          <textarea id="notes" name="notes" maxlength="1000" aria-describedby="notes-public">{{ form.notes or '' }}</textarea></div>
+        {% if reg.open %}<button class="btn" type="submit">{{ 'Save changes' if listing else 'List me' }}</button>{% endif %}
+      </form>
+      {% if listing %}
+      <form method="post" action="{{ url_for('free_agent_withdraw') }}" class="mt16"
+            onsubmit="return confirm('Take your listing off the free-agent list?');">
+        <button class="btn ghost" type="submit">Withdraw my listing</button>
+      </form>
+      {% endif %}
+    </div>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

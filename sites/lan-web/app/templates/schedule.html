@@ -161,18 +161,27 @@
     {% endif %}
 
       <h3 style="margin-top:30px;">Why this schedule — strength of schedule</h3>
-      <p><strong>The format.</strong> Ten teams, six rounds, one map each (best-of-one). It's a
-         <em>partial</em> round-robin — each team plays six of the other nine, never the same opponent twice.</p>
-      <p><strong>How the six opponents are chosen.</strong> A careless draw can hand one team a
+      {% set games = fmt.rounds - 1 if fmt.sitting_out else fmt.rounds %}
+      <p><strong>The format.</strong> {{ fmt.n }} teams, {{ fmt.rounds }} rounds, one map each (best-of-one).
+         {% if fmt.full_round_robin %}It's a full round-robin — every team plays every other team once.
+         {% else %}It's a <em>partial</em> round-robin — each team plays {{ games }} of the other {{ fmt.n - 1 }},
+         never the same opponent twice.{% endif %}
+         {% if fmt.sitting_out %}With an odd field one team sits out each round, and no team sits out twice, so
+         {{ fmt.sitting_out }} teams play {{ games }} games and {% if fmt.n > fmt.sitting_out %}the rest play {{ fmt.rounds }}{% else %}nobody plays more{% endif %}.
+         Standings use win percentage, so the sit-out costs nothing.{% endif %}</p>
+      {% if not fmt.full_round_robin %}
+      <p><strong>How the opponents are chosen.</strong> A careless draw can hand one team a
          murderers' row while another cruises, which would distort the standings. To prevent that we score
-         each team's slate by its <em>strength of schedule</em> — the sum of its six opponents' seed numbers —
-         and pick the set of pairings that makes that number as equal as possible across all ten teams.
-         On the schedule we're running, every team's slate lands near the fair average (about <strong>33</strong> on
+         each team's slate by its <em>strength of schedule</em> — its opponents' seed numbers —
+         and pick the set of pairings that makes that number as equal as possible across all {{ fmt.n }} teams.
+         {% if fmt.n == 10 %}On the schedule we're running, every team's slate lands near the fair average (about <strong>33</strong> on
          the 1–10 seed scale), and the spread between the easiest and hardest slate is a small fraction of what a
-         naive seed-fold would hand out. No one runs a gauntlet; no one coasts.</p>
-      <p><strong>Two rules baked in.</strong> No rematches, and the top four seeds never meet before
+         naive seed-fold would hand out.{% endif %} No one runs a gauntlet; no one coasts.</p>
+      {% endif %}
+      <p><strong>{% if fmt.top4_apart %}Rules{% else %}A rule{% endif %} baked in.</strong> No rematches{% if fmt.top4_apart %}, and the top four seeds never meet before
          Round 4 — so the marquee games land late and no contender's standing is settled by a brutal
-         early draw. The upshot: Sunday's seeding reflects how teams actually played, not who they drew.</p>
+         early draw{% endif %}. Seeds 1 and 2 meet in the last round. The upshot: Sunday's seeding reflects how
+         teams actually played, not who they drew.</p>
 
       <h3 style="margin-top:30px;">How standings are decided</h3>
       <p>Teams are ranked by, in order:</p>
@@ -182,13 +191,13 @@
         <li><strong>Buchholz</strong> — the sum of <em>your opponents'</em> win totals. A high Buchholz means
             the teams you faced did well themselves — i.e. you came through a tougher field — so ties break in
             favor of the harder road. (It's the classic Swiss-chess tiebreaker.)</li>
-        <li><strong>Score differential</strong> — points for minus points against, across your six games.
-            Every round is the same map for all five matches, so the field's six maps are identical and the
-            totals compare like with like.</li>
+        <li><strong>Score differential</strong> — points for minus points against, across your group games.
+            Every match in a round is on the same map, so the totals compare like with like.</li>
         <li><strong>Group seed</strong> — the pre-event captains'-ballot seed, as the final fallback.</li>
       </ol>
-      <p style="font-size:13px;color:var(--ink-faint);">Seeds 1–6 bye straight to Sunday's Quarterfinals; seeds
-         7–10 open in the play-in. Final standing for everyone is played out in the consolation bracket.</p>
+      <p style="font-size:13px;color:var(--ink-faint);">{% if fmt.playin_teams %}Seeds 1–{{ fmt.byes }} bye straight to Sunday's {{ fmt.first_round }}; seeds
+         {{ fmt.byes + 1 }}–{{ fmt.n }} open in the play-in.{% else %}All {{ fmt.n }} teams start Sunday in the {{ fmt.first_round }}.{% endif %}
+         Final standing for everyone is played out in the consolation bracket.</p>
 
       <h3 style="margin-top:30px;">Saturday timetable
         <a href="{{ url_for('schedule_ics') }}" style="font-size:12px;font-family:var(--typed);color:var(--wsdod-blue);margin-left:10px;">&#43; calendar (.ics)</a></h3>

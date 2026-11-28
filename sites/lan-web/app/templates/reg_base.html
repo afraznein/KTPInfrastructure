@@ -17,6 +17,7 @@
     <a class="navlink" href="{{ home }}">Event</a>
     <a class="navlink{{ ' on' if nav == 'teams' }}" href="{{ url_for('registration') }}">Registered teams</a>
     <a class="navlink{{ ' on' if nav == 'mine' }}" href="{{ url_for('register_team') }}">My team</a>
+    <a class="navlink{{ ' on' if nav == 'fa' }}" href="{{ url_for('free_agents') }}">Free agents</a>
     {% if is_admin %}<a class="navlink" href="{{ url_for('admin_registration') }}">Staff</a>{% endif %}
     {% if session_user %}
     <span class="who"><b>{{ session_user.discord_name }}</b> <a href="{{ url_for('logout') }}?next={{ request.url.path|urlencode }}">sign out</a></span>
