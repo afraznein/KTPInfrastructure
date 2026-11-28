@@ -38,8 +38,9 @@ app/
   match_stats.py per-match scoreboard, gated on stats_published
   templates/     field-manual base + per-feature pages
   registration.py  team registration rules: SteamID normalising, open/closed, invite tokens
-migrations/      0001 … 0021. Awards framework is 0015-0018; 0020 scopes rosters by edition;
-                 0021 adds team registration and invite links.
+  free_agents.py   free-agent list reads; the public one never selects an unticked SteamID
+migrations/      0001 … 0022. Awards framework is 0015-0018; 0020 scopes rosters by edition;
+                 0021 adds team registration and invite links; 0022 adds free agents.
 migrate.py       idempotent migration runner (tracks applied files)
 tools/lan_admin.py   CLI to seed teams/players + link Discord IDs
 tools/load_match_scoreboard.py  loads the generated per-match scoreboard
@@ -75,6 +76,21 @@ export a CSV. Everything is scoped to `LAN_EDITION`.
   mints another and kills the old one.
 - SteamIDs are validated and stored as `STEAM_0:Y:Z`, ported from keep-the-prac's
   `normalizeTypedSteamId`.
+
+### Free agents
+
+`/free-agents` is the public list, `/free-agents/me` is a signed-in player's own
+listing, and `/admin/free-agents` is where staff place a free agent on a team or
+remove a listing. Same edition scope and the same `LAN_REGISTRATION` switch.
+
+- Public by operator ruling: alias, class or role, experience, availability and
+  notes. The SteamID is collected for staff and shown only if the player ticks
+  to include it. The form says beside the notes field that it is all public.
+- Withdrawing works even after registration closes.
+- Placement seats the player directly as a confirmed roster row (no invite: they
+  already gave their alias and SteamID) and deletes the listing in one
+  transaction, recorded in the staff action log. It respects `LAN_ROSTER_MAX`,
+  counting pending invites. Anyone who joins a roster by invite drops off the list.
 
 ## Local dev
 
