@@ -32,6 +32,7 @@ class Settings:
     site_at_root: bool
     match_slugs_path: str
     owner_discord_id: str
+    edition: str
     photo_thumb_px: int
     admin_discord_ids: frozenset
     master_admin_discord_ids: frozenset
@@ -99,6 +100,9 @@ def load() -> Settings:
         # Deliberately one id, not the admin list: closing a vote ends it for
         # everyone, so it does not widen when staff are added.
         owner_discord_id=os.getenv("LAN_OWNER_DISCORD_ID", "218890328273321984"),
+        # The edition registration reads and writes. Rosters are kept between
+        # events, so the next one starts by changing this, not by clearing them.
+        edition=(os.getenv("LAN_EDITION") or "").strip() or "philly-2026",
         photo_thumb_px=int(os.getenv("LAN_PHOTO_THUMB_PX", "480")),
         admin_discord_ids=_parse_ids(os.getenv("LAN_ADMIN_DISCORD_IDS", "")),
         master_admin_discord_ids=_parse_ids(
