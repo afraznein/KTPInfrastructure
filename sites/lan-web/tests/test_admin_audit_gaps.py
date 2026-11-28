@@ -85,28 +85,25 @@ PLAYER = {"display_name": "nein", "steam_id": "STEAM_0:0:1", "discord_id": DID}
 
 
 def edit(client, **over):
-    data = {"player_id": "1", "display_name": "nein", "steam_id": "STEAM_0:0:1",
-            "discord_id": str(DID)}
+    data = {"player_id": "1", "display_name": "nein"}
     data.update(over)
     return client.post("/admin/player/edit", data=data, follow_redirects=False)
 
 
-def test_rewriting_a_roster_discord_id_is_recorded_with_both_ids(staff, staff_db):
-    """The one that mattered: a grant's label comes from the roster, so moving
-    a discord_id silently re-attributes it. Both ids have to be in the row."""
+def test_a_rename_is_recorded_and_the_ids_ride_along_unchanged(staff, staff_db):
     staff_db.add("SELECT display_name, steam_id, discord_id FROM lan_players", dict(PLAYER))
-    assert edit(staff, discord_id=str(OTHER)).status_code == 303
+    assert edit(staff, display_name="nein_").status_code == 303
     _, _, action, target, old, new = one_audit(staff_db)
     assert (action, target) == ("player_edit", "player:1")
-    assert str(DID) in old and str(OTHER) in new
-    assert str(OTHER) not in old and str(DID) not in new
+    assert str(DID) in old and str(DID) in new and "nein_" in new
 
 
-def test_clearing_a_roster_discord_id_is_recorded(staff, staff_db):
+@pytest.mark.parametrize("field", ["steam_id", "discord_id"])
+def test_the_old_form_cannot_move_an_identifier(staff, staff_db, field):
+    """Re-binding lives on the identity page, behind a reason and a collision check."""
     staff_db.add("SELECT display_name, steam_id, discord_id FROM lan_players", dict(PLAYER))
-    edit(staff, discord_id="")
-    _, _, _, _, old, new = one_audit(staff_db)
-    assert str(DID) in old and "discord -" in new
+    assert edit(staff, **{field: str(OTHER)}).status_code == 400
+    assert staff_db.writes == [] and staff_db.txns == []
 
 
 def test_an_edit_that_changes_nothing_records_nothing(staff, staff_db):

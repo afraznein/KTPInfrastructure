@@ -162,9 +162,8 @@
                   <form method="post" action="{{ url_for('admin_player_edit') }}" style="display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-top:5px;">
                     <input type="hidden" name="player_id" value="{{ p.id }}">
                     <input name="display_name" value="{{ p.display_name }}" required placeholder="alias" style="width:8rem;">
-                    <input name="steam_id" value="{{ p.steam_id or '' }}" placeholder="STEAM_0:1:…" style="width:10rem;">
-                    <input name="discord_id" value="{{ p.discord_id or '' }}" placeholder="discord id" style="width:9rem;">
                     <button type="submit">Save</button>
+                    <a href="{{ url_for('admin_identity_player', player_id=p.id) }}" style="font-size:12px;">SteamID / Discord</a>
                   </form>
                 </details>
               </td>
