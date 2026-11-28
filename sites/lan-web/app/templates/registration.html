@@ -1,0 +1,51 @@
+{% extends "reg_base.html" %}
+{% set nav = 'teams' %}
+{% block title %}Registered teams{% endblock %}
+{% block content %}
+<header class="hero">
+  <div class="eyebrow">Team registration · {{ reg.edition }}</div>
+  <h1>Registered <span class="accent">teams</span></h1>
+  <p class="lede">A captain signs in with Discord and registers the team, then sends each player
+    an invite link. A player is <b>confirmed</b> once they open their link, sign in and confirm
+    their SteamID. Teams appear here once staff approve them.</p>
+  {% include "_reg_terms.html" %}
+</header>
+
+<section>
+  <div class="sec-head">
+    <h2>{{ teams|length }} team{{ '' if teams|length == 1 else 's' }}</h2>
+    {% if pending %}<span class="meta">{{ pending }} more awaiting staff approval</span>{% endif %}
+  </div>
+  {% if mine %}
+  <p class="prose mt8">You are on <b>{{ mine.team_name }}</b>. <a href="{{ url_for('register_team') }}">Manage your registration</a>.</p>
+  {% elif reg.open %}
+  <p class="mt8"><a class="btn" href="{{ url_for('register_team') }}">Register a team</a></p>
+  <p class="hint mt8">No team? <a href="{{ url_for('free_agents') }}">List yourself as a free agent</a>.</p>
+  {% else %}
+  <div class="note-box">{{ reg.reason }}</div>
+  {% endif %}
+
+  {% if teams %}
+  <div class="teamgrid mt16">
+    {% for t in teams %}
+    <article class="panel teamcard">
+      <div class="head"><b>{{ t.name }}</b><span class="n">{{ t.tag or '' }}</span></div>
+      <div class="body">
+        <ol class="roster">
+          {% for p in t.players %}
+          <li><span class="num">{{ loop.index }}</span>
+            <span class="nm">{{ p.display_name }}</span>
+            {% if p.is_captain %}<span class="cpt">CPT</span>{% elif p.is_sub %}<span class="sub">SUB</span>{% endif %}</li>
+          {% else %}
+          <li><span class="hint">No confirmed players yet.</span></li>
+          {% endfor %}
+        </ol>
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+  {% else %}
+  <p class="hint mt16">No teams yet.</p>
+  {% endif %}
+</section>
+{% endblock %}
