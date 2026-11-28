@@ -1,10 +1,17 @@
-"""Saturday group stage — the fixed, seed-balanced 6-round schedule.
+"""Saturday group stage — the seed-balanced 6-round schedule.
 
-Pairings are by SEED (1..10), not team. This is the balanced schedule verified
-in design: round-1 fold, top-4 seeds never meet before round 4, 1v2 closes the
-day, strength-of-schedule variance ~6.6. Team names overlay once seeds lock;
-until then the page shows seed slots, so it generates fine before the poll."""
+Pairings are by SEED, not team. 10, 11 and 12 teams run the hand-verified tables
+below (round-1 fold, top-4 seeds never meet before round 4, 1v2 closes the day).
+Every other field from MIN_TEAMS to MAX_TEAMS is drawn by generated_schedule(),
+which holds the same rules. Team names overlay once seeds lock; until then the
+page shows seed slots, so it generates fine before the poll."""
 from __future__ import annotations
+
+import random
+from functools import lru_cache
+
+MIN_TEAMS, MAX_TEAMS = 4, 24
+GROUP_ROUNDS = 6
 
 # Each round: (seedA, seedB) pairs. Verified 10-team balanced schedule.
 SCHEDULE_10 = [
@@ -42,6 +49,89 @@ SCHEDULE_12 = [
 SCHEDULES = {10: SCHEDULE_10, 11: SCHEDULE_11, 12: SCHEDULE_12}
 
 
+def group_rounds(n: int) -> int:
+    """Rounds the group stage runs: six, or a full round-robin if that is shorter."""
+    return min(GROUP_ROUNDS, n - 1 if n % 2 == 0 else n)
+
+
+def _circle(order: list[int]) -> list[list[tuple[int, int]]]:
+    """Circle-method round-robin over `order` (even length; 0 is the bye)."""
+    fixed, rot = order[0], order[1:]
+    rounds = []
+    for _ in range(len(order) - 1):
+        line = [fixed] + rot
+        rounds.append([tuple(sorted((line[i], line[-1 - i]))) for i in range(len(line) // 2)])
+        rot = rot[-1:] + rot[:-1]
+    return rounds
+
+
+def _top4_clashes(rnd) -> int:
+    return sum(1 for a, b in rnd if a <= 4 and b <= 4)
+
+
+def opponent_spread(rounds, n: int) -> float:
+    """Variance of each seed's MEAN opponent seed; the mean keeps byes from counting."""
+    tot, games = [0] * (n + 1), [0] * (n + 1)
+    for rnd in rounds:
+        for a, b in rnd:
+            tot[a] += b; tot[b] += a
+            games[a] += 1; games[b] += 1
+    means = [tot[s] / games[s] for s in range(1, n + 1) if games[s]]
+    mu = sum(means) / len(means)
+    return sum((m - mu) ** 2 for m in means) / len(means)
+
+
+@lru_cache(maxsize=None)
+def generated_schedule(n: int, trials: int = 150) -> list[list[tuple[int, int]]]:
+    """A balanced group draw for any field, taken as a subset of round-robin rounds.
+
+    Rounds of one round-robin never repeat a pair, and an odd field byes each team
+    at most once. Hard rules first (1v2 closes; top-4 clashes out of rounds 1-3),
+    then the most even mean-opponent seed. Seeded by n, so a draw never moves."""
+    if not MIN_TEAMS <= n <= MAX_TEAMS:
+        raise ValueError(f"Saturday supports {MIN_TEAMS}–{MAX_TEAMS} teams.")
+    rng = random.Random(n)
+    want = group_rounds(n)
+    best = None
+    for _ in range(trials):
+        order = list(range(1, n + 1)) + ([0] if n % 2 else [])
+        rng.shuffle(order)
+        full = [[p for p in rnd if 0 not in p] for rnd in _circle(order)]
+        closer = next(i for i, r in enumerate(full) if (1, 2) in r)
+        rest = [i for i in range(len(full)) if i != closer]
+
+        def score(pick):
+            rounds = sorted((full[i] for i in pick), key=_top4_clashes) + [full[closer]]
+            early = sum(_top4_clashes(r) for r in rounds[:3])
+            return (early, opponent_spread(rounds, n)), rounds
+
+        pick = rng.sample(rest, want - 1)
+        cur, rounds = score(pick)
+        improved = True
+        while improved:
+            improved = False
+            for slot in range(len(pick)):
+                for cand in rest:
+                    if cand in pick:
+                        continue
+                    trial = pick[:slot] + [cand] + pick[slot + 1:]
+                    sc, rs = score(trial)
+                    if sc < cur:
+                        cur, rounds, pick, improved = sc, rs, trial, True
+        if best is None or cur < best[0]:
+            best = (cur, rounds)
+    return [sorted(rnd) for rnd in best[1]]
+
+
+def schedule_for(n: int) -> list:
+    """The seed-pairing schedule for an n-team field (hand tables for 10-12)."""
+    return SCHEDULES[n] if n in SCHEDULES else generated_schedule(n)
+
+
+def field_ok(n: int) -> bool:
+    return MIN_TEAMS <= n <= MAX_TEAMS
+
+
 def team_count() -> int:
     """Number of registered teams (drives which group schedule is active)."""
     from . import db
@@ -52,13 +142,14 @@ def team_count() -> int:
 
 
 def active_schedule() -> list:
-    """The seed-pairing schedule for the current team count (10/11/12). A 10-team
-    field honors the staff-selected draw (locked/balanced/fairest); 11/12 have a
-    single layout. Falls back to the 10-team layout for preview."""
+    """The seed-pairing schedule for the current team count. A 10-team field
+    honors the staff-selected draw (locked/balanced/fairest); every other
+    supported count has a single draw. Falls back to the 10-team layout for
+    preview outside the supported range."""
     n = team_count()
     if n == 10:
         return DRAW_CHOICES[active_draw_key()]
-    return SCHEDULES.get(n, SCHEDULE_10)
+    return schedule_for(n) if field_ok(n) else SCHEDULE_10
 
 # Saturday timetable — (time, label, kind). kind: 'setup' | 'round' | 'break'.
 # SINGLE SOURCE OF TRUTH for Saturday times: round_times() (below), the schedule
@@ -106,7 +197,7 @@ def rounds_with_teams():
 
 def seeds_locked() -> bool:
     n = team_count()
-    return n in SCHEDULES and len(seed_map()) >= n
+    return field_ok(n) and len(seed_map()) >= n
 
 
 # Alternative 10-team group draws surfaced for staff to weigh against the locked
@@ -280,11 +371,11 @@ def matches_exist() -> bool:
 
 def materialize_matches():
     """Insert lan_schedule rows from the active schedule, mapping seed->team.
-    Requires a 10/11/12-team field with every seed assigned (byes create no row)."""
+    Requires a supported field with every seed assigned (byes create no row)."""
     from . import db
     n = team_count()
-    if n not in SCHEDULES:
-        raise ValueError("Saturday supports 10–12 teams — adjust the field first.")
+    if not field_ok(n):
+        raise ValueError(f"Saturday supports {MIN_TEAMS}–{MAX_TEAMS} teams — adjust the field first.")
     smap = seed_map()
     if len(smap) < n:
         raise ValueError("Seeds are not locked — cannot generate matches.")
@@ -329,19 +420,111 @@ def report_result(match_id: int, score_a: int, score_b: int, reporter_discord_id
               reporter_discord_id)
 
 
-def round_times() -> dict[int, str]:
-    """Group round number -> its timetable slot label."""
-    times, n = {}, 0
-    for label_time, _label, kind in SATURDAY_TIMETABLE:
+def match_slots(rounds, capacity: int) -> dict[tuple[int, int, int], int]:
+    """(round, seed_a, seed_b) -> time slot. A round bigger than the venue spills
+    into the next slot, and no team plays a later round before an earlier one."""
+    pending = [(ri, a, b) for ri, rnd in enumerate(rounds, 1) for a, b in rnd]
+    out, slot = {}, 0
+    while pending:
+        slot += 1
+        busy, used, left = set(), 0, []
+        for m in pending:
+            _, a, b = m
+            if used < capacity and a not in busy and b not in busy:
+                out[m] = slot
+                used += 1
+            else:
+                left.append(m)
+            busy.update((a, b))
+        pending = left
+    return out
+
+
+def slot_plan(n: int | None = None) -> dict[tuple[int, int, int], int]:
+    """match_slots() for a field of n, or for the live field and draw when n is None."""
+    from . import stations
+    if n is None:
+        rounds = active_schedule()
+    else:
+        rounds = schedule_for(n) if field_ok(n) else SCHEDULE_10
+    return match_slots(rounds, stations.match_capacity())
+
+
+def _clock(minutes: int) -> str:
+    h, m = divmod(minutes, 60)
+    return f"{(h - 1) % 12 + 1}:{m:02d} {'AM' if h % 24 < 12 else 'PM'}"
+
+
+def saturday_timetable(n: int | None = None, plan=None) -> list[tuple[str, str, str]]:
+    """SATURDAY_TIMETABLE sized to the field: fewer rounds drop rows; more slots
+    than rounds (a field bigger than the venue) start earlier and still end at 9 PM."""
+    plan = slot_plan(n) if plan is None else plan
+    slots = max(plan.values())
+    rounds_in_table = sum(1 for _t, _l, kind in SATURDAY_TIMETABLE if kind == "round")
+    if slots == rounds_in_table:
+        return SATURDAY_TIMETABLE
+    if slots < rounds_in_table:
+        out, seen = [], 0
+        for row in SATURDAY_TIMETABLE:
+            if row[2] == "round":
+                if seen == slots:
+                    break
+                seen += 1
+            out.append(row)
+        while out and out[-1][2] == "break":
+            out.pop()
+        return out
+    start = 21 * 60 - slots * 60 - 120
+    before = (slots + 1) // 2
+    rows = [(f"{_clock(start - 30)} – {_clock(start)}", "Player Check In / Setup", "setup")]
+    t = start
+    for k in range(1, slots + 1):
+        if k == before + 1:
+            rows.append((f"{_clock(t)} – {_clock(t + 120)}", "Food Break", "break"))
+            t += 120
+        rows.append((f"{_clock(t)} – {_clock(t + 60)}", f"Block {k}", "round"))
+        t += 60
+    return rows
+
+
+def slot_times(n: int | None = None, plan=None) -> dict[int, str]:
+    """Time slot number -> its timetable label."""
+    times, k = {}, 0
+    for label_time, _label, kind in saturday_timetable(n, plan):
         if kind == "round":
-            n += 1
-            times[n] = label_time
+            k += 1
+            times[k] = label_time
     return times
+
+
+def round_times(n: int | None = None, plan=None) -> dict[int, str]:
+    """Group round number -> its timetable label; a round that spills across
+    slots spans from its first slot's start to its last slot's end."""
+    plan = slot_plan(n) if plan is None else plan
+    st = slot_times(n, plan)
+    span: dict[int, list[int]] = {}
+    for (rnd, _a, _b), slot in plan.items():
+        span.setdefault(rnd, []).append(slot)
+    out = {}
+    for rnd, slots in span.items():
+        lo, hi = min(slots), max(slots)
+        out[rnd] = st[lo] if lo == hi else f"{st[lo].split(' – ')[0]} – {st[hi].split(' – ')[1]}"
+    return out
+
+
+def match_time(plan, st, rt, rnd: int, seed_a, seed_b):
+    """Slot label for one group match, or its round's label if seeds are unknown."""
+    if seed_a is not None and seed_b is not None:
+        slot = plan.get((rnd, min(seed_a, seed_b), max(seed_a, seed_b)))
+        if slot is not None:
+            return st.get(slot)
+    return rt.get(rnd)
 
 
 def team_schedule(team_id: int) -> list[dict]:
     """This team's Saturday matches, normalized to us/opponent, in round order."""
-    times = round_times()
+    plan = slot_plan()
+    st, rt = slot_times(plan=plan), round_times(plan=plan)
     out = []
     for m in get_matches():
         if team_id not in (m["team_a_id"], m["team_b_id"]):
@@ -351,7 +534,7 @@ def team_schedule(team_id: int) -> list[dict]:
         if m["status"] == "final" and m["winner_team_id"]:
             result = "W" if m["winner_team_id"] == team_id else "L"
         out.append({
-            "round": m["round"], "time": times.get(m["round"]),
+            "round": m["round"], "time": match_time(plan, st, rt, m["round"], m.get("a_seed"), m.get("b_seed")),
             "opponent": m["b_name"] if us_a else m["a_name"],
             "opp_tag": m["b_tag"] if us_a else m["a_tag"],
             "our_score": m["score_a"] if us_a else m["score_b"],
@@ -370,7 +553,7 @@ def set_station(match_id: int, station):
 
 def set_round_map(round_no: int, mapname):
     """Admin: set (or clear) the map for every match in a Saturday round —
-    each round is one map for all five matches."""
+    each round is one map for all of its matches."""
     from . import db
     db.execute("UPDATE lan_schedule SET `map`=%s WHERE round=%s", (mapname, round_no))
 

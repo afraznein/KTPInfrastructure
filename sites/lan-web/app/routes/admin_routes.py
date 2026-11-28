@@ -61,7 +61,8 @@ def _staff_view(me: int) -> tuple[list[dict], list[dict]]:
         for p in db.query_all(
             "SELECT p.discord_id, p.display_name, t.name AS team "
             "FROM lan_players p JOIN lan_teams t ON t.id = p.team_id "
-            "WHERE p.discord_id IS NOT NULL"
+            "WHERE p.discord_id IS NOT NULL AND p.edition = %s",
+            (settings.edition,),
         )
     }
     db_rows = {int(r["discord_id"]): r for r in auth.list_db_admins()}
@@ -103,7 +104,9 @@ def _staff_view(me: int) -> tuple[list[dict], list[dict]]:
 @router.get("/admin", name="admin")
 def admin_home(request: Request):
     me = auth.require_admin(request)
-    teams = db.query_all("SELECT id, name, tag, seed FROM lan_teams ORDER BY COALESCE(seed, 999), name")
+    teams = db.query_all(
+        "SELECT id, name, tag, seed FROM lan_teams WHERE edition=%s "
+        "ORDER BY COALESCE(seed, 999), name", (settings.edition,))
     for t in teams:
         t["players"] = db.query_all(
             "SELECT id, display_name, discord_id, steam_id, is_captain "
@@ -395,12 +398,14 @@ async def team_add(request: Request):
     tag = (f.get("tag") or "").strip() or None
     try:
         db.execute_all([
-            ("INSERT INTO lan_teams (name, tag) VALUES (%s, %s)", (name, tag)),
+            ("INSERT INTO lan_teams (edition, name, tag) VALUES (%s, %s, %s)",
+             (settings.edition, name, tag)),
             admin_audit.stmt_request(request, "team_add", f"team:{name}",
                                      None, _team_note(name, tag)),
         ])
     except Exception:
-        raise HTTPException(400, f"Could not add team (name {name!r} may already exist).")
+        raise HTTPException(400, f"Could not add team (name {name!r} may already exist "
+                                 f"in {settings.edition}).")
     return RedirectResponse(request.url_for("admin"), status_code=303)
 
 
@@ -473,15 +478,17 @@ async def player_add(request: Request):
     if is_cap:  # one captain per team
         stmts.append(("UPDATE lan_players SET is_captain=0 WHERE team_id=%s", (team_id,)))
     stmts.append(
-        ("INSERT INTO lan_players (team_id, display_name, discord_id, steam_id, is_captain) "
-         "VALUES (%s, %s, %s, %s, %s)",
-         (team_id, display, discord, steam, is_cap)))
+        ("INSERT INTO lan_players (team_id, display_name, discord_id, steam_id, is_captain, edition) "
+         "VALUES (%s, %s, %s, %s, %s, %s)",
+         (team_id, display, discord, steam, is_cap, settings.edition)))
     stmts.append(admin_audit.stmt_request(request, "player_add", f"team:{team_id}",
                                           None, _player_note(display, steam, discord)))
     try:
         db.execute_all(stmts)
     except Exception:
-        raise HTTPException(400, "Could not add player (that Discord ID may already be linked elsewhere).")
+        # The edition is in the foreign key too, so a team from a past event refuses here.
+        raise HTTPException(400, "Could not add player (that Discord ID may already be on a "
+                                 f"{settings.edition} team, or the team is from another edition).")
     return RedirectResponse(request.url_for("admin"), status_code=303)
 
 

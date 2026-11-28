@@ -12,27 +12,31 @@ import argparse
 import sys
 
 from app import db
+from app.config import settings
 
 
 def add_team(a):
-    tid = db.execute("INSERT INTO lan_teams (name, tag) VALUES (%s, %s)", (a.name, a.tag))
-    print(f"team #{tid}: {a.name}")
+    tid = db.execute("INSERT INTO lan_teams (edition, name, tag) VALUES (%s, %s, %s)",
+                     (settings.edition, a.name, a.tag))
+    print(f"team #{tid}: {a.name} ({settings.edition})")
 
 
 def add_player(a):
-    team = db.query_one("SELECT id FROM lan_teams WHERE name=%s", (a.team,))
+    team = db.query_one("SELECT id FROM lan_teams WHERE edition=%s AND name=%s",
+                        (settings.edition, a.team))
     if not team:
-        sys.exit(f"no team named {a.team!r} — add it first with add-team")
+        sys.exit(f"no team named {a.team!r} in {settings.edition} — add it first with add-team")
     pid = db.execute(
-        "INSERT INTO lan_players (team_id, discord_id, discord_name, steam_id, display_name, is_captain) "
-        "VALUES (%s, %s, %s, %s, %s, %s)",
-        (team["id"], a.discord, a.discord_name, a.steam, a.display, 1 if a.captain else 0),
+        "INSERT INTO lan_players (edition, team_id, discord_id, discord_name, steam_id, display_name, is_captain) "
+        "VALUES (%s, %s, %s, %s, %s, %s, %s)",
+        (settings.edition, team["id"], a.discord, a.discord_name, a.steam, a.display, 1 if a.captain else 0),
     )
     print(f"player #{pid}: {a.display} -> {a.team}{' (captain)' if a.captain else ''}")
 
 
 def list_all(_a):
-    teams = db.query_all("SELECT * FROM lan_teams ORDER BY COALESCE(seed, 999), name")
+    teams = db.query_all("SELECT * FROM lan_teams WHERE edition=%s "
+                         "ORDER BY COALESCE(seed, 999), name", (settings.edition,))
     if not teams:
         print("(no teams)")
         return

@@ -37,7 +37,7 @@ app/
   admin_audit.py lan_admin_audit writer + reader
   match_stats.py per-match scoreboard, gated on stats_published
   templates/     field-manual base + per-feature pages
-migrations/      0001 … 0018. Awards framework is 0015-0018.
+migrations/      0001 … 0020. Awards framework is 0015-0018; 0020 scopes rosters by edition.
 migrate.py       idempotent migration runner (tracks applied files)
 tools/lan_admin.py   CLI to seed teams/players + link Discord IDs
 tools/load_match_scoreboard.py  loads the generated per-match scoreboard

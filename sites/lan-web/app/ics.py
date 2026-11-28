@@ -60,13 +60,8 @@ def _range(slot: str) -> tuple[str, str]:
 
 
 def _sat_round_times() -> dict[int, tuple[str, str]]:
-    """Group round -> (start24, end24) parsed from the Saturday timetable."""
-    out, n = {}, 0
-    for slot, _label, kind in sched.SATURDAY_TIMETABLE:
-        if kind == "round":
-            n += 1
-            out[n] = _range(slot)
-    return out
+    """Group round -> (start24, end24) parsed from the field's Saturday timetable."""
+    return {n: _range(slot) for n, slot in sorted(sched.round_times().items())}
 
 
 def _sun_dur(best_of: int) -> float:
@@ -81,7 +76,7 @@ def schedule_feed() -> str:
     for n, (a, b) in sat.items():
         ev += _event(f"sat-r{n}", _dt(SAT_DATE, a), _dt(SAT_DATE, b),
                      f"LAN Saturday — Round {n} (group)")
-    for i, (slot, name, _kind) in enumerate(bkt.SUNDAY_TIMETABLE, 1):
+    for i, (slot, name, _kind) in enumerate(bkt.sunday_timetable(), 1):
         a, b = _range(slot)
         ev += _event(f"sun-b{i}", _dt(SUN_DATE, a), _dt(SUN_DATE, b),
                      f"LAN Sunday — {name}")
@@ -105,11 +100,10 @@ def team_feed(team_id: int, team_name: str) -> str:
 
 
 def _sat_events(ev: list[str], team_id: int, team_name: str) -> None:
-    sat = _sat_round_times()
     for m in sched.team_schedule(team_id):
-        rng = sat.get(m["round"])
-        if not rng:
+        if not m.get("time"):
             continue
+        rng = _range(m["time"])
         opp = m.get("opponent") or "TBD"
         where = f"Server {m['station']}" if m.get("station") else LOC
         ev += _event(f"team{team_id}-sat-r{m['round']}", _dt(SAT_DATE, rng[0]), _dt(SAT_DATE, rng[1]),
