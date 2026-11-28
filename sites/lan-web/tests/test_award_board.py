@@ -241,7 +241,7 @@ def test_both_flags_have_a_toggle_on_the_admin_home(client, board_db, monkeypatc
     monkeypatch.setattr(sched, "seeds_locked", lambda: False)
     monkeypatch.setattr(sched, "matches_exist", lambda: False)
     monkeypatch.setattr(bracket, "bracket_exists", lambda: False)
-    board_db.add("FROM lan_teams ORDER BY", [])
+    board_db.add("FROM lan_teams WHERE edition=%s ORDER BY", [])
     board_db.add("SELECT p.discord_id, p.display_name", [])
     as_staff(board_db, client)
     page = client.get("/admin").text
@@ -256,7 +256,7 @@ def _admin_page(client, board_db, monkeypatch):
     monkeypatch.setattr(sched, "seeds_locked", lambda: False)
     monkeypatch.setattr(sched, "matches_exist", lambda: False)
     monkeypatch.setattr(bracket, "bracket_exists", lambda: False)
-    board_db.add("FROM lan_teams ORDER BY", [])
+    board_db.add("FROM lan_teams WHERE edition=%s ORDER BY", [])
     board_db.add("SELECT p.discord_id, p.display_name", [])
     return client.get("/admin").text
 

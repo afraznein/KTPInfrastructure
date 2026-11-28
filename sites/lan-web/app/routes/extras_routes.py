@@ -119,8 +119,9 @@ def gallery_page(request: Request):
     # Admins see the upload audit (who + IP); the roster name resolves it where
     # the uploader is on a team, otherwise the stored Discord name stands in.
     rows = db.query_all(
-        "SELECT ph.*, p.display_name AS roster_name FROM lan_photos ph "
-        "LEFT JOIN lan_players p ON p.discord_id = ph.uploaded_by "
+        "SELECT ph.*, (SELECT p.display_name FROM lan_players p "
+        "              WHERE p.discord_id = ph.uploaded_by ORDER BY p.id DESC LIMIT 1) "
+        "       AS roster_name FROM lan_photos ph "
         "ORDER BY ph.uploaded_at DESC, ph.id DESC"
     )
     ctx = common.base_ctx(request, "gallery")

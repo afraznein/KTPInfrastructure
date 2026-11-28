@@ -11,6 +11,7 @@ mistake the shared word invites."""
 from __future__ import annotations
 
 from . import db
+from .config import settings
 
 
 def all_awards() -> list[dict]:
@@ -75,7 +76,8 @@ def eligible_voters() -> int | None:
     Casting needs a Discord account linked to a roster row, so an unlinked
     player is not eligible. None when nothing is linked — a denominator of zero
     would read as an answer rather than as no answer."""
-    r = db.query_one("SELECT COUNT(*) AS n FROM lan_players WHERE discord_id IS NOT NULL")
+    r = db.query_one("SELECT COUNT(*) AS n FROM lan_players WHERE discord_id IS NOT NULL "
+                     "AND edition=%s", (settings.edition,))
     return (int(r["n"]) if r else 0) or None
 
 
