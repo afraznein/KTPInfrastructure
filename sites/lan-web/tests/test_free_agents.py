@@ -268,7 +268,7 @@ def test_staff_cannot_place_into_or_from_another_edition(client, sdb, cfg, liste
 
 
 def test_the_migration_declares_the_keys_the_tests_rely_on():
-    path = MIG / "0022_free_agents.sql"
+    path = MIG / "0023_free_agents.sql"
     sql = path.read_text(encoding="utf-8")
     assert "UNIQUE KEY uq_lan_free_agents_edition_discord (edition, discord_id)" in sql
     assert re.search(r"show_steam\s+TINYINT\(1\) NOT NULL DEFAULT 0", sql)
