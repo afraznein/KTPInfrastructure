@@ -38,6 +38,8 @@ class Settings:
     roster_max: int
     team_cap: int | None
     entry_fee: str
+    league_history_url: str
+    league_history_secret: str
     photo_thumb_px: int
     admin_discord_ids: frozenset
     master_admin_discord_ids: frozenset
@@ -116,6 +118,10 @@ def load() -> Settings:
         roster_max=as_int(os.getenv("LAN_ROSTER_MAX"), 10) or 10,
         team_cap=as_int(os.getenv("LAN_TEAM_CAP")) or None,
         entry_fee=(os.getenv("LAN_ENTRY_FEE") or "").strip(),
+        # ktpleague.gg's internal history route and its shared secret. Either
+        # unset leaves registration working and shows the league half as unavailable.
+        league_history_url=(os.getenv("LAN_LEAGUE_HISTORY_URL") or "").strip(),
+        league_history_secret=(os.getenv("LAN_LEAGUE_HISTORY_SECRET") or "").strip(),
         photo_thumb_px=int(os.getenv("LAN_PHOTO_THUMB_PX", "480")),
         admin_discord_ids=_parse_ids(os.getenv("LAN_ADMIN_DISCORD_IDS", "")),
         master_admin_discord_ids=_parse_ids(
@@ -139,3 +145,8 @@ def load() -> Settings:
 
 
 settings = load()
+
+
+def edition() -> str:
+    """The edition team and player reads scope to, looked up at call time."""
+    return settings.edition

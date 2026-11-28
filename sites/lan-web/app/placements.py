@@ -7,6 +7,8 @@ from __future__ import annotations
 
 import json
 
+from .config import edition
+
 
 def get_placements() -> list[dict]:
     """Published final order as team rows, or [] if not set."""
@@ -18,7 +20,8 @@ def get_placements() -> list[dict]:
         ids = json.loads(raw)
     except Exception:
         return []
-    teams = {t["id"]: t for t in db.query_all("SELECT id, name, tag, seed FROM lan_teams")}
+    teams = {t["id"]: t for t in db.query_all(
+        "SELECT id, name, tag, seed FROM lan_teams WHERE edition=%s", (edition(),))}
     return [teams[i] for i in ids if i in teams]
 
 
@@ -37,7 +40,7 @@ def suggested_placements() -> list[int]:
     Only a starting point for the admin editor — never authoritative."""
     from . import db, seeding, standings, bracket as bkt
     from . import schedule as sched
-    teams = db.query_all("SELECT id, name, seed FROM lan_teams")
+    teams = db.query_all("SELECT id, name, seed FROM lan_teams WHERE edition=%s", (edition(),))
     matches = sched.get_matches()
     standings_order = [r["team"]["id"] for r in standings.compute_standings(teams, matches)] if matches else []
     rows = {r["mkey"]: r for r in bkt.get_bracket()}

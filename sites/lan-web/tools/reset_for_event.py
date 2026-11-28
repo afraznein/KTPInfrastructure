@@ -28,7 +28,7 @@ WIPE_TABLES = [
     "lan_result_audit", "lan_photos", "lan_demos",
 ]
 WIPE_SETTINGS = ["playoff_seeds", "preview_banner", "final_placements",
-                 "announcement", "gf_advantage", "skip_map"]
+                 "announcement", "gf_advantage", "skip_map", "playoff_team_count"]
 
 
 def _counts():
