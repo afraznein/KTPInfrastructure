@@ -1,8 +1,8 @@
-{% extends "base.html" %}
+{% extends "admin_base.html" %}
 {% block title %}WSDoD / Staff / Player identity{% endblock %}
 {% block content %}
   <section>
-    <h2>Player identity — {{ edition }}</h2>
+    <h2 class="chapter-title">Player identity — {{ edition }}</h2>
     <div>
       <p><a href="{{ url_for('admin') }}">&larr; Event control</a> ·
          <a href="{{ url_for('admin_audit_log') }}">staff action log</a></p>
