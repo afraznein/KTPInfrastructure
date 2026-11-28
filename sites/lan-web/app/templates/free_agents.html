@@ -1,0 +1,44 @@
+{% extends "reg_base.html" %}
+{% set nav = 'fa' %}
+{% block title %}Free agents{% endblock %}
+{% block content %}
+<header class="hero">
+  <div class="eyebrow">Free agents · {{ reg.edition }}</div>
+  <h1>Free <span class="accent">agents</span></h1>
+  <p class="lede">Players without a team who want one. Captains: reach out on the WSDoD Discord.
+    Staff can place a free agent on a team, which takes them off this list.</p>
+</header>
+
+<section>
+  <div class="sec-head">
+    <h2>{{ agents|length }} free agent{{ '' if agents|length == 1 else 's' }}</h2>
+  </div>
+  {% if on_team %}
+  <p class="prose mt8">You are on <b>{{ on_team.team_name }}</b>, so you are not listed here.</p>
+  {% elif listing %}
+  <p class="prose mt8">You are listed. <a href="{{ url_for('free_agent_me') }}">Edit or withdraw your listing</a>.</p>
+  {% elif reg.open %}
+  <p class="mt8"><a class="btn" href="{{ url_for('free_agent_me') }}">List yourself as a free agent</a></p>
+  {% else %}
+  <div class="note-box">{{ reg.reason }}</div>
+  {% endif %}
+
+  {% if agents %}
+  <div class="teamgrid mt16">
+    {% for a in agents %}
+    <article class="panel teamcard facard">
+      <div class="head"><b>{{ a.display_name }}</b><span class="n">{{ a.role or '' }}</span></div>
+      <div class="body">
+        {% if a.experience %}<p class="meta-line"><b>Experience</b> · {{ a.experience }}</p>{% endif %}
+        {% if a.availability %}<p class="meta-line"><b>Availability</b> · {{ a.availability }}</p>{% endif %}
+        {% if a.steam_id %}<p class="meta-line"><b>SteamID</b> · <code>{{ a.steam_id }}</code></p>{% endif %}
+        {% if a.notes %}<p class="notes">{{ a.notes }}</p>{% endif %}
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+  {% else %}
+  <p class="hint mt16">No free agents listed yet.</p>
+  {% endif %}
+</section>
+{% endblock %}

@@ -20,6 +20,7 @@
   <p class="prose mt8">You are on <b>{{ mine.team_name }}</b>. <a href="{{ url_for('register_team') }}">Manage your registration</a>.</p>
   {% elif reg.open %}
   <p class="mt8"><a class="btn" href="{{ url_for('register_team') }}">Register a team</a></p>
+  <p class="hint mt8">No team? <a href="{{ url_for('free_agents') }}">List yourself as a free agent</a>.</p>
   {% else %}
   <div class="note-box">{{ reg.reason }}</div>
   {% endif %}

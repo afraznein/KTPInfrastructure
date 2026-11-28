@@ -11,8 +11,8 @@ from starlette.middleware.sessions import SessionMiddleware
 from . import site_gate
 from .config import settings
 from .routes import (admin_routes, api_routes, auth_routes, bracket_routes,
-                     checkin_routes, demo_routes, extras_routes, mappoll_routes,
-                     match_routes, placements_routes, poll_routes, public,
+                     checkin_routes, demo_routes, extras_routes, free_agent_routes,
+                     mappoll_routes, match_routes, placements_routes, poll_routes, public,
                      registration_routes, schedule_routes, stations_routes,
                      veto_routes)
 
@@ -62,6 +62,7 @@ app.include_router(demo_routes.router)
 app.include_router(extras_routes.router)
 app.include_router(api_routes.router)
 app.include_router(registration_routes.router)
+app.include_router(free_agent_routes.router)
 # Below site_gate.register, which owns the real /match/<slug>/ pages, and above
 # the Mount("/") that would otherwise answer a raw key with a 404 of its own.
 app.include_router(match_routes.router)
