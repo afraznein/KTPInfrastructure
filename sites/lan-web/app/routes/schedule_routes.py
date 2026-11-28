@@ -3,7 +3,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import RedirectResponse
 from starlette.concurrency import run_in_threadpool
 
-from .. import auth, common, db, notify, parse, seeding, standings
+from .. import auth, bracket, common, db, notify, parse, seeding, standings, stations
 from .. import schedule as sched
 from ..templating import templates
 
@@ -17,13 +17,19 @@ def schedule_page(request: Request):
     teams = db.query_all("SELECT id, name, tag, seed FROM lan_teams") if matches else []
     ident = ctx["ident"]
     n = sched.team_count() or 10
+    field = n if sched.field_ok(n) else 10
+    plan = sched.slot_plan()
+    rounds = sched.rounds_with_teams()            # seed-slot template fallback
     ctx.update(
         matches=matches,
-        rounds=sched.rounds_with_teams(),          # seed-slot template fallback
-        timetable=sched.SATURDAY_TIMETABLE,
-        round_times=sched.round_times(),
+        rounds=rounds,
+        timetable=sched.saturday_timetable(plan=plan),
+        round_times=sched.round_times(plan=plan),
         comp_maps=sched.COMP_MAPS,
-        n_teams=n, bye_seeds=16 - n if 10 <= n <= 12 else 6,
+        n_rounds=len(rounds),
+        station_count=stations.match_capacity(),
+        first_round=bracket.first_round_name(field),
+        n_teams=n, bye_seeds=bracket.bye_count(field),
         seeds_locked=sched.seeds_locked(),
         standings=standings.compute_standings(teams, matches) if matches else [],
         is_admin=auth.is_admin(request),
@@ -92,7 +98,7 @@ async def set_station(request: Request):
     match_id = parse.as_int(f.get("match_id"))
     if match_id is None:
         raise HTTPException(400, "match id required")
-    station = parse.bounded(f.get("station"), 1, 5)
+    station = parse.bounded(f.get("station"), 1, stations.match_capacity())
     sched.set_station(match_id, station)
     if station:  # ping both captains: you're up on Server N
         m = db.query_one(
