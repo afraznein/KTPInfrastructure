@@ -1,19 +1,15 @@
 {% extends "base.html" %}
 {% block title %}WSDoD / Staff / Player identity{% endblock %}
 {% block content %}
-  <section class="chapter">
-    <header class="chapter-head">
-      <div class="chapter-num">&#9733;</div>
-      <h2 class="chapter-title">{{ p.display_name }} — {{ p.team }}</h2>
-      <span class="chapter-stamp">RESTRICTED</span>
-    </header>
-    <div class="chapter-body">
+  <section>
+    <h2>{{ p.display_name }} — {{ p.team }}</h2>
+    <div>
       <p><a href="{{ url_for('admin_identity') }}">&larr; Player identity</a></p>
-      {% if error %}<p style="color:var(--alert);"><strong>Not done.</strong> {{ error }}</p>{% endif %}
+      {% if error %}<p role="alert"><strong>Not done.</strong> {{ error }}</p>{% endif %}
 
       <table>
         <tbody>
-          <tr><td>Discord account</td><td>{{ p.discord_id or '—' }} {% if p.discord_name %}<span style="color:var(--ink-faint);">({{ p.discord_name }})</span>{% endif %}</td></tr>
+          <tr><td>Discord account</td><td>{{ p.discord_id or '—' }} {% if p.discord_name %}<span>({{ p.discord_name }})</span>{% endif %}</td></tr>
           <tr><td>Registered SteamID</td><td>{{ p.steam_id or '—' }}</td></tr>
         </tbody>
       </table>
@@ -35,16 +31,16 @@
         <thead><tr><th>Alternate</th><th>Reason</th><th>Added</th><th></th></tr></thead>
         <tbody>
           {% for a in p.aliases %}
-          <tr><td style="font-size:12px;">{{ a.steam_id }}</td><td style="font-size:12px;">{{ a.reason }}</td>
-            <td style="font-size:12px;">{{ a.created_at }} {{ a.created_by_name or a.created_by }}</td>
+          <tr><td>{{ a.steam_id }}</td><td>{{ a.reason }}</td>
+            <td>{{ a.created_at }} {{ a.created_by_name or a.created_by }}</td>
             <td>{% if a.revoked_at %}revoked {{ a.revoked_at }} — {{ a.revoke_reason }}{% else %}
-              <form method="post" action="{{ url_for('admin_identity_alias_revoke') }}" style="display:inline;">
+              <form method="post" action="{{ url_for('admin_identity_alias_revoke') }}">
                 <input type="hidden" name="alias_id" value="{{ a.id }}">
                 <input type="hidden" name="player_id" value="{{ p.id }}">
                 <input name="reason" required maxlength="255" placeholder="reason">
-                <button type="submit" style="font-size:11px;">Revoke</button></form>{% endif %}</td></tr>
+                <button type="submit">Revoke</button></form>{% endif %}</td></tr>
           {% else %}
-          <tr><td colspan="4" style="color:var(--ink-faint);">None.</td></tr>
+          <tr><td colspan="4">None.</td></tr>
           {% endfor %}
         </tbody>
       </table>
@@ -60,11 +56,11 @@
         <thead><tr><th>When</th><th>Who</th><th>Action</th><th>Was</th><th>Now</th></tr></thead>
         <tbody>
           {% for r in history %}
-          <tr><td style="font-size:12px;">{{ r.at }}</td><td style="font-size:12px;">{{ r.actor_name or r.actor }}</td>
-            <td style="font-size:12px;">{{ r.action }}</td><td style="font-size:12px;">{{ r.old_value or '—' }}</td>
-            <td style="font-size:12px;">{{ r.new_value or '—' }}</td></tr>
+          <tr><td>{{ r.at }}</td><td>{{ r.actor_name or r.actor }}</td>
+            <td>{{ r.action }}</td><td>{{ r.old_value or '—' }}</td>
+            <td>{{ r.new_value or '—' }}</td></tr>
           {% else %}
-          <tr><td colspan="5" style="color:var(--ink-faint);">None recorded.</td></tr>
+          <tr><td colspan="5">None recorded.</td></tr>
           {% endfor %}
         </tbody>
       </table>
