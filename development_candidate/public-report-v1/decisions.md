@@ -49,3 +49,11 @@
     `privacy.player_identity` declaration is the sole explicit key exception.
 16. Negative-fixture inventory is exact and unique, not a lower-bound check;
     this revision contains 156 cases.
+17. Contract 1.3.0 adds optional `weapons[]` and `duels[]` report sections.
+    The version moves only when a section is present, so existing 1.2.0
+    output and its goldens are unchanged; the three families stay in
+    lockstep. Each contract version has its own schema set (1.3.0 under
+    `schemas/1.3.0/`). The 156-case negative inventory is unchanged; the new
+    sections' negative cases live in `tests/unit/test_public_report_v1_detail.py`.
+    No stored public-report-v1 output exists, so no historical recompute is
+    owed.

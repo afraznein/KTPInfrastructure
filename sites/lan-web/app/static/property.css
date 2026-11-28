@@ -147,17 +147,21 @@ h2 { font-size: 1.3rem; font-weight: 800; letter-spacing: -0.4px; }
   color: var(--dim); margin-bottom: 7px;
 }
 .field label .soft { text-transform: none; letter-spacing: 0; }
-.field input[type="text"] {
+.field input[type="text"], .field select, .field textarea {
   width: 100%;
   background: var(--inset); border: 1px solid var(--border); border-radius: 10px;
   color: var(--text); font-family: var(--mono); font-size: 0.92rem;
   padding: 12px 14px; outline: none;
 }
-.field input:focus { border-color: var(--blue); }
+.field input:focus, .field select:focus, .field textarea:focus { border-color: var(--blue); }
+.field textarea { min-height: 8em; resize: vertical; line-height: 1.5; }
 .field input::placeholder { color: var(--faint); }
 .field .hint { margin-top: 6px; }
 .check { display: flex; align-items: center; gap: 8px; font-size: 0.82rem; color: var(--dim); margin-bottom: 18px; }
 input:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
+.public-warn { border-left-color: var(--amber); margin: 0 0 8px; }
+.facard .meta-line { font-size: 0.78rem; color: var(--dim); }
+.facard .notes { white-space: pre-line; font-size: 0.82rem; color: var(--text); margin-top: 8px; overflow-wrap: anywhere; }
 .fields2 { display: grid; grid-template-columns: 2fr 1fr; gap: 0 16px; }
 @media (max-width: 640px) { .fields2 { grid-template-columns: 1fr; } }
 .fb-id { display: inline-flex; align-items: center; gap: 8px; font-size: 0.78rem; color: var(--dim); border: 1px solid var(--blue); border-radius: 999px; padding: 5px 14px; margin-bottom: 16px; flex-wrap: wrap; }

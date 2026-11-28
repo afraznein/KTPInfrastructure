@@ -24,6 +24,12 @@ PUBLIC_REPORT_SCHEMA = "public-report-v1"
 PUBLIC_TIMELINE_SCHEMA = "public-timeline-v1"
 MOMENTUM_EPISODE_SCHEMA = "momentumEpisode-v1"
 CONTRACT_VERSION = "1.2.0"
+# 1.3.0 only adds the optional report sections; a bundle without them stays 1.2.0.
+DETAIL_CONTRACT_VERSION = "1.3.0"
+SUPPORTED_CONTRACT_VERSIONS = (CONTRACT_VERSION, DETAIL_CONTRACT_VERSION)
+DETAIL_SECTIONS = ("weapons", "duels")
+HIT_GROUPS = ("head", "chest", "stomach", "arms", "legs")
+WEAPON_COUNTS = ("kills", "headshots", "damage_dealt", "shots", "hits")
 ANALYTICS_BOX_SCHEMA = 3
 PRIVATE_SCORING_SCHEMA = 1
 TEAM_KEYS = ("team_a", "team_b")
@@ -550,9 +556,14 @@ def build_public_report(
         public_teams.append(row)
 
     quality = analytics.get("quality") or {}
+    supplied_sections = [
+        name for name in DETAIL_SECTIONS if analytics.get(name) is not None
+    ]
     report = {
         "schema_version": PUBLIC_REPORT_SCHEMA,
-        "contract_version": CONTRACT_VERSION,
+        "contract_version": (
+            DETAIL_CONTRACT_VERSION if supplied_sections else CONTRACT_VERSION
+        ),
         "match": {
             "match_id": match_id,
             "map_name": _token(match.get("map_name"), label="map_name"),
@@ -577,9 +588,196 @@ def build_public_report(
         "teams": public_teams,
         "players": players,
     }
+    if "weapons" in supplied_sections:
+        report["weapons"] = _build_weapons(analytics["weapons"], players)
+    if "duels" in supplied_sections:
+        report["duels"] = _build_duels(analytics["duels"], players)
     validate_public_report_semantics(report)
     assert_public(report)
     return report
+
+
+def _player_lookup(players: Sequence[Mapping[str, Any]]) -> set[tuple[str, str]]:
+    keys = [(str(row.get("team_key")), str(row.get("name"))) for row in players]
+    if len(keys) != len(set(keys)):
+        raise PublicContractError(
+            "weapons and duels need player names that are unique within a team"
+        )
+    return set(keys)
+
+
+def _resolve_player(
+    name: Any, team_key: Any, known: set[tuple[str, str]], *, label: str,
+) -> tuple[str, str]:
+    key = str(team_key or "")
+    if key not in TEAM_KEYS:
+        raise PublicContractError(f"{label} requires team_key team_a or team_b")
+    resolved = (key, safe_display_name(name, label=label))
+    if resolved not in known:
+        raise PublicContractError(f"{label} does not match a player row")
+    return resolved
+
+
+def _count(value: Any, *, label: str, nullable: bool = False) -> int | None:
+    number = _finite_number(
+        value, integer=True, minimum=0, maximum=MAX_STAT_VALUE, label=label,
+    )
+    if number is None and not nullable:
+        raise PublicContractError(f"{label} is required")
+    return None if number is None else int(number)
+
+
+def _weapon_accuracy(shots: int, hits: int) -> float | None:
+    return hits / shots if shots > 0 else None
+
+
+def _build_weapons(
+    sources: Any, players: Sequence[Mapping[str, Any]],
+) -> list[dict[str, Any]]:
+    if not isinstance(sources, list):
+        raise PublicContractError("weapons must be a list")
+    known = _player_lookup(players)
+    rows = []
+    for source in sources:
+        team_key, name = _resolve_player(
+            source.get("player_name_at_match"), source.get("public_team_key"),
+            known, label="weapon player",
+        )
+        row: dict[str, Any] = {
+            "name": name,
+            "team_key": team_key,
+            "weapon": _token(source.get("weapon"), label="weapon"),
+        }
+        for metric in WEAPON_COUNTS:
+            row[metric] = _count(source.get(metric), label=f"weapon {metric}")
+        row["raw_accuracy"] = _weapon_accuracy(row["shots"], row["hits"])
+        groups = source.get("hit_groups")
+        if groups is None:
+            row["hit_groups"] = None
+        else:
+            if not isinstance(groups, Mapping) or set(groups) != set(HIT_GROUPS):
+                raise PublicContractError("weapon hit_groups must name every hit group")
+            row["hit_groups"] = {
+                group: _count(groups[group], label=f"weapon hit_groups {group}")
+                for group in HIT_GROUPS
+            }
+        rows.append(row)
+    rows.sort(key=_weapon_order)
+    return rows
+
+
+def _weapon_order(row: Mapping[str, Any]) -> tuple[str, str, str, str]:
+    return (row["team_key"], row["name"].casefold(), row["name"], row["weapon"])
+
+
+def _build_duels(
+    sources: Any, players: Sequence[Mapping[str, Any]],
+) -> list[dict[str, Any]]:
+    if not isinstance(sources, list):
+        raise PublicContractError("duels must be a list")
+    known = _player_lookup(players)
+    rows = []
+    for source in sources:
+        killer_team, killer = _resolve_player(
+            source.get("killer_name_at_match"), source.get("killer_team_key"),
+            known, label="duel killer",
+        )
+        victim_team, victim = _resolve_player(
+            source.get("victim_name_at_match"), source.get("victim_team_key"),
+            known, label="duel victim",
+        )
+        cross_team = killer_team != victim_team
+        supplied = source.get("cross_team")
+        if supplied is not None and bool(supplied) != cross_team:
+            raise PublicContractError("duel cross_team disagrees with team keys")
+        rows.append({
+            "killer_name": killer,
+            "killer_team_key": killer_team,
+            "victim_name": victim,
+            "victim_team_key": victim_team,
+            "kills": _count(source.get("kills"), label="duel kills"),
+            "headshots": _count(
+                source.get("headshots"), label="duel headshots", nullable=True,
+            ),
+            "cross_team": cross_team,
+        })
+    rows.sort(key=_duel_order)
+    return rows
+
+
+def _duel_order(row: Mapping[str, Any]) -> tuple[str, ...]:
+    return (
+        row["killer_team_key"], row["killer_name"].casefold(), row["killer_name"],
+        row["victim_team_key"], row["victim_name"].casefold(), row["victim_name"],
+    )
+
+
+def _validate_detail_sections(report: Mapping[str, Any]) -> None:
+    present = [name for name in DETAIL_SECTIONS if name in report]
+    if report.get("contract_version") == CONTRACT_VERSION:
+        if present:
+            raise PublicContractError(
+                "weapons and duels require contract_version " + DETAIL_CONTRACT_VERSION
+            )
+        return
+    if not present:
+        return
+    known = _player_lookup(report.get("players") or [])
+    if "weapons" in report:
+        weapons = report["weapons"]
+        if not isinstance(weapons, list):
+            raise PublicContractError("weapons must be a list")
+        seen = set()
+        for row in weapons:
+            team_key, name = _resolve_player(
+                row.get("name"), row.get("team_key"), known, label="weapon player",
+            )
+            if row.get("name") != name:
+                raise PublicContractError("weapon player name is not normalized")
+            _token(row.get("weapon"), label="weapon")
+            identity = (team_key, name, row.get("weapon"))
+            if identity in seen:
+                raise PublicContractError("duplicate weapon row")
+            seen.add(identity)
+            for metric in WEAPON_COUNTS:
+                _count(row.get(metric), label=f"weapon {metric}")
+            if row.get("raw_accuracy") != _weapon_accuracy(row["shots"], row["hits"]):
+                raise PublicContractError("weapon raw_accuracy disagrees with hits / shots")
+            groups = row.get("hit_groups")
+            if groups is not None:
+                if not isinstance(groups, Mapping) or set(groups) != set(HIT_GROUPS):
+                    raise PublicContractError("weapon hit_groups must name every hit group")
+                for group in HIT_GROUPS:
+                    _count(groups[group], label=f"weapon hit_groups {group}")
+        if [_weapon_order(row) for row in weapons] != sorted(
+            _weapon_order(row) for row in weapons
+        ):
+            raise PublicContractError("weapons are not in canonical order")
+    if "duels" in report:
+        duels = report["duels"]
+        if not isinstance(duels, list):
+            raise PublicContractError("duels must be a list")
+        seen = set()
+        for row in duels:
+            killer = _resolve_player(
+                row.get("killer_name"), row.get("killer_team_key"), known,
+                label="duel killer",
+            )
+            victim = _resolve_player(
+                row.get("victim_name"), row.get("victim_team_key"), known,
+                label="duel victim",
+            )
+            if (killer, victim) in seen:
+                raise PublicContractError("duplicate duel pairing")
+            seen.add((killer, victim))
+            _count(row.get("kills"), label="duel kills")
+            _count(row.get("headshots"), label="duel headshots", nullable=True)
+            if row.get("cross_team") is not (killer[0] != victim[0]):
+                raise PublicContractError("duel cross_team disagrees with team keys")
+        if [_duel_order(row) for row in duels] != sorted(
+            _duel_order(row) for row in duels
+        ):
+            raise PublicContractError("duels are not in canonical order")
 
 
 def _coverage(status: str, reason_code: str) -> dict[str, str]:
@@ -1091,8 +1289,9 @@ def _validate_coverage_contract(coverage: Mapping[str, Any], path: str) -> None:
 def validate_public_report_semantics(report: Mapping[str, Any]) -> None:
     if report.get("schema_version") != PUBLIC_REPORT_SCHEMA:
         raise PublicContractError("wrong public report schema")
-    if report.get("contract_version") != CONTRACT_VERSION:
+    if report.get("contract_version") not in SUPPORTED_CONTRACT_VERSIONS:
         raise PublicContractError("wrong public report contract_version")
+    _validate_detail_sections(report)
     match = report.get("match") or {}
     _token(match.get("match_id"), label="public match_id")
     _token(match.get("map_name"), label="public map_name")
@@ -1188,7 +1387,7 @@ def validate_public_report_semantics(report: Mapping[str, Any]) -> None:
 def validate_public_timeline_semantics(timeline: Mapping[str, Any]) -> None:
     if timeline.get("schema_version") != PUBLIC_TIMELINE_SCHEMA:
         raise PublicContractError("wrong public timeline schema")
-    if timeline.get("contract_version") != CONTRACT_VERSION:
+    if timeline.get("contract_version") not in SUPPORTED_CONTRACT_VERSIONS:
         raise PublicContractError("wrong public timeline contract_version")
     halves_played = int(_finite_number(
         timeline.get("halves_played"), integer=True, minimum=1,
@@ -1412,7 +1611,7 @@ def validate_public_timeline_semantics(timeline: Mapping[str, Any]) -> None:
 def validate_momentum_semantics(document: Mapping[str, Any]) -> None:
     if document.get("schema_version") != MOMENTUM_EPISODE_SCHEMA:
         raise PublicContractError("wrong momentum episode schema")
-    if document.get("contract_version") != CONTRACT_VERSION:
+    if document.get("contract_version") not in SUPPORTED_CONTRACT_VERSIONS:
         raise PublicContractError("wrong momentum contract_version")
     halves_played = int(_finite_number(
         document.get("halves_played"), integer=True, minimum=1,
@@ -1520,7 +1719,7 @@ def validate_bundle_consistency(
         report.get("contract_version"), timeline.get("contract_version"),
         episodes.get("contract_version"),
     }
-    if contract_versions != {CONTRACT_VERSION}:
+    if len(contract_versions) != 1 or not contract_versions <= set(SUPPORTED_CONTRACT_VERSIONS):
         raise PublicContractError("public documents have different contract versions")
     report_keys = tuple(row["team_key"] for row in report["teams"])
     if report_keys != TEAM_KEYS or tuple(timeline["team_keys"]) != TEAM_KEYS or tuple(episodes["team_keys"]) != TEAM_KEYS:
@@ -1584,7 +1783,11 @@ def validate_json_schemas(documents: Mapping[str, Mapping[str, Any]], schema_dir
         "momentum-episodes.json": "momentumEpisode-v1.schema.json",
     }
     for name, document in documents.items():
-        schema = _read(schema_dir / schema_names[name])
+        version = document.get("contract_version")
+        if version not in SUPPORTED_CONTRACT_VERSIONS:
+            raise PublicContractError(f"{name} has an unsupported contract_version")
+        directory = schema_dir if version == CONTRACT_VERSION else schema_dir / version
+        schema = _read(directory / schema_names[name])
         assert schema is not None
         validator = Draft202012Validator(schema)
         errors = sorted(validator.iter_errors(document), key=lambda error: list(error.path))
@@ -1839,6 +2042,8 @@ def build_bundle_documents(
         momentum_source.get("episodes", []), match_id=episode_match,
         halves_played=int(episode_halves),
     )
+    # The three families move in lockstep, so the bundle takes the report's version.
+    timeline["contract_version"] = episodes["contract_version"] = report["contract_version"]
     validate_bundle_consistency(report, timeline, episodes)
     documents = {
         "public-report.json": report,
