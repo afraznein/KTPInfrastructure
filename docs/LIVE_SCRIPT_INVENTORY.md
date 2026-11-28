@@ -145,7 +145,7 @@ DRIFT 1, TEMPLATED 2, EXTERNAL 5, MATCH 116.
 - `/opt/lan-web/app/placements.py` `3a172d08` = `KTPInfrastructure:sites/lan-web/app/placements.py` @ `9ba20a7457` SUPERSEDED
 - `/opt/lan-web/app/schedule.py` `037fce25` = `KTPInfrastructure:sites/lan-web/app/schedule.py` @ `b74454da80` SUPERSEDED
 - `/opt/lan-web/app/seeding.py` `35cb9653` = `KTPInfrastructure:sites/lan-web/app/seeding.py` @ `eabe94d2cc` SUPERSEDED
-- `/opt/lan-web/app/site_gate.py` `91ab539a` = `KTPInfrastructure:sites/lan-web/app/site_gate.py` @ `4794d5e007`
+- `/opt/lan-web/app/site_gate.py` `91ab539a` = `KTPInfrastructure:sites/lan-web/app/site_gate.py` @ `4794d5e007` SUPERSEDED
 - `/opt/lan-web/app/standings.py` `c7760a21` = `KTPInfrastructure:sites/lan-web/app/standings.py` @ `2ca2d4efaf`
 - `/opt/lan-web/app/stat_awards.py` `9f223b0f` = `KTPInfrastructure:sites/lan-web/app/stat_awards.py` @ `eabe94d2cc`
 - `/opt/lan-web/app/stations.py` `d22b760b` = `KTPInfrastructure:sites/lan-web/app/stations.py` @ `9ba20a7457` SUPERSEDED

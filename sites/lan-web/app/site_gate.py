@@ -14,11 +14,16 @@ from fastapi import FastAPI, Request
 from fastapi.responses import HTMLResponse, PlainTextResponse
 
 from . import auth, seeding
+from .config import settings
 
 FLAG = "stats_published"
 # Philly 2025 ships its own board (#lan-data-2025) — a past event's published
 # record, which this flag does not govern.
-GATED_EDITION = "philly-2026"
+
+
+def gated_edition() -> str:
+    """The edition the flag governs: whichever one LAN_EDITION names now."""
+    return settings.edition
 STATS_BLOCKS = ("lan-data", "lanboard-data", "player-names")
 
 # Deliberately the same shape the strip matches, so the check cannot disagree
@@ -54,7 +59,7 @@ def _close_edition_flag(html: str) -> str:
             eds = json.loads(m.group(2))
         except ValueError:
             return m.group(0)
-        ed = eds.get("editions", {}).get(GATED_EDITION)
+        ed = eds.get("editions", {}).get(gated_edition())
         if not isinstance(ed, dict) or "statsPublished" not in ed:
             return m.group(0)
         ed["statsPublished"] = False
@@ -66,7 +71,7 @@ def _close_body_flag(html: str) -> str:
     """Readers without JS get the same page — the CSS gate keys off this."""
     def sub(m):
         tag = m.group(0)
-        if f'data-edition="{GATED_EDITION}"' not in tag:
+        if f'data-edition="{gated_edition()}"' not in tag:
             return tag
         return tag.replace('data-stats="on"', 'data-stats="off"')
     return _BODY.sub(sub, html, count=1)
@@ -79,13 +84,13 @@ def _verify(html: str) -> None:
     m = _EDITIONS.search(html)
     if m:
         try:
-            ed = json.loads(m.group(2)).get("editions", {}).get(GATED_EDITION) or {}
+            ed = json.loads(m.group(2)).get("editions", {}).get(gated_edition()) or {}
         except ValueError:
             ed = {}
         if ed.get("statsPublished"):
             raise GateFailure("#editions still publishes the board")
     body = _BODY.search(html)
-    if body and f'data-edition="{GATED_EDITION}"' in body.group(0) \
+    if body and f'data-edition="{gated_edition()}"' in body.group(0) \
             and 'data-stats="on"' in body.group(0):
         raise GateFailure("body still carries data-stats=on")
 
