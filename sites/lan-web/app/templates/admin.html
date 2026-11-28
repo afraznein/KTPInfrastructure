@@ -1,4 +1,4 @@
-{% extends "base.html" %}
+{% extends "admin_base.html" %}
 {% block title %}WSDoD / LAN 2026 / Staff{% endblock %}
 {# publish gate toggle — reveal to / hide from the public, reversible #}
 {% macro pubtoggle(flag, published) %}
@@ -129,6 +129,8 @@
       <article class="unit-card" style="margin-bottom:14px;">
         <div class="unit-tag-strip" style="flex-wrap:wrap;gap:8px;">
           <h3 class="unit-name">{{ t.name }}{% if t.tag %} · {{ t.tag }}{% endif %}{% if t.seed %} · seed {{ t.seed }}{% endif %}</h3>
+          {% if t.pending %}<a href="{{ url_for('admin_registration') }}" style="font-size:12px;color:var(--alert);">PENDING APPROVAL ·
+            {{ 'kept in the generated schedule until it is regenerated' if t.scheduled else 'not in the seeding, draw or bracket' }}</a>{% endif %}
           <form method="post" action="{{ url_for('admin_team_edit') }}" style="display:flex;gap:4px;align-items:center;">
             <input type="hidden" name="team_id" value="{{ t.id }}">
             <input name="name" value="{{ t.name }}" required style="width:9rem;">
