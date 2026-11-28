@@ -16,6 +16,7 @@ from .routes import (admin_routes, api_routes, auth_routes, bracket_routes,
                      mappoll_routes, match_routes, placements_routes, poll_routes, public,
                      registration_routes, schedule_routes, stations_routes,
                      veto_routes)
+from .routes import paid_routes
 
 app = FastAPI(title="WSDoD LAN 2026", root_path=settings.root_path)
 
@@ -69,6 +70,7 @@ app.include_router(free_agent_routes.router)
 app.include_router(match_routes.router)
 app.include_router(report_routes.router)
 app.include_router(admin_routes.router)
+app.include_router(paid_routes.router)
 
 # The site at "/" as well as /2026, once LAN_SITE_AT_ROOT is set.
 #
