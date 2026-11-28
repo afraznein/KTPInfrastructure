@@ -344,7 +344,9 @@ def admin_registration(request: Request):
 @router.get("/admin/registration.csv", name="admin_registration_csv")
 def admin_registration_csv(request: Request):
     auth.require_admin(request)
-    body = reg.export_csv(reg.admin_teams())
+    teams = reg.admin_teams()
+    paid.annotate(teams)
+    body = reg.export_csv(teams)
     return Response(body, media_type="text/csv; charset=utf-8", headers={
         "Content-Disposition": f'attachment; filename="registration-{settings.edition}.csv"',
         "Cache-Control": "no-store"})

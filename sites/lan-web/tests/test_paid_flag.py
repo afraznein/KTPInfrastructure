@@ -210,3 +210,39 @@ def test_the_toggle_takes_no_payment_input(client, sdb, cfg, roster):
     forms = re.findall(r'<form[^>]*admin/registration/paid.*?</form>', page, re.S)
     names = {n for f in forms for n in re.findall(r'name="(\w+)"', f)}
     assert names == {"player_id", "paid"}
+
+
+# ── export ───────────────────────────────────────────────────────────────
+def _export_rows(client):
+    import csv
+    import io
+    r = client.get("/admin/registration.csv")
+    assert r.status_code == 200
+    return list(csv.DictReader(io.StringIO(r.text)))
+
+
+def test_the_export_carries_paid_and_when(client, sdb, cfg, roster):
+    sign_in(client, ADMIN)
+    toggle(client, roster["joiner"])
+    stamp = sdb.one("SELECT paid_at FROM lan_players WHERE id=?", roster["joiner"])["paid_at"]
+    rows = {r["alias"]: r for r in _export_rows(client)}
+    assert rows["joiner"]["paid"] == "yes" and rows["joiner"]["paid_at"] == str(stamp)
+    assert rows["cap"]["paid"] == "no" and rows["cap"]["paid_at"] == ""
+    assert rows["waiting"]["status"] == "invited"
+    assert rows["waiting"]["paid"] == "" and rows["waiting"]["paid_at"] == ""
+
+
+def test_an_unconfirmed_row_exports_no_paid_state(client, sdb, cfg, roster):
+    iid = sdb.one("SELECT id FROM lan_invites WHERE label='waiting'")["id"]
+    sdb.execute(
+        "INSERT INTO lan_players (edition, team_id, discord_id, steam_id, display_name, invite_id, "
+        "paid_at) VALUES (?, ?, ?, ?, 'ghost', ?, 'x')", (NEW, roster["team"], OTHER, STEAM_C, iid))
+    sign_in(client, ADMIN)
+    assert {r["alias"]: r["paid"] for r in _export_rows(client)}["ghost"] == ""
+
+
+def test_the_export_adds_no_payment_column(client, sdb, cfg, roster):
+    sign_in(client, ADMIN)
+    header = client.get("/admin/registration.csv").text.split("\n")[0].split(",")
+    assert header[-2:] == ["paid", "paid_at"]
+    assert [c for c in header if PAYMENT_WORDS.search(c)] == []

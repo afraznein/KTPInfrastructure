@@ -1,5 +1,6 @@
 {% extends "admin_base.html" %}
 {% block title %}WSDoD / Staff / Free agents{% endblock %}
+{% import "_roster_history.html" as rh %}
 {% block content %}
   <section class="chapter">
     <header class="chapter-head">
@@ -17,6 +18,7 @@
         <a href="{{ url_for('admin_audit_log') }}">staff action log</a>.</p>
 
       {% if error %}<p style="color:var(--alert);"><strong>Not done.</strong> {{ error }}</p>{% endif %}
+      {% if history and history.league_unavailable %}<p style="font-size:12px;color:var(--ink-faint);">League history is unavailable right now. Placement is not affected.</p>{% endif %}
 
       <table>
         <thead><tr><th>Alias</th><th>Role</th><th>Experience / availability</th><th>Discord</th><th>SteamID</th><th>Place</th><th></th></tr></thead>
@@ -27,7 +29,7 @@
             <td style="font-size:12px;">{{ a.experience or '' }}{% if a.availability %}<br>{{ a.availability }}{% endif %}
               {% if a.notes %}<div style="white-space:pre-line;color:var(--ink-faint);margin-top:4px;">{{ a.notes }}</div>{% endif %}</td>
             <td style="font-size:12px;">{{ a.discord_name or '' }} <span style="color:var(--ink-faint);">{{ a.discord_id }}</span></td>
-            <td style="font-size:12px;">{{ a.steam_id }}{% if a.show_steam %} <span style="color:var(--ink-faint);">(public)</span>{% endif %}</td>
+            <td style="font-size:12px;">{{ a.steam_id }}{% if a.show_steam %} <span style="color:var(--ink-faint);">(public)</span>{% endif %}{{ rh.line(history.players.get(id64_of(a.steam_id))) }}</td>
             <td style="white-space:nowrap;">
               <form method="post" action="{{ url_for('admin_free_agent_place') }}" style="display:inline;">
                 <input type="hidden" name="agent_id" value="{{ a.id }}">

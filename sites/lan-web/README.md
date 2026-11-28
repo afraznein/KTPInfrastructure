@@ -65,7 +65,8 @@ A user can be signed in without being linked (logged in, not yet drafted).
 `/registration` lists this edition's teams, `/register` is the captain's page,
 `/invite/<token>` is where an invited player signs in and accepts, and
 `/admin/registration` is where staff approve, re-send or remove invites, and
-export a CSV. Everything is scoped to `LAN_EDITION`.
+export a CSV (it carries each confirmed player's paid flag and when it was set,
+and nothing else about payment). Everything is scoped to `LAN_EDITION`.
 
 - Off until `LAN_REGISTRATION=1`, so a deploy cannot open sign-ups on a past
   edition. `LAN_REGISTRATION_CLOSES` (ISO 8601 with an offset) closes it; unset
@@ -99,6 +100,8 @@ remove a listing. Same edition scope and the same `LAN_REGISTRATION` switch.
   already gave their alias and SteamID) and deletes the listing in one
   transaction, recorded in the staff action log. It respects `LAN_ROSTER_MAX`,
   counting pending invites. Anyone who joins a roster by invite drops off the list.
+- The player's own listing page and the staff view show the same roster history
+  as the captain's page. The public list does not, and never asks the league.
 
 ## Local dev
 

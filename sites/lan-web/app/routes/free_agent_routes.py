@@ -10,7 +10,7 @@ from __future__ import annotations
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import RedirectResponse
 
-from .. import admin_audit, auth, common, db, parse
+from .. import admin_audit, auth, common, db, parse, roster_history
 from .. import free_agents as fa
 from .. import registration as reg
 from ..config import settings
@@ -59,9 +59,12 @@ def free_agents_page(request: Request):
 def _form_page(request: Request, me: int, error: str = "", form: dict | None = None,
                code: int = 200):
     listing = fa.mine(me)
+    history = (roster_history.for_roster([listing["steam_id"]], settings.edition)
+               if listing else None)
     return templates.TemplateResponse(request, "free_agent_form.html", _ctx(
         request, listing=listing, on_team=reg.my_player(me), error=error,
-        form=form if form is not None else (listing or {})), status_code=code)
+        form=form if form is not None else (listing or {}),
+        history=history, id64_of=roster_history.id64_of), status_code=code)
 
 
 @router.get("/free-agents/me", name="free_agent_me")
@@ -140,8 +143,12 @@ def admin_free_agents(request: Request):
     teams = reg.admin_teams()
     for t in teams:
         t["used"] = reg.roster_used(t["id"])
+    agents = fa.admin_list()
     ctx = common.base_ctx(request, "admin")
-    ctx.update(reg=reg.status(), agents=fa.admin_list(), teams=teams,
+    ctx.update(reg=reg.status(), agents=agents, teams=teams,
+               history=roster_history.for_roster([a["steam_id"] for a in agents],
+                                                 settings.edition),
+               id64_of=roster_history.id64_of,
                error=request.session.pop("fa_error", None))
     return templates.TemplateResponse(request, "admin_free_agents.html", ctx)
 

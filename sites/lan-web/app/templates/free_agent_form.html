@@ -1,6 +1,7 @@
 {% extends "reg_base.html" %}
 {% set nav = 'fa' %}
 {% block title %}My free-agent listing{% endblock %}
+{% import "_roster_history.html" as rh %}
 {% block content %}
 <header class="hero">
   <div class="eyebrow">Free agents · {{ reg.edition }}</div>
@@ -57,6 +58,15 @@
       {% endif %}
     </div>
   </div>
+  {% if listing and history %}
+  <div class="panel measure mt16">
+    <div class="head">Your roster history <span class="n">what staff see when placing you</span></div>
+    <div class="body">
+      {{ rh.unavailable_note(history) }}
+      {{ rh.line(history.players.get(id64_of(listing.steam_id))) }}
+    </div>
+  </div>
+  {% endif %}
   {% endif %}
 </section>
 {% endblock %}
