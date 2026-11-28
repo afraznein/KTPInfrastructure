@@ -52,9 +52,9 @@ def current_identity(request: Request) -> Optional[dict]:
                t.name AS team_name, t.tag AS team_tag, t.seed
         FROM lan_players p
         JOIN lan_teams t ON t.id = p.team_id
-        WHERE p.discord_id = %s
+        WHERE p.discord_id = %s AND p.edition = %s
         """,
-        (did,),
+        (did, settings.edition),
     )
 
 

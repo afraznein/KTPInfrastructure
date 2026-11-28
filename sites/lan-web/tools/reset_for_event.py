@@ -7,7 +7,7 @@ registered teams, players, and staff access. Run before real seeding.
   python tools/reset_for_event.py          # dry run — shows what it would clear
   python tools/reset_for_event.py --yes    # actually do it
 
-Preserved: lan_teams (seed reset to NULL), lan_players, lan_admins.
+Preserved: lan_teams (this edition's seeds reset to NULL), lan_players, lan_admins.
 Cleared:   schedule, bracket, ballots, stations, streams, awards + votes,
            result audit, photos, demos, the preview/announcement settings, and
            every file under the photo + demo upload dirs. The poll is closed so
@@ -60,7 +60,7 @@ def main() -> int:
         print(f"  {t:<18} {n} rows")
     print(f"  settings           {', '.join(WIPE_SETTINGS)}")
     print(f"  upload files       {len(files)} (photos + demos)")
-    print("Preserved: lan_teams (seed reset to NULL), lan_players, lan_admins.")
+    print(f"Preserved: lan_teams ({settings.edition} seeds reset to NULL), lan_players, lan_admins.")
 
     if not a.yes:
         print("\nDry run — re-run with --yes to perform the reset.")
@@ -72,7 +72,8 @@ def main() -> int:
                 cur.execute(f"DELETE FROM {t}")
             except Exception as e:
                 print(f"  skip {t}: {e}")
-        cur.execute("UPDATE lan_teams SET seed=NULL")
+        # Past editions' seeds are history; only the event being reset starts over.
+        cur.execute("UPDATE lan_teams SET seed=NULL WHERE edition=%s", (settings.edition,))
         ph = ",".join(["%s"] * len(WIPE_SETTINGS))
         cur.execute(f"DELETE FROM lan_settings WHERE k IN ({ph})", tuple(WIPE_SETTINGS))
         cur.execute("INSERT INTO lan_settings (k, v) VALUES ('poll_open','0') "
