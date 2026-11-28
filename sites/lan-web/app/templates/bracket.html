@@ -36,7 +36,7 @@
       <input type="hidden" name="mkey" value="{{ s.mkey }}">
       <select name="station" onchange="this.form.submit()" title="Assign server / station">
         <option value="">—</option>
-        {% for n in range(1, 6) %}<option value="{{ n }}"{{ ' selected' if s.station == n }}>Server {{ n }}</option>{% endfor %}
+        {% for n in range(1, station_count + 1) %}<option value="{{ n }}"{{ ' selected' if s.station == n }}>Server {{ n }}</option>{% endfor %}
       </select>
     </form>
     {% endif %}
@@ -95,25 +95,23 @@
         .bkt-rep input { width:3rem; height:26px; text-align:center; font-size:14px; padding:2px 4px; }
 
         /* ── upper bracket connectors (explicit per column) ─────────────────
-           Play-in feeds specific QF rows (same index → straight line); the
-           QF→SF→F portion is a clean 4→2→1 merge tree. */
-        .bkt-upper .c-qf .bkt-m:nth-child(odd)::after,
-        .bkt-upper .c-sf .bkt-m:nth-child(odd)::after {
+           Play-in feeds specific first-round rows (same index → straight line);
+           from there it is a clean halving merge tree to the Final. */
+        .bkt-upper .c-merge .bkt-m:nth-child(odd)::after {
           content:''; position:absolute; left:100%; width:19px; top:50%; height:50%;
           border-top:2px solid var(--ink-margin); border-right:2px solid var(--ink-margin); }
-        .bkt-upper .c-qf .bkt-m:nth-child(even)::after,
-        .bkt-upper .c-sf .bkt-m:nth-child(even)::after {
+        .bkt-upper .c-merge .bkt-m:nth-child(even)::after {
           content:''; position:absolute; left:100%; width:19px; bottom:50%; height:50%;
           border-bottom:2px solid var(--ink-margin); border-right:2px solid var(--ink-margin); }
-        .bkt-upper .c-sf .bkt-m::before,
-        .bkt-upper .c-final .bkt-m::before {
+        .bkt-upper .c-in .bkt-m::before {
           content:''; position:absolute; right:100%; top:50%; width:19px; border-top:2px solid var(--ink-margin); }
-        /* play-in straight feed → only the QF rows that actually take a play-in */
+        /* play-in straight feed → only the first-round rows that actually take a play-in */
         .bkt-upper .c-playin .bkt-m.has::after {
           content:''; position:absolute; left:100%; top:50%; width:19px; border-top:2px solid var(--ink-margin); }
-        .bkt-upper .c-qf .bkt-m.fed::before {
+        .bkt-upper .c-first .bkt-m.fed::before {
           content:''; position:absolute; right:100%; top:50%; width:19px; border-top:2px solid var(--ink-margin); }
         .bkt-upper .c-playin .bkt-m.empty .bkt-card { display:none; }
+        .bkt-upper .c-playin .bkt-pair { flex:1; display:flex; flex-direction:column; gap:8px; }
 
         /* championship + the title match get a little weight */
         .bkt-final-pill { font-family:var(--stencil); letter-spacing:.08em; font-size:11px; color:var(--alert); }
@@ -171,8 +169,14 @@
       {# Structure preview is public pre-generation; a generated bracket is hidden until published. #}
       {% if show_bracket or not generated %}
 
+      {% if hand_layout %}
       <p class="bkt-section-note">Single elimination — one loss ends your run for the title. The Play-in is best-of-one; the championship rounds are best-of-three:
          <b>Play-in 11:00–12:00</b> → <b>Quarterfinals 12:00–3:00</b> → <span style="color:var(--alert);">buffer 3:00–3:30</span> → <b>Semifinals 3:30–6:30</b> → <span style="color:var(--alert);">🍔 food break 6:30–7:30</span> → <b>Placement finals 7:30–8:30</b> → <b>Final 8:30–11:30</b>.
+      {% else %}
+      <p class="bkt-section-note">Single elimination — one loss ends your run for the title. {% if playin %}The Play-in is best-of-one; {% endif %}the championship rounds are best-of-three:
+         {% for time, label, kind in sunday_timetable if not label.startswith('Placement') %}{% if not loop.first %} → {% endif %}{% if kind == 'break' %}<span style="color:var(--alert);">{{ label|lower }} {{ time }}</span>{% else %}<b>{{ label }} {{ time }}</b>{% endif %}{% endfor %}.
+         {% for time, label, kind in sunday_timetable if label.startswith('Placement') %}Placement matches fill free stations {{ time }}.{% endfor %}
+      {% endif %}
          Every match is allotted a <b>full hour per map</b>, so a best-of-three books three hours and finishes early if it ends in two.
          Eliminated teams keep playing in the placement bracket below for final standing.</p>
 
@@ -181,51 +185,48 @@
          Keep <b>Discord on your phone with notifications on</b> and check it if you step out; a round moving up is announced there and nowhere else.</p>
 
       <h3>Championship bracket</h3>
-      <p class="bkt-section-note">Seeds {{ playin_lo }}–{{ playin_hi }} open in the Play-in — <strong>best-of-one, map decided by live veto from the full pool</strong> (alternating bans, top seed bans first, lower seed picks the side of the map that survives). The {{ playin|length }} winner{{ '' if playin|length == 1 else 's' }} join seeds 1–{{ bye_seeds }} (byes) in the Quarterfinals. From there it's a clean run: Quarterfinals → Semifinals → Final, all BO3. The Final winner takes it all.</p>
+      {% set main = upper_rounds[1:] %}
+      <p class="bkt-section-note">{% if playin %}Seeds {{ playin_lo }}–{{ playin_hi }} open in the Play-in — <strong>best-of-one, map decided by live veto from the full pool</strong> (alternating bans, top seed bans first, lower seed picks the side of the map that survives). The {{ playin|length }} winner{{ '' if playin|length == 1 else 's' }} join seeds 1–{{ bye_seeds }} (byes) in the {{ main[0].title }}. {% endif %}From there it's a clean run: {% for r in main %}{{ r.title }}{% if not loop.last %} → {% endif %}{% endfor %}, all BO3. The Final winner takes it all.</p>
 
-      <div class="bkt-tree bkt-upper">
-        {# play-in column — cells aligned to the QF rows they feed #}
+      <div class="bkt-tree bkt-upper" style="min-height:{{ [540, tree_rows * 135]|max }}px;">
+        {% if playin %}
+        {# play-in column — cells aligned to the first-round rows they feed #}
         {% set pir = upper_rounds[0] %}
         <div class="bkt-round c-playin">
           {{ roundhead(pir) }}
           <div class="bkt-body">
             {% for cell in pir.cells %}
-              {% if cell %}{{ matchbox(cell, is_admin, am_captain, my_team_id, 'has') }}
+              {% if cell|length == 2 %}<div class="bkt-pair">{% for pm in cell %}{{ matchbox(pm, is_admin, am_captain, my_team_id, 'has') }}{% endfor %}</div>
+              {% elif cell %}{{ matchbox(cell[0], is_admin, am_captain, my_team_id, 'has') }}
               {% else %}<div class="bkt-m empty"></div>{% endif %}
             {% endfor %}
           </div>
         </div>
-        {# quarterfinals #}
-        {% set qf = upper_rounds[1] %}
-        <div class="bkt-round c-qf">
-          {{ roundhead(qf) }}
+        {% endif %}
+        {% for r in main %}
+        <div class="bkt-round{{ ' c-first' if loop.first }}{{ ' c-in' if not loop.first }}{{ ' c-merge' if not loop.last }}{{ ' c-final' if loop.last }}">
+          {{ roundhead(r) }}
           <div class="bkt-body">
-            {% for m in qf.matches %}{{ matchbox(m, is_admin, am_captain, my_team_id, 'fed' if m.fed else '') }}{% endfor %}
+            {% for m in r.matches %}{{ matchbox(m, is_admin, am_captain, my_team_id, 'fed' if m.fed else '') }}{% endfor %}
           </div>
         </div>
-        {# semifinals #}
-        {% set sf = upper_rounds[2] %}
-        <div class="bkt-round c-sf">
-          {{ roundhead(sf) }}
-          <div class="bkt-body">
-            {% for m in sf.matches %}{{ matchbox(m, is_admin, am_captain, my_team_id) }}{% endfor %}
-          </div>
-        </div>
-        {# final #}
-        {% set fin = upper_rounds[3] %}
-        <div class="bkt-round c-final">
-          {{ roundhead(fin) }}
-          <div class="bkt-body">
-            {% for m in fin.matches %}{{ matchbox(m, is_admin, am_captain, my_team_id) }}{% endfor %}
-          </div>
-        </div>
+        {% endfor %}
       </div>
 
       <h3 style="margin-top:32px;">Placement bracket (3rd–{{ n_teams }}th)</h3>
+      {% if hand_layout %}
       <p class="bkt-section-note">Runs in parallel on spare servers — never feeds the title. Eliminated teams keep playing to settle every place.
          The play-in losers settle the bottom; the four QF losers play a lower semifinal, then off for 5/6 and 7/8; the two SF losers play for 3/4.
          The <strong>lower semifinals and lowest-tier matches are best-of-three</strong>; the <strong>3/4, 5/6 and 7/8 deciders are best-of-one</strong> at 7:30 PM, before the Final.</p>
       {{ coltree(consolation_rounds, is_admin, am_captain, my_team_id) }}
+      {% else %}
+      <p class="bkt-section-note">Runs in parallel on free stations as soon as both teams are known — never feeds the title. Each round of losers is re-seeded strongest against weakest and played down to an exact place.
+         {% if placement_bo3 %}The <strong>quarterfinal losers' first round is best-of-three</strong>; every other placement match is best-of-one.{% else %}Every placement match is best-of-one.{% endif %}</p>
+      {% for tier in consolation_tiers %}
+      <h4 style="margin-top:18px;">{{ tier.title }}</h4>
+      {{ coltree(tier.rounds, is_admin, am_captain, my_team_id) }}
+      {% endfor %}
+      {% endif %}
 
       {% set settled = placements | selectattr('name') | list %}
       {% if settled %}

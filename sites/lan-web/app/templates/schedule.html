@@ -44,7 +44,7 @@
       </div>
       {% endif %}
 
-      <p>{{ n_teams }} teams, six rounds, one map each.{% if n_teams == 11 %} With an odd field, one team rests each round.{% endif %} The pairings are fixed in advance and balanced for
+      <p>{{ n_teams }} teams, {{ {3: 'three', 5: 'five', 6: 'six'}.get(n_rounds, n_rounds) }} rounds, one map each.{% if n_teams is odd %} With an odd field, one team rests each round.{% endif %} The pairings are fixed in advance and balanced for
          strength of schedule — no team draws a tougher slate than another. Why it's built this way is below.</p>
 
       <div class="units-grid">
@@ -83,7 +83,7 @@
             <td>{{ '%+d'|format(s.diff) }}</td>
             <td>{{ s.buchholz }}</td>
           </tr>
-          {% if s.rank == bye_seeds %}<tr><td></td><td colspan="4" style="color:var(--wsdod-blue);font-size:12px;letter-spacing:.12em;">— BYE LINE (seeds 1–{{ bye_seeds }} bye to the Quarterfinals · {{ bye_seeds + 1 }}–{{ n_teams }} play in) —</td></tr>{% endif %}
+          {% if s.rank == bye_seeds %}<tr><td></td><td colspan="4" style="color:var(--wsdod-blue);font-size:12px;letter-spacing:.12em;">— BYE LINE (seeds 1–{{ bye_seeds }} bye to the {{ first_round }} · {{ bye_seeds + 1 }}–{{ n_teams }} play in) —</td></tr>{% endif %}
         {% endfor %}
         </tbody>
       </table>
@@ -91,7 +91,7 @@
 
       <h3 style="margin-top:30px;">Matches</h3>
       <p style="font-size:13px;color:var(--ink-faint);">Each map is best-of-one. Report the two <strong>flag scores</strong> — the
-         higher score wins the map. The left box is the team listed first.{% if is_admin %} Every match in a round is on the <strong>same map</strong>, set once at the round header; staff also set each match's <strong>server</strong> (1–5).{% endif %}</p>
+         higher score wins the map. The left box is the team listed first.{% if is_admin %} Every match in a round is on the <strong>same map</strong>, set once at the round header; staff also set each match's <strong>server</strong> (1–{{ station_count }}).{% endif %}</p>
       <datalist id="comp-maps">{% for mp in comp_maps %}<option value="{{ mp }}">{% endfor %}</datalist>
       {% for rnum, group in matches|groupby('round') %}
       {% set rmap = (group|first).map %}
@@ -136,7 +136,7 @@
                   <input type="hidden" name="match_id" value="{{ m.id }}">
                   <select name="station" onchange="this.form.submit()" style="font-size:11px;" title="Assign server / station">
                     <option value="">—</option>
-                    {% for n in range(1, 6) %}<option value="{{ n }}"{{ ' selected' if m.station == n }}>Server {{ n }}</option>{% endfor %}
+                    {% for n in range(1, station_count + 1) %}<option value="{{ n }}"{{ ' selected' if m.station == n }}>Server {{ n }}</option>{% endfor %}
                   </select>
                 </form>
                 {% endif %}
