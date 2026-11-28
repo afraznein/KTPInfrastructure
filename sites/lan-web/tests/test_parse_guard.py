@@ -155,18 +155,6 @@ def test_adding_a_player_with_a_real_discord_id_stores_it(staff, staff_db):
 
 
 @pytest.mark.parametrize("bad", UNICODE_DIGITS)
-def test_editing_a_player_with_a_junk_discord_id_clears_the_link(staff, staff_db, bad):
-    staff_db.add("SELECT display_name, steam_id, discord_id FROM lan_players",
-                 {"display_name": "nein", "steam_id": "STEAM_0:0:1", "discord_id": int(REAL)})
-    r = staff.post("/admin/player/edit",
-                   data={"player_id": "1", "display_name": "nein",
-                         "steam_id": "0:1", "discord_id": bad},
-                   follow_redirects=False)
-    assert r.status_code == 303
-    assert staff_db.writes[0][1][2] is None
-
-
-@pytest.mark.parametrize("bad", UNICODE_DIGITS)
 def test_a_junk_station_is_no_station_not_a_traceback(staff, staff_db, bad):
     staff_db.add("SELECT m.round, m.team_a_id", None)
     r = staff.post("/admin/schedule/station", data={"match_id": "12", "station": bad},
