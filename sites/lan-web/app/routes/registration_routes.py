@@ -11,6 +11,7 @@ from fastapi.responses import RedirectResponse, Response
 
 from .. import admin_audit, auth, common, db, paid, parse
 from .. import registration as reg
+from .. import roster_history
 from ..config import settings
 from ..templating import templates
 
@@ -75,6 +76,10 @@ def _captain_page(request: Request, me: int, error: str = "", form: dict | None 
         ctx["players"] = reg.players(mine["team_id"])
         ctx["invites"] = reg.pending_invites(mine["team_id"]) if mine["is_captain"] else []
         ctx["used"] = reg.roster_used(mine["team_id"])
+        ctx["history"] = roster_history.for_roster(
+            [p["steam_id"] for p in ctx["players"]] + [i["steam_hint"] for i in ctx["invites"]],
+            settings.edition)
+        ctx["id64_of"] = roster_history.id64_of
     else:
         ctx["cap_reached"] = bool(settings.team_cap) and reg.team_count() >= settings.team_cap
     return templates.TemplateResponse(request, "register_team.html", ctx, status_code=code)
