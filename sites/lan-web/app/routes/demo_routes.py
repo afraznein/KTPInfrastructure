@@ -7,8 +7,8 @@ from pathlib import Path
 from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 
-from .. import auth, common, db, demos, parse
-from ..config import edition, settings
+from .. import auth, common, db, demos, event_field, parse
+from ..config import settings
 from ..templating import templates
 
 router = APIRouter()
@@ -40,7 +40,8 @@ def demos_page(request: Request, team: int | None = None):
     ctx = common.base_ctx(request, "demos")
     ctx["demos"] = rows
     ctx["max_mb"] = settings.demo_max_bytes // (1024 * 1024)
-    ctx["teams"] = db.query_all("SELECT id, name FROM lan_teams WHERE edition=%s ORDER BY name", (edition(),))
+    cond, params = event_field.where()
+    ctx["teams"] = db.query_all(f"SELECT id, name FROM lan_teams WHERE {cond} ORDER BY name", params)
     ctx["filter_team"] = team
     ctx["my_matches"] = my_matches
     ctx["is_admin"] = auth.is_admin(request)

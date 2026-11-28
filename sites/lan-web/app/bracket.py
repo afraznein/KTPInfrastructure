@@ -17,7 +17,7 @@ from __future__ import annotations
 import json
 from functools import lru_cache
 
-from .config import edition
+from . import event_field
 from .schedule import MAX_TEAMS, MIN_TEAMS
 
 BEST_OF = 3                       # default series length
@@ -445,7 +445,8 @@ def active_count() -> int:
         except ValueError:
             pass
     try:
-        c = db.query_one("SELECT COUNT(*) AS c FROM lan_teams WHERE edition=%s", (edition(),))["c"] or 0
+        cond, params = event_field.where()
+        c = db.query_one(f"SELECT COUNT(*) AS c FROM lan_teams WHERE {cond}", params)["c"] or 0
     except Exception:
         return 10
     return 10 if c < MIN_TEAMS else MAX_TEAMS if c > MAX_TEAMS else c
@@ -510,7 +511,8 @@ def resolve_slots(rank_map: dict[int, int], outcomes: dict[str, tuple],
 def _rank_map_from_standings():
     from . import db, standings
     from . import schedule as sched
-    teams = db.query_all("SELECT id, name, tag, seed FROM lan_teams WHERE edition=%s", (edition(),))
+    cond, params = event_field.where()
+    teams = db.query_all(f"SELECT id, name, tag, seed FROM lan_teams WHERE {cond}", params)
     matches = sched.get_matches()
     incomplete = (not matches) or any(m["status"] != "final" for m in matches)
     st = standings.compute_standings(teams, matches) if matches else []

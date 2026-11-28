@@ -6,6 +6,7 @@ the strong teams' opinions count more without being arbitrary. Lower score =
 stronger = better seed."""
 from __future__ import annotations
 
+from . import event_field
 from .config import edition
 
 # db is imported lazily inside the persistence helpers so the pure algorithm
@@ -80,12 +81,15 @@ def get_team_ballot(voting_team_id: int) -> dict[int, int]:
 
 
 def compute_and_store():
-    """Compute seeds from current ballots and write them onto lan_teams.seed."""
+    """Compute seeds from current ballots and write them onto lan_teams.seed.
+    Only public teams are seeded; any other team in this edition loses a stale seed."""
     from . import db
-    ids = [t["id"] for t in db.query_all("SELECT id FROM lan_teams WHERE edition=%s", (edition(),))]
+    cond, params = event_field.where(scheduled=False)
+    ids = [t["id"] for t in db.query_all(f"SELECT id FROM lan_teams WHERE {cond}", params)]
     ballots = get_all_ballots()
     standing, score, weight = compute_seeds(ballots, ids)
     with db.get_conn() as conn, conn.cursor() as cur:
+        cur.execute("UPDATE lan_teams SET seed=NULL WHERE edition=%s", (edition(),))
         for seed, tid in enumerate(standing, 1):
             cur.execute("UPDATE lan_teams SET seed=%s WHERE id=%s", (seed, tid))
     return standing, score, weight

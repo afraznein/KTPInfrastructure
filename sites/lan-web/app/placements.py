@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 
+from . import event_field
 from .config import edition
 
 
@@ -40,7 +41,8 @@ def suggested_placements() -> list[int]:
     Only a starting point for the admin editor — never authoritative."""
     from . import db, seeding, standings, bracket as bkt
     from . import schedule as sched
-    teams = db.query_all("SELECT id, name, seed FROM lan_teams WHERE edition=%s", (edition(),))
+    cond, params = event_field.where()
+    teams = db.query_all(f"SELECT id, name, seed FROM lan_teams WHERE {cond}", params)
     matches = sched.get_matches()
     standings_order = [r["team"]["id"] for r in standings.compute_standings(teams, matches)] if matches else []
     rows = {r["mkey"]: r for r in bkt.get_bracket()}

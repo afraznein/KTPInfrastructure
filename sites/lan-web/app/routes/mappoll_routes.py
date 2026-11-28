@@ -6,22 +6,28 @@ play-in vetoes BO1 from the full pool."""
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import RedirectResponse
 
-from .. import auth, common, db, mapskip, seeding
-from ..config import edition
+from .. import auth, common, db, event_field, mapskip, seeding
 from ..templating import templates
 
 router = APIRouter()
 
 
 def _teams_by_id() -> dict[int, dict]:
+    cond, params = event_field.where()
     return {t["id"]: t for t in db.query_all(
-        "SELECT id, name, tag FROM lan_teams WHERE edition=%s ORDER BY name", (edition(),))}
+        f"SELECT id, name, tag FROM lan_teams WHERE {cond} ORDER BY name", params)}
+
+
+def _require_field_team(ident: dict):
+    if ident["team_id"] not in _teams_by_id():
+        raise HTTPException(403, "Your team is awaiting staff approval, so it cannot vote yet.")
 
 
 @router.get("/mappoll", name="mappoll")
 def mappoll_form(request: Request):
     ident = auth.require_captain(request)
     teams = _teams_by_id()
+    _require_field_team(ident)
     ctx = common.base_ctx(request, "mapskip")
     ctx.update(
         my_team=teams.get(ident["team_id"]),
@@ -37,6 +43,7 @@ async def mappoll_submit(request: Request):
     ident = auth.require_captain(request)
     if not mapskip.poll_is_open():
         raise HTTPException(403, "The map-skip poll is closed.")
+    _require_field_team(ident)
     form = await request.form()
     skip_map = (form.get("skip_map") or "").strip()
     if skip_map not in mapskip.pool_maps():

@@ -10,7 +10,7 @@ from __future__ import annotations
 import random
 from functools import lru_cache
 
-from .config import edition
+from . import event_field
 
 MIN_TEAMS, MAX_TEAMS = 4, 24
 GROUP_ROUNDS = 6
@@ -134,21 +134,22 @@ def field_ok(n: int) -> bool:
     return MIN_TEAMS <= n <= MAX_TEAMS
 
 
-def team_count() -> int:
-    """Number of registered teams (drives which group schedule is active)."""
+def team_count(scheduled: bool = True) -> int:
+    """Number of teams in the field (drives which group schedule is active)."""
     from . import db
+    cond, params = event_field.where(scheduled)
     try:
-        return db.query_one("SELECT COUNT(*) AS c FROM lan_teams WHERE edition=%s", (edition(),))["c"] or 0
+        return db.query_one(f"SELECT COUNT(*) AS c FROM lan_teams WHERE {cond}", params)["c"] or 0
     except Exception:
         return 0
 
 
-def active_schedule() -> list:
+def active_schedule(n: int | None = None) -> list:
     """The seed-pairing schedule for the current team count. A 10-team field
     honors the staff-selected draw (locked/balanced/fairest); every other
     supported count has a single draw. Falls back to the 10-team layout for
     preview outside the supported range."""
-    n = team_count()
+    n = team_count() if n is None else n
     if n == 10:
         return DRAW_CHOICES[active_draw_key()]
     return schedule_for(n) if field_ok(n) else SCHEDULE_10
@@ -171,14 +172,15 @@ SATURDAY_TIMETABLE = [
 ]
 
 
-def seed_map() -> dict[int, dict]:
-    """seed number -> team row, for teams that have a seed assigned.
+def seed_map(scheduled: bool = True) -> dict[int, dict]:
+    """seed number -> team row, for teams in the field that have a seed assigned.
 
     Resilient: returns {} if the DB is unreachable so the template still renders."""
     from . import db
+    cond, params = event_field.where(scheduled)
     try:
-        rows = db.query_all("SELECT id, name, tag, seed FROM lan_teams WHERE seed IS NOT NULL AND edition=%s",
-                            (edition(),))
+        rows = db.query_all(f"SELECT id, name, tag, seed FROM lan_teams WHERE seed IS NOT NULL AND {cond}",
+                            params)
     except Exception:
         return {}
     return {r["seed"]: r for r in rows}
@@ -374,13 +376,15 @@ def matches_exist() -> bool:
 
 def materialize_matches():
     """Insert lan_schedule rows from the active schedule, mapping seed->team.
-    Requires a supported field with every seed assigned (byes create no row)."""
+    Requires a supported field with every seed assigned (byes create no row).
+    A new draw takes public teams only, so regenerating is how staff drop a
+    team that went back to pending after the last one."""
     from . import db
-    n = team_count()
+    n = team_count(scheduled=False)
     if not field_ok(n):
         raise ValueError(f"Saturday supports {MIN_TEAMS}–{MAX_TEAMS} teams — adjust the field first.")
-    smap = seed_map()
-    if len(smap) < n:
+    smap = seed_map(scheduled=False)
+    if set(smap) != set(range(1, n + 1)):
         raise ValueError("Seeds are not locked — cannot generate matches.")
     # Regenerating wipes lan_schedule. Refuse once any match carries a reported
     # result, so a late draw change can't silently erase played games.
@@ -391,7 +395,7 @@ def materialize_matches():
         raise ValueError(
             "Matches already have reported results — regenerating would erase them. "
             "Clear the results first if you truly mean to rebuild the schedule.")
-    schedule = active_schedule()
+    schedule = active_schedule(n)
     with db.get_conn() as conn, conn.cursor() as cur:
         cur.execute("DELETE FROM lan_schedule")
         for rnd_i, rnd in enumerate(schedule, 1):
