@@ -123,6 +123,9 @@ h2 { font-size: 1.3rem; font-weight: 800; letter-spacing: -0.4px; }
 .roster .nm { color: var(--text); }
 .roster .end { margin-left: auto; display: inline-flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 .roster form { display: inline; }
+.roster .hist { flex-basis: 100%; padding-left: calc(2ch + 8px); font-size: 0.72rem; color: var(--dim); }
+.roster .hist .hl { font-size: 0.62rem; letter-spacing: 1px; color: var(--faint); text-transform: uppercase; margin-left: 6px; }
+.roster .hist .hl:first-child { margin-left: 0; }
 
 .btn {
   display: inline-block;
