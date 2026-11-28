@@ -18,7 +18,8 @@ OLD, NEW = "philly-2026", "denver-2027"
 SCHEMA = """
 CREATE TABLE lan_teams (
   id INTEGER PRIMARY KEY AUTOINCREMENT, edition TEXT NOT NULL, name TEXT NOT NULL,
-  tag TEXT, seed INTEGER, checked_in_at TEXT, UNIQUE (edition, name));
+  tag TEXT, seed INTEGER, checked_in_at TEXT, registered_by INTEGER, approved_at TEXT,
+  UNIQUE (edition, name));
 CREATE TABLE lan_schedule (
   id INTEGER PRIMARY KEY AUTOINCREMENT, round INTEGER, station INTEGER, map TEXT,
   status TEXT, team_a_id INTEGER, team_b_id INTEGER, score_a INTEGER, score_b INTEGER,

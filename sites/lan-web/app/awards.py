@@ -10,7 +10,7 @@ GET /api/awards/candidates. Editing this template to fix the board is the
 mistake the shared word invites."""
 from __future__ import annotations
 
-from . import db
+from . import db, event_field
 from .config import settings
 
 
@@ -20,14 +20,15 @@ def all_awards() -> list[dict]:
 
 def targets(kind: str) -> list[dict]:
     """Selectable options for a category: players (id+label) or teams."""
+    cond, params = event_field.where()
     if kind == "team":
-        return db.query_all("SELECT id, name AS label FROM lan_teams WHERE edition=%s ORDER BY name",
-                            (settings.edition,))
+        return db.query_all(f"SELECT id, name AS label FROM lan_teams WHERE {cond} ORDER BY name", params)
     return db.query_all(
         "SELECT p.id, CONCAT(p.display_name, ' · ', t.name) AS label "
         "FROM lan_players p JOIN lan_teams t ON t.id = p.team_id "
-        "WHERE p.edition=%s ORDER BY t.name, p.display_name",
-        (settings.edition,),
+        f"WHERE p.team_id IN (SELECT id FROM lan_teams WHERE {cond}) "
+        "ORDER BY t.name, p.display_name",
+        params,
     )
 
 

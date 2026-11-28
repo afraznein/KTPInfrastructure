@@ -11,7 +11,7 @@ from datetime import date
 from fastapi import APIRouter, Request
 from fastapi.responses import RedirectResponse, Response
 
-from .. import auth, common, db
+from .. import auth, common, db, event_field
 from ..config import edition
 from ..templating import templates
 
@@ -62,8 +62,9 @@ def _draft_pool() -> list[list[str]]:
 
 @router.get("/checkin", name="checkin")
 def checkin_page(request: Request):
-    teams = db.query_all("SELECT id, name, tag, checked_in_at FROM lan_teams WHERE edition=%s ORDER BY name",
-                         (edition(),))
+    cond, params = event_field.where()
+    teams = db.query_all(f"SELECT id, name, tag, checked_in_at FROM lan_teams WHERE {cond} ORDER BY name",
+                         params)
     for t in teams:
         roster = db.query_all(
             "SELECT display_name, is_captain, checked_in_at FROM lan_players "

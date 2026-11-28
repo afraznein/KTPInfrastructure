@@ -105,9 +105,12 @@ def _staff_view(me: int) -> tuple[list[dict], list[dict]]:
 def admin_home(request: Request):
     me = auth.require_admin(request)
     teams = db.query_all(
-        "SELECT id, name, tag, seed FROM lan_teams WHERE edition=%s "
+        "SELECT id, name, tag, seed, registered_by, approved_at FROM lan_teams WHERE edition=%s "
         "ORDER BY COALESCE(seed, 999), name", (settings.edition,))
+    scheduled = {i for m in sched.get_matches() for i in (m["team_a_id"], m["team_b_id"])}
     for t in teams:
+        t["pending"] = bool(t.get("registered_by")) and not t.get("approved_at")
+        t["scheduled"] = t["id"] in scheduled
         t["players"] = db.query_all(
             "SELECT id, display_name, discord_id, steam_id, is_captain "
             "FROM lan_players WHERE team_id=%s ORDER BY is_captain DESC, display_name",

@@ -3,9 +3,8 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import RedirectResponse
 from starlette.concurrency import run_in_threadpool
 
-from .. import auth, bracket, common, db, notify, parse, seeding, standings, stations
+from .. import auth, bracket, common, db, event_field, notify, parse, seeding, standings, stations
 from .. import schedule as sched
-from ..config import edition
 from ..templating import templates
 
 router = APIRouter()
@@ -15,8 +14,9 @@ router = APIRouter()
 def schedule_page(request: Request):
     ctx = common.base_ctx(request, "schedule")
     matches = sched.get_matches()
-    teams = db.query_all("SELECT id, name, tag, seed FROM lan_teams WHERE edition=%s",
-                         (edition(),)) if matches else []
+    cond, params = event_field.where()
+    teams = db.query_all(f"SELECT id, name, tag, seed FROM lan_teams WHERE {cond}",
+                         params) if matches else []
     ident = ctx["ident"]
     n = sched.team_count() or 10
     field = n if sched.field_ok(n) else 10
