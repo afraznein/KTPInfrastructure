@@ -182,8 +182,10 @@ class FakeStats:
 def ktp_lan(fake_db):
     fake_db.batch = None
     fake_db.add("FROM lan_players p JOIN lan_teams t", [
-        {"steam_id": "STEAM_0:" + k if k.startswith("1:") else k,
-         "display_name": v["name"], "team": v["team"]} for k, v in ROSTER.items()])
+        {"id": n, "steam_id": "STEAM_0:" + k if k.startswith("1:") else k,
+         "display_name": v["name"], "team": v["team"]}
+        for n, (k, v) in enumerate(ROSTER.items(), start=1)])
+    fake_db.add("FROM lan_player_aliases", [])
     fake_db.add("FROM lan_report_batches WHERE edition", lambda p: fake_db.batch)
     return fake_db
 

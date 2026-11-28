@@ -63,6 +63,8 @@ def board(fake_db):
     fake_db.add("FROM lan_match_scoreboard WHERE match_key",
                 lambda p: sorted((r for r in fake_db.rows if r["half"] in (1, 2)),
                                  key=lambda r: (r["steam_id"], r["half"])))
+    fake_db.add("FROM lan_players p JOIN lan_teams t", [])
+    fake_db.add("FROM lan_player_aliases", [])
     return fake_db
 
 

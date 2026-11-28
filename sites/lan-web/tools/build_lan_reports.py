@@ -28,7 +28,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from app import db, report_build  # noqa: E402
+from app import db, identity, report_build  # noqa: E402
 from app.config import settings  # noqa: E402
 
 # A half with no end time that started this recently is a game in progress.
@@ -87,12 +87,10 @@ class StatsSource:
 
 
 def roster(edition: str) -> dict[str, dict]:
-    rows = db.query_all(
-        "SELECT p.steam_id, p.display_name, t.name AS team FROM lan_players p "
-        "JOIN lan_teams t ON t.id = p.team_id WHERE p.edition=%s AND t.edition=%s "
-        "AND p.steam_id IS NOT NULL AND p.steam_id <> ''", (edition, edition))
-    return {report_build.canonical_steam(r["steam_id"]): {
-        "name": r["display_name"], "team": r["team"]} for r in rows}
+    """Alternate SteamIDs included, so a match played on one credits the
+    registered player."""
+    return {k: {"name": v["name"], "team": v["team"]}
+            for k, v in identity.steam_map(edition).items()}
 
 
 def plan_batch(source, day: dt.date) -> list[str]:

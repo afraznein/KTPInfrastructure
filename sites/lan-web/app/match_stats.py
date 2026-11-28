@@ -8,7 +8,7 @@ Distinct from stat_awards.py, which ranks the weekend. This is the raw board
 one match at a time."""
 from __future__ import annotations
 
-from . import db
+from . import db, identity
 
 # HLStatsX decides every stat it can measure and the HUD is a fallback, not a
 # tie-break — the HUD counts teamkills, suicides and warmup as kills, so taking
@@ -85,9 +85,17 @@ def scoreboard(m: dict) -> list[dict]:
     """Both teams' players, the home side first, best fragger first within a
     side. A match with no rows is an empty list — which is not the same answer
     as a match that does not exist."""
+    known = identity.steam_map(m["edition"])
     by_player: dict[str, list[dict]] = {}
     for r in rows(m["match_key"]):
-        by_player.setdefault(r["steam_id"], []).append(r)
+        owner = known.get(identity.steam_key(r["steam_id"]))
+        # Rows on an alternate are the registered player's, shown under their own SteamID.
+        if owner and owner["alias"]:
+            r = dict(r, steam_id=owner["steam_id"])
+        key = f"p{owner['player_id']}" if owner else f"s{r['steam_id']}"
+        by_player.setdefault(key, []).append(r)
+    for rs in by_player.values():
+        rs.sort(key=lambda r: int(r["half"]))
     sides = {m["team_a"]: 0, m["team_b"]: 1}
     return sorted(
         (_player(rs) for rs in by_player.values()),

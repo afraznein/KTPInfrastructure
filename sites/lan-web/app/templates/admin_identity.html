@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}WSDoD / Staff / Player identity{% endblock %}
+{% block content %}
+  <section class="chapter">
+    <header class="chapter-head">
+      <div class="chapter-num">&#9733;</div>
+      <h2 class="chapter-title">Player identity — {{ edition }}</h2>
+      <span class="chapter-stamp">RESTRICTED</span>
+    </header>
+    <div class="chapter-body">
+      <p><a href="{{ url_for('admin') }}">&larr; Event control</a> ·
+         <a href="{{ url_for('admin_audit_log') }}">staff action log</a></p>
+      <p style="font-size:12px;color:var(--ink-faint);">Re-bind a player who cannot get into the Discord account they
+        registered with, or who registered the wrong SteamID: they keep their team, paid state and history. An alternate
+        SteamID is for this event only and credits the registered player for anything played on it. The anticheat sees
+        the alternate too, so hand the export to whoever reviews this event's anticheat evidence.</p>
+      <p><a href="{{ url_for('admin_identity_export_csv') }}">Export alternates (CSV)</a> ·
+         <a href="{{ url_for('admin_identity_export_json') }}">Export alternates (JSON)</a></p>
+
+      <table>
+        <thead><tr><th>Team</th><th>Player</th><th>Discord</th><th>SteamID</th><th>Alternates</th><th></th></tr></thead>
+        <tbody>
+          {% for p in players %}
+          <tr id="player-{{ p.id }}"><td>{{ p.team }}</td><td>{{ p.display_name }}</td>
+            <td style="font-size:12px;">{{ p.discord_id or '—' }}</td>
+            <td style="font-size:12px;">{{ p.steam_id or '—' }}</td>
+            <td style="font-size:12px;">{{ p.aliases | join(', ') if p.aliases else '—' }}</td>
+            <td><a href="{{ url_for('admin_identity_player', player_id=p.id) }}">fix</a></td></tr>
+          {% else %}
+          <tr><td colspan="6" style="color:var(--ink-faint);">No players in {{ edition }}.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+
+      <h3>Alternate SteamIDs, revoked ones included</h3>
+      <table>
+        <thead><tr><th>Player</th><th>Alternate</th><th>Reason</th><th>Added</th><th>Revoked</th></tr></thead>
+        <tbody>
+          {% for a in aliases %}
+          <tr><td>{{ a.display_name }} <span style="color:var(--ink-faint);">({{ a.team }})</span></td>
+            <td style="font-size:12px;">{{ a.steam_id }}</td><td style="font-size:12px;">{{ a.reason }}</td>
+            <td style="font-size:12px;">{{ a.created_at }} {{ a.created_by_name or a.created_by }}</td>
+            <td style="font-size:12px;">{% if a.revoked_at %}{{ a.revoked_at }} — {{ a.revoke_reason }}{% else %}live{% endif %}</td></tr>
+          {% else %}
+          <tr><td colspan="5" style="color:var(--ink-faint);">No alternates in {{ edition }}.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+{% endblock %}
