@@ -497,31 +497,28 @@ async def player_add(request: Request):
 
 @router.post("/admin/player/edit", name="admin_player_edit")
 async def player_edit(request: Request):
-    """Edit an existing player's alias / Steam ID / Discord link."""
+    """Edit an existing player's alias. SteamID and Discord changes go through
+    the identity page, which requires a reason and refuses a value already held."""
     auth.require_admin(request)
     f = await request.form()
     pid = parse.as_int(f.get("player_id"))
     if pid is None:
         raise HTTPException(400, "A player id is required.")
+    if "steam_id" in f or "discord_id" in f:
+        raise HTTPException(400, "SteamID and Discord are changed on the Player identity "
+                                 "page, with a reason.")
     display = (f.get("display_name") or "").strip()
     if not display:
         raise HTTPException(400, "Player alias required.")
-    steam = _norm_steam(f.get("steam_id"))
-    discord = parse.snowflake(f.get("discord_id"))
     prior = db.query_one(
         "SELECT display_name, steam_id, discord_id FROM lan_players WHERE id=%s", (pid,))
-    before = _player_note(prior["display_name"], prior["steam_id"],
-                          prior["discord_id"]) if prior else None
-    after = _player_note(display, steam, discord)
-    stmts = [("UPDATE lan_players SET display_name=%s, steam_id=%s, discord_id=%s WHERE id=%s",
-              (display, steam, discord, pid))]
-    if before is not None and before != after:
-        stmts.append(admin_audit.stmt_request(request, "player_edit", f"player:{pid}",
-                                              before, after))
-    try:
-        db.execute_all(stmts)
-    except Exception:
-        raise HTTPException(400, "Could not save (that Discord ID may already be linked elsewhere).")
+    stmts = [("UPDATE lan_players SET display_name=%s WHERE id=%s", (display, pid))]
+    if prior is not None and prior["display_name"] != display:
+        stmts.append(admin_audit.stmt_request(
+            request, "player_edit", f"player:{pid}",
+            _player_note(prior["display_name"], prior["steam_id"], prior["discord_id"]),
+            _player_note(display, prior["steam_id"], prior["discord_id"])))
+    db.execute_all(stmts)
     return RedirectResponse(request.url_for("admin"), status_code=303)
 
 
