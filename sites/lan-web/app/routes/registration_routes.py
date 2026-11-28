@@ -9,7 +9,7 @@ from __future__ import annotations
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import RedirectResponse, Response
 
-from .. import admin_audit, auth, common, db, parse
+from .. import admin_audit, auth, common, db, paid, parse
 from .. import registration as reg
 from ..config import settings
 from ..templating import templates
@@ -329,7 +329,7 @@ def admin_registration(request: Request):
     auth.require_admin(request)
     teams = reg.admin_teams()
     ctx = common.base_ctx(request, "admin")
-    ctx.update(reg=reg.status(), teams=teams,
+    ctx.update(reg=reg.status(), teams=teams, fee=paid.annotate(teams),
                links=request.session.pop(FLASH, None) or [],
                confirmed=sum(len(t["players"]) for t in teams),
                invited=sum(len(t["invites"]) for t in teams))
