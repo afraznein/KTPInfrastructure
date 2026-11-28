@@ -1,0 +1,7 @@
+<div class="statstrip">
+  <div class="stile"><b>{{ 'Open' if reg.open else 'Closed' }}</b><span>registration</span></div>
+  <div class="stile"><b>{% if reg.closes_at %}{{ reg.closes_at.strftime('%d %b %Y') }}{% else %}TBA{% endif %}</b><span>registration closes</span></div>
+  <div class="stile"><b>{{ reg.roster_max }}</b><span>players per team, subs included</span></div>
+  <div class="stile"><b>{{ reg.team_cap or 'TBA' }}</b><span>team cap</span></div>
+  <div class="stile"><b>{{ reg.entry_fee or 'TBA' }}</b><span>entry fee</span></div>
+</div>

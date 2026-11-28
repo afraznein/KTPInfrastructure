@@ -1,0 +1,55 @@
+{% extends "reg_base.html" %}
+{% block title %}Team invite{% endblock %}
+{% block content %}
+<header class="hero">
+  <div class="eyebrow">Team invite · {{ reg.edition }}</div>
+  {% if invite %}
+  <h1>Join <span class="accent">{{ invite.team_name }}</span></h1>
+  {% else %}
+  <h1>Invite <span class="accent">not found</span></h1>
+  {% endif %}
+</header>
+
+<section>
+  {% if error %}<div class="note-box"><b>Not accepted.</b> {{ error }}</div>{% endif %}
+
+  {% if state == 'unknown' %}
+  <div class="note-box">This invite link is not valid. Ask your captain for a new one.</div>
+  {% elif state == 'used' %}
+  <div class="note-box">This invite has already been accepted.{% if mine %} You are on <b>{{ mine.team_name }}</b>. <a href="{{ url_for('register_team') }}">See your team</a>.{% endif %}</div>
+  {% elif state == 'revoked' %}
+  <div class="note-box">This invite was withdrawn. Ask your captain for a new link.</div>
+  {% elif state == 'closed' %}
+  <div class="note-box">{{ reg.reason }} Invite links stop working when registration closes.</div>
+  {% elif mine %}
+  <div class="note-box">You are already on <b>{{ mine.team_name }}</b> for this event, so you cannot accept another team's invite.</div>
+  {% elif not session_user %}
+  <div class="panel measure">
+    <div class="head">Sign in to accept</div>
+    <div class="body">
+      <p class="prose">Your captain invited you{% if invite.is_sub %} as a substitute{% endif %}. Sign in with the
+        Discord account you will use at the event, then confirm your SteamID.</p>
+      <p class="mt16"><a class="btn" href="{{ url_for('login') }}?next={{ request.url.path|urlencode }}">Sign in with Discord</a></p>
+    </div>
+  </div>
+  {% else %}
+  <div class="panel measure">
+    <div class="head">Accept the invite{% if invite.is_sub %} <span class="n">as a substitute</span>{% endif %}</div>
+    <div class="body">
+      <span class="fb-id">Signed in as <b>{{ session_user.discord_name }}</b>
+        <a href="{{ url_for('logout') }}?next={{ request.url.path|urlencode }}">not you?</a></span>
+      <form method="post" action="{{ url_for('invite_accept', token=token) }}">
+        <div class="field"><label for="display_name">Your player alias</label>
+          <input type="text" id="display_name" name="display_name" maxlength="64" required
+                 value="{{ form.display_name or invite.label }}"></div>
+        <div class="field"><label for="steam_id">Your SteamID</label>
+          <input type="text" id="steam_id" name="steam_id" maxlength="40" required
+                 placeholder="STEAM_0:1:12345" value="{{ form.steam_id or invite.steam_hint or '' }}">
+          <p class="hint">{{ steam_help }}</p></div>
+        <button class="btn" type="submit">Accept and join {{ invite.team_name }}</button>
+      </form>
+    </div>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

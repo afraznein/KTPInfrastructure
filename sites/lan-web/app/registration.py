@@ -1,0 +1,241 @@
+"""Team registration for the current edition: the rules, the tokens, the reads.
+
+Routes live in routes/registration_routes.py. Everything here reads
+`settings.edition`, so a team, an invite or a player from another edition is
+invisible rather than editable."""
+from __future__ import annotations
+
+import csv
+import datetime
+import hashlib
+import io
+import re
+import secrets
+from typing import NamedTuple
+
+from . import db
+from .config import settings
+
+STEAM_ID64_BASE = 76561197960265728
+STEAM_ID64_MAX = STEAM_ID64_BASE + 4294967295
+# re.ASCII: Python's \d matches every Unicode digit, which int() then reads as a
+# number nobody typed.
+_LEGACY = re.compile(r"^STEAM_\d:([01]):(\d+)$", re.ASCII)
+_ID64 = re.compile(r"^\d{17}$", re.ASCII)
+
+STEAM_ID_HELP = ("Enter your SteamID as STEAM_X:Y:Z (type status in the game console to see it), "
+                 "or as a 17-digit SteamID64.")
+
+
+class SteamId(NamedTuple):
+    ok: bool
+    steam_id64: str | None = None
+    legacy: str | None = None
+    reason: str | None = None
+
+
+def normalize_steam_id(raw) -> SteamId:
+    """Port of keep-the-prac's normalizeTypedSteamId.
+
+    The universe digit is cosmetic (STEAM_0 and STEAM_1 are one account) and is
+    canonicalised to 0; the Y digit is the account number's low bit and names a
+    different person, so it is never touched."""
+    s = (raw or "").strip()
+    if not s:
+        return SteamId(False, reason="empty")
+    m = _LEGACY.match(s)
+    if m:
+        id64 = STEAM_ID64_BASE + int(m.group(2)) * 2 + int(m.group(1))
+    elif _ID64.match(s):
+        id64 = int(s)
+    else:
+        return SteamId(False, reason="unrecognised")
+    if not STEAM_ID64_BASE <= id64 <= STEAM_ID64_MAX:
+        return SteamId(False, reason="unrecognised")
+    account = id64 - STEAM_ID64_BASE
+    return SteamId(True, str(id64), f"STEAM_0:{account % 2}:{account // 2}")
+
+
+def steam_or_error(raw) -> tuple[str | None, str | None]:
+    """(legacy id, None) or (None, the message to show)."""
+    r = normalize_steam_id(raw)
+    if r.ok:
+        return r.legacy, None
+    if r.reason == "empty":
+        return None, "A SteamID is required. " + STEAM_ID_HELP
+    return None, "That SteamID is not in a form we recognise. " + STEAM_ID_HELP
+
+
+# ── open / closed ────────────────────────────────────────────────────────
+def closes_at() -> datetime.datetime | None:
+    """The configured close, or None when unset. Raises ValueError when set but
+    unreadable, or when it carries no offset (a bare time is ambiguous)."""
+    raw = settings.registration_closes
+    if not raw:
+        return None
+    dt = datetime.datetime.fromisoformat(raw.replace("Z", "+00:00"))
+    if dt.tzinfo is None:
+        raise ValueError("LAN_REGISTRATION_CLOSES needs a UTC offset")
+    return dt
+
+
+def status(now: datetime.datetime | None = None) -> dict:
+    """Whether sign-ups and invite links work right now, and why not."""
+    now = now or datetime.datetime.now(datetime.timezone.utc)
+    out = {"open": False, "reason": "", "closes_at": None, "bad_close": False,
+           "roster_max": settings.roster_max, "team_cap": settings.team_cap,
+           "entry_fee": settings.entry_fee, "edition": settings.edition}
+    try:
+        out["closes_at"] = closes_at()
+    except ValueError:
+        # Unreadable is closed: an open-ended window nobody chose is the worse failure.
+        out["bad_close"] = True
+        out["reason"] = "Registration is closed."
+        return out
+    if not settings.registration_enabled:
+        out["reason"] = "Registration is not open yet."
+    elif out["closes_at"] is not None and now >= out["closes_at"]:
+        out["reason"] = "Registration has closed."
+    else:
+        out["open"] = True
+    return out
+
+
+def is_open() -> bool:
+    return status()["open"]
+
+
+# ── invite tokens ────────────────────────────────────────────────────────
+def hash_token(raw: str) -> str:
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()
+
+
+def new_token() -> tuple[str, str]:
+    raw = secrets.token_urlsafe(24)
+    return raw, hash_token(raw)
+
+
+# ── reads ────────────────────────────────────────────────────────────────
+def my_player(discord_id) -> dict | None:
+    """The signed-in user's roster row in this edition, with its team."""
+    return db.query_one(
+        "SELECT p.id, p.team_id, p.display_name, p.steam_id, p.is_captain, p.is_sub, "
+        "t.name AS team_name, t.tag AS team_tag, t.registered_by, t.approved_at "
+        "FROM lan_players p JOIN lan_teams t ON t.id = p.team_id "
+        "WHERE p.discord_id=%s AND p.edition=%s",
+        (int(discord_id), settings.edition))
+
+
+def team(team_id) -> dict | None:
+    return db.query_one(
+        "SELECT id, name, tag, registered_by, registered_at, approved_at, approved_by "
+        "FROM lan_teams WHERE id=%s AND edition=%s", (team_id, settings.edition))
+
+
+def players(team_id) -> list[dict]:
+    return db.query_all(
+        "SELECT id, display_name, discord_id, discord_name, steam_id, is_captain, is_sub, "
+        "invite_id FROM lan_players WHERE team_id=%s AND edition=%s "
+        "ORDER BY is_captain DESC, is_sub, display_name", (team_id, settings.edition))
+
+
+def pending_invites(team_id) -> list[dict]:
+    return db.query_all(
+        "SELECT id, label, steam_hint, is_sub, created_at, sent_at, send_count FROM lan_invites "
+        "WHERE team_id=%s AND edition=%s AND accepted_at IS NULL AND revoked_at IS NULL "
+        "ORDER BY id", (team_id, settings.edition))
+
+
+def roster_used(team_id) -> int:
+    """Seats taken: players plus invites still waiting. An invite holds its seat."""
+    p = db.query_one("SELECT COUNT(*) AS n FROM lan_players WHERE team_id=%s AND edition=%s",
+                     (team_id, settings.edition))
+    i = db.query_one(
+        "SELECT COUNT(*) AS n FROM lan_invites WHERE team_id=%s AND edition=%s "
+        "AND accepted_at IS NULL AND revoked_at IS NULL", (team_id, settings.edition))
+    return int(p["n"]) + int(i["n"])
+
+
+def team_count() -> int:
+    r = db.query_one("SELECT COUNT(*) AS n FROM lan_teams WHERE edition=%s", (settings.edition,))
+    return int(r["n"])
+
+
+def steam_taken(legacy: str) -> bool:
+    return db.query_one(
+        "SELECT id FROM lan_players WHERE steam_id=%s AND edition=%s LIMIT 1",
+        (legacy, settings.edition)) is not None
+
+
+def invite_by_token(raw: str) -> dict | None:
+    """The invite a link names, with its team, in this edition only."""
+    if not raw or len(raw) > 128:
+        return None
+    return db.query_one(
+        "SELECT i.id, i.team_id, i.label, i.steam_hint, i.is_sub, i.accepted_at, i.revoked_at, "
+        "t.name AS team_name, t.tag AS team_tag "
+        "FROM lan_invites i JOIN lan_teams t ON t.id = i.team_id "
+        "WHERE i.token_hash=%s AND i.edition=%s",
+        (hash_token(raw), settings.edition))
+
+
+PUBLIC_TEAMS = ("edition=%s AND (registered_by IS NULL OR approved_at IS NOT NULL)")
+
+
+def public_teams() -> list[dict]:
+    """Teams the public may see: staff-added ones, and approved registrations."""
+    rows = db.query_all(
+        f"SELECT id, name, tag, seed FROM lan_teams WHERE {PUBLIC_TEAMS} "
+        "ORDER BY COALESCE(seed, 999), name", (settings.edition,))
+    for t in rows:
+        t["players"] = db.query_all(
+            "SELECT display_name, is_captain, is_sub FROM lan_players "
+            "WHERE team_id=%s AND edition=%s ORDER BY is_captain DESC, is_sub, display_name",
+            (t["id"], settings.edition))
+    return rows
+
+
+def pending_count() -> int:
+    r = db.query_one(
+        "SELECT COUNT(*) AS n FROM lan_teams WHERE edition=%s "
+        "AND registered_by IS NOT NULL AND approved_at IS NULL", (settings.edition,))
+    return int(r["n"])
+
+
+def admin_teams() -> list[dict]:
+    rows = db.query_all(
+        "SELECT id, name, tag, registered_by, registered_at, approved_at, approved_by "
+        "FROM lan_teams WHERE edition=%s ORDER BY approved_at IS NOT NULL, registered_at, name",
+        (settings.edition,))
+    for t in rows:
+        t["players"] = players(t["id"])
+        t["invites"] = pending_invites(t["id"])
+    return rows
+
+
+# ── export ───────────────────────────────────────────────────────────────
+def _cell(v) -> str:
+    """A spreadsheet reads a leading = + - @ as a formula, and team names are typed by the public."""
+    s = "" if v is None else str(v)
+    return "'" + s if s[:1] in ("=", "+", "-", "@", "\t", "\r") else s
+
+
+EXPORT_HEADER = ["edition", "team", "tag", "team_status", "role", "status", "alias",
+                 "discord_name", "discord_id", "steam_id"]
+
+
+def export_csv(teams: list[dict]) -> str:
+    buf = io.StringIO()
+    w = csv.writer(buf, lineterminator="\n")
+    w.writerow(EXPORT_HEADER)
+    for t in teams:
+        tstat = "approved" if (t["approved_at"] or not t["registered_by"]) else "pending"
+        base = [settings.edition, t["name"], t["tag"], tstat]
+        for p in t["players"]:
+            role = "captain" if p["is_captain"] else ("sub" if p["is_sub"] else "player")
+            w.writerow([_cell(v) for v in base + [role, "confirmed", p["display_name"],
+                        p["discord_name"], p["discord_id"], p["steam_id"]]])
+        for i in t["invites"]:
+            w.writerow([_cell(v) for v in base + ["sub" if i["is_sub"] else "player", "invited",
+                        i["label"], None, None, i["steam_hint"]]])
+    return buf.getvalue()
