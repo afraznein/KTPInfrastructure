@@ -37,7 +37,10 @@ app/
   admin_audit.py lan_admin_audit writer + reader
   match_stats.py per-match scoreboard, gated on stats_published
   templates/     field-manual base + per-feature pages
-migrations/      0001 … 0020. Awards framework is 0015-0018; 0020 scopes rosters by edition.
+  registration.py  team registration rules: SteamID normalising, open/closed, invite tokens
+  free_agents.py   free-agent list reads; the public one never selects an unticked SteamID
+migrations/      0001 … 0023. Awards framework is 0015-0018; 0020 scopes rosters by edition;
+                 0021 adds team registration and invite links; 0022 adds match reports (#925); 0023 adds free agents.
 migrate.py       idempotent migration runner (tracks applied files)
 tools/lan_admin.py   CLI to seed teams/players + link Discord IDs
 tools/load_match_scoreboard.py  loads the generated per-match scoreboard
@@ -54,6 +57,40 @@ kept distinct in `auth.py`:
 
 A user can be signed in without being linked (logged in, not yet drafted).
 `is_captain` gates the poll and result reporting.
+
+## Team registration
+
+`/registration` lists this edition's teams, `/register` is the captain's page,
+`/invite/<token>` is where an invited player signs in and accepts, and
+`/admin/registration` is where staff approve, re-send or remove invites, and
+export a CSV. Everything is scoped to `LAN_EDITION`.
+
+- Off until `LAN_REGISTRATION=1`, so a deploy cannot open sign-ups on a past
+  edition. `LAN_REGISTRATION_CLOSES` (ISO 8601 with an offset) closes it; unset
+  is open, and an unreadable value counts as closed. `LAN_ROSTER_MAX` (default
+  10, subs included), `LAN_TEAM_CAP` and `LAN_ENTRY_FEE` are the other terms.
+- A registered team is public only once staff approve it; renaming it sends it
+  back. Teams staff add by hand are public as before.
+- Invite links are single-use, bound to one team, and dead once registration
+  closes. Only the token's hash is stored, so a link is shown once; "new link"
+  mints another and kills the old one.
+- SteamIDs are validated and stored as `STEAM_0:Y:Z`, ported from keep-the-prac's
+  `normalizeTypedSteamId`.
+
+### Free agents
+
+`/free-agents` is the public list, `/free-agents/me` is a signed-in player's own
+listing, and `/admin/free-agents` is where staff place a free agent on a team or
+remove a listing. Same edition scope and the same `LAN_REGISTRATION` switch.
+
+- Public by operator ruling: alias, class or role, experience, availability and
+  notes. The SteamID is collected for staff and shown only if the player ticks
+  to include it. The form says beside the notes field that it is all public.
+- Withdrawing works even after registration closes.
+- Placement seats the player directly as a confirmed roster row (no invite: they
+  already gave their alias and SteamID) and deletes the listing in one
+  transaction, recorded in the staff action log. It respects `LAN_ROSTER_MAX`,
+  counting pending invites. Anyone who joins a roster by invite drops off the list.
 
 ## Local dev
 

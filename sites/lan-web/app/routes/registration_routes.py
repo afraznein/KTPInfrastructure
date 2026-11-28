@@ -1,0 +1,407 @@
+"""Team registration: the public list, the captain's form, invite links, and
+the staff view that approves and exports.
+
+A captain registers a team and is its first player; every other seat is an
+invite link that a player opens, signs in to and accepts. A link is single-use,
+bound to one team in this edition, and stops working when registration closes."""
+from __future__ import annotations
+
+from fastapi import APIRouter, HTTPException, Request
+from fastapi.responses import RedirectResponse, Response
+
+from .. import admin_audit, auth, common, db, parse
+from .. import registration as reg
+from ..config import settings
+from ..templating import templates
+
+router = APIRouter()
+
+FLASH = "reg_links"
+
+
+def _me(request: Request) -> int | None:
+    u = auth.session_user(request)
+    return int(u["discord_id"]) if u else None
+
+
+def _need_me(request: Request) -> int:
+    me = _me(request)
+    if me is None:
+        raise HTTPException(401, "Sign in with Discord first.")
+    return me
+
+
+def _clean(raw, limit: int) -> str:
+    return " ".join((raw or "").split())[:limit]
+
+
+def _flash(request: Request, label: str, url: str) -> None:
+    links = list(request.session.get(FLASH) or [])
+    links.append({"label": label, "url": url})
+    request.session[FLASH] = links[-12:]
+
+
+def _invite_url(request: Request, raw: str) -> str:
+    return str(request.url_for("invite_page", token=raw))
+
+
+def _ctx(request: Request, **extra) -> dict:
+    ctx = common.base_ctx(request, "registration")
+    ctx["reg"] = reg.status()
+    ctx["steam_help"] = reg.STEAM_ID_HELP
+    ctx["home"] = common.home_url(request)
+    ctx.update(extra)
+    return ctx
+
+
+# ── public ───────────────────────────────────────────────────────────────
+@router.get("/registration", name="registration")
+def registration_page(request: Request):
+    teams = reg.public_teams()
+    me = _me(request)
+    return templates.TemplateResponse(request, "registration.html", _ctx(
+        request, teams=teams, pending=reg.pending_count(), team_total=reg.team_count(),
+        mine=reg.my_player(me) if me is not None else None))
+
+
+# ── captain ──────────────────────────────────────────────────────────────
+def _captain_page(request: Request, me: int, error: str = "", form: dict | None = None,
+                  code: int = 200):
+    mine = reg.my_player(me)
+    ctx = _ctx(request, mine=mine, error=error, form=form or {},
+               links=request.session.pop(FLASH, None) or [])
+    if mine:
+        ctx["team"] = reg.team(mine["team_id"])
+        ctx["players"] = reg.players(mine["team_id"])
+        ctx["invites"] = reg.pending_invites(mine["team_id"]) if mine["is_captain"] else []
+        ctx["used"] = reg.roster_used(mine["team_id"])
+    else:
+        ctx["cap_reached"] = bool(settings.team_cap) and reg.team_count() >= settings.team_cap
+    return templates.TemplateResponse(request, "register_team.html", ctx, status_code=code)
+
+
+@router.get("/register", name="register_team")
+def register_page(request: Request):
+    me = _me(request)
+    if me is None:
+        return RedirectResponse(str(request.url_for("login")) + "?next=/register", status_code=303)
+    return _captain_page(request, me)
+
+
+@router.post("/register", name="register_create")
+async def register_create(request: Request):
+    me = _need_me(request)
+    f = await request.form()
+    form = {k: f.get(k) or "" for k in ("name", "tag", "display_name", "steam_id")}
+    name, tag = _clean(form["name"], 64), _clean(form["tag"], 16) or None
+    alias = _clean(form["display_name"], 64)
+
+    def fail(msg):
+        return _captain_page(request, me, msg, form, 400)
+
+    if not reg.is_open():
+        return fail(reg.status()["reason"])
+    if reg.my_player(me):
+        return fail(f"You are already on a {settings.edition} roster.")
+    if settings.team_cap and reg.team_count() >= settings.team_cap:
+        return fail("Registration is full.")
+    if not name:
+        return fail("A team name is required.")
+    if not alias:
+        return fail("Your player alias is required.")
+    steam, err = reg.steam_or_error(form["steam_id"])
+    if err:
+        return fail(err)
+    if reg.steam_taken(steam):
+        return fail("That SteamID is already on a roster for this event.")
+    u = auth.session_user(request)
+    try:
+        # The captain row finds its team by the (edition, name) key, so both land
+        # in one transaction without needing the new team's id back first.
+        db.execute_all([
+            ("INSERT INTO lan_teams (edition, name, tag, registered_by, registered_at) "
+             "VALUES (%s, %s, %s, %s, NOW())", (settings.edition, name, tag, me)),
+            ("INSERT INTO lan_players (edition, team_id, discord_id, discord_name, steam_id, "
+             "display_name, is_captain, is_sub) "
+             "SELECT edition, id, %s, %s, %s, %s, 1, 0 FROM lan_teams WHERE edition=%s AND name=%s",
+             (me, _clean(u.get("discord_name"), 64) or None, steam, alias, settings.edition, name)),
+        ])
+    except Exception:
+        return fail(f"A team called {name!r} is already registered.")
+    return RedirectResponse(request.url_for("register_team"), status_code=303)
+
+
+def _need_captain(request: Request) -> tuple[int, dict]:
+    me = _need_me(request)
+    mine = reg.my_player(me)
+    if not mine or not mine["is_captain"]:
+        raise HTTPException(403, "Only the team's captain can change its registration.")
+    return me, mine
+
+
+@router.post("/register/team", name="register_edit")
+async def register_edit(request: Request):
+    me, mine = _need_captain(request)
+    f = await request.form()
+    name, tag = _clean(f.get("name"), 64), _clean(f.get("tag"), 16) or None
+    if not reg.is_open():
+        return _captain_page(request, me, reg.status()["reason"], code=400)
+    if not name:
+        return _captain_page(request, me, "A team name is required.", code=400)
+    t = reg.team(mine["team_id"])
+    if (t["name"], t["tag"]) == (name, tag):
+        return RedirectResponse(request.url_for("register_team"), status_code=303)
+    try:
+        # A new name has not been seen by staff, so an approved team goes back to pending.
+        db.execute("UPDATE lan_teams SET name=%s, tag=%s, approved_at=NULL, approved_by=NULL "
+                   "WHERE id=%s AND edition=%s", (name, tag, mine["team_id"], settings.edition))
+    except Exception:
+        return _captain_page(request, me, f"A team called {name!r} is already registered.",
+                             code=400)
+    return RedirectResponse(request.url_for("register_team"), status_code=303)
+
+
+@router.post("/register/invite", name="register_invite_add")
+async def register_invite_add(request: Request):
+    me, mine = _need_captain(request)
+    f = await request.form()
+    label = _clean(f.get("label"), 64)
+    if not reg.is_open():
+        return _captain_page(request, me, reg.status()["reason"], code=400)
+    if not label:
+        return _captain_page(request, me, "Give the player a name so you can tell the links apart.",
+                             code=400)
+    hint = None
+    if (f.get("steam_hint") or "").strip():
+        hint, err = reg.steam_or_error(f.get("steam_hint"))
+        if err:
+            return _captain_page(request, me, err, code=400)
+    if reg.roster_used(mine["team_id"]) >= settings.roster_max:
+        return _captain_page(
+            request, me, f"Your roster is full ({settings.roster_max} players, substitutes "
+                         "included). Cancel an invite or remove a player first.", code=400)
+    raw, digest = reg.new_token()
+    db.execute(
+        "INSERT INTO lan_invites (edition, team_id, token_hash, label, steam_hint, is_sub, "
+        "created_by, sent_at) VALUES (%s, %s, %s, %s, %s, %s, %s, NOW())",
+        (settings.edition, mine["team_id"], digest, label, hint, 1 if f.get("is_sub") else 0, me))
+    _flash(request, label, _invite_url(request, raw))
+    return RedirectResponse(request.url_for("register_team"), status_code=303)
+
+
+def _rotate(invite_id, team_id: int | None) -> tuple[str, dict, tuple] | None:
+    """A new link for a waiting invite, as (raw token, invite row, the UPDATE to run).
+    Running it kills the old link. None if no such invite is waiting (on this
+    team, when one is given)."""
+    if invite_id is None:
+        return None
+    sql = ("SELECT id, label, team_id FROM lan_invites WHERE id=%s AND edition=%s "
+           "AND accepted_at IS NULL AND revoked_at IS NULL")
+    params = [invite_id, settings.edition]
+    if team_id is not None:
+        sql += " AND team_id=%s"
+        params.append(team_id)
+    row = db.query_one(sql, tuple(params))
+    if not row:
+        return None
+    raw, digest = reg.new_token()
+    return raw, row, ("UPDATE lan_invites SET token_hash=%s, sent_at=NOW(), "
+                      "send_count=send_count+1 WHERE id=%s AND accepted_at IS NULL "
+                      "AND revoked_at IS NULL", (digest, invite_id))
+
+
+@router.post("/register/invite/resend", name="register_invite_resend")
+async def register_invite_resend(request: Request):
+    me, mine = _need_captain(request)
+    f = await request.form()
+    if not reg.is_open():
+        return _captain_page(request, me, reg.status()["reason"], code=400)
+    rot = _rotate(parse.as_int(f.get("invite_id")), mine["team_id"])
+    if rot is None:
+        return _captain_page(request, me, "That invite is no longer waiting.", code=400)
+    raw, row, stmt = rot
+    db.execute(*stmt)
+    _flash(request, row["label"], _invite_url(request, raw))
+    return RedirectResponse(request.url_for("register_team"), status_code=303)
+
+
+@router.post("/register/invite/cancel", name="register_invite_cancel")
+async def register_invite_cancel(request: Request):
+    me, mine = _need_captain(request)
+    f = await request.form()
+    if not reg.is_open():
+        return _captain_page(request, me, reg.status()["reason"], code=400)
+    iid = parse.as_int(f.get("invite_id"))
+    db.execute("UPDATE lan_invites SET revoked_at=NOW(), revoked_by=%s WHERE id=%s AND team_id=%s "
+               "AND edition=%s AND accepted_at IS NULL AND revoked_at IS NULL",
+               (me, iid, mine["team_id"], settings.edition))
+    return RedirectResponse(request.url_for("register_team"), status_code=303)
+
+
+@router.post("/register/player/remove", name="register_player_remove")
+async def register_player_remove(request: Request):
+    me, mine = _need_captain(request)
+    f = await request.form()
+    if not reg.is_open():
+        return _captain_page(request, me, reg.status()["reason"], code=400)
+    pid = parse.as_int(f.get("player_id"))
+    db.execute("DELETE FROM lan_players WHERE id=%s AND team_id=%s AND edition=%s AND is_captain=0",
+               (pid, mine["team_id"], settings.edition))
+    return RedirectResponse(request.url_for("register_team"), status_code=303)
+
+
+# ── invite links ─────────────────────────────────────────────────────────
+def _invite_view(request: Request, token: str, error: str = "", form: dict | None = None,
+                 code: int = 200):
+    inv = reg.invite_by_token(token)
+    me = _me(request)
+    state = "ok"
+    if inv is None:
+        state, code = "unknown", 404 if code == 200 else code
+    elif inv["revoked_at"]:
+        state = "revoked"
+    elif inv["accepted_at"]:
+        state = "used"
+    elif not reg.is_open():
+        state = "closed"
+    ctx = _ctx(request, invite=inv, token=token, state=state, error=error, form=form or {},
+               mine=reg.my_player(me) if me is not None else None)
+    return templates.TemplateResponse(request, "invite.html", ctx, status_code=code)
+
+
+@router.get("/invite/{token}", name="invite_page")
+def invite_page(request: Request, token: str):
+    return _invite_view(request, token)
+
+
+@router.post("/invite/{token}", name="invite_accept")
+async def invite_accept(request: Request, token: str):
+    me = _need_me(request)
+    f = await request.form()
+    form = {k: f.get(k) or "" for k in ("display_name", "steam_id")}
+
+    def fail(msg, code=400):
+        return _invite_view(request, token, msg, form, code)
+
+    if not reg.is_open():
+        return fail(reg.status()["reason"])
+    inv = reg.invite_by_token(token)
+    if inv is None:
+        return fail("This invite link is not valid.", 404)
+    if inv["revoked_at"] or inv["accepted_at"]:
+        return fail("This invite link has already been used or withdrawn.", 410)
+    if reg.my_player(me):
+        return fail(f"You are already on a {settings.edition} roster.")
+    alias = _clean(form["display_name"], 64)
+    if not alias:
+        return fail("Your player alias is required.")
+    steam, err = reg.steam_or_error(form["steam_id"])
+    if err:
+        return fail(err)
+    if reg.steam_taken(steam):
+        return fail("That SteamID is already on a roster for this event.")
+    u = auth.session_user(request)
+    try:
+        # The seat comes from the invite row itself, so a link revoked or used a
+        # moment ago seats nobody; the unique invite_id catches a racing accept.
+        db.execute_all([
+            ("INSERT INTO lan_players (edition, team_id, discord_id, discord_name, steam_id, "
+             "display_name, is_captain, is_sub, invite_id) "
+             "SELECT edition, team_id, %s, %s, %s, %s, 0, is_sub, id FROM lan_invites "
+             "WHERE id=%s AND edition=%s AND accepted_at IS NULL AND revoked_at IS NULL",
+             (me, _clean(u.get("discord_name"), 64) or None, steam, alias, inv["id"],
+              settings.edition)),
+            ("UPDATE lan_invites SET accepted_at=NOW(), accepted_by=%s "
+             "WHERE id=%s AND accepted_at IS NULL AND revoked_at IS NULL", (me, inv["id"])),
+        ])
+    except Exception:
+        return fail("This invite could not be accepted. It may have just been used, "
+                    "or you may already be on a roster.")
+    if not db.query_one("SELECT id FROM lan_players WHERE invite_id=%s AND discord_id=%s",
+                        (inv["id"], me)):
+        return fail("This invite link has already been used or withdrawn.", 410)
+    return RedirectResponse(request.url_for("register_team"), status_code=303)
+
+
+# ── staff ────────────────────────────────────────────────────────────────
+@router.get("/admin/registration", name="admin_registration")
+def admin_registration(request: Request):
+    auth.require_admin(request)
+    teams = reg.admin_teams()
+    ctx = common.base_ctx(request, "admin")
+    ctx.update(reg=reg.status(), teams=teams,
+               links=request.session.pop(FLASH, None) or [],
+               confirmed=sum(len(t["players"]) for t in teams),
+               invited=sum(len(t["invites"]) for t in teams))
+    return templates.TemplateResponse(request, "admin_registration.html", ctx)
+
+
+@router.get("/admin/registration.csv", name="admin_registration_csv")
+def admin_registration_csv(request: Request):
+    auth.require_admin(request)
+    body = reg.export_csv(reg.admin_teams())
+    return Response(body, media_type="text/csv; charset=utf-8", headers={
+        "Content-Disposition": f'attachment; filename="registration-{settings.edition}.csv"',
+        "Cache-Control": "no-store"})
+
+
+def _back(request: Request) -> RedirectResponse:
+    return RedirectResponse(request.url_for("admin_registration"), status_code=303)
+
+
+@router.post("/admin/registration/approve", name="admin_registration_approve")
+async def admin_registration_approve(request: Request):
+    me = auth.require_admin(request)
+    f = await request.form()
+    tid = parse.as_int(f.get("team_id"))
+    t = reg.team(tid) if tid is not None else None
+    if not t or not t["registered_by"]:
+        raise HTTPException(400, "No such registered team in this edition.")
+    approve = bool(f.get("approve"))
+    if approve == bool(t["approved_at"]):
+        return _back(request)
+    if approve:
+        stmt = ("UPDATE lan_teams SET approved_at=NOW(), approved_by=%s WHERE id=%s AND edition=%s",
+                (int(me), tid, settings.edition))
+    else:
+        stmt = ("UPDATE lan_teams SET approved_at=NULL, approved_by=NULL WHERE id=%s AND edition=%s",
+                (tid, settings.edition))
+    db.execute_all([stmt, admin_audit.stmt_request(
+        request, "team_approve" if approve else "team_unapprove", f"team:{tid}",
+        "approved" if not approve else "pending", "approved" if approve else "pending")])
+    return _back(request)
+
+
+@router.post("/admin/registration/invite/resend", name="admin_invite_resend")
+async def admin_invite_resend(request: Request):
+    auth.require_admin(request)
+    f = await request.form()
+    rot = _rotate(parse.as_int(f.get("invite_id")), None)
+    if rot is None:
+        raise HTTPException(400, "That invite is no longer waiting.")
+    raw, row, stmt = rot
+    db.execute_all([stmt, admin_audit.stmt_request(
+        request, "invite_resend", f"invite:{row['id']}", None,
+        f"team:{row['team_id']} {row['label']}")])
+    _flash(request, row["label"], _invite_url(request, raw))
+    return _back(request)
+
+
+@router.post("/admin/registration/invite/remove", name="admin_invite_remove")
+async def admin_invite_remove(request: Request):
+    me = auth.require_admin(request)
+    f = await request.form()
+    iid = parse.as_int(f.get("invite_id"))
+    row = db.query_one(
+        "SELECT label, team_id FROM lan_invites WHERE id=%s AND edition=%s "
+        "AND accepted_at IS NULL AND revoked_at IS NULL", (iid, settings.edition)) \
+        if iid is not None else None
+    if row is None:
+        return _back(request)
+    db.execute_all([
+        ("UPDATE lan_invites SET revoked_at=NOW(), revoked_by=%s WHERE id=%s "
+         "AND accepted_at IS NULL AND revoked_at IS NULL", (int(me), iid)),
+        admin_audit.stmt_request(request, "invite_remove", f"invite:{iid}",
+                                 f"team:{row['team_id']} {row['label']}", None),
+    ])
+    return _back(request)

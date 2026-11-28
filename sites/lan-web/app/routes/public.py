@@ -6,7 +6,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import Response
 
 from .. import auth, bracket as bkt
-from .. import common, db, ics, seeding
+from .. import common, db, ics, registration, seeding
 from .. import schedule as sched
 from ..config import edition, settings
 from ..templating import templates
@@ -50,16 +50,9 @@ def team_ics(team_id: int):
 
 
 def get_rosters() -> list[dict]:
-    """All teams with their rosters, ordered by seed then name."""
-    teams = db.query_all("SELECT * FROM lan_teams WHERE edition=%s ORDER BY COALESCE(seed, 999), name",
-                         (edition(),))
-    for t in teams:
-        t["players"] = db.query_all(
-            "SELECT display_name, is_captain FROM lan_players "
-            "WHERE team_id=%s ORDER BY is_captain DESC, display_name",
-            (t["id"],),
-        )
-    return teams
+    """This edition's public teams with their rosters, ordered by seed then name.
+    A registration still awaiting staff approval is left out."""
+    return registration.public_teams()
 
 
 # Keep the route NAME whatever the path is: base.html's nav and the post-OAuth
@@ -68,8 +61,9 @@ def get_rosters() -> list[dict]:
 def index(request: Request):
     ctx = common.base_ctx(request, "briefing")
     try:
-        ctx["team_count"] = db.query_one("SELECT COUNT(*) AS n FROM lan_teams WHERE edition=%s",
-                                         (edition(),))["n"]
+        ctx["team_count"] = db.query_one(
+            f"SELECT COUNT(*) AS n FROM lan_teams WHERE {registration.PUBLIC_TEAMS}",
+            (settings.edition,))["n"]
     except Exception:
         ctx["team_count"] = 0  # home stays up even if the DB is briefly down
     return templates.TemplateResponse(request, "index.html", ctx)
@@ -87,7 +81,9 @@ def teams(request: Request):
 
 @router.get("/team/{team_id}", name="team")
 def team_detail(request: Request, team_id: int):
-    team = db.query_one("SELECT * FROM lan_teams WHERE id=%s", (team_id,))
+    team = db.query_one(
+        f"SELECT * FROM lan_teams WHERE id=%s AND {registration.PUBLIC_TEAMS}",
+        (team_id, settings.edition))
     if not team:
         raise HTTPException(404, "No such team.")
     players = db.query_all(
