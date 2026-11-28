@@ -1,0 +1,69 @@
+{% extends "admin_base.html" %}
+{% block title %}WSDoD / Staff / Player identity{% endblock %}
+{% block content %}
+  <section>
+    <h2 class="chapter-title">{{ p.display_name }} — {{ p.team }}</h2>
+    <div>
+      <p><a href="{{ url_for('admin_identity') }}">&larr; Player identity</a></p>
+      {% if error %}<p role="alert"><strong>Not done.</strong> {{ error }}</p>{% endif %}
+
+      <table>
+        <tbody>
+          <tr><td>Discord account</td><td>{{ p.discord_id or '—' }} {% if p.discord_name %}<span>({{ p.discord_name }})</span>{% endif %}</td></tr>
+          <tr><td>Registered SteamID</td><td>{{ p.steam_id or '—' }}</td></tr>
+        </tbody>
+      </table>
+
+      <h3>Re-bind</h3>
+      <form method="post" action="{{ url_for('admin_identity_rebind') }}">
+        <input type="hidden" name="player_id" value="{{ p.id }}">
+        <select name="field" required>
+          <option value="steam">SteamID</option>
+          <option value="discord">Discord account id</option>
+        </select>
+        <input name="value" required placeholder="new value">
+        <input name="reason" required maxlength="255" placeholder="reason (required)">
+        <button type="submit">Re-bind</button>
+      </form>
+
+      <h3>Alternate SteamIDs for {{ edition }}</h3>
+      <table>
+        <thead><tr><th>Alternate</th><th>Reason</th><th>Added</th><th></th></tr></thead>
+        <tbody>
+          {% for a in p.aliases %}
+          <tr><td>{{ a.steam_id }}</td><td>{{ a.reason }}</td>
+            <td>{{ a.created_at }} {{ a.created_by_name or a.created_by }}</td>
+            <td>{% if a.revoked_at %}revoked {{ a.revoked_at }} — {{ a.revoke_reason }}{% else %}
+              <form method="post" action="{{ url_for('admin_identity_alias_revoke') }}">
+                <input type="hidden" name="alias_id" value="{{ a.id }}">
+                <input type="hidden" name="player_id" value="{{ p.id }}">
+                <input name="reason" required maxlength="255" placeholder="reason">
+                <button type="submit">Revoke</button></form>{% endif %}</td></tr>
+          {% else %}
+          <tr><td colspan="4">None.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      <form method="post" action="{{ url_for('admin_identity_alias_add') }}">
+        <input type="hidden" name="player_id" value="{{ p.id }}">
+        <input name="steam_id" required placeholder="alternate SteamID">
+        <input name="reason" required maxlength="255" placeholder="reason (required)">
+        <button type="submit">Add alternate</button>
+      </form>
+
+      <h3>Changes to this player</h3>
+      <table>
+        <thead><tr><th>When</th><th>Who</th><th>Action</th><th>Was</th><th>Now</th></tr></thead>
+        <tbody>
+          {% for r in history %}
+          <tr><td>{{ r.at }}</td><td>{{ r.actor_name or r.actor }}</td>
+            <td>{{ r.action }}</td><td>{{ r.old_value or '—' }}</td>
+            <td>{{ r.new_value or '—' }}</td></tr>
+          {% else %}
+          <tr><td colspan="5">None recorded.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+{% endblock %}

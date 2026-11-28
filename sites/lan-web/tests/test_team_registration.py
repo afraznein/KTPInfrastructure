@@ -41,7 +41,16 @@ CREATE TABLE lan_players (
   checked_in_at TEXT, paid_at TEXT, paid_by INTEGER, UNIQUE (edition, discord_id),
   FOREIGN KEY (team_id, edition) REFERENCES lan_teams (id, edition) ON DELETE CASCADE);
 CREATE TABLE lan_admin_audit (
-  id INTEGER PRIMARY KEY AUTOINCREMENT, actor, actor_name, action, target, old_value, new_value);
+  id INTEGER PRIMARY KEY AUTOINCREMENT, actor, actor_name, action, target, old_value, new_value,
+  at TEXT DEFAULT CURRENT_TIMESTAMP);
+CREATE UNIQUE INDEX uq_lan_players_id_edition ON lan_players (id, edition);
+CREATE TABLE lan_player_aliases (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, edition TEXT NOT NULL, player_id INTEGER NOT NULL,
+  steam_id TEXT NOT NULL, reason TEXT NOT NULL, created_by INTEGER NOT NULL, created_by_name TEXT,
+  created_at TEXT DEFAULT CURRENT_TIMESTAMP, revoked_at TEXT, revoked_by INTEGER, revoke_reason TEXT,
+  active_steam_id TEXT GENERATED ALWAYS AS (CASE WHEN revoked_at IS NULL THEN steam_id END) STORED,
+  UNIQUE (edition, active_steam_id),
+  FOREIGN KEY (player_id, edition) REFERENCES lan_players (id, edition) ON DELETE CASCADE);
 """
 
 

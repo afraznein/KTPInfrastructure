@@ -3,6 +3,7 @@ its pages render on the property base rather than the retired dossier one.
 
 The route list is read from the app, not typed here, so a staff route added
 later is held to the same three properties without anyone remembering to."""
+import re
 from pathlib import Path
 
 import pytest
@@ -16,7 +17,8 @@ STAFF = 218890328273321984
 PLAYER = 155592212300824576
 
 # Exports answer with a file, not a page, so they carry no base to check.
-DOWNLOADS = {"/admin/registration.csv", "/admin/checkin.csv"}
+DOWNLOADS = {"/admin/registration.csv", "/admin/checkin.csv",
+             "/admin/identity/aliases.csv", "/admin/identity/aliases.json"}
 
 TEMPLATES = Path(__file__).resolve().parents[1] / "app" / "templates"
 STATIC = Path(__file__).resolve().parents[1] / "app" / "static"
@@ -42,7 +44,9 @@ def _staff_routes():
 
 
 ROUTES = _staff_routes()
-PAGES = [(m, p) for m, p, _ in ROUTES if m == "GET" and p not in DOWNLOADS]
+# Detail pages 404 against the empty stand-in DB; the refusal tests still cover them.
+NEEDS_ROW = {"/admin/identity/player/{player_id}"}
+PAGES = [(m, p) for m, p, _ in ROUTES if m == "GET" and p not in DOWNLOADS | NEEDS_ROW]
 WRITES = [(m, p, r) for m, p, r in ROUTES if m != "GET"]
 
 
@@ -88,7 +92,7 @@ def _form_for(route):
 
 
 def _concrete(path):
-    return path.replace("{", "").replace("}", "")
+    return re.sub(r"\{[^}]+\}", "1", path)
 
 
 def test_the_route_list_is_not_empty():
@@ -136,7 +140,8 @@ def test_staff_downloads_still_answer(client, perm, path):
     perm.staff_ids.append(STAFF)
     sign_in(client, STAFF)
     r = client.get(path)
-    assert r.status_code == 200 and "text/csv" in r.headers["content-type"]
+    kind = "application/json" if path.endswith(".json") else "text/csv"
+    assert r.status_code == 200 and kind in r.headers["content-type"]
 
 
 def test_a_public_page_is_on_the_new_base_without_the_staff_bar(client, perm):

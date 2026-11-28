@@ -162,9 +162,13 @@ def team_count() -> int:
 
 
 def steam_taken(legacy: str) -> bool:
+    """A live alternate counts: registering it as a primary would take the
+    matches played on it away from the player it was lent to."""
     return db.query_one(
-        "SELECT id FROM lan_players WHERE steam_id=%s AND edition=%s LIMIT 1",
-        (legacy, settings.edition)) is not None
+        "SELECT id FROM lan_players WHERE steam_id=%s AND edition=%s "
+        "UNION ALL SELECT id FROM lan_player_aliases WHERE steam_id=%s AND edition=%s "
+        "AND revoked_at IS NULL LIMIT 1",
+        (legacy, settings.edition, legacy, settings.edition)) is not None
 
 
 def invite_by_token(raw: str) -> dict | None:
