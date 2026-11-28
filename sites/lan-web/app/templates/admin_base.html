@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block surface %}staff{% endblock %}
+{% block subnav %}
+{% macro staff(name, label) -%}
+  {% set here = request.url.path == url_for(name).path %}
+  <a href="{{ url_for(name) }}" class="{{ 'on' if here }}"{% if here %} aria-current="page"{% endif %}>{{ label }}</a>
+{%- endmacro %}
+<nav class="staffnav" aria-label="Staff">
+  <div class="wrap row">
+    <span class="tag">Staff</span>
+    {{ staff('admin', 'Event control') }}
+    {{ staff('admin_registration', 'Registration') }}
+    {{ staff('admin_free_agents', 'Free agents') }}
+    {{ staff('audit_log', 'Result audit') }}
+    {{ staff('admin_audit_log', 'Staff log') }}
+    {{ staff('photo_requests', 'Photo takedowns') }}
+    {# STAFF-NAV SLOT: player identity pages go here once their routes land. #}
+  </div>
+</nav>
+{% endblock %}

@@ -238,7 +238,7 @@ def run(handle, log_path: Path, *, serverfiles: Path, engine_lane: bool,
     time.sleep(SPAWN_SETTLE)
     if not _add_bot(handle):
         return _not_exercised(f"no live player {BOT_SPAWN_POLLS} s after `addbot {BOT_TEAM}` "
-                              f"on {MAP}; new_bot ships no waypoints for it, which may be why")
+                              f"on {MAP}; check new_bot loaded waypoints/{MAP}.wpt from the image")
 
     legs = [
         _run_leg(handle, log_path, leg="hold", yaw=HOLD_YAW, expect="held",

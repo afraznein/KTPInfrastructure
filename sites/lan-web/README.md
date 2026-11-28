@@ -36,8 +36,10 @@ app/
   stat_awards.py generated awards: candidates, staff nomination, master select
   admin_audit.py lan_admin_audit writer + reader
   match_stats.py per-match scoreboard, gated on stats_published
-  templates/     field-manual base + per-feature pages
+  templates/     base.html (property look: static/property.css + site.css), admin_base.html
+                 (adds the staff bar; every /admin page extends it) + per-feature pages
   registration.py  team registration rules: SteamID normalising, open/closed, invite tokens
+  roster_history.py  past LAN teams + league history shown beside a registration
   free_agents.py   free-agent list reads; the public one never selects an unticked SteamID
 migrations/      0001 … 0023. Awards framework is 0015-0018; 0020 scopes rosters by edition;
                  0021 adds team registration and invite links; 0022 adds match reports (#925); 0023 adds free agents.
@@ -76,6 +78,12 @@ export a CSV. Everything is scoped to `LAN_EDITION`.
   mints another and kills the old one.
 - SteamIDs are validated and stored as `STEAM_0:Y:Z`, ported from keep-the-prac's
   `normalizeTypedSteamId`.
+- The captain's page shows each player's past LAN teams (from `ktp_lan`, other
+  editions) and league roster history from ktpleague.gg's
+  `/api/internal/lan/player-history`, matched on the SteamID64. Set
+  `LAN_LEAGUE_HISTORY_URL` and `LAN_LEAGUE_HISTORY_SECRET` (equal to the site's
+  `INTERNAL_LAN_SECRET`). No database credential for the league lives here. If
+  the league cannot be read the page says so and registration carries on.
 
 ### Free agents
 
