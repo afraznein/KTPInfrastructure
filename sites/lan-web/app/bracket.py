@@ -1,11 +1,12 @@
 """Sunday playoffs — single-elimination championship + a consolation lower
 bracket for final standings, auto-fed from group standings.
 
-The layout scales to the number of teams that played Saturday (10, 11, or 12).
-In every case the main bracket is 8 teams (QF→SF→Final): the top seeds bye, and
-the rest play a Play-in to fill the remaining QF slots. A parallel consolation
-bracket plays the eliminated teams down to a complete 1..N final ranking and
-never feeds back into the championship.
+The layout scales to the number of teams that played Saturday. 10, 11 and 12
+use the hand-built layouts below: an 8-team main bracket (QF→SF→Final), the top
+seeds bye, and the rest play a Play-in to fill the remaining QF slots. Any other
+field gets generated_layout(), which applies the same rule at the nearest power
+of two. A parallel consolation bracket plays the eliminated teams down to a
+complete 1..N final ranking and never feeds back into the championship.
 
 Slot sources: 'seed:N' = group rank N, 'W:KEY' = winner of KEY, 'L:KEY' = loser.
 The active team count is frozen into lan_settings ('playoff_team_count') when the
@@ -14,6 +15,9 @@ team count (defaulting to 10)."""
 from __future__ import annotations
 
 import json
+from functools import lru_cache
+
+from .schedule import MAX_TEAMS, MIN_TEAMS
 
 BEST_OF = 3                       # default series length
 WINS_NEEDED = BEST_OF // 2 + 1    # 2 (kept for callers; report_series uses per-match best_of)
@@ -174,15 +178,233 @@ SUNDAY_TIMETABLE = [
     ("8:30 PM – 11:30 PM",  "Final (BO3)", "round"),
 ]
 
-# get_bracket() orders rows by this stage sequence (covers every layout).
+# get_bracket() orders rows by this stage sequence (covers every hand-built layout).
 STAGE_ORDER = ["PI", "QF", "SF", "F", "P34", "LS", "P56", "P78", "LPI", "P11", "P910", "P1112"]
 
+
+# ── generated layouts (every field outside 10-12) ────────────────────────
+def seed_slot_order(size: int) -> list[int]:
+    """Standard bracket order: 1 meets the lowest seed and 1v2 can only be the Final."""
+    order = [1, 2]
+    while len(order) < size:
+        mirror = len(order) * 2 + 1
+        order = [x for seed in order for x in (seed, mirror - seed)]
+    return order
+
+
+def _ordinal(n: int) -> str:
+    suffix = "th" if 10 <= n % 100 <= 20 else {1: "st", 2: "nd", 3: "rd"}.get(n % 10, "th")
+    return f"{n}{suffix}"
+
+
+_ROUND_NAMES = {0: ("F", "Final"), 1: ("SF", "Semifinal"), 2: ("QF", "Quarterfinal")}
+
+
+def _clock(minutes: int) -> str:
+    h, m = divmod(minutes, 60)
+    return f"{(h - 1) % 12 + 1}:{m:02d} {'AM' if h % 24 < 12 else 'PM'}"
+
+
+_STAGE_TITLES = {"PI": "Play-in", "QF": "Quarterfinals", "SF": "Semifinals", "F": "Final"}
+
+
+def stage_title(stage: str) -> str:
+    return _STAGE_TITLES.get(stage) or f"Round of {stage[1:]}"
+
+
+def _sunday_plan(matches: list[dict], capacity: int):
+    """Per-match start times and the block timetable, an hour per map.
+
+    Championship rounds start together; a food break follows the semifinals;
+    placement matches take free stations as soon as their feeders finish; the
+    Final runs alone at the end. The day starts at 11 AM, or earlier (never
+    before 8 AM) when the Final would run past 11:30 PM."""
+    by = {m["key"]: m for m in matches}
+    start, busy = {}, {}
+
+    def take(h, d):
+        for x in range(h, h + d):
+            busy[x] = busy.get(x, 0) + 1
+
+    def fits(h, d):
+        return all(busy.get(x, 0) < capacity for x in range(h, h + d))
+
+    t, rows = 0, []
+    stages = list(dict.fromkeys(m["stage"] for m in matches if m["bracket"] == "upper" and m["key"] != "F"))
+    for stage in stages:
+        ms = [m for m in matches if m["stage"] == stage]
+        d = max(m["best_of"] for m in ms)
+        for m in ms:
+            start[m["key"]] = t
+            take(t, m["best_of"])
+        rows.append((t, t + d, f"{stage_title(stage)} (BO{d})", "round"))
+        t += d
+    food = t
+    busy[food] = capacity
+    rows.append((food, food + 1, "Food break", "break"))
+    placed = [m for m in matches if m["bracket"] != "upper"]
+    for m in placed:
+        feeders = [src.split(":")[1] for src in (m["a"], m["b"]) if not src.startswith("seed:")]
+        h = max((start[f] + by[f]["best_of"] for f in feeders), default=0)
+        while not fits(h, m["best_of"]):
+            h += 1
+        start[m["key"]] = h
+        take(h, m["best_of"])
+    if placed:
+        lo = min(start[m["key"]] for m in placed)
+        hi = max(start[m["key"]] + m["best_of"] for m in placed)
+        rows.append((lo, hi, "Placement matches (free stations)", "round"))
+    if "F" in by:
+        start["F"] = max(food + 1, max(start[k] + by[k]["best_of"] for k in start))
+        rows.append((start["F"], start["F"] + by["F"]["best_of"], f"Final (BO{by['F']['best_of']})", "round"))
+    end = max(r[1] for r in rows)
+    clock0 = max(8 * 60, min(11 * 60, 23 * 60 + 30 - end * 60))
+    at = lambda h: _clock(clock0 + h * 60)  # noqa: E731
+    rows.sort(key=lambda r: (r[0], r[3] != "break"))
+    return ({k: at(h) for k, h in start.items()},
+            [(f"{at(lo)} – {at(hi)}", label, kind) for lo, hi, label, kind in rows])
+
+
+@lru_cache(maxsize=None)
+def generated_layout(n: int) -> dict:
+    """A full layout for any n-team field, built on the hand-built layouts' rules.
+
+    Main bracket = the largest power of two that fits. Seeds past the byes pair
+    off in a BO1 Play-in (best remaining v worst), and the bracket follows the
+    standard seed order. Every loser group is re-seeded best-v-worst by expected
+    seed and played down to exact places, so the result is a complete 1..N."""
+    from . import stations
+    if not MIN_TEAMS <= n <= MAX_TEAMS:
+        raise ValueError(f"Sunday supports {MIN_TEAMS}–{MAX_TEAMS} teams.")
+    size = 1 << (n.bit_length() - 1)
+    playins = n - size
+    byes = size - playins
+    matches, placement = [], []
+    groups: dict[tuple[str, int], list[str]] = {}
+    by: dict[str, dict] = {}
+
+    def add(m):
+        matches.append(m)
+        by[m["key"]] = m
+
+    def strength(src: str) -> float:
+        kind, ref = src.split(":")
+        if kind == "seed":
+            return int(ref)
+        a, b = strength(by[ref]["a"]), strength(by[ref]["b"])
+        return min(a, b) if kind == "W" else max(a, b)
+
+    pi_of_seed = {}
+    for i in range(playins):
+        hi, lo = byes + 1 + i, n - i
+        key = f"PI{i + 1}"
+        add(_m(key, "upper", "PI", i + 1, f"seed:{hi}", f"seed:{lo}", 1, f"Play-in {i + 1}"))
+        pi_of_seed[hi] = key
+
+    entrants = [f"seed:{s}" if s <= byes else f"W:{pi_of_seed[s]}" for s in seed_slot_order(size)]
+    depth = size.bit_length() - 2
+    losers = []
+    while depth >= 0:
+        stage, word = _ROUND_NAMES.get(depth, (f"R{2 ** (depth + 1)}", f"Round of {2 ** (depth + 1)}"))
+        nxt, lost = [], []
+        for j in range(len(entrants) // 2):
+            key = stage if depth == 0 else (f"{stage}{j + 1}" if depth <= 2 else f"{stage}-{j + 1}")
+            label = word if depth == 0 else f"{word} {j + 1}" if depth <= 2 else f"{word} · {j + 1}"
+            add(_m(key, "upper", stage, j + 1, entrants[2 * j], entrants[2 * j + 1], 3, label))
+            nxt.append(f"W:{key}")
+            lost.append(f"L:{key}")
+        losers.append((depth, lost))
+        entrants = nxt
+        depth -= 1
+
+    def classify(sources: list[str], base: int, tier: str, level: int = 1):
+        k = len(sources)
+        last = base + k - 1
+        if k == 1:
+            placement.append((base, sources[0]))
+            return
+        ranked = sorted(sources, key=lambda s: (strength(s), sources.index(s)))
+        if k == 2:
+            key = f"P{base}{base + 1}"
+            add(_m(key, "placement", key, 1, ranked[0], ranked[1], 1,
+                   f"{_ordinal(base)} / {_ordinal(base + 1)} place"))
+            placement.extend([(base, f"W:{key}"), (base + 1, f"L:{key}")])
+            groups.setdefault((tier, level), []).append(key)
+            return
+        top = 1 << (k.bit_length() - 1)
+        extra = k - top
+        stage = f"C{base}-{last}"
+        seated, play = (ranked[:top - extra], ranked[top - extra:]) if extra else ([], ranked)
+        # Mirrors the hand layouts: QF losers get a real series, everything else is BO1.
+        best_of = 3 if (base, k) == (5, 4) else 1
+        keys = []
+        for j in range(len(play) // 2):
+            key = f"{stage}.{j + 1}"
+            add(_m(key, "placement", stage, j + 1, play[j], play[-1 - j], best_of,
+                   f"Places {base}–{last} · {j + 1}"))
+            keys.append(key)
+        groups.setdefault((tier, level), []).extend(keys)
+        classify(seated + [f"W:{k_}" for k_ in keys], base, tier, level + 1)
+        classify([f"L:{k_}" for k_ in keys], base + len(seated) + len(keys), tier, level + 1)
+
+    placement.extend([(1, "W:F"), (2, "L:F")])
+    tiers = []
+    if playins:
+        tiers.append((f"Places {size + 1}–{n} · Play-in losers", [f"L:PI{i + 1}" for i in range(playins)], size + 1))
+    for depth, lost in losers:
+        if depth:
+            word = _ROUND_NAMES.get(depth, (None, f"Round of {2 ** (depth + 1)}"))[1]
+            tiers.append((f"Places {2 ** depth + 1}–{2 ** (depth + 1)} · {word} losers", lost, 2 ** depth + 1))
+    for title, lost, base in tiers:
+        classify(lost, base, title)
+    placement.sort()
+
+    times, timetable = _sunday_plan(matches, stations.match_capacity())
+    return {
+        "matches": matches,
+        "placement": placement,
+        "consolation_groups": [
+            {"title": f"Round {level}", "tier": tier, "mkeys": keys}
+            for (tier, level), keys in groups.items()],
+        "times": times,
+        "timetable": timetable,
+        "byes": byes if playins else 0,
+        "stage_order": list(dict.fromkeys(m["stage"] for m in matches)),
+    }
+
+
+def layout_for(n: int) -> dict:
+    return LAYOUTS[n] if n in LAYOUTS else generated_layout(n)
+
+
+def sunday_timetable(n: int | None = None) -> list[tuple[str, str, str]]:
+    n = active_count() if n is None else n
+    return generated_layout(n)["timetable"] if n not in LAYOUTS else SUNDAY_TIMETABLE
+
+
+def bye_count(n: int) -> int:
+    """Seeds that skip the Play-in: 16 - n for the hand layouts, 0 with no Play-in."""
+    return 16 - n if n in LAYOUTS else layout_for(n)["byes"]
+
+
+def first_round_name(n: int) -> str:
+    """The round the bye seeds enter — the first one after the Play-in."""
+    first = next(m for m in layout_for(n)["matches"] if m["stage"] != "PI")
+    return {"QF": "Quarterfinals", "SF": "Semifinals", "F": "Final"}.get(
+        first["stage"], first["label"].rsplit(" · ", 1)[0])
+
+
 # Merged key->meta across all layouts, for label/best_of lookups by callers that
-# don't care which count is active (labels/best_of are consistent per key).
+# don't care which count is active. Hand-built layouts win a shared key; read
+# best_of from active_by_key(), since a generated layout can differ on it.
 BY_KEY = {}
 for _lay in LAYOUTS.values():
     for _mm in _lay["matches"]:
         BY_KEY.setdefault(_mm["key"], _mm)
+for _n in range(MIN_TEAMS, MAX_TEAMS + 1):
+    if _n not in LAYOUTS:
+        for _mm in generated_layout(_n)["matches"]:
+            BY_KEY.setdefault(_mm["key"], _mm)
 
 BRACKET = _L10["matches"]   # default shape; resolve_slots falls back to this
 
@@ -195,7 +417,7 @@ def active_count() -> int:
     if raw:
         try:
             n = int(raw)
-            if 10 <= n <= 12:
+            if MIN_TEAMS <= n <= MAX_TEAMS:
                 return n
         except ValueError:
             pass
@@ -203,11 +425,18 @@ def active_count() -> int:
         c = db.query_one("SELECT COUNT(*) AS c FROM lan_teams")["c"] or 0
     except Exception:
         return 10
-    return 10 if c < 10 else 12 if c > 12 else c
+    return 10 if c < MIN_TEAMS else MAX_TEAMS if c > MAX_TEAMS else c
 
 
 def active_layout() -> dict:
-    return LAYOUTS[active_count()]
+    return layout_for(active_count())
+
+
+def stage_order() -> list[str]:
+    """STAGE_ORDER plus any stage only a generated layout uses, in layout order."""
+    extra = [s for s in active_layout().get("stage_order", []) if s not in STAGE_ORDER]
+    return STAGE_ORDER[:4] + [s for s in extra if not s.startswith(("C", "P"))] + STAGE_ORDER[4:] + [
+        s for s in extra if s.startswith(("C", "P"))]
 
 
 def active_matches() -> list[dict]:
@@ -273,15 +502,15 @@ def _stored_rank_map() -> dict[int, int]:
 
 def generate_bracket():
     """Freeze the playoff seeding from final standings and lay out the bracket
-    for however many teams played Saturday (10, 11, or 12)."""
+    for however many teams played Saturday."""
     from . import db, seeding
     rank_map, incomplete = _rank_map_from_standings()
     n = len(rank_map)
-    if not 10 <= n <= 12:
-        raise ValueError("Need 10–12 ranked teams — generate and play the group stage first.")
+    if not MIN_TEAMS <= n <= MAX_TEAMS:
+        raise ValueError(f"Need {MIN_TEAMS}–{MAX_TEAMS} ranked teams — generate and play the group stage first.")
     if incomplete:
         raise ValueError("Group stage isn't complete — every Saturday match must be final first.")
-    layout = LAYOUTS[n]
+    layout = layout_for(n)
     seeding.set_setting("playoff_seeds", json.dumps(rank_map))
     seeding.set_setting("playoff_team_count", n)
     slots = resolve_slots(rank_map, {}, layout["matches"])
@@ -313,7 +542,7 @@ def regenerate_bracket():
 
 def get_bracket() -> list[dict]:
     from . import db
-    field = ",".join("'%s'" % s for s in STAGE_ORDER)
+    field = ",".join("'%s'" % s for s in stage_order())
     try:
         return db.query_all(
             f"""
