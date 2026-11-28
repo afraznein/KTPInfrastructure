@@ -225,10 +225,11 @@ def _cell(v) -> str:
 
 
 EXPORT_HEADER = ["edition", "team", "tag", "team_status", "role", "status", "alias",
-                 "discord_name", "discord_id", "steam_id"]
+                 "discord_name", "discord_id", "steam_id", "paid", "paid_at"]
 
 
 def export_csv(teams: list[dict]) -> str:
+    """Expects paid.annotate to have run on `teams`; paid is blank for anyone not yet confirmed."""
     buf = io.StringIO()
     w = csv.writer(buf, lineterminator="\n")
     w.writerow(EXPORT_HEADER)
@@ -237,9 +238,12 @@ def export_csv(teams: list[dict]) -> str:
         base = [settings.edition, t["name"], t["tag"], tstat]
         for p in t["players"]:
             role = "captain" if p["is_captain"] else ("sub" if p["is_sub"] else "player")
+            confirmed = p.get("confirmed")
+            paid = ("yes" if p.get("paid_at") else "no") if confirmed else None
             w.writerow([_cell(v) for v in base + [role, "confirmed", p["display_name"],
-                        p["discord_name"], p["discord_id"], p["steam_id"]]])
+                        p["discord_name"], p["discord_id"], p["steam_id"], paid,
+                        p.get("paid_at") if confirmed else None]])
         for i in t["invites"]:
             w.writerow([_cell(v) for v in base + ["sub" if i["is_sub"] else "player", "invited",
-                        i["label"], None, None, i["steam_hint"]]])
+                        i["label"], None, None, i["steam_hint"], None, None]])
     return buf.getvalue()

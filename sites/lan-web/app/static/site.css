@@ -150,6 +150,11 @@ input[type="file"] { font-family: var(--mono); font-size: 0.78rem; color: var(--
 .briefing-signoff strong { display: block; color: var(--text); margin-top: 4px; }
 
 .theater-grid { display: grid; grid-template-columns: 1fr 1.05fr; gap: 16px; align-items: start; }
+/* Roster history outside a .roster list: the free-agent pages. */
+.hist { font-size: 0.72rem; color: var(--dim); margin-top: 4px; }
+.hist .hl { font-size: 0.62rem; letter-spacing: 1px; color: var(--faint); text-transform: uppercase; margin-left: 6px; }
+.hist .hl:first-child { margin-left: 0; }
+
 @media (max-width: 760px) { .theater-grid { grid-template-columns: 1fr; } }
 .venue-card, .venue-map { background: var(--panel-grad); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px 18px; }
 .venue-card h3 { margin-top: 0; }

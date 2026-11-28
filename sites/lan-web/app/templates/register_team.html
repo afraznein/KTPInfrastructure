@@ -1,11 +1,8 @@
 {% extends "reg_base.html" %}
 {% set nav = 'mine' %}
 {% block title %}My team{% endblock %}
-{% macro hist(raw) %}{% set h = history.players.get(id64_of(raw)) if raw else none %}{% if h %}
-            <div class="hist">
-              <span class="hl">LAN</span> {% if h.lan %}{% for e in h.lan %}{{ e.edition }} {{ e.team }}{{ ', ' if not loop.last }}{% endfor %}{% else %}no earlier LAN team{% endif %}
-              <span class="hl">League</span> {% if h.league is none %}unavailable{% elif h.league.history %}{% for e in h.league.history %}S{{ e.season }} {{ e.team }}{% if e.division %} {{ e.division }}{% endif %}{{ ', ' if not loop.last }}{% endfor %}{% elif h.league.found %}no roster history{% else %}no league record{% endif %}
-            </div>{% endif %}{% endmacro %}
+{% import "_roster_history.html" as rh %}
+{% macro hist(raw) %}{{ rh.line(history.players.get(id64_of(raw)) if raw else none) }}{% endmacro %}
 {% block content %}
 <header class="hero">
   <div class="eyebrow">Team registration · {{ reg.edition }}</div>
@@ -83,7 +80,7 @@
     <div class="panel">
       <div class="head">Players <span class="n">{{ players|length }} confirmed · {{ invites|length }} invited</span></div>
       <div class="body">
-        {% if history and history.league_unavailable %}<p class="hint">League history is unavailable right now. Registration is not affected.</p>{% endif %}
+        {{ rh.unavailable_note(history) }}
         <ol class="roster">
           {% for p in players %}
           <li><span class="num">{{ loop.index }}</span>
