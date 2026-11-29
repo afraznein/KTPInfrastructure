@@ -88,9 +88,12 @@ def fit(since: str) -> dict:
 
     swing: dict[int, list[float]] = defaultdict(list)
     matches: set[str] = set()
+    # Only the newest schema: older reports stay in the table after a
+    # regeneration, and their swing is a different definition of the component.
     for mid, blob in q("SELECT match_id, JSON_EXTRACT(report, "
                        "'$.shadow_explorations.ktpr_v2.players') "
-                       "FROM ktp_match_reports WHERE schema_version >= 28"):
+                       "FROM ktp_match_reports WHERE schema_version = "
+                       "(SELECT MAX(schema_version) FROM ktp_match_reports)"):
         if not blob or blob == "NULL":
             continue
         for player in json.loads(blob):
