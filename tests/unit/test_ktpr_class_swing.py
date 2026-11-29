@@ -131,5 +131,33 @@ class ClassSwingCorrection(unittest.TestCase):
         self.assertNotIn("swing", out["components_used"])
 
 
+    def test_the_uncorrected_swing_is_kept_for_the_fit(self):
+        """The fit reads this; fitting the corrected component measures only
+        the residual the previous table left."""
+        values = [2.0, 1.0, -1.0, -2.0]
+        class_of = {0: {14: 1.0}, 1: {1: 1.0}, 2: {1: 1.0}, 3: {1: 1.0}}
+        plain = {p["player_id"]: p["components"]["swing"]
+                 for p in self.build(values)["players"]}
+        fixed = self.build(values, class_of=class_of,
+                           offsets={"14": -0.419})["players"]
+        for p in fixed:
+            self.assertEqual(p["swing_uncorrected"], plain[p["player_id"]])
+        sniper = next(p for p in fixed if p["player_id"] == 0)
+        self.assertNotEqual(sniper["components"]["swing"],
+                            sniper["swing_uncorrected"])
+
+    def test_no_swing_component_carries_no_uncorrected_key(self):
+        out = build_ktpr_v2_shadow(players(3), None, None)
+        for p in out["players"]:
+            self.assertNotIn("swing_uncorrected", p)
+
+    def test_the_uncorrected_swing_stays_off_the_public_page(self):
+        from scripts.analytics_report_dto import sanitize_report
+        shadow = self.build([2.0, 1.0, -1.0, -2.0],
+                            class_of={0: {14: 1.0}}, offsets={"14": -0.419})
+        self.assertIn("swing_uncorrected", shadow["players"][0])
+        public = sanitize_report({"shadow_explorations": {"ktpr_v2": shadow}})
+        self.assertNotIn("swing_uncorrected", repr(public))
+
 if __name__ == "__main__":
     unittest.main()

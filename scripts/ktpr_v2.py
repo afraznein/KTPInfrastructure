@@ -286,6 +286,9 @@ def build_ktpr_v2_shadow(
     z = {name: _z_scores({pid: components[name].get(pid, 0.0)
                           for pid in ids})
          for name in used}
+    # The class fit needs swing as it was before any offsets; the stored
+    # component is the corrected one.
+    swing_uncorrected = dict(z["swing"]) if "swing" in z else None
     envelope["class_swing_adjustment"] = _apply_class_swing_offsets(
         z, ids, class_of, class_swing_offsets)
     if minutes and envelope["class_swing_adjustment"]["applied"]:
@@ -303,6 +306,8 @@ def build_ktpr_v2_shadow(
                 weight_of[name] * z[name][pid] for name in used
             ) / total_weight, 4),
             "components": {name: round(z[name][pid], 4) for name in used},
+            **({"swing_uncorrected": round(swing_uncorrected[pid], 4)}
+               if swing_uncorrected is not None else {}),
         }
         for pid in ids
     ]

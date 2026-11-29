@@ -88,14 +88,19 @@ def fit(since: str) -> dict:
 
     swing: dict[int, list[float]] = defaultdict(list)
     matches: set[str] = set()
+    # Only the newest schema: older reports stay in the table after a
+    # regeneration, and their swing is a different definition of the component.
     for mid, blob in q("SELECT match_id, JSON_EXTRACT(report, "
                        "'$.shadow_explorations.ktpr_v2.players') "
-                       "FROM ktp_match_reports WHERE schema_version >= 28"):
+                       "FROM ktp_match_reports WHERE schema_version = "
+                       "(SELECT MAX(schema_version) FROM ktp_match_reports)"):
         if not blob or blob == "NULL":
             continue
         for player in json.loads(blob):
             code = cls.get((mid, int(player.get("player_id") or -1)))
-            value = (player.get("components") or {}).get("swing")
+            # A report built with offsets stores the corrected component, so
+            # fitting it would measure only what the old table left behind.
+            value = player.get("swing_uncorrected")
             if code is None or value is None:
                 continue
             swing[code].append(float(value))
@@ -103,7 +108,8 @@ def fit(since: str) -> dict:
 
     if not swing:
         raise SystemExit(
-            "no swing components found - is any report at schema 28 or later?")
+            "no swing_uncorrected found - the newest schema predates 44, or "
+            "its regeneration has not reached any official match yet")
 
     # sigma^2: pooled within-class variance of the component. On a within-match
     # z this lands near 1, which is the sanity check that the units are right.
