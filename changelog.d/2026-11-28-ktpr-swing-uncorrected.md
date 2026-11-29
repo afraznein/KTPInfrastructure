@@ -1,0 +1,3 @@
+### Changed
+
+- **Report schema 44: ktpr_v2 players keep `swing_uncorrected`**, the swing z before the class offsets are applied. The stored `components.swing` is the corrected value, and `scripts/fit_class_swing_offsets.py` was fitting it. That measures only the residual the current table left, and every report since schema 30 carries the correction. The fit now reads `swing_uncorrected` from the newest schema only, because a regeneration leaves the older versions in `ktp_match_reports`. No published value moves, and the key is not in the public DTO. The class-offset refit waits until the schema 44 regeneration completes.

@@ -98,7 +98,9 @@ def fit(since: str) -> dict:
             continue
         for player in json.loads(blob):
             code = cls.get((mid, int(player.get("player_id") or -1)))
-            value = (player.get("components") or {}).get("swing")
+            # A report built with offsets stores the corrected component, so
+            # fitting it would measure only what the old table left behind.
+            value = player.get("swing_uncorrected")
             if code is None or value is None:
                 continue
             swing[code].append(float(value))
@@ -106,7 +108,8 @@ def fit(since: str) -> dict:
 
     if not swing:
         raise SystemExit(
-            "no swing components found - is any report at schema 28 or later?")
+            "no swing_uncorrected found - the newest schema predates 44, or "
+            "its regeneration has not reached any official match yet")
 
     # sigma^2: pooled within-class variance of the component. On a within-match
     # z this lands near 1, which is the sanity check that the units are right.
