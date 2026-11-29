@@ -1,84 +1,84 @@
 {
-  "between_class_sd": 0.2916,
+  "between_class_sd": 0.3597,
   "classes": {
     "1": {
-      "n": 147,
-      "offset": -0.0258,
-      "own_offset": -0.0277,
-      "se": 0.08,
-      "shrinkage_weight": 0.93
+      "n": 355,
+      "offset": -0.0118,
+      "own_offset": -0.012,
+      "se": 0.0507,
+      "shrinkage_weight": 0.9805
     },
     "10": {
-      "n": 79,
-      "offset": -0.1468,
-      "own_offset": -0.1674,
-      "se": 0.1091,
-      "shrinkage_weight": 0.8772
+      "n": 230,
+      "offset": -0.0045,
+      "own_offset": -0.0047,
+      "se": 0.063,
+      "shrinkage_weight": 0.9703
     },
     "11": {
-      "n": 35,
-      "offset": 0.1562,
-      "own_offset": 0.2056,
-      "se": 0.1639,
-      "shrinkage_weight": 0.7599
+      "n": 102,
+      "offset": 0.0468,
+      "own_offset": 0.05,
+      "se": 0.0945,
+      "shrinkage_weight": 0.9354
     },
     "12": {
-      "n": 34,
-      "offset": -0.0417,
-      "own_offset": -0.0553,
-      "se": 0.1663,
-      "shrinkage_weight": 0.7546
+      "n": 73,
+      "offset": 0.0828,
+      "own_offset": 0.0908,
+      "se": 0.1117,
+      "shrinkage_weight": 0.912
     },
     "13": {
-      "n": 76,
-      "offset": 0.3051,
-      "own_offset": 0.3495,
-      "se": 0.1112,
-      "shrinkage_weight": 0.873
+      "n": 207,
+      "offset": 0.3224,
+      "own_offset": 0.3334,
+      "se": 0.0664,
+      "shrinkage_weight": 0.9671
     },
     "14": {
-      "n": 57,
-      "offset": -0.4202,
-      "own_offset": -0.5018,
-      "se": 0.1284,
-      "shrinkage_weight": 0.8375
+      "n": 143,
+      "offset": -0.5905,
+      "own_offset": -0.6196,
+      "se": 0.0798,
+      "shrinkage_weight": 0.9531
     },
     "2": {
       "n": 2,
-      "offset": 0.0569,
-      "own_offset": 0.3718,
-      "se": 0.6857,
-      "shrinkage_weight": 0.1532
+      "offset": 0.0737,
+      "own_offset": 0.3331,
+      "se": 0.6751,
+      "shrinkage_weight": 0.2211
     },
     "3": {
-      "n": 6,
-      "offset": 0.0927,
-      "own_offset": 0.2636,
-      "se": 0.3959,
-      "shrinkage_weight": 0.3517
+      "n": 8,
+      "offset": 0.1786,
+      "own_offset": 0.3359,
+      "se": 0.3376,
+      "shrinkage_weight": 0.5318
     },
     "5": {
-      "n": 33,
-      "offset": -0.3298,
-      "own_offset": -0.4404,
-      "se": 0.1688,
-      "shrinkage_weight": 0.749
+      "n": 93,
+      "offset": -0.5742,
+      "own_offset": -0.6177,
+      "se": 0.099,
+      "shrinkage_weight": 0.9296
     },
     "6": {
-      "n": 87,
-      "offset": 0.2674,
-      "own_offset": 0.3014,
-      "se": 0.104,
-      "shrinkage_weight": 0.8872
+      "n": 221,
+      "offset": 0.2951,
+      "own_offset": 0.3045,
+      "se": 0.0642,
+      "shrinkage_weight": 0.9691
     }
   },
   "corpus_since": "2026-09-13",
   "definition": "ktpr_class_swing_offsets_v1",
-  "fitted_at": "2026-10-11T21:22:07Z",
-  "matches": 46,
+  "fitted_at": "2026-11-29T16:05:38Z",
+  "matches": 119,
   "min_n_for_spread_estimate": 10,
   "pooled_target": 0.0,
   "scope": "official_match_types_0_4",
-  "shrinkage_k": 11.06,
-  "within_class_sd": 0.9697
+  "shrinkage_k": 7.04,
+  "within_class_sd": 0.9548
 }
