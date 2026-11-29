@@ -4,7 +4,7 @@
 
 **No Metamod Required** - Runs on Linux and Windows via ReHLDS Extension Mode
 
-**Last Updated:** 2026-11-28. Every layer section, the supporting-services section, the fleet and release-engineering section and the command reference were re-read against `origin/main` of the owning repository on that date and corrected; a number of snippets that had been illustrative rather than real were replaced with the code as it is. Not re-verified in this pass: the CPU placement notes, the netcode tuning list, the feature comparison matrix, and anything about hosts that only a live fleet read can confirm. The private components (anti-cheat, admin bot, profile aggregator, league website) are described by purpose only.
+**Last Updated:** 2026-11-28. Every layer section, the supporting-services section, the fleet and release-engineering section and the command reference were re-read against `origin/main` of the owning repository on that date and corrected; a number of snippets that had been illustrative rather than real were replaced with the code as it is. The CPU placement notes, the netcode tuning list and the feature comparison matrix were checked separately on 2026-11-29, against `provision/`, `config/online/dodserver.cfg.example` and component source. Not re-verified: anything about hosts that only a live fleet read can confirm. The private components (anti-cheat, admin bot, profile aggregator, league website) are described by purpose only.
 
 **Doc home note:** This file (and `DEVELOPMENT_HISTORY.md`) used to live in `KTPMatchHandler/` for historical reasons — they predated the existence of `KTPInfrastructure/`. Moved to their proper home 2026-04-25.
 
@@ -462,7 +462,7 @@ A 1000Hz dedicated server spends most of every millisecond deciding how to wait.
 
 - Instead of "sleep 1ms from now" each iteration (whose wake jitter accumulates), the loop maintains an absolute target on a 1ms grid and sleeps with `clock_nanosleep(TIMER_ABSTIME)`. Frame work time is absorbed into the next sleep; an overrun skips the sleep and the grid catches up without accumulating debt.
 - `Host_FilterTime` then decides whether an iteration runs a frame: a frame runs only if at least `1.0/sys_ticrate` has elapsed. Two KTP fixes here: the stock formula that capped servers at `sys_ticrate - 1`, and a 1ns tolerance on the comparison (an absolute-time grid lands deltas *exactly* on the boundary, where strict IEEE 754 comparison rejected ~2% of frames and capped fps at ~979).
-- The counterintuitive fleet setting is **`sys_ticrate 1500` on a 1000Hz grid**: frame rate is min(loop cadence, ticrate gate), so setting the gate's minimum period (0.667ms) safely below the grid interval (1ms) makes *every* grid wake pass the gate. The grid, not the gate, becomes the limiter, and fps converges on a clean ~999-1000 at no measurable CPU increase. At `sys_ticrate 1000` exactly, boundary effects rejected a fraction of wakes and cost ~25fps.
+- The counterintuitive fleet setting is **`sys_ticrate 1500` on a 1000Hz grid**: frame rate is min(loop cadence, ticrate gate), so setting the gate's minimum period (0.667ms) safely below the grid interval (1ms) makes *every* grid wake pass the gate. The grid, not the gate, becomes the limiter, and fps converges on a clean ~999-1000 at no measurable CPU increase. At `sys_ticrate 1000` under `-absgrid` the gate rejected about 31% of grid frames and the canary ran near 690fps; the ~24fps fleet lift (item 4 under Netcode & performance engineering) is measured against the earlier `select`-sleep baseline, not against that.
 - `sys_ticrate` is therefore a frame-*rejection* gate, not the loop rate: `Host_FilterTime` discards an early frame, it does not schedule one. Changing the cvar does not change `host_frametime` for frames already passing the gate; the loop period comes from the launcher's sleep mode.
 - `-absgrid` and its diagnostic companion `-absgrid_probe` (a per-iteration histogram logged as `[KTP_ABSGRID_PROBE]`) are parsed by the launcher (`hlds_linux`, `dedicated/src/sys_linux.cpp` and `sys_ded.cpp`), not by `engine_i486.so`. `-absgrid` is opt-in and only takes effect with `-pingboost 2`; both are launch parameters, so they change at a restart and cannot be set over rcon.
 
@@ -2114,7 +2114,7 @@ Trie lookup (v7.21) replaced a linear `equal()` scan over the whole cvar list th
 |------|------|-------|
 | `m_pitch` | Exact `0.022` or `-0.022` | Inverted mouse allowed |
 | `cl_pitchdown` / `cl_pitchup` | Exact `89` | |
-| `cl_updaterate` | Range `100-120` | Matches fleet `sv_maxupdaterate 120`; client.dll clamps to 102 anyway |
+| `cl_updaterate` | Range `100-120` | Ceiling matches `sv_maxupdaterate 120` in the shipped server config; stock clients are reported to cap near 102 on the receive side (closed-source client, not verified here) |
 | `cl_cmdrate` | Range `100-1000` | Ceiling raised from 500 in 7.25 |
 | `rate` | Exact `100000` | Locked (was a range, narrowed in 7.22) |
 | `ex_interp` | Range `0.01-0.05` | Floor is one packet interval at the `cl_updaterate` floor; ceiling accommodates SA/EU 140-160ms ping. A sub-floor value is corrected but never escalates to a block (7.42) |
@@ -3018,7 +3018,7 @@ hltv_friendly = ATL1
 | Dallas | Bare metal (4-core/8-thread Xeon) | 5 | CPU-isolated, per-instance pinned |
 | Denver | Bare metal (4-core/8-thread Xeon) | 5 | CPU-isolated, per-instance pinned |
 | New York | Bare metal (4-core/8-thread Xeon) | 5 | CPU-isolated, per-instance pinned |
-| Chicago | KVM VPS (4 dedicated vCPUs, no SMT exposed) | 4 | 1:1 instance-to-vCPU; the 5th instance was removed 2026-07 because 4 vCPUs can't host 5 instances without contention |
+| Chicago | KVM VPS (4 dedicated vCPUs, no SMT exposed) | 4 | One instance per vCPU with no isolated cores, so one instance shares its vCPU with system housekeeping; the 5th instance was removed 2026-07 because 4 vCPUs can't host 5 instances without contention |
 | Data server | VPS | — | MySQL, HLStatsX daemon, 24 HLTV proxies (one per game instance), FastDL (nginx), FileDistributor, the match-report pipeline, admin-tier services, and the self-hosted CI runners |
 
 The data server carries more than its name suggests, and one consequence is easy to miss: fleet CI executes on a production host, so a change to a self-hosted workflow is a production change (see Testing tiers).
@@ -3036,7 +3036,7 @@ Two LinuxGSM bugs are permanently patched on every host (and re-applied by provi
 
 #### CPU placement
 
-On the bare metals, cores 2-7 are isolated (`isolcpus` / `nohz_full` / `rcu_nocbs`) and instances pin one logical CPU each, with NIC IRQs steered to the two housekeeping CPUs. Four cores and eight hyperthreads cannot give five instances an exclusive physical core, so placement is a policy, not just a config: the instance that owns the only clean exclusive core hosts the highest-stakes match on the host, and the two instances that share one physical core don't host simultaneous matches. Game processes run SCHED_FIFO, re-asserted by a systemd timer so a restart can't silently lose real-time priority.
+On the bare metals, logical CPUs 2-7 are isolated (`isolcpus` / `nohz_full` / `rcu_nocbs`, the expected flags in `provision/expected-cmdline.conf`) and instances pin one logical CPU each, with NIC IRQs steered to the two housekeeping CPUs. Four cores and eight hyperthreads cannot give five instances an exclusive physical core, so placement is a policy, not just a config: the instance that owns the only clean exclusive core hosts the highest-stakes match on the host, and the two instances that share one physical core don't host simultaneous matches. Game processes run SCHED_FIFO, and a systemd timer (`ktp-chrt.timer`) re-applies both the scheduling class and the CPU affinity, so a restarted instance can't silently fall back to normal priority on a housekeeping CPU. The VPS has no sibling pairs and no isolated cores, so the placement policy applies to the bare metals only.
 
 #### Data-server pipeline topology
 
@@ -3109,7 +3109,7 @@ The tracked copy is `scripts/ktp-scheduled-restart.sh.example`; `deploy-restart-
 
 **Deploy discipline.** One change class per nightly — an engine cut never ships the same night as a plugin wave, so a 03:00 core or load failure has exactly one suspect. Activations never land on a Sunday, the league's match day. Post-activation verification checks binary checksums on all 24 instances, absence of leftover `.new` files, and absence of fresh core dumps in the crash-dump directory. The staging tool enforces the first two rules rather than leaving them to a checklist (see the deploy pipeline below).
 
-**Host tuning (summary).** All hosts run a lowlatency kernel with CPU isolation (`isolcpus`/`nohz_full`/`rcu_nocbs`), per-instance CPU pinning, SCHED_FIFO scheduling, 25MB UDP buffers, conntrack bypass for game traffic, and disabled RT throttling. Two additions from mid-2026: transparent hugepages forced to `never` (khugepaged compaction stalls; HLDS gets no THP benefit) and the soft-lockup watchdog disabled on isolated cores (`kernel.watchdog = 0`) — both persisted so reboots can't revert them. The game hosts' GRUB config ranks lowlatency kernels by flavour (`GRUB_FLAVOUR_ORDER`), because Ubuntu sorts by version first and a generic kernel published ahead of its lowlatency twin otherwise becomes the default entry ([`docs/runbooks/GRUB_DEFAULT_KERNEL.md`](runbooks/GRUB_DEFAULT_KERNEL.md)). Provisioning is automated in `provision/` (`provision-gameserver.sh`, `clone-ktp-stack.sh.example`, `lan-deploy.sh`).
+**Host tuning (summary).** All hosts run a lowlatency kernel with per-instance CPU pinning, and the bare metals add CPU isolation (`isolcpus`/`nohz_full`/`rcu_nocbs`; the VPS has too few vCPUs to isolate any). Every host also has SCHED_FIFO scheduling, 25MB UDP buffers, conntrack bypass for game traffic, and disabled RT throttling. Two additions from mid-2026: transparent hugepages forced to `never` (khugepaged compaction stalls; HLDS gets no THP benefit) and the soft-lockup watchdog disabled on isolated cores (`kernel.watchdog = 0`) — both persisted so reboots can't revert them. The game hosts' GRUB config ranks lowlatency kernels by flavour (`GRUB_FLAVOUR_ORDER`), because Ubuntu sorts by version first and a generic kernel published ahead of its lowlatency twin otherwise becomes the default entry ([`docs/runbooks/GRUB_DEFAULT_KERNEL.md`](runbooks/GRUB_DEFAULT_KERNEL.md)). Provisioning is automated in `provision/` (`provision-gameserver.sh`, `clone-ktp-stack.sh.example`, `lan-deploy.sh`).
 
 ---
 
@@ -3457,12 +3457,12 @@ discord_channel_id_audit=5555555555555555555
 | **Engine**           | HLDS           | ReHLDS          | **KTP-ReHLDS**      |
 | **Plugin Platform**  | AMX Mod X      | AMX Mod X       | **KTPAMXX**         |
 | **API Module**       | None           | ReAPI + Metamod | **KTP-ReAPI**       |
-| **Metamod Required** | No             | Yes             | **No**              |
-| **Linux Support**    | Yes            | Via Metamod     | **Native**          |
+| **Metamod Required** | Yes            | Yes             | **No**              |
+| **Linux Support**    | Via Metamod    | Via Metamod     | **Native**          |
 | Pause Method         | `server_cmd`   | ReAPI           | **ReAPI**           |
 | HUD During Pause     | ❌ Frozen      | ❌ Frozen       | **✅ Real-time**    |
-| Cvar Detection       | Polling     | Polling      | **Callback + Trie** |
-| Cvar Detection Speed | 15-90s         | 15-90s          | **<2s priority**    |
+| Cvar Detection       | Polling     | Polling      | **Query rotation + engine callback, trie lookup** |
+| Cvar Detection Speed | Plugin-dependent | Plugin-dependent | **Seconds for the priority tier** (tier size × tick, see KTPCvarChecker) |
 | HTTP Module          | External       | cURL + Metamod  | **KTP Curl**        |
 | File Checking        | Basic          | Basic           | **✅ Enhanced**     |
 | Discord Integration  | Manual         | Manual          | **✅ Cloud Relay**  |
