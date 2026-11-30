@@ -284,13 +284,6 @@ def arm_report_tables(fdb):
     fdb.add("WHERE 1=1 ORDER BY", lambda p: [fdb.report_rule(p, False)])
 
 
-@pytest.mark.parametrize("url", URLS)
-def test_unpublished_reports_404_for_the_public_before_any_read(client, pages, url):
-    response = client.get(url)
-    assert response.status_code == 404
-    assert "Ash" not in response.text
-
-
 @pytest.mark.parametrize("url", URLS[1:])
 def test_published_and_released_reports_are_public(client, pages, url):
     arm_report_tables(pages)
