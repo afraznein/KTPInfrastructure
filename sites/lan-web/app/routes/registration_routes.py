@@ -15,6 +15,7 @@ from .. import roster_history
 from .. import config
 from ..config import settings
 from ..templating import templates
+from .. import team_exit
 
 router = APIRouter()
 
@@ -253,6 +254,61 @@ async def register_player_remove(request: Request):
     pid = parse.as_int(f.get("player_id"))
     db.execute("DELETE FROM lan_players WHERE id=%s AND team_id=%s AND edition=%s AND is_captain=0",
                (pid, mine["team_id"], settings.edition))
+    return RedirectResponse(request.url_for("register_team"), status_code=303)
+
+
+@router.post("/register/withdraw", name="register_withdraw")
+async def register_withdraw(request: Request):
+    me, mine = _need_captain(request)
+    f = await request.form()
+    if not reg.is_open():
+        return _captain_page(request, me, reg.status()["reason"], code=400)
+    t = reg.team(mine["team_id"])
+    if _clean(f.get("confirm_name"), 64) != t["name"]:
+        return _captain_page(request, me, "To withdraw, type the team name exactly as shown.",
+                             code=400)
+    if team_exit.in_draw(t["id"]):
+        return _captain_page(request, me, "Your team is already seeded or in the draw. "
+                                          "Ask staff to withdraw it.", code=400)
+    team_exit.withdraw(request, t)
+    return RedirectResponse(request.url_for("register_team"), status_code=303)
+
+
+@router.post("/register/leave", name="register_leave")
+async def register_leave(request: Request):
+    me = _need_me(request)
+    f = await request.form()
+    mine = reg.my_player(me)
+    if not mine:
+        raise HTTPException(403, "You are not on a roster for this event.")
+    if not reg.is_open():
+        return _captain_page(request, me, reg.status()["reason"], code=400)
+    if mine["is_captain"]:
+        return _captain_page(request, me, "A captain cannot leave. Hand the captaincy to "
+                                          "another player first, or withdraw the team.", code=400)
+    if not f.get("confirm"):
+        return _captain_page(request, me, "Tick the box to confirm you are leaving.", code=400)
+    p = db.query_one("SELECT id, team_id, display_name, steam_id, discord_id, paid_at, paid_by "
+                     "FROM lan_players WHERE id=%s AND edition=%s", (mine["id"], settings.edition))
+    team_exit.leave(request, p)
+    return RedirectResponse(request.url_for("register_team"), status_code=303)
+
+
+@router.post("/register/captain", name="register_hand_over")
+async def register_hand_over(request: Request):
+    me, mine = _need_captain(request)
+    f = await request.form()
+    if not reg.is_open():
+        return _captain_page(request, me, reg.status()["reason"], code=400)
+    pid = parse.as_int(f.get("player_id"))
+    to = db.query_one(
+        "SELECT id, display_name FROM lan_players WHERE id=%s AND team_id=%s AND edition=%s "
+        "AND is_captain=0 AND discord_id IS NOT NULL",
+        (pid, mine["team_id"], settings.edition)) if pid is not None else None
+    if to is None:
+        return _captain_page(request, me, "Pick a player on your roster who has signed in "
+                                          "with Discord.", code=400)
+    team_exit.hand_over(request, mine["team_id"], mine, to)
     return RedirectResponse(request.url_for("register_team"), status_code=303)
 
 

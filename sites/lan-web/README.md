@@ -41,6 +41,7 @@ app/
   registration.py  team registration rules: SteamID normalising, open/closed, invite tokens
   roster_history.py  past LAN teams + league history shown beside a registration
   free_agents.py   free-agent list reads; the public one never selects an unticked SteamID
+  team_exit.py     a captain withdrawing or handing over, a player leaving; each logged
 migrations/      0001 … 0023. Awards framework is 0015-0018; 0020 scopes rosters by edition;
                  0021 adds team registration and invite links; 0022 adds match reports (#925); 0023 adds free agents.
 migrate.py       idempotent migration runner (tracks applied files)
@@ -85,6 +86,14 @@ and nothing else about payment). Everything is scoped to `LAN_EDITION`.
   `LAN_LEAGUE_HISTORY_URL` and `LAN_LEAGUE_HISTORY_SECRET` (equal to the site's
   `INTERNAL_LAN_SECRET`). No database credential for the league lives here. If
   the league cannot be read the page says so and registration carries on.
+- While registration is open, a captain can hand the captaincy to a rostered
+  player with a Discord login, or withdraw the team by typing its name; a player
+  can leave, but a captain must hand over or withdraw first. Withdrawing deletes
+  the team, its roster and invites, as staff's team delete does, and is refused
+  once the team is seeded or in the schedule or bracket. Each action writes a row
+  to the staff action log, and a removed row's paid mark is copied into it.
+- `/team/<id>` for a team awaiting approval opens for its own players and for
+  staff, marked as awaiting approval; everyone else still gets a 404.
 
 ### Free agents
 

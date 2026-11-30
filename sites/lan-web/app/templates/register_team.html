@@ -152,6 +152,56 @@
     {% endif %}
   </div>
 </section>
+{% if reg.open %}
+<section>
+  <div class="sec-head"><h2>Leaving</h2></div>
+  {% if mine.is_captain %}
+  {% set heirs = players|rejectattr('is_captain')|selectattr('discord_id')|list %}
+  <div class="twocol">
+    <div class="panel">
+      <div class="head">Hand over the captaincy</div>
+      <div class="body">
+        {% if heirs %}
+        <form method="post" action="{{ url_for('register_hand_over') }}"
+              onsubmit="return confirm('Make this player captain? You stay on the roster as a player.');">
+          <div class="field"><label for="heir">New captain</label>
+            <select id="heir" name="player_id" required>
+              {% for p in heirs %}<option value="{{ p.id }}">{{ p.display_name }}</option>{% endfor %}
+            </select></div>
+          <button class="btn ghost" type="submit">Hand over</button>
+        </form>
+        {% else %}
+        <p class="prose">Nobody else on the roster has accepted an invite yet.</p>
+        {% endif %}
+      </div>
+    </div>
+    <div class="panel">
+      <div class="head">Withdraw the team</div>
+      <div class="body">
+        <p class="prose">This removes the team, its roster and its invite links. Every player is
+          free to join another team. It cannot be undone here.</p>
+        <form method="post" action="{{ url_for('register_withdraw') }}">
+          <div class="field"><label for="confirm_name">Type <b>{{ team.name }}</b> to confirm</label>
+            <input type="text" id="confirm_name" name="confirm_name" maxlength="64" required autocomplete="off"></div>
+          <button class="btn ghost" type="submit">Withdraw team</button>
+        </form>
+      </div>
+    </div>
+  </div>
+  {% else %}
+  <div class="panel measure">
+    <div class="head">Leave this team</div>
+    <div class="body">
+      <form method="post" action="{{ url_for('register_leave') }}">
+        <label class="check"><input type="checkbox" name="confirm" value="1" required> I want to leave {{ team.name }}</label>
+        <p class="hint">Your seat opens up. You can join another team with a new invite.</p>
+        <button class="btn ghost" type="submit">Leave team</button>
+      </form>
+    </div>
+  </div>
+  {% endif %}
+</section>
+{% endif %}
 {% endif %}
 
 {% include "_reg_next.html" %}
