@@ -1,5 +1,6 @@
 {% extends "reg_base.html" %}
 {% block title %}Team invite{% endblock %}
+{% import "_reg_ack.html" as ack with context %}
 {% block content %}
 <header class="hero">
   <div class="eyebrow">Team invite · {{ reg.edition_name }}</div>
@@ -46,6 +47,7 @@
           <input type="text" id="steam_id" name="steam_id" maxlength="40" required
                  placeholder="STEAM_0:1:12345" value="{{ form.steam_id or invite.steam_hint or '' }}">
           <p class="hint">{{ steam_help }}</p></div>
+        {{ ack.checkbox() }}
         <button class="btn" type="submit">Accept and join {{ invite.team_name }}</button>
       </form>
     </div>

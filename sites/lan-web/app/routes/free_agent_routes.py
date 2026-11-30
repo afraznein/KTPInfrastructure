@@ -8,9 +8,10 @@ and the listing goes."""
 from __future__ import annotations
 
 from fastapi import APIRouter, HTTPException, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import RedirectResponse
 
-from .. import admin_audit, auth, common, db, parse, roster_history
+from .. import admin_audit, auth, common, db, notify, parse, roster_history
 from .. import free_agents as fa
 from .. import registration as reg
 from .. import config
@@ -46,14 +47,23 @@ def _ctx(request: Request, **extra) -> dict:
     return ctx
 
 
+def _sees_contact(request: Request, on_team: dict | None) -> bool:
+    """Staff, and captains with a team in this edition. my_player is edition-scoped,
+    so last year's captain reads as no team at all."""
+    if on_team and on_team["is_captain"]:
+        return True
+    return auth.is_admin(request)
+
+
 # ── public ───────────────────────────────────────────────────────────────
 @router.get("/free-agents", name="free_agents")
 def free_agents_page(request: Request):
     me = _me(request)
+    on_team = reg.my_player(me) if me is not None else None
+    contact = me is not None and _sees_contact(request, on_team)
     return templates.TemplateResponse(request, "free_agents.html", _ctx(
-        request, agents=fa.public_list(),
-        listing=fa.mine(me) if me is not None else None,
-        on_team=reg.my_player(me) if me is not None else None))
+        request, agents=fa.public_list(with_contact=contact), show_contact=contact,
+        listing=fa.mine(me) if me is not None else None, on_team=on_team))
 
 
 # ── the player's own listing ─────────────────────────────────────────────
@@ -124,6 +134,10 @@ async def free_agent_save(request: Request):
                 (settings.edition, me, _clean(u.get("discord_name"), 64) or None, *values))
         except Exception:
             return fail("You are already listed.")
+        await run_in_threadpool(
+            notify.staff_alert,
+            f"New free agent for {config.edition_name(settings)}: **{form['display_name']}** "
+            f"({form['role']}). {request.url_for('admin_free_agents')}")
     return RedirectResponse(request.url_for("free_agent_me"), status_code=303)
 
 
@@ -194,6 +208,14 @@ async def admin_free_agent_place(request: Request):
     except Exception:
         return _back(request, f"{agent['display_name']} could not be placed. "
                               "They may have just joined a roster.")
+    role = " as a substitute" if is_sub else ""
+    await run_in_threadpool(
+        notify.notify_user, agent["discord_id"],
+        f"Staff placed you on **{team['name']}**{role} for {config.edition_name(settings)}. "
+        f"Your team page: {request.url_for('register_team')}")
+    await run_in_threadpool(
+        notify.notify_captains, [tid],
+        f"Staff placed free agent **{agent['display_name']}** on your roster{role}.")
     return _back(request)
 
 

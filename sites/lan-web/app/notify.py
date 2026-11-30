@@ -112,10 +112,26 @@ def post_relay(channel_id: str, content: str, ping_user_id: str = "") -> bool:
         return False
 
 
+def staff_alert(content: str) -> bool:
+    """Tell staff in the registration alert channel. Never raises."""
+    return post_relay(settings.registration_alert_channel_id, content)
+
+
+def notify_user(discord_id, content: str) -> bool:
+    """DM one person. False when no bot token is set or the DM failed. Never raises."""
+    token = settings.discord_bot_token
+    if not token or not discord_id:
+        return False
+    try:
+        _dm(discord_id, content, token)
+        return True
+    except Exception:
+        return False
+
+
 def notify_captains(team_ids, content: str) -> int:
     """DM each given team's captain. Returns how many were sent. Never raises."""
-    token = settings.discord_bot_token
-    if not token:
+    if not settings.discord_bot_token:
         return 0
     from . import db
     sent = 0
@@ -128,9 +144,8 @@ def notify_captains(team_ids, content: str) -> int:
                 "WHERE team_id=%s AND is_captain=1 AND discord_id IS NOT NULL LIMIT 1",
                 (tid,),
             )
-            if cap and cap["discord_id"]:
-                _dm(cap["discord_id"], content, token)
-                sent += 1
         except Exception:
-            pass  # best-effort; never let a DM failure surface to the admin
+            continue  # best-effort; never let a DM failure surface to the admin
+        if cap and cap["discord_id"] and notify_user(cap["discord_id"], content):
+            sent += 1
     return sent

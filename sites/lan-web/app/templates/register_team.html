@@ -2,6 +2,7 @@
 {% set nav = 'mine' %}
 {% block title %}My team{% endblock %}
 {% import "_roster_history.html" as rh %}
+{% import "_reg_ack.html" as ack with context %}
 {% macro hist(raw) %}{{ rh.line(history.players.get(id64_of(raw)) if raw else none) }}{% endmacro %}
 {% block content %}
 <header class="hero">
@@ -10,8 +11,9 @@
   <h1>{{ team.name }}{% if team.tag %} <span class="accent">{{ team.tag }}</span>{% endif %}</h1>
   <p class="lede">
     {% if not team.registered_by %}Added by staff.
-    {% elif team.approved_at %}<span class="pill ok">approved</span> Listed on the public teams page.
-    {% else %}<span class="pill warn">awaiting approval</span> Staff review each registration before it is listed.{% endif %}
+    {% elif team.approved_at %}<span class="pill ok">approved</span> Staff approved this team. It is listed on the public teams page.
+    {% else %}<span class="pill warn">awaiting approval</span> Staff review each registration before it is listed.
+      This page changes to <b>approved</b> when they do.{% endif %}
   </p>
   {% else %}
   <h1>Register a <span class="accent">team</span></h1>
@@ -22,6 +24,21 @@
 </header>
 
 {% if error %}<div class="note-box"><b>Not saved.</b> {{ error }}</div>{% endif %}
+
+{% if rules_owed %}
+<section>
+  <div class="panel measure">
+    <div class="head">One thing before the event</div>
+    <div class="body">
+      <p class="prose">You joined before registration asked everyone to accept the rules. Please confirm once.</p>
+      <form method="post" action="{{ url_for('register_rules') }}">
+        {{ ack.checkbox() }}
+        <button class="btn" type="submit">Confirm</button>
+      </form>
+    </div>
+  </div>
+</section>
+{% endif %}
 
 {% if links %}
 <section>
@@ -64,6 +81,7 @@
           <input type="text" id="steam_id" name="steam_id" maxlength="40" required
                  placeholder="STEAM_0:1:12345" value="{{ form.steam_id }}">
           <p class="hint">{{ steam_help }}</p></div>
+        {{ ack.checkbox() }}
         <button class="btn" type="submit">Register team</button>
       </form>
     </div>

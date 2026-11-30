@@ -7,9 +7,10 @@ bound to one team in this edition, and stops working when registration closes.""
 from __future__ import annotations
 
 from fastapi import APIRouter, HTTPException, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import RedirectResponse, Response
 
-from .. import admin_audit, auth, common, db, paid, parse
+from .. import admin_audit, auth, common, db, notify, paid, parse
 from .. import registration as reg
 from .. import roster_history
 from .. import config
@@ -20,6 +21,7 @@ from .. import team_exit
 router = APIRouter()
 
 FLASH = "reg_links"
+RULES_REQUIRED = "Tick the box to accept the event rules, code of conduct and venue policy."
 
 
 def _me(request: Request) -> int | None:
@@ -64,7 +66,7 @@ def registration_page(request: Request):
     me = _me(request)
     return templates.TemplateResponse(request, "registration.html", _ctx(
         request, teams=teams, pending=reg.pending_count(), team_total=reg.team_count(),
-        mine=reg.my_player(me) if me is not None else None))
+        seats=reg.seats(), mine=reg.my_player(me) if me is not None else None))
 
 
 # ── captain ──────────────────────────────────────────────────────────────
@@ -82,6 +84,7 @@ def _captain_page(request: Request, me: int, error: str = "", form: dict | None 
             [p["steam_id"] for p in ctx["players"]] + [i["steam_hint"] for i in ctx["invites"]],
             settings.edition)
         ctx["id64_of"] = roster_history.id64_of
+        ctx["rules_owed"] = not mine["accepted_rules_at"]
     else:
         ctx["cap_reached"] = bool(settings.team_cap) and reg.team_count() >= settings.team_cap
     return templates.TemplateResponse(request, "register_team.html", ctx, status_code=code)
@@ -121,6 +124,8 @@ async def register_create(request: Request):
         return fail(err)
     if reg.steam_taken(steam):
         return fail("That SteamID is already on a roster for this event.")
+    if not f.get("accept_rules"):
+        return fail(RULES_REQUIRED)
     u = auth.session_user(request)
     try:
         # The captain row finds its team by the (edition, name) key, so both land
@@ -129,12 +134,33 @@ async def register_create(request: Request):
             ("INSERT INTO lan_teams (edition, name, tag, registered_by, registered_at) "
              "VALUES (%s, %s, %s, %s, NOW())", (settings.edition, name, tag, me)),
             ("INSERT INTO lan_players (edition, team_id, discord_id, discord_name, steam_id, "
-             "display_name, is_captain, is_sub) "
-             "SELECT edition, id, %s, %s, %s, %s, 1, 0 FROM lan_teams WHERE edition=%s AND name=%s",
+             "display_name, is_captain, is_sub, accepted_rules_at) "
+             "SELECT edition, id, %s, %s, %s, %s, 1, 0, NOW() FROM lan_teams "
+             "WHERE edition=%s AND name=%s",
              (me, _clean(u.get("discord_name"), 64) or None, steam, alias, settings.edition, name)),
         ])
     except Exception:
         return fail(f"A team called {name!r} is already registered.")
+    shown = f"{name} [{tag}]" if tag else name
+    await run_in_threadpool(
+        notify.staff_alert,
+        f"New team registered for {config.edition_name(settings)}: **{shown}**, captain "
+        f"{alias}. Awaiting approval: {request.url_for('admin_registration')}")
+    return RedirectResponse(request.url_for("register_team"), status_code=303)
+
+
+@router.post("/register/rules", name="register_rules")
+async def register_rules(request: Request):
+    # Not gated on registration being open: a player registered before the box
+    # existed can still acknowledge after the close.
+    me = _need_me(request)
+    f = await request.form()
+    mine = reg.my_player(me)
+    if not mine:
+        raise HTTPException(403, "You are not on a roster for this event.")
+    if not f.get("accept_rules"):
+        return _captain_page(request, me, RULES_REQUIRED, code=400)
+    reg.accept_rules(mine["id"])
     return RedirectResponse(request.url_for("register_team"), status_code=303)
 
 
@@ -362,14 +388,16 @@ async def invite_accept(request: Request, token: str):
         return fail(err)
     if reg.steam_taken(steam):
         return fail("That SteamID is already on a roster for this event.")
+    if not f.get("accept_rules"):
+        return fail(RULES_REQUIRED)
     u = auth.session_user(request)
     try:
         # The seat comes from the invite row itself, so a link revoked or used a
         # moment ago seats nobody; the unique invite_id catches a racing accept.
         db.execute_all([
             ("INSERT INTO lan_players (edition, team_id, discord_id, discord_name, steam_id, "
-             "display_name, is_captain, is_sub, invite_id) "
-             "SELECT edition, team_id, %s, %s, %s, %s, 0, is_sub, id FROM lan_invites "
+             "display_name, is_captain, is_sub, invite_id, accepted_rules_at) "
+             "SELECT edition, team_id, %s, %s, %s, %s, 0, is_sub, id, NOW() FROM lan_invites "
              "WHERE id=%s AND edition=%s AND accepted_at IS NULL AND revoked_at IS NULL",
              (me, _clean(u.get("discord_name"), 64) or None, steam, alias, inv["id"],
               settings.edition)),
@@ -391,7 +419,7 @@ def admin_registration(request: Request):
     auth.require_admin(request)
     teams = reg.admin_teams()
     ctx = common.base_ctx(request, "admin")
-    ctx.update(reg=reg.status(), teams=teams, fee=paid.annotate(teams),
+    ctx.update(reg=reg.status(), teams=teams, fee=paid.annotate(teams), seats=reg.seats(),
                links=request.session.pop(FLASH, None) or [],
                confirmed=sum(len(t["players"]) for t in teams),
                invited=sum(len(t["invites"]) for t in teams))
@@ -433,6 +461,13 @@ async def admin_registration_approve(request: Request):
     db.execute_all([stmt, admin_audit.stmt_request(
         request, "team_approve" if approve else "team_unapprove", f"team:{tid}",
         "approved" if not approve else "pending", "approved" if approve else "pending")])
+    edition = config.edition_name(settings)
+    if approve:
+        msg = (f"**{t['name']}** is approved for {edition} and now listed on the public teams page.")
+    else:
+        msg = (f"**{t['name']}** is back to awaiting approval for {edition}. "
+               "Staff will review it again; ask them if you were not expecting this.")
+    await run_in_threadpool(notify.notify_captains, [tid], msg)
     return _back(request)
 
 

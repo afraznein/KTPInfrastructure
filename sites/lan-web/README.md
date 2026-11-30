@@ -80,6 +80,19 @@ and nothing else about payment). Everything is scoped to `LAN_EDITION`.
   mints another and kills the old one.
 - SteamIDs are validated and stored as `STEAM_0:Y:Z`, ported from keep-the-prac's
   `normalizeTypedSteamId`.
+- Creating a team and accepting an invite both need a ticked box accepting the
+  event rules, code of conduct, venue policy and photo notice, beside a short
+  note on what is stored. The time goes in `lan_players.accepted_rules_at`
+  (migration 0026). A player with no time (registered before the box, or added
+  by staff) is asked once on `/register`. A rules change is a news post, not a
+  new acceptance.
+- `/registration` and the staff page count seats: confirmed players (accepted
+  invites, subs included; waiting invites do not count) against `LAN_SEATS`
+  (default 108, the venue's PCs). Nothing is refused when it fills.
+- Staff get a post in `LAN_REGISTRATION_ALERT_CHANNEL_ID` (default: the feedback
+  channel) through the relay when a team registers. Approve and un-approve DM the
+  captain through `notify_captains`, which does nothing until
+  `LAN_DISCORD_BOT_TOKEN` is set; meanwhile `/register` shows the status.
 - The captain's page shows each player's past LAN teams (from `ktp_lan`, other
   editions) and league roster history from ktpleague.gg's
   `/api/internal/lan/player-history`, matched on the SteamID64. Set
@@ -104,6 +117,10 @@ remove a listing. Same edition scope and the same `LAN_REGISTRATION` switch.
 - Public by operator ruling: alias, class or role, experience, availability and
   notes. The SteamID is collected for staff and shown only if the player ticks
   to include it. The form says beside the notes field that it is all public.
+- The Discord handle is shown only to staff and to captains of teams in this
+  edition, and is selected only for them. The form says so. A new listing posts
+  a staff alert; placement DMs the player and the team's captain (dormant until
+  the bot token is set, as above).
 - Withdrawing works even after registration closes.
 - Placement seats the player directly as a confirmed roster row (no invite: they
   already gave their alias and SteamID) and deletes the listing in one
