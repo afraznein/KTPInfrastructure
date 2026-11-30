@@ -20,6 +20,7 @@
           <tr><td>Roster max</td><td>{{ reg.roster_max }} (subs included)</td></tr>
           <tr><td>Team cap</td><td>{{ reg.team_cap or 'not set' }} · {{ teams|length }} teams in this edition</td></tr>
           <tr><td>Entry fee</td><td>{{ reg.entry_fee or 'TBA' }}</td></tr>
+          <tr><td>Seats</td><td><strong>{{ seats.taken }}</strong> confirmed players of {{ seats.total }} seats{% if seats.full %} <span style="color:var(--alert);">· full</span>{% endif %} (subs included; <code>LAN_SEATS</code>)</td></tr>
           <tr><td>Players</td><td>{{ confirmed }} confirmed · {{ invited }} invites not yet accepted</td></tr>
           <tr><td>Entry fee paid</td><td><strong>{{ fee.paid }}</strong> paid · <strong{% if fee.unpaid %} style="color:var(--alert);"{% endif %}>{{ fee.unpaid }}</strong> unpaid · {{ fee.confirmed }} confirmed</td></tr>
         </tbody>

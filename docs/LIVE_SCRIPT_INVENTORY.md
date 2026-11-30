@@ -131,7 +131,7 @@ DRIFT 1, TEMPLATED 2, EXTERNAL 5, MATCH 116.
 - `/opt/lan-web/app/awards.py` `c74f11bc` = `KTPInfrastructure:sites/lan-web/app/awards.py` @ `a12be3e8f9`
 - `/opt/lan-web/app/bracket.py` `217765a6` = `KTPInfrastructure:sites/lan-web/app/bracket.py` @ `a12be3e8f9`
 - `/opt/lan-web/app/common.py` `049a95f9` = `KTPInfrastructure:sites/lan-web/app/common.py` @ `a12be3e8f9`
-- `/opt/lan-web/app/config.py` `68c1fd3e` = `KTPInfrastructure:sites/lan-web/app/config.py` @ `a12be3e8f9`
+- `/opt/lan-web/app/config.py` `68c1fd3e` = `KTPInfrastructure:sites/lan-web/app/config.py` @ `a12be3e8f9` SUPERSEDED
 - `/opt/lan-web/app/db.py` `5c378469` = `KTPInfrastructure:sites/lan-web/app/db.py` @ `a12be3e8f9`
 - `/opt/lan-web/app/demos.py` `bdeae8b8` = `KTPInfrastructure:sites/lan-web/app/demos.py` @ `a12be3e8f9`
 - `/opt/lan-web/app/ics.py` `e24c292d` = `KTPInfrastructure:sites/lan-web/app/ics.py` @ `a12be3e8f9`
@@ -139,7 +139,7 @@ DRIFT 1, TEMPLATED 2, EXTERNAL 5, MATCH 116.
 - `/opt/lan-web/app/mapskip.py` `7a635947` = `KTPInfrastructure:sites/lan-web/app/mapskip.py` @ `a12be3e8f9`
 - `/opt/lan-web/app/match_slugs.py` `ff3a4125` = `KTPInfrastructure:sites/lan-web/app/match_slugs.py` @ `a12be3e8f9`
 - `/opt/lan-web/app/match_stats.py` `e9e9648d` = `KTPInfrastructure:sites/lan-web/app/match_stats.py` @ `a12be3e8f9`
-- `/opt/lan-web/app/notify.py` `eb8ad8ac` = `KTPInfrastructure:sites/lan-web/app/notify.py` @ `a12be3e8f9`
+- `/opt/lan-web/app/notify.py` `eb8ad8ac` = `KTPInfrastructure:sites/lan-web/app/notify.py` @ `a12be3e8f9` SUPERSEDED
 - `/opt/lan-web/app/parse.py` `71f46795` = `KTPInfrastructure:sites/lan-web/app/parse.py` @ `a12be3e8f9`
 - `/opt/lan-web/app/photos.py` `26b29e65` = `KTPInfrastructure:sites/lan-web/app/photos.py` @ `a12be3e8f9`
 - `/opt/lan-web/app/placements.py` `bd103845` = `KTPInfrastructure:sites/lan-web/app/placements.py` @ `a12be3e8f9`
