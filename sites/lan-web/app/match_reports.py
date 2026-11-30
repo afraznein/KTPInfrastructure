@@ -1,20 +1,20 @@
 """Generated match reports, read from ktp_lan. Nothing here writes.
 
 The batch (tools/build_lan_reports.py) stores the generator's public-report-v1
-document; this shapes it for the pages. Callers decide visibility BEFORE calling
-anything here, so an unpublished report is never read on a public request."""
+document; this shapes it for the pages. The visibility rule is in the WHERE
+clause, so a report this viewer may not see is never read."""
 from __future__ import annotations
 
 import json
 
-from . import auth, db, seeding
+from . import auth, config, db, seeding
 
 FLAG = "stats_published"
 SECTIONS = ("box", "weapons", "duels")
 
 
-def access(request) -> tuple[bool, bool] | None:
-    """(is_staff, published), or None when this viewer may not see any report.
+def access(request) -> tuple[bool, bool]:
+    """(is_staff, published). `published` gates only the current edition.
     Fails closed: a DB blip reads as unpublished, and an auth error as public."""
     try:
         published = seeding.is_published(FLAG)
@@ -24,31 +24,42 @@ def access(request) -> tuple[bool, bool] | None:
         staff = auth.is_admin(request)
     except Exception:
         staff = False
-    if not (staff or published):
-        return None
     return staff, published
 
 
-def _released_clause(include_unreleased: bool) -> str:
-    return "" if include_unreleased else " AND b.released_at IS NOT NULL"
+def _visible(staff: bool, published: bool) -> tuple[str, tuple]:
+    """Staff see every batch. The public sees released batches, and the current
+    edition's only once stats_published is on."""
+    if staff:
+        return "", ()
+    if published:
+        return " AND b.released_at IS NOT NULL", ()
+    return " AND b.released_at IS NOT NULL AND r.edition <> %s", (config.edition(),)
 
 
-def report_row(match_key: str, include_unreleased: bool) -> dict | None:
+def publicly_visible(row: dict, published: bool) -> bool:
+    return row.get("released_at") is not None and (
+        published or row["edition"] != config.edition())
+
+
+def report_row(match_key: str, staff: bool, published: bool) -> dict | None:
+    clause, params = _visible(staff, published)
     return db.query_one(
         "SELECT r.match_key, r.edition, r.day, r.map_name, r.team_a, r.team_b, "
         "r.contract_version, r.payload, b.released_at FROM lan_match_reports r "
         "JOIN lan_report_batches b ON b.edition = r.edition AND b.day = r.day "
-        "WHERE r.match_key=%s" + _released_clause(include_unreleased),
-        (match_key,))
+        "WHERE r.match_key=%s" + clause,
+        (match_key, *params))
 
 
-def listing(include_unreleased: bool) -> list[dict]:
+def listing(staff: bool, published: bool) -> list[dict]:
+    clause, params = _visible(staff, published)
     return db.query_all(
         "SELECT r.match_key, r.edition, r.day, r.map_name, r.team_a, r.team_b, "
         "b.released_at FROM lan_match_reports r "
         "JOIN lan_report_batches b ON b.edition = r.edition AND b.day = r.day "
-        "WHERE 1=1" + _released_clause(include_unreleased) +
-        " ORDER BY r.day, r.match_key")
+        "WHERE 1=1" + clause +
+        " ORDER BY r.day, r.match_key", params)
 
 
 def _payload(row: dict) -> dict:
