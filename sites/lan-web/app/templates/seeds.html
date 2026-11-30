@@ -322,7 +322,7 @@
             <span class="opt-title">{{ opt.title }}</span>
             {% if opt.current %}<span class="cur-badge">ACTIVE</span>{% else %}
             <form method="post" action="{{ url_for('schedule_set_draw') }}" class="set-draw-form"
-                  onsubmit="return confirm('Set the {{ opt.title }} as the active group draw?');">
+                  data-confirm="Set the {{ opt.title }} as the active group draw?">
               <input type="hidden" name="draw" value="{{ opt.key }}">
               <button type="submit" class="set-draw-btn">Set active</button>
             </form>

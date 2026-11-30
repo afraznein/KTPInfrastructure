@@ -89,11 +89,11 @@
             <td style="width:10rem;font-size:12px;">{% if a.source == 'config' %}<span style="color:var(--ink-faint);">config · permanent</span>{% else %}granted on staff page{% if a.granted_at %} <span style="color:var(--ink-faint);">· {{ a.granted_at }}</span>{% endif %}{% endif %}</td>
             <td style="width:7rem;">
               {% if a.removable %}
-              <form method="post" action="{{ url_for('admin_revoke') }}" onsubmit="return confirm('Revoke staff access for {{ a.label or a.discord_id }}?{% if a.is_master %}\n\nThey are a MASTER — this also takes away the authority to publish an award.{% endif %}');" style="display:inline;">
+              <form method="post" action="{{ url_for('admin_revoke') }}" data-confirm="Revoke staff access for {{ a.label or a.discord_id }}?{% if a.is_master %}&#10;&#10;They are a MASTER — this also takes away the authority to publish an award.{% endif %}" style="display:inline;">
                 <input type="hidden" name="discord_id" value="{{ a.discord_id }}"><button type="submit">Revoke</button>
               </form>
               {% elif a.stale_row %}
-              <form method="post" action="{{ url_for('admin_clear_stale_row') }}" onsubmit="return confirm('Clear the leftover staff row for {{ a.label or a.discord_id }}?\n\nThis does NOT revoke anything — they stay staff from the server environment.');" style="display:inline;">
+              <form method="post" action="{{ url_for('admin_clear_stale_row') }}" data-confirm="Clear the leftover staff row for {{ a.label or a.discord_id }}?&#10;&#10;This does NOT revoke anything — they stay staff from the server environment." style="display:inline;">
                 <input type="hidden" name="discord_id" value="{{ a.discord_id }}"><button type="submit">Clear row</button>
               </form>
               {% endif %}
@@ -137,7 +137,7 @@
             <input name="tag" value="{{ t.tag or '' }}" placeholder="tag" style="width:5rem;">
             <button type="submit">Rename</button>
           </form>
-          <form method="post" action="{{ url_for('admin_team_delete') }}" onsubmit="return confirm('Delete {{ t.name }} and its roster?');" style="display:inline;">
+          <form method="post" action="{{ url_for('admin_team_delete') }}" data-confirm="Delete {{ t.name }} and its roster?" style="display:inline;">
             <input type="hidden" name="team_id" value="{{ t.id }}"><button type="submit">Delete team</button>
           </form>
         </div>
