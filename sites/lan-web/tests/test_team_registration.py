@@ -38,7 +38,7 @@ CREATE TABLE lan_players (
   id INTEGER PRIMARY KEY AUTOINCREMENT, edition TEXT NOT NULL, team_id INTEGER NOT NULL,
   discord_id INTEGER, discord_name TEXT, steam_id TEXT, display_name TEXT NOT NULL,
   is_captain INTEGER NOT NULL DEFAULT 0, is_sub INTEGER NOT NULL DEFAULT 0, invite_id INTEGER UNIQUE,
-  checked_in_at TEXT, paid_at TEXT, paid_by INTEGER, UNIQUE (edition, discord_id),
+  checked_in_at TEXT, paid_at TEXT, paid_by INTEGER, accepted_rules_at TEXT, UNIQUE (edition, discord_id),
   FOREIGN KEY (team_id, edition) REFERENCES lan_teams (id, edition) ON DELETE CASCADE);
 CREATE TABLE lan_admin_audit (
   id INTEGER PRIMARY KEY AUTOINCREMENT, actor, actor_name, action, target, old_value, new_value,
@@ -133,6 +133,7 @@ def post(c, path, **data):
 
 
 def register(c, name="Alpha", steam=STEAM_A, **extra):
+    extra.setdefault("accept_rules", "1")
     return post(c, "/register", name=name, tag="ALP", display_name="cap", steam_id=steam, **extra)
 
 
@@ -143,8 +144,9 @@ def make_invite(c, label="rifle", **extra):
     return re.findall(r"/invite/([A-Za-z0-9_-]{20,})", page)[-1]
 
 
-def accept(c, token, steam=STEAM_B, alias="joiner"):
-    return post(c, f"/invite/{token}", display_name=alias, steam_id=steam)
+def accept(c, token, steam=STEAM_B, alias="joiner", **extra):
+    extra.setdefault("accept_rules", "1")
+    return post(c, f"/invite/{token}", display_name=alias, steam_id=steam, **extra)
 
 
 @pytest.fixture

@@ -15,6 +15,7 @@ from typing import NamedTuple
 
 from . import config, db
 from .config import settings
+from .paid import CONFIRMED
 
 STEAM_ID64_BASE = 76561197960265728
 STEAM_ID64_MAX = STEAM_ID64_BASE + 4294967295
@@ -121,7 +122,7 @@ def my_player(discord_id) -> dict | None:
     """The signed-in user's roster row in this edition, with its team."""
     return db.query_one(
         "SELECT p.id, p.team_id, p.display_name, p.steam_id, p.is_captain, p.is_sub, "
-        "t.name AS team_name, t.tag AS team_tag, t.registered_by, t.approved_at "
+        "p.accepted_rules_at, t.name AS team_name, t.tag AS team_tag, t.registered_by, t.approved_at "
         "FROM lan_players p JOIN lan_teams t ON t.id = p.team_id "
         "WHERE p.discord_id=%s AND p.edition=%s",
         (int(discord_id), settings.edition))
@@ -160,6 +161,23 @@ def roster_used(team_id) -> int:
 def team_count() -> int:
     r = db.query_one("SELECT COUNT(*) AS n FROM lan_teams WHERE edition=%s", (settings.edition,))
     return int(r["n"])
+
+
+def seats() -> dict:
+    """Confirmed players against the venue's seats. A waiting invite holds a roster
+    spot but not a seat: nobody has said yes yet."""
+    r = db.query_one(
+        "SELECT COUNT(*) AS n FROM lan_players p LEFT JOIN lan_invites i ON i.id = p.invite_id "
+        f"WHERE p.edition=%s AND {CONFIRMED}", (settings.edition,))
+    taken = int(r["n"]) if r else 0
+    return {"taken": taken, "total": settings.seats, "full": taken >= settings.seats}
+
+
+def accept_rules(player_id) -> None:
+    """Stamp a player's acknowledgement once; a second click keeps the first time."""
+    db.execute("UPDATE lan_players SET accepted_rules_at=NOW() "
+               "WHERE id=%s AND edition=%s AND accepted_rules_at IS NULL",
+               (player_id, settings.edition))
 
 
 def steam_taken(legacy: str) -> bool:

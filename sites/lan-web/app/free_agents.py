@@ -3,7 +3,8 @@ themselves so a captain can find them and staff can place them.
 
 Routes live in routes/free_agent_routes.py. The list is public by operator
 ruling. A SteamID is stored for staff and shown publicly only when the player
-ticks to include it, and the public read never selects it otherwise."""
+ticks to include it, and the public read never selects it otherwise. The Discord
+handle is selected only for staff and this edition's captains."""
 from __future__ import annotations
 
 from . import db
@@ -41,9 +42,10 @@ def mine(discord_id) -> dict | None:
         (int(discord_id), settings.edition))
 
 
-def public_list() -> list[dict]:
+def public_list(with_contact: bool = False) -> list[dict]:
+    contact = "f.discord_name, " if with_contact else ""
     return db.query_all(
-        "SELECT f.id, f.display_name, f.role, f.experience, f.availability, f.notes, "
+        f"SELECT f.id, f.display_name, {contact}f.role, f.experience, f.availability, f.notes, "
         "CASE WHEN f.show_steam=1 THEN f.steam_id ELSE NULL END AS steam_id "
         f"FROM lan_free_agents f WHERE {_UNPLACED} ORDER BY f.created_at, f.id",
         (settings.edition,))

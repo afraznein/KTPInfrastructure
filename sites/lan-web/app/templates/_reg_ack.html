@@ -1,0 +1,13 @@
+{% macro privacy(free_agent=false) %}
+<p class="hint"><b>What we keep.</b> Your Discord account, your SteamID and whether you have paid the entry fee.
+  Staff see all of it. The public sees your alias and your team once staff approve it.
+  {% if free_agent %}While you are listed, captains of teams registered for {{ reg.edition_name }} also see your Discord handle so they can message you; it is never on the public list.{% endif %}
+  We keep these details as part of the event's records.</p>
+{% endmacro %}
+
+{% macro checkbox() %}
+<label class="check"><input type="checkbox" name="accept_rules" value="1" required>
+  <span>I accept the <a href="{{ url_for('rules') }}" target="_blank" rel="noopener">event rules and code of conduct</a>
+    and the venue's policies, and I understand that photos may be taken at the event.</span></label>
+{{ privacy() }}
+{% endmacro %}
