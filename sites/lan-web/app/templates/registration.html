@@ -3,13 +3,15 @@
 {% block title %}Registered teams{% endblock %}
 {% block content %}
 <header class="hero">
-  <div class="eyebrow">Team registration · {{ reg.edition }}</div>
+  <div class="eyebrow">Team registration · {{ reg.edition_name }}</div>
   <h1>Registered <span class="accent">teams</span></h1>
   <p class="lede">A captain signs in with Discord and registers the team, then sends each player
     an invite link. A player is <b>confirmed</b> once they open their link, sign in and confirm
     their SteamID. Teams appear here once staff approve them.</p>
   {% include "_reg_terms.html" %}
 </header>
+
+{% include "_reg_next.html" %}
 
 <section>
   <div class="sec-head">

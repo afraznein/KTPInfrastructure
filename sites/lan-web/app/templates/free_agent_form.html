@@ -4,7 +4,7 @@
 {% import "_roster_history.html" as rh %}
 {% block content %}
 <header class="hero">
-  <div class="eyebrow">Free agents · {{ reg.edition }}</div>
+  <div class="eyebrow">Free agents · {{ reg.edition_name }}</div>
   <h1>{% if listing %}Your <span class="accent">listing</span>{% else %}List yourself as a <span class="accent">free agent</span>{% endif %}</h1>
   <p class="lede">For players without a team. Captains browse the list, and staff can place you on a
     team, which takes you off it.</p>
@@ -14,7 +14,7 @@
 
 <section>
   {% if on_team %}
-  <div class="note-box">You are on <b>{{ on_team.team_name }}</b> for {{ reg.edition }}, so you cannot list yourself as a free agent.</div>
+  <div class="note-box">You are on <b>{{ on_team.team_name }}</b> for {{ reg.edition_name }}, so you cannot list yourself as a free agent.</div>
   {% elif not reg.open and not listing %}
   <div class="note-box">{{ reg.reason }}</div>
   {% else %}

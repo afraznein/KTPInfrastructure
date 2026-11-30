@@ -7,7 +7,7 @@
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#171c0a">
 {% if auto_refresh and not is_admin %}<meta http-equiv="refresh" content="{{ auto_refresh }}">{% endif %}
-<title>{% block title %}WSDoD / LAN 2026{% endblock %}</title>
+<title>{% block title %}WSDoD / {{ edition_name() }}{% endblock %}</title>
 <link rel="stylesheet" href="{{ url_for('static', path='property.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', path='site.css') }}">
 </head>
@@ -18,7 +18,7 @@
 
 <nav aria-label="Site">
   <div class="wrap row">
-    <a class="brand" href="{{ url_for('index') }}"><span class="k">WSDoD</span> — LAN</a>
+    <a class="brand" href="{{ home or request.base_url }}"><span class="k">WSDoD</span> — LAN</a>
     <span class="spacer"></span>
     {% if session_user %}
     <span class="who"><b>{{ session_user.discord_name }}</b>{% if ident %} ·
@@ -31,7 +31,7 @@
 </nav>
 <nav class="secnav" aria-label="Sections">
   <div class="wrap row">
-    {{ sec('index', 'Event info', 'briefing') }}
+    <a href="{{ home or request.base_url }}" class="{{ 'on' if active_page == 'briefing' }}"{% if active_page == 'briefing' %} aria-current="page"{% endif %}>Event info</a>
     {{ sec('teams', 'Teams', 'teams') }}
     {{ sec('mapskip', 'Map-skip vote', 'mapskip') }}
     {{ sec('seeds', 'Seeding', 'seeds') }}

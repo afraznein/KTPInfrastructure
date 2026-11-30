@@ -14,3 +14,6 @@ def team_cap():
 
 
 templates.env.globals["team_cap"] = team_cap
+templates.env.globals["edition_name"] = lambda: config.edition_name()
+# The invite the static home page links, so both halves of the site send people to one server.
+templates.env.globals["wsdod_discord"] = "https://discord.gg/bDw2NmEFj2"

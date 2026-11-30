@@ -1,5 +1,5 @@
 {% extends "admin_base.html" %}
-{% block title %}WSDoD / LAN 2026 / Staff{% endblock %}
+{% block title %}WSDoD / {{ edition_name() }} / Staff{% endblock %}
 {# publish gate toggle — reveal to / hide from the public, reversible #}
 {% macro pubtoggle(flag, published) %}
   <span style="color:{{ 'var(--olive)' if published else 'var(--ink-faint)' }};font-family:var(--stencil);letter-spacing:.06em;font-size:11px;">{{ 'PUBLIC' if published else 'STAFF-ONLY' }}</span>

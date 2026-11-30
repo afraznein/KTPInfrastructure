@@ -3,6 +3,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import RedirectResponse
 
 from .. import auth, common
+from .. import registration
 from ..config import settings
 from ..templating import templates
 
@@ -41,4 +42,6 @@ async def logout(request: Request, next: str | None = None):
 
 @router.get("/me", name="me_page")
 def me(request: Request):
-    return templates.TemplateResponse(request, "me.html", common.base_ctx(request, ""))
+    ctx = common.base_ctx(request, "")
+    ctx["reg"] = registration.status()
+    return templates.TemplateResponse(request, "me.html", ctx)

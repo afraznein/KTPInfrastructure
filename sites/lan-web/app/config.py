@@ -33,6 +33,7 @@ class Settings:
     match_slugs_path: str
     owner_discord_id: str
     edition: str
+    edition_name: str
     registration_enabled: bool
     registration_closes: str
     roster_max: int
@@ -110,6 +111,9 @@ def load() -> Settings:
         # The edition registration reads and writes. Rosters are kept between
         # events, so the next one starts by changing this, not by clearing them.
         edition=(os.getenv("LAN_EDITION") or "").strip() or "philly-2026",
+        # What people read. Unset derives it from the key ("denver-2027" ->
+        # "Denver 2027"), so a new edition needs no code change.
+        edition_name=(os.getenv("LAN_EDITION_NAME") or "").strip(),
         # Off unless set, so deploying this cannot open sign-ups on a past
         # edition: switching LAN_EDITION and this together is the opening act.
         registration_enabled=os.getenv("LAN_REGISTRATION", "").lower() in ("1", "true", "yes"),
@@ -150,3 +154,14 @@ settings = load()
 def edition() -> str:
     """The edition team and player reads scope to, looked up at call time."""
     return settings.edition
+
+
+def edition_label(key: str) -> str:
+    """'denver-2027' -> 'Denver 2027', the form the static site's edition chips use."""
+    return " ".join(p[:1].upper() + p[1:] for p in (key or "").replace("_", "-").split("-") if p)
+
+
+def edition_name(s: Settings | None = None) -> str:
+    """The human name of the running edition, looked up at call time."""
+    s = s or settings
+    return getattr(s, "edition_name", "") or edition_label(s.edition)

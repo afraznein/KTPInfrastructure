@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}WSDoD / LAN 2026 / Demo Archive{% endblock %}
+{% block title %}WSDoD / {{ edition_name() }} / Demo Archive{% endblock %}
 {% macro fmtsize(b) -%}
   {%- if b -%}{{ (b / (1024*1024))|round(1) }} MB{%- else -%}—{%- endif -%}
 {%- endmacro %}

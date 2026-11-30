@@ -60,6 +60,8 @@ def base_ctx(request: Request, active: str = "") -> dict:
         announcement = ""  # never let a settings hiccup take the page down
     return {
         "active_page": active,
+        # The site root, not url_for("index"): see home_url.
+        "home": home_url(request),
         "last_updated": now_edt(),
         "session_user": auth.session_user(request),
         "ident": auth.current_identity(request),

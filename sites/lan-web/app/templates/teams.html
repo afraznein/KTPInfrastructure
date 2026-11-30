@@ -1,12 +1,12 @@
 {% extends "base.html" %}
-{% block title %}WSDoD / LAN 2026 / Teams{% endblock %}
+{% block title %}WSDoD / {{ edition_name() }} / Teams{% endblock %}
 {% block content %}
 
   <section id="order-of-battle" class="chapter">
     <header class="chapter-head">
       <div class="chapter-num">02</div>
       <h2 class="chapter-title">Teams</h2>
-      <span class="chapter-stamp">DRAFTED COMPANIES</span>
+      <span class="chapter-stamp">REGISTERED TEAMS</span>
     </header>
 
     <div class="chapter-body">
@@ -19,7 +19,8 @@
       {% if team_count == 0 %}
       <div class="pending-note">
         <strong style="font-family: var(--stencil); letter-spacing: 0.16em; color: var(--alert); display:block; margin-bottom:4px;">ROSTERS PENDING</strong>
-        Teams are drafted at the Friday draft event. Rosters post here once they're set.
+        Captains register their teams and invite their players. A team is listed here
+        once staff approve its registration. <a href="{{ url_for('registration') }}">Team registration</a>.
       </div>
       {% endif %}
 

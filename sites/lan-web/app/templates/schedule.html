@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}WSDoD / LAN 2026 / Saturday Group Stage{% endblock %}
+{% block title %}WSDoD / {{ edition_name() }} / Saturday Group Stage{% endblock %}
 {% macro slot(seed, team) -%}
   {%- if team -%}<strong>{{ team.name }}</strong> <span style="color:var(--ink-faint);">#{{ seed }}</span>
   {%- else -%}<span style="color:var(--ink-faint);">Seed {{ seed }}</span>{%- endif -%}

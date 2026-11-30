@@ -5,7 +5,7 @@
   <section class="chapter">
     <header class="chapter-head">
       <div class="chapter-num">&#9733;</div>
-      <h2 class="chapter-title">Free agents — {{ reg.edition }}</h2>
+      <h2 class="chapter-title">Free agents — {{ reg.edition_name }}</h2>
       <span class="chapter-stamp">RESTRICTED</span>
     </header>
     <div class="chapter-body">
@@ -43,7 +43,7 @@
                   onsubmit="return confirm('Remove this listing from the public list?');">
                 <input type="hidden" name="agent_id" value="{{ a.id }}"><button type="submit" style="font-size:11px;">Remove</button></form></td></tr>
           {% else %}
-          <tr><td colspan="7" style="color:var(--ink-faint);">No free agents listed in {{ reg.edition }}.</td></tr>
+          <tr><td colspan="7" style="color:var(--ink-faint);">No free agents listed in {{ reg.edition_name }}.</td></tr>
           {% endfor %}
         </tbody>
       </table>
