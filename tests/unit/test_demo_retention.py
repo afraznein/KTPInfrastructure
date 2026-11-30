@@ -231,5 +231,5 @@ def test_retention_line_follows_the_table(tree: Path, tmp_path: Path):
     r = subprocess.run(["bash", str(edited), "preview"], capture_output=True,
                        text=True, env=env, timeout=120)
     assert r.returncode == 0, r.stderr
-    assert "drafts 180 days · 12-man 30 days · scrim 45 days" in r.stdout
+    assert "drafts 180 days · scrim 45 days · 12-man 30 days" in r.stdout
     assert RETENTION_LINE not in r.stdout
