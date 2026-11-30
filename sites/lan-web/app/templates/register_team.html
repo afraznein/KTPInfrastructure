@@ -5,7 +5,7 @@
 {% macro hist(raw) %}{{ rh.line(history.players.get(id64_of(raw)) if raw else none) }}{% endmacro %}
 {% block content %}
 <header class="hero">
-  <div class="eyebrow">Team registration · {{ reg.edition }}</div>
+  <div class="eyebrow">Team registration · {{ reg.edition_name }}</div>
   {% if team %}
   <h1>{{ team.name }}{% if team.tag %} <span class="accent">{{ team.tag }}</span>{% endif %}</h1>
   <p class="lede">
@@ -153,4 +153,6 @@
   </div>
 </section>
 {% endif %}
+
+{% include "_reg_next.html" %}
 {% endblock %}

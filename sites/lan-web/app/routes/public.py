@@ -3,7 +3,7 @@ import json
 import urllib.request
 
 from fastapi import APIRouter, HTTPException, Request
-from fastapi.responses import Response
+from fastapi.responses import RedirectResponse, Response
 
 from .. import auth, bracket as bkt
 from .. import common, db, ics, registration, seeding
@@ -59,6 +59,10 @@ def get_rosters() -> list[dict]:
 # redirect both resolve it via url_for("index"), so they follow this on their own.
 @router.get("/lan" if settings.site_at_root else "/", name="index")
 def index(request: Request):
+    if settings.site_at_root:
+        # The briefing template is Philly 2026's, and the front page carries the
+        # running edition, so /lan hands over to it. Philly's record is at /2026/.
+        return RedirectResponse(common.home_url(request), status_code=302)
     ctx = common.base_ctx(request, "briefing")
     try:
         ctx["team_count"] = db.query_one(

@@ -182,6 +182,18 @@ def backed_by_section(sponsors):
             '<ul class="backers">%s</ul></section>\n  ' % "".join(items))
 
 
+ED_LINE = re.compile(r'<span class="ed-line" data-ed="([^"]+)">(.*?)</span>', re.S)
+
+
+def resolve_ed_lines(page_html, eid):
+    """Shared-shell text that differs by edition: keep this edition's words as
+    plain text and drop the rest, so a reader without JS sees one line, not all."""
+    out, n = ED_LINE.subn(lambda m: m.group(2) if eid in m.group(1).split() else "", page_html)
+    if not n:
+        sys.exit("build: no ed-line spans found; the footer would ship every edition's text")
+    return out
+
+
 def add_sponsors(page_html, sponsors, home=True):
     """Drops the strip into the page's footer and, on an edition home page, the
     Backed by section above it. An empty list leaves the page byte-identical."""
@@ -524,6 +536,7 @@ def main():
         if eid == "philly-2026" and match_slugs:
             out = linkify_match_log(out, match_slugs)
         out = add_sponsors(out, sponsors[eid])
+        out = resolve_ed_lines(out, eid)
 
         # Only this edition's payload. Other editions keep just what the bar
         # needs -- label, status and where to go -- so 2025's rosters and

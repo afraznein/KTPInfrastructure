@@ -13,6 +13,7 @@ from fastapi.responses import RedirectResponse
 from .. import admin_audit, auth, common, db, parse, roster_history
 from .. import free_agents as fa
 from .. import registration as reg
+from .. import config
 from ..config import settings
 from ..templating import templates
 
@@ -96,7 +97,7 @@ async def free_agent_save(request: Request):
     if not reg.is_open():
         return fail(reg.status()["reason"])
     if reg.my_player(me):
-        return fail(f"You are already on a {settings.edition} roster.")
+        return fail(f"You are already on a {config.edition_name(settings)} roster.")
     if not form["display_name"]:
         return fail("Your player alias is required.")
     if form["role"] not in fa.ROLES:

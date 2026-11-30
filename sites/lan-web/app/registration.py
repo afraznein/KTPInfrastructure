@@ -13,7 +13,7 @@ import re
 import secrets
 from typing import NamedTuple
 
-from . import db
+from . import config, db
 from .config import settings
 
 STEAM_ID64_BASE = 76561197960265728
@@ -84,7 +84,8 @@ def status(now: datetime.datetime | None = None) -> dict:
     now = now or datetime.datetime.now(datetime.timezone.utc)
     out = {"open": False, "reason": "", "closes_at": None, "bad_close": False,
            "roster_max": settings.roster_max, "team_cap": settings.team_cap,
-           "entry_fee": settings.entry_fee, "edition": settings.edition}
+           "entry_fee": settings.entry_fee, "edition": settings.edition,
+           "edition_name": config.edition_name(settings)}
     try:
         out["closes_at"] = closes_at()
     except ValueError:

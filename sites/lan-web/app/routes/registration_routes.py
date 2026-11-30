@@ -12,6 +12,7 @@ from fastapi.responses import RedirectResponse, Response
 from .. import admin_audit, auth, common, db, paid, parse
 from .. import registration as reg
 from .. import roster_history
+from .. import config
 from ..config import settings
 from ..templating import templates
 
@@ -107,7 +108,7 @@ async def register_create(request: Request):
     if not reg.is_open():
         return fail(reg.status()["reason"])
     if reg.my_player(me):
-        return fail(f"You are already on a {settings.edition} roster.")
+        return fail(f"You are already on a {config.edition_name(settings)} roster.")
     if settings.team_cap and reg.team_count() >= settings.team_cap:
         return fail("Registration is full.")
     if not name:
@@ -296,7 +297,7 @@ async def invite_accept(request: Request, token: str):
     if inv["revoked_at"] or inv["accepted_at"]:
         return fail("This invite link has already been used or withdrawn.", 410)
     if reg.my_player(me):
-        return fail(f"You are already on a {settings.edition} roster.")
+        return fail(f"You are already on a {config.edition_name(settings)} roster.")
     alias = _clean(form["display_name"], 64)
     if not alias:
         return fail("Your player alias is required.")

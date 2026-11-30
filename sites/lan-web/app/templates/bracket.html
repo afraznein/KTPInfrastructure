@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}WSDoD / LAN 2026 / Sunday Playoffs{% endblock %}
+{% block title %}WSDoD / {{ edition_name() }} / Sunday Playoffs{% endblock %}
 
 {% macro competitor(c) %}
   <div class="bkt-c {{ 'win' if c.win }} {{ 'tbd' if c.tbd }}">

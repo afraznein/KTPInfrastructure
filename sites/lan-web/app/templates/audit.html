@@ -1,5 +1,5 @@
 {% extends "admin_base.html" %}
-{% block title %}WSDoD / LAN 2026 / Result Audit{% endblock %}
+{% block title %}WSDoD / {{ edition_name() }} / Result Audit{% endblock %}
 {% macro sc(a, b) -%}{% if a is not none or b is not none %}{{ a if a is not none else '–' }}–{{ b if b is not none else '–' }}{% else %}<span style="color:var(--ink-faint);">none</span>{% endif %}{%- endmacro %}
 {% block content %}
   <section class="chapter">

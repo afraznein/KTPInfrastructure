@@ -29,13 +29,15 @@ PROBE = textwrap.dedent(
     c = TestClient(app)
 
     out = {}
-    for path in ("/", "/lan", "/2026/", "/api/photos", "/logout"):
+    for path in ("/", "/lan", "/2026/", "/api/photos", "/logout", "/me"):
         try:
             r = c.get(path, follow_redirects=False)
             out[path] = {
                 "status": r.status_code,
                 "is_site": r.text.strip() == "WSDOD-SITE",
                 "location": r.headers.get("location", ""),
+                "links_lan": 'href="/lan"' in r.text or 'href="http://testserver/lan"' in r.text,
+                "event_info_home": 'href="http://testserver/" class="">Event info' in r.text,
             }
         except Exception as exc:
             # The handler ran and hit the absent DB: that is "route reached",
@@ -72,7 +74,21 @@ def test_flag_off_is_todays_behaviour():
 def test_flag_on_serves_the_site_at_root():
     r = _probe("1")
     assert r["/"]["is_site"], "the site should be served at /"
-    assert r["/lan"]["status"] == 200, "the LAN briefing should move to /lan"
+
+
+def test_flag_on_sends_lan_to_the_front_page():
+    # The briefing template is Philly 2026's; the front page carries the edition.
+    r = _probe("1")["/lan"]
+    assert r["status"] == 302, r
+    assert r["location"].rstrip("/").endswith("testserver"), r
+
+
+def test_the_event_nav_points_home_not_at_lan_in_both_modes():
+    for flag in ("", "1"):
+        me = _probe(flag)["/me"]
+        assert me["status"] == 200, (flag, me)
+        assert me["event_info_home"], f"Event info is not the front page with flag={flag!r}"
+        assert not me["links_lan"], f"a nav link still points at /lan with flag={flag!r}"
 
 
 def test_flag_on_keeps_2026_working():

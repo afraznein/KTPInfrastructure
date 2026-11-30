@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}WSDoD / LAN 2026 / My Profile{% endblock %}
+{% block title %}WSDoD / {{ edition_name() }} / My Profile{% endblock %}
 {% block content %}
   <section class="chapter">
     <header class="chapter-head">
@@ -14,7 +14,15 @@
         <div class="pending-note">
           <strong style="font-family: var(--stencil); letter-spacing:0.16em; color: var(--alert); display:block; margin-bottom:4px;">UNLINKED</strong>
           Signed in as <strong>{{ session_user.discord_name }}</strong> (Discord ID {{ session_user.discord_id }}),
-          but this account isn't tied to a drafted roster yet. Staff links your Discord once your team is set.
+          and not on a {{ reg.edition_name }} roster.
+          {% if reg.open %}
+          <a href="{{ url_for('register_team') }}">Register a team</a> and you become its captain, or
+          <a href="{{ url_for('free_agents') }}">list yourself as a free agent</a>.
+          If a captain sent you an invite link, open it to join their team.
+          {% else %}
+          {{ reg.reason }} If you should be on a roster, ask in the
+          <a href="{{ wsdod_discord }}">WSDoD Discord</a>.
+          {% endif %}
         </div>
       {% else %}
         <dl class="briefing-orders">

@@ -4,7 +4,7 @@
   <section class="chapter">
     <header class="chapter-head">
       <div class="chapter-num">&#9733;</div>
-      <h2 class="chapter-title">Team registration — {{ reg.edition }}</h2>
+      <h2 class="chapter-title">Team registration — {{ reg.edition_name }}</h2>
       <span class="chapter-stamp">RESTRICTED</span>
     </header>
     <div class="chapter-body">
@@ -85,7 +85,7 @@
         </tbody>
       </table>
       {% else %}
-      <p style="color:var(--ink-faint);">No teams in {{ reg.edition }} yet.</p>
+      <p style="color:var(--ink-faint);">No teams in {{ reg.edition_name }} yet.</p>
       {% endfor %}
     </div>
   </section>
