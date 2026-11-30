@@ -85,9 +85,14 @@ def teams(request: Request):
 
 @router.get("/team/{team_id}", name="team")
 def team_detail(request: Request, team_id: int):
-    team = db.query_one(
-        f"SELECT * FROM lan_teams WHERE id=%s AND {registration.PUBLIC_TEAMS}",
-        (team_id, settings.edition))
+    team = db.query_one("SELECT * FROM lan_teams WHERE id=%s AND edition=%s",
+                        (team_id, settings.edition))
+    pending = bool(team) and bool(team["registered_by"]) and not team["approved_at"]
+    if pending:
+        # The nav links every rostered player to their own team, approved or not.
+        ident = auth.current_identity(request)
+        if not (ident and ident["team_id"] == team_id) and not auth.is_admin(request):
+            team = None
     if not team:
         raise HTTPException(404, "No such team.")
     players = db.query_all(
@@ -112,6 +117,7 @@ def team_detail(request: Request, team_id: int):
     ctx = common.base_ctx(request, "teams")
     ctx.update(
         team=team,
+        pending=pending,
         players=players,
         saturday=saturday,
         sunday=sunday,
