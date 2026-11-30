@@ -75,7 +75,7 @@
           <form method="post" action="{{ url_for('award_toggle') }}" style="display:inline;">
             <input type="hidden" name="award_id" value="{{ a.id }}"><button type="submit">{{ 'Close voting' if a.is_open else 'Open voting' }}</button>
           </form>
-          <form method="post" action="{{ url_for('award_delete') }}" onsubmit="return confirm('Delete {{ a.title }} and its votes?');" style="display:inline;">
+          <form method="post" action="{{ url_for('award_delete') }}" data-confirm="Delete {{ a.title }} and its votes?" style="display:inline;">
             <input type="hidden" name="award_id" value="{{ a.id }}"><button type="submit">Delete</button>
           </form>
         </div>
