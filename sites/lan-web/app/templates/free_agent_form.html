@@ -2,6 +2,7 @@
 {% set nav = 'fa' %}
 {% block title %}My free-agent listing{% endblock %}
 {% import "_roster_history.html" as rh %}
+{% import "_reg_ack.html" as ack with context %}
 {% block content %}
 <header class="hero">
   <div class="eyebrow">Free agents · {{ reg.edition_name }}</div>
@@ -22,7 +23,8 @@
     <div class="head">{{ 'Edit your listing' if listing else 'Your listing' }}</div>
     <div class="body">
       <div class="note-box public-warn"><b>Everything you enter here is shown publicly</b> on the free-agent
-        list, except your SteamID unless you tick the box to include it.</div>
+        list, except your SteamID unless you tick the box to include it. Your Discord handle is not public:
+        only staff and the captains of teams registered for {{ reg.edition_name }} can see it.</div>
       {% if not reg.open %}<div class="note-box">{{ reg.reason }} Your listing can no longer be edited, but you can still withdraw it.</div>{% endif %}
       <form method="post" action="{{ url_for('free_agent_save') }}">
         <div class="field"><label for="display_name">Player alias</label>
@@ -48,6 +50,7 @@
         <div class="field"><label for="notes">Notes <span class="soft">(optional)</span></label>
           <p class="hint" id="notes-public"><b>Shown publicly.</b> Anyone can read what you write here.</p>
           <textarea id="notes" name="notes" maxlength="1000" aria-describedby="notes-public">{{ form.notes or '' }}</textarea></div>
+        {{ ack.privacy(free_agent=true) }}
         {% if reg.open %}<button class="btn" type="submit">{{ 'Save changes' if listing else 'List me' }}</button>{% endif %}
       </form>
       {% if listing %}

@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .parse import as_int
+from .stations import VENUE_PCS
 
 
 @dataclass(frozen=True)
@@ -27,6 +28,7 @@ class Settings:
     photo_report_channel_id: str
     photo_report_ping_user_id: str
     feedback_channel_id: str
+    registration_alert_channel_id: str
     site_dir: str
     site_mount: str
     site_at_root: bool
@@ -38,6 +40,7 @@ class Settings:
     registration_closes: str
     roster_max: int
     team_cap: int | None
+    seats: int
     entry_fee: str
     league_history_url: str
     league_history_secret: str
@@ -91,6 +94,9 @@ def load() -> Settings:
         photo_report_channel_id=os.getenv("LAN_PHOTO_REPORT_CHANNEL_ID", "1535106233877663744"),
         photo_report_ping_user_id=os.getenv("LAN_PHOTO_REPORT_PING_USER_ID", "218890328273321984"),
         feedback_channel_id=os.getenv("LAN_FEEDBACK_CHANNEL_ID", "1535106233877663744"),
+        # Staff hear about new teams and free agents in the same channel as feedback.
+        registration_alert_channel_id=os.getenv("LAN_REGISTRATION_ALERT_CHANNEL_ID",
+                                                "1535106233877663744"),
         site_dir=os.getenv("LAN_SITE_DIR", ""),
         site_mount=os.getenv("LAN_SITE_MOUNT", "/2026"),
         # Serve the WSDoD site at "/" as well, and move the LAN briefing to
@@ -121,6 +127,8 @@ def load() -> Settings:
         registration_closes=(os.getenv("LAN_REGISTRATION_CLOSES") or "").strip(),
         roster_max=as_int(os.getenv("LAN_ROSTER_MAX"), 10) or 10,
         team_cap=as_int(os.getenv("LAN_TEAM_CAP")) or None,
+        # Every confirmed player takes a seat, subs included.
+        seats=as_int(os.getenv("LAN_SEATS"), VENUE_PCS) or VENUE_PCS,
         entry_fee=(os.getenv("LAN_ENTRY_FEE") or "").strip(),
         # ktpleague.gg's internal history route and its shared secret. Either
         # unset leaves registration working and shows the league half as unavailable.

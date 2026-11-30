@@ -18,6 +18,8 @@
     <h2>{{ teams|length }} team{{ '' if teams|length == 1 else 's' }}</h2>
     {% if pending %}<span class="meta">{{ pending }} more awaiting staff approval</span>{% endif %}
   </div>
+  <p class="prose mt8" id="seats"><b>{{ seats.taken }}</b> confirmed player{{ '' if seats.taken == 1 else 's' }} of <b>{{ seats.total }}</b> seats{% if seats.full %} · <b>all seats are taken</b>{% endif %}.
+    <span class="hint">Every confirmed player takes a seat, substitutes included.</span></p>
   {% if mine %}
   <p class="prose mt8">You are on <b>{{ mine.team_name }}</b>. <a href="{{ url_for('register_team') }}">Manage your registration</a>.</p>
   {% elif reg.open %}

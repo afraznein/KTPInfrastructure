@@ -5,7 +5,9 @@
 <header class="hero">
   <div class="eyebrow">Free agents · {{ reg.edition_name }}</div>
   <h1>Free <span class="accent">agents</span></h1>
-  <p class="lede">Players without a team who want one. Captains: reach out on the WSDoD Discord.
+  <p class="lede">Players without a team who want one.
+    {% if show_contact %}Message them on Discord using the handle on each card.
+    {% else %}Captains of registered teams see each player's Discord handle once signed in.{% endif %}
     Staff can place a free agent on a team, which takes them off this list.</p>
 </header>
 
@@ -31,6 +33,7 @@
       <div class="body">
         {% if a.experience %}<p class="meta-line"><b>Experience</b> · {{ a.experience }}</p>{% endif %}
         {% if a.availability %}<p class="meta-line"><b>Availability</b> · {{ a.availability }}</p>{% endif %}
+        {% if a.discord_name %}<p class="meta-line"><b>Discord</b> · <code>{{ a.discord_name }}</code></p>{% endif %}
         {% if a.steam_id %}<p class="meta-line"><b>SteamID</b> · <code>{{ a.steam_id }}</code></p>{% endif %}
         {% if a.notes %}<p class="notes">{{ a.notes }}</p>{% endif %}
       </div>
