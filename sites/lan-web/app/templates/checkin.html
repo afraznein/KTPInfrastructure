@@ -101,7 +101,7 @@
         Clears every check-in so the next pass starts fresh — run this between Friday's draft headcount and Saturday group play.
         Currently <strong>{{ present_total }}</strong> player{{ '' if present_total == 1 else 's' }} and <strong>{{ teams_in }}</strong> team{{ '' if teams_in == 1 else 's' }} checked in.
         <form method="post" action="{{ url_for('checkin_reset') }}" style="margin-top:8px;"
-              onsubmit="return confirm('Clear ALL check-ins ({{ present_total }} players, {{ teams_in }} teams)? This cannot be undone.');">
+              data-confirm="Clear ALL check-ins ({{ present_total }} players, {{ teams_in }} teams)? This cannot be undone.">
           <button type="submit">Clear all check-ins</button>
         </form>
       </div>

@@ -14,7 +14,7 @@
       <div class="watch-strip">
         <span class="watch-tag">&#9654; WATCH LIVE</span>
         {% for s in streams %}
-        <a class="watch-link {{ 'on' if s.live }}" href="{{ s.url }}" target="_blank" rel="noopener">
+        <a class="watch-link {{ 'on' if s.live }}" href="{{ s.url if (s.url or '').lower().startswith(('https://', 'http://')) else '#' }}" target="_blank" rel="noopener">
           {% if s.live %}<span class="watch-dot"></span>{% endif %}{{ s.label }}{% if s.caster %} <span class="watch-caster">· {{ s.caster }}</span>{% endif %}
         </a>
         {% endfor %}
@@ -112,7 +112,7 @@
                 <select name="status">{% for st in statuses %}<option value="{{ st }}" {{ 'selected' if s.status == st }}>{{ st }}</option>{% endfor %}</select>
                 <input name="sort_order" type="number" value="{{ s.sort_order }}" style="width:3.2rem;">
                 <button type="submit">Save</button>
-                <button type="submit" formaction="{{ url_for('station_delete') }}" formnovalidate onclick="return confirm('Delete {{ s.label }}?');">Delete</button>
+                <button type="submit" formaction="{{ url_for('station_delete') }}" formnovalidate data-confirm="Delete {{ s.label }}?">Delete</button>
               </form>
             </td>
           </tr>
@@ -145,7 +145,7 @@
               <label style="font-size:12px;"><input type="checkbox" name="live" {{ 'checked' if s.live }}> live</label>
               <input name="sort_order" type="number" value="{{ s.sort_order }}" style="width:3.2rem;">
               <button type="submit">Save</button>
-              <button type="submit" formaction="{{ url_for('stream_delete') }}" formnovalidate onclick="return confirm('Delete {{ s.label }}?');">Delete</button>
+              <button type="submit" formaction="{{ url_for('stream_delete') }}" formnovalidate data-confirm="Delete {{ s.label }}?">Delete</button>
             </form>
           </td></tr>
         {% endfor %}
