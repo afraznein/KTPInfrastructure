@@ -1,9 +1,9 @@
 """Match report pages: box score, weapons and duels for one match.
 
-Every handler asks match_reports.access() first and 404s on None, before
-anything is read, so an unpublished report is never one query away. Staff see
-unreleased batches as a preview; the public sees released ones once
-stats_published is on."""
+The visibility rule lives in the report queries, so a report this viewer may
+not see is never read. Staff see unreleased batches as a preview. The public
+sees released batches; for the current edition, only once stats_published is
+on. A past edition's released reports stay public."""
 from fastapi import APIRouter, HTTPException, Request
 
 from .. import match_reports
@@ -21,11 +21,8 @@ _HIDDEN = "No such report."
 
 @router.get("/reports/", name="match_reports_index", include_in_schema=False)
 def reports_index(request: Request):
-    seen = match_reports.access(request)
-    if seen is None:
-        raise HTTPException(404, _HIDDEN)
-    staff, published = seen
-    rows = match_reports.listing(include_unreleased=staff)
+    staff, published = match_reports.access(request)
+    rows = match_reports.listing(staff, published)
     days: dict = {}
     for r in rows:
         days.setdefault(r["day"], []).append(r)
@@ -36,16 +33,13 @@ def reports_index(request: Request):
 
 
 def _render(request: Request, match_key: str, section: str):
-    seen = match_reports.access(request)
-    if seen is None:
-        raise HTTPException(404, _HIDDEN)
-    staff, published = seen
-    row = match_reports.report_row(match_key.strip(), include_unreleased=staff)
+    staff, published = match_reports.access(request)
+    row = match_reports.report_row(match_key.strip(), staff, published)
     if not row:
         raise HTTPException(404, _HIDDEN)
     ctx = match_reports.page(row)
     ctx.update(section=section, is_staff=staff, published=published,
-               preview=not (published and ctx["released"]))
+               preview=not match_reports.publicly_visible(row, published))
     return templates.TemplateResponse(request, "match_report.html", ctx,
                                       headers=_HEADERS)
 
