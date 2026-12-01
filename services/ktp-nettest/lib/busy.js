@@ -12,6 +12,9 @@ const MAX_LIVE_S = 2 * 3600;
 // this cap are read whole, which is what lets a missing START mean something.
 const TAIL_BYTES = 16 * 1024 * 1024;
 const TS = /^L (\d{2})\/(\d{2})\/(\d{4}) - (\d{2}):(\d{2}):(\d{2}):/;
+// Only a line the server itself logged: chat and player names land in the same file.
+const START = /^L \d{2}\/\d{2}\/\d{4} - \d{2}:\d{2}:\d{2}: (?:KTP_MATCH_START|"KTP_MATCH_START")(?=[ \r]|$)/;
+const END = /^L \d{2}\/\d{2}\/\d{4} - \d{2}:\d{2}:\d{2}: (?:KTP_MATCH_END|"KTP_MATCH_END")(?=[ \r]|$)/;
 
 function lineTime(line) {
   const m = TS.exec(line);
@@ -28,8 +31,8 @@ function lineTime(line) {
 function liveInText(text, now, truncated = false) {
   let start = null, end = null;
   for (const line of text.split('\n')) {
-    if (line.includes('KTP_MATCH_START')) { start = lineTime(line); end = null; }
-    else if (line.includes('KTP_MATCH_END') && start !== null) end = lineTime(line);
+    if (START.test(line)) { start = lineTime(line); end = null; }
+    else if (END.test(line) && start !== null) end = lineTime(line);
   }
   const live = start !== null && end === null && now - start < MAX_LIVE_S;
   // A truncated read cannot rule out a START it never saw, wherever in the window it fell.

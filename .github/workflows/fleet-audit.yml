@@ -300,7 +300,7 @@ jobs:
           name: fleet-audit-${{ github.run_id }}
 
       - name: Claude triage
-        uses: anthropics/claude-code-action@v1
+        uses: anthropics/claude-code-action@b316733c35db57a22f891345e735bf74e2ed4ac8 # v1.0.291
         with:
           # A subscription OAuth token from `claude setup-token`, NOT an API key:
           # runs bill against the Claude subscription rather than API credit.
@@ -418,7 +418,7 @@ jobs:
             echo
             echo "---"
             echo "Full report: the \`fleet-audit-${{ github.run_id }}\` artifact on [this workflow run]($RUN_URL)."
-            echo "Triaged by Claude from the drift report. To act on this, comment \`@claude\` with what you want investigated."
+            echo "Triaged by Claude from the drift report."
           } > issue-body.md
 
           # Reuse the open issue rather than opening a second one. One issue per

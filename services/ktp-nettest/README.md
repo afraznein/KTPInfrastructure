@@ -30,8 +30,10 @@ coordination repo.
 
 Refusals: `409 {"busy": true}` while a match is live on this host (checked before the ticket, so a
 refusal does not use up the player's run), `401` for a missing, forged, expired or other-region
-ticket, `429` for a second run by the same player inside 10 minutes, `503` when the node is at
-its concurrency cap (4 stall sessions, 2 transfers by default).
+ticket or one whose `exp` is more than 15 minutes out, `429` for a second run by the same player
+inside 10 minutes or once a ticket has moved 75 MB (a full download, a full upload and one retry),
+`503` when the node is at its concurrency cap (4 stall sessions, 2 transfers by default), `400` for
+a request it cannot parse.
 
 ## Signed-in players only: run tickets
 
@@ -121,7 +123,7 @@ KTP_NETTEST_UDP_PORTS=40000-40100 node server.js
 | `KTP_NETTEST_UDP_PORTS` | OS-chosen | `min-max` range for WebRTC; open it in the host firewall |
 | `KTP_NETTEST_PORT` / `_BIND` | `8790` / `0.0.0.0` | HTTP; put TLS in front (the site is https, so the browser refuses a plain-http node). The deploy kit sets `127.0.0.1`, so nginx is the only way in |
 | `KTP_NETTEST_ORIGIN` | `https://ktpleague.gg` | CORS origin, and the only site that may embed `/frame` |
-| `KTP_NETTEST_MAX_STALLS` / `_MAX_TRANSFERS` | `4` / `2` | |
+| `KTP_NETTEST_MAX_STALLS` / `_MAX_TRANSFERS` | `4` / `2` | positive integers; anything else refuses to start |
 
 Load on a game host: a stall session is
 ~100 bytes on the wire × 100/s each way ≈ 80 kbit/s; a transfer is bounded by the player's line for ≤ 8 s.

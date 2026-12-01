@@ -1,5 +1,5 @@
 [Unit]
-Description=Poll the KTP fleet for support.ktpdod.com every 60s
+Description=Poll the KTP fleet for ktpleague.gg/servers every 60s
 # A stopped timer is visible in `systemctl list-timers`; a dead daemon writing
 # nothing is not. That visibility is why this is a timer and not a service loop.
 

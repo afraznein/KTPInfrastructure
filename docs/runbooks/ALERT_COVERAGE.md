@@ -130,7 +130,7 @@ past it anyway. Test a new row against every shape below before writing `yes`.
 | Failure mode | Detected | Alerted | Remediated | By what |
 |---|---|---|---|---|
 | Game server process dies | yes | no | **yes** | LinuxGSM monitor cron, per host, per instance (`docs/LINUXGSM.md`) |
-| Game server unreachable by A2S | yes | no | no | `support-web` poller, 60s, `DOWN_AFTER = 3` — a status page, not an alert path |
+| Game server unreachable by A2S | yes | no | no | `support-poller`, 60s, `DOWN_AFTER = 3` consecutive runs (the streak carries between runs in `detail.json`) — a status page, not an alert path |
 | Poller itself dies | yes | no | no | `status.py` `STALE_AFTER = 240` renders UNKNOWN rather than a green fleet |
 | LinuxGSM monitor patch reverted by `update-lgsm` | **yes, new** | no | no | `ktp-monitor-patch-check.sh`, weekly via the fleet audit — nothing before PR #297 |
 | Patched `command_monitor.sh` fails to parse | **yes, new** | no | no | same; this is the 2026-07-22 shape |
@@ -221,7 +221,7 @@ document, which is how four of them sat here unlisted until 2026-10-12.
 | `ktp-reports.timer` | **no** | report regeneration stops; the last files stay in place and read current. A failing RUN alerts (`OnFailure=` present) — the journal only says `exit-code`, and the cause is in `/var/log/ktp-report-service.log`. Fires at `:04,:19,:34,:49` |
 | `ktp-telemetry-export.timer` | **no** | the baseline export stops; the last baseline stays in place and reads current, so the site's telemetry page goes stale with no error. A failing RUN alerts (`OnFailure=` present). Hourly at `:40` |
 | `ktp-ac-flagged-payload-retention.timer` | **no** | the weekly flagged-payload sweep stops, so payloads are retained past their window — the direction that keeps evidence rather than losing it, which is why this is the least urgent of the four. ⚠️ **No `OnFailure=`** (measured 2026-10-12, against `ktp-stats-export.service` as a control that has one), so a failing run is caught only by the hourly sweep's generic `failed-unit:` leg — and only because it is weekly, so the oneshot sits `failed` long enough to be seen. `Sun 05:30` ET |
-| `support-poller.timer` | **no** | 🔴 **the `/servers` push stops and the site goes stale with no error anywhere** — the same silent staleness that exit code 8 names from the other side. ⚠️ **No `OnFailure=`, and at `OnUnitActiveSec=60s` an intermittent failure is re-run and cleared long before the hourly `failed-unit:` sweep looks**, so the one mechanism that could catch it is the one this timer outruns. Of the four this is the gap worth closing first |
+| `support-poller.timer` | **no** | the `/servers` push stops and the site goes stale. ⚠️ **No `OnFailure=`, and at `OnUnitActiveSec=60s` an intermittent failure is re-run and cleared long before the hourly `failed-unit:` sweep looks.** Watched by work done instead: the poller writes `/var/lib/support-web/last-push` after each accepted push, and `ktp-data-server-health.sh` leg `support-poller-push` pages when it is missing or older than 15 minutes. A missing push secret now exits 8 rather than 0, so it also stops the stamp |
 
 🔑 **THE LAST FOUR ROWS WERE ADDED 2026-10-12 AND THEIR ABSENCE WAS THE FINDING.** This
 document's own rule is that adding a timer means adding a row here in the same change, and
