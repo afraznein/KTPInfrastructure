@@ -481,7 +481,7 @@ cp hltv-api.py.example hltv-api.py
 **Service:** `/etc/systemd/system/hltv-api.service`
 
 **Endpoints:**
-- `POST /hltv/<port>/command` - Send command to HLTV via FIFO pipe
+- `POST /hltv/<port>/command` - Send `record <name>` or `stoprecording` to HLTV via FIFO pipe. Any other verb, a second line, or a body over 4 KB is refused with 400/413.
 - `POST /hltv/<port>/restart` - Restart specific HLTV instance
 - `GET /health` - Health check
 

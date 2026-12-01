@@ -8,7 +8,7 @@ Location: /home/hltvserver/hltv-api.py (on data server)
 Service: /etc/systemd/system/hltv-api.service
 
 Endpoints:
-  POST /hltv/<port>/command  - Send command to HLTV via FIFO pipe
+  POST /hltv/<port>/command  - Send `record <name>` or `stoprecording` via FIFO pipe
   POST /hltv/<port>/restart  - Restart specific HLTV instance
   GET  /hltv/<port>/state    - Recording state from journalctl (v2.2)
   GET  /health               - Health check
@@ -48,6 +48,16 @@ VALID_PORTS = range(27020, 27045)
 
 PIPE_WRITE_TIMEOUT = 5
 
+# /command writes straight to the HLTV console, so it takes only the recording
+# verbs. KTPHLTVRecorder and hltv-restart-all.sh send none today (they use
+# /restart and /state); any other console command is run on the box.
+ALLOWED_COMMANDS = {
+    "record": True,           # takes exactly one demo-name argument
+    "stoprecording": False,   # takes none
+}
+_RE_DEMO_NAME = re.compile(r"^[A-Za-z0-9._-]{1,128}$")
+MAX_COMMAND_BODY = 4096
+
 # /state journal scan window. The 2026-05-04 forensics on ATL1 disproved the
 # original assumption that HLTV emits "Length N sec." progress lines every
 # ~60s on its own — those lines only appear in response to external rcon
@@ -86,6 +96,25 @@ _RE_RECORDING_LENGTH = re.compile(r"Recording to (?P<basename>.+?)\.dem, Length"
 _RE_JOURNAL_LINE = re.compile(
     r"^(?P<ts>\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}[+-]\d{2}:?\d{2})\s+\S+\s+\S+:\s+(?P<msg>.*)$"
 )
+
+
+def validate_command(raw):
+    """Return (command, None) for an allowed command, else (None, reason)."""
+    if any(c in raw for c in "\r\n\x00"):
+        return None, "Command must be a single line"
+    command = raw.strip()
+    if not command:
+        return None, "Empty command"
+    parts = command.split()
+    takes_arg = ALLOWED_COMMANDS.get(parts[0])
+    if takes_arg is None:
+        return None, "Command not allowed"
+    if takes_arg:
+        if len(parts) != 2 or not _RE_DEMO_NAME.match(parts[1]):
+            return None, f"{parts[0]} takes one demo name of [A-Za-z0-9._-]"
+    elif len(parts) != 1:
+        return None, f"{parts[0]} takes no arguments"
+    return " ".join(parts), None
 
 
 class ThreadingHTTPServer(ThreadingMixIn, HTTPServer):
@@ -325,20 +354,31 @@ class HLTVHandler(BaseHTTPRequestHandler):
 
     def handle_command(self, port):
         """Send command to HLTV via FIFO pipe"""
-        length = int(self.headers.get("Content-Length", 0))
-        if length == 0:
+        try:
+            length = int(self.headers.get("Content-Length", 0))
+        except ValueError:
+            self.send_json(400, {"error": "Invalid Content-Length"})
+            return
+        if length <= 0:
             self.send_json(400, {"error": "No command provided"})
             return
+        if length > MAX_COMMAND_BODY:
+            self.send_json(413, {"error": "Body too large"})
+            return
 
-        body = self.rfile.read(length).decode("utf-8")
+        body = self.rfile.read(length).decode("utf-8", errors="replace")
         try:
             data = json.loads(body)
-            command = data.get("command", "").strip()
+            command = data.get("command", "") if isinstance(data, dict) else ""
         except json.JSONDecodeError:
-            command = body.strip()
+            command = body
+        if not isinstance(command, str):
+            command = ""
 
-        if not command:
-            self.send_json(400, {"error": "Empty command"})
+        command, why = validate_command(command)
+        if command is None:
+            self.send_json(400, {"error": why})
+            print(f"[HLTV-API] Refused command for {port}: {why}")
             return
 
         pipe_path = f"{PIPE_DIR}/hltv-{port}.pipe"
