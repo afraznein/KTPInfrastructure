@@ -48,7 +48,7 @@
           Posting as <strong>{{ session_user.discord_name }}</strong>. Uploads are logged to your Discord account and IP for moderation.
         </p>
       </form>
-      <script>
+      <script nonce="{{ csp_nonce(request) }}">
         (function () {
           var dz = document.getElementById('dz'), inp = document.getElementById('photofile'),
               out = document.getElementById('dzfile'), prev = document.getElementById('dzprev');
@@ -95,7 +95,7 @@
           {% if is_admin %}
           <div class="gal-meta">&#9873; {{ p.roster_name or p.uploaded_name or ('discord ' ~ p.uploaded_by) }}
             &middot; {{ p.uploaded_ip or 'no ip' }} &middot; {{ p.uploaded_at }}</div>
-          <form class="gal-del" method="post" action="{{ url_for('gallery_delete') }}" onsubmit="return confirm('Delete this photo?');">
+          <form class="gal-del" method="post" action="{{ url_for('gallery_delete') }}" data-confirm="Delete this photo?">
             <input type="hidden" name="photo_id" value="{{ p.id }}"><button type="submit">Delete</button>
           </form>
           {% endif %}

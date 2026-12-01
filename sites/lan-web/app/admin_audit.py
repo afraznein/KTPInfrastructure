@@ -7,20 +7,25 @@ from __future__ import annotations
 from . import db
 
 
+_INSERT = ("INSERT INTO lan_admin_audit "
+           "(actor, actor_name, action, target, old_value, new_value)")
+
+
+def _values(actor, actor_name, action: str, target=None, old=None, new=None) -> tuple:
+    return (int(actor),
+            str(actor_name)[:96] if actor_name else None,
+            action[:48],
+            str(target)[:160] if target else None,
+            None if old is None else str(old),
+            None if new is None else str(new))
+
+
 def stmt(actor, actor_name, action: str, target=None, old=None, new=None):
     """The insert as an unexecuted (sql, params), so a caller can run it in the
     same transaction as the mutation it records. Truncates to the column widths
     rather than letting a long label fail the insert and lose the record."""
-    return (
-        "INSERT INTO lan_admin_audit (actor, actor_name, action, target, old_value, new_value) "
-        "VALUES (%s,%s,%s,%s,%s,%s)",
-        (int(actor),
-         str(actor_name)[:96] if actor_name else None,
-         action[:48],
-         str(target)[:160] if target else None,
-         None if old is None else str(old),
-         None if new is None else str(new)),
-    )
+    params = _values(actor, actor_name, action, target, old, new)
+    return f"{_INSERT} VALUES ({','.join(['%s'] * len(params))})", params
 
 
 def stmt_request(request, action: str, target=None, old=None, new=None):
@@ -28,6 +33,17 @@ def stmt_request(request, action: str, target=None, old=None, new=None):
     from .auth import SESSION_ID, SESSION_NAME
     return stmt(request.session.get(SESSION_ID), request.session.get(SESSION_NAME),
                 action, target, old, new)
+
+
+def guarded_stmt_request(request, action: str, target, old, new, *,
+                         table: str, where: str, where_params=()):
+    """The insert as INSERT ... SELECT ... FROM table WHERE where, so the row is
+    written only if the guarded state still holds when the transaction runs."""
+    from .auth import SESSION_ID, SESSION_NAME
+    params = _values(request.session.get(SESSION_ID), request.session.get(SESSION_NAME),
+                     action, target, old, new)
+    return (f"{_INSERT} SELECT {','.join(['%s'] * len(params))} FROM {table} WHERE {where}",
+            (*params, *where_params))
 
 
 def log(actor, actor_name, action: str, target=None, old=None, new=None) -> None:

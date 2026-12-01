@@ -179,3 +179,8 @@ footer { border-top: 1px solid var(--border); padding: 32px 0 72px; color: var(-
 footer.split { display:flex; flex-wrap:wrap; gap: 24px; justify-content: space-between; }
 footer .col { max-width: 46ch; }
 footer h4 { color: var(--text); font-size: 0.72rem; letter-spacing: 1.6px; text-transform: uppercase; margin-bottom: 8px; }
+
+/* sign-out is a POST form that reads as a link */
+.signout { display: inline; margin: 0; }
+.signout button { background: none; border: 0; padding: 0; margin: 0; font: inherit;
+  color: inherit; text-decoration: underline; cursor: pointer; }

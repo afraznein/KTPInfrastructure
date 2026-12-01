@@ -24,8 +24,57 @@ def _triggers(text: str) -> set[str]:
     return set(re.findall(r"^  (\w+):", block.group(1), re.MULTILINE))
 
 
+_GITHUB_HOSTED = re.compile(r"^(ubuntu|windows|macos)-")
+_NOT_LABELS = {"self-hosted", "group", "labels"}
+
+
+def _runs_on_values(text: str) -> list[str]:
+    """Each `runs-on:` value with any lines nested under it, in every YAML spelling."""
+    lines = text.split("\n")
+    values = []
+    for i, line in enumerate(lines):
+        m = re.match(r"^(\s*)runs-on:(.*)$", line)
+        if not m:
+            continue
+        indent, value = len(m.group(1)), [m.group(2)]
+        for nxt in lines[i + 1:]:
+            if not nxt.strip():
+                continue
+            if len(nxt) - len(nxt.lstrip()) <= indent:
+                break
+            value.append(nxt)
+        values.append("\n".join(value))
+    return values
+
+
 def _self_hosted_labels(text: str) -> list[str]:
-    return re.findall(r"^\s*runs-on: \[self-hosted, ([\w-]+)\]", text, re.MULTILINE)
+    """Every runner label a job asks for that is not a GitHub-hosted image."""
+    labels = []
+    for value in _runs_on_values(text):
+        value = re.sub(r"\s#.*", "", value)
+        quoted = [q for e in re.findall(r"\$\{\{(.*?)\}\}", value, re.S)
+                  for q in re.findall(r"'([^']+)'", e)]
+        value = re.sub(r"\$\{\{.*?\}\}", " ", value, flags=re.S)
+        for tok in re.findall(r"[A-Za-z0-9_.-]+", value) + quoted:
+            if tok not in _NOT_LABELS and not _GITHUB_HOSTED.match(tok):
+                labels.append(tok)
+    return labels
+
+
+def test_the_label_parser_sees_every_spelling_of_runs_on() -> None:
+    spellings = {
+        "flow list": "    runs-on: [self-hosted, ktp-ops]\n",
+        "flow list, third label": "    runs-on: [self-hosted, linux, ktp-ops]\n",
+        "block list": "    runs-on:\n      - self-hosted\n      - ktp-ops\n    steps: []\n",
+        "scalar": "    runs-on: ktp-ops\n",
+        "quoted scalar": '    runs-on: "ktp-ops"\n',
+        "group mapping": "    runs-on:\n      group: data\n      labels: [ktp-ops]\n",
+        "expression": "    runs-on: ${{ inputs.x && 'ktp-ops' || 'ubuntu-latest' }}\n",
+    }
+    for name, text in spellings.items():
+        assert "ktp-ops" in _self_hosted_labels(text), name
+    assert _self_hosted_labels("    runs-on: ubuntu-latest\n") == []
+    assert _self_hosted_labels("    runs-on: ubuntu-latest  # not ktp-ops\n") == []
 
 
 def _all() -> dict[str, str]:

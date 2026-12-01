@@ -32,6 +32,12 @@
 # decides what production runs -- and the drift check, reading the same tree,
 # would call the result "in sync" afterwards. Override with
 # --force-unreviewed-source, or point LAN_WEB_BASE_REF somewhere else.
+#
+# And it refuses --apply while any file in sites/lan-web/migrations is not
+# recorded in the box's lan_schema_migrations: this syncs app/ only, so code
+# would otherwise go live ahead of its schema and the first sign would be a 500
+# on the route that needs the new column. A check that could not run refuses
+# too. Apply the migration first, or pass --allow-pending-migrations if you mean it.
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -47,11 +53,13 @@ STAMP="$(date +%Y%m%d-%H%M%S)"
 APPLY=0
 FORCE=0
 FORCE_SRC=0
+ALLOW_PENDING=0
 for arg in "$@"; do
   case "$arg" in
     --apply)                     APPLY=1 ;;
     --force-delete-box-only)     FORCE=1 ;;
     --force-unreviewed-source)   FORCE_SRC=1 ;;
+    --allow-pending-migrations)  ALLOW_PENDING=1 ;;
     *) echo "unknown argument: $arg" >&2; exit 2 ;;
   esac
 done
@@ -128,6 +136,29 @@ if [ "$APPLY" -eq 1 ] && [ "$FORCE_SRC" -ne 1 ]; then
   fi
 fi
 
+echo
+echo "== pre-flight: migrations =="
+set +e
+python3 "$REPO_ROOT/scripts/ktp-lan-web-migrations.py"; MIG_RC=$?
+set -e
+# 0 all recorded, 1 pending, anything else could not look. Only --apply is
+# stopped; a dry run reports and carries on.
+if [ "$MIG_RC" -ne 0 ] && [ "$APPLY" -eq 1 ] && [ "$ALLOW_PENDING" -ne 1 ]; then
+  echo >&2
+  if [ "$MIG_RC" -eq 1 ]; then
+    echo "REFUSING: the box has not recorded the migrations listed above, so this" >&2
+    echo "code would run against a schema it was not written for. Apply them first" >&2
+    echo "(migrate.py), or re-run with --allow-pending-migrations if you mean it." >&2
+    exit 1
+  fi
+  echo "migration check did not run (exit $MIG_RC) — refusing to deploy blind." >&2
+  echo "Re-run with --allow-pending-migrations to deploy without it." >&2
+  exit 2
+fi
+if [ "$MIG_RC" -ne 0 ] && [ "$APPLY" -eq 1 ]; then
+  echo "WARNING: deploying with migration check exit $MIG_RC (--allow-pending-migrations)" >&2
+fi
+
 RSYNC_ARGS=(-rlpt --delete --itemize-changes --exclude-from "$EXCLUDES")
 
 if [ "$APPLY" -ne 1 ]; then
@@ -158,6 +189,7 @@ ssh "$USER@$HOST" "systemctl restart $UNIT && sleep 3 && systemctl is-active $UN
 echo
 echo "== verify: serving, and in sync =="
 ssh "$USER@$HOST" "curl -sS -o /dev/null -w 'lan-web http %{http_code}\n' http://127.0.0.1:8099/"
+ssh "$USER@$HOST" "curl -sS -w '\n' http://127.0.0.1:8099/health" || true
 set +e
 python3 "$REPO_ROOT/scripts/ktp-lan-web-drift.py"; VERIFY_RC=$?
 set -e

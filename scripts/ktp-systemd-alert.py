@@ -85,6 +85,15 @@ def save_cooldown(state: dict) -> None:
         print(f"WARN: cooldown state not written: {ex}", file=sys.stderr)
 
 
+def last_post_stamp(entry: dict, now: int) -> int:
+    """A stamp from before the clock stepped back would suppress the unit until the clock caught up."""
+    try:
+        last = int(entry.get("last_post", 0))
+    except (TypeError, ValueError):
+        return 0
+    return min(last, now)
+
+
 def sh(cmd: str, timeout: int = 15) -> tuple[int, str, str]:
     try:
         p = subprocess.run(cmd, shell=True, capture_output=True, text=True, timeout=timeout)
@@ -264,8 +273,10 @@ def main() -> int:
     cooldown = load_cooldown()
     entry = cooldown.get(args.unit, {})
     now = int(time.time())
-    since = now - int(entry.get("last_post", 0))
-    if args.cooldown > 0 and entry.get("last_post") and since < args.cooldown:
+    last = last_post_stamp(entry, now)
+    since = now - last
+    if args.cooldown > 0 and last and since < args.cooldown:
+        entry["last_post"] = last
         entry["suppressed"] = int(entry.get("suppressed", 0)) + 1
         cooldown[args.unit] = entry
         save_cooldown(cooldown)

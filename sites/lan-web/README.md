@@ -141,7 +141,8 @@ python migrate.py
 uvicorn app.main:app --reload --port 8099
 ```
 
-`/health` works with no Discord app configured. To exercise the OAuth →
+`/health` works with no Discord app configured (it needs the database: it answers 503
+without one, and names the newest applied migration with one). To exercise the OAuth →
 identity path before real rosters exist, register a dev Discord app (redirect
 `http://127.0.0.1:8099/auth/callback`), then link your own Discord ID:
 

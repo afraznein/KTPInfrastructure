@@ -5,6 +5,8 @@
 const crypto = require('node:crypto');
 
 const b64u = (buf) => Buffer.from(buf).toString('base64url');
+// The site mints 5-minute tickets; anything much longer was not minted for one run.
+const MAX_TTL_S = 900;
 
 function mint(secret, { jti, pid, region, exp }) {
   const body = b64u(JSON.stringify({ jti, pid, region, exp }));
@@ -14,7 +16,7 @@ function mint(secret, { jti, pid, region, exp }) {
 
 // Returns {ok:true, t} or {ok:false, why}. `spent` maps pid -> {jti, at}: one run per player per
 // `cooldownS`; the same ticket may make many requests (ping x20, transfer, stall) until it expires.
-function verify(secret, ticket, { region, now = Date.now() / 1000, spent, cooldownS = 600 }) {
+function verify(secret, ticket, { region, now = Date.now() / 1000, spent, cooldownS = 600, maxTtlS = MAX_TTL_S }) {
   if (!secret) return { ok: false, why: 'node has no ticket secret' };
   if (typeof ticket !== 'string' || !ticket.includes('.')) return { ok: false, why: 'missing ticket' };
   const [body, sig] = ticket.split('.', 2);
@@ -26,6 +28,7 @@ function verify(secret, ticket, { region, now = Date.now() / 1000, spent, cooldo
   try { t = JSON.parse(Buffer.from(body, 'base64url').toString('utf8')); } catch { return { ok: false, why: 'bad ticket' }; }
   if (!t || !t.jti || !t.pid || typeof t.exp !== 'number') return { ok: false, why: 'bad ticket' };
   if (t.exp <= now) return { ok: false, why: 'expired ticket' };
+  if (t.exp - now > maxTtlS) return { ok: false, why: 'ticket expiry too far ahead' };
   if (t.region !== region) return { ok: false, why: 'ticket is for another region' };
   if (spent) {
     const prev = spent.get(String(t.pid));
@@ -35,4 +38,4 @@ function verify(secret, ticket, { region, now = Date.now() / 1000, spent, cooldo
   return { ok: true, t };
 }
 
-module.exports = { mint, verify };
+module.exports = { mint, verify, MAX_TTL_S };
