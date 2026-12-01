@@ -106,4 +106,7 @@ jobs:
       # Proves scripts/hltv-wrapper.sh exits when its proxy never binds. Fake
       # proxies on unused ports under /tmp; nothing real is touched.
       - name: HLTV wrapper startup gate
-        run: bash tests/hltv_gate/gate-harness.sh scripts/hltv-wrapper.sh
+        # The wrapper is tracked 644 and installed executable; the harness execs it.
+        run: |
+          chmod +x scripts/hltv-wrapper.sh
+          bash tests/hltv_gate/gate-harness.sh scripts/hltv-wrapper.sh
