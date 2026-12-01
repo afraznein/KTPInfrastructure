@@ -24,8 +24,11 @@ Artifact auto-routing (when --remote-path not given), matched on basename:
     libsteam_api.so      -> serverfiles/
 
 Behavior:
-    - Per (host, port) instance: SCP file -> ~/dod-{port}/<remote_path>/<basename>.new
-    - md5 verify after each upload; mark failed if mismatch
+    - Per (host, port) instance: SFTP the file to <basename>.new.partial, a name the
+      nightly swap globs (`*.new`) cannot match, md5-verify it, and only then rename
+      it to ~/dod-{port}/<remote_path>/<basename>.new. A dropped link or a wrong
+      byte leaves nothing the 03:00 swap would activate; the partial is removed.
+    - md5 verify after the rename as well; mark failed if either check mismatches
     - Per-instance failures isolated (one host down doesn't abort the others)
     - Summary table at end: OK / FAIL counts per artifact per host
     - --dry-run prints intent without connecting
@@ -175,7 +178,7 @@ class Outcome:
     host_key: str
     port: int
     artifact: str
-    status: str              # 'ok' | 'md5_mismatch' | 'ssh_fail' | 'sftp_fail' | 'dry_run'
+    status: str              # 'ok' | 'md5_mismatch' | 'ssh_fail' | 'sftp_fail' | 'rename_fail' | 'dry_run'
     detail: str = ''
     elapsed_ms: int = 0
 
@@ -200,6 +203,21 @@ def build_artifacts(files: list[str], override_remote: str | None) -> list[Artif
             size=os.path.getsize(f),
         ))
     return out
+
+
+def _remote_md5(ssh, path: str) -> str:
+    _, stdout, _ = ssh.exec_command(f"md5sum '{path}'", timeout=15)
+    out = stdout.read().decode('utf-8', errors='replace').strip()
+    return out.split()[0] if out else ''
+
+
+def _discard(ssh, path: str) -> None:
+    """Best effort: a partial the link dropped under cannot be removed over that link,
+    and it is harmless where it lies because no swap glob matches it."""
+    try:
+        ssh.exec_command(f"rm -f '{path}'", timeout=15)[1].read()
+    except Exception:
+        pass
 
 
 def deploy_to_instance(host_key: str, host_info: dict, port: int, artifacts: list[Artifact],
@@ -231,18 +249,33 @@ def deploy_to_instance(host_key: str, host_info: dict, port: int, artifacts: lis
         for a in artifacts:
             t_a = time.time()
             remote_target = f'/home/{host_info["user"]}/dod-{port}/{a.remote_dir}/{a.basename}.new'
+            partial = f'{remote_target}.partial'
             try:
-                sftp.put(a.local_path, remote_target)
+                sftp.put(a.local_path, partial)
             except Exception as e:
+                _discard(ssh, partial)
                 results.append(Outcome(host_key, port, a.basename, 'sftp_fail', str(e)[:80]))
                 continue
 
-            # md5 verify post-upload
-            stdin, stdout, stderr = ssh.exec_command(f"md5sum '{remote_target}'", timeout=15)
+            partial_md5 = _remote_md5(ssh, partial)
+            if partial_md5 != a.md5:
+                _discard(ssh, partial)
+                results.append(Outcome(host_key, port, a.basename, 'md5_mismatch',
+                                       f"local={a.md5[:12]} remote={partial_md5[:12]}",
+                                       elapsed_ms=int((time.time() - t_a) * 1000)))
+                continue
+
+            _, stdout, _ = ssh.exec_command(
+                f"mv -f '{partial}' '{remote_target}' && md5sum '{remote_target}'", timeout=15)
             out = stdout.read().decode('utf-8', errors='replace').strip()
             remote_md5 = out.split()[0] if out else ''
             elapsed_ms = int((time.time() - t_a) * 1000)
-            if remote_md5 == a.md5:
+            if not out:
+                _discard(ssh, partial)
+                results.append(Outcome(host_key, port, a.basename, 'rename_fail',
+                                       f"{a.basename}.new.partial was not renamed",
+                                       elapsed_ms=elapsed_ms))
+            elif remote_md5 == a.md5:
                 results.append(Outcome(host_key, port, a.basename, 'ok',
                                        f"{a.size}B, md5 {a.md5[:8]}, {elapsed_ms}ms",
                                        elapsed_ms=elapsed_ms))
@@ -265,7 +298,8 @@ def deploy_to_instance(host_key: str, host_info: dict, port: int, artifacts: lis
     return results
 
 
-FAIL_STATUSES = ('md5_mismatch', 'ssh_fail', 'sftp_fail', 'deploy_error', 'worker_crash')
+FAIL_STATUSES = ('md5_mismatch', 'ssh_fail', 'sftp_fail', 'rename_fail', 'deploy_error',
+                 'worker_crash')
 
 
 def print_summary(outcomes: list[Outcome], artifacts: list[Artifact], dry_run: bool,
@@ -452,9 +486,7 @@ def main():
     # Exit nonzero on any failure. `missing` is the backstop: it compares what we
     # reported against the instance x artifact matrix we set out to deploy, so any
     # future path that loses an Outcome fails the run instead of reading as success.
-    fails = sum(1 for o in outcomes
-                if o.status in ('md5_mismatch', 'ssh_fail', 'sftp_fail',
-                                'deploy_error', 'worker_crash'))
+    fails = sum(1 for o in outcomes if o.status in FAIL_STATUSES)
     sys.exit(EXIT_OK if (fails == 0 and not missing) else EXIT_NOT_ALL_PUSHED)
 
 

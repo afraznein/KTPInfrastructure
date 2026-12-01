@@ -10,7 +10,8 @@ Faults are injected per (host, port, basename):
   * "raise"    -- the upload raises before writing anything
   * "truncate" -- half the bytes land, then the upload raises (a dropped link)
   * "corrupt"  -- the upload completes with one byte flipped (md5 mismatch)
-and per host: `down` refuses the connection, `exec_down` makes every command raise.
+and per host: `down` refuses the connection, `exec_down` makes every command raise,
+and `exec_fail_if(hk, cmd)` makes one kind of command raise.
 """
 
 from __future__ import annotations
@@ -53,6 +54,7 @@ class FakeFleet:
         self.by_ip = {info["host"]: hk for hk, info in servers.items()}
         self.down: set[str] = set()
         self.exec_down: set[str] = set()
+        self.exec_fail_if = None   # callable(hk, cmd) -> bool: that one command raises
         self.put_faults: dict[tuple[str, int, str], str] = {}
         self.exec_log: list[tuple[str, str]] = []
         self.puts: list[tuple[str, str]] = []
@@ -100,7 +102,7 @@ class FakeFleet:
 
     def run(self, hk: str, cmd: str) -> bytes:
         self.exec_log.append((hk, cmd))
-        if hk in self.exec_down:
+        if hk in self.exec_down or (self.exec_fail_if and self.exec_fail_if(hk, cmd)):
             raise OSError(f"fake: exec on {hk} refused")
         r = subprocess.run([_bash(), "-c", self.rewrite(hk, cmd)], capture_output=True,
                            timeout=120)

@@ -1,0 +1,126 @@
+"""A failed stage leaves nothing for the 03:00 swap to activate.
+
+The nightly swap moves every `*.new` it finds with no check of its own, so a
+stage that failed part-way used to leave a truncated `.new` (a dropped link) or
+a split fleet (20 instances staged, 4 not) to activate at 03:00, while the
+operator had been told the stage failed and the ledger held nothing.
+
+Now an upload lands under a name no swap glob matches and is renamed only once
+its md5 checks; a stage that fails anywhere removes what it landed, by md5; and
+when that cannot be confirmed -- or the stage was a deliberate stack -- the wave
+is recorded as PARTIAL with the instances that will activate. Staging is also
+refused in the window around the swap.
+
+Runs against `fake_fleet.FakeFleet`; nothing touches a host.
+"""
+
+from __future__ import annotations
+
+import pytest
+
+from tests.unit.stage_harness import (MODULE, MODULES, TUESDAY_EVENING, at, harness,  # noqa: F401
+                                      load, md5)
+
+sw = load("stage_wave_failed_stage", "stage-wave.py")
+d2f = sw.d2f
+
+
+def _artifact(h):
+    return d2f.build_artifacts([str(h.module)], override_remote=None)[0]
+
+
+# -- the upload itself ------------------------------------------------------------
+
+def test_an_upload_is_written_under_a_name_the_swap_cannot_match(harness):
+    out = d2f.deploy_to_instance("denver", d2f.SERVERS["denver"], 27015, [_artifact(harness)],
+                                 dry_run=False)
+    assert [o.status for o in out] == ["ok"]
+    (_hk, remote), = harness.fleet.puts
+    assert remote.endswith(f"{MODULE}.new.partial")
+    assert harness.fleet.files("denver", 27015, "**/*.partial") == []
+    assert harness.staged() == [f"denver:27015:{MODULES}/{MODULE}.new"]
+
+
+@pytest.mark.parametrize("fault", ["truncate", "corrupt", "raise"])
+def test_a_broken_upload_leaves_no_new_and_no_partial(harness, fault):
+    harness.fleet.put_faults[("denver", 27015, MODULE)] = fault
+    out = d2f.deploy_to_instance("denver", d2f.SERVERS["denver"], 27015, [_artifact(harness)],
+                                 dry_run=False)
+    assert out[0].status in d2f.FAIL_STATUSES
+    assert harness.staged() == []
+    assert harness.fleet.files("denver", 27015, "**/*.partial") == []
+
+
+# -- a stage that fails on some instances ------------------------------------------
+
+def test_a_part_failed_stage_removes_what_it_landed(harness):
+    harness.fleet.put_faults[("denver", 27017, MODULE)] = "raise"
+    code = harness.main("--hosts", "denver", *harness.stage_args())
+    assert "nothing will activate" in str(code)
+    assert harness.staged() == []
+    assert harness.waves() == []
+
+
+def test_removal_takes_only_this_waves_md5(harness):
+    """A `.new` of the same name with another md5 is someone else's, and stays."""
+    foreign = harness.fleet.write("denver", 27016, f"{MODULES}/{MODULE}.new", b"someone else")
+    plan = {"denver": {27016: [(MODULE, MODULES, harness.md5)]}}
+    states, errs = sw.remove_staged(plan)
+    assert errs == {} and states == {("denver", 27016, MODULE): "foreign"}
+    assert foreign.read_bytes() == b"someone else"
+
+
+def test_an_unconfirmed_removal_records_a_partial_wave(harness):
+    harness.fleet.put_faults[("denver", 27015, MODULE)] = "raise"
+    harness.fleet.exec_fail_if = lambda hk, cmd: hk == "dallas" and " GONE" in cmd
+    code = harness.main("--hosts", "denver,dallas", *harness.stage_args())
+    msg = str(code)
+    assert "PARTIAL: 5 instance(s) WILL ACTIVATE" in msg
+    assert "removal could not be confirmed" in msg
+    (wave,) = harness.waves()
+    assert wave["partial"]["will_activate"] == [f"dallas:{p}" for p in range(27015, 27020)]
+    # Denver's landed files were confirmed gone; Dallas's are still there.
+    assert {s.split(":")[0] for s in harness.staged()} == {"dallas"}
+
+
+def test_a_stacked_stage_is_not_unpicked_and_is_recorded_partial(harness):
+    harness.fleet.put_faults[("denver", 27019, MODULE)] = "raise"
+    code = harness.main("--hosts", "denver", *harness.stage_args("--allow-existing-new"))
+    assert "PARTIAL: 4 instance(s) WILL ACTIVATE" in str(code)
+    assert "--allow-existing-new" in str(code)
+    assert len(harness.staged()) == 4
+    (wave,) = harness.waves()
+    assert wave["partial"]["will_activate"] == [f"denver:{p}" for p in range(27015, 27019)]
+
+
+def test_a_clean_stage_records_a_whole_wave(harness):
+    assert harness.main("--hosts", "denver", *harness.stage_args()) == 0
+    assert len(harness.staged()) == 5
+    (wave,) = harness.waves()
+    assert wave["partial"] is None
+
+
+# -- the window around the swap ----------------------------------------------------
+
+@pytest.mark.parametrize("hh,mm,inside", [(2, 49, False), (2, 50, True), (3, 0, True),
+                                          (3, 14, True), (3, 15, False), (21, 0, False)])
+def test_the_swap_window_bounds(hh, mm, inside):
+    assert sw.in_swap_window(at(2026, 12, 2, hh, mm)) is inside
+
+
+def test_staging_in_the_swap_window_is_refused_before_any_connection(harness):
+    code = harness.main("--hosts", "denver", *harness.stage_args(), now=at(2026, 12, 2, 2, 55))
+    assert "02:50-03:15 ET" in str(code)
+    assert harness.fleet.exec_log == [] and harness.fleet.puts == []
+
+
+def test_the_window_can_be_overridden(harness):
+    code = harness.main("--hosts", "denver", *harness.stage_args("--allow-swap-window"),
+                        now=at(2026, 12, 2, 2, 55))
+    assert code == 0 and len(harness.staged()) == 5
+
+
+def test_a_dry_run_in_the_window_is_not_refused(harness):
+    code = harness.main("--hosts", "denver", "--dry-run", *harness.stage_args(),
+                        now=at(2026, 12, 2, 2, 55))
+    assert code == 0 and harness.fleet.puts == []

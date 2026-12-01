@@ -364,7 +364,7 @@ def _publish_new(d: str, stem: str, entry: dict) -> str:
 
 def record_wave(artifacts: list[dict], hosts: list[str], targets: int,
                 narrowed: bool = False, staged_at: float | None = None,
-                emergency: str | None = None) -> str:
+                emergency: str | None = None, partial: dict | None = None) -> str:
     """Write one wave's intent. `artifacts` items: basename, md5, remote_dir, version?, base?
 
     `base` is accepted as None so a hand-recorded or pre-existing wave still
@@ -379,6 +379,10 @@ def record_wave(artifacts: list[dict], hosts: list[str], targets: int,
     fleet keeps no rollback copies. KTPAMXX's in-tree plugins bake no stamp at
     all, which is why `build_stamp()` returns None for them: a class fact, not a
     lost value.
+
+    `partial` is set when a stage failed part-way and its `.new` files could not
+    all be taken back: {"will_activate": [instance, ...], "reason": str}. The
+    wave is still recorded, because those instances swap at 03:00 regardless.
     """
     staged_at = time.time() if staged_at is None else staged_at
     for a in artifacts:
@@ -402,6 +406,7 @@ def record_wave(artifacts: list[dict], hosts: list[str], targets: int,
         "targets": targets,
         "narrowed": narrowed,
         "emergency": emergency,
+        "partial": partial,
         "artifacts": [{"basename": a["basename"], "md5": a["md5"].lower(),
                        "remote_dir": a.get("remote_dir", ""), "version": a.get("version"),
                        "base": a.get("base"),
@@ -485,7 +490,8 @@ def cancel_check(entry: dict, read: FleetRead) -> CancelCheck:
         if still:
             bad.append(f"  {b}: STILL STAGED on {len(still)} instance(s) as .new on {want} "
                        f"({', '.join(still[:4])}{', ...' if len(still) > 4 else ''}). "
-                       f"Cancel records an unstage that already happened -- unstage first.")
+                       f"Cancel records an unstage that already happened -- unstage first "
+                       f"(stage-wave.py --unstage does both).")
             continue
         on = sorted(i for i, m in live.items() if m == want)
         # Uniform first, and deliberately NOT called "activated": the ledger
@@ -981,6 +987,10 @@ def _cmd_status(args) -> int:
         print(f"{e['wave_id']}  [{due}]  {e['targets']} instance(s)"
               f"  staged by {e.get('staged_by') or 'NOT RECORDED'}"
               f"{'  NARROWED (not a fleet wave)' if e.get('narrowed') else ''}")
+        if e.get("partial"):
+            will = e["partial"].get("will_activate") or []
+            print(f"    PARTIAL STAGE -- {len(will)} instance(s) will activate: "
+                  f"{', '.join(will)} ({e['partial'].get('reason') or 'no reason recorded'})")
         for a in e["artifacts"]:
             v = f"  {a['version']}" if a.get("version") else ""
             print(f"    {a['basename']}  {a['md5']}{v}")
