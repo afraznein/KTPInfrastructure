@@ -408,9 +408,10 @@ async def team_add(request: Request):
             admin_audit.stmt_request(request, "team_add", f"team:{name}",
                                      None, _team_note(name, tag)),
         ])
-    except Exception:
-        raise HTTPException(400, f"Could not add team (name {name!r} may already exist "
-                                 f"in {settings.edition}).")
+    except db.IntegrityError as e:
+        if db.integrity_cause(e) != "name":
+            raise
+        raise HTTPException(400, f"A team called {name!r} already exists in {settings.edition}.")
     return RedirectResponse(request.url_for("admin"), status_code=303)
 
 
@@ -438,8 +439,10 @@ async def team_edit(request: Request):
                                               before, after))
     try:
         db.execute_all(stmts)
-    except Exception:
-        raise HTTPException(400, f"Could not rename (name {name!r} may already be taken).")
+    except db.IntegrityError as e:
+        if db.integrity_cause(e) != "name":
+            raise
+        raise HTTPException(400, f"A team called {name!r} already exists in {settings.edition}.")
     return RedirectResponse(request.url_for("admin"), status_code=303)
 
 
@@ -501,10 +504,16 @@ async def player_add(request: Request):
                                           None, _player_note(display, steam, discord)))
     try:
         db.execute_all(stmts)
-    except Exception:
-        # The edition is in the foreign key too, so a team from a past event refuses here.
-        raise HTTPException(400, "Could not add player (that Discord ID may already be on a "
-                                 f"{settings.edition} team, or the team is from another edition).")
+    except db.IntegrityError as e:
+        cause = db.integrity_cause(e)
+        if cause == "discord":
+            raise HTTPException(400, f"That Discord ID is already on a {settings.edition} team.")
+        if cause == "steam":
+            raise HTTPException(400, f"That SteamID is already on a {settings.edition} team.")
+        if cause == "foreign_key":
+            # The edition is in the foreign key too, so a team from a past event refuses here.
+            raise HTTPException(400, f"That team is not in {settings.edition}.")
+        raise
     return RedirectResponse(request.url_for("admin"), status_code=303)
 
 

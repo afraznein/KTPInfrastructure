@@ -165,3 +165,35 @@ def test_the_duplicate_check_runs_and_counts_what_it_read():
     body = "\n".join(l for l in sql.splitlines() if not l.lstrip().startswith("--")).strip().rstrip(";")
     got = rows(body)
     assert [r["what"] for r in got] == ["rows examined"] and got[0]["n"] == 1
+
+
+# ── limits counted and written in one transaction ─────────────────────────
+def _with(monkeypatch, edition, **kw):
+    import sys
+    from dataclasses import replace
+    s = replace(edition, **kw)
+    for name, mod in list(sys.modules.items()):
+        if name.startswith("app") and getattr(mod, "settings", None) is edition:
+            monkeypatch.setattr(mod, "settings", s)
+
+
+def test_the_team_cap_insert_runs_on_mysql_and_holds(client, edition, monkeypatch):
+    _with(monkeypatch, edition, team_cap=1)
+    sign_in(client, CAPTAIN, "cap")
+    assert register(client).status_code == 303
+    monkeypatch.setattr(registration, "team_cap_reached", lambda: False)
+    sign_in(client, JOINER, "other")
+    r = register(client, name="Beta", steam=STEAM_B)
+    assert r.status_code == 400 and "full" in r.text
+    assert one("SELECT COUNT(*) AS n FROM lan_teams")["n"] == 1
+
+
+def test_the_roster_room_insert_runs_on_mysql_and_holds(client, edition, monkeypatch):
+    _with(monkeypatch, edition, roster_max=2)
+    sign_in(client, CAPTAIN, "cap")
+    assert register(client).status_code == 303
+    make_invite(client, "one")
+    monkeypatch.setattr(registration, "roster_used", lambda _t: 0)
+    r = post(client, "/register/invite", label="two")
+    assert r.status_code == 400 and "roster is full" in r.text
+    assert one("SELECT COUNT(*) AS n FROM lan_invites")["n"] == 1

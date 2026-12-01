@@ -34,7 +34,7 @@ def _fields(f):
         (f.get("password") or "").strip() or None,
         (f.get("now_playing") or "").strip() or None,
         status if status in STATUSES else "idle",
-        int(f.get("sort_order") or 0),
+        parse.as_int(f.get("sort_order"), 0),
     )
 
 
@@ -94,7 +94,7 @@ def _stream_fields(f):
         (f.get("url") or "").strip()[:255],
         (f.get("caster") or "").strip()[:80] or None,
         1 if f.get("live") else 0,
-        int(f.get("sort_order") or 0),
+        parse.as_int(f.get("sort_order"), 0),
     )
 
 

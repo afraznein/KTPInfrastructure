@@ -187,6 +187,48 @@ def team_count() -> int:
     return int(r["n"])
 
 
+# Counted inside the INSERT ... SELECT that adds a seat, after the team row is
+# locked, so two requests at the limit cannot both pass.
+ROSTER_HAS_ROOM = (
+    "(SELECT COUNT(*) FROM lan_players WHERE team_id=%s AND edition=%s) + "
+    "(SELECT COUNT(*) FROM lan_invites WHERE team_id=%s AND edition=%s "
+    "AND accepted_at IS NULL AND revoked_at IS NULL) < %s")
+
+
+def roster_room_params(team_id) -> tuple:
+    e = settings.edition
+    return (team_id, e, team_id, e, settings.roster_max)
+
+
+def team_row_lock(team_id):
+    """Serialises every seat change on one team until the transaction ends."""
+    return ("SELECT id FROM lan_teams WHERE id=%s AND edition=%s FOR UPDATE",
+            (team_id, settings.edition))
+
+
+def team_cap_reached() -> bool:
+    return bool(settings.team_cap) and team_count() >= settings.team_cap
+
+
+def team_cap_lock() -> list:
+    """Locks this edition's team range, so the cap count below cannot be raced.
+    Nothing to lock when there is no cap."""
+    if not settings.team_cap:
+        return []
+    return [("SELECT id FROM lan_teams WHERE edition=%s FOR UPDATE", (settings.edition,))]
+
+
+def team_insert_within_cap(name, tag, registered_by):
+    """The team INSERT, as a no-op once the cap is reached."""
+    if not settings.team_cap:
+        return ("INSERT INTO lan_teams (edition, name, tag, registered_by, registered_at) "
+                "VALUES (%s, %s, %s, %s, NOW())", (settings.edition, name, tag, registered_by))
+    return ("INSERT INTO lan_teams (edition, name, tag, registered_by, registered_at) "
+            "SELECT %s, %s, %s, %s, NOW() FROM (SELECT 1) AS one "
+            "WHERE (SELECT COUNT(*) FROM lan_teams WHERE edition=%s) < %s",
+            (settings.edition, name, tag, registered_by, settings.edition, settings.team_cap))
+
+
 def seats() -> dict:
     """Confirmed players against the venue's seats. A waiting invite holds a roster
     spot but not a seat: nobody has said yes yet."""

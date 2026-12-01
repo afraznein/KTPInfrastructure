@@ -2,6 +2,8 @@
 stand-in for app.db, so the JSON API can be exercised without MySQL."""
 import base64
 import json
+import re
+import sqlite3
 
 import itsdangerous
 import pytest
@@ -10,6 +12,23 @@ from fastapi.testclient import TestClient
 from app import db
 from app.config import settings
 from app.main import app
+
+
+def as_mysql_errors(run, *args):
+    """Run a SQLite call, re-raising its constraint errors the way PyMySQL words
+    MySQL's, so the app's integrity_cause reads the same key names."""
+    try:
+        return run(*args)
+    except sqlite3.IntegrityError as e:
+        import pymysql
+        msg = str(e)
+        if "FOREIGN KEY" in msg:
+            raise pymysql.err.IntegrityError(1452, "a foreign key constraint fails") from e
+        m = re.search(r"UNIQUE constraint failed: (\w+)\.\w+(?:, \w+\.\w+)*", msg)
+        cols = re.findall(r"\w+\.(\w+)", msg)
+        table = m.group(1) if m else "t"
+        key = f"uq_{table}_" + "_".join(c.replace("_id", "") for c in cols)
+        raise pymysql.err.IntegrityError(1062, f"Duplicate entry for key '{table}.{key}'") from e
 
 
 class FakeDB:

@@ -116,7 +116,9 @@ async def free_agent_save(request: Request):
                 "steam_id, show_steam, role, experience, availability, notes) "
                 "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
                 (settings.edition, me, _clean(u.get("discord_name"), 64) or None, *values))
-        except Exception:
+        except db.IntegrityError as e:
+            if db.integrity_cause(e) != "discord":
+                raise
             return await fail("You are already listed.")
         await run_in_threadpool(
             notify.staff_alert,
@@ -178,20 +180,31 @@ async def admin_free_agent_place(request: Request):
         return _back(request, f"{team['name']} has no free seat ({settings.roster_max} max, "
                               "pending invites included).")
     is_sub = 1 if f.get("is_sub") else 0
+    seated = ("lan_players", "edition=%s AND team_id=%s AND discord_id=%s",
+              (settings.edition, tid, agent["discord_id"]))
     try:
         db.execute_all([
+            reg.team_row_lock(tid),
             ("INSERT INTO lan_players (edition, team_id, discord_id, discord_name, steam_id, "
              "display_name, is_captain, is_sub) "
              "SELECT edition, %s, discord_id, discord_name, steam_id, display_name, 0, %s "
-             "FROM lan_free_agents WHERE id=%s AND edition=%s",
-             (tid, is_sub, aid, settings.edition)),
-            ("DELETE FROM lan_free_agents WHERE id=%s AND edition=%s", (aid, settings.edition)),
-            admin_audit.stmt_request(request, "free_agent_place", f"team:{tid}",
-                                     None, f"{agent['display_name']}{' (sub)' if is_sub else ''}"),
+             f"FROM lan_free_agents WHERE id=%s AND edition=%s AND {reg.ROSTER_HAS_ROOM}",
+             (tid, is_sub, aid, settings.edition, *reg.roster_room_params(tid))),
+            # Only if the seat was taken: a full roster must not cost the listing.
+            ("DELETE FROM lan_free_agents WHERE id=%s AND edition=%s AND EXISTS "
+             f"(SELECT 1 FROM {seated[0]} WHERE {seated[1]})",
+             (aid, settings.edition, *seated[2])),
+            admin_audit.guarded_stmt_request(
+                request, "free_agent_place", f"team:{tid}", None,
+                f"{agent['display_name']}{' (sub)' if is_sub else ''}",
+                table=seated[0], where=seated[1], where_params=seated[2]),
         ])
-    except Exception:
+    except db.IntegrityError:
         return _back(request, f"{agent['display_name']} could not be placed. "
                               "They may have just joined a roster.")
+    if not db.query_one(f"SELECT id FROM {seated[0]} WHERE {seated[1]}", seated[2]):
+        return _back(request, f"{team['name']} has no free seat ({settings.roster_max} max, "
+                              "pending invites included).")
     role = " as a substitute" if is_sub else ""
     await run_in_threadpool(
         notify.notify_user, agent["discord_id"],

@@ -70,9 +70,9 @@ async def award_add(request: Request):
     try:
         db.execute(
             "INSERT INTO lan_awards (slug, title, kind, sort_order) VALUES (%s,%s,%s,%s)",
-            (slug, title[:96], kind, int(f.get("sort_order") or 0)),
+            (slug, title[:96], kind, parse.as_int(f.get("sort_order"), 0)),
         )
-    except Exception:
+    except db.IntegrityError:
         raise HTTPException(400, f"Could not add (slug {slug!r} may already exist).")
     return RedirectResponse(request.url_for("awards"), status_code=303)
 

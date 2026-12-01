@@ -22,6 +22,8 @@ router = APIRouter()
 
 FLASH = "reg_links"
 RULES_REQUIRED = "Tick the box to accept the event rules, code of conduct and venue policy."
+STEAM_TAKEN = "That SteamID is already on a roster for this event."
+ALREADY_ROSTERED = "You are already on a {} roster."
 
 
 _me = common.signed_in_id
@@ -101,7 +103,7 @@ async def register_create(request: Request):
         return await fail(reg.status()["reason"])
     if reg.my_player(me):
         return await fail(f"You are already on a {config.edition_name(settings)} roster.")
-    if settings.team_cap and reg.team_count() >= settings.team_cap:
+    if reg.team_cap_reached():
         return await fail("Registration is full.")
     if not name:
         return await fail("A team name is required.")
@@ -111,7 +113,7 @@ async def register_create(request: Request):
     if err:
         return await fail(err)
     if reg.steam_taken(steam):
-        return await fail("That SteamID is already on a roster for this event.")
+        return await fail(STEAM_TAKEN)
     if not f.get("accept_rules"):
         return await fail(RULES_REQUIRED)
     u = auth.session_user(request)
@@ -119,16 +121,26 @@ async def register_create(request: Request):
         # The captain row finds its team by the (edition, name) key, so both land
         # in one transaction without needing the new team's id back first.
         db.execute_all([
-            ("INSERT INTO lan_teams (edition, name, tag, registered_by, registered_at) "
-             "VALUES (%s, %s, %s, %s, NOW())", (settings.edition, name, tag, me)),
+            *reg.team_cap_lock(),
+            reg.team_insert_within_cap(name, tag, me),
             ("INSERT INTO lan_players (edition, team_id, discord_id, discord_name, steam_id, "
              "display_name, is_captain, is_sub, accepted_rules_at) "
              "SELECT edition, id, %s, %s, %s, %s, 1, 0, NOW() FROM lan_teams "
-             "WHERE edition=%s AND name=%s",
-             (me, _clean(u.get("discord_name"), 64) or None, steam, alias, settings.edition, name)),
+             "WHERE edition=%s AND name=%s AND registered_by=%s",
+             (me, _clean(u.get("discord_name"), 64) or None, steam, alias, settings.edition,
+              name, me)),
         ])
-    except Exception:
-        return await fail(f"A team called {name!r} is already registered.")
+    except db.IntegrityError as e:
+        cause = db.integrity_cause(e)
+        if cause == "name":
+            return await fail(f"A team called {name!r} is already registered.")
+        if cause == "discord":
+            return await fail(ALREADY_ROSTERED.format(config.edition_name(settings)))
+        if cause == "steam":
+            return await fail(STEAM_TAKEN)
+        raise
+    if not reg.my_player(me):
+        return await fail("Registration is full.")
     shown = f"{name} [{tag}]" if tag else name
     await run_in_threadpool(
         notify.staff_alert,
@@ -176,7 +188,9 @@ async def register_edit(request: Request):
         # A new name has not been seen by staff, so an approved team goes back to pending.
         db.execute("UPDATE lan_teams SET name=%s, tag=%s, approved_at=NULL, approved_by=NULL "
                    "WHERE id=%s AND edition=%s", (name, tag, mine["team_id"], settings.edition))
-    except Exception:
+    except db.IntegrityError as e:
+        if db.integrity_cause(e) != "name":
+            raise
         return await _captain_page_off_loop(request, me, f"A team called {name!r} is already registered.",
                              code=400)
     return RedirectResponse(request.url_for("register_team"), status_code=303)
@@ -197,15 +211,22 @@ async def register_invite_add(request: Request):
         hint, err = reg.steam_or_error(f.get("steam_hint"))
         if err:
             return await _captain_page_off_loop(request, me, err, code=400)
+    full = (f"Your roster is full ({settings.roster_max} players, substitutes "
+            "included). Cancel an invite or remove a player first.")
     if reg.roster_used(mine["team_id"]) >= settings.roster_max:
-        return await _captain_page_off_loop(
-            request, me, f"Your roster is full ({settings.roster_max} players, substitutes "
-                         "included). Cancel an invite or remove a player first.", code=400)
+        return await _captain_page_off_loop(request, me, full, code=400)
     raw, digest = reg.new_token()
-    db.execute(
-        "INSERT INTO lan_invites (edition, team_id, token_hash, label, steam_hint, is_sub, "
-        "created_by, sent_at) VALUES (%s, %s, %s, %s, %s, %s, %s, NOW())",
-        (settings.edition, mine["team_id"], digest, label, hint, 1 if f.get("is_sub") else 0, me))
+    db.execute_all([
+        reg.team_row_lock(mine["team_id"]),
+        ("INSERT INTO lan_invites (edition, team_id, token_hash, label, steam_hint, is_sub, "
+         "created_by, sent_at) "
+         f"SELECT edition, id, %s, %s, %s, %s, %s, NOW() FROM lan_teams "
+         f"WHERE id=%s AND edition=%s AND {reg.ROSTER_HAS_ROOM}",
+         (digest, label, hint, 1 if f.get("is_sub") else 0, me, mine["team_id"], settings.edition,
+          *reg.roster_room_params(mine["team_id"]))),
+    ])
+    if not db.query_one("SELECT id FROM lan_invites WHERE token_hash=%s", (digest,)):
+        return await _captain_page_off_loop(request, me, full, code=400)
     _flash(request, label, _invite_url(request, raw))
     return RedirectResponse(request.url_for("register_team"), status_code=303)
 
@@ -392,9 +413,15 @@ async def invite_accept(request: Request, token: str):
             ("UPDATE lan_invites SET accepted_at=NOW(), accepted_by=%s "
              "WHERE id=%s AND accepted_at IS NULL AND revoked_at IS NULL", (me, inv["id"])),
         ])
-    except Exception:
-        return fail("This invite could not be accepted. It may have just been used, "
-                    "or you may already be on a roster.")
+    except db.IntegrityError as e:
+        cause = db.integrity_cause(e)
+        if cause == "steam":
+            return fail(STEAM_TAKEN)
+        if cause == "discord":
+            return fail(ALREADY_ROSTERED.format(config.edition_name(settings)))
+        if cause == "invite":
+            return fail("This invite link has already been used or withdrawn.", 410)
+        raise
     if not db.query_one("SELECT id FROM lan_players WHERE invite_id=%s AND discord_id=%s",
                         (inv["id"], me)):
         return fail("This invite link has already been used or withdrawn.", 410)

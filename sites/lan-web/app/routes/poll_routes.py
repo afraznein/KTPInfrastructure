@@ -2,7 +2,7 @@
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import RedirectResponse
 
-from .. import auth, common, db, event_field, seeding
+from .. import auth, common, db, event_field, parse, seeding
 from .. import schedule as sched
 from ..templating import templates
 
@@ -44,7 +44,13 @@ async def poll_submit(request: Request):
     if not seeding.poll_is_open():
         raise HTTPException(403, "The seeding poll is closed.")
     form = await request.form()
-    ranks = {int(k[5:]): int(v) for k, v in form.items() if k.startswith("rank_") and v}
+    ranks = {}
+    for k, v in form.items():
+        if k.startswith("rank_") and v:
+            tid, rank = parse.as_int(k[5:]), parse.as_int(v)
+            if tid is None or rank is None:
+                raise HTTPException(400, "Rank every other team exactly once, 1..N with no repeats.")
+            ranks[tid] = rank
     teams = _teams_by_id()
     _require_seeded_team(teams, ident)
     others = [tid for tid in teams if tid != ident["team_id"]]

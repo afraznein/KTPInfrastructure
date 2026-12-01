@@ -14,7 +14,7 @@ import pytest
 
 from app import auth, config, db
 from app.routes import admin_routes
-from conftest import sign_in
+from conftest import as_mysql_errors, sign_in
 
 MIGRATION = Path(__file__).resolve().parent.parent / "migrations" / "0020_edition_scope.sql"
 ME = 218890328273321984
@@ -80,7 +80,8 @@ class SqliteDB:
         self.conn.executescript(_schema())
 
     def _run(self, sql, params):
-        return self.conn.execute(sql.replace("%s", "?"), tuple(params or ()))
+        return as_mysql_errors(self.conn.execute, sql.replace("%s", "?").replace(" FOR UPDATE", ""),
+                               tuple(params or ()))
 
     def query_one(self, sql, params=None):
         row = self._run(sql, params).fetchone()
