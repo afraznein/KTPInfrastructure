@@ -124,3 +124,54 @@ def test_a_dry_run_in_the_window_is_not_refused(harness):
     code = harness.main("--hosts", "denver", "--dry-run", *harness.stage_args(),
                         now=at(2026, 12, 2, 2, 55))
     assert code == 0 and harness.fleet.puts == []
+
+
+# -- outcomes that are not "ok" can still have left a .new --------------------------
+
+def test_a_reply_lost_after_the_rename_is_still_taken_back(harness):
+    """The mv ran, then the reply was lost: the outcome is a failure, the file is real."""
+    harness.fleet.exec_lose_reply_if = (
+        lambda hk, cmd: "dod-27017" in cmd and cmd.startswith("mv -f "))
+    code = harness.main("--hosts", "denver", *harness.stage_args())
+    assert "nothing will activate" in str(code)
+    assert harness.staged() == []
+    assert harness.waves() == []
+
+
+def test_a_lost_reply_whose_removal_cannot_be_confirmed_is_recorded(harness):
+    harness.fleet.exec_lose_reply_if = (
+        lambda hk, cmd: "dod-27017" in cmd and cmd.startswith("mv -f "))
+    harness.fleet.exec_fail_if = lambda hk, cmd: " GONE" in cmd
+    code = harness.main("--hosts", "denver", *harness.stage_args())
+    assert "PARTIAL: 5 instance(s) WILL ACTIVATE" in str(code)
+    (wave,) = harness.waves()
+    assert "denver:27017" in wave["partial"]["will_activate"]
+
+
+def test_an_unreachable_host_that_never_got_a_byte_is_not_counted(harness):
+    """ssh_fail wrote nothing, so an unreadable removal there is not a pending activation."""
+    harness.fleet.down.add("denver")
+    code = harness.main("--hosts", "denver,dallas", *harness.stage_args(),
+                        "--allow-existing-new")
+    # --allow-existing-new skips the attribution read that would refuse the down host.
+    assert "PARTIAL: 5 instance(s) WILL ACTIVATE" in str(code)
+    (wave,) = harness.waves()
+    assert all(i.startswith("dallas:") for i in wave["partial"]["will_activate"])
+
+
+def test_a_stage_that_reached_nothing_on_a_down_host_unwinds_cleanly(harness):
+    harness.fleet.put_faults[("dallas", 27015, MODULE)] = "raise"
+    harness.fleet.down.add("denver")
+    harness.mp.setattr(sw, "preflight_attribution",
+                       lambda hks, pf=None: {hk: {"found": [], "err": None} for hk in hks})
+    code = harness.main("--hosts", "denver,dallas", *harness.stage_args())
+    assert "nothing will activate" in str(code)
+    assert harness.staged() == []
+
+
+def test_the_window_is_checked_again_right_before_staging(harness):
+    calls = iter([False, True])
+    harness.mp.setattr(sw, "in_swap_window", lambda now=None: next(calls))
+    code = harness.main("--hosts", "denver", *harness.stage_args())
+    assert "02:50-03:15 ET" in str(code)
+    assert harness.fleet.puts == []

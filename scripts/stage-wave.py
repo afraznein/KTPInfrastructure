@@ -799,7 +799,10 @@ def _print_removal(states, errs):
             print(f"  [{hk}:{p}] {base}.new: {st.upper()}", file=sys.stderr)
 
 
-def unwind_failed_stage(outcomes, artifacts, keep):
+NEVER_RENAMED = ("ssh_fail", "sftp_fail", "md5_mismatch")
+
+
+def unwind_failed_stage(outcomes, artifacts, keep, targets):
     """After a stage that failed somewhere, take back what it landed.
 
     Returns the (hk, port, basename) that will still activate at 03:00. `keep`
@@ -807,26 +810,38 @@ def unwind_failed_stage(outcomes, artifacts, keep):
     deliberate stack may hold a `.new` this wave did not write but cannot tell
     apart, so it is not this tool's to remove.
     """
-    landed = [(o.host_key, o.port, o.artifact) for o in outcomes if o.status == "ok"]
-    if keep or not landed:
-        return landed
+    status = {(hk, p, a.basename): None for hk, p in targets for a in artifacts}
+    status.update({(o.host_key, o.port, o.artifact): o.status for o in outcomes})
+    # Only these prove no `.new` was written: the upload or its md5 check failed
+    # before the rename. Any other outcome -- including a reply lost after the
+    # rename -- may have left one.
+    never_renamed = {k for k, st in status.items() if st in NEVER_RENAMED}
+    if keep:
+        return sorted(k for k in status if k not in never_renamed)
     by_name = {a.basename: a for a in artifacts}
     plan = {}
-    for hk, p, b in landed:
+    for hk, p, b in status:
         a = by_name[b]
         plan.setdefault(hk, {}).setdefault(p, []).append((b, a.remote_dir, a.md5))
-    print(f"\nRemoving the {len(landed)} .new file(s) this stage landed...")
+    print(f"\nRemoving any .new of this wave from all {len(status)} target(s), matched by md5...")
     states, errs = remove_staged(plan)
     _print_removal(states, errs)
-    return [k for k in landed if states.get(k) in ("present", "unconfirmed")]
+    foreign = sorted(k for k, st in states.items() if st == "foreign")
+    if foreign:
+        print(f"  WARNING: a .new with another md5 sits at {len(foreign)} target(s) and will swap "
+              f"at 03:00 regardless: {', '.join(f'{hk}:{p} {b}' for hk, p, b in foreign)}",
+              file=sys.stderr)
+    return sorted(k for k, st in states.items()
+                  if st == "present" or (st == "unconfirmed" and k not in never_renamed))
 
 
 def unstage(wave_id, reason):
     """Remove a recorded wave's `.new` files, verify, then cancel it in the ledger.
 
-    Exit codes: 0 unstaged and cancelled; 1 a file would not go, or the fleet
-    shows the wave already (partly) activated; 2 could not look (no such wave,
-    a host unread).
+    Exit codes: 0 unstaged and cancelled, or already cancelled; 1 a file would
+    not go, the fleet shows the wave already (partly) activated, or a same-named
+    `.new` with another md5 will still swap tonight; 2 could not look (no such
+    wave, a host unread, or a host the fleet list no longer knows).
     """
     waves = {e["wave_id"]: (p, e) for p, e in ledger.load_waves(include_reconciled=True)}
     got = waves.get(wave_id)
@@ -835,9 +850,13 @@ def unstage(wave_id, reason):
               f"{', '.join(sorted(waves)) or '(none)'}", file=sys.stderr)
         return 2
     path, entry = got
-    if entry.get("reconciled_at") or entry.get("cancelled_at"):
-        state = "reconciled" if entry.get("reconciled_at") else "cancelled"
-        print(f"wave {wave_id} is already {state}; there is nothing to unstage.", file=sys.stderr)
+    if entry.get("cancelled_at"):
+        print(f"wave {wave_id} is already cancelled ({entry.get('cancelled_reason')}); "
+              "nothing to do.")
+        return 0
+    if entry.get("reconciled_at"):
+        print(f"wave {wave_id} was reconciled -- it shipped, so there is nothing to unstage.",
+              file=sys.stderr)
         return 2
     arts = [(a["basename"], a.get("remote_dir") or "", a["md5"]) for a in entry["artifacts"]]
     unrouted = [b for b, d, _ in arts if not d]
@@ -845,7 +864,13 @@ def unstage(wave_id, reason):
         print(f"wave {wave_id} records no remote dir for {', '.join(unrouted)}, so its "
               ".new cannot be located. Nothing removed.", file=sys.stderr)
         return 2
-    hosts = [h for h in entry["hosts"] if h in d2f.SERVERS]
+    unknown = sorted(h for h in entry["hosts"] if h not in d2f.SERVERS)
+    if unknown:
+        print(f"wave {wave_id} names host(s) the fleet list does not know: {', '.join(unknown)}. "
+              "Their instances cannot be checked, so nothing is removed or recorded.",
+              file=sys.stderr)
+        return 2
+    hosts = list(entry["hosts"])
     plan = {hk: {p: list(arts) for p in _ports_for(hk)} for hk in hosts}
     print(f"Unstaging wave {wave_id} from {sum(len(v) for v in plan.values())} instance(s):")
     for b, _d, m in arts:
@@ -873,6 +898,12 @@ def unstage(wave_id, reason):
         return 1
     ledger.mark_cancelled(path, entry, reason, "stage-wave --unstage")
     print(f"\nRecorded: wave {wave_id} CANCELLED -- {reason}")
+    foreign = sorted(k for k, st in states.items() if st == "foreign")
+    if foreign:
+        print(f"\nBUT a .new of the same name with another md5 is staged at {len(foreign)} "
+              f"target(s) and WILL swap at 03:00: "
+              f"{', '.join(f'{hk}:{p} {b}' for hk, p, b in foreign)}", file=sys.stderr)
+        return 1
     return 0
 
 
@@ -968,10 +999,15 @@ def main():
         purpose="stage a wave to all 24 instances")
 
     live_run = not (args.dry_run or args.preflight_only)
-    if (live_run or args.unstage) and in_swap_window() and not args.allow_swap_window:
-        sys.exit("FATAL: inside the 02:50-03:15 ET window around the nightly swap. A stage "
-                 "running across it can land on either side of the swap. Wait, or pass "
-                 "--allow-swap-window. (Nothing staged.)")
+
+    def refuse_in_swap_window():
+        if in_swap_window() and not args.allow_swap_window:
+            sys.exit("FATAL: inside the 02:50-03:15 ET window around the nightly swap. A stage "
+                     "running across it can land on either side of the swap. Wait, or pass "
+                     "--allow-swap-window. (Nothing staged.)")
+
+    if live_run or args.unstage:
+        refuse_in_swap_window()
 
     if args.unstage:
         if args.files:
@@ -1294,10 +1330,13 @@ def main():
             emergency=args.emergency.strip() if args.emergency else None, partial=partial)
 
     # ---- Stage + mode-match ----
+    # Again here: --pull-live and the gates above can run long enough to reach the window.
+    refuse_in_swap_window()
     outcomes, missing = stage(host_keys, artifacts, args.parallel, port_filter)
     fails = sum(1 for o in outcomes if o.status in d2f.FAIL_STATUSES)
     if fails or missing:
-        remaining = unwind_failed_stage(outcomes, artifacts, keep=args.allow_existing_new)
+        remaining = unwind_failed_stage(outcomes, artifacts, keep=args.allow_existing_new,
+                                        targets=targets)
         if not remaining:
             sys.exit("\n*** STAGING FAILED -- see summary above. No .new of this wave is left on "
                      "any instance; nothing will activate at 03:00. ***")

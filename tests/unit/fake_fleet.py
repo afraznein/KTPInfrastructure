@@ -11,7 +11,8 @@ Faults are injected per (host, port, basename):
   * "truncate" -- half the bytes land, then the upload raises (a dropped link)
   * "corrupt"  -- the upload completes with one byte flipped (md5 mismatch)
 and per host: `down` refuses the connection, `exec_down` makes every command raise,
-and `exec_fail_if(hk, cmd)` makes one kind of command raise.
+`exec_fail_if(hk, cmd)` makes one kind of command raise, and
+`exec_lose_reply_if(hk, cmd)` runs it and then raises (the reply was lost).
 """
 
 from __future__ import annotations
@@ -55,6 +56,7 @@ class FakeFleet:
         self.down: set[str] = set()
         self.exec_down: set[str] = set()
         self.exec_fail_if = None   # callable(hk, cmd) -> bool: that one command raises
+        self.exec_lose_reply_if = None   # callable(hk, cmd) -> bool: runs, then raises
         self.put_faults: dict[tuple[str, int, str], str] = {}
         self.exec_log: list[tuple[str, str]] = []
         self.puts: list[tuple[str, str]] = []
@@ -106,6 +108,8 @@ class FakeFleet:
             raise OSError(f"fake: exec on {hk} refused")
         r = subprocess.run([_bash(), "-c", self.rewrite(hk, cmd)], capture_output=True,
                            timeout=120)
+        if self.exec_lose_reply_if and self.exec_lose_reply_if(hk, cmd):
+            raise OSError(f"fake: reply from {hk} lost after the command ran")
         return r.stdout
 
     def _put(self, hk, local, remote):

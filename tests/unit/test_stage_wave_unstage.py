@@ -38,9 +38,12 @@ def test_unstage_leaves_a_foreign_new_of_the_same_name(harness):
     wave_id = _stage(harness)
     other = harness.fleet.instance("denver", 27016) / MODULES / f"{MODULE}.new"
     other.write_bytes(b"another wave's build")
-    assert harness.main("--unstage", wave_id, "--reason", "r") == 0
+    # Cancelled, because this wave's files are gone -- but exit 1: the other file swaps tonight.
+    assert harness.main("--unstage", wave_id, "--reason", "r") == 1
     assert harness.staged() == [f"denver:27016:{MODULES}/{MODULE}.new"]
     assert other.read_bytes() == b"another wave's build"
+    (wave,) = harness.waves()
+    assert wave["cancelled_at"]
 
 
 def test_unstage_refuses_a_wave_that_already_swapped(harness):
@@ -85,7 +88,22 @@ def test_unstage_needs_a_reason(harness):
     assert len(harness.staged()) == 5
 
 
-def test_a_cancelled_wave_cannot_be_unstaged_twice(harness):
+def test_unstaging_an_already_cancelled_wave_is_a_no_op(harness):
     wave_id = _stage(harness)
     assert harness.main("--unstage", wave_id, "--reason", "r") == 0
+    assert harness.main("--unstage", wave_id, "--reason", "again") == 0
+    (wave,) = harness.waves()
+    assert wave["cancelled_reason"] == "r"
+
+
+def test_a_host_the_fleet_list_does_not_know_is_could_not_look(harness):
+    import json
+    wave_id = _stage(harness)
+    path = next(harness.ledger_dir.glob("wave-*.json"))
+    entry = json.loads(path.read_text(encoding="utf-8"))
+    entry["hosts"].append("oldvps")
+    path.write_text(json.dumps(entry), encoding="utf-8")
     assert harness.main("--unstage", wave_id, "--reason", "r") == 2
+    assert len(harness.staged()) == 5
+    (wave,) = harness.waves()
+    assert not wave.get("cancelled_at")

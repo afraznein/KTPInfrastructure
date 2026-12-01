@@ -280,8 +280,9 @@ def deploy_to_instance(host_key: str, host_info: dict, port: int, artifacts: lis
                                        f"{a.size}B, md5 {a.md5[:8]}, {elapsed_ms}ms",
                                        elapsed_ms=elapsed_ms))
             else:
-                results.append(Outcome(host_key, port, a.basename, 'md5_mismatch',
-                                       f"local={a.md5[:12]} remote={remote_md5[:12]}",
+                _discard(ssh, remote_target)
+                results.append(Outcome(host_key, port, a.basename, 'rename_fail',
+                                       f"after rename: local={a.md5[:12]} remote={remote_md5[:12]}",
                                        elapsed_ms=elapsed_ms))
         sftp.close()
     except Exception as e:
