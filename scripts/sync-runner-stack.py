@@ -477,9 +477,18 @@ def main():
         try:
             with sftp_run.file(tmp_remote, "w") as fh:
                 fh.write(payload)
-            run(runner, f"mv -f '{tmp_remote}' '{RECORD}'")
+            moved, err = run(runner, f"mv -f '{tmp_remote}' '{RECORD}' && echo @@MOVED")
         finally:
             sftp_run.close()
+        if moved != "@@MOVED":
+            sys.exit(f"FATAL: the sync record was not replaced ({err or moved}); the files are "
+                     f"synced and {tmp_remote} holds the record. Move it into place by hand.")
+        written = [f"{RUNNER_TREE}/{p}" for p in synced] + [RECORD]
+        quoted = " ".join(f"'{p}'" for p in written)
+        owned, err = run(runner, f"chown --reference='{RUNNER_TREE}' {quoted} && echo @@CHOWNED")
+        if owned != "@@CHOWNED":
+            sys.exit(f"FATAL: could not give the synced files the owner of {RUNNER_TREE}: "
+                     f"{err or owned}\n  Fix by hand: chown --reference='{RUNNER_TREE}' {quoted}")
     finally:
         runner.close()
         ref.close()
