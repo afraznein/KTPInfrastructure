@@ -27,7 +27,7 @@
             <td class="tm-score" style="font-variant-numeric:tabular-nums;">{{ sc(r.new_a, r.new_b) }}{% if r.new_winner_name %} <span style="font-size:11px;color:var(--ink-faint);">({{ r.new_winner_name }})</span>{% endif %}</td>
             <td style="font-size:12px;color:var(--ink-soft);">{{ r.actor_name or (r.actor or '—') }}</td>
             <td style="width:6rem;">
-              <form method="post" action="{{ url_for('audit_undo') }}" onsubmit="return confirm('Restore {{ r.label }} to {{ sc(r.prev_a, r.prev_b) }}?');" style="display:inline;">
+              <form method="post" action="{{ url_for('audit_undo') }}" data-confirm="Restore {{ r.label }} to {{ sc(r.prev_a, r.prev_b)|striptags }}?" style="display:inline;">
                 <input type="hidden" name="audit_id" value="{{ r.id }}">
                 <button type="submit">Undo</button>
               </form>
