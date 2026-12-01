@@ -107,7 +107,7 @@
       {% endif %}
 
       {% if is_admin %}
-      <form method="post" action="{{ url_for('veto_reset', mkey=st.mkey) }}" onsubmit="return confirm('Reset this veto and start over?');" style="margin-top:14px;">
+      <form method="post" action="{{ url_for('veto_reset', mkey=st.mkey) }}" data-confirm="Reset this veto and start over?" style="margin-top:14px;">
         <button type="submit">Reset veto (staff)</button>
       </form>
       {% endif %}

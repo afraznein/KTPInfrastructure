@@ -24,7 +24,7 @@
     {% if session_user %}
     <span class="who"><b>{{ session_user.discord_name }}</b>{% if ident %} ·
       <a href="{{ url_for('team', team_id=ident.team_id) }}" title="Your team — roster, schedule &amp; bracket">{{ ident.team_name }}{% if ident.is_captain %} (CPT){% endif %}</a>{% endif %}
-      <a href="{{ url_for('logout') }}">sign out</a></span>
+      <form class="signout" method="post" action="{{ url_for('logout') }}"><button type="submit">sign out</button></form></span>
     {% else %}
     <a class="who" href="{{ url_for('login') }}">Sign in with <b>Discord</b></a>
     {% endif %}

@@ -31,7 +31,8 @@ PROBE = textwrap.dedent(
     out = {}
     for path in ("/", "/lan", "/2026/", "/api/photos", "/logout", "/me"):
         try:
-            r = c.get(path, follow_redirects=False)
+            send = c.post if path == "/logout" else c.get
+            r = send(path, follow_redirects=False)
             out[path] = {
                 "status": r.status_code,
                 "is_site": r.text.strip() == "WSDOD-SITE",

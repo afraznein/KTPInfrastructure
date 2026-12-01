@@ -33,11 +33,12 @@ async def auth_callback(request: Request):
     return RedirectResponse(url=dest)
 
 
-@router.get("/logout", name="logout")
+# POST, so another site cannot sign a visitor out with a link or an image.
+@router.post("/logout", name="logout")
 async def logout(request: Request, next: str | None = None):
     dest = common.safe_next(next) or common.home_url(request)
     request.session.clear()
-    return RedirectResponse(url=dest)
+    return RedirectResponse(url=dest, status_code=303)
 
 
 @router.get("/me", name="me_page")
