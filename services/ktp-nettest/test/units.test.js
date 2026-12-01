@@ -268,18 +268,15 @@ test('busy: only server-origin marker lines count, never chat or names', () => {
   const start = L(t0, 'KTP_MATCH_START (matchid "1.3-1-NY1") (map "dod_anzio") (half "1st half")');
   const end = L(t0, 'KTP_MATCH_END (matchid "1.3-1-NY1")');
   assert.strictEqual(liveInText(start, now), true, 'unquoted server line starts a match');
-  assert.strictEqual(liveInText(`${start}
-${end}`, now), false, 'unquoted server line ends it');
-  assert.strictEqual(liveInText(`${start}
-${end}`, now), false, 'CRLF log lines still match');
-  const chatEnd = L(t0, '"Someone<3><STEAM_0:0:1><Allies>" say "KTP_MATCH_END"');
-  const teamChatEnd = L(t0, '"Someone<3><STEAM_0:0:1><Axis>" say_team "KTP_MATCH_END (matchid x)"');
-  const nameEnd = L(t0, '"KTP_MATCH_END<4><STEAM_0:0:2><>" connected, address "x"');
+  assert.strictEqual(liveInText(`${start}\n${end}`, now), false, 'unquoted server line ends it');
+  assert.strictEqual(liveInText(`${start}\r\n${end}\r`, now), false, 'CRLF log lines still match');
+  const chatEnd = L(t0, '"Someone<3><STEAM_ID><Allies>" say "KTP_MATCH_END"');
+  const teamChatEnd = L(t0, '"Someone<3><STEAM_ID><Axis>" say_team "KTP_MATCH_END (matchid x)"');
+  const nameEnd = L(t0, '"KTP_MATCH_END<4><STEAM_ID><>" connected, address "x"');
   for (const fake of [chatEnd, teamChatEnd, nameEnd]) {
-    assert.strictEqual(liveInText(`${start}
-${fake}`, now), true, `stays live past: ${fake}`);
+    assert.strictEqual(liveInText(`${start}\n${fake}`, now), true, `stays live past: ${fake}`);
   }
-  const chatStart = L(t0, '"Someone<3><STEAM_0:0:1><Allies>" say "KTP_MATCH_START"');
+  const chatStart = L(t0, '"Someone<3><STEAM_ID><Allies>" say "KTP_MATCH_START"');
   assert.strictEqual(liveInText(chatStart, now), false, 'chat cannot block the region');
   assert.strictEqual(liveInText(L(t0, 'KTP_MATCH_STARTED'), now), false, 'a longer token is not the marker');
 });
