@@ -8,13 +8,7 @@ from app import identity, registration, sheet
 from app.routes import admin_routes
 
 from test_team_registration import ADMIN, NEW, sign_in  # noqa: F401
-from test_identity_fixes import cfg as _cfg, field, sdb  # noqa: F401  (fixtures)
-
-@pytest.fixture
-def cfg(_cfg, monkeypatch):
-    from app import registration as reg_mod
-    monkeypatch.setattr(admin_routes, "settings", reg_mod.settings)
-
+from test_identity_fixes import cfg, field, sdb  # noqa: F401  (fixtures)
 
 MIG = Path(__file__).resolve().parent.parent / "migrations" / "0027_one_steam_id_per_edition.sql"
 CHECK = Path(__file__).resolve().parent.parent / "tools" / "check_duplicate_steam_ids.sql"

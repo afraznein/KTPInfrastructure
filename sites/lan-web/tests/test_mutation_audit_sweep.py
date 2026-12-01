@@ -107,7 +107,7 @@ def test_a_missing_team_id_on_edit_is_a_400_not_a_traceback(staff, staff_db):
 # ── /admin/team/delete — the roster goes with it ──────────────────────────
 def test_deleting_a_team_records_the_roster_it_took_with_it(staff, staff_db):
     _team(staff_db, {"name": "Tourist", "tag": "TRS"})
-    staff_db.add("SELECT display_name FROM lan_players WHERE team_id=%s ORDER BY",
+    staff_db.add("SELECT display_name, paid_at FROM lan_players WHERE team_id=%s AND edition=%s ORDER BY",
                  [{"display_name": "nein"}, {"display_name": "jrod"}])
     assert post(staff, "/admin/team/delete", team_id="3").status_code == 303
     _, _, action, target, old, new = one_audit(staff_db)
@@ -119,7 +119,7 @@ def test_deleting_a_team_records_the_roster_it_took_with_it(staff, staff_db):
 
 def test_deleting_an_empty_team_still_records_the_team(staff, staff_db):
     _team(staff_db, {"name": "Tourist", "tag": None})
-    staff_db.add("SELECT display_name FROM lan_players WHERE team_id=%s ORDER BY", [])
+    staff_db.add("SELECT display_name, paid_at FROM lan_players WHERE team_id=%s AND edition=%s ORDER BY", [])
     post(staff, "/admin/team/delete", team_id="3")
     _, _, _, _, old, _ = one_audit(staff_db)
     assert old == "Tourist [-]"
@@ -166,7 +166,7 @@ def test_a_junk_team_id_on_player_add_is_a_400(staff, staff_db, bad):
 
 # ── /admin/player/delete ──────────────────────────────────────────────────
 def _player(fdb, row):
-    fdb.add("SELECT display_name, steam_id, discord_id FROM lan_players", row)
+    fdb.add("SELECT display_name, steam_id, discord_id", row)
 
 
 def test_deleting_a_player_is_recorded(staff, staff_db):
@@ -194,7 +194,7 @@ def test_a_junk_player_id_on_delete_is_a_400(staff, staff_db, bad):
 # ── /admin/player/captain ─────────────────────────────────────────────────
 def _captain_world(fdb, target, outgoing):
     fdb.add("SELECT display_name, is_captain FROM lan_players", target)
-    fdb.add("SELECT display_name FROM lan_players WHERE team_id=%s AND is_captain=1",
+    fdb.add("SELECT display_name FROM lan_players WHERE team_id=%s AND edition=%s AND is_captain=1",
             outgoing)
 
 

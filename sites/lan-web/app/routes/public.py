@@ -49,11 +49,25 @@ def schedule_ics():
     return _ics(ics.schedule_feed(), "wsdod-lan-2026.ics")
 
 
-@router.get("/team/{team_id}.ics", name="team_ics")
-def team_ics(team_id: int):
-    team = db.query_one("SELECT id, name FROM lan_teams WHERE id=%s", (team_id,))
+def _visible_team(request: Request, team_id: int) -> tuple[dict, bool]:
+    """(team, pending) as the team page and its calendar may show it, or a 404.
+    A registration awaiting approval is visible to its own players and staff only."""
+    team = db.query_one("SELECT * FROM lan_teams WHERE id=%s AND edition=%s",
+                        (team_id, settings.edition))
+    pending = bool(team) and bool(team["registered_by"]) and not team["approved_at"]
+    if pending:
+        # The nav links every rostered player to their own team, approved or not.
+        ident = auth.current_identity(request)
+        if not (ident and ident["team_id"] == team_id) and not auth.is_admin(request):
+            team = None
     if not team:
         raise HTTPException(404, "No such team.")
+    return team, pending
+
+
+@router.get("/team/{team_id}.ics", name="team_ics")
+def team_ics(request: Request, team_id: int):
+    team, _ = _visible_team(request, team_id)
     return _ics(ics.team_feed(team_id, team["name"]), f"wsdod-lan-{team_id}.ics")
 
 
@@ -93,16 +107,7 @@ def teams(request: Request):
 
 @router.get("/team/{team_id}", name="team")
 def team_detail(request: Request, team_id: int):
-    team = db.query_one("SELECT * FROM lan_teams WHERE id=%s AND edition=%s",
-                        (team_id, settings.edition))
-    pending = bool(team) and bool(team["registered_by"]) and not team["approved_at"]
-    if pending:
-        # The nav links every rostered player to their own team, approved or not.
-        ident = auth.current_identity(request)
-        if not (ident and ident["team_id"] == team_id) and not auth.is_admin(request):
-            team = None
-    if not team:
-        raise HTTPException(404, "No such team.")
+    team, pending = _visible_team(request, team_id)
     players = db.query_all(
         "SELECT display_name, is_captain FROM lan_players WHERE team_id=%s "
         "ORDER BY is_captain DESC, display_name",
