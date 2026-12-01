@@ -1,13 +1,13 @@
 """Demo / VOD archive. Uploads are zipped server-side (DoD .dem compresses hard)
 and require the uploader's alias. Download serves the stored zip."""
 import re
-import zipfile
 from pathlib import Path
 
 from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
+from starlette.concurrency import run_in_threadpool
 
-from .. import auth, common, db, demos, event_field, parse
+from .. import auth, common, db, demos, event_field, parse, uploads
 from ..config import settings
 from ..templating import templates
 
@@ -61,31 +61,36 @@ async def demos_upload(
     if not ident:
         raise HTTPException(403, "Your Discord must be linked to a roster to upload — ask staff.")
     alias = ident["display_name"]
-    # bounded read: pull at most max+1 bytes so an oversized file can't exhaust memory
-    data = await file.read(settings.demo_max_bytes + 1)
-    if not data:
-        raise HTTPException(400, "Empty file.")
-    if len(data) > settings.demo_max_bytes:
-        raise HTTPException(413, f"File exceeds the {settings.demo_max_bytes // (1024 * 1024)} MB limit.")
-    orig = (_SAFE.sub("_", file.filename or "demo.dem") or "demo.dem")[:255]
-    already_zip = data[:2] == b"PK" or orig.lower().endswith(".zip")  # accept .dem OR an existing zip
+    limit_mb = settings.demo_max_bytes // (1024 * 1024)
+    try:
+        tmp, size = await run_in_threadpool(
+            uploads.spool, file.file, settings.demo_dir, settings.demo_max_bytes)
+    except uploads.TooLarge:
+        raise HTTPException(413, f"File exceeds the {limit_mb} MB limit.")
+    try:
+        if not size:
+            raise HTTPException(400, "Empty file.")
+        orig = (_SAFE.sub("_", file.filename or "demo.dem") or "demo.dem")[:255]
+        # accept .dem OR an existing zip
+        already_zip = (await run_in_threadpool(uploads.starts_with, tmp, b"PK")
+                       or orig.lower().endswith(".zip"))
 
-    schedule_id, bracket_mkey, category = _parse_match(match)
-    demo_id = db.execute(
-        "INSERT INTO lan_demos (alias, team_id, schedule_id, bracket_mkey, category, "
-        "original_filename, note, uploaded_by, uploaded_ip) "
-        "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)",
-        (alias[:64], ident["team_id"], schedule_id, bracket_mkey, category, orig,
-         (note or "").strip()[:255] or None, ident["discord_id"], common.client_ip(request)),
-    )
-    Path(settings.demo_dir).mkdir(parents=True, exist_ok=True)
-    stored = f"{demo_id:06d}.zip"
-    zpath = Path(settings.demo_dir) / stored
-    if already_zip:
-        zpath.write_bytes(data)  # already compressed — store as-is, no double-zip
-    else:
-        with zipfile.ZipFile(zpath, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
-            z.writestr(orig, data)
+        schedule_id, bracket_mkey, category = _parse_match(match)
+        demo_id = db.execute(
+            "INSERT INTO lan_demos (alias, team_id, schedule_id, bracket_mkey, category, "
+            "original_filename, note, uploaded_by, uploaded_ip) "
+            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)",
+            (alias[:64], ident["team_id"], schedule_id, bracket_mkey, category, orig,
+             (note or "").strip()[:255] or None, ident["discord_id"], common.client_ip(request)),
+        )
+        stored = f"{demo_id:06d}.zip"
+        zpath = Path(settings.demo_dir) / stored
+        if already_zip:
+            await run_in_threadpool(uploads.place, tmp, zpath)  # no double-zip
+        else:
+            await run_in_threadpool(uploads.zip_into, tmp, zpath, orig)
+    finally:
+        await run_in_threadpool(uploads.discard, tmp)
     db.execute(
         "UPDATE lan_demos SET stored_name=%s, size_bytes=%s WHERE id=%s",
         (stored, zpath.stat().st_size, demo_id),

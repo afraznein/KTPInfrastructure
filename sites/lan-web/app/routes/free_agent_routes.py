@@ -101,22 +101,23 @@ async def free_agent_save(request: Request):
         "notes": fa.clean_notes(f.get("notes")),
     }
 
-    def fail(msg):
-        return _form_page(request, me, msg, form, 400)
+    async def fail(msg):
+        # The page reads league history over HTTP; keep that off the event loop.
+        return await run_in_threadpool(_form_page, request, me, msg, form, 400)
 
     if not reg.is_open():
-        return fail(reg.status()["reason"])
+        return await fail(reg.status()["reason"])
     if reg.my_player(me):
-        return fail(f"You are already on a {config.edition_name(settings)} roster.")
+        return await fail(f"You are already on a {config.edition_name(settings)} roster.")
     if not form["display_name"]:
-        return fail("Your player alias is required.")
+        return await fail("Your player alias is required.")
     if form["role"] not in fa.ROLES:
-        return fail("Pick a preferred class or role.")
+        return await fail("Pick a preferred class or role.")
     steam, err = reg.steam_or_error(form["steam_id"])
     if err:
-        return fail(err)
+        return await fail(err)
     if reg.steam_taken(steam):
-        return fail("That SteamID is already on a roster for this event.")
+        return await fail("That SteamID is already on a roster for this event.")
     values = (form["display_name"], steam, form["show_steam"], form["role"],
               form["experience"] or None, form["availability"] or None, form["notes"] or None)
     if fa.mine(me):
@@ -133,7 +134,7 @@ async def free_agent_save(request: Request):
                 "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
                 (settings.edition, me, _clean(u.get("discord_name"), 64) or None, *values))
         except Exception:
-            return fail("You are already listed.")
+            return await fail("You are already listed.")
         await run_in_threadpool(
             notify.staff_alert,
             f"New free agent for {config.edition_name(settings)}: **{form['display_name']}** "
