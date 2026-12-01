@@ -8,19 +8,19 @@ Type=oneshot
 User=supportweb
 Group=supportweb
 WorkingDirectory=/opt/support-web
-EnvironmentFile=-/etc/ktp/support-web.env
+# No '-': a missing env file must fail the unit, not run it with no push secret.
+EnvironmentFile=/etc/ktp/support-web.env
 ExecStart=/opt/support-web/venv/bin/python tools/run_poller.py
 
-# Outbound UDP to the game hosts is all this needs; it never reads the game
-# trees, the database, or anything it writes for the web tier beyond its own
-# two files.
+# Outbound UDP to the game hosts and one HTTPS push is all this needs; it
+# never reads the game trees or the database, and writes only its own state.
 NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=strict
 ProtectHome=true
 PrivateDevices=true
 RestrictAddressFamilies=AF_INET AF_INET6
-ReadWritePaths=/var/www/support.ktpdod.com/status /var/lib/support-web
+ReadWritePaths=/var/lib/support-web
 
 # A slow fleet must not let runs pile up on top of each other. 24 instances at a
 # 2.5s timeout is ~5s worst case with the roster query; 45s is generous and

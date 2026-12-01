@@ -73,7 +73,7 @@ jobs:
           base="${{ github.event.pull_request.base.sha }}"
           head="${{ github.event.pull_request.head.sha }}"
           if git diff --name-only "$base" "$head" \
-              | grep -qE '^(config/|tests/config_parse/|tests/smoke/|tests/unit/|tests/fixtures/|scripts/|systemd/|changelog\.d/|CHANGELOG\.md$|docs/runbooks/ALERT_COVERAGE\.md$|provision/lan-web-sync\.exclude$|provision/deploy-lan-web\.sh$|provision/install-linuxgsm\.sh$|\.github/workflows/config-tests\.yml$|\.github/workflows/lane-b-stats-e2e\.yml$|\.github/workflows/analytics-schema-decision\.yml$|tests/e2e_stats/artifacts\.py$)'; then
+              | grep -qE '^(config/|tests/config_parse/|tests/smoke/|tests/unit/|tests/fixtures/|scripts/|systemd/|changelog\.d/|CHANGELOG\.md$|docs/runbooks/ALERT_COVERAGE\.md$|provision/lan-web-sync\.exclude$|provision/deploy-lan-web\.sh$|provision/install-linuxgsm\.sh$|\.github/workflows/config-tests\.yml$|\.github/workflows/lane-b-stats-e2e\.yml$|\.github/workflows/analytics-schema-decision\.yml$|tests/e2e_stats/artifacts\.py$|services/support-poller/)'; then
             echo "run=1" >> "$GITHUB_OUTPUT"
             echo "Relevant files changed; will run pytest."
           else
@@ -100,6 +100,12 @@ jobs:
       - name: Run config-parse + harness unit tests
         if: steps.changes.outputs.run == '1'
         run: python -m pytest tests/config_parse/ tests/smoke/test_parse.py tests/smoke/test_asserts.py tests/unit/ -v --tb=short
+
+      # Its own process: the poller's package is named `app`, which would collide
+      # with other trees in one session.
+      - name: Support poller tests
+        if: steps.changes.outputs.run == '1'
+        run: python -m pytest services/support-poller/tests -v --tb=short
 
       # Deliberately UNCONDITIONAL, unlike the pytest step above. This harness
       # sat red on main for weeks -- it predates the two-marker split and no

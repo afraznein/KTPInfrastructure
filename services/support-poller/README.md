@@ -27,6 +27,15 @@ Not automated. The unit runs `/opt/support-web/venv/bin/python tools/run_poller.
 `supportweb`, on a timer, reading `/etc/ktp/support-web.env` (which holds the push
 secret — never commit it).
 
-⚠️ `support-poller.service` still lists `/var/www/support.ktpdod.com/status` in
-`ReadWritePaths=`. That docroot is being removed; the local status write is now vestigial
-and the unit should drop that path once the docroot goes.
+The unit fails to start if that env file is missing, and the poller exits 8 when the push
+secret or URL is unset, so a lost secret shows up as a failed unit instead of a quiet one.
+
+After each successful push the poller writes `/var/lib/support-web/last-push`;
+`scripts/ktp-data-server-health.sh` alerts when it is older than 15 minutes. Miss streaks
+carry between runs through `detail.json`, so a server reads down after three missed polls.
+
+## Tests
+
+    python -m pytest services/support-poller/tests
+
+Run by `config-tests.yml` in its own pytest process, because the package is named `app`.

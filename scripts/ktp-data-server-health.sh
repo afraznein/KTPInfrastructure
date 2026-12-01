@@ -137,6 +137,13 @@ HLTV_DRIFT_STALE_SEC="${HLTV_DRIFT_STALE_SEC:-172800}"
 MIGRATIONS_CHECK_TIMER_FILE="${MIGRATIONS_CHECK_TIMER_FILE:-/etc/systemd/system/ktp-migrations-applied-check.timer}"
 MIGRATIONS_CHECK_STAMP="${MIGRATIONS_CHECK_STAMP:-/var/lib/ktp-migrations-applied-check/last-checked}"
 MIGRATIONS_CHECK_STALE_SEC="${MIGRATIONS_CHECK_STALE_SEC:-172800}"
+# The /servers push from support-poller. Its timer re-runs every 60s, so a failed run is
+# cleared long before the failed-unit sweep looks; the stamp it writes after each good
+# push is the work-done signal. Gated on the poller's state dir, which exists only where
+# the poller is installed.
+SUPPORT_PUSH_DIR="${SUPPORT_PUSH_DIR:-/var/lib/support-web}"
+SUPPORT_PUSH_STAMP="${SUPPORT_PUSH_STAMP:-/var/lib/support-web/last-push}"
+SUPPORT_PUSH_STALE_SEC="${SUPPORT_PUSH_STALE_SEC:-900}"
 # Liveness is not reading. The poll loop can iterate while every SSH session
 # fails -- which rewrites state.json on schedule, so the mtime leg above, a
 # systemd watchdog and the cleanup interlock all read healthy while no match
@@ -624,6 +631,21 @@ if [ -f "$MIGRATIONS_CHECK_TIMER_FILE" ]; then
     fi
 fi
 # <<< ktp-migrations-applied-check
+
+# >>> support-poller-push — extracted verbatim by tests/unit/test_health_support_poller_push.py
+if [ -d "$SUPPORT_PUSH_DIR" ]; then
+    if [ ! -f "$SUPPORT_PUSH_STAMP" ]; then
+        down+=("support-poller-push-stamp=absent")
+    else
+        support_push_epoch=$(stat -c %Y "$SUPPORT_PUSH_STAMP" 2>/dev/null || echo 0)
+        if [ "$support_push_epoch" -eq 0 ] ||
+           [ $(( $(date +%s) - support_push_epoch )) -gt "$SUPPORT_PUSH_STALE_SEC" ]; then
+            # Fixed token, never the age: the report is a set-diff.
+            down+=("support-poller-push=stale")
+        fi
+    fi
+fi
+# <<< support-poller-push
 
 # >>> ktp-hltv-liveness-page — extracted verbatim by tests/unit/test_health_liveness_page.py
 # An HLTV page that was detected and could not be delivered. Keyed on the latched

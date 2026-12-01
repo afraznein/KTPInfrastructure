@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import json
 import os
+import sys
 import tempfile
 import time
 import urllib.error
@@ -73,6 +74,32 @@ class _Streak:
 
 
 _streaks: dict[str, _Streak] = {}
+
+
+def load_streaks(detail_path: str) -> None:
+    """Seed miss streaks from the previous run's detail document.
+
+    Each run is a fresh process, so without this a streak never passes 1 and a
+    dead server reads up forever. A missing or unreadable document starts every
+    streak at zero, which is the old behaviour and no worse.
+    """
+    try:
+        with open(detail_path, encoding="utf-8") as fh:
+            doc = json.load(fh)
+    except (OSError, ValueError):
+        return
+    servers = doc.get("servers") if isinstance(doc, dict) else None
+    if not isinstance(servers, list):
+        return
+    for s in servers:
+        if not isinstance(s, dict) or not isinstance(s.get("address"), str):
+            continue
+        misses = s.get("consecutive_misses")
+        last_ok = s.get("last_ok")
+        _streaks[s["address"]] = _Streak(
+            misses=misses if isinstance(misses, int) and not isinstance(misses, bool) and misses > 0 else 0,
+            last_ok=last_ok if isinstance(last_ok, (int, float)) and not isinstance(last_ok, bool) else None,
+        )
 
 
 def _poll_one(inst: Instance) -> dict:
@@ -300,6 +327,26 @@ def write_atomic(path: str, doc: dict, mode: int = 0o600) -> None:
 PUSH_TIMEOUT = 8.0
 
 
+def touch_stamp(path: str) -> None:
+    """Record a successful push. Best effort: a stamp that cannot be written
+    surfaces as a stale-push alert, which is the honest reading."""
+    try:
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(f"{int(time.time())}\n")
+    except OSError as exc:
+        print(f"support-poller: push stamp not written: {exc}", file=sys.stderr)
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    # A redirect would replay the secret header to another host and turn the
+    # POST into a GET whose 2xx reads as a good push.
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+_opener = urllib.request.build_opener(_NoRedirect)
+
+
 def push_public(
     doc: dict,
     url: str,
@@ -329,7 +376,7 @@ def push_public(
                 "x-internal-status": secret,
             },
         )
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
+        with _opener.open(req, timeout=timeout) as resp:
             if 200 <= resp.status < 300:
                 return True, f"HTTP {resp.status}"
             return False, f"HTTP {resp.status}"
