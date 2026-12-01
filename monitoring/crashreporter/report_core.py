@@ -3,7 +3,7 @@
 
 Daemon design:
   1. Startup: backfill any unreported cores already on disk.
-  2. Steady state: inotifywait subprocess streams CREATE events on /tmp/.
+  2. Steady state: inotifywait subprocess streams CLOSE_WRITE events on /tmp/.
   3. Periodic safety net: every 5 min, rescan /tmp/ for cores inotify missed.
   4. On new core: gdb -batch -ex bt → parse signal + top frame + backtrace,
      write a sidecar `.bt` (full detail) + `.reported` (state), POST embed
@@ -246,11 +246,14 @@ def run_gdb(binary: str, core: Path) -> tuple[str, str]:
             ["gdb", *GDB_BATCH_ARGS, binary, str(core)],
             capture_output=True,
             text=True,
+            errors="replace",
             timeout=GDB_TIMEOUT_SEC,
         )
         return r.stdout, r.stderr[-500:]
     except subprocess.TimeoutExpired:
         return "", f"gdb timed out after {GDB_TIMEOUT_SEC}s"
+    except OSError as e:
+        return "", f"gdb could not run: {e}"
 
 
 # --------------------------------------------------------------------------
@@ -349,6 +352,17 @@ def post_to_discord(cfg: dict, embed: dict, ping_here: bool) -> bool:
 # --------------------------------------------------------------------------
 # Main per-core processing
 
+def write_sidecar(path: Path, text: str) -> None:
+    """Replace atomically: a truncated .reported would read as already handled.
+    The temp name starts with a dot so neither the glob nor inotify takes it for a core."""
+    tmp = path.with_name("." + path.name + ".tmp")
+    try:
+        tmp.write_text(text, encoding="utf-8")
+        os.replace(tmp, path)
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
 def process_core(cfg: dict, core: Path, pid_port_cache: dict[int, int],
                  deduper: HerePingDeduper, host_ip: str) -> None:
     sidecar_reported = core.with_suffix(core.suffix + ".reported")
@@ -403,7 +417,7 @@ def process_core(cfg: dict, core: Path, pid_port_cache: dict[int, int],
 
     # Sidecars: full gdb output for human review, JSON state for sweeps
     bt_sidecar = core.with_suffix(core.suffix + ".bt")
-    bt_sidecar.write_text(stdout or "(empty)\n", encoding="utf-8")
+    write_sidecar(bt_sidecar, stdout or "(empty)\n")
 
     state = {
         "core": str(core),
@@ -424,7 +438,7 @@ def process_core(cfg: dict, core: Path, pid_port_cache: dict[int, int],
             f"discord post FAILED for {core.name} (attempt {prior_attempts + 1}/5) — "
             "will retry on the next safety scan\n")
 
-    sidecar_reported.write_text(json.dumps(state, indent=2), encoding="utf-8")
+    write_sidecar(sidecar_reported, json.dumps(state, indent=2))
 
 
 # --------------------------------------------------------------------------
@@ -443,12 +457,23 @@ def get_host_ip() -> str:
         return "unknown"
 
 
+def process_core_safely(cfg: dict, core: Path, pid_port_cache: dict[int, int],
+                        deduper: HerePingDeduper, host_ip: str) -> None:
+    """One bad core must not kill the daemon: under StartLimitBurst a restart loop
+    on the same core ends with the unit failed and every later crash unreported."""
+    try:
+        process_core(cfg, core, pid_port_cache, deduper, host_ip)
+    except Exception as e:
+        sys.stderr.write(f"processing {core.name} failed, skipping it until the next scan: "
+                         f"{type(e).__name__}: {e}\n")
+
+
 def scan_existing(cfg: dict, pid_port_cache: dict[int, int],
                   deduper: HerePingDeduper, host_ip: str) -> None:
     for core in CORE_DIR.glob(CORE_GLOB):
         if core.name.endswith((".reported", ".bt")):
             continue
-        process_core(cfg, core, pid_port_cache, deduper, host_ip)
+        process_core_safely(cfg, core, pid_port_cache, deduper, host_ip)
 
 
 def main() -> int:
@@ -467,8 +492,9 @@ def main() -> int:
 
     def spawn_inotify() -> subprocess.Popen:
         """inotifywait can die (e.g. /tmp remount); we restart it on demand."""
+        # close_write only: on create the kernel has not finished writing the core.
         return subprocess.Popen(
-            ["inotifywait", "-m", "-e", "create", "-e", "close_write", "-q",
+            ["inotifywait", "-m", "-e", "close_write", "-q",
              "--format", "%f", str(CORE_DIR)],
             stdout=subprocess.PIPE, text=True,
         )
@@ -515,7 +541,7 @@ def main() -> int:
             continue
         if fname.endswith((".reported", ".bt")):
             continue
-        process_core(cfg, CORE_DIR / fname, pid_port_cache, deduper, host_ip)
+        process_core_safely(cfg, CORE_DIR / fname, pid_port_cache, deduper, host_ip)
 
 
 if __name__ == "__main__":

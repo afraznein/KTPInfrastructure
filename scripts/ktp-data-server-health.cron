@@ -11,4 +11,6 @@ SHELL=/bin/bash
 PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 MAILTO=''
 
-17 * * * *    root  /usr/local/bin/ktp-data-server-health.sh >> /var/log/ktp-data-server-health.log 2>&1
+# flock: a stuck run must not stack another copy every hour. timeout: it ends in time for the next one.
+# A skipped or killed run writes one line here; the run ledger then pages on the gap.
+17 * * * *    root  flock -n -E 75 /run/lock/ktp-data-server-health.lock timeout --kill-after=30 600 /usr/local/bin/ktp-data-server-health.sh >> /var/log/ktp-data-server-health.log 2>&1; rc=$?; [ $rc -eq 0 ] || echo "[$(date -Is)] health run did not finish: rc=$rc (75 = previous run still holds the lock, 124/137 = killed at 600s)" >> /var/log/ktp-data-server-health.log
