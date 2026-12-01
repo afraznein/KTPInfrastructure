@@ -27,6 +27,7 @@ CREATE TABLE lan_teams (
   id INTEGER PRIMARY KEY AUTOINCREMENT, edition TEXT NOT NULL, name TEXT NOT NULL, tag TEXT,
   seed INTEGER, checked_in_at TEXT, registered_by INTEGER, registered_at TEXT,
   approved_at TEXT, approved_by INTEGER, created_at TEXT,
+  pending_name TEXT, pending_tag TEXT, pending_name_at TEXT,
   UNIQUE (edition, name), UNIQUE (id, edition));
 CREATE TABLE lan_invites (
   id INTEGER PRIMARY KEY AUTOINCREMENT, edition TEXT NOT NULL, team_id INTEGER NOT NULL,
@@ -444,11 +445,111 @@ def test_staff_approve_and_the_team_goes_public(client, sdb, cfg, team_with_invi
     assert sdb.count("lan_admin_audit") == 1
 
 
-def test_renaming_an_approved_team_sends_it_back_for_approval(client, sdb, cfg, team_with_invite):
+# ── a captain's rename waits for staff ───────────────────────────────────
+TEAM_COLS = "SELECT name, tag, approved_at, pending_name, pending_tag FROM lan_teams"
+
+
+def rename(c, name="Bravo", tag="BRV"):
+    return post(c, "/register/team", name=name, tag=tag)
+
+
+def decide(c, tid, confirm, name="Bravo", tag="BRV"):
+    data = dict(team_id=str(tid), pending_name=name, pending_tag=tag)
+    if confirm:
+        data["confirm"] = "1"
+    return post(c, "/admin/registration/rename", **data)
+
+
+def test_an_approved_teams_rename_is_held_and_it_stays_listed(client, sdb, cfg, team_with_invite):
     sdb.execute("UPDATE lan_teams SET approved_at='x', approved_by=?", (ADMIN,))
-    assert post(client, "/register/team", name="Bravo", tag="BRV").status_code == 303
-    t = sdb.one("SELECT name, approved_at FROM lan_teams")
-    assert t == {"name": "Bravo", "approved_at": None}
+    assert rename(client).status_code == 303
+    assert sdb.one(TEAM_COLS) == {"name": "Alpha", "tag": "ALP", "approved_at": "x",
+                                  "pending_name": "Bravo", "pending_tag": "BRV"}
+    public_page = client.get("/registration").text
+    assert "Alpha" in public_page and "Bravo" not in public_page
+    assert "Waiting for staff" in client.get("/register").text
+
+
+def test_a_staff_added_teams_rename_is_held_too(client, sdb, cfg):
+    tid = sdb.execute("INSERT INTO lan_teams (edition, name, tag) VALUES (?, 'Alpha', 'ALP')", (NEW,))
+    sdb.execute("INSERT INTO lan_players (edition, team_id, discord_id, display_name, is_captain) "
+                "VALUES (?, ?, ?, 'cap', 1)", (NEW, tid, CAPTAIN))
+    sign_in(client, CAPTAIN, "cap")
+    assert rename(client).status_code == 303
+    assert sdb.one(TEAM_COLS)["name"] == "Alpha"
+    public_page = client.get("/registration").text
+    assert "Alpha" in public_page and "Bravo" not in public_page
+
+
+def test_staff_confirm_a_rename_and_it_is_recorded(client, sdb, cfg, team_with_invite):
+    tid = sdb.one("SELECT id FROM lan_teams")["id"]
+    sdb.execute("UPDATE lan_teams SET approved_at='x', approved_by=?", (ADMIN,))
+    rename(client)
+    sign_in(client, ADMIN, "staff")
+    assert "Rename asked for" in client.get("/admin/registration").text
+    assert decide(client, tid, True).status_code == 303
+    assert sdb.one(TEAM_COLS) == {"name": "Bravo", "tag": "BRV", "approved_at": "x",
+                                  "pending_name": None, "pending_tag": None}
+    a = sdb.one("SELECT actor, action, target, old_value, new_value FROM lan_admin_audit")
+    assert a == {"actor": ADMIN, "action": "team_rename_confirm", "target": f"team:{tid}",
+                 "old_value": "Alpha [ALP]", "new_value": "Bravo [BRV]"}
+    assert "Bravo" in client.get("/registration").text
+    # a second click finds nothing waiting and records nothing
+    decide(client, tid, True)
+    assert sdb.count("lan_admin_audit") == 1
+
+
+def test_staff_reject_a_rename_and_it_is_recorded(client, sdb, cfg, team_with_invite):
+    tid = sdb.one("SELECT id FROM lan_teams")["id"]
+    rename(client, tag="")
+    assert sdb.one(TEAM_COLS)["pending_tag"] is None
+    sign_in(client, ADMIN, "staff")
+    assert decide(client, tid, False, tag="").status_code == 303
+    t = sdb.one(TEAM_COLS)
+    assert (t["name"], t["tag"], t["pending_name"]) == ("Alpha", "ALP", None)
+    a = sdb.one("SELECT action, old_value, new_value FROM lan_admin_audit")
+    assert a == {"action": "team_rename_reject", "old_value": "Alpha [ALP]", "new_value": None}
+
+
+def test_staff_never_confirm_a_name_they_did_not_see(client, sdb, cfg, team_with_invite):
+    tid = sdb.one("SELECT id FROM lan_teams")["id"]
+    rename(client)
+    rename(client, name="Charlie", tag="CHA")
+    sign_in(client, ADMIN, "staff")
+    assert decide(client, tid, True).status_code == 303
+    t = sdb.one(TEAM_COLS)
+    assert (t["name"], t["pending_name"]) == ("Alpha", "Charlie")
+    assert sdb.count("lan_admin_audit") == 0
+
+
+def test_saving_the_current_name_withdraws_a_waiting_rename(client, sdb, cfg, team_with_invite):
+    rename(client)
+    assert rename(client, name="Alpha", tag="ALP").status_code == 303
+    assert sdb.one(TEAM_COLS)["pending_name"] is None
+
+
+def test_a_rename_to_a_taken_name_is_refused_up_front(client, sdb, cfg, team_with_invite):
+    sdb.execute("INSERT INTO lan_teams (edition, name) VALUES (?, 'Bravo')", (NEW,))
+    r = rename(client)
+    assert r.status_code == 400 and "already registered" in r.text
+    assert sdb.one(TEAM_COLS + " WHERE name='Alpha'")["pending_name"] is None
+
+
+def test_confirming_a_name_taken_since_rolls_back_with_no_record(client, sdb, cfg, team_with_invite):
+    tid = sdb.one("SELECT id FROM lan_teams")["id"]
+    rename(client)
+    sdb.execute("INSERT INTO lan_teams (edition, name) VALUES (?, 'Bravo')", (NEW,))
+    sign_in(client, ADMIN, "staff")
+    assert decide(client, tid, True).status_code == 409
+    assert sdb.one(TEAM_COLS + " WHERE id=?", tid)["pending_name"] == "Bravo"
+    assert sdb.count("lan_admin_audit") == 0
+
+
+def test_only_staff_decide_a_rename(client, sdb, cfg, team_with_invite):
+    tid = sdb.one("SELECT id FROM lan_teams")["id"]
+    rename(client)
+    assert decide(client, tid, True).status_code in (401, 403)
+    assert sdb.one(TEAM_COLS)["name"] == "Alpha"
 
 
 def test_staff_remove_a_stale_invite_and_its_link_dies(client, sdb, cfg, team_with_invite):

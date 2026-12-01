@@ -159,7 +159,8 @@
               <input type="text" id="name" name="name" maxlength="64" required value="{{ team.name }}"></div>
             <div class="field"><label for="tag">Tag</label>
               <input type="text" id="tag" name="tag" maxlength="16" value="{{ team.tag or '' }}"></div>
-            {% if team.registered_by and team.approved_at %}<p class="hint">Changing the name or tag sends the team back to staff for approval.</p>{% endif %}
+            {% if team.pending_name is not none %}<p class="hint">Waiting for staff: <strong>{{ team.pending_name }}{% if team.pending_tag %} [{{ team.pending_tag }}]{% endif %}</strong>. Save the current name to withdraw it.</p>
+            {% else %}<p class="hint">A new name or tag goes to staff first; the old one stays public until they confirm it.</p>{% endif %}
             <button class="btn ghost mt8" type="submit">Save</button>
           </form>
         </div>

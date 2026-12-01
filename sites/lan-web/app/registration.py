@@ -154,7 +154,8 @@ def my_player(discord_id) -> dict | None:
 
 def team(team_id) -> dict | None:
     return db.query_one(
-        "SELECT id, name, tag, registered_by, registered_at, approved_at, approved_by "
+        "SELECT id, name, tag, registered_by, registered_at, approved_at, approved_by, "
+        "pending_name, pending_tag, pending_name_at "
         "FROM lan_teams WHERE id=%s AND edition=%s", (team_id, settings.edition))
 
 
@@ -296,6 +297,17 @@ def public_teams() -> list[dict]:
     return rows
 
 
+def shown_name(name, tag) -> str:
+    return f"{name} [{tag}]" if tag else name
+
+
+def rename_taken(team_id, name) -> bool:
+    """Another team in this edition already has the name, or is waiting for it."""
+    return db.query_one(
+        "SELECT id FROM lan_teams WHERE edition=%s AND id<>%s AND (name=%s OR pending_name=%s)",
+        (settings.edition, team_id, name, name)) is not None
+
+
 def pending_count() -> int:
     r = db.query_one(
         "SELECT COUNT(*) AS n FROM lan_teams WHERE edition=%s "
@@ -305,7 +317,8 @@ def pending_count() -> int:
 
 def admin_teams() -> list[dict]:
     rows = db.query_all(
-        "SELECT id, name, tag, registered_by, registered_at, approved_at, approved_by "
+        "SELECT id, name, tag, registered_by, registered_at, approved_at, approved_by, "
+        "pending_name, pending_tag, pending_name_at "
         "FROM lan_teams WHERE edition=%s ORDER BY approved_at IS NOT NULL, registered_at, name",
         (settings.edition,))
     for t in rows:
