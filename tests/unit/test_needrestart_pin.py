@@ -22,11 +22,19 @@ PINNED = [
     # The stats daemon is one process for the whole fleet; a restart mid-match drops log lines.
     "hlstatsx.service",
     "ktp-admin-bot.service",
+    # A restart of any of these mid-match drops stats, recordings or a distribution push.
+    "mysql.service",
+    "hltv-api.service",
+    "ktp-file-distributor.service",
+    "hltv-demo-renamer.service",
 ]
 # Neighbours that share a prefix with a pinned unit and must still restart normally.
 NOT_PINNED = [
-    "hltv-api.service",
-    "hltv-demo-renamer.service",
+    "hltv-api-old.service",
+    "hltv-demo-renamer-old.service",
+    "mysql-router.service",
+    "mysqld.service",
+    "ktp-file-distributor-old.service",
     "hlstatsx-ingest-monitor.service",
     "ktp-admin-bot-old.service",
     "nginx-debug.service",
@@ -58,7 +66,7 @@ def test_file_is_lf_only() -> None:
 
 def test_every_statement_is_an_override_to_zero() -> None:
     code = [l for l in DROPIN.read_text(encoding="utf-8").splitlines() if l and not l.startswith("#")]
-    assert len(code) == len(_patterns()) == 5
+    assert len(code) == len(_patterns()) == len(PINNED) - 1  # both hltv@ instances share one pattern
 
 
 def test_adds_to_override_rc_instead_of_replacing_it() -> None:

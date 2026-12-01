@@ -229,3 +229,52 @@ def test_the_deploy_order_warning_survives():
     for f in (TEXT, CRON.read_text(encoding="utf-8")):
         assert "#708" in f
     assert "DEPLOY ORDER" in CRON.read_text(encoding="utf-8")
+
+
+# --------------------------------------------------------------------------
+# delivery: a refused post is not a sent alert
+# --------------------------------------------------------------------------
+
+def run_posting(tmp_path, http):
+    """Real routing helper, a relay conf, and a curl that answers with `http`."""
+    if shutil.which("jq") is None:
+        pytest.skip("the payload is built with jq")
+    checker = tmp_path / "check-hltv-api-drift.py"
+    checker.write_text(STUB % (SECRET, 1), encoding="utf-8", newline="\n")
+    checker.chmod(0o755)
+    relay = tmp_path / "relay.conf"
+    relay.write_text("RELAY_URL=http://relay.invalid\nAUTH_SECRET=x\nALERT_CHANNEL=123\n",
+                     encoding="utf-8", newline="\n")
+    bindir = tmp_path / "bin"
+    bindir.mkdir()
+    curl = bindir / "curl"
+    curl.write_text('#!/usr/bin/env bash\nprintf "%s" "$FAKE_HTTP"\n', encoding="utf-8", newline="\n")
+    curl.chmod(0o755)
+    env = dict(os.environ)
+    env.update({
+        "PATH": "%s%s%s" % (bindir, os.pathsep, os.environ["PATH"]),
+        "FAKE_HTTP": http,
+        "KTP_DRIFT_CHECKER": str(checker),
+        "KTP_DRIFT_STATE": str(tmp_path / "state"),
+        "KTP_DRIFT_ROUTING": str(ROOT / "scripts" / "ktp-alert-routing.sh"),
+        "KTP_DRIFT_RELAY": str(relay),
+    })
+    p = subprocess.run([BASH, str(WRAPPER)], capture_output=True, text=True, env=env)
+    return p.returncode, p.stdout + p.stderr
+
+
+def test_a_refused_post_is_logged_as_not_delivered(tmp_path):
+    rc, out = run_posting(tmp_path, "500")
+    assert "alert NOT delivered" in out and "HTTP 500" in out, out
+    assert "posted (" not in out
+    assert rc == 1, "the checker's own exit code must still pass through"
+
+
+def test_an_accepted_post_is_logged_as_posted(tmp_path):
+    rc, out = run_posting(tmp_path, "204")
+    assert "posted (warn) HTTP 204" in out, out
+    assert "NOT delivered" not in out
+
+
+def test_the_relay_post_is_bounded():
+    assert "--max-time" in code_lines()

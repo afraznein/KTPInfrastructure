@@ -179,13 +179,11 @@ ktp_alert_route "$POST_SEVERITY" || exit 1
 TITLE="$KTP_ALERT_GLYPH $KTP_EMOJI $TITLE_TEXT"
 COLOR="$KTP_ALERT_COLOR"
 
-mkdir -p "$(dirname "$STATE_FILE")" 2>/dev/null && printf '%s\n' "$SEVERITY" > "$STATE_FILE"
-
 # Function to send Discord embed
 send_discord_embed() {
     local channel_id="$1"
     if [ -z "$channel_id" ]; then
-        return
+        return 0
     fi
 
     local payload=$(cat <<EOF
@@ -203,20 +201,36 @@ send_discord_embed() {
 EOF
 )
 
-    curl -s -X POST "$RELAY_URL" \
+    if ! curl -sS --fail --connect-timeout 10 --max-time 30 -X POST "$RELAY_URL" \
         -H "X-Relay-Auth: $AUTH_SECRET" \
         -H "Content-Type: application/json" \
-        -d "$payload"
+        -d "$payload"; then
+        echo ""
+        echo "$LOG_PREFIX post to channel $channel_id NOT delivered" >&2
+        return 1
+    fi
     echo ""
+}
+
+# Written only once every post this run owed has landed, so a lost page is re-sent next run.
+save_severity() {
+    mkdir -p "$(dirname "$STATE_FILE")" 2>/dev/null && printf '%s\n' "$SEVERITY" > "$STATE_FILE"
 }
 
 # The CHANNEL_HLTV_STATUS / _EXTERNAL pair is deliberately left alone: the two
 # ids are a routing decision for the operator, not something to collapse here.
 if hltv_restart_should_post "$SEVERITY" "$PREV_SEVERITY" || [ -n "${KTP_ALERT_ALWAYS_POST:-}" ]; then
     echo "$LOG_PREFIX Sending Discord notifications (severity=$POST_SEVERITY)..."
-    send_discord_embed "$CHANNEL_HLTV_STATUS"
-    send_discord_embed "$CHANNEL_HLTV_STATUS_EXTERNAL"
+    delivered=1
+    send_discord_embed "$CHANNEL_HLTV_STATUS" || delivered=0
+    send_discord_embed "$CHANNEL_HLTV_STATUS_EXTERNAL" || delivered=0
+    if [ "$delivered" -eq 1 ]; then
+        save_severity
+    else
+        echo "$LOG_PREFIX severity NOT saved, so the next run posts again" >&2
+    fi
 else
+    save_severity
     echo "$LOG_PREFIX Clean restart ($SUCCESS/$TOTAL connected) — digest line, no post."
     ktp_alert_spool_line hltv-restart-all info \
         "HLTV: $SUCCESS/$TOTAL proxies restarted and connected" ops-daily || true

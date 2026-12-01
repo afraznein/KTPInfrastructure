@@ -144,9 +144,13 @@ send_alert() {
     local payload
     payload=$(printf '{%s"embeds":[{"title":"%s","description":"%s","color":%s}],%s}' \
         "$content" "$safe_title" "$safe_desc" "$color" "$allowed_mentions")
-    curl -s -m 10 -X POST "$WEBHOOK_URL" \
+    # Non-zero when the post did not land, so callers keep their state and retry next minute.
+    if ! curl -sS --fail -m 10 -X POST "$WEBHOOK_URL" \
         -H "Content-Type: application/json" \
-        -d "$payload" >/dev/null 2>&1 || true
+        -d "$payload" >/dev/null; then
+        echo "$(date -Is) alert NOT delivered: $title" >&2
+        return 1
+    fi
 }
 
 # Enumerate which ports look down (cosmetic, for the alert body).
@@ -227,15 +231,18 @@ monitor_cron_gate() {
 }
 # <<< ktp-monitor-cron-gate
 
+PREV_CRON_STATE=$CRON_STATE
 monitor_cron_gate "$MONITOR_CRONS" "$EXPECTED" "$CRON_STATE" \
     "$RESTART_CRON_BACKUP" "$((RESTART_GRACE_MINUTES * 60))" "$(date +%s)"
 
 case "$CRON_VERDICT" in
     warn)
-        send_alert "⚠️ ${LOCATION} monitor cron INCOMPLETE — ${MONITOR_CRONS}/${EXPECTED}" "Auto-restart is not armed for every instance and no scheduled restart is in flight. A reboot now would leave instances down with nothing to bring them back. Check: crontab -l | grep monitor" 16776960
+        send_alert "⚠️ ${LOCATION} monitor cron INCOMPLETE — ${MONITOR_CRONS}/${EXPECTED}" "Auto-restart is not armed for every instance and no scheduled restart is in flight. A reboot now would leave instances down with nothing to bring them back. Check: crontab -l | grep monitor" 16776960 \
+            || CRON_STATE=$PREV_CRON_STATE
         ;;
     clear)
-        send_alert "✅ ${LOCATION} monitor cron re-armed — ${MONITOR_CRONS}/${EXPECTED}" "Auto-restart is armed for every instance again." 3066993
+        send_alert "✅ ${LOCATION} monitor cron re-armed — ${MONITOR_CRONS}/${EXPECTED}" "Auto-restart is armed for every instance again." 3066993 \
+            || CRON_STATE=$PREV_CRON_STATE
         ;;
 esac
 
@@ -286,12 +293,12 @@ for mount in $DISK_MOUNTS; do
     disk_gate "$mount" "${pct:-}" "${ipct:-}" "$DISK_PCT_WARN" "$DISK_PCT_CLEAR" "$was"
     case "$DISK_VERDICT" in
         warn)
-            send_alert "💽 ${LOCATION} disk ${mount} at ${pct}% (inodes ${ipct:-?}%)" "Above ${DISK_PCT_WARN}%. Demos, HLTV recordings and logs land here; a full disk stops recording first and the server second. Check: df -h ${mount}; du -sh ~/dod-*/serverfiles/dod/*.dem 2>/dev/null | sort -h | tail" 16776960
-            was=1
+            send_alert "💽 ${LOCATION} disk ${mount} at ${pct}% (inodes ${ipct:-?}%)" "Above ${DISK_PCT_WARN}%. Demos, HLTV recordings and logs land here; a full disk stops recording first and the server second. Check: df -h ${mount}; du -sh ~/dod-*/serverfiles/dod/*.dem 2>/dev/null | sort -h | tail" 16776960 \
+                && was=1
             ;;
         clear)
-            send_alert "✅ ${LOCATION} disk ${mount} back to ${pct}%" "Below ${DISK_PCT_CLEAR}% again." 3066993
-            was=0
+            send_alert "✅ ${LOCATION} disk ${mount} back to ${pct}%" "Below ${DISK_PCT_CLEAR}% again." 3066993 \
+                && was=0
             ;;
     esac
     [ "$was" -eq 1 ] && NEW_DISK_WARN="${NEW_DISK_WARN}${mount} "
@@ -309,18 +316,20 @@ if [ "$CONSECUTIVE_BAD" -ge "$THRESHOLD_MINUTES" ] && [ "$ALERT_STATE" = "health
     else
         PORTS_LINE="**Missing:** (no port missing from enumeration — investigate count source mismatch)"
     fi
-    send_alert \
+    if send_alert \
         "🚨 ${LOCATION} DEGRADED — ${RUNNING}/${EXPECTED} hlds_linux" \
         "Below expected for **${CONSECUTIVE_BAD} min**.
 ${PORTS_LINE}" \
-        15158332
-    ALERT_STATE=unhealthy
+        15158332; then
+        ALERT_STATE=unhealthy
+    fi
 elif [ "$RUNNING" -eq "$EXPECTED" ] && [ "$ALERT_STATE" = "unhealthy" ]; then
-    send_alert \
+    if send_alert \
         "✅ ${LOCATION} recovered — ${RUNNING}/${EXPECTED} hlds_linux" \
         "Back to expected instance count. Outage window: previous alert → now." \
-        3066993
-    ALERT_STATE=healthy
+        3066993; then
+        ALERT_STATE=healthy
+    fi
 fi
 
 # Persist state
