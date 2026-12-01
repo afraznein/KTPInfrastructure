@@ -14,7 +14,9 @@ data and stay a separate, later step.
 
 Outputs, all written next to this script:
   ratings_current.json   -- ratings after this run (the operative set)
-  weekly_digest.md       -- human-readable report for the week
+  weekly_digest.md       -- human-readable report for the week (run artifact only)
+  weekly_issue.md        -- the same report without per-player lines, for the
+                            public issue
   weekly_summary.json    -- machine-readable, for the CI job to open an issue
 
 Deliberately recomputes the whole ladder from scratch every run rather than
@@ -190,6 +192,18 @@ def upset_dossiers(key, upsets, bindings, matches):
         if d:
             built.append(d)
     return DOSSIER.render(built)
+
+
+DOSSIERS_ELSEWHERE = ("Per-player notes on these upsets are in this run's `mmr-weekly` "
+                      "artifact, not in this public issue.")
+
+
+def public_body(digest, dossier_span):
+    """The digest minus the per-player dossier lines at digest[start:end]."""
+    start, end = dossier_span
+    if start == end:
+        return list(digest)
+    return digest[:start] + ["", DOSSIERS_ELSEWHERE] + digest[end:]
 
 
 def apply_performance(key, matches, bindings, strength):
@@ -636,6 +650,7 @@ def main():
         winner = r["home"] if r["y"] == 1.0 else r["away"]
         digest.append(f"| {r['home']} vs {r['away']} | {r['division']} | {lean} | {conf:.0%}{ev} | "
                       f"{winner} {r['home_score']}-{r['away_score']} | {'yes' if r['correct'] else 'NO'} |")
+    dossier_span = (0, 0)
     if upsets:
         digest += ["", f"## Upsets worth a look ({len(upsets)})\n",
                    "Matches the model called confidently and got wrong -- confident meaning after "
@@ -647,7 +662,9 @@ def main():
             winner = r["home"] if r["y"] == 1.0 else r["away"]
             digest.append(f"| {r['home']} vs {r['away']} | {lean} | "
                           f"{max(r['p_home'], 1-r['p_home']):.0%} | {winner} | {r['margin']} |")
+        start = len(digest)
         digest += upset_dossiers(args.key, upsets[-8:], counts.get("bindings") or {}, matches)
+        dossier_span = (start, len(digest))
     if cand:
         scored = cand[0]["n"] if cand else 0
         how = (f"trained on the first {WALK_FORWARD_BURN_IN} matches, then scored on every one of "
@@ -672,6 +689,8 @@ def main():
                            "anything about the rating system. An ACCURACY gap is an ordering "
                            "difference, and ordering is what seeding consumes."]
     (HERE / "weekly_digest.md").write_text("\n".join(digest) + "\n", encoding="utf-8")
+    (HERE / "weekly_issue.md").write_text(
+        "\n".join(public_body(digest, dossier_span)) + "\n", encoding="utf-8")
     summary = dict(
         generated_at=now, completed_matches=len(matches), pending=counts["pending"],
         ringer_appearances=counts.get("ringer_appearances", 0),
