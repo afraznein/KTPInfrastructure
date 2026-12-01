@@ -47,6 +47,8 @@ NOT_SERVED_AS_TRACKED = {
         "source for build_site.py; lan-web serves the built dist/, not this file",
     "sites/support-web/design/prototype.html":
         "design mockup of the retired support app; nothing serves it",
+    "sites/support-web/app/templates/index.html":
+        "template of the retired support app; its vhost is gone",
 }
 
 USER_AGENT = "ktp-static-page-drift/1"
