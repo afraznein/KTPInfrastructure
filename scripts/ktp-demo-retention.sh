@@ -57,6 +57,16 @@ declare -A RETENTION=(
     [scrim]=30
 )
 
+# Tiers kept forever. Not swept and not in RETENTION; listed so the Sunday notice states it.
+PERMANENT_TIERS=(ktp)
+
+declare -A TIER_LABEL=(
+    [ktp]="official KTP match demos"
+    [draft]="drafts"
+    [12man]="12-man"
+    [scrim]="scrim"
+)
+
 # Discord channels for preview alerts
 DISCORD_CONF="/etc/ktp/discord-relay.conf"
 # shellcheck source=/dev/null
@@ -240,6 +250,35 @@ run_delete() {
     fi
 }
 
+# One standing line built from the tables above, so it cannot drift from what delete does.
+# Tiers sharing a day count are grouped; longest retention first, then name order.
+retention_line() {
+    local t d line=""
+    local -a perm=() groups=() names
+    for t in "${PERMANENT_TIERS[@]}"; do perm+=("${TIER_LABEL[$t]:-$t}"); done
+    local -a days_desc
+    mapfile -t days_desc < <(for t in "${!RETENTION[@]}"; do echo "${RETENTION[$t]}"; done | sort -rnu)
+    for d in "${days_desc[@]}"; do
+        names=()
+        while IFS= read -r t; do names+=("${TIER_LABEL[$t]:-$t}"); done             < <(for t in "${!RETENTION[@]}"; do [ "${RETENTION[$t]}" = "$d" ] && echo "$t"; done | sort)
+        local n=${#names[@]} joined="" i
+        for ((i = 0; i < n; i++)); do
+            if [ "$i" -eq 0 ]; then joined="${names[$i]}"
+            elif [ "$i" -eq $((n - 1)) ]; then joined+=" and ${names[$i]}"
+            else joined+=", ${names[$i]}"; fi
+        done
+        groups+=("${joined} ${d} days")
+    done
+    local i
+    for ((i = 0; i < ${#perm[@]}; i++)); do
+        line+="${line:+ · }${perm[$i]} are kept permanently"
+    done
+    for ((i = 0; i < ${#groups[@]}; i++)); do
+        line+="${line:+ · }${groups[$i]}"
+    done
+    printf 'Retention: %s' "$line"
+}
+
 # ---- preview mode (Sunday lookahead) ----
 run_preview() {
     [ -d "$DEMO_ROOT" ] || { echo "[$(ts)] ERROR: demo root missing" >&2; exit 1; }
@@ -289,7 +328,7 @@ run_preview() {
     for r in "${rows[@]}"; do
         desc+="• ${r}"$'\n'
     done
-    desc+=$'\n'"**Archive browser:** ${ARCHIVE_URL}"$'\n\n'
+    desc+=$'\n'"$(retention_line)"$'\n\n'"**Archive browser:** ${ARCHIVE_URL}"$'\n\n'
     desc+="_To preserve a demo, download it from the archive before the daily 04:30 ET cleanup._"
 
     echo "[$(ts)] preview: posting to KTP + 1.3 Community"

@@ -205,3 +205,31 @@ def test_short_tiers_are_swept_at_thirty_days(tmp_path: Path, tier: str):
     assert r.returncode == 0, r.stderr
     assert not over.exists()
     assert under.exists()
+
+
+RETENTION_LINE = (
+    "Retention: official KTP match demos are kept permanently"
+    " · drafts 180 days · 12-man and scrim 30 days"
+)
+
+
+def test_preview_carries_the_standing_retention_line(tree: Path):
+    r = _run(tree, "preview", PREVIEW_WINDOW_DAYS="400")
+    assert r.returncode == 0, r.stderr
+    assert RETENTION_LINE in r.stdout
+    assert r.stdout.index(RETENTION_LINE) < r.stdout.index("Archive browser:")
+
+
+def test_retention_line_follows_the_table(tree: Path, tmp_path: Path):
+    """Changing a value in RETENTION must change the line; nothing else states it."""
+    src = SCRIPT.read_text()
+    assert "[scrim]=30" in src
+    shutil.copy(SCRIPT.parent / "ktp-alert-routing.sh", tmp_path)
+    edited = tmp_path / "ktp-demo-retention.sh"
+    edited.write_text(src.replace("[scrim]=30", "[scrim]=45"), newline="\n")
+    env = dict(os.environ, DEMO_ROOT=str(tree), SKIP_DISCORD="1", PREVIEW_WINDOW_DAYS="400")
+    r = subprocess.run(["bash", str(edited), "preview"], capture_output=True,
+                       text=True, env=env, timeout=120)
+    assert r.returncode == 0, r.stderr
+    assert "drafts 180 days · scrim 45 days · 12-man 30 days" in r.stdout
+    assert RETENTION_LINE not in r.stdout
