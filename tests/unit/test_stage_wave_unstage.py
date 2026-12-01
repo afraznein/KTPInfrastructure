@@ -107,3 +107,14 @@ def test_a_host_the_fleet_list_does_not_know_is_could_not_look(harness):
     assert len(harness.staged()) == 5
     (wave,) = harness.waves()
     assert not wave.get("cancelled_at")
+
+
+def test_unstaging_a_reconciled_wave_is_a_finding(harness):
+    import json
+    wave_id = _stage(harness)
+    path = next(harness.ledger_dir.glob("wave-*.json"))
+    entry = json.loads(path.read_text(encoding="utf-8"))
+    entry["reconciled_at"], entry["reconciled_by"] = 1, "reconcile"
+    path.write_text(json.dumps(entry), encoding="utf-8")
+    assert harness.main("--unstage", wave_id, "--reason", "r") == 1
+    assert len(harness.staged()) == 5

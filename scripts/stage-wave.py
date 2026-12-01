@@ -831,16 +831,21 @@ def unwind_failed_stage(outcomes, artifacts, keep, targets):
         print(f"  WARNING: a .new with another md5 sits at {len(foreign)} target(s) and will swap "
               f"at 03:00 regardless: {', '.join(f'{hk}:{p} {b}' for hk, p, b in foreign)}",
               file=sys.stderr)
+    # A foreign .new where this stage's own rename ended in rename_fail is this stage's
+    # wrong bytes that the upload could not discard.
     return sorted(k for k, st in states.items()
-                  if st == "present" or (st == "unconfirmed" and k not in never_renamed))
+                  if st == "present"
+                  or (st == "unconfirmed" and k not in never_renamed)
+                  or (st == "foreign" and status.get(k) == "rename_fail"))
 
 
 def unstage(wave_id, reason):
     """Remove a recorded wave's `.new` files, verify, then cancel it in the ledger.
 
     Exit codes: 0 unstaged and cancelled, or already cancelled; 1 a file would
-    not go, the fleet shows the wave already (partly) activated, or a same-named
-    `.new` with another md5 will still swap tonight; 2 could not look (no such
+    not go, the wave was reconciled or the fleet shows it already (partly)
+    activated, or a same-named `.new` with another md5 will still swap tonight;
+    2 could not look (no such
     wave, a host unread, or a host the fleet list no longer knows).
     """
     waves = {e["wave_id"]: (p, e) for p, e in ledger.load_waves(include_reconciled=True)}
@@ -857,7 +862,7 @@ def unstage(wave_id, reason):
     if entry.get("reconciled_at"):
         print(f"wave {wave_id} was reconciled -- it shipped, so there is nothing to unstage.",
               file=sys.stderr)
-        return 2
+        return 1
     arts = [(a["basename"], a.get("remote_dir") or "", a["md5"]) for a in entry["artifacts"]]
     unrouted = [b for b, d, _ in arts if not d]
     if unrouted:

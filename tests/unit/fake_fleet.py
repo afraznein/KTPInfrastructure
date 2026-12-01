@@ -57,6 +57,7 @@ class FakeFleet:
         self.exec_down: set[str] = set()
         self.exec_fail_if = None   # callable(hk, cmd) -> bool: that one command raises
         self.exec_lose_reply_if = None   # callable(hk, cmd) -> bool: runs, then raises
+        self.exec_before = None   # callable(hk, cmd): runs first, e.g. to change a file underneath
         self.put_faults: dict[tuple[str, int, str], str] = {}
         self.exec_log: list[tuple[str, str]] = []
         self.puts: list[tuple[str, str]] = []
@@ -104,6 +105,8 @@ class FakeFleet:
 
     def run(self, hk: str, cmd: str) -> bytes:
         self.exec_log.append((hk, cmd))
+        if self.exec_before:
+            self.exec_before(hk, cmd)
         if hk in self.exec_down or (self.exec_fail_if and self.exec_fail_if(hk, cmd)):
             raise OSError(f"fake: exec on {hk} refused")
         r = subprocess.run([_bash(), "-c", self.rewrite(hk, cmd)], capture_output=True,

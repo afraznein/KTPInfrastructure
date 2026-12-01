@@ -175,3 +175,30 @@ def test_the_window_is_checked_again_right_before_staging(harness):
     code = harness.main("--hosts", "denver", *harness.stage_args())
     assert "02:50-03:15 ET" in str(code)
     assert harness.fleet.puts == []
+
+
+def _corrupt_partial_before_rename(h, port):
+    """Changes the partial after its md5 check, so the md5 after the rename is wrong."""
+    def before(hk, cmd):
+        if hk == "denver" and cmd.startswith("mv -f '") and f"dod-{port}" in cmd:
+            p = h.fleet.instance("denver", port) / MODULES / f"{MODULE}.new.partial"
+            p.write_bytes(b"bytes changed under the rename")
+    return before
+
+
+def test_a_wrong_md5_after_the_rename_is_discarded(harness):
+    harness.fleet.exec_before = _corrupt_partial_before_rename(harness, 27017)
+    code = harness.main("--hosts", "denver", *harness.stage_args())
+    assert "nothing will activate" in str(code)
+    assert harness.staged() == []
+    assert harness.waves() == []
+
+
+def test_a_wrong_md5_file_that_could_not_be_discarded_is_counted(harness):
+    harness.fleet.exec_before = _corrupt_partial_before_rename(harness, 27017)
+    harness.fleet.exec_fail_if = (
+        lambda hk, cmd: cmd.startswith("rm -f '") and cmd.endswith(f"{MODULE}.new'"))
+    code = harness.main("--hosts", "denver", *harness.stage_args())
+    assert "PARTIAL: 1 instance(s) WILL ACTIVATE" in str(code)
+    (wave,) = harness.waves()
+    assert wave["partial"]["will_activate"] == ["denver:27017"]
