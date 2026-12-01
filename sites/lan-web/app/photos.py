@@ -47,5 +47,25 @@ def make(stored_name: str) -> bool:
         return False
 
 
+# Pillow format names for the extensions the gallery accepts.
+IMAGE_FORMATS = {"JPEG", "PNG", "WEBP", "GIF"}
+
+
+def image_check(path) -> bool | None:
+    """True if the file decodes as an accepted image, False if not, None if
+    Pillow is missing. Unlike the thumbnail, this one is not optional."""
+    try:
+        from PIL import Image
+    except ImportError:
+        return None
+    try:
+        with Image.open(path) as im:
+            fmt = im.format
+            im.verify()
+        return fmt in IMAGE_FORMATS
+    except Exception:
+        return False
+
+
 def has_thumb(stored_name: str) -> bool:
     return bool(stored_name) and thumb_path(stored_name).is_file()

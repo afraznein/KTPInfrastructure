@@ -2,12 +2,14 @@
 
 Browser equivalent of tools/lan_admin.py — create teams, add/remove players,
 set captains, link Discord IDs. All routes require_admin."""
+import pymysql
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import RedirectResponse
 from starlette.concurrency import run_in_threadpool
 
 from .. import (admin_audit, audit, auth, bracket, common, db, mapskip, notify,
                 parse, seeding)
+from .. import registration as reg
 from .. import schedule as sched
 from ..config import settings
 from ..templating import templates
@@ -15,20 +17,15 @@ from ..templating import templates
 router = APIRouter()
 
 
-def _norm_steam(raw: str) -> str | None:
-    """Store Steam IDs in the STEAM_universe:Y:Z form the AC tables use.
-
-    60 of 62 rows were typed bare and one carried a trailing backtick, so a
-    verbatim join to ktp_ac_players matched 2. Prepends to whatever was entered
-    rather than composing a prefix -- the AC side is not uniformly STEAM_0, and
-    inventing the universe digit would point the row at a different account.
-    """
-    s = (raw or "").strip().strip("`'\"")
-    if not s:
-        return None
-    if s.upper().startswith("STEAM_"):
-        return "STEAM_" + s[6:]
-    return "STEAM_" + s if s.count(":") == 2 else s
+def _staff_steam(raw) -> str:
+    """A staff-typed SteamID in the registration form's spelling, or a 400.
+    Bare 'X:Y:Z' and stray quotes are accepted, since that is how rosters arrive."""
+    r = reg.coerce_steam_id(raw)
+    if r.ok:
+        return r.legacy
+    if r.reason == "empty":
+        raise HTTPException(400, "Player Steam ID required.")
+    raise HTTPException(400, "That SteamID is not in a form we recognise. " + reg.STEAM_ID_HELP)
 
 
 def _player_note(display, steam, discord) -> str:
@@ -36,6 +33,11 @@ def _player_note(display, steam, discord) -> str:
     Discord id is in it because rewriting one silently re-attributes every
     grant that took its label from the roster."""
     return f"{display or '?'} / {steam or '-'} / discord {discord or '-'}"
+
+
+def _paid_mark(p) -> str:
+    """The paid mark lives on the row being deleted, so the audit note keeps it."""
+    return f" (paid {p['paid_at']})" if p.get("paid_at") else ""
 
 
 def _team_note(name, tag) -> str:
@@ -406,9 +408,10 @@ async def team_add(request: Request):
             admin_audit.stmt_request(request, "team_add", f"team:{name}",
                                      None, _team_note(name, tag)),
         ])
-    except Exception:
-        raise HTTPException(400, f"Could not add team (name {name!r} may already exist "
-                                 f"in {settings.edition}).")
+    except db.IntegrityError as e:
+        if db.integrity_cause(e) != "name":
+            raise
+        raise HTTPException(400, f"A team called {name!r} already exists in {settings.edition}.")
     return RedirectResponse(request.url_for("admin"), status_code=303)
 
 
@@ -423,17 +426,23 @@ async def team_edit(request: Request):
     if not name:
         raise HTTPException(400, "Team name required.")
     tag = (f.get("tag") or "").strip() or None
-    prior = db.query_one("SELECT name, tag FROM lan_teams WHERE id=%s", (team_id,))
-    before = _team_note(prior["name"], prior["tag"]) if prior else None
+    prior = db.query_one("SELECT name, tag FROM lan_teams WHERE id=%s AND edition=%s",
+                         (team_id, settings.edition))
+    if prior is None:  # gone, or another edition's: nothing to change and nothing to record
+        return RedirectResponse(request.url_for("admin"), status_code=303)
+    before = _team_note(prior["name"], prior["tag"])
     after = _team_note(name, tag)
-    stmts = [("UPDATE lan_teams SET name=%s, tag=%s WHERE id=%s", (name, tag, team_id))]
-    if before is not None and before != after:
+    stmts = [("UPDATE lan_teams SET name=%s, tag=%s WHERE id=%s AND edition=%s",
+              (name, tag, team_id, settings.edition))]
+    if before != after:
         stmts.append(admin_audit.stmt_request(request, "team_edit", f"team:{team_id}",
                                               before, after))
     try:
         db.execute_all(stmts)
-    except Exception:
-        raise HTTPException(400, f"Could not rename (name {name!r} may already be taken).")
+    except db.IntegrityError as e:
+        if db.integrity_cause(e) != "name":
+            raise
+        raise HTTPException(400, f"A team called {name!r} already exists in {settings.edition}.")
     return RedirectResponse(request.url_for("admin"), status_code=303)
 
 
@@ -444,21 +453,27 @@ async def team_delete(request: Request):
     team_id = parse.as_int(f.get("team_id"))
     if team_id is None:
         raise HTTPException(400, "A team id is required.")
-    prior = db.query_one("SELECT name, tag FROM lan_teams WHERE id=%s", (team_id,))
+    prior = db.query_one("SELECT name, tag FROM lan_teams WHERE id=%s AND edition=%s",
+                         (team_id, settings.edition))
     if prior is None:  # nothing to delete; a row here asserts a change that never happened
         return RedirectResponse(request.url_for("admin"), status_code=303)
     # The roster goes with the team and leaves no trace of its own, so the names
     # are in the row: this is the only record that those players were ever here.
     roster = db.query_all(
-        "SELECT display_name FROM lan_players WHERE team_id=%s ORDER BY display_name",
-        (team_id,))
+        "SELECT display_name, paid_at FROM lan_players WHERE team_id=%s AND edition=%s "
+        "ORDER BY display_name", (team_id, settings.edition))
     note = _team_note(prior["name"], prior["tag"])
     if roster:
-        note += " · " + ", ".join(p["display_name"] or "?" for p in roster)
-    db.execute_all([
-        ("DELETE FROM lan_teams WHERE id=%s", (team_id,)),  # players cascade
-        admin_audit.stmt_request(request, "team_delete", f"team:{team_id}", note, None),
-    ])
+        note += " · " + ", ".join((p["display_name"] or "?") + _paid_mark(p) for p in roster)
+    try:
+        db.execute_all([
+            ("DELETE FROM lan_teams WHERE id=%s AND edition=%s",
+             (team_id, settings.edition)),  # players cascade
+            admin_audit.stmt_request(request, "team_delete", f"team:{team_id}", note, None),
+        ])
+    except pymysql.err.IntegrityError:
+        raise HTTPException(400, f"{prior['name']} is in the schedule or the bracket, so it "
+                                 "cannot be deleted. Take it out of the draw first.")
     return RedirectResponse(request.url_for("admin"), status_code=303)
 
 
@@ -472,9 +487,10 @@ async def player_add(request: Request):
     display = (f.get("display_name") or "").strip()
     if not display:
         raise HTTPException(400, "Player alias required.")
-    steam = _norm_steam(f.get("steam_id"))
-    if not steam:
-        raise HTTPException(400, "Player Steam ID required.")
+    steam = _staff_steam(f.get("steam_id"))
+    owner = reg.steam_owner(reg.steam_key(steam))
+    if owner:
+        raise HTTPException(400, f"That SteamID is already {owner} in {settings.edition}.")
     discord = parse.snowflake(f.get("discord_id"))
     is_cap = 1 if f.get("is_captain") else 0
     stmts = []
@@ -488,10 +504,16 @@ async def player_add(request: Request):
                                           None, _player_note(display, steam, discord)))
     try:
         db.execute_all(stmts)
-    except Exception:
-        # The edition is in the foreign key too, so a team from a past event refuses here.
-        raise HTTPException(400, "Could not add player (that Discord ID may already be on a "
-                                 f"{settings.edition} team, or the team is from another edition).")
+    except db.IntegrityError as e:
+        cause = db.integrity_cause(e)
+        if cause == "discord":
+            raise HTTPException(400, f"That Discord ID is already on a {settings.edition} team.")
+        if cause == "steam":
+            raise HTTPException(400, f"That SteamID is already on a {settings.edition} team.")
+        if cause == "foreign_key":
+            # The edition is in the foreign key too, so a team from a past event refuses here.
+            raise HTTPException(400, f"That team is not in {settings.edition}.")
+        raise
     return RedirectResponse(request.url_for("admin"), status_code=303)
 
 
@@ -511,9 +533,13 @@ async def player_edit(request: Request):
     if not display:
         raise HTTPException(400, "Player alias required.")
     prior = db.query_one(
-        "SELECT display_name, steam_id, discord_id FROM lan_players WHERE id=%s", (pid,))
-    stmts = [("UPDATE lan_players SET display_name=%s WHERE id=%s", (display, pid))]
-    if prior is not None and prior["display_name"] != display:
+        "SELECT display_name, steam_id, discord_id FROM lan_players WHERE id=%s AND edition=%s",
+        (pid, settings.edition))
+    if prior is None:  # gone, or another edition's: nothing to change and nothing to record
+        return RedirectResponse(request.url_for("admin"), status_code=303)
+    stmts = [("UPDATE lan_players SET display_name=%s WHERE id=%s AND edition=%s",
+              (display, pid, settings.edition))]
+    if prior["display_name"] != display:
         stmts.append(admin_audit.stmt_request(
             request, "player_edit", f"player:{pid}",
             _player_note(prior["display_name"], prior["steam_id"], prior["discord_id"]),
@@ -530,14 +556,15 @@ async def player_delete(request: Request):
     if pid is None:
         raise HTTPException(400, "A player id is required.")
     prior = db.query_one(
-        "SELECT display_name, steam_id, discord_id FROM lan_players WHERE id=%s", (pid,))
+        "SELECT display_name, steam_id, discord_id, paid_at FROM lan_players "
+        "WHERE id=%s AND edition=%s", (pid, settings.edition))
     if prior is None:  # nothing to delete; a row here asserts a change that never happened
         return RedirectResponse(request.url_for("admin"), status_code=303)
     db.execute_all([
-        ("DELETE FROM lan_players WHERE id=%s", (pid,)),
+        ("DELETE FROM lan_players WHERE id=%s AND edition=%s", (pid, settings.edition)),
         admin_audit.stmt_request(request, "player_delete", f"player:{pid}",
                                  _player_note(prior["display_name"], prior["steam_id"],
-                                              prior["discord_id"]), None),
+                                              prior["discord_id"]) + _paid_mark(prior), None),
     ])
     return RedirectResponse(request.url_for("admin"), status_code=303)
 
@@ -553,15 +580,18 @@ async def player_captain(request: Request):
     # Off-team or missing player: the clear-then-set pair would have stripped the
     # team's captain and set the badge on somebody else's roster row.
     prior = db.query_one(
-        "SELECT display_name, is_captain FROM lan_players WHERE id=%s AND team_id=%s",
-        (pid, team_id))
+        "SELECT display_name, is_captain FROM lan_players WHERE id=%s AND team_id=%s "
+        "AND edition=%s", (pid, team_id, settings.edition))
     if prior is None or prior["is_captain"]:
         return RedirectResponse(request.url_for("admin"), status_code=303)
     outgoing = db.query_one(
-        "SELECT display_name FROM lan_players WHERE team_id=%s AND is_captain=1", (team_id,))
+        "SELECT display_name FROM lan_players WHERE team_id=%s AND edition=%s AND is_captain=1",
+        (team_id, settings.edition))
     db.execute_all([
-        ("UPDATE lan_players SET is_captain=0 WHERE team_id=%s", (team_id,)),
-        ("UPDATE lan_players SET is_captain=1 WHERE id=%s", (pid,)),
+        ("UPDATE lan_players SET is_captain=0 WHERE team_id=%s AND edition=%s",
+         (team_id, settings.edition)),
+        ("UPDATE lan_players SET is_captain=1 WHERE id=%s AND edition=%s",
+         (pid, settings.edition)),
         admin_audit.stmt_request(request, "player_captain", f"team:{team_id}",
                                  outgoing["display_name"] if outgoing else None,
                                  prior["display_name"]),

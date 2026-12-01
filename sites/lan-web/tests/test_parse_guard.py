@@ -126,6 +126,9 @@ def test_a_real_schedule_id_still_attaches():
 def staff_db(fake_db):
     fake_db.add("FROM lan_admins ORDER BY added_at", [{"discord_id": DID, "label": "nein"}])
     fake_db.add("FROM lan_settings", None)
+    # the SteamID duplicate check on player add: nobody holds it yet
+    fake_db.add("SELECT id, display_name, steam_id FROM lan_players WHERE edition", [])
+    fake_db.add("FROM lan_player_aliases a", [])
     return fake_db
 
 
@@ -139,7 +142,7 @@ def staff(client, staff_db):
 def test_adding_a_player_with_a_junk_discord_id_stores_null(staff, staff_db, bad):
     r = staff.post("/admin/player/add",
                    data={"team_id": "3", "display_name": "nein",
-                         "steam_id": "0:1", "discord_id": bad},
+                         "steam_id": "0:0:1", "discord_id": bad},
                    follow_redirects=False)
     assert r.status_code == 303
     assert staff_db.writes[0][1][2] is None            # discord_id column
@@ -148,7 +151,7 @@ def test_adding_a_player_with_a_junk_discord_id_stores_null(staff, staff_db, bad
 def test_adding_a_player_with_a_real_discord_id_stores_it(staff, staff_db):
     r = staff.post("/admin/player/add",
                    data={"team_id": "3", "display_name": "nein",
-                         "steam_id": "0:1", "discord_id": REAL},
+                         "steam_id": "0:0:1", "discord_id": REAL},
                    follow_redirects=False)
     assert r.status_code == 303
     assert staff_db.writes[0][1][2] == int(REAL)

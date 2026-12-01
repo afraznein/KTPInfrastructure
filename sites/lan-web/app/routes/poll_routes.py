@@ -2,7 +2,7 @@
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import RedirectResponse
 
-from .. import auth, common, db, event_field, seeding
+from .. import admin_audit, auth, common, db, event_field, parse, seeding
 from .. import schedule as sched
 from ..templating import templates
 
@@ -44,7 +44,13 @@ async def poll_submit(request: Request):
     if not seeding.poll_is_open():
         raise HTTPException(403, "The seeding poll is closed.")
     form = await request.form()
-    ranks = {int(k[5:]): int(v) for k, v in form.items() if k.startswith("rank_") and v}
+    ranks = {}
+    for k, v in form.items():
+        if k.startswith("rank_") and v:
+            tid, rank = parse.as_int(k[5:]), parse.as_int(v)
+            if tid is None or rank is None:
+                raise HTTPException(400, "Rank every other team exactly once, 1..N with no repeats.")
+            ranks[tid] = rank
     teams = _teams_by_id()
     _require_seeded_team(teams, ident)
     others = [tid for tid in teams if tid != ident["team_id"]]
@@ -101,14 +107,14 @@ def seeds_page(request: Request):
 @router.post("/admin/poll/open")
 def poll_open(request: Request):
     auth.require_admin(request)
-    seeding.set_setting("poll_open", "1")
+    admin_audit.setting_change(request, "poll_open", "poll_open", "1")
     return RedirectResponse(url=request.url_for("seeds"), status_code=303)
 
 
 @router.post("/admin/poll/close")
 def poll_close(request: Request):
     auth.require_admin(request)
-    seeding.set_setting("poll_open", "0")
+    admin_audit.setting_change(request, "poll_close", "poll_open", "0")
     return RedirectResponse(url=request.url_for("seeds"), status_code=303)
 
 
@@ -116,4 +122,5 @@ def poll_close(request: Request):
 def poll_compute(request: Request):
     auth.require_admin(request)
     seeding.compute_and_store()
+    admin_audit.log_request(request, "seeds_compute", "seeds")
     return RedirectResponse(url=request.url_for("seeds"), status_code=303)

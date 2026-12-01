@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 
 from app import auth, config, identity, match_stats, registration, roster_history
-from app.routes import identity_routes
+from app.routes import admin_routes, identity_routes, public
 from test_team_registration import ADMIN, NEW, OLD, OTHER, SqliteDB, sign_in
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
@@ -35,7 +35,7 @@ def sdb(monkeypatch):
 @pytest.fixture
 def cfg(monkeypatch):
     s = replace(config.settings, edition=NEW, admin_discord_ids=frozenset({ADMIN}))
-    for mod in (auth, registration, identity, identity_routes):
+    for mod in (auth, registration, identity, identity_routes, admin_routes, public):
         monkeypatch.setattr(mod, "settings", s)
     return s
 

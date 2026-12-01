@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Phase-0 admin CLI: populate LAN teams/players until the admin UI lands.
+"""Admin CLI: add LAN teams and players from a shell (the staff page does the same).
 
   python tools/lan_admin.py add-team   --name "Money Crew" --tag MC
   python tools/lan_admin.py add-player  --team "Money Crew" --display ck \
@@ -12,6 +12,7 @@ import argparse
 import sys
 
 from app import db
+from app import registration as reg
 from app.config import settings
 
 
@@ -26,10 +27,19 @@ def add_player(a):
                         (settings.edition, a.team))
     if not team:
         sys.exit(f"no team named {a.team!r} in {settings.edition} — add it first with add-team")
+    steam = None
+    if a.steam:
+        r = reg.coerce_steam_id(a.steam)
+        if not r.ok:
+            sys.exit(f"{a.steam!r} is not a SteamID we recognise. {reg.STEAM_ID_HELP}")
+        steam = r.legacy
+        owner = reg.steam_owner(reg.steam_key(steam))
+        if owner:
+            sys.exit(f"that SteamID is already {owner} in {settings.edition}")
     pid = db.execute(
         "INSERT INTO lan_players (edition, team_id, discord_id, discord_name, steam_id, display_name, is_captain) "
         "VALUES (%s, %s, %s, %s, %s, %s, %s)",
-        (settings.edition, team["id"], a.discord, a.discord_name, a.steam, a.display, 1 if a.captain else 0),
+        (settings.edition, team["id"], a.discord, a.discord_name, steam, a.display, 1 if a.captain else 0),
     )
     print(f"player #{pid}: {a.display} -> {a.team}{' (captain)' if a.captain else ''}")
 
@@ -52,7 +62,7 @@ def list_all(_a):
 
 
 def main():
-    ap = argparse.ArgumentParser(description="WSDoD LAN 2026 Phase-0 admin CLI")
+    ap = argparse.ArgumentParser(description="WSDoD LAN admin CLI")
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     p = sub.add_parser("add-team")

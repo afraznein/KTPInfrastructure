@@ -35,7 +35,7 @@ CREATE TABLE lan_settings (k TEXT PRIMARY KEY, v TEXT);
 
 
 def _sqlite(sql: str) -> str:
-    return (sql.replace("%s", "?")
+    return (sql.replace("%s", "?").replace(" FOR UPDATE", "")
             .replace("ON DUPLICATE KEY UPDATE v=VALUES(v)", "ON CONFLICT(k) DO UPDATE SET v=excluded.v"))
 
 

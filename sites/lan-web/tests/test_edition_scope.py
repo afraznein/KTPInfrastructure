@@ -14,7 +14,7 @@ import pytest
 
 from app import auth, config, db
 from app.routes import admin_routes
-from conftest import sign_in
+from conftest import as_mysql_errors, sign_in
 
 MIGRATION = Path(__file__).resolve().parent.parent / "migrations" / "0020_edition_scope.sql"
 ME = 218890328273321984
@@ -66,6 +66,9 @@ def _schema() -> str:
       FOREIGN KEY ({', '.join(cols)}) REFERENCES {ref} ({', '.join(refcols)}) ON DELETE CASCADE);
     CREATE TABLE lan_admin_audit (
       id INTEGER PRIMARY KEY AUTOINCREMENT, actor, actor_name, action, target, old_value, new_value);
+    CREATE TABLE lan_player_aliases (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, edition TEXT NOT NULL, player_id INTEGER NOT NULL,
+      steam_id TEXT NOT NULL, revoked_at TEXT);
     """
 
 
@@ -77,7 +80,8 @@ class SqliteDB:
         self.conn.executescript(_schema())
 
     def _run(self, sql, params):
-        return self.conn.execute(sql.replace("%s", "?"), tuple(params or ()))
+        return as_mysql_errors(self.conn.execute, sql.replace("%s", "?").replace(" FOR UPDATE", ""),
+                               tuple(params or ()))
 
     def query_one(self, sql, params=None):
         row = self._run(sql, params).fetchone()

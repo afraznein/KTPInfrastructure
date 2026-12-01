@@ -6,7 +6,7 @@ play-in vetoes BO1 from the full pool."""
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import RedirectResponse
 
-from .. import auth, common, db, event_field, mapskip, seeding
+from .. import admin_audit, auth, common, db, event_field, mapskip, seeding
 from ..templating import templates
 
 router = APIRouter()
@@ -90,14 +90,14 @@ def mapskip_page(request: Request):
 @router.post("/admin/mappoll/open")
 def mappoll_open(request: Request):
     auth.require_admin(request)
-    mapskip.set_setting("map_skip_poll_open", "1")
+    admin_audit.setting_change(request, "mappoll_open", "map_skip_poll_open", "1")
     return RedirectResponse(url=request.url_for("mapskip"), status_code=303)
 
 
 @router.post("/admin/mappoll/close")
 def mappoll_close(request: Request):
     auth.require_admin(request)
-    mapskip.set_setting("map_skip_poll_open", "0")
+    admin_audit.setting_change(request, "mappoll_close", "map_skip_poll_open", "0")
     return RedirectResponse(url=request.url_for("mapskip"), status_code=303)
 
 
@@ -105,4 +105,5 @@ def mappoll_close(request: Request):
 def mappoll_compute(request: Request):
     auth.require_admin(request)
     mapskip.compute_and_store()
+    admin_audit.log_request(request, "mappoll_compute", "map_skip")
     return RedirectResponse(url=request.url_for("mapskip"), status_code=303)

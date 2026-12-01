@@ -4,11 +4,14 @@ If load ever warrants it, swap _connect() for a pool; the query helpers
 keep the same signatures."""
 from __future__ import annotations
 
+import re
 from contextlib import contextmanager
 from typing import Any, Iterable, Optional
 
 import pymysql
 import pymysql.cursors
+
+IntegrityError = pymysql.err.IntegrityError
 
 from .config import settings
 
@@ -74,3 +77,18 @@ def execute_all(statements: Iterable[Statement]) -> int:
             if first is None:
                 first = cur.lastrowid
     return first
+
+
+def integrity_cause(exc) -> str:
+    """Which rule an IntegrityError broke: 'name', 'discord', 'steam', 'invite',
+    'foreign_key' or 'other'. Read from the key MySQL names, so a database
+    outage is never reported as a taken name."""
+    text = str(exc)
+    if exc.args and exc.args[0] in (1451, 1452) or "foreign key constraint" in text.lower():
+        return "foreign_key"
+    m = re.search(r"for key '([^']+)'", text)
+    key = (m.group(1).rsplit(".", 1)[-1] if m else "").lower()
+    for cause in ("invite", "steam", "discord", "name"):
+        if cause in key:
+            return cause
+    return "other"

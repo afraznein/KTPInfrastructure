@@ -11,18 +11,12 @@ from datetime import date
 from fastapi import APIRouter, Request
 from fastapi.responses import RedirectResponse, Response
 
-from .. import auth, common, db, event_field
+from .. import admin_audit, auth, common, db, event_field
 from ..config import edition
+from ..sheet import safe_cell
 from ..templating import templates
 
 router = APIRouter()
-
-
-def _sheet_safe(name: str) -> str:
-    """Clan tags lead with formula characters — =DoD=, -=SS=-, +Rep, @dolf — and
-    Sheets/Excel evaluate them, so the name lands as #NAME? in the draft sheet.
-    A leading apostrophe is the text marker; Sheets hides it, Excel shows it."""
-    return "'" + name if name.startswith(("=", "+", "-", "@")) else name
 
 
 # Columns B:H of the draft sheet's Pool tab, in order. The sheet keeps its formula
@@ -48,11 +42,11 @@ def _draft_pool() -> list[list[str]]:
     clean.sort(key=lambda r: r["display_name"].strip().casefold())
     return [
         [
-            _sheet_safe(r["display_name"].strip()),
+            safe_cell(r["display_name"].strip()),
             "TRUE",
             "IN",
             "CAPTAIN" if r["is_captain"] else "PLAYER",
-            _sheet_safe((r["steam_id"] or "").strip()),
+            safe_cell((r["steam_id"] or "").strip()),
             "",
             "SITE",
         ]
@@ -133,8 +127,11 @@ def checkin_team(request: Request):
 def checkin_reset(request: Request):
     """Staff: clear the whole board so the next pass (Friday -> Saturday) starts fresh."""
     auth.require_admin(request)
-    db.execute("UPDATE lan_players SET checked_in_at=NULL WHERE checked_in_at IS NOT NULL AND edition=%s",
-               (edition(),))
-    db.execute("UPDATE lan_teams SET checked_in_at=NULL WHERE checked_in_at IS NOT NULL AND edition=%s",
-               (edition(),))
+    db.execute_all([
+        ("UPDATE lan_players SET checked_in_at=NULL WHERE checked_in_at IS NOT NULL AND edition=%s",
+         (edition(),)),
+        ("UPDATE lan_teams SET checked_in_at=NULL WHERE checked_in_at IS NOT NULL AND edition=%s",
+         (edition(),)),
+        admin_audit.stmt_request(request, "checkin_reset", f"edition:{edition()}"),
+    ])
     return RedirectResponse(request.url_for("checkin"), status_code=303)

@@ -4,8 +4,9 @@ from pathlib import Path
 
 from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
+from starlette.concurrency import run_in_threadpool
 
-from .. import admin_audit, auth, awards, common, db, parse, photos
+from .. import admin_audit, auth, awards, common, db, parse, photos, uploads
 from ..config import settings
 from ..templating import templates
 
@@ -13,6 +14,9 @@ router = APIRouter()
 _SAFE = re.compile(r"[^A-Za-z0-9._-]+")
 _IMG_EXT = {"jpg": "image/jpeg", "jpeg": "image/jpeg", "png": "image/png",
             "webp": "image/webp", "gif": "image/gif"}
+# Per uploader; staff are exempt because they post the event's own photo dumps.
+PHOTOS_PER_HOUR = 10
+PHOTOS_PER_ACCOUNT = 60
 
 
 # ── awards ───────────────────────────────────────────────────────────────
@@ -64,11 +68,13 @@ async def award_add(request: Request):
     slug = _SAFE.sub("-", (f.get("slug") or title).strip().lower())[:48] or "award"
     kind = "team" if (f.get("kind") == "team") else "player"
     try:
-        db.execute(
-            "INSERT INTO lan_awards (slug, title, kind, sort_order) VALUES (%s,%s,%s,%s)",
-            (slug, title[:96], kind, int(f.get("sort_order") or 0)),
-        )
-    except Exception:
+        db.execute_all([
+            ("INSERT INTO lan_awards (slug, title, kind, sort_order) VALUES (%s,%s,%s,%s)",
+             (slug, title[:96], kind, parse.as_int(f.get("sort_order"), 0))),
+            admin_audit.stmt_request(request, "award_add", f"award:{slug}", None,
+                                     f"{title[:96]} ({kind})"),
+        ])
+    except db.IntegrityError:
         raise HTTPException(400, f"Could not add (slug {slug!r} may already exist).")
     return RedirectResponse(request.url_for("awards"), status_code=303)
 
@@ -125,10 +131,30 @@ def gallery_page(request: Request):
         "ORDER BY ph.uploaded_at DESC, ph.id DESC"
     )
     ctx = common.base_ctx(request, "gallery")
-    ctx.update(photos=rows, can_upload=auth.session_user(request) is not None,
+    ctx.update(photos=rows, can_upload=_may_post_photos(request),
                is_admin=auth.is_admin(request),
                max_mb=settings.photo_max_bytes // (1024 * 1024))
     return templates.TemplateResponse(request, "gallery.html", ctx)
+
+
+def _may_post_photos(request: Request) -> bool:
+    """Rostered players in this edition, and staff. The gallery is public the
+    moment a photo lands, so an account with no roster row cannot post."""
+    if auth.session_user(request) is None:
+        return False
+    return auth.is_admin(request) or auth.current_identity(request) is not None
+
+
+def _check_photo_limits(discord_id) -> None:
+    r = db.query_one(
+        "SELECT COUNT(*) AS total, "
+        "COALESCE(SUM(uploaded_at > NOW() - INTERVAL 1 HOUR), 0) AS last_hour "
+        "FROM lan_photos WHERE uploaded_by=%s", (discord_id,)) or {}
+    if int(r.get("last_hour") or 0) >= PHOTOS_PER_HOUR:
+        raise HTTPException(429, f"That is {PHOTOS_PER_HOUR} photos this hour; try again later.")
+    if int(r.get("total") or 0) >= PHOTOS_PER_ACCOUNT:
+        raise HTTPException(429, f"You have posted {PHOTOS_PER_ACCOUNT} photos, the most one "
+                                 "account can. Ask staff if you have more.")
 
 
 @router.post("/gallery/upload", name="gallery_upload")
@@ -136,25 +162,39 @@ async def gallery_upload(request: Request, file: UploadFile = File(...), caption
     su = auth.session_user(request)
     if not su:
         raise HTTPException(403, "Sign in with Discord to post photos.")
+    if not _may_post_photos(request):
+        raise HTTPException(403, "Photo uploads are open to rostered players and staff.")
     ext = (file.filename or "").rsplit(".", 1)[-1].lower()
     if ext not in _IMG_EXT:
         raise HTTPException(400, "Image must be jpg, png, webp, or gif.")
-    data = await file.read(settings.photo_max_bytes + 1)
-    if not data:
-        raise HTTPException(400, "Empty file.")
-    if len(data) > settings.photo_max_bytes:
-        raise HTTPException(413, f"Image exceeds the {settings.photo_max_bytes // (1024*1024)} MB limit.")
-    pid = db.execute(
-        "INSERT INTO lan_photos (stored_name, caption, uploaded_by, uploaded_ip, uploaded_name) "
-        "VALUES (%s,%s,%s,%s,%s)",
-        ("pending", (caption or "").strip()[:200] or None,
-         su["discord_id"], common.client_ip(request), (su.get("discord_name") or "")[:64] or None),
-    )
-    Path(settings.photo_dir).mkdir(parents=True, exist_ok=True)
-    stored = f"{pid:06d}.{ext}"
-    (Path(settings.photo_dir) / stored).write_bytes(data)
+    if not auth.is_admin(request):
+        _check_photo_limits(su["discord_id"])
+    limit_mb = settings.photo_max_bytes // (1024 * 1024)
+    try:
+        tmp, size = await run_in_threadpool(
+            uploads.spool, file.file, settings.photo_dir, settings.photo_max_bytes)
+    except uploads.TooLarge:
+        raise HTTPException(413, f"Image exceeds the {limit_mb} MB limit.")
+    try:
+        if not size:
+            raise HTTPException(400, "Empty file.")
+        checked = await run_in_threadpool(photos.image_check, tmp)
+        if checked is None:
+            raise HTTPException(503, "Photo uploads are paused: the image check is unavailable.")
+        if not checked:
+            raise HTTPException(400, "That file is not a readable jpg, png, webp or gif image.")
+        pid = db.execute(
+            "INSERT INTO lan_photos (stored_name, caption, uploaded_by, uploaded_ip, uploaded_name) "
+            "VALUES (%s,%s,%s,%s,%s)",
+            ("pending", (caption or "").strip()[:200] or None,
+             su["discord_id"], common.client_ip(request), (su.get("discord_name") or "")[:64] or None),
+        )
+        stored = f"{pid:06d}.{ext}"
+        await run_in_threadpool(uploads.place, tmp, Path(settings.photo_dir) / stored)
+    finally:
+        await run_in_threadpool(uploads.discard, tmp)
     db.execute("UPDATE lan_photos SET stored_name=%s WHERE id=%s", (stored, pid))
-    photos.make(stored)
+    await run_in_threadpool(photos.make, stored)
     if common.wants_json(request):
         return JSONResponse({"ok": True, "id": pid})
     return RedirectResponse(request.url_for("gallery"), status_code=303)

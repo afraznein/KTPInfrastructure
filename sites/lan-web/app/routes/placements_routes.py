@@ -5,7 +5,7 @@ import json
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import RedirectResponse
 
-from .. import auth, common, db, event_field, parse, placements, seeding
+from .. import admin_audit, auth, common, db, event_field, parse, placements, seeding
 from ..templating import templates
 
 router = APIRouter()
@@ -43,7 +43,7 @@ async def placements_set(request: Request):
     auth.require_admin(request)
     f = await request.form()
     if f.get("clear"):
-        seeding.set_setting("final_placements", "[]")
+        admin_audit.setting_change(request, "placements_clear", "final_placements", "[]")
         return RedirectResponse(request.url_for("placements"), status_code=303)
     cond, params = event_field.where()
     n = db.query_one(f"SELECT COUNT(*) AS n FROM lan_teams WHERE {cond}", params)["n"]
@@ -56,5 +56,5 @@ async def placements_set(request: Request):
             raise HTTPException(400, "Each team can be placed only once.")
         seen.add(tid)
         order.append(tid)
-    seeding.set_setting("final_placements", json.dumps(order))
+    admin_audit.setting_change(request, "placements_set", "final_placements", json.dumps(order))
     return RedirectResponse(request.url_for("placements"), status_code=303)

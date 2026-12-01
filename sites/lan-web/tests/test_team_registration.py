@@ -10,11 +10,12 @@ import sqlite3
 from dataclasses import replace
 from pathlib import Path
 
+import pymysql
 import pytest
 
 from app import auth, config, db, registration
 from app.routes import public, registration_routes
-from conftest import sign_in as _sign_in
+from conftest import as_mysql_errors, sign_in as _sign_in
 
 MIG = Path(__file__).resolve().parent.parent / "migrations"
 OLD, NEW = "philly-2026", "denver-2027"
@@ -63,7 +64,8 @@ class SqliteDB:
         self.conn.executescript(SCHEMA)
 
     def _run(self, sql, params):
-        return self.conn.execute(sql.replace("%s", "?"), tuple(params or ()))
+        return as_mysql_errors(self.conn.execute, sql.replace("%s", "?").replace(" FOR UPDATE", ""),
+                               tuple(params or ()))
 
     def query_one(self, sql, params=None):
         row = self._run(sql, params).fetchone()
@@ -327,7 +329,7 @@ def test_the_unique_invite_key_holds_even_if_the_state_check_is_skipped(sdb):
                     (NEW, t))
     sdb.execute("INSERT INTO lan_players (edition, team_id, display_name, invite_id) VALUES (?,?, 'a', ?)",
                 (NEW, t, i))
-    with pytest.raises(sqlite3.IntegrityError):
+    with pytest.raises(pymysql.err.IntegrityError, match="invite"):
         sdb.execute("INSERT INTO lan_players (edition, team_id, display_name, invite_id) VALUES (?,?, 'b', ?)",
                     (NEW, t, i))
 

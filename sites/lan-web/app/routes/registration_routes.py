@@ -22,22 +22,13 @@ router = APIRouter()
 
 FLASH = "reg_links"
 RULES_REQUIRED = "Tick the box to accept the event rules, code of conduct and venue policy."
+STEAM_TAKEN = "That SteamID is already on a roster for this event."
+ALREADY_ROSTERED = "You are already on a {} roster."
 
 
-def _me(request: Request) -> int | None:
-    u = auth.session_user(request)
-    return int(u["discord_id"]) if u else None
-
-
-def _need_me(request: Request) -> int:
-    me = _me(request)
-    if me is None:
-        raise HTTPException(401, "Sign in with Discord first.")
-    return me
-
-
-def _clean(raw, limit: int) -> str:
-    return " ".join((raw or "").split())[:limit]
+_me = common.signed_in_id
+_need_me = common.need_signed_in_id
+_clean = common.clean_text
 
 
 def _flash(request: Request, label: str, url: str) -> None:
@@ -50,13 +41,7 @@ def _invite_url(request: Request, raw: str) -> str:
     return str(request.url_for("invite_page", token=raw))
 
 
-def _ctx(request: Request, **extra) -> dict:
-    ctx = common.base_ctx(request, "registration")
-    ctx["reg"] = reg.status()
-    ctx["steam_help"] = reg.STEAM_ID_HELP
-    ctx["home"] = common.home_url(request)
-    ctx.update(extra)
-    return ctx
+_ctx = common.registration_ctx
 
 
 # ── public ───────────────────────────────────────────────────────────────
@@ -90,6 +75,11 @@ def _captain_page(request: Request, me: int, error: str = "", form: dict | None 
     return templates.TemplateResponse(request, "register_team.html", ctx, status_code=code)
 
 
+async def _captain_page_off_loop(*args, **kw):
+    """The page reads league history over HTTP; that call must not hold the event loop."""
+    return await run_in_threadpool(_captain_page, *args, **kw)
+
+
 @router.get("/register", name="register_team")
 def register_page(request: Request):
     me = _me(request)
@@ -106,41 +96,51 @@ async def register_create(request: Request):
     name, tag = _clean(form["name"], 64), _clean(form["tag"], 16) or None
     alias = _clean(form["display_name"], 64)
 
-    def fail(msg):
-        return _captain_page(request, me, msg, form, 400)
+    async def fail(msg):
+        return await _captain_page_off_loop(request, me, msg, form, 400)
 
     if not reg.is_open():
-        return fail(reg.status()["reason"])
+        return await fail(reg.status()["reason"])
     if reg.my_player(me):
-        return fail(f"You are already on a {config.edition_name(settings)} roster.")
-    if settings.team_cap and reg.team_count() >= settings.team_cap:
-        return fail("Registration is full.")
+        return await fail(f"You are already on a {config.edition_name(settings)} roster.")
+    if reg.team_cap_reached():
+        return await fail("Registration is full.")
     if not name:
-        return fail("A team name is required.")
+        return await fail("A team name is required.")
     if not alias:
-        return fail("Your player alias is required.")
+        return await fail("Your player alias is required.")
     steam, err = reg.steam_or_error(form["steam_id"])
     if err:
-        return fail(err)
+        return await fail(err)
     if reg.steam_taken(steam):
-        return fail("That SteamID is already on a roster for this event.")
+        return await fail(STEAM_TAKEN)
     if not f.get("accept_rules"):
-        return fail(RULES_REQUIRED)
+        return await fail(RULES_REQUIRED)
     u = auth.session_user(request)
     try:
         # The captain row finds its team by the (edition, name) key, so both land
         # in one transaction without needing the new team's id back first.
         db.execute_all([
-            ("INSERT INTO lan_teams (edition, name, tag, registered_by, registered_at) "
-             "VALUES (%s, %s, %s, %s, NOW())", (settings.edition, name, tag, me)),
+            *reg.team_cap_lock(),
+            reg.team_insert_within_cap(name, tag, me),
             ("INSERT INTO lan_players (edition, team_id, discord_id, discord_name, steam_id, "
              "display_name, is_captain, is_sub, accepted_rules_at) "
              "SELECT edition, id, %s, %s, %s, %s, 1, 0, NOW() FROM lan_teams "
-             "WHERE edition=%s AND name=%s",
-             (me, _clean(u.get("discord_name"), 64) or None, steam, alias, settings.edition, name)),
+             "WHERE edition=%s AND name=%s AND registered_by=%s",
+             (me, _clean(u.get("discord_name"), 64) or None, steam, alias, settings.edition,
+              name, me)),
         ])
-    except Exception:
-        return fail(f"A team called {name!r} is already registered.")
+    except db.IntegrityError as e:
+        cause = db.integrity_cause(e)
+        if cause == "name":
+            return await fail(f"A team called {name!r} is already registered.")
+        if cause == "discord":
+            return await fail(ALREADY_ROSTERED.format(config.edition_name(settings)))
+        if cause == "steam":
+            return await fail(STEAM_TAKEN)
+        raise
+    if not reg.my_player(me):
+        return await fail("Registration is full.")
     shown = f"{name} [{tag}]" if tag else name
     await run_in_threadpool(
         notify.staff_alert,
@@ -159,7 +159,7 @@ async def register_rules(request: Request):
     if not mine:
         raise HTTPException(403, "You are not on a roster for this event.")
     if not f.get("accept_rules"):
-        return _captain_page(request, me, RULES_REQUIRED, code=400)
+        return await _captain_page_off_loop(request, me, RULES_REQUIRED, code=400)
     reg.accept_rules(mine["id"])
     return RedirectResponse(request.url_for("register_team"), status_code=303)
 
@@ -178,9 +178,9 @@ async def register_edit(request: Request):
     f = await request.form()
     name, tag = _clean(f.get("name"), 64), _clean(f.get("tag"), 16) or None
     if not reg.is_open():
-        return _captain_page(request, me, reg.status()["reason"], code=400)
+        return await _captain_page_off_loop(request, me, reg.status()["reason"], code=400)
     if not name:
-        return _captain_page(request, me, "A team name is required.", code=400)
+        return await _captain_page_off_loop(request, me, "A team name is required.", code=400)
     t = reg.team(mine["team_id"])
     if (t["name"], t["tag"]) == (name, tag):
         return RedirectResponse(request.url_for("register_team"), status_code=303)
@@ -188,8 +188,10 @@ async def register_edit(request: Request):
         # A new name has not been seen by staff, so an approved team goes back to pending.
         db.execute("UPDATE lan_teams SET name=%s, tag=%s, approved_at=NULL, approved_by=NULL "
                    "WHERE id=%s AND edition=%s", (name, tag, mine["team_id"], settings.edition))
-    except Exception:
-        return _captain_page(request, me, f"A team called {name!r} is already registered.",
+    except db.IntegrityError as e:
+        if db.integrity_cause(e) != "name":
+            raise
+        return await _captain_page_off_loop(request, me, f"A team called {name!r} is already registered.",
                              code=400)
     return RedirectResponse(request.url_for("register_team"), status_code=303)
 
@@ -200,24 +202,31 @@ async def register_invite_add(request: Request):
     f = await request.form()
     label = _clean(f.get("label"), 64)
     if not reg.is_open():
-        return _captain_page(request, me, reg.status()["reason"], code=400)
+        return await _captain_page_off_loop(request, me, reg.status()["reason"], code=400)
     if not label:
-        return _captain_page(request, me, "Give the player a name so you can tell the links apart.",
+        return await _captain_page_off_loop(request, me, "Give the player a name so you can tell the links apart.",
                              code=400)
     hint = None
     if (f.get("steam_hint") or "").strip():
         hint, err = reg.steam_or_error(f.get("steam_hint"))
         if err:
-            return _captain_page(request, me, err, code=400)
+            return await _captain_page_off_loop(request, me, err, code=400)
+    full = (f"Your roster is full ({settings.roster_max} players, substitutes "
+            "included). Cancel an invite or remove a player first.")
     if reg.roster_used(mine["team_id"]) >= settings.roster_max:
-        return _captain_page(
-            request, me, f"Your roster is full ({settings.roster_max} players, substitutes "
-                         "included). Cancel an invite or remove a player first.", code=400)
+        return await _captain_page_off_loop(request, me, full, code=400)
     raw, digest = reg.new_token()
-    db.execute(
-        "INSERT INTO lan_invites (edition, team_id, token_hash, label, steam_hint, is_sub, "
-        "created_by, sent_at) VALUES (%s, %s, %s, %s, %s, %s, %s, NOW())",
-        (settings.edition, mine["team_id"], digest, label, hint, 1 if f.get("is_sub") else 0, me))
+    db.execute_all([
+        reg.team_row_lock(mine["team_id"]),
+        ("INSERT INTO lan_invites (edition, team_id, token_hash, label, steam_hint, is_sub, "
+         "created_by, sent_at) "
+         f"SELECT edition, id, %s, %s, %s, %s, %s, NOW() FROM lan_teams "
+         f"WHERE id=%s AND edition=%s AND {reg.ROSTER_HAS_ROOM}",
+         (digest, label, hint, 1 if f.get("is_sub") else 0, me, mine["team_id"], settings.edition,
+          *reg.roster_room_params(mine["team_id"]))),
+    ])
+    if not db.query_one("SELECT id FROM lan_invites WHERE token_hash=%s", (digest,)):
+        return await _captain_page_off_loop(request, me, full, code=400)
     _flash(request, label, _invite_url(request, raw))
     return RedirectResponse(request.url_for("register_team"), status_code=303)
 
@@ -248,10 +257,10 @@ async def register_invite_resend(request: Request):
     me, mine = _need_captain(request)
     f = await request.form()
     if not reg.is_open():
-        return _captain_page(request, me, reg.status()["reason"], code=400)
+        return await _captain_page_off_loop(request, me, reg.status()["reason"], code=400)
     rot = _rotate(parse.as_int(f.get("invite_id")), mine["team_id"])
     if rot is None:
-        return _captain_page(request, me, "That invite is no longer waiting.", code=400)
+        return await _captain_page_off_loop(request, me, "That invite is no longer waiting.", code=400)
     raw, row, stmt = rot
     db.execute(*stmt)
     _flash(request, row["label"], _invite_url(request, raw))
@@ -263,7 +272,7 @@ async def register_invite_cancel(request: Request):
     me, mine = _need_captain(request)
     f = await request.form()
     if not reg.is_open():
-        return _captain_page(request, me, reg.status()["reason"], code=400)
+        return await _captain_page_off_loop(request, me, reg.status()["reason"], code=400)
     iid = parse.as_int(f.get("invite_id"))
     db.execute("UPDATE lan_invites SET revoked_at=NOW(), revoked_by=%s WHERE id=%s AND team_id=%s "
                "AND edition=%s AND accepted_at IS NULL AND revoked_at IS NULL",
@@ -276,7 +285,7 @@ async def register_player_remove(request: Request):
     me, mine = _need_captain(request)
     f = await request.form()
     if not reg.is_open():
-        return _captain_page(request, me, reg.status()["reason"], code=400)
+        return await _captain_page_off_loop(request, me, reg.status()["reason"], code=400)
     pid = parse.as_int(f.get("player_id"))
     db.execute("DELETE FROM lan_players WHERE id=%s AND team_id=%s AND edition=%s AND is_captain=0",
                (pid, mine["team_id"], settings.edition))
@@ -288,13 +297,13 @@ async def register_withdraw(request: Request):
     me, mine = _need_captain(request)
     f = await request.form()
     if not reg.is_open():
-        return _captain_page(request, me, reg.status()["reason"], code=400)
+        return await _captain_page_off_loop(request, me, reg.status()["reason"], code=400)
     t = reg.team(mine["team_id"])
     if _clean(f.get("confirm_name"), 64) != t["name"]:
-        return _captain_page(request, me, "To withdraw, type the team name exactly as shown.",
+        return await _captain_page_off_loop(request, me, "To withdraw, type the team name exactly as shown.",
                              code=400)
     if team_exit.in_draw(t["id"]):
-        return _captain_page(request, me, "Your team is already seeded or in the draw. "
+        return await _captain_page_off_loop(request, me, "Your team is already seeded or in the draw. "
                                           "Ask staff to withdraw it.", code=400)
     team_exit.withdraw(request, t)
     return RedirectResponse(request.url_for("register_team"), status_code=303)
@@ -308,12 +317,12 @@ async def register_leave(request: Request):
     if not mine:
         raise HTTPException(403, "You are not on a roster for this event.")
     if not reg.is_open():
-        return _captain_page(request, me, reg.status()["reason"], code=400)
+        return await _captain_page_off_loop(request, me, reg.status()["reason"], code=400)
     if mine["is_captain"]:
-        return _captain_page(request, me, "A captain cannot leave. Hand the captaincy to "
+        return await _captain_page_off_loop(request, me, "A captain cannot leave. Hand the captaincy to "
                                           "another player first, or withdraw the team.", code=400)
     if not f.get("confirm"):
-        return _captain_page(request, me, "Tick the box to confirm you are leaving.", code=400)
+        return await _captain_page_off_loop(request, me, "Tick the box to confirm you are leaving.", code=400)
     p = db.query_one("SELECT id, team_id, display_name, steam_id, discord_id, paid_at, paid_by "
                      "FROM lan_players WHERE id=%s AND edition=%s", (mine["id"], settings.edition))
     team_exit.leave(request, p)
@@ -325,14 +334,14 @@ async def register_hand_over(request: Request):
     me, mine = _need_captain(request)
     f = await request.form()
     if not reg.is_open():
-        return _captain_page(request, me, reg.status()["reason"], code=400)
+        return await _captain_page_off_loop(request, me, reg.status()["reason"], code=400)
     pid = parse.as_int(f.get("player_id"))
     to = db.query_one(
         "SELECT id, display_name FROM lan_players WHERE id=%s AND team_id=%s AND edition=%s "
         "AND is_captain=0 AND discord_id IS NOT NULL",
         (pid, mine["team_id"], settings.edition)) if pid is not None else None
     if to is None:
-        return _captain_page(request, me, "Pick a player on your roster who has signed in "
+        return await _captain_page_off_loop(request, me, "Pick a player on your roster who has signed in "
                                           "with Discord.", code=400)
     team_exit.hand_over(request, mine["team_id"], mine, to)
     return RedirectResponse(request.url_for("register_team"), status_code=303)
@@ -404,9 +413,15 @@ async def invite_accept(request: Request, token: str):
             ("UPDATE lan_invites SET accepted_at=NOW(), accepted_by=%s "
              "WHERE id=%s AND accepted_at IS NULL AND revoked_at IS NULL", (me, inv["id"])),
         ])
-    except Exception:
-        return fail("This invite could not be accepted. It may have just been used, "
-                    "or you may already be on a roster.")
+    except db.IntegrityError as e:
+        cause = db.integrity_cause(e)
+        if cause == "steam":
+            return fail(STEAM_TAKEN)
+        if cause == "discord":
+            return fail(ALREADY_ROSTERED.format(config.edition_name(settings)))
+        if cause == "invite":
+            return fail("This invite link has already been used or withdrawn.", 410)
+        raise
     if not db.query_one("SELECT id FROM lan_players WHERE invite_id=%s AND discord_id=%s",
                         (inv["id"], me)):
         return fail("This invite link has already been used or withdrawn.", 410)

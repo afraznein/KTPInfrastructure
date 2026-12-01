@@ -1,5 +1,7 @@
 """Public, no-auth pages."""
 import json
+import threading
+import time
 import urllib.request
 
 from fastapi import APIRouter, HTTPException, Request
@@ -47,11 +49,25 @@ def schedule_ics():
     return _ics(ics.schedule_feed(), "wsdod-lan-2026.ics")
 
 
-@router.get("/team/{team_id}.ics", name="team_ics")
-def team_ics(team_id: int):
-    team = db.query_one("SELECT id, name FROM lan_teams WHERE id=%s", (team_id,))
+def _visible_team(request: Request, team_id: int) -> tuple[dict, bool]:
+    """(team, pending) as the team page and its calendar may show it, or a 404.
+    A registration awaiting approval is visible to its own players and staff only."""
+    team = db.query_one("SELECT * FROM lan_teams WHERE id=%s AND edition=%s",
+                        (team_id, settings.edition))
+    pending = bool(team) and bool(team["registered_by"]) and not team["approved_at"]
+    if pending:
+        # The nav links every rostered player to their own team, approved or not.
+        ident = auth.current_identity(request)
+        if not (ident and ident["team_id"] == team_id) and not auth.is_admin(request):
+            team = None
     if not team:
         raise HTTPException(404, "No such team.")
+    return team, pending
+
+
+@router.get("/team/{team_id}.ics", name="team_ics")
+def team_ics(request: Request, team_id: int):
+    team, _ = _visible_team(request, team_id)
     return _ics(ics.team_feed(team_id, team["name"]), f"wsdod-lan-{team_id}.ics")
 
 
@@ -91,16 +107,7 @@ def teams(request: Request):
 
 @router.get("/team/{team_id}", name="team")
 def team_detail(request: Request, team_id: int):
-    team = db.query_one("SELECT * FROM lan_teams WHERE id=%s AND edition=%s",
-                        (team_id, settings.edition))
-    pending = bool(team) and bool(team["registered_by"]) and not team["approved_at"]
-    if pending:
-        # The nav links every rostered player to their own team, approved or not.
-        ident = auth.current_identity(request)
-        if not (ident and ident["team_id"] == team_id) and not auth.is_admin(request):
-            team = None
-    if not team:
-        raise HTTPException(404, "No such team.")
+    team, pending = _visible_team(request, team_id)
     players = db.query_all(
         "SELECT display_name, is_captain FROM lan_players WHERE team_id=%s "
         "ORDER BY is_captain DESC, display_name",
@@ -152,19 +159,42 @@ def watch(request: Request):
     return templates.TemplateResponse(request, "watch.html", ctx)
 
 
-@router.get("/watch/servers.json", name="watch_servers")
-def watch_servers():
-    """Live field-feed status for the watch page. Reads the HUD overlay backend
-    through the local frp tunnel; falls back to offline-per-server so the board
-    never breaks."""
+HUD_SERVERS_URL = "http://127.0.0.1:28080/api/servers"
+HUD_TIMEOUT = 1.0
+HUD_CACHE_SECONDS = 5.0
+_hud_lock = threading.Lock()
+_hud_cache: dict = {"until": 0.0, "live": {}}
+
+
+def _fetch_hud_servers() -> dict[str, dict]:
     live: dict[str, dict] = {}
     try:
-        with urllib.request.urlopen("http://127.0.0.1:28080/api/servers", timeout=4) as r:
+        with urllib.request.urlopen(HUD_SERVERS_URL, timeout=HUD_TIMEOUT) as r:
             for s in json.loads(r.read()).get("servers", []):
                 if s.get("hostname"):
                     live[s["hostname"]] = s
     except Exception:
         pass
+    return live
+
+
+def _hud_servers() -> dict[str, dict]:
+    """One backend call per few seconds, whoever is watching. The lock makes a
+    stalled backend cost one thread, not one per open watch page."""
+    with _hud_lock:
+        now = time.monotonic()
+        if now >= _hud_cache["until"]:
+            _hud_cache["live"] = _fetch_hud_servers()
+            _hud_cache["until"] = time.monotonic() + HUD_CACHE_SECONDS
+        return _hud_cache["live"]
+
+
+@router.get("/watch/servers.json", name="watch_servers")
+def watch_servers():
+    """Live field-feed status for the watch page. Reads the HUD overlay backend
+    through the local frp tunnel; falls back to offline-per-server so the board
+    never breaks."""
+    live = _hud_servers()
     servers = []
     for name, connect in _WATCH_SERVERS:
         s = live.get(name)

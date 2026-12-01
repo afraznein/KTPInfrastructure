@@ -21,30 +21,13 @@ from ..templating import templates
 router = APIRouter()
 
 
-def _me(request: Request) -> int | None:
-    u = auth.session_user(request)
-    return int(u["discord_id"]) if u else None
-
-
-def _need_me(request: Request) -> int:
-    me = _me(request)
-    if me is None:
-        raise HTTPException(401, "Sign in with Discord first.")
-    return me
-
-
-def _clean(raw, limit: int) -> str:
-    return " ".join((raw or "").split())[:limit]
+_me = common.signed_in_id
+_need_me = common.need_signed_in_id
+_clean = common.clean_text
 
 
 def _ctx(request: Request, **extra) -> dict:
-    ctx = common.base_ctx(request, "registration")
-    ctx["reg"] = reg.status()
-    ctx["steam_help"] = reg.STEAM_ID_HELP
-    ctx["home"] = common.home_url(request)
-    ctx["roles"] = fa.ROLES
-    ctx.update(extra)
-    return ctx
+    return common.registration_ctx(request, roles=fa.ROLES, **extra)
 
 
 def _sees_contact(request: Request, on_team: dict | None) -> bool:
@@ -101,22 +84,23 @@ async def free_agent_save(request: Request):
         "notes": fa.clean_notes(f.get("notes")),
     }
 
-    def fail(msg):
-        return _form_page(request, me, msg, form, 400)
+    async def fail(msg):
+        # The page reads league history over HTTP; keep that off the event loop.
+        return await run_in_threadpool(_form_page, request, me, msg, form, 400)
 
     if not reg.is_open():
-        return fail(reg.status()["reason"])
+        return await fail(reg.status()["reason"])
     if reg.my_player(me):
-        return fail(f"You are already on a {config.edition_name(settings)} roster.")
+        return await fail(f"You are already on a {config.edition_name(settings)} roster.")
     if not form["display_name"]:
-        return fail("Your player alias is required.")
+        return await fail("Your player alias is required.")
     if form["role"] not in fa.ROLES:
-        return fail("Pick a preferred class or role.")
+        return await fail("Pick a preferred class or role.")
     steam, err = reg.steam_or_error(form["steam_id"])
     if err:
-        return fail(err)
+        return await fail(err)
     if reg.steam_taken(steam):
-        return fail("That SteamID is already on a roster for this event.")
+        return await fail("That SteamID is already on a roster for this event.")
     values = (form["display_name"], steam, form["show_steam"], form["role"],
               form["experience"] or None, form["availability"] or None, form["notes"] or None)
     if fa.mine(me):
@@ -132,8 +116,10 @@ async def free_agent_save(request: Request):
                 "steam_id, show_steam, role, experience, availability, notes) "
                 "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
                 (settings.edition, me, _clean(u.get("discord_name"), 64) or None, *values))
-        except Exception:
-            return fail("You are already listed.")
+        except db.IntegrityError as e:
+            if db.integrity_cause(e) != "discord":
+                raise
+            return await fail("You are already listed.")
         await run_in_threadpool(
             notify.staff_alert,
             f"New free agent for {config.edition_name(settings)}: **{form['display_name']}** "
@@ -194,20 +180,31 @@ async def admin_free_agent_place(request: Request):
         return _back(request, f"{team['name']} has no free seat ({settings.roster_max} max, "
                               "pending invites included).")
     is_sub = 1 if f.get("is_sub") else 0
+    seated = ("lan_players", "edition=%s AND team_id=%s AND discord_id=%s",
+              (settings.edition, tid, agent["discord_id"]))
     try:
         db.execute_all([
+            reg.team_row_lock(tid),
             ("INSERT INTO lan_players (edition, team_id, discord_id, discord_name, steam_id, "
              "display_name, is_captain, is_sub) "
              "SELECT edition, %s, discord_id, discord_name, steam_id, display_name, 0, %s "
-             "FROM lan_free_agents WHERE id=%s AND edition=%s",
-             (tid, is_sub, aid, settings.edition)),
-            ("DELETE FROM lan_free_agents WHERE id=%s AND edition=%s", (aid, settings.edition)),
-            admin_audit.stmt_request(request, "free_agent_place", f"team:{tid}",
-                                     None, f"{agent['display_name']}{' (sub)' if is_sub else ''}"),
+             f"FROM lan_free_agents WHERE id=%s AND edition=%s AND {reg.ROSTER_HAS_ROOM}",
+             (tid, is_sub, aid, settings.edition, *reg.roster_room_params(tid))),
+            # Only if the seat was taken: a full roster must not cost the listing.
+            ("DELETE FROM lan_free_agents WHERE id=%s AND edition=%s AND EXISTS "
+             f"(SELECT 1 FROM {seated[0]} WHERE {seated[1]})",
+             (aid, settings.edition, *seated[2])),
+            admin_audit.guarded_stmt_request(
+                request, "free_agent_place", f"team:{tid}", None,
+                f"{agent['display_name']}{' (sub)' if is_sub else ''}",
+                table=seated[0], where=seated[1], where_params=seated[2]),
         ])
-    except Exception:
+    except db.IntegrityError:
         return _back(request, f"{agent['display_name']} could not be placed. "
                               "They may have just joined a roster.")
+    if not db.query_one(f"SELECT id FROM {seated[0]} WHERE {seated[1]}", seated[2]):
+        return _back(request, f"{team['name']} has no free seat ({settings.roster_max} max, "
+                              "pending invites included).")
     role = " as a substitute" if is_sub else ""
     await run_in_threadpool(
         notify.notify_user, agent["discord_id"],

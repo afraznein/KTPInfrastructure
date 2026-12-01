@@ -5,7 +5,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import RedirectResponse
 from starlette.concurrency import run_in_threadpool
 
-from .. import auth, bracket, common, db, notify, parse, seeding, stations
+from .. import admin_audit, auth, bracket, common, db, notify, parse, seeding, stations
 from .. import schedule as sched
 from ..config import edition
 from ..templating import templates
@@ -194,6 +194,7 @@ def generate(request: Request):
         bracket.generate_bracket()
     except ValueError as e:
         raise HTTPException(400, str(e))
+    admin_audit.log_request(request, "bracket_generate", "bracket")
     return RedirectResponse(url=request.url_for("bracket"), status_code=303)
 
 
@@ -206,6 +207,7 @@ def regenerate(request: Request):
         bracket.regenerate_bracket()
     except ValueError as e:
         raise HTTPException(400, str(e))
+    admin_audit.log_request(request, "bracket_regenerate", "bracket")
     return RedirectResponse(url=request.url_for("bracket"), status_code=303)
 
 
@@ -218,6 +220,7 @@ async def set_station(request: Request):
         raise HTTPException(404, "No such bracket match.")
     station = parse.bounded(f.get("station"), 1, stations.match_capacity())
     bracket.set_station(mkey, station)
+    admin_audit.log_request(request, "bracket_station", f"bracket:{mkey}", None, station)
     if station:
         row = db.query_one(
             "SELECT b.team_a_id, b.team_b_id, ta.name a, tb.name b FROM lan_bracket b "
