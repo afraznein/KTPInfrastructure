@@ -234,7 +234,7 @@ test('frame: announces ready, runs only for the site parent, reports result and 
 });
 
 test('startup: refuses a missing secret, the shipped example placeholder, and a short secret', () => {
-  const { startupProblem } = require('../server');
+  const { startupProblem, config } = require('../server');
   const env = fs.readFileSync(path.join(__dirname, '..', 'deploy', 'nettest.env.example'), 'utf8');
   const shipped = /^KTP_NETTEST_TICKET_SECRET=(.*)$/m.exec(env);
   assert.ok(shipped && shipped[1], 'the example must carry a secret line for this test to mean anything');
@@ -242,7 +242,43 @@ test('startup: refuses a missing secret, the shipped example placeholder, and a 
   assert.match(startupProblem({ region: 'NY', secret: '' }), /required/);
   assert.match(startupProblem({ region: '', secret: 'a'.repeat(64) }), /required/);
   assert.match(startupProblem({ region: 'NY', secret: 'a'.repeat(31) }), /shorter than 32/);
-  assert.strictEqual(startupProblem({ region: 'NY', secret: crypto.randomBytes(32).toString('hex') }), null, 'a generated secret starts');
+  assert.strictEqual(startupProblem({ ...config({}), region: 'NY', secret: crypto.randomBytes(32).toString('hex') }), null, 'a generated secret starts');
+});
+
+test('startup: refuses a limit that is not a positive integer', () => {
+  const { startupProblem, config } = require('../server');
+  const ok = { region: 'NY', secret: crypto.randomBytes(32).toString('hex') };
+  assert.strictEqual(startupProblem({ ...config({}), ...ok }), null);
+  assert.match(startupProblem({ ...config({ KTP_NETTEST_MAX_STALLS: 'four' }), ...ok }), /KTP_NETTEST_MAX_STALLS/);
+  assert.match(startupProblem({ ...config({ KTP_NETTEST_MAX_TRANSFERS: '0' }), ...ok }), /KTP_NETTEST_MAX_TRANSFERS/);
+  assert.match(startupProblem({ ...config({ KTP_NETTEST_MAX_TRANSFERS: '1.5' }), ...ok }), /KTP_NETTEST_MAX_TRANSFERS/);
+});
+
+test('ticket: refuses an expiry further ahead than one run needs', () => {
+  const { MAX_TTL_S } = require('../lib/ticket');
+  assert.ok(verify(S, tk({ exp: NOW + MAX_TTL_S }), { region: 'NY', now: NOW }).ok);
+  assert.strictEqual(verify(S, tk({ exp: NOW + MAX_TTL_S + 1 }), { region: 'NY', now: NOW }).why, 'ticket expiry too far ahead');
+  assert.strictEqual(verify(S, tk({ exp: NOW + 86400 * 365 }), { region: 'NY', now: NOW }).why, 'ticket expiry too far ahead');
+});
+
+test('busy: only server-origin marker lines count, never chat or names', () => {
+  const t0 = new Date(2026, 9, 25, 20, 0, 0);
+  const now = t0.getTime() / 1000 + 60;
+  // The shape KTPMatchHandler logs on the fleet: the marker is unquoted.
+  const start = L(t0, 'KTP_MATCH_START (matchid "1.3-1-NY1") (map "dod_anzio") (half "1st half")');
+  const end = L(t0, 'KTP_MATCH_END (matchid "1.3-1-NY1")');
+  assert.strictEqual(liveInText(start, now), true, 'unquoted server line starts a match');
+  assert.strictEqual(liveInText(`${start}\n${end}`, now), false, 'unquoted server line ends it');
+  assert.strictEqual(liveInText(`${start}\r\n${end}\r`, now), false, 'CRLF log lines still match');
+  const chatEnd = L(t0, '"Someone<3><STEAM_ID><Allies>" say "KTP_MATCH_END"');
+  const teamChatEnd = L(t0, '"Someone<3><STEAM_ID><Axis>" say_team "KTP_MATCH_END (matchid x)"');
+  const nameEnd = L(t0, '"KTP_MATCH_END<4><STEAM_ID><>" connected, address "x"');
+  for (const fake of [chatEnd, teamChatEnd, nameEnd]) {
+    assert.strictEqual(liveInText(`${start}\n${fake}`, now), true, `stays live past: ${fake}`);
+  }
+  const chatStart = L(t0, '"Someone<3><STEAM_ID><Allies>" say "KTP_MATCH_START"');
+  assert.strictEqual(liveInText(chatStart, now), false, 'chat cannot block the region');
+  assert.strictEqual(liveInText(L(t0, 'KTP_MATCH_STARTED'), now), false, 'a longer token is not the marker');
 });
 
 test('deploy kit: install.sh never enables or starts the service; the env example binds loopback', () => {

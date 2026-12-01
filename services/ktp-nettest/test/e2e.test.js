@@ -145,3 +145,52 @@ test('frame: served for the site to embed, names the site as its only parent and
   assert.strictEqual(js.status, 200);
   assert.match(await js.text(), /e\.origin !== parentOrigin/);
 }));
+
+const http = require('node:http');
+const rawRequest = (base, opts) => new Promise((ok, no) => {
+  const u = new URL(base);
+  const req = http.request({ host: u.hostname, port: u.port, ...opts }, (res) => { res.resume(); res.on('end', () => ok(res.statusCode)); });
+  req.on('error', no);
+  req.end();
+});
+
+test('bad requests: an unparseable URL and an aborted upload do not take the node down', () => withServer({ isBusy: () => false }, async (base) => {
+  const rejections = [];
+  const onRejection = (e) => rejections.push(e);
+  process.on('unhandledRejection', onRejection);
+  try {
+    assert.strictEqual(await rawRequest(base, { path: '//' }), 400);
+    assert.strictEqual(await rawRequest(base, { path: '//[' }), 400);
+
+    const u = new URL(base);
+    await new Promise((ok) => {
+      const req = http.request({ host: u.hostname, port: u.port, method: 'POST', path: `/up?t=${encodeURIComponent(ticket())}` });
+      req.on('error', () => ok());
+      req.write(Buffer.alloc(256 * 1024));
+      setTimeout(() => { req.destroy(); ok(); }, 100);
+    });
+    await new Promise((ok) => setTimeout(ok, 200));
+
+    const busy = await fetch(`${base}/busy`);
+    assert.strictEqual(busy.status, 200, 'node still answers');
+    assert.deepStrictEqual(rejections, []);
+  } finally { process.off('unhandledRejection', onRejection); }
+}));
+
+test('ticket budget: one ticket cannot repeat full transfers at will', () => withServer({ isBusy: () => false }, async (base) => {
+  const { TICKET_BUDGET } = require('../server');
+  const t = encodeURIComponent(ticket(5, 'budget'));
+  const runs = Math.ceil(TICKET_BUDGET / (25 * 1024 * 1024));
+  for (let i = 0; i < runs; i++) {
+    const r = await fetch(`${base}/down?mb=25&t=${t}`);
+    assert.strictEqual(r.status, 200);
+    await r.arrayBuffer();
+  }
+  const refused = await fetch(`${base}/down?mb=25&t=${t}`);
+  assert.strictEqual(refused.status, 429);
+  const up = await fetch(`${base}/up?t=${t}`, { method: 'POST', body: new Uint8Array(1024) });
+  assert.strictEqual(up.status, 429);
+  const other = await fetch(`${base}/down?mb=1&t=${encodeURIComponent(ticket(6, 'fresh'))}`);
+  assert.strictEqual(other.status, 200, 'another ticket is unaffected');
+  await other.arrayBuffer();
+}));

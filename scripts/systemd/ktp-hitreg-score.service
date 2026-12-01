@@ -1,0 +1,14 @@
+[Unit]
+Description=Score finished 12-man halves into ktp_hitreg_quality for the hourly hit-registration check
+Documentation=https://github.com/afraznein/KTPInfrastructure
+After=mysql.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/ktp-hitreg-score.sh
+# Type=oneshot has no start timeout by default; the script bounds its own query, this bounds the rest.
+TimeoutStartSec=10min
+SuccessExitStatus=0
+
+[Install]
+WantedBy=multi-user.target

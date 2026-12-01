@@ -331,15 +331,41 @@ for port in "${PORTS[@]}"; do
 done
 # Warmup runs the same stack, so a wave staged there must activate the same way.
 [ "$WARMUP_PRESENT" -eq 1 ] && SWAP_BASES+=("$WARMUP_DIR/serverfiles")
+# stage-wave.py writes serverfiles/.ktp-staged.md5 ("md5  path-under-serverfiles")
+# beside what it stages. A .new whose md5 disagrees with its line is refused and
+# reported through the swap-failure path; no manifest, or no line, swaps as before.
+STAGED_MANIFEST=".ktp-staged.md5"
 for BASE in "${SWAP_BASES[@]}"; do
     # Log label only: keeps the existing "[27015]" form, warmup reads "[warmup]".
     port=$(basename "$(dirname "$BASE")"); port=${port#dod-}
+    manifest="$BASE/$STAGED_MANIFEST"
+    unchecked_logged=0
     for new_file in "$BASE"/*.new \
                     "$BASE"/dod/addons/ktpamx/dlls/*.new \
                     "$BASE"/dod/addons/ktpamx/modules/*.new \
                     "$BASE"/dod/addons/ktpamx/plugins/*.new; do
         [ -f "$new_file" ] || continue
         target="${new_file%.new}"
+        want=""
+        if [ -f "$manifest" ]; then
+            want=$(awk -v r="${target#"$BASE"/}" '$2 == r { m = $1 } END { print m }' "$manifest")
+        fi
+        if [ -n "$want" ]; then
+            have=$(md5sum < "$new_file" | cut -d' ' -f1)
+            if [ "$have" != "$want" ]; then
+                log "  [$port] REFUSED: $(basename "$new_file") is md5 $have, the staged manifest says $want - left unswapped"
+                SWAP_FAILED=$((SWAP_FAILED + 1))
+                SWAP_FAILED_FILES+=("[$port] $new_file (md5 mismatch)")
+                continue
+            fi
+        elif [ "$unchecked_logged" -eq 0 ]; then
+            if [ -f "$manifest" ]; then
+                log "  [$port] $(basename "$new_file") has no line in $STAGED_MANIFEST - swapping unchecked"
+            else
+                log "  [$port] no $STAGED_MANIFEST - swapping unchecked"
+                unchecked_logged=1
+            fi
+        fi
         if mv -f "$new_file" "$target"; then
             # KTP: preserve executable bit. SFTP-uploaded .new files default to
             # 644; `mv` replaces target's permissions with source's, so after the
@@ -358,6 +384,15 @@ for BASE in "${SWAP_BASES[@]}"; do
             SWAP_FAILED_FILES+=("[$port] $new_file")
         fi
     done
+    # A refused file keeps its manifest beside it for the morning check; a spent one
+    # would otherwise refuse tomorrow's hand-staged file of the same name.
+    leftover=0
+    for new_file in "$BASE"/*.new "$BASE"/dod/addons/ktpamx/dlls/*.new \
+                    "$BASE"/dod/addons/ktpamx/modules/*.new \
+                    "$BASE"/dod/addons/ktpamx/plugins/*.new; do
+        [ -f "$new_file" ] && { leftover=1; break; }
+    done
+    [ "$leftover" -eq 0 ] && rm -f "$manifest"
 done
 if [ "$SWAP_COUNT" -eq 0 ] && [ "$SWAP_FAILED" -eq 0 ]; then
     log "No .new files pending — nothing to swap"
@@ -499,9 +534,14 @@ done
 # status; never aborts the restart.
 log "Checking KTP extension loader (ktp_extension_loaded, .928+)..."
 EXT_FAILED_PORTS=""
+# Only what the console wrote AFTER the query counts: a fixed tail can miss the
+# reply under start-up output, or find an older run's reply instead.
+declare -A EXT_LOG EXT_OFFSET
 for port in "${PORTS[@]}"; do
     n=$((port - 27014))
     if [ $n -eq 1 ]; then SERVER_EXEC="dodserver"; else SERVER_EXEC="dodserver$n"; fi
+    EXT_LOG[$port]=$(ls -t ~/dod-$port/log/console/*-console*.log 2>/dev/null | head -1)
+    EXT_OFFSET[$port]=$(stat -c %s "${EXT_LOG[$port]}" 2>/dev/null || echo 0)
     ( cd ~/dod-$port && ./$SERVER_EXEC send "ktp_extension_loaded" >/dev/null 2>&1 )
 done
 sleep 3
@@ -511,11 +551,13 @@ for port in "${PORTS[@]}"; do
         log "  [$port] no console log found — extension check skipped"
         continue
     fi
+    EXT_FROM=0
+    [ "$CONSOLE_LOG" = "${EXT_LOG[$port]}" ] && EXT_FROM=${EXT_OFFSET[$port]:-0}
     # Reply line is `"ktp_extension_loaded" is "N"` at column 0; the echoed
     # typed command is unquoted, so the anchored quote can't false-match it.
-    VAL=$(tail -80 "$CONSOLE_LOG" | grep -oP '^"ktp_extension_loaded" is "\K[0-9]+' | tail -1)
+    VAL=$(tail -c +$((EXT_FROM + 1)) "$CONSOLE_LOG" | grep -oP '^"ktp_extension_loaded" is "\K[0-9]+' | tail -1)
     if [ -z "$VAL" ]; then
-        log "  [$port] ktp_extension_loaded not reported (pre-.928 engine or no console echo) — skipped"
+        log "  [$port] ktp_extension_loaded: no reply since the query (pre-.928 engine or no console echo) — skipped"
     elif [ "$VAL" -ge 1 ]; then
         log "  [$port] ktp_extension_loaded=$VAL OK"
     else
@@ -715,12 +757,19 @@ if [ ${#SOCKMAP_BLIND[@]} -gt 0 ]; then
 fi
 
 log "Updating Discord messages with final status..."
-if [ -n "$MSG_ID_KTP" ]; then
-    edit_discord_embed "$CHANNEL_KTP" "$MSG_ID_KTP" "$FINAL_TITLE" "$FINAL_DESC" "$FINAL_COLOR" "$SERVER_NAME - $FOOTER_TIMESTAMP"
-fi
-if [ -n "$MSG_ID_EXT" ]; then
-    edit_discord_embed "$CHANNEL_EXTERNAL" "$MSG_ID_EXT" "$FINAL_TITLE" "$FINAL_DESC" "$FINAL_COLOR" "$SERVER_NAME - $FOOTER_TIMESTAMP"
-fi
+# With no message to edit (the first post failed), the result goes out as a new
+# one: otherwise a night where nothing came back up is silent.
+post_final_status() {
+    local channel_id="$1" message_id="$2"
+    if [ -n "$message_id" ]; then
+        edit_discord_embed "$channel_id" "$message_id" "$FINAL_TITLE" "$FINAL_DESC" "$FINAL_COLOR" "$SERVER_NAME - $FOOTER_TIMESTAMP"
+    else
+        log "No initial message to edit for channel $channel_id - posting the final status as a new message"
+        send_discord_embed "$channel_id" "$FINAL_TITLE" "$FINAL_DESC" "$FINAL_COLOR" "$SERVER_NAME - $FOOTER_TIMESTAMP" >/dev/null
+    fi
+}
+post_final_status "$CHANNEL_KTP" "$MSG_ID_KTP"
+post_final_status "$CHANNEL_EXTERNAL" "$MSG_ID_EXT"
 
 log "Scheduled restart complete. $RUNNING/$EXPECTED_RUNNING servers running."
 
@@ -731,5 +780,10 @@ log "Scheduled restart complete. $RUNNING/$EXPECTED_RUNNING servers running."
 # failed, not just the Discord embed. The trap above still fires on this exit
 # and restores the monitor cron either way.
 if [ "$SWAP_FAILED" -gt 0 ]; then
+    exit 1
+fi
+# And when servers did not come back: cron and any wrapper see a failed run even
+# if no Discord message got through.
+if [ "$RUNNING" -ne "$EXPECTED_RUNNING" ]; then
     exit 1
 fi

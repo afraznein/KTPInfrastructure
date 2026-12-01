@@ -18,9 +18,11 @@ set -uo pipefail
 . "$(dirname "${BASH_SOURCE[0]}")/ktp-alert-routing.sh" || {
     echo "FATAL: ktp-alert-routing.sh not found beside $0 — deploy it first" >&2; exit 3; }
 
-HEARTBEAT="/var/lib/ktp-backup-lastrun"
-BACKUP_DIR="/opt/backups"
-CONF="/etc/ktp/discord-relay.conf"
+HEARTBEAT="${KTP_BACKUP_HEARTBEAT:-/var/lib/ktp-backup-lastrun}"
+BACKUP_DIR="${KTP_BACKUP_DIR:-/opt/backups}"
+CONF="${KTP_BACKUP_RELAY_CONF:-/etc/ktp/discord-relay.conf}"
+OFFSITE_CONF="${KTP_OFFSITE_CONF:-/etc/ktp/offsite.conf}"
+OFFSITE_TIMEOUT="${KTP_OFFSITE_CHECK_TIMEOUT:-300}"
 MAX_AGE_HOURS=192          # weekly schedule + 24h grace
 DATABASES="hlstatsx hlstatsx_lan ktp_lan"
 
@@ -67,7 +69,6 @@ done
 #
 # Checked by ASKING THE FAR SIDE for the newest dump by name. A local success
 # says the dump exists here; only the remote answers whether it exists there.
-OFFSITE_CONF="/etc/ktp/offsite.conf"
 if [ ! -f "$OFFSITE_CONF" ]; then
     problems+=("Offsite config \`$OFFSITE_CONF\` is missing -- nothing is being shipped off this host.")
 else
@@ -89,6 +90,35 @@ else
             fi
         done
     done
+
+    # Shell-less targets (the storage box) cannot run `[ -f ]`, so rsync's own dry-run
+    # compares the newest dumps: any itemized file line is missing or differs in size/mtime.
+    if [ -n "${KTP_OFFSITE_RSYNC_HOSTS:-}" ]; then
+        rsync_dir="${KTP_OFFSITE_RSYNC_DB_DIR:-${KTP_OFFSITE_DB_DIR:-}}"
+        newest_list=$(mktemp)
+        for db in $DATABASES; do
+            newest=$(ls -t "$BACKUP_DIR"/${db}_[0-9]*.sql.gz 2>/dev/null | head -1)
+            [ -n "$newest" ] && basename "$newest" >> "$newest_list"
+        done
+        if [ -z "${KTP_OFFSITE_RSYNC_RSH:-}" ] || [ -z "$rsync_dir" ]; then
+            problems+=("rsync-only offsite targets are configured without KTP_OFFSITE_RSYNC_RSH or a destination dir, so their copies were NOT checked.")
+        elif [ -s "$newest_list" ]; then
+            for H in $KTP_OFFSITE_RSYNC_HOSTS; do
+                out=$(timeout --kill-after=10 "$OFFSITE_TIMEOUT" rsync -ani -e "$KTP_OFFSITE_RSYNC_RSH" \
+                      --files-from="$newest_list" "$BACKUP_DIR/" "$H:$rsync_dir/" 2>&1)
+                rc=$?
+                if [ "$rc" -ne 0 ]; then
+                    problems+=("Offsite target \`${H##*@}\` (rsync-only) did not answer (rsync exit $rc) -- cannot confirm the newest dumps arrived.")
+                    continue
+                fi
+                while read -r _item name; do
+                    [ -n "${name:-}" ] || continue
+                    problems+=("Newest dump \`$name\` is missing or incomplete on \`${H##*@}\`.")
+                done <<< "$(printf '%s\n' "$out" | grep -E '^[<>ch.*][fL]' || true)"
+            done
+        fi
+        rm -f "$newest_list"
+    fi
 fi
 
 if [ ${#problems[@]} -eq 0 ]; then
@@ -129,9 +159,12 @@ payload=$(cat <<EOF
 EOF
 )
 
-curl -s -X POST "$RELAY_URL" \
+if curl -sS --fail --connect-timeout 10 --max-time 30 -X POST "$RELAY_URL" \
     -H "X-Relay-Auth: $AUTH_SECRET" \
     -H "Content-Type: application/json" \
-    -d "$payload" >/dev/null
-echo "  (alert sent)"
+    -d "$payload" >/dev/null; then
+    echo "  (alert sent)"
+else
+    echo "  (alert NOT delivered: the relay refused or did not answer)"
+fi
 exit 1

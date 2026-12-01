@@ -49,7 +49,7 @@
           auto-zipped for you; an already-zipped demo is stored as-is. Either way it's attributed to your alias.
         </p>
       </form>
-      <script>
+      <script nonce="{{ csp_nonce(request) }}">
         (function () {
           var dz = document.getElementById('dz'),
               inp = document.getElementById('demofile'),
@@ -84,7 +84,7 @@
       {% if teams %}
       <form method="get" style="margin-bottom:10px;">
         <label style="font-size:12px;color:var(--ink-soft);">Filter by team&nbsp;
-          <select name="team" onchange="this.form.submit()">
+          <select name="team" data-autosubmit>
             <option value="">All teams</option>
             {% for t in teams %}<option value="{{ t.id }}" {{ 'selected' if filter_team == t.id }}>{{ t.name }}</option>{% endfor %}
           </select>

@@ -38,7 +38,7 @@
     <div class="head">Accept the invite{% if invite.is_sub %} <span class="n">as a substitute</span>{% endif %}</div>
     <div class="body">
       <span class="fb-id">Signed in as <b>{{ session_user.discord_name }}</b>
-        <a href="{{ url_for('logout') }}?next={{ request.url.path|urlencode }}">not you?</a></span>
+        <form class="signout" method="post" action="{{ url_for('logout') }}?next={{ request.url.path|urlencode }}"><button type="submit">not you?</button></form></span>
       <form method="post" action="{{ url_for('invite_accept', token=token) }}">
         <div class="field"><label for="display_name">Your player alias</label>
           <input type="text" id="display_name" name="display_name" maxlength="64" required

@@ -55,7 +55,7 @@
       </form>
       {% if listing %}
       <form method="post" action="{{ url_for('free_agent_withdraw') }}" class="mt16"
-            onsubmit="return confirm('Take your listing off the free-agent list?');">
+            data-confirm="Take your listing off the free-agent list?">
         <button class="btn ghost" type="submit">Withdraw my listing</button>
       </form>
       {% endif %}
