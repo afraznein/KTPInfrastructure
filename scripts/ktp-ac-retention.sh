@@ -43,11 +43,10 @@ UPLOADS_DIR="${UPLOADS_DIR:-/opt/ktp-ac-api/uploads}"
 # wrong failure mode for an append-only archive -- an operator who forgets to set it
 # loses bundles, which is what happened before the 2026-08-16 hold. 0 = retain all.
 UPLOAD_RETENTION_DAYS="${UPLOAD_RETENTION_DAYS:-0}"
-# Weapon rows are what explain a retained bundle, and bundles are held indefinitely --
-# at 30d a session reviewed a month later had an empty weapon timeline in its dossier.
-# 365d is the bounded version of forever: ~10 GB steady state, and it deletes nothing
-# until 2027-08-25 because the sweep already took everything older.
-WEAPON_RETENTION_DAYS="${WEAPON_RETENTION_DAYS:-365}"
+# Weapon rows are what explain a retained bundle, and bundles are held indefinitely,
+# so the default is the ruled 36500. A hand run or a cron file restored
+# without its override must not fall back to a shorter horizon.
+WEAPON_RETENTION_DAYS="${WEAPON_RETENTION_DAYS:-36500}"
 # Never shorter than the API purge grace past expiry, or this becomes the real bound and
 # a staged bundle outlives the key that verifies it. The API side pins its own three, and
 # its grace now carries the offset between a login and the packaging it keys -- a client
@@ -60,6 +59,9 @@ TOKEN_RETENTION_DAYS="${TOKEN_RETENTION_DAYS:-105}"
 # too, because INTERVAL 0 DAY resolves to NOW() and would blank the whole table.
 NET_IDENTITY_RETENTION_DAYS="${NET_IDENTITY_RETENTION_DAYS:-90}"
 BATCH_SIZE="${BATCH_SIZE:-10000}"
+# Touched only after every sweep finished. The log's mtime moves on a run that
+# aborts too, so it cannot say the sweep succeeded.
+AC_RETENTION_STAMP="${AC_RETENTION_STAMP:-/var/lib/ktp-ac-retention/last-success}"
 DRY_RUN="${DRY_RUN:-0}"
 
 ts() { date '+%Y-%m-%d %H:%M:%S'; }
@@ -232,4 +234,6 @@ else
     echo "[$(ts)] ac-retention: net_sessions and net_intervals identity blanking is off (NET_IDENTITY_RETENTION_DAYS=0)"
 fi
 
+mkdir -p "$(dirname "$AC_RETENTION_STAMP")"
+touch "$AC_RETENTION_STAMP"
 echo "[$(ts)] ac-retention: done"
