@@ -98,6 +98,7 @@ EXEMPT = {
         "cats configs on the instances, and runs as a fleet-audit step where "
         "the checkout IS the reviewed commit",
     "ktp-lan-web-drift.py": "read-only drift probe",
+    "ktp-lan-web-migrations.py": "read-only: lists lan-web migrations the box has not recorded",
     "ktp-net-profile.py": "read-only netcode probe",
     "ktp-restart-drift.py": "read-only drift probe",
     "ktp-row-vs-box.py": "read-only: hashes data-server files against the version rows",

@@ -481,7 +481,7 @@ cp hltv-api.py.example hltv-api.py
 **Service:** `/etc/systemd/system/hltv-api.service`
 
 **Endpoints:**
-- `POST /hltv/<port>/command` - Send command to HLTV via FIFO pipe
+- `POST /hltv/<port>/command` - Send `record <name>` or `stoprecording` to HLTV via FIFO pipe. Any other verb, a second line, or a body over 4 KB is refused with 400/413.
 - `POST /hltv/<port>/restart` - Restart specific HLTV instance
 - `GET /health` - Health check
 
@@ -510,7 +510,7 @@ Backs up MySQL database and key configuration files.
 **Setup:**
 ```bash
 cp ktp-backup.sh.example ktp-backup.sh
-# Edit ktp-backup.sh and fill in MYSQL_PASS
+# Put the hlstatsx credentials in /root/.ktp-backup.my.cnf (mode 600); see the example's header
 ```
 
 **Deployed to:** `/opt/ktp-backup.sh` (data server)
@@ -600,6 +600,16 @@ Creates a tarball of base DoD game files for deployment to new servers.
 **Usage:**
 ```bash
 ./package-dod-base.sh [source_path] [output_path]
+```
+
+### audit-static-pages.py
+Read-only drift check for the static pages under `sites/`: fetches each tracked page's public URL
+and compares the md5 of what is served with the tracked file. One GET per page, nothing written but
+an optional `--out` report. Exit 0 all match, 1 a page differs, 2 a page could not be fetched. The
+page-to-URL map and the serving paths are in `sites/README.md`.
+
+```bash
+python3 audit-static-pages.py [--out report.txt]
 ```
 
 ### precache_audit.py

@@ -13,6 +13,11 @@ PORT_OK=29901      # scenario ports; asserted free below
 PORT_SQUAT=29902
 PORT_FIFO=29903
 
+# 126/127 mean the wrapper never ran, which must not pass as "it exited".
+if [ ! -f "$WRAPPER" ] || [ ! -x "$WRAPPER" ]; then
+    echo "ABORT: $WRAPPER is missing or not executable"; exit 2
+fi
+
 mkdir -p "$BASE/cmdpipes" "$BASE/logs"
 rm -f "$BASE/logs"/*.log
 
@@ -82,8 +87,12 @@ run_case() {
         timeout $((GRACE + 12)) "$WRAPPER" "$port" > "$log" 2>&1
     local rc=$? v
     # 124 == the harness timeout killed it, i.e. the wrapper never exited.
+    # 126/127 == it was never executed at all.
     if [ "$expect" = exit ]; then
-        if [ $rc -ne 0 ] && [ $rc -ne 124 ]; then v=PASS; else v=FAIL; fi
+        case $rc in
+            0|124|126|127) v=FAIL ;;
+            *) v=PASS ;;
+        esac
     else
         if [ $rc -eq 124 ]; then v=PASS; else v=FAIL; fi
     fi

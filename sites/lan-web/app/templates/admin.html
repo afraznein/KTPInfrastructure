@@ -37,11 +37,11 @@
 
       <h3 style="margin-top:24px;">Site-wide announcement <span style="font-size:12px;color:var(--ink-faint);">(shows on every page)</span></h3>
       <form method="post" action="{{ url_for('admin_announce') }}" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;"
-            onsubmit="for (const b of this.querySelectorAll('button')) b.disabled = true;">
+            data-disable-on-submit>
         <input name="announcement" value="{{ announcement }}" maxlength="240"
                placeholder="e.g. Round 2 begins in 10 minutes — report to your station" style="flex:1;min-width:22rem;">
         <button type="submit">{{ 'Update' if announcement else 'Post' }}</button>
-        {% if announcement %}<button type="submit" onclick="this.form.announcement.value='';">Clear</button>{% endif %}
+        {% if announcement %}<button type="submit" data-clear-field="announcement">Clear</button>{% endif %}
         <label style="font-size:12px;white-space:nowrap;{{ '' if crosspost_configured else 'color:var(--ink-faint);' }}">
           <input type="checkbox" name="crosspost" value="1" checked{{ '' if crosspost_configured else ' disabled' }}>
           Also post to Discord</label>

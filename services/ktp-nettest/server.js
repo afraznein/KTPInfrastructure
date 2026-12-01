@@ -9,6 +9,8 @@ const { verify } = require('./lib/ticket');
 const { makeBusy } = require('./lib/busy');
 
 const MAX_MB = 25;
+// Bytes one ticket may move: a full download, a full upload, and one retry of either.
+const TICKET_BUDGET = 3 * MAX_MB * 1024 * 1024;
 const STALL_MAX_S = 90;          // a stall session is torn down after this, whatever the browser does
 const GATHER_MAX_MS = 5000;      // host candidates only, so gathering is near-instant when it works
 const CHUNK = crypto.randomBytes(64 * 1024);  // incompressible; reused for every download
@@ -37,6 +39,10 @@ function startupProblem(cfg) {
   if (!cfg.region || !cfg.secret) return 'KTP_NETTEST_REGION and KTP_NETTEST_TICKET_SECRET are required';
   if (/placeholder|replace|changeme/i.test(cfg.secret)) return 'KTP_NETTEST_TICKET_SECRET is still the example placeholder';
   if (cfg.secret.length < SECRET_MIN_LEN) return `KTP_NETTEST_TICKET_SECRET is shorter than ${SECRET_MIN_LEN} characters`;
+  // A non-numeric limit would read as NaN and switch the cap off.
+  for (const [name, v] of [['KTP_NETTEST_MAX_STALLS', cfg.maxStalls], ['KTP_NETTEST_MAX_TRANSFERS', cfg.maxTransfers]]) {
+    if (!Number.isInteger(v) || v < 1) return `${name} must be a positive integer`;
+  }
   return null;
 }
 
@@ -64,7 +70,15 @@ function dropMdnsCandidates(sdp) {
 
 function createServer(cfg, { isBusy = makeBusy(cfg.logDirs), RTCPeerConnection = null } = {}) {
   const spent = new Map();
+  const moved = new Map();  // ticket -> {bytes, exp}
   let stalls = 0, transfers = 0;
+
+  function ticketBytes(t, now = Date.now() / 1000) {
+    for (const [k, m] of moved) if (m.exp <= now) moved.delete(k);
+    const key = `${t.pid}:${t.jti}`;
+    if (!moved.has(key)) moved.set(key, { bytes: 0, exp: t.exp });
+    return moved.get(key);
+  }
 
   const send = (res, status, body, type = 'application/json') => {
     res.writeHead(status, { 'content-type': type, 'cache-control': 'no-store' });
@@ -105,7 +119,7 @@ function createServer(cfg, { isBusy = makeBusy(cfg.logDirs), RTCPeerConnection =
     } catch (e) { close(); throw e; }
   }
 
-  return http.createServer(async (req, res) => {
+  async function handle(req, res) {
     const url = new URL(req.url, 'http://x');
     res.setHeader('access-control-allow-origin', cfg.origin);
     res.setHeader('vary', 'origin');
@@ -147,11 +161,14 @@ function createServer(cfg, { isBusy = makeBusy(cfg.logDirs), RTCPeerConnection =
       try { return send(res, 200, { sdp: await stallOffer(sdp) }); } catch { return send(res, 400, { error: 'bad offer' }); }
     }
 
+    const budget = ticketBytes(v.t);
+    if (budget.bytes >= TICKET_BUDGET) return send(res, 429, { error: 'this ticket has moved all it may' });
     if (transfers >= cfg.maxTransfers) return send(res, 503, { error: 'node is full, retry shortly' });
     transfers++;
     res.on('close', () => { transfers--; });
     if (route === 'GET /down') {
       const mb = Math.min(MAX_MB, Math.max(1, Number(url.searchParams.get('mb')) || 1));
+      budget.bytes += mb * 1024 * 1024;
       res.writeHead(200, { 'content-type': 'application/octet-stream', 'content-length': mb * 1024 * 1024, 'cache-control': 'no-store' });
       let left = mb * 16;  // 64 KiB chunks
       const pump = () => { while (left > 0) { left--; if (!res.write(CHUNK)) return res.once('drain', pump); } res.end(); };
@@ -159,8 +176,21 @@ function createServer(cfg, { isBusy = makeBusy(cfg.logDirs), RTCPeerConnection =
     }
     // POST /up: count and discard, refuse past the cap.
     let n = 0;
-    for await (const c of req) { n += c.length; if (n > MAX_MB * 1024 * 1024) { req.destroy(); return; } }
+    for await (const c of req) {
+      n += c.length;
+      budget.bytes += c.length;
+      if (n > MAX_MB * 1024 * 1024 || budget.bytes > TICKET_BUDGET) { req.destroy(); return; }
+    }
     return send(res, 200, { bytes: n });
+  }
+
+  // A bad URL throws before any ticket check and an aborted body rejects mid-read; either,
+  // unhandled, exits the process.
+  return http.createServer(async (req, res) => {
+    try { await handle(req, res); } catch {
+      if (!res.headersSent && !res.destroyed) send(res, 400, { error: 'bad request' });
+      else res.destroy();
+    }
   });
 }
 
@@ -172,4 +202,4 @@ if (require.main === module) {
   createServer(cfg).listen(cfg.port, cfg.host, () => console.log(`ktp-nettest ${cfg.region} on ${cfg.host}:${cfg.port}`));
 }
 
-module.exports = { createServer, config, framePage, frameCsp, startupProblem, dropMdnsCandidates };
+module.exports = { createServer, config, framePage, frameCsp, startupProblem, dropMdnsCandidates, TICKET_BUDGET };

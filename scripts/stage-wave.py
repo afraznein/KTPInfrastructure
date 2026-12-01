@@ -116,10 +116,29 @@ holding it true):
      module half is in the SAME wave: both activate at one restart, so the
      mid-state never runs.
 
-Then it stages every artifact as `<name>.new` to all selected instances,
-mode-matches each `.new` to the live file it will replace (so the post-swap
-permissions are correct), re-verifies md5 24/24, and prints the exact
-morning-after verification command.
+ 10. SWAP-WINDOW GATE. Refuses to stage (or unstage) between 02:50 and 03:15 ET.
+     The nightly swap renames whatever `.new` it finds some tens of seconds after
+     03:00, so a stage running across it can land on either side of the swap and
+     the ledger's activation date is then wrong by a day. `--allow-swap-window`
+     overrides.
+
+Then it stages every artifact as `<name>.new` to all selected instances (each
+upload lands under a name the swap globs cannot match and is renamed only once
+its md5 checks), mode-matches each `.new` to the live file it will replace (so
+the post-swap permissions are correct), writes each instance's staged manifest
+(`serverfiles/.ktp-staged.md5`, which the nightly swap checks every `.new`
+against), and prints the exact morning-after verification command.
+
+A stage that fails on some instances removes the `.new` files it did land --
+only files whose md5 is this wave's -- and verifies they are gone, so 03:00 has
+nothing of a failed stage to activate. When a removal cannot be confirmed, or
+the stage ran with `--allow-existing-new` (whose stack it must not unpick), it
+records a PARTIAL wave in the ledger instead, saying how many instances will
+activate, and exits non-zero.
+
+`--unstage WAVE_ID --reason "..."` removes exactly that wave's `.new` files
+(matched by md5), verifies they are gone on every instance, then records the
+wave as cancelled in the ledger.
 
 It NEVER restarts a server. `.new` files activate at the next 03:00 ET nightly
 swap (`ktp-scheduled-restart.sh`). Reuses `deploy-to-fleet.py`'s SERVERS
@@ -140,6 +159,8 @@ Usage:
                 -f dodx_ktp_i386.so --expect dodx_ktp_i386.so=<md5>
   # just check attribution is clean, stage nothing
   stage-wave.py --preflight-only
+  # take a staged wave back off the fleet before its swap
+  stage-wave.py --unstage 20261201T221500Z --reason "regression found in review"
   # inspect intent without connecting
   stage-wave.py -f foo.amxx --dry-run
   # a plugin wave gated on the runner holding the matching TEST-mode build
@@ -209,6 +230,161 @@ SWAP_GLOBS = [
     "serverfiles/dod/addons/ktpamx/modules/*.new",
     "serverfiles/dod/addons/ktpamx/plugins/*.new",
 ]
+
+# The nightly swap refuses a `.new` whose md5 disagrees with this file. One per
+# instance, in serverfiles/, as `md5  <path relative to serverfiles>` lines.
+MANIFEST = ".ktp-staged.md5"
+
+# Local ET wall-clock bounds of the window around the 03:00 swap.
+SWAP_WINDOW_ET = ((2, 50), (3, 15))
+
+_REMOTE_DONE = "__KTP_STAGE_DONE__"
+
+
+def _et_local(epoch):
+    if ledger._ET is not None:
+        return datetime.fromtimestamp(epoch, tz=ledger._ET)
+    utc = datetime.fromtimestamp(epoch, tz=timezone.utc)
+    return utc - timedelta(hours=ledger._et_offset_hours(utc))
+
+
+def in_swap_window(now=None):
+    """True between SWAP_WINDOW_ET's bounds, ET, when a stage can race the swap."""
+    local = _et_local(time.time() if now is None else now)
+    hm = (local.hour, local.minute)
+    return SWAP_WINDOW_ET[0] <= hm < SWAP_WINDOW_ET[1]
+
+
+def manifest_rel(remote_dir, basename):
+    """The swap target's path relative to serverfiles/, as the manifest names it."""
+    rel = remote_dir[len("serverfiles"):].strip("/") if remote_dir.startswith("serverfiles") \
+        else remote_dir.strip("/")
+    return f"{rel}/{basename}" if rel else basename
+
+
+def _run_per_host(plan, build_cmd):
+    """Run build_cmd(user, port_items) once per host in `plan`, in parallel.
+
+    Returns {hk: output text, or None} and {hk: error}. An output without the
+    completion token is an error: a truncated read must not look like an answer.
+    """
+    outs, errs = {}, {}
+
+    def one(hk):
+        info = d2f.SERVERS[hk]
+        try:
+            ssh = _connect(info)
+            try:
+                _, so, _ = ssh.exec_command(build_cmd(info["user"], plan[hk]), timeout=120)
+                text = so.read().decode("utf-8", "replace")
+            finally:
+                ssh.close()
+        except Exception as e:
+            return hk, None, repr(e)
+        if _REMOTE_DONE not in text:
+            return hk, None, "output truncated (no completion token)"
+        return hk, text, None
+
+    if not plan:
+        return outs, errs
+    with ThreadPoolExecutor(max_workers=len(plan)) as pool:
+        for hk, text, err in pool.map(one, list(plan)):
+            outs[hk] = text
+            if err:
+                errs[hk] = err
+    return outs, errs
+
+
+def _removal_command(user, port_items):
+    parts = []
+    for p, items in sorted(port_items.items()):
+        man = f"/home/{user}/dod-{p}/serverfiles/{MANIFEST}"
+        for base, rdir, want in items:
+            f = f"/home/{user}/dod-{p}/{rdir}/{base}.new"
+            rel = manifest_rel(rdir, base)
+            parts.append(
+                f"f='{f}'; "
+                f"if [ -f \"$f\" ] && [ \"$(md5sum < \"$f\" | cut -d' ' -f1)\" = '{want}' ]; then "
+                f"rm -f \"$f\"; "
+                f"if [ -f '{man}' ]; then awk -v r='{rel}' '$2 != r' '{man}' > '{man}.tmp' "
+                f"&& mv -f '{man}.tmp' '{man}'; fi; fi; "
+                f"if [ -f \"$f\" ]; then echo \"@@ {p} {base} PRESENT $(md5sum < \"$f\" | cut -d' ' -f1)\"; "
+                f"else echo '@@ {p} {base} GONE'; fi")
+    parts.append(f"echo {_REMOTE_DONE}")
+    return "; ".join(parts)
+
+
+def remove_staged(plan):
+    """Remove this wave's `.new` files, by md5, and say what is left.
+
+    `plan` is {hk: {port: [(basename, remote_dir, md5), ...]}}. Only a `.new`
+    whose md5 is the one given is removed, so a file someone else staged under
+    the same name stays. Returns ({(hk, port, basename): state}, {hk: error}):
+
+      removed      no `.new` of that name is there now
+      present      ours, still there: the removal failed
+      foreign      a `.new` of that name with another md5, left alone
+      unconfirmed  the host could not be read, so nothing is known
+    """
+    outs, errs = _run_per_host(plan, _removal_command)
+    states = {}
+    for hk, ports in plan.items():
+        seen = {}
+        for ln in (outs.get(hk) or "").splitlines():
+            bits = ln.split()
+            if len(bits) >= 4 and bits[0] == "@@":
+                seen[(int(bits[1]), bits[2])] = bits[3:]
+        for p, items in ports.items():
+            for base, _rdir, want in items:
+                got = seen.get((p, base))
+                if hk in errs or got is None:
+                    states[(hk, p, base)] = "unconfirmed"
+                elif got[0] == "GONE":
+                    states[(hk, p, base)] = "removed"
+                elif len(got) > 1 and got[1] == want:
+                    states[(hk, p, base)] = "present"
+                else:
+                    states[(hk, p, base)] = "foreign"
+    return states, errs
+
+
+def _manifest_command(user, port_items):
+    parts = []
+    for p, items in sorted(port_items.items()):
+        sf = f"/home/{user}/dod-{p}/serverfiles"
+        man = f"{sf}/{MANIFEST}"
+        rels = [manifest_rel(rdir, base) for base, rdir, _ in items]
+        lines = " ".join(f"'{md5}  {rel}'" for (_, _, md5), rel in zip(items, rels))
+        drop = " ".join(rels)
+        # Keep another wave's line only while its .new is still there to be checked.
+        parts.append(
+            f"{{ if [ -f '{man}' ]; then while read -r h r; do "
+            f"case ' {drop} ' in *\" $r \"*) continue ;; esac; "
+            f"[ -n \"$r\" ] && [ -f \"{sf}/$r.new\" ] && printf '%s  %s\\n' \"$h\" \"$r\"; "
+            f"done < '{man}'; fi; printf '%s\\n' {lines}; }} > '{man}.tmp' "
+            f"&& mv -f '{man}.tmp' '{man}' && echo '@@ {p} OK'")
+    parts.append(f"echo {_REMOTE_DONE}")
+    return "; ".join(parts)
+
+
+def write_manifests(host_keys, artifacts, port_filter=None):
+    """Record (md5, path) for each staged `.new` in its instance's manifest.
+
+    Another wave's line is kept while its `.new` is still staged, so a deliberate
+    stack keeps both; a spent line (its file already swapped) is dropped, so it
+    cannot refuse a later file of the same name. Returns ([(hk, port)] not written, {hk: error}); an instance without
+    its line swaps unchecked at 03:00, as before this existed, and the swap logs it.
+    """
+    plan = {hk: {p: [(a.basename, a.remote_dir, a.md5) for a in artifacts]
+                 for p in _ports_for(hk, port_filter)} for hk in host_keys}
+    outs, errs = _run_per_host(plan, _manifest_command)
+    unwritten = []
+    for hk, ports in plan.items():
+        text = outs.get(hk) or ""
+        for p in ports:
+            if f"@@ {p} OK" not in text:
+                unwritten.append((hk, p))
+    return unwritten, errs
 
 
 # KTP_BUILD_TIME as compile.sh writes it: `date -u +%Y-%m-%dT%H:%MZ`.
@@ -615,6 +791,127 @@ def stage(host_keys, artifacts, parallel, port_filter=None):
     return outcomes, missing
 
 
+def _print_removal(states, errs):
+    for hk, err in sorted(errs.items()):
+        print(f"  [{hk}] could not read: {err}", file=sys.stderr)
+    for (hk, p, base), st in sorted(states.items()):
+        if st != "removed":
+            print(f"  [{hk}:{p}] {base}.new: {st.upper()}", file=sys.stderr)
+
+
+NEVER_RENAMED = ("ssh_fail", "sftp_fail", "md5_mismatch")
+
+
+def unwind_failed_stage(outcomes, artifacts, keep, targets):
+    """After a stage that failed somewhere, take back what it landed.
+
+    Returns the (hk, port, basename) that will still activate at 03:00. `keep`
+    (the stage ran with --allow-existing-new) leaves everything in place: a
+    deliberate stack may hold a `.new` this wave did not write but cannot tell
+    apart, so it is not this tool's to remove.
+    """
+    status = {(hk, p, a.basename): None for hk, p in targets for a in artifacts}
+    status.update({(o.host_key, o.port, o.artifact): o.status for o in outcomes})
+    # Only these prove no `.new` was written: the upload or its md5 check failed
+    # before the rename. Any other outcome -- including a reply lost after the
+    # rename -- may have left one.
+    never_renamed = {k for k, st in status.items() if st in NEVER_RENAMED}
+    if keep:
+        return sorted(k for k in status if k not in never_renamed)
+    by_name = {a.basename: a for a in artifacts}
+    plan = {}
+    for hk, p, b in status:
+        a = by_name[b]
+        plan.setdefault(hk, {}).setdefault(p, []).append((b, a.remote_dir, a.md5))
+    print(f"\nRemoving any .new of this wave from all {len(status)} target(s), matched by md5...")
+    states, errs = remove_staged(plan)
+    _print_removal(states, errs)
+    foreign = sorted(k for k, st in states.items() if st == "foreign")
+    if foreign:
+        print(f"  WARNING: a .new with another md5 sits at {len(foreign)} target(s) and will swap "
+              f"at 03:00 regardless: {', '.join(f'{hk}:{p} {b}' for hk, p, b in foreign)}",
+              file=sys.stderr)
+    # A foreign .new where this stage's own rename ended in rename_fail is this stage's
+    # wrong bytes that the upload could not discard.
+    return sorted(k for k, st in states.items()
+                  if st == "present"
+                  or (st == "unconfirmed" and k not in never_renamed)
+                  or (st == "foreign" and status.get(k) == "rename_fail"))
+
+
+def unstage(wave_id, reason):
+    """Remove a recorded wave's `.new` files, verify, then cancel it in the ledger.
+
+    Exit codes: 0 unstaged and cancelled, or already cancelled; 1 a file would
+    not go, the wave was reconciled or the fleet shows it already (partly)
+    activated, or a same-named `.new` with another md5 will still swap tonight;
+    2 could not look (no such
+    wave, a host unread, or a host the fleet list no longer knows).
+    """
+    waves = {e["wave_id"]: (p, e) for p, e in ledger.load_waves(include_reconciled=True)}
+    got = waves.get(wave_id)
+    if got is None:
+        print(f"No wave {wave_id} in {ledger.ledger_dir()}. Known: "
+              f"{', '.join(sorted(waves)) or '(none)'}", file=sys.stderr)
+        return 2
+    path, entry = got
+    if entry.get("cancelled_at"):
+        print(f"wave {wave_id} is already cancelled ({entry.get('cancelled_reason')}); "
+              "nothing to do.")
+        return 0
+    if entry.get("reconciled_at"):
+        print(f"wave {wave_id} was reconciled -- it shipped, so there is nothing to unstage.",
+              file=sys.stderr)
+        return 1
+    arts = [(a["basename"], a.get("remote_dir") or "", a["md5"]) for a in entry["artifacts"]]
+    unrouted = [b for b, d, _ in arts if not d]
+    if unrouted:
+        print(f"wave {wave_id} records no remote dir for {', '.join(unrouted)}, so its "
+              ".new cannot be located. Nothing removed.", file=sys.stderr)
+        return 2
+    unknown = sorted(h for h in entry["hosts"] if h not in d2f.SERVERS)
+    if unknown:
+        print(f"wave {wave_id} names host(s) the fleet list does not know: {', '.join(unknown)}. "
+              "Their instances cannot be checked, so nothing is removed or recorded.",
+              file=sys.stderr)
+        return 2
+    hosts = list(entry["hosts"])
+    plan = {hk: {p: list(arts) for p in _ports_for(hk)} for hk in hosts}
+    print(f"Unstaging wave {wave_id} from {sum(len(v) for v in plan.values())} instance(s):")
+    for b, _d, m in arts:
+        print(f"  {b}  {m}")
+    states, errs = remove_staged(plan)
+    _print_removal(states, errs)
+    removed = sum(1 for st in states.values() if st == "removed")
+    if errs or any(st == "unconfirmed" for st in states.values()):
+        print("Could not confirm the removal on every instance. Nothing recorded.", file=sys.stderr)
+        return 2
+    if any(st == "present" for st in states.values()):
+        print("A .new of this wave is still staged. Nothing recorded.", file=sys.stderr)
+        return 1
+    print(f"  no .new of this wave remains ({removed} instance-artifact pair(s) checked).")
+
+    read = ledger.fleet_read(ledger.sweep_basenames([(path, entry)]), hosts=hosts)
+    if read.errors:
+        ledger._print_read_errors(read)
+        print("The fleet could not be re-read, so the cancel is not recorded.", file=sys.stderr)
+        return 2
+    chk = ledger.cancel_check(entry, read)
+    for ln in chk.lines:
+        print(ln, file=sys.stdout if chk.ok else sys.stderr)
+    if not chk.ok:
+        return 1
+    ledger.mark_cancelled(path, entry, reason, "stage-wave --unstage")
+    print(f"\nRecorded: wave {wave_id} CANCELLED -- {reason}")
+    foreign = sorted(k for k, st in states.items() if st == "foreign")
+    if foreign:
+        print(f"\nBUT a .new of the same name with another md5 is staged at {len(foreign)} "
+              f"target(s) and WILL swap at 03:00: "
+              f"{', '.join(f'{hk}:{p} {b}' for hk, p, b in foreign)}", file=sys.stderr)
+        return 1
+    return 0
+
+
 # Printed through the wrapper because a bare ktp-verify-deploy.py on a workstation
 # has neither credential and refuses (exit 4), so the copy-pasteable command has to
 # be the one that reaches the rcon leg. --include-engine always: an out-of-band
@@ -689,6 +986,15 @@ def main():
                          "the league match day (a fix for something broken in production right "
                          "now). The reason "
                          "is recorded in the wave ledger. Not for an agent to invoke on its own.")
+    ap.add_argument("--allow-swap-window", action="store_true",
+                    help="Stage or unstage between 02:50 and 03:15 ET, where the run can race the "
+                         "nightly swap and the ledger's activation date can be a day wrong.")
+    ap.add_argument("--unstage", metavar="WAVE_ID",
+                    help="Remove that recorded wave's .new files (matched by md5) from every "
+                         "instance, verify they are gone, then record the wave as cancelled. "
+                         "Needs --reason. Takes no -f.")
+    ap.add_argument("--reason", help="Why the wave is being unstaged (with --unstage). Stored "
+                                     "on the ledger entry.")
     ap.add_argument("--preflight-only", action="store_true", help="Run the attribution gate and exit.")
     ap.add_argument("--dry-run", action="store_true", help="Print intent, do not connect to stage.")
     ap.add_argument("--parallel", type=int, default=5)
@@ -696,6 +1002,24 @@ def main():
     freshness.require_current(
         __file__, also=["deploy-to-fleet.py", "ktp-wave-ledger.py"],
         purpose="stage a wave to all 24 instances")
+
+    live_run = not (args.dry_run or args.preflight_only)
+
+    def refuse_in_swap_window():
+        if in_swap_window() and not args.allow_swap_window:
+            sys.exit("FATAL: inside the 02:50-03:15 ET window around the nightly swap. A stage "
+                     "running across it can land on either side of the swap. Wait, or pass "
+                     "--allow-swap-window. (Nothing staged.)")
+
+    if live_run or args.unstage:
+        refuse_in_swap_window()
+
+    if args.unstage:
+        if args.files:
+            sys.exit("FATAL: --unstage takes no -f; it removes what the ledger recorded.")
+        if not (args.reason or "").strip():
+            sys.exit('FATAL: --unstage needs --reason "why"; it is stored on the cancelled wave.')
+        sys.exit(unstage(args.unstage, args.reason.strip()))
 
     host_keys = list(d2f.SERVERS) if args.hosts == "all" else [h.strip() for h in args.hosts.split(",")]
     for hk in host_keys:
@@ -993,26 +1317,8 @@ def main():
                       f"{sorted(s or 'NO STAMP' for s in stamps)} **")
         print()
 
-    # ---- Stage + mode-match ----
-    outcomes, missing = stage(host_keys, artifacts, args.parallel, port_filter)
-    fails = sum(1 for o in outcomes if o.status in d2f.FAIL_STATUSES)
-    if fails or missing:
-        sys.exit("\n*** STAGING FAILED -- see summary above. Do NOT assume the wave is staged. ***")
-
-    print("\nMode-matching .new permissions to the live files...")
-    mm_err = mode_match(host_keys, artifacts, port_filter)
-    if mm_err:
-        for hk, e in mm_err.items():
-            print(f"  [{hk}] mode-match error: {e}", file=sys.stderr)
-        print("  (files ARE staged + md5-correct; only the chmod pass hit an error -- verify perms.)")
-    else:
-        print("  done.")
-
-    # ---- Record the intent, so the row flip has something to be gated against ----
-    # Written after the stage succeeds: a wave that did not land has no row to
-    # flip, and a ledger entry for it would block the next stage over nothing.
-    try:
-        ledger_path = ledger.record_wave(
+    def record(partial=None):
+        return ledger.record_wave(
             [{"basename": a.basename, "md5": a.md5, "remote_dir": a.remote_dir,
               "version": row_versions.get(a.basename), "base": bases.get(a.basename),
               # The stamp the INCOMING build baked, read from the file being
@@ -1026,7 +1332,57 @@ def main():
                    if b == a.basename and s}) or None}
              for a in artifacts],
             hosts=host_keys, targets=len(targets), narrowed=port_filter is not None,
-            emergency=args.emergency.strip() if args.emergency else None)
+            emergency=args.emergency.strip() if args.emergency else None, partial=partial)
+
+    # ---- Stage + mode-match ----
+    # Again here: --pull-live and the gates above can run long enough to reach the window.
+    refuse_in_swap_window()
+    outcomes, missing = stage(host_keys, artifacts, args.parallel, port_filter)
+    fails = sum(1 for o in outcomes if o.status in d2f.FAIL_STATUSES)
+    if fails or missing:
+        remaining = unwind_failed_stage(outcomes, artifacts, keep=args.allow_existing_new,
+                                        targets=targets)
+        if not remaining:
+            sys.exit("\n*** STAGING FAILED -- see summary above. No .new of this wave is left on "
+                     "any instance; nothing will activate at 03:00. ***")
+        will = sorted({f"{hk}:{p}" for hk, p, _ in remaining})
+        why = ("--allow-existing-new: a deliberate stack is not unpicked"
+               if args.allow_existing_new else "removal could not be confirmed")
+        try:
+            where = f"Recorded as a PARTIAL wave: {record(partial={'will_activate': will, 'reason': why})}"
+        except Exception as ex:
+            where = f"COULD NOT RECORD the partial wave: {ex!r}"
+        print(f"\n{where}", file=sys.stderr)
+        sys.exit(f"\n*** STAGING FAILED -- PARTIAL: {len(will)} instance(s) WILL ACTIVATE this "
+                 f"wave at 03:00 ({why}): {', '.join(will)}. Take it back with --unstage, or "
+                 "finish the stage. ***")
+
+    print("\nMode-matching .new permissions to the live files...")
+    mm_err = mode_match(host_keys, artifacts, port_filter)
+    if mm_err:
+        for hk, e in mm_err.items():
+            print(f"  [{hk}] mode-match error: {e}", file=sys.stderr)
+        print("  (files ARE staged + md5-correct; only the chmod pass hit an error -- verify perms.)")
+    else:
+        print("  done.")
+
+    print("\nWriting each instance's staged manifest (the nightly swap checks every .new against it)...")
+    unwritten, man_err = write_manifests(host_keys, artifacts, port_filter)
+    for hk, e in man_err.items():
+        print(f"  [{hk}] manifest error: {e}", file=sys.stderr)
+    if unwritten:
+        print(f"  WARNING: no manifest line on {len(unwritten)} instance(s): "
+              f"{', '.join(f'{hk}:{p}' for hk, p in unwritten)}", file=sys.stderr)
+        print("  Those .new files are staged and md5-correct; the swap takes them unchecked "
+              "and logs that it did.", file=sys.stderr)
+    else:
+        print("  done.")
+
+    # ---- Record the intent, so the row flip has something to be gated against ----
+    # Written after the stage succeeds: a wave that did not land has no row to
+    # flip, and a ledger entry for it would block the next stage over nothing.
+    try:
+        ledger_path = record()
         print(f"\nWave recorded: {ledger_path}")
     except Exception as ex:
         print(f"\nWARNING: could not record the wave for the row-flip gate: {ex!r}", file=sys.stderr)

@@ -854,12 +854,16 @@ def main():
         futures = {ex.submit(run_snapshot, h): h for h in HOSTS}
         for fut in concurrent.futures.as_completed(futures):
             name, text, err = fut.result()
-            if err:
-                errors[name] = err
-                print(f'  {name}: FAILED ({err})', file=sys.stderr)
-            else:
+            # A warning on stderr beside a full snapshot is not an unreached host;
+            # dropping it would read its standing drift as resolved.
+            if text.strip():
                 host_snapshots[name] = parse_snapshot(text)
                 print(f'  {name}: OK ({len(text)} chars)', file=sys.stderr)
+                if err:
+                    print(f'  {name}: stderr (snapshot kept): {err}', file=sys.stderr)
+            else:
+                errors[name] = err or 'snapshot printed nothing'
+                print(f'  {name}: FAILED ({errors[name]})', file=sys.stderr)
 
     if not host_snapshots:
         print('ERROR: no successful snapshots', file=sys.stderr)

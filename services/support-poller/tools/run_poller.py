@@ -1,14 +1,17 @@
 #!/usr/bin/env python3
-"""Poll the fleet once and write the status documents. Run by a systemd timer.
+"""Poll the fleet once, push the public document to ktpleague.gg, and write the
+local documents. Run by a systemd timer.
 
-One-shot rather than a daemon: a crashed daemon leaves a stale JSON that reads
-as a healthy fleet, whereas a timer that stops firing leaves the same stale JSON
-but is visible in `systemctl list-timers`. The page treats an old `generated`
-stamp as unknown either way -- see STALE_AFTER in the status route.
+One-shot rather than a daemon: a crashed daemon leaves stale data that reads
+as a healthy fleet, whereas a timer that stops firing is visible in
+`systemctl list-timers`. The site treats an old `generated` stamp as unknown
+either way.
 
-Exit codes: 0 wrote both documents, 1 could not write, 8 wrote them but could
-not push to the site. A fleet that is entirely down is still a successful poll
--- that is a real result, not an error.
+Exit codes: 0 pushed and wrote both documents, 1 pushed but could not write,
+8 could not push (or the push is not configured). A fleet that is entirely
+down is still a successful poll -- that is a real result, not an error. The
+push does not depend on the write: a full disk must not stop the site's feed.
+When both fail, 8 wins, because a stale site is the outage people see.
 
 8 is separate from 1 on purpose: the documents on disk are fine and the next
 run will overwrite them, but ktpleague.gg is serving an increasingly stale
@@ -30,6 +33,7 @@ from app import poller as P  # noqa: E402
 PUBLIC_DEFAULT = "/var/lib/support-web/public.json"
 DETAIL_DEFAULT = "/var/lib/support-web/detail.json"
 PUSH_URL_DEFAULT = "https://ktpleague.gg/api/internal/servers/status"
+PUSH_STAMP_DEFAULT = "/var/lib/support-web/last-push"
 
 
 def main() -> int:
@@ -40,10 +44,14 @@ def main() -> int:
                     help="operator view; MUST live outside the web root")
     ap.add_argument("--push-url", default=os.getenv("SUPPORT_PUSH_URL", PUSH_URL_DEFAULT),
                     help="ktpleague.gg ingest route; the page reads what lands there")
+    ap.add_argument("--push-stamp", default=os.getenv("SUPPORT_PUSH_STAMP", PUSH_STAMP_DEFAULT),
+                    help="touched after each successful push; the health sweep alerts on its age")
     ap.add_argument("--no-push", action="store_true", help="write the files only")
     ap.add_argument("--dry-run", action="store_true", help="print instead of writing")
     args = ap.parse_args()
 
+    # Miss streaks live in the previous detail document; each run is a new process.
+    P.load_streaks(args.detail)
     results = P.poll_fleet()
     # Localhost fetch of hud-observer's match feed; {} when it is down, and
     # the document simply carries no match blocks that run.
@@ -55,30 +63,37 @@ def main() -> int:
         print(json.dumps(public, indent=2))
         return 0
 
+    s = public["summary"]
+    print(f"support-poller: {s['up']}/{s['total']} up, {s['players']} players")
+
+    pushed = True
+    if not args.no_push:
+        secret = os.getenv("SUPPORT_PUSH_SECRET", "")
+        if not secret or not args.push_url:
+            print("support-poller: push not configured (SUPPORT_PUSH_SECRET or push URL unset)",
+                  file=sys.stderr)
+            pushed = False
+        else:
+            ok, why = P.push_public(public, args.push_url, secret)
+            if ok:
+                P.touch_stamp(args.push_stamp)
+            else:
+                print(f"support-poller: push failed: {why}", file=sys.stderr)
+                pushed = False
+
+    wrote = True
     try:
-        # public.json is served by nginx as a static file; detail.json is
-        # operator-only and lives outside the web root.
+        # public.json is kept for local inspection; detail.json carries the
+        # miss streaks the next run reads back.
         P.write_atomic(args.public, public, mode=0o644)
         P.write_atomic(args.detail, detail, mode=0o600)
     except OSError as exc:
         print(f"support-poller: write failed: {exc}", file=sys.stderr)
-        return 1
+        wrote = False
 
-    s = public["summary"]
-    print(f"support-poller: {s['up']}/{s['total']} up, {s['players']} players")
-
-    # No secret means the push is not configured yet -- silent, because that is
-    # the expected state until the site side ships, and a warning every 60s
-    # trains everyone to ignore this unit's output.
-    secret = os.getenv("SUPPORT_PUSH_SECRET", "")
-    if args.no_push or not secret or not args.push_url:
-        return 0
-
-    ok, detail = P.push_public(public, args.push_url, secret)
-    if not ok:
-        print(f"support-poller: push failed: {detail}", file=sys.stderr)
+    if not pushed:
         return 8
-    return 0
+    return 0 if wrote else 1
 
 
 if __name__ == "__main__":

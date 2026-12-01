@@ -37,6 +37,11 @@ harness that cannot go red is not evidence.
 **Measure the wrapper's own exit code.** An earlier attempt read `tail`'s status
 via `| tail -4; echo $?` and concluded the opposite of the truth.
 
+**A wrapper that never ran is not a wrapper that exited.** The wrapper is tracked
+644, and exec'ing it then returns 126, which is non-zero and was scored as the gate
+firing. The harness now aborts with 2 when the wrapper is not executable
+(`chmod +x` it first) and scores 126 or 127 as a failure.
+
 **Keep the fake faithful.** It must `exec` so the process that binds IS the
 wrapper's direct child. Verified on the live fleet: every real proxy's
 socket-owning pid is `hltv` with `ppid` == the wrapper. A fake that binds in a

@@ -315,6 +315,7 @@ def test_restart_drift_unreachable_outranks_drift(restart, monkeypatch, capsys):
 def distribute(tmp_path, monkeypatch):
     pytest.importorskip("paramiko")
     mod = _load("audit-distribute-drift.py", "_ktp_exit_distribute", tmp_path, monkeypatch)
+    monkeypatch.setenv("KTP_EXPECTED_INSTANCES", "2")
     dist = tmp_path / "distributor"
     watch = tmp_path / "watch"
     dist.mkdir()
@@ -365,6 +366,39 @@ def test_distribute_drift_exit_paths(distribute, monkeypatch):
                             {"A1": "match", "B1": None}) == COULD_NOT_LOOK
     assert _distribute_main(distribute, monkeypatch,
                             {"A1": {"a.cfg": "0" * 32}, "B1": None}) == COULD_NOT_LOOK
+
+
+def test_distribute_drift_short_of_the_expected_fleet_is_could_not_look(
+        distribute, monkeypatch, capsys):
+    """Both targets match, but the fleet has three: an instance is out of scope."""
+    monkeypatch.setenv("KTP_EXPECTED_INSTANCES", "3")
+    code = _distribute_main(distribute, monkeypatch, {"A1": "match", "B1": "match"})
+    err = capsys.readouterr().err
+    assert code == COULD_NOT_LOOK
+    assert "targets reached: 2/3" in err
+    assert "expected 3" in err
+
+
+def test_audit_keeps_a_host_whose_snapshot_also_wrote_stderr(audit, monkeypatch, tmp_path,
+                                                             capsys):
+    """A warning beside a full snapshot is a reached host, not a failed one."""
+    def fake_snapshot(host):
+        return (host["name"], "=== S ===\nk=v\n",
+                "warning: something" if host["name"] == "Bravo" else None)
+
+    def fake_report(host_snapshots, errors, include_ignored=False):
+        assert set(host_snapshots) == {"Alpha", "Bravo"} and not errors
+        return "report", [], [], {"sysctl": []}
+
+    monkeypatch.setattr(audit, "run_snapshot", fake_snapshot)
+    monkeypatch.setattr(audit, "render_report", fake_report)
+    monkeypatch.setattr(sys, "argv", ["audit", "--out", str(tmp_path / "r.md")])
+    with pytest.raises(SystemExit) as caught:
+        audit.main()
+    err = capsys.readouterr().err
+    assert caught.value.code == OK
+    assert "hosts reached: 2/2" in err
+    assert "Bravo: stderr (snapshot kept)" in err
 
 
 # ------------------------------------------------------ ktp-verify-post-swap.sh

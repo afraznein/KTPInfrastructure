@@ -3,9 +3,22 @@ from pathlib import Path
 
 from fastapi.templating import Jinja2Templates
 
-from . import config
+from . import config, security
 
 templates = Jinja2Templates(directory=str(Path(__file__).resolve().parent / "templates"))
+
+_render = templates.TemplateResponse
+
+
+def _render_with_policy(request, *args, **kwargs):
+    # Rendered pages only: the static WSDoD site is not ours to police from here.
+    response = _render(request, *args, **kwargs)
+    security.apply_page_headers(request, response)
+    return response
+
+
+templates.TemplateResponse = _render_with_policy
+templates.env.globals["csp_nonce"] = security.nonce
 
 
 def team_cap():

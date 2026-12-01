@@ -46,6 +46,16 @@ Capture the four root crontabs on the game hosts as `root`, not via `sudo`: `dod
 grant, so `sudo -n crontab -l -u root` returns "a password is required", which reads exactly like
 "there is no root crontab". Atlanta, Dallas, Denver and New York genuinely have none; Chicago does.
 
+## Known disagreements with the repo
+
+These captures are left as captured; the box is what has to change, then a re-capture.
+
+- `data/cron.d/ktp-demo-retention`: the header says `ktp/draft=180d, 12man/scrim=90d`. The script
+  it runs keeps `ktp/` permanently, `draft/` 180 days and `12man/` and `scrim/` 30 days
+  (`scripts/ktp-demo-retention.sh`). The script is right; the header is stale.
+- `data/cron.d/ktp-data-server-health`: captured at `0 * * * *`; the repo's
+  `scripts/ktp-data-server-health.cron` runs it at minute 17. Read the box before assuming either.
+
 ## Secret scan
 
 ⚠️ **Re-run the scan before committing a refresh.** This repo is PUBLIC, and it is how the fleet SSH

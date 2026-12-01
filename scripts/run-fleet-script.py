@@ -165,8 +165,8 @@ HOST_VARS = {
                              "KTP_DRIFT_REF_HOST"),
 }
 
-# Where each comes from in ktp_hosts.SERVERS. Names, never addresses: this repo is
-# public, and ktp_hosts is already the single source of truth for every host.
+# Where each comes from in ktp_hosts.SERVERS. Names, never addresses: ktp_hosts is the
+# single source of truth for every host, and a copy here would drift from it.
 HOST_SOURCES = {
     "KTP_TIER2_SSH_HOST": ("data", "host"),   # the tier-2 runner lives on the data server
     "KTP_TIER2_SSH_KEY": ("data", "key"),     # keys-only host; a path, not a secret

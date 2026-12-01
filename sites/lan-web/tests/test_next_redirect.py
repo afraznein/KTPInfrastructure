@@ -48,18 +48,23 @@ def test_header_injection_rejected():
 # ── the routes ────────────────────────────────────────────────────────────
 def test_logout_returns_to_next(client):
     sign_in(client, DID)
-    r = client.get("/logout", params={"next": "/demos"}, follow_redirects=False)
-    assert r.headers["location"] == "/demos"
+    r = client.post("/logout", params={"next": "/demos"}, follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"] == "/demos"
+
+
+def test_logout_is_not_a_get(client):
+    sign_in(client, DID)
+    assert client.get("/logout", follow_redirects=False).status_code == 405
 
 
 def test_logout_rejects_offsite_next(client):
     for bad in ("//evil.example", "/\\evil.example", "https://evil.example"):
-        r = client.get("/logout", params={"next": bad}, follow_redirects=False)
+        r = client.post("/logout", params={"next": bad}, follow_redirects=False)
         assert r.headers["location"] == "http://testserver/"
 
 
 def test_logout_without_next_still_lands_home(client):
-    r = client.get("/logout", follow_redirects=False)
+    r = client.post("/logout", follow_redirects=False)
     assert r.headers["location"] == "http://testserver/"
 
 

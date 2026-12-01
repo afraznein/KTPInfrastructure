@@ -4,10 +4,12 @@
 # Organizes demos into: Hostname / MatchType (e.g., ATL1/ktp/)
 # Runs nightly at 4:00 AM EST via cron
 # Web accessible at: https://fastdl.ktpdod.com/demos/
+# Exit: 0 clean, 1 a demo was not filed (move failed or name unrecognized),
+#       2 the demo directory could not be read.
 # =============================================================================
 
-DEMO_DIR="/home/hltvserver/hlds/dod"
-LOG_FILE="/var/log/ktp-demo-organize.log"
+DEMO_DIR="${DEMO_DIR:-/home/hltvserver/hlds/dod}"
+LOG_FILE="${LOG_FILE:-/var/log/ktp-demo-organize.log}"
 DRY_RUN=false
 
 # Parse arguments
@@ -46,7 +48,7 @@ get_short_hostname() {
 log "========== Demo Organization Started =========="
 [ "$DRY_RUN" = true ] && log "DRY RUN MODE - No files will be moved"
 
-cd "$DEMO_DIR" || { log "ERROR: Cannot access $DEMO_DIR"; exit 1; }
+cd "$DEMO_DIR" || { log "ERROR: Cannot access $DEMO_DIR"; exit 2; }
 
 # Counters
 moved=0
@@ -186,3 +188,10 @@ fi
 if [ $moved -eq 0 ] && [ $skipped -eq 0 ] && [ $errors -eq 0 ]; then
     log "No demos to process"
 fi
+
+# A failed move or an unfiled match demo is a demo missing from the site, so the
+# caller has to see it; exit 0 here is what hid five days of unfiled demos.
+if [ "$errors" -gt 0 ] || [ "${odd_skipped:-0}" -gt 0 ]; then
+    exit 1
+fi
+exit 0

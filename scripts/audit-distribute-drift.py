@@ -46,11 +46,13 @@ ionice/nice and does not even need a scratch file.
 Usage:
     python3 audit-distribute-drift.py [--out report.md] [--state FILE]
                                       [--distributor-dir DIR] [--verbose]
+                                      [--expect-instances 24]
 
 Exit (the fleet standard, scripts/README.md "Exit codes"):
       0 = every reached target matches on every path AND every target reached
       1 = drift found, every target reached
-      2 = could not look: a target could not be reached, or the check could not
+      2 = could not look: a target could not be reached, the in-scope target count
+          differs from --expect-instances, or the check could not
           run (missing/unparsable config, no credentials). Drift on the targets
           that WERE reached is still printed.
 
@@ -273,7 +275,8 @@ def classify(per_target, source_hash, total):
     return "partial"
 
 
-def build_report(watch_dir, source, findings, reached, targets, unreachable, verbose):
+def build_report(watch_dir, source, findings, reached, targets, unreachable, verbose,
+                 expected=None):
     """The markdown report, the gate's stable lines, and the hazard count."""
     lines = ["# Distribute-tree drift", "",
              "Source: `%s` (%d watched file(s))." % (watch_dir, len(source)), ""]
@@ -318,8 +321,22 @@ def build_report(watch_dir, source, findings, reached, targets, unreachable, ver
         lines.append("Unreachable: %s" % ", ".join(sorted(unreachable)))
         lines.append("")
     lines.append("targets reached: %d/%d  paths with drift: %d  per-instance hazards: %d"
-                 % (len(reached), len(targets), len(findings), hazards))
+                 % (len(reached), denominator(targets, expected), len(findings), hazards))
     return "\n".join(lines) + "\n", stable, hazards
+
+
+def denominator(targets, expected):
+    """The instance count a sweep is measured against: the fleet's, not the config's."""
+    return len(targets) if expected is None else max(expected, len(targets))
+
+
+def scope_shortfall(targets, expected):
+    """Why the in-scope targets cannot speak for the fleet, or None."""
+    if expected is None or len(targets) == expected:
+        return None
+    return ("%d game target(s) in scope, expected %d: an instance missing from "
+            "servers.json or the fleet config is out of this check's sight"
+            % (len(targets), expected))
 
 
 def main():
@@ -329,6 +346,9 @@ def main():
     parser.add_argument("--state", help="JSON state file; enables the +new/-resolved line")
     parser.add_argument("--distributor-dir", default=os.environ.get(
         "KTP_DISTRIBUTOR_DIR", DEFAULT_DISTRIBUTOR_DIR))
+    parser.add_argument("--expect-instances", type=int, default=int(
+        os.environ.get("KTP_EXPECTED_INSTANCES", "24")),
+        help="game instances the fleet has; fewer in scope is could-not-look")
     parser.add_argument("--verbose", action="store_true")
     args = parser.parse_args()
 
@@ -359,6 +379,10 @@ def main():
         print("ERROR: no enabled target in servers.json resolves to a host in the "
               "fleet config. Nothing was checked.", file=sys.stderr)
         return EXIT_BROKEN
+
+    shortfall = scope_shortfall(targets, args.expect_instances)
+    if shortfall:
+        print("ERROR: " + shortfall, file=sys.stderr)
 
     source = source_inventory(watch_dir, watch_patterns)
     print("source: %d watched file(s) under %s" % (len(source), watch_dir), file=sys.stderr)
@@ -409,7 +433,8 @@ def main():
 
     reached = [n for n, v in results.items() if v is not None]
     report, stable, hazards = build_report(watch_dir, source, findings, reached,
-                                           targets, unreachable, args.verbose)
+                                           targets, unreachable, args.verbose,
+                                           expected=args.expect_instances)
     report = redact_diagnostic(report)
     sys.stdout.write(report)
     if args.out:
@@ -418,7 +443,8 @@ def main():
     for line in stable:
         print(redact_diagnostic(line), file=sys.stderr)
     print("hazards: %d" % hazards, file=sys.stderr)
-    print("targets reached: %d/%d" % (len(reached), len(targets)), file=sys.stderr)
+    print("targets reached: %d/%d" % (len(reached), denominator(targets, args.expect_instances)),
+          file=sys.stderr)
 
     if args.state:
         state_path = Path(args.state)
@@ -436,7 +462,7 @@ def main():
             pass  # a read-only checkout must not fail the check
 
     return ktp_exit_codes.verdict(found=bool(findings),
-                                  could_not_look=bool(unreachable))
+                                  could_not_look=bool(unreachable or shortfall))
 
 
 if __name__ == "__main__":
