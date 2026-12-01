@@ -64,10 +64,11 @@ Read `LAN_SITE_DIR` there before copying a build; it is not recorded here.
 `make-icons.py` builds the three icon files; its docstring lists the docroots
 they are copied into. Not checked for drift.
 
-## `sites/support-web/design/` — design notes only
+## `sites/support-web/` — retired, not served
 
-The support app is retired and deleted; nothing here is served. Its status
-poller lives on in `services/support-poller/`.
+The support app is retired and its vhost is out of `sites-enabled`; nothing
+here is served. Its status poller lives on in `services/support-poller/`, which
+is the source of record for what runs from `/opt/support-web`.
 
 ## Drift check
 

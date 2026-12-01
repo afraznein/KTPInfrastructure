@@ -46,7 +46,7 @@ NOT_SERVED_AS_TRACKED = {
     "sites/wsdod-lan-2026/design/prototype.html":
         "source for build_site.py; lan-web serves the built dist/, not this file",
     "sites/support-web/design/prototype.html":
-        "design mockup of a retired app; nothing serves it",
+        "design mockup of the retired support app; nothing serves it",
 }
 
 USER_AGENT = "ktp-static-page-drift/1"
