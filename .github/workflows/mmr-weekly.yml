@@ -1,9 +1,4 @@
-# Weekly MMR update -- proposed GitHub Actions workflow.
-#
-# NOT INSTALLED YET. This file lives in the MMR artifacts folder; to activate
-# it, the MMR code needs a permanent home in a real repo (see
-# AUTOMATION_PLAN.md) and this file moves to .github/workflows/mmr-weekly.yml
-# there. Installing it is a repo change that needs explicit sign-off.
+# Weekly MMR update. Live: runs on its schedule from this repo.
 #
 # Runs Monday morning after Sunday-night matches, updates ratings from the
 # league's own reported results, commits the new numbers so every week's

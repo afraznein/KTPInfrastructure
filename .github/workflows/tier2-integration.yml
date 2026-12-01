@@ -91,6 +91,9 @@ on:
     # series of runs would contend with it.
     branches: [main]
 
+permissions:
+  contents: read
+
 jobs:
   integration:
     # Keep the PR check context stable for branch protection. Scheduled runs
@@ -540,7 +543,7 @@ jobs:
           retention-days: 14
 
       - name: Record Tier 2 last-run marker (heartbeat input)
-        if: always() && steps.changes.outputs.run == '1'
+        if: always() && steps.changes.outputs.run == '1' && github.event_name != 'pull_request'
         # scripts/ktp-tier2-heartbeat.sh (data-server cron) reads
         # tier2-last-run.json and alerts to Discord if Tier 2 hasn't run
         # within its window or the last run failed — so a dead self-hosted
@@ -548,7 +551,9 @@ jobs:
         # "all green". Written to a runner-writable path next to the
         # serverfiles tree; the cron (root) reads it. Gated on run == '1' so
         # a self-skipped docs-only PR doesn't stamp an empty-outcome marker
-        # over the last real run.
+        # over the last real run. Never from a PR: a green PR run would hide a
+        # red main or nightly, a cancelled one would page as if main failed, and
+        # either would refresh `ts` while the schedule is dead.
         #
         # One marker now: the second filename existed for the preprod leg, which
         # this repo no longer has (strategy.matrix above). The dead branch is

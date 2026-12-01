@@ -11,32 +11,29 @@ at the bottom is faster.
 
 ---
 
-## 1. Org-level: reusable workflow access policy
+## 1. Reusable workflow access
 
 The smoke workflow at `KTPInfrastructure/.github/workflows/smoke-callable.yml`
-is invoked by per-project repos via `workflow_call`. GitHub blocks cross-repo
-reusable-workflow calls by default unless the org permits it.
+is invoked by per-project repos via `workflow_call`. The KTP repos belong to a
+user account (`afraznein`), not an organization, so there are no organization
+settings or organization secrets to configure anywhere in this document.
 
-**Do once, per organization:**
-
-1. Go to **Org settings → Actions → General**
-2. Under **Access policy for actions and reusable workflows**, set:
-   - "Accessible from repositories in the organization" — preferred for KTP
-   - OR "Public" if all KTP repos are public
-
-If this isn't set, callers will fail with `repository not accessible`
-on the first reusable-workflow call.
+`KTPInfrastructure` is public, so any repo can call its reusable workflows with
+nothing to set. Only a PRIVATE repo's reusable workflow needs a setting: on that
+repo, **Settings → Actions → General → Access**, allow repositories owned by the
+same user. GitHub resolves a private reusable workflow only for callers under the
+same owner.
 
 ---
 
-## 2. Org-level: cross-repo checkout secret
+## 2. Per-repo: cross-repo checkout secret
 
 The smoke workflow checks out 14 sibling KTP repos (the change under test +
 13 dependencies). `${{ github.token }}` only reaches the workflow's own repo,
 so it can't clone any other private KTP repo. A Personal Access Token (PAT)
 with read access on every KTP repo is required.
 
-**Do once, per organization:**
+**Do once per token, then once per caller repo:**
 
 1. Create a PAT (classic, NOT fine-grained — workflow_call doesn't pass
    fine-grained tokens cleanly):
@@ -44,17 +41,13 @@ with read access on every KTP repo is required.
    - Scope: `repo` (read access — full control of private repos is the only level
      classic PATs offer; treat the secret accordingly)
    - Expiration: 1 year (set a calendar reminder to rotate)
-2. Save as an **organization secret**:
-   - Org settings → Secrets and variables → Actions → New organization secret
+2. Save it as a **repository secret** in every KTP repo that ships a smoke
+   workflow (a user account has no organization secrets):
+   - Repo → Settings → Secrets and variables → Actions → New repository secret
    - Name: `KTP_CHECKOUT_TOKEN`
    - Value: the PAT
-   - Repository access: "Selected repositories" → all KTP repos that ship
-     a smoke workflow (9 caller repos as of 2026-04-28 — every KTP plugin
-     repo plus KTPAmxxCurl; add as we go)
 
-If you'd rather scope per-repo: copy the PAT into each KTP repo's
-"Repository secrets" instead, with the same name. Org-level is preferred —
-one place to rotate.
+Rotating the token means re-setting that secret in each of those repos.
 
 If the secret is missing, the smoke workflow falls back to `${{ github.token }}`
 and will fail to clone the first private sibling. Error looks like:
@@ -278,9 +271,9 @@ under-test only). Per-project callers opt in via `use_base_image: true`
 
 ### One-time setup
 
-1. **Confirm package permissions on the org/account.**
-   - Org settings → Member privileges → Package creation: enable for `Public`
-     and/or `Private`. KTP defaults to private packages.
+1. **Package permissions.** A user account has no member-privilege setting;
+   the publishing workflow's `packages: write` is all that is needed. KTP
+   defaults to private packages.
 2. **First publish.**
    - Manually trigger `Publish runtime test-base image` workflow in
      KTPInfrastructure: Actions tab → workflow → Run workflow.
@@ -338,7 +331,7 @@ Set a calendar reminder for the PAT expiration date (1 year by default).
 When rotating:
 
 1. Generate new PAT with same scopes
-2. Update `KTP_CHECKOUT_TOKEN` org secret to the new PAT
+2. Update the `KTP_CHECKOUT_TOKEN` repository secret in each caller repo to the new PAT
 3. Run any one smoke workflow manually (`workflow_dispatch`) to confirm
    the new token works
 4. Revoke the old PAT
@@ -361,8 +354,8 @@ For each KTP repo with a smoke workflow:
       against `gh api repos/afraznein/<repo>/commits/<head-sha>/check-runs --jq '.check_runs[].name'`
 - [ ] At least one PR has been merged through the gate (proves the path works)
 
-Org-level:
+Account-wide:
 
-- [ ] Reusable workflow access policy permits cross-repo calls
-- [ ] `KTP_CHECKOUT_TOKEN` org secret exists and is shared with smoke repos
+- [ ] Any private repo hosting a reusable workflow allows same-owner callers
+- [ ] `KTP_CHECKOUT_TOKEN` repository secret exists in every smoke repo
 - [ ] PAT expiration on a calendar

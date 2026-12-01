@@ -73,11 +73,15 @@ def _parse_ids(raw: str) -> frozenset:
 # an award at all.
 MASTER_ADMINS = "218890328273321984,143944554440163328,749415733393621101"
 
+# Public in this repo, so it signs nothing in production.
+DEV_SECRET_KEY = "dev-insecure-change-me"
+MIN_SECRET_KEY_LEN = 32
+
 
 def load() -> Settings:
     return Settings(
         env=os.getenv("LAN_WEB_ENV", "dev"),
-        secret_key=os.getenv("LAN_WEB_SECRET_KEY", "dev-insecure-change-me"),
+        secret_key=os.getenv("LAN_WEB_SECRET_KEY", DEV_SECRET_KEY),
         base_url=os.getenv("LAN_WEB_BASE_URL", "http://127.0.0.1:8099"),
         bind_host=os.getenv("LAN_WEB_BIND_HOST", "127.0.0.1"),
         bind_port=int(os.getenv("LAN_WEB_BIND_PORT", "8099")),
@@ -157,6 +161,18 @@ def load() -> Settings:
 
 
 settings = load()
+
+
+def secret_key_problem(s: Settings) -> str | None:
+    """Why this session key must not sign production cookies, or None."""
+    if not s.is_prod:
+        return None
+    key = (s.secret_key or "").strip()
+    if key == DEV_SECRET_KEY:
+        return "LAN_WEB_SECRET_KEY is unset or the public development default"
+    if len(key) < MIN_SECRET_KEY_LEN:
+        return f"LAN_WEB_SECRET_KEY is shorter than {MIN_SECRET_KEY_LEN} characters"
+    return None
 
 
 def edition() -> str:

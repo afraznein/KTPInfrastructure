@@ -667,3 +667,29 @@ def test_an_inactive_proxy_is_still_a_failure_and_is_not_polled(box):
     assert "hltv@27043 restarted but is not active" in r.stdout
     assert f"{len(PORTS) - 1} succeeded, 1 failed" in r.stdout
     assert not (box["journal"] / "27043.asked").exists()
+
+
+# -- restart: dedupe state follows delivery -----------------------------------
+
+def test_an_undelivered_restart_page_is_not_recorded_as_sent(box):
+    """The severity file is the dedupe state. Writing it before the post meant a
+    relay refusal recorded the page as heard, and the all-clear never came."""
+    restart_journal(box, not_connected={"27020"})
+    box["env"]["FAKE_CURL_HTTP"] = "500"
+    r = run(box, RESTART)
+    assert "NOT delivered" in r.stderr
+    assert not box["restart_state"].exists(), "state was written for a page nobody received"
+
+    box["env"].pop("FAKE_CURL_HTTP")
+    run(box, RESTART)
+    assert len(payloads(box)) == 1, "the retry did not post"
+    assert box["restart_state"].read_text().strip() == "warn"
+
+
+def test_a_hung_relay_is_bounded_on_restart(box):
+    restart_journal(box, not_connected={"27020"})
+    box["env"]["FAKE_CURL_SLEEP"] = "90"
+    start = time.monotonic()
+    run(box, RESTART)
+    assert time.monotonic() - start < 50, "the relay post was not bounded"
+    assert not box["restart_state"].exists()
