@@ -29,7 +29,7 @@
 
 set -euo pipefail
 
-DEMOS_DIR="/home/hltvserver/hlds/dod"
+DEMOS_DIR="${DEMOS_DIR:-/home/hltvserver/hlds/dod}"
 AGE_MINUTES="${AGE_MINUTES:-360}"
 # Renamer must have completed a poll AND actually read every host this recently.
 # Poll cadence is 30s, so 1800 is 60 missed cycles -- long enough that a blip
@@ -37,6 +37,9 @@ AGE_MINUTES="${AGE_MINUTES:-360}"
 # deletion threshold when it does.
 RENAMER_STATE_FILE="${RENAMER_STATE_FILE:-/var/lib/hltv-demo-renamer/state.json}"
 READ_STALE_SEC="${READ_STALE_SEC:-1800}"
+# Every region the renamer tails. A region with no stamp has never been read,
+# which is the same as stale; the renamer's own expected_regions list is added on.
+EXPECTED_REGIONS="${EXPECTED_REGIONS:-ATL CHI DAL DEN NY}"
 DRY_RUN="${DRY_RUN:-0}"
 
 ts() { date '+%Y-%m-%d %H:%M:%S'; }
@@ -65,17 +68,22 @@ fi
 #
 # Fails SAFE in every direction -- unreadable, unparseable, or missing stamps
 # all skip the sweep. Skipping costs disk; deleting costs league demos.
-read_check=$(python3 - "$RENAMER_STATE_FILE" "$READ_STALE_SEC" <<'PY' 2>/dev/null || echo "ERROR unreadable"
+read_check=$(python3 - "$RENAMER_STATE_FILE" "$READ_STALE_SEC" "$EXPECTED_REGIONS" <<'PY' 2>/dev/null || echo "ERROR unreadable"
 import json, sys, time
 try:
-    stamps = json.load(open(sys.argv[1])).get("last_read_ok", {})
+    state = json.load(open(sys.argv[1]))
+    stamps = state.get("last_read_ok", {})
+    expected = set(sys.argv[3].split()) | set(state.get("expected_regions") or [])
 except Exception as e:
     print("ERROR %s" % type(e).__name__); raise SystemExit
 if not stamps:
     # Pre-upgrade renamer, or one that has never completed a clean pass.
     print("ERROR no-last_read_ok"); raise SystemExit
+if not expected:
+    print("ERROR no-expected-regions"); raise SystemExit
 now, limit = time.time(), int(sys.argv[2])
-stale = sorted(r for r, t in stamps.items() if now - t > limit)
+stale = sorted(r for r in expected | set(stamps)
+               if r not in stamps or now - stamps[r] > limit)
 print("STALE %s" % ",".join(stale) if stale else "OK")
 PY
 )
