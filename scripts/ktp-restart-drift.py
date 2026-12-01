@@ -20,8 +20,12 @@ Host addressing and credentials come from the same JSON the fleet audit uses:
 /etc/ktp/audit-fleet.json, or KTP_AUDIT_FLEET_CONFIG. See
 scripts/audit-fleet.json.example for the schema. Nothing is hardcoded here.
 
-Exit: 0 = every reached host matches on every check AND every host was reached
-      1 = drift found, or a host could not be reached
+Exit (the fleet standard, scripts/README.md "Exit codes"):
+      0 = every reached host matches on every check AND every host was reached
+      1 = drift found, every host reached
+      2 = could not look: a host could not be reached, or the check could not
+          run (missing config, not a checkout). Drift on the hosts that WERE
+          reached is still printed.
 
 A host that could not be reached is a FAILURE, not a skip. A sweep that
 silently drops a connection renders as a clean fleet, which is the failure mode
@@ -39,10 +43,12 @@ from pathlib import Path
 try:
     import paramiko
 except ImportError:
-    sys.exit("ERROR: paramiko not installed (pip3 install paramiko)")
+    print("ERROR: paramiko not installed (pip3 install paramiko)", file=sys.stderr)
+    sys.exit(2)
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from audit_redact import redact_diagnostic  # noqa: E402
+import ktp_exit_codes  # noqa: E402
 
 REPO = Path(__file__).resolve().parent.parent
 EXAMPLE = REPO / "scripts" / "ktp-scheduled-restart.sh.example"
@@ -265,8 +271,9 @@ def main():
 
     print("\nhosts reached: %d/%d  clean: %d  drifted: %d"
           % (len(reached), len(hosts), len(reached) - len(dirty), len(dirty)))
-    return 1 if (dirty or unreachable or gen_fail) else 0
+    return ktp_exit_codes.verdict(found=bool(dirty or gen_fail),
+                                  could_not_look=bool(unreachable))
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    ktp_exit_codes.run(main)

@@ -105,6 +105,12 @@ EXIT CODES -- the estate's contract
        `Could not compare` table names which, per path: absent from the source
        tree, unparsable there, unreadable on every instance that accepts it, or
        accepted by no target at all.
+    3  RULED-EXCLUDED ONLY. Full coverage, no findings, nothing required left
+       uncompared, and every path that could not be compared is one every
+       target names in `excludePatterns` -- the declared exception. Still not
+       clean: nothing was compared for those paths. It has its own code so a
+       caller can tell this standing case from every other 2 without reading
+       the text; fleet-audit-gate.sh is quiet on 3 and on no other non-verdict.
 
 Usage
     python3 audit-config-key-drift.py [--out report.md] [--state FILE]
@@ -132,8 +138,11 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+import ktp_exit_codes  # noqa: E402
 
-EXIT_OK, EXIT_FINDINGS, EXIT_CANNOT_RUN = 0, 1, 2
+EXIT_OK, EXIT_FINDINGS, EXIT_CANNOT_RUN = (
+    ktp_exit_codes.OK, ktp_exit_codes.FINDING, ktp_exit_codes.COULD_NOT_LOOK)
+EXIT_RULED_EXCLUDED_ONLY = 3
 
 # Paths whose key loss disables a feature with no error anywhere, so a run that
 # could not compare them has answered nothing. Absent, unparsable, or short of
@@ -932,8 +941,15 @@ def run(args):
               % (paths_compared, len(inconclusive),
                  " (%d of them accepted by no target)" % len(excluded_everywhere)
                  if excluded_everywhere else ""), file=sys.stderr)
-        return EXIT_CANNOT_RUN
+        return inconclusive_exit_code(inconclusive, targets)
     return EXIT_OK
+
+
+def inconclusive_exit_code(inconclusive, targets):
+    """The code for a run whose only shortfall is paths it could not compare."""
+    if set(ruled_excluded(inconclusive, targets)) == set(inconclusive):
+        return EXIT_RULED_EXCLUDED_ONLY
+    return EXIT_CANNOT_RUN
 
 
 # --------------------------------------------------------------------- selftest
@@ -1111,4 +1127,4 @@ def main():
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    ktp_exit_codes.run(main)

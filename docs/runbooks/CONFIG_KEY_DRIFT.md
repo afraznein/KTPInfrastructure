@@ -112,8 +112,13 @@ August alert and it was zero for the wrong reason. Read it in this order:
 | `0` | Every expected instance compared, every path compared, every key agrees |
 | `1` | Findings: a key differs, or is missing on either side |
 | `2` | **The check did not run.** Short coverage, an unreachable target, a required path not compared, no credential source — or no findings but uncompared paths, which answers nothing |
+| `3` | **Ruled-excluded paths only.** Full coverage, no findings, nothing required left uncompared, and every uncompared path is one every target names in `excludePatterns`. Nothing was compared for those paths, so it is not clean either |
 
-⚠️ **A `2` is never clean.** It means the question was not answered.
+⚠️ **A `2` or a `3` is never clean.** It means the question was not answered.
+`3` exists so the weekly gate can stay quiet on the one standing, ruled case
+without reading the text: `fleet-audit-gate.sh` is quiet on `3` and fires on
+every `2`. The ruled path is in the output every week, so a gate that keyed on
+its presence would also go quiet on a required path that was never compared.
 
 ### No value is printed, and that is not negotiable
 

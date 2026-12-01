@@ -37,12 +37,13 @@ Host addressing and credentials come from the same JSON the fleet audit uses:
 from that file's optional "data_server" object. See
 scripts/audit-fleet.json.example for the schema. Nothing is hardcoded here.
 
-Exit: 0 = every host reached, every check clean
-      1 = the check itself could not be trusted (host unreachable, control
+Exit (the fleet standard, scripts/README.md "Exit codes"):
+      0 = every host reached, every check clean
+      1 = timezone drift found
+      2 = the check itself could not be trusted (host unreachable, control
           failed, probe truncated, tz database missing) -- NOT a clean fleet
-      2 = timezone drift found
 
-An unreachable host, a failed control and a truncated probe are all exit 1
+An unreachable host, a failed control and a truncated probe are all exit 2
 rather than a skip. A sweep that silently drops a host renders as a clean
 fleet, which is the failure this script exists to close rather than reproduce.
 """
@@ -61,7 +62,11 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 try:
     import paramiko
 except ImportError:
-    sys.exit("ERROR: paramiko not installed (pip3 install paramiko)")
+    print("ERROR: paramiko not installed (pip3 install paramiko)", file=sys.stderr)
+    sys.exit(2)
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import ktp_exit_codes  # noqa: E402
 
 # The zone the daemon's timelocal() resolves in. Every game host must agree
 # with it or $ev_remotetime is wrong for that host's events.
@@ -424,11 +429,9 @@ def evaluate_data_server(name, probe, ref, findings):
 def exit_code(findings):
     """ERROR outranks DRIFT: a sweep you cannot trust is worse news than one
     that measured something wrong."""
-    if any(f.level == "ERROR" for f in findings):
-        return 1
-    if any(f.level == "DRIFT" for f in findings):
-        return 2
-    return 0
+    return ktp_exit_codes.verdict(
+        found=any(f.level == "DRIFT" for f in findings),
+        could_not_look=any(f.level == "ERROR" for f in findings))
 
 
 def load_config():
@@ -561,10 +564,10 @@ def main():
              sum(1 for f in findings if f.level == "DRIFT"),
              sum(1 for f in findings if f.level == "INFO")))
     rc = exit_code(findings)
-    print({0: "CLEAN", 1: "CHECK FAILED -- this is not a clean fleet",
-           2: "TIMEZONE DRIFT"}[rc])
+    print({0: "CLEAN", 1: "TIMEZONE DRIFT",
+           2: "CHECK FAILED -- this is not a clean fleet"}[rc])
     return rc
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    ktp_exit_codes.run(main)

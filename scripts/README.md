@@ -24,6 +24,70 @@ quality behavior, privacy boundary, and retention integration.
 
 ## Scripts
 
+### Exit codes: one standard for every audit, check, verify and drift script
+
+| Code | Name | Meaning |
+|------|------|---------|
+| `0` | OK | Looked at everything it was asked to, and found nothing to report. |
+| `1` | FINDING | Looked, and found something: drift, a stale row, a leftover file, a red check. |
+| `2` | COULD_NOT_LOOK | No verdict. Did not run, a host was unreachable, coverage was partial, bad usage or config, a crash. |
+| `3`+ | script-specific | A named reason it could not look (a refusal, a missing credential). Documented in that script's header. |
+
+Rules that go with the table:
+
+- **A check that could not look never exits 0**, and never exits 1. A sweep that
+  missed a host is `2` even when the hosts it reached were clean.
+- **`2` outranks `1`.** A partial sweep that also found drift exits `2` and still
+  prints the drift. Its finding list is incomplete, and `1` would say it was whole.
+- **A caller treats every status it does not know as could-not-look.** Only `0` is
+  a pass and only `1` is a finding. `ktp_exit_codes.interpret()` is that rule.
+- **Python exits 1 on an uncaught exception and on `sys.exit("message")`**, which
+  is the finding code. Scripts end in `ktp_exit_codes.run(main)`, which maps both
+  to `2`, along with a `main()` that returns nothing. argparse already exits `2`
+  on bad usage. This holds once the script's imports have succeeded: a failure
+  while importing (a syntax error, a missing sibling module) happens before
+  `run` exists and still exits 1. Every automated caller catches that case
+  through the completion-line cross-check below, because such a run prints none.
+- **A caller reads the status, not the text.** Where a completion line exists
+  (`hosts reached: n/m`, `targets reached:`, `instances compared:`), the caller
+  keeps it as a cross-check and reports a disagreement between the two loudly.
+
+The constants and helpers are in `scripts/ktp_exit_codes.py`. This was already
+the majority convention (`audit-config-key-drift.py`, `ktp-wave-ledger.py`,
+`ktp-wave-sweep.py`, `ktp-row-vs-box.py`, `ktp-tier2-stack-drift.py`,
+`check-hltv-api-drift.py`, `ktp-verify-deploy.py`, `ktp-install --report`, and
+the integrity guards), so the standard is that one, written down. The scripts
+that differed were brought to it on 2026-11-30:
+
+| Script | Before | After |
+|--------|--------|-------|
+| `audit-fleet-drift.py` | 0 clean, **2 drift, 1 own failure**; a host that failed its snapshot did not change the status | 0, 1 drift, 2 could not look, including any host not snapshotted |
+| `ktp-timezone-drift.py` | 0 clean, **2 drift, 1 check not trusted** | 0, 1 drift, 2 check not trusted |
+| `audit-distribute-drift.py` | 0, **1 drift or unreachable**, 2 could not run; a config error raised as a message exited 1 | 0, 1 drift, 2 unreachable or could not run |
+| `ktp-restart-drift.py` | 0, **1 drift or unreachable or config error** | 0, 1 drift, 2 unreachable or could not run |
+| `audit-config-key-drift.py` | 0, 1, 2 already; a crash exited 1; 2 also covered "only the ruled-excluded paths were uncompared" | a crash exits 2; **3** = full coverage, no findings, and the only uncompared paths are ones every target excludes by name. Still not clean. Every other shortfall stays 2 |
+| `ktp-verify-post-swap.sh` | 0, 1 leftover; **0 when it found no instance to check** | 0, 1, 2 no instance found |
+| `ktp-monitor-patch-check.sh` | 0, 1 a broken instance, **1 when it found no instance to check** | 0, 1, 2 no instance found |
+| `ktp-install-freshness.sh` | 0 ran, **1 could not run**, 2 misconfigured; a crashed report child (exit 1) was read as stale rows | 0 ran, 2 could not run or misconfigured; any child status but 0 and 1, or a traceback, is could-not-look |
+
+Script-specific codes of 3 and above in use: `audit-config-key-drift.py` 3
+(ruled-excluded paths only; the weekly gate is quiet on it and on no other
+non-verdict), `ktp-verify-deploy.py` 3 and 4 (freshness refusal, no credential),
+`check-hltv-api-drift.py` 3 (redaction failed), `ktp-soak-verify.py` 3 and 5,
+`ktp-fleet-audit.sh` 3 (not a git checkout).
+
+Two documented exceptions:
+
+- **A scheduled reporter that delivers its own findings exits 0 after delivering
+  them.** `ktp-install-freshness.sh`, `ktp-soak-verify.py`, `fleet-audit-gate.sh`
+  and `ktp-data-server-health.sh` post a transition or an embed; a failed unit
+  there means the report could not run. They still never exit 0 when they could
+  not look, and never 1.
+- **`ktp-lan-web-drift.py` exits 3 for a second kind of finding** (box-only
+  files). `provision/deploy-lan-web.sh` branches on it, so it is an interface.
+  A caller that knows only the standard reads 3 as could-not-look, which refuses
+  rather than passes.
+
 ### Bounded match accumulation and automated reports
 
 Generate a deterministic v3 report bundle from normalized match facts:
@@ -214,8 +278,12 @@ Read-only, run on a game host any time after a nightly restart. Re-derives the s
 signature of an incomplete activation, independent of whether you caught the restart log live.
 
 ```bash
-./ktp-verify-post-swap.sh   # exit 0 = fully activated, exit 1 = leftover .new file(s) found
+./ktp-verify-post-swap.sh   # exit 0 = fully activated, exit 1 = leftover .new file(s) found,
+                            # exit 2 = no instance found under this home, so nothing was checked
 ```
+
+Run it as the game user. As root the instance glob is empty, and until 2026-11-30 that
+printed `fully activated` and exited 0.
 
 ### stage-wave.py
 **The standard way to push a wave to the fleet — prefer this over calling `deploy-to-fleet.py` directly.**

@@ -142,12 +142,13 @@ jobs:
           # GitHub runs every `run:` under `shell: /usr/bin/bash -e {0}`, so errexit
           # is ALREADY ON before line one. `set -uo pipefail` adds to that; omitting
           # `-e` does not clear it. Run 34864628747 died here for exactly that
-          # reason -- the audit returned its normal drift exit 2 through pipefail,
+          # reason -- the audit returned its normal drift exit through pipefail,
           # bash killed the step before `rc=` was assigned, and the case never ran.
           set +e
           set -uo pipefail
-          # The audit exits 2 when it FINDS drift, which is its normal reportable
-          # outcome, and nonzero-other when the audit itself broke.
+          # The fleet standard (scripts/README.md, "Exit codes"): 0 clean, 1 drift
+          # found, anything else could not look. The status goes to audit.rc so
+          # the gate decides on the code and uses the text only to cross-check it.
           # 2>&1: the "+N new, -M resolved" delta the gate reads is printed to
           # STDERR, so capturing stdout alone would leave the gate blind and
           # every week would read as "nothing new".
@@ -155,24 +156,33 @@ jobs:
             --out audit-report.md \
             --state "$STATE_FILE" 2>&1 | tee audit-stdout.txt
           rc="${PIPESTATUS[0]}"
+          echo "$rc" > audit.rc
           case "$rc" in
             0) echo "Audit clean." ;;
-            2) echo "Audit found drift." ;;
-            *) echo "FATAL: audit exited $rc -- the audit failed, this is not drift." >&2
-               exit "$rc" ;;
+            1) echo "Audit found drift." ;;
+            *) # A partial sweep still wrote a report for the hosts it reached, and
+               # the gate raises it. No completion line means there is no report.
+               if grep -q '^hosts reached:' audit-stdout.txt; then
+                 echo "Audit incomplete (exit $rc): not every host was reached. The gate reports it."
+               else
+                 echo "FATAL: audit exited $rc -- it could not look, this is not drift." >&2
+                 exit "$rc"
+               fi ;;
           esac
 
       - name: Restart-script drift
         id: restart_drift
         continue-on-error: true
         run: |
-          # Same `bash -e {0}` note as above. The step's outcome is unchanged --
-          # the pipeline is the last command either way, so pipefail still hands
-          # its status to the gate's `steps.restart_drift.outcome` read. Cleared
-          # anyway so the next line someone appends here does not vanish.
+          # Same `bash -e {0}` note as above, and load-bearing here: the gate
+          # reads restart-drift.rc, and without `set +e` a non-zero kills the
+          # step before that file is written.
           set +e
           set -uo pipefail
           python3 scripts/ktp-restart-drift.py | tee restart-drift.txt
+          rc="${PIPESTATUS[0]}"
+          echo "$rc" > restart-drift.rc
+          exit "$rc"
 
       - name: Distribute-tree drift
         id: distribute_drift
@@ -194,6 +204,9 @@ jobs:
           set -uo pipefail
           python3 scripts/audit-distribute-drift.py \
             --state "$STATE_FILE" 2>&1 | tee distribute-drift.txt
+          rc="${PIPESTATUS[0]}"
+          echo "$rc" > distribute-drift.rc
+          exit "$rc"
 
       - name: Config key drift
         id: config_key_drift
@@ -219,6 +232,9 @@ jobs:
           set -uo pipefail
           python3 scripts/audit-config-key-drift.py \
             --state "$STATE_FILE" 2>&1 | tee config-key-drift.txt
+          rc="${PIPESTATUS[0]}"
+          echo "$rc" > config-key-drift.rc
+          exit "$rc"
 
       - name: Data-server health state
         run: |
@@ -256,6 +272,10 @@ jobs:
             distribute-drift.txt
             config-key-drift.txt
             health-state.json
+            audit.rc
+            restart-drift.rc
+            distribute-drift.rc
+            config-key-drift.rc
           retention-days: 90
 
   triage:

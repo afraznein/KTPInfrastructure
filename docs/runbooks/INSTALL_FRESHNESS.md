@@ -101,7 +101,16 @@ ten tomorrow; a daily "10 paths are stale" is a number people learn to skim. So:
 stale. Letting that fail the unit would fire the `OnFailure` drop-in every single
 run until somebody masked it. Non-zero from this script means the check *could
 not run* — no checkout, a failed fetch, no manifest, an unresolvable ref — and
-that is the only thing the drop-in should ever see.
+that is the only thing the drop-in should ever see. It is always exit `2`, the
+fleet standard's could-not-look code (`scripts/README.md`, "Exit codes"); the
+script never exits `1`: an `ERR` trap turns any unguarded command failure into
+`2` as well. The report child is read the same way: `0` and `1` are results, and
+any other status, or a traceback under exit `1`, writes no result.
+
+⚠️ **One could-not-look still reaches the result as a row.** `ktp-install
+--report` turns any failed `git show` for a recorded path into `SOURCE-GONE`,
+which is a state row under exit `1`, not a refusal. A crash or a traceback no
+longer reads as stale rows; that path still can.
 
 **A failed relay post does not save the transition**, so the next run
 re-announces it rather than swallowing a change nobody saw.
@@ -209,7 +218,7 @@ an explicit refspec, `+refs/heads/main:refs/remotes/origin/main`, so the only
 thing it can write is that one remote-tracking ref. HEAD, the index, the working
 tree and every local branch stay where a person put them — even if the checkout's
 configured refspec were changed to write `refs/heads/*`. The script records HEAD
-before the fetch and exits 1 if it moved. What changes is that `origin/main` in
+before the fetch and exits 2 if it moved. What changes is that `origin/main` in
 that checkout is now current, which is what the comparison needs, and it also
 means a newly merged commit is present there to compare against without anyone
 moving the tree. ⛔ **It does NOT make that tree an install source** — `ktp-install`
@@ -219,7 +228,7 @@ every byte in the working tree, stays where it was. `AGAINST_REF` must be a
 it and it would read as fresh forever.
 
 ⚠️ **A fetch can lose a race.** If someone runs git in `/opt/ktp-infra` at 06:20
-the fetch may fail on a lock; that run exits 1, the `OnFailure` drop-in fires,
+the fetch may fail on a lock; that run exits 2, the `OnFailure` drop-in fires,
 and the next run is normal.
 
 ⚠️ **Enable the timer and add it to `CRITICAL_TIMERS` in the same change.**

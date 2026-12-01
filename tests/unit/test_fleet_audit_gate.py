@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import subprocess
 from datetime import datetime, timedelta
@@ -77,10 +78,69 @@ STANDING_CONFIG_KEY = (
 )
 
 
+def _coverage(text, marker):
+    m = re.search(marker + r" (\d+)/(\d+)", text or "")
+    return (int(m.group(1)), int(m.group(2))) if m else None
+
+
+def _exit_status(kind, text):
+    """The status the real check exits with for this output, per the standard:
+    0 clean, 1 finding, 2 could not look (unreachable, partial, did not finish)."""
+    if text is None:
+        return 2
+    if kind == "audit":
+        cov = _coverage(text, "hosts reached:")
+        if cov is None or cov[0] != cov[1]:
+            return 2
+        return 0
+    if kind == "restart":
+        cov = _coverage(text, "hosts reached:")
+        if cov is None or cov[0] != cov[1] or "UNREACHABLE" in text:
+            return 2
+        return 1 if "DRIFT:" in text else 0
+    if kind == "distribute":
+        cov = _coverage(text, "targets reached:")
+        if cov is None or cov[0] != cov[1] or "Unreachable:" in text:
+            return 2
+        return 1 if "DRIFT:" in text else 0
+    cov = _coverage(text, "instances compared:")
+    if cov is None or cov[0] != cov[1] or "KEYDRIFT-UNREACHABLE:" in text:
+        return 2
+    if re.search(r"^KEYDRIFT:", text, re.M):
+        return 1
+    if "CHECK DID NOT RUN" in text:
+        return 2
+    inconclusive = re.search(r"inconclusive: (\d+)", text)
+    ruled = re.search(r"ruled-excluded: (\d+)", text)
+    if not inconclusive or not int(inconclusive.group(1)):
+        return 0
+    return 3 if ruled and ruled.group(1) == inconclusive.group(1) else 2
+
+
+RC_FILES = {"audit": "audit.rc", "restart": "restart-drift.rc",
+            "distribute": "distribute-drift.rc", "config_key": "config-key-drift.rc"}
+
+
 def _lay(work: Path, stdout=CLEAN_STDOUT, report=CLEAN_REPORT, drift=CLEAN_DRIFT,
          health=None, distribute=CLEAN_DISTRIBUTE,
-         config_key=CLEAN_CONFIG_KEY) -> None:
+         config_key=CLEAN_CONFIG_KEY, audit_reached="5/5", rc=None) -> None:
+    """`rc` overrides a check's recorded exit status: {"restart": 0}, or None as
+    the value for a status file that was never written."""
     work.mkdir(parents=True, exist_ok=True)
+    if audit_reached is not None:
+        stdout += "hosts reached: %s\n" % audit_reached
+    statuses = {"audit": _exit_status("audit", stdout),
+                "restart": _exit_status("restart", drift),
+                "distribute": _exit_status("distribute", distribute),
+                "config_key": _exit_status("config_key", config_key)}
+    statuses.update(rc or {})
+    for kind, name in RC_FILES.items():
+        f = work / name
+        if statuses[kind] is None:
+            if f.exists():
+                f.unlink()
+        else:
+            f.write_text("%d\n" % statuses[kind], newline="\n")
     (work / "audit-stdout.txt").write_text(stdout, newline="\n")
     (work / "audit-report.md").write_text(report, newline="\n")
     (work / "restart-drift.txt").write_text(drift, newline="\n")
@@ -165,7 +225,11 @@ def test_unreachable_detail_text_is_not_a_change(tmp_path):
     _lay(work, drift=a)
     _run(work, state)
     _lay(work, drift=b)
-    assert _run(work, state)["needs_triage"] == "false"
+    out = _run(work, state)
+    assert "changed since last run" not in out["reason"]
+    # The outage itself is a level: a sweep that missed a host could not look.
+    assert out["needs_triage"] == "true"
+    assert "Restart-drift check could not reach every host (4/5 reached)" in out["reason"]
 
 
 def test_restart_drift_not_completing_is_always_news(tmp_path):
@@ -587,3 +651,201 @@ def test_a_path_becoming_ruled_is_news_once(tmp_path):
     assert "Config key drift changed since last run" in out["reason"]
     _lay(work, config_key=_key(1, 1, 1, LISTIP_LINE))
     assert _run(work, state)["needs_triage"] == "false"
+
+
+# ------------------------------------------- leg 12: the exit status decides
+#
+# The standard is 0 clean, 1 finding, anything else could not look. The gate
+# reads each check's recorded status; the completion marker only cross-checks it.
+
+CHECKS = [
+    ("audit", "Fleet drift audit"),
+    ("restart", "Restart-drift"),
+    ("distribute", "Distribute-drift"),
+    ("config_key", "Config-key-drift"),
+]
+
+
+def test_all_four_checks_exiting_clean_is_the_only_quiet_baseline(tmp_path):
+    """Positive control for every negative below: 0 with full coverage is quiet."""
+    work, state = tmp_path / "w", tmp_path / "s"
+    _lay(work, rc={kind: 0 for kind, _ in CHECKS})
+    assert _run(work, state) == {"needs_triage": "false", "reason": "Nothing new."}
+
+
+@pytest.mark.parametrize(("kind", "label"), CHECKS)
+def test_a_finding_exit_is_not_a_could_not_look(tmp_path, kind, label):
+    """Exit 1 is a verdict. It must not read as a broken instrument."""
+    work, state = tmp_path / "w", tmp_path / "s"
+    _lay(work, rc={kind: 1})
+    out = _run(work, state)
+    assert label not in out["reason"], out
+
+
+@pytest.mark.parametrize(("kind", "label"), CHECKS)
+@pytest.mark.parametrize("status", [2, 3, 127, 139])
+def test_a_could_not_look_child_is_never_read_as_a_pass(tmp_path, kind, label, status):
+    """THE NEGATIVE CONTROL. The output on disk is the clean fixture, complete
+    and reassuring, and the only thing that says otherwise is the exit status.
+    The config-key check is the one case allowed to be quiet on 2, and only
+    when its output names a ruled-excluded path -- which the clean fixture does
+    not, so it must fire here too."""
+    work, state = tmp_path / "w", tmp_path / "s"
+    for _ in range(2):                       # a level: no quieter the second time
+        _lay(work, rc={kind: status})
+        out = _run(work, state)
+        assert out["needs_triage"] == "true", out
+        assert label in out["reason"], out
+        assert "Nothing new." not in out["reason"]
+
+
+@pytest.mark.parametrize(("kind", "label"), CHECKS)
+def test_a_check_that_recorded_no_status_never_ran(tmp_path, kind, label):
+    work, state = tmp_path / "w", tmp_path / "s"
+    _lay(work, rc={kind: None})
+    out = _run(work, state)
+    assert out["needs_triage"] == "true"
+    assert "%s check did not complete (no exit status recorded)" % label in out["reason"]
+
+
+@pytest.mark.parametrize(("kind", "label", "field"), [
+    ("restart", "Restart-drift", "drift"),
+    ("distribute", "Distribute-drift", "distribute"),
+    ("config_key", "Config-key-drift", "config_key"),
+])
+@pytest.mark.parametrize("status", [0, 1])
+def test_a_verdict_with_no_completion_line_is_a_loud_disagreement(
+        tmp_path, kind, label, field, status):
+    """Belt and braces: a check that says it looked must have printed that it did."""
+    work, state = tmp_path / "w", tmp_path / "s"
+    _lay(work, rc={kind: status}, **{field: "Traceback (most recent call last):\nOSError\n"})
+    out = _run(work, state)
+    assert out["needs_triage"] == "true"
+    assert "%s check exited %d but printed no completion line" % (label, status) in out["reason"]
+    assert "exit code and output disagree" in out["reason"]
+
+
+def test_an_audit_verdict_with_no_completion_line_is_a_loud_disagreement(tmp_path):
+    work, state = tmp_path / "w", tmp_path / "s"
+    _lay(work, audit_reached=None, rc={"audit": 0})
+    out = _run(work, state)
+    assert "Fleet drift audit check exited 0 but printed no completion line" in out["reason"]
+
+
+@pytest.mark.parametrize("status", [0, 1])
+def test_a_verdict_over_a_partial_sweep_is_a_loud_disagreement(tmp_path, status):
+    """Exit 0 or 1 claims every host was reached. The output says one was not."""
+    work, state = tmp_path / "w", tmp_path / "s"
+    _lay(work, audit_reached="4/5", rc={"audit": status})
+    out = _run(work, state)
+    assert out["needs_triage"] == "true"
+    assert "Fleet drift audit check exited %d but reached only 4 of 5" % status in out["reason"]
+
+    _lay(work, drift=CLEAN_DRIFT.replace("5/5", "4/5"), rc={"restart": status})
+    out = _run(work, state)
+    assert "Restart-drift check exited %d but reached only 4 of 5" % status in out["reason"]
+
+
+def test_a_partial_audit_names_its_coverage(tmp_path):
+    work, state = tmp_path / "w", tmp_path / "s"
+    _lay(work, audit_reached="4/5")
+    out = _run(work, state)
+    assert out["needs_triage"] == "true"
+    assert "Fleet drift audit could not reach every host (4/5 reached)" in out["reason"]
+
+
+def test_a_partial_distribute_sweep_is_news_every_run(tmp_path):
+    work, state = tmp_path / "w", tmp_path / "s"
+    partial = CLEAN_DISTRIBUTE.replace("targets reached: 24/24", "targets reached: 19/24")
+    for _ in range(2):
+        _lay(work, distribute=partial)
+        out = _run(work, state)
+        assert out["needs_triage"] == "true"
+        assert "Distribute-drift check could not reach every target (19/24 reached)" in out["reason"]
+
+
+RULED_ONLY = _key(1, 1, 1, LISTIP_LINE)
+# The 2026-08-19 shape with the ruled path beside it, as the check prints it:
+# discord.ini gone from every instance, so a REQUIRED path was never compared.
+REQUIRED_NOT_COMPARED = (
+    "KEYDRIFT: addons/ktpamx/configs/discord.ini key=<whole file> "
+    "kind=file-missing-instance shape=uniform instances=24\n"
+    "CHECK DID NOT RUN: required path(s) not compared: "
+    "addons/ktpamx/configs/discord.ini. This is not a clean result.\n"
+    + RULED_ONLY)
+
+
+def test_exit_3_with_the_ruled_path_is_the_one_quiet_could_not_look(tmp_path):
+    """Positive control for the three negatives below."""
+    work, state = tmp_path / "w", tmp_path / "s"
+    for _ in range(3):
+        _lay(work, config_key=RULED_ONLY, rc={"config_key": 3})
+        out = _run(work, state)
+        assert out == {"needs_triage": "false", "reason": "Nothing new."}, out
+
+
+@pytest.mark.parametrize("status", [2, 139, 4, 127])
+def test_the_ruled_path_does_not_quiet_any_other_status(tmp_path, status):
+    """The ruled path is in the output every week. Only the status tells the
+    standing case from a check that could not look at something else."""
+    work, state = tmp_path / "w", tmp_path / "s"
+    for _ in range(3):
+        _lay(work, config_key=RULED_ONLY, rc={"config_key": status})
+        out = _run(work, state)
+        assert out["needs_triage"] == "true", out
+        assert "Config-key-drift check could not look (exit %d)" % status in out["reason"]
+
+
+@pytest.mark.parametrize("status", [2, 139])
+def test_a_required_path_not_compared_fires_every_run_beside_the_ruled_path(tmp_path, status):
+    """THE REGRESSION. Missing discord.ini is one transition and then standing
+    text; with the ruled path present it went quiet from the second run on."""
+    work, state = tmp_path / "w", tmp_path / "s"
+    for _ in range(3):
+        _lay(work, config_key=REQUIRED_NOT_COMPARED, rc={"config_key": status})
+        out = _run(work, state)
+        assert out["needs_triage"] == "true", out
+        assert "Config-key-drift check could not look (exit %d)" % status in out["reason"]
+
+
+def test_exit_3_does_not_quiet_output_that_contradicts_it(tmp_path):
+    """Belt and braces on the quiet case: 3 claims ruled paths only."""
+    work, state = tmp_path / "w", tmp_path / "s"
+    unreachable = "KEYDRIFT-UNREACHABLE: KTP - Chicago 1 (TimeoutError)\n" + RULED_ONLY
+    for text in (unreachable, REQUIRED_NOT_COMPARED):
+        for _ in range(2):
+            _lay(work, config_key=text, rc={"config_key": 3})
+            out = _run(work, state)
+            assert out["needs_triage"] == "true", out
+            assert "Config-key-drift check could not look (exit 3)" in out["reason"]
+
+
+def test_exit_3_without_a_ruled_path_fires(tmp_path):
+    work, state = tmp_path / "w", tmp_path / "s"
+    for _ in range(2):
+        _lay(work, rc={"config_key": 3})
+        out = _run(work, state)
+        assert "Config-key-drift check could not look (exit 3)" in out["reason"]
+
+
+def test_a_non_verdict_with_full_coverage_is_not_worded_as_a_missed_host(tmp_path):
+    work, state = tmp_path / "w", tmp_path / "s"
+    _lay(work, rc={"audit": 2, "restart": 2, "distribute": 3})
+    reason = _run(work, state)["reason"]
+    assert "Fleet drift audit exited 2 after reaching 5/5 host" in reason
+    assert "Restart-drift check exited 2 after reaching 5/5 host" in reason
+    assert "Distribute-drift check exited 3 after reaching 24/24 target" in reason
+    assert "could not reach every" not in reason
+
+
+def test_a_changed_finding_does_not_stand_in_for_the_could_not_look_reason(tmp_path):
+    """A transition reason is gone next week; the could-not-look must be named now."""
+    work, state = tmp_path / "w", tmp_path / "s"
+    _lay(work)
+    _run(work, state)
+    _lay(work, config_key=STANDING_CONFIG_KEY.replace("nothing-to-compare: 4",
+                                                     "nothing-to-compare: 4  excluded-everywhere: 0"),
+         rc={"config_key": 2})
+    out = _run(work, state)
+    assert "Config key drift changed since last run" in out["reason"]
+    assert "Config-key-drift check could not look (exit 2)" in out["reason"]
