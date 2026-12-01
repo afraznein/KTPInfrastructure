@@ -59,6 +59,10 @@ on:
       COORD_DEPLOY_KEY:
         required: true
 
+permissions:
+  contents: read
+  pull-requests: read   # the Blocked-by leg reads PR state
+
 jobs:
   check:
     runs-on: ubuntu-latest
@@ -87,7 +91,7 @@ jobs:
           echo "slug=$SLUG" >> "$GITHUB_OUTPUT"
 
       - name: Load coordination repo deploy key
-        uses: webfactory/ssh-agent@v0.9.0
+        uses: webfactory/ssh-agent@dc588b651fe13675774614f8e6a936a468676387 # v0.9.0
         with:
           ssh-private-key: ${{ secrets.COORD_DEPLOY_KEY }}
 

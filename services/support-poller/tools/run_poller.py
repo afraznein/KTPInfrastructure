@@ -2,10 +2,10 @@
 """Poll the fleet once, push the public document to ktpleague.gg, and write the
 local documents. Run by a systemd timer.
 
-One-shot rather than a daemon: a crashed daemon leaves a stale JSON that reads
-as a healthy fleet, whereas a timer that stops firing leaves the same stale JSON
-but is visible in `systemctl list-timers`. The page treats an old `generated`
-stamp as unknown either way -- see STALE_AFTER in the status route.
+One-shot rather than a daemon: a crashed daemon leaves stale data that reads
+as a healthy fleet, whereas a timer that stops firing is visible in
+`systemctl list-timers`. The site treats an old `generated` stamp as unknown
+either way.
 
 Exit codes: 0 pushed and wrote both documents, 1 pushed but could not write,
 8 could not push (or the push is not configured). A fleet that is entirely

@@ -1,10 +1,10 @@
 """Fleet status poller.
 
 One poll for all viewers: a systemd timer runs this on the data server, it
-queries the 24 instances once, and writes a small JSON the page serves as a
-static file. The alternative -- querying from the browser -- would fan 24 UDP
-round-trips out per visitor and expose the fleet's addressing to anyone with
-devtools.
+queries the 24 instances once, and pushes a small JSON to ktpleague.gg, which
+serves /servers from it. The alternative -- querying from the browser -- would
+fan 24 UDP round-trips out per visitor and expose the fleet's addressing to
+anyone with devtools.
 
 Two properties keep the page honest:
 

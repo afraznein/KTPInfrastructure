@@ -91,6 +91,9 @@ on:
     # series of runs would contend with it.
     branches: [main]
 
+permissions:
+  contents: read
+
 jobs:
   integration:
     # Keep the PR check context stable for branch protection. Scheduled runs

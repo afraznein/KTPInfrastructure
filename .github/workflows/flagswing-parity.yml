@@ -24,6 +24,9 @@ on:
       - 'scripts/flagswing/**'
       - '.github/workflows/flagswing-parity.yml'
 
+permissions:
+  contents: read
+
 jobs:
   parity:
     runs-on: ubuntu-latest

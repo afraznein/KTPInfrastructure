@@ -12,6 +12,10 @@ on:
 # one of its callers, so it calls the local copy by path. A ./ reference always runs the
 # version on the PR's own head, which is what lets a change to the check be tested in the
 # PR that makes it -- the other callers pin a SHA and cannot.
+permissions:
+  contents: read
+  pull-requests: read   # the Blocked-by leg reads PR state
+
 jobs:
   check:
     uses: ./.github/workflows/coordination-check-reusable.yml

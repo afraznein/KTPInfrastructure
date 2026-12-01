@@ -1,5 +1,5 @@
 [Unit]
-Description=KTP support.ktpdod.com fleet status poller (one-shot)
+Description=KTP fleet status poller for ktpleague.gg/servers (one-shot)
 After=network-online.target
 Wants=network-online.target
 

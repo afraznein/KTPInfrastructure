@@ -35,6 +35,9 @@ on:
   workflow_dispatch:
   workflow_call:
 
+permissions:
+  contents: read
+
 jobs:
   config-tests:
     name: Config parse + assertions
