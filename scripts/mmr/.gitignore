@@ -11,9 +11,11 @@ backtest.json
 prep_scrim12man.json
 ratings_*full_history*.json
 
-# Weekly run outputs: the digest goes into the issue, the summary drives the
+# Weekly run outputs: the digest is the run artifact, weekly_issue.md (no
+# per-player lines) goes into the public issue, the summary drives the
 # workflow's next step. Only ratings_current.json is versioned state.
 weekly_digest.md
+weekly_issue.md
 weekly_summary.json
 seeding_report.md
 PER_PLAYER_MMR.md

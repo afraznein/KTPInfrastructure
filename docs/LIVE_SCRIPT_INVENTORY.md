@@ -112,7 +112,7 @@ DRIFT 1, TEMPLATED 2, EXTERNAL 5, MATCH 116.
 | `/opt/ktp-tier2-runner/curl_smoke.py` | `1e6564a0` | MATCH | `KTPInfrastructure:scripts/curl_smoke.py` @ `8d8fdccf21` | SUPERSEDED; full md5 `1e6564a0b43ce9c79f1d9eb0b5a31a28`; root 644; imports `tests.smoke.rcon` from the runner's `_work` checkout |
 | `/usr/local/bin/ktp-identity-reconcile-fetch.sh` | `ad9a5f53` | MATCH | `KTPInfrastructure:scripts/ktp-identity-reconcile-fetch.sh` @ `8d8fdccf21` | full md5 `ad9a5f53f2d134aad40448ec7735e70c`; root 750; its unit files are versioned in a private repo; reads `GH_TOKEN` from the unit's EnvironmentFile |
 | `/home/hltvserver/hltv-api.py` | `ae54529b` | TEMPLATED | `KTPInfrastructure:scripts/hltv-api.py.example` @ `fd9dd147e9` | SUPERSEDED; full md5 `ae54529b34cf0a978c4cdbf99100c4d7`, 16468 B, mtime 2026-08-08, `hltvserver:hltvserver` 755. Holds a live `AUTH_KEY`, so it can never be tracked verbatim; `scripts/check-hltv-api-drift.py` is how the two get compared. See § hltv-api drift. |
-| `/opt/ktp-backup.sh` | `d99c6e9e` | TEMPLATED | `KTPInfrastructure:scripts/ktp-backup.sh.example` @ `aabb405c6b` |  |
+| `/opt/ktp-backup.sh` | `d99c6e9e` | TEMPLATED | `KTPInfrastructure:scripts/ktp-backup.sh.example` @ `aabb405c6b` | SUPERSEDED |
 | `/opt/hlstatsx/scripts/hlstats-awards.pl` | `c2c1f750` | EXTERNAL | — | upstream HLstatsX:CE, not carried in KTPHLStatsX |
 | `/opt/hlstatsx/scripts/hlstats-resolve.pl` | `a2d98cd3` | EXTERNAL | — | upstream HLstatsX:CE, not carried in KTPHLStatsX |
 | `/opt/hlstatsx/scripts/proxy-daemon.pl` | `7bc0f6c3` | EXTERNAL | — | upstream HLstatsX:CE, not carried in KTPHLStatsX |
@@ -190,8 +190,8 @@ DRIFT 1, TEMPLATED 2, EXTERNAL 5, MATCH 116.
 - `/usr/local/bin/ktp-perf-rollup` `9bc872e1` = `KTPInfrastructure:scripts/ktp-perf-rollup.py` @ `1ea13102c7` SUPERSEDED
 - `/usr/local/bin/ktp-post-reboot-verify.sh` `9fdebeab` = `KTPInfrastructure:scripts/ktp-post-reboot-verify.sh` @ `1545ceac6f`
 - `/usr/local/bin/ktp-precache-audit` `608d24de` = `KTPInfrastructure:scripts/precache_audit.py` @ `fd9dd147e9` SUPERSEDED
-- `/usr/local/bin/ktp-render-banlist.sh` `de416342` = `KTPInfrastructure:scripts/ktp-render-banlist.sh` @ `6fb2f5214a`
-- `/usr/local/bin/ktp-restore-test.sh` `50e2ef66` = `KTPInfrastructure:scripts/ktp-restore-test.sh` @ `cb35963bcd`
+- `/usr/local/bin/ktp-render-banlist.sh` `de416342` = `KTPInfrastructure:scripts/ktp-render-banlist.sh` @ `6fb2f5214a` SUPERSEDED
+- `/usr/local/bin/ktp-restore-test.sh` `50e2ef66` = `KTPInfrastructure:scripts/ktp-restore-test.sh` @ `cb35963bcd` SUPERSEDED
 - `/usr/local/bin/ktp-scheduled-kernel-reboot.sh` `9f5c6332` = `KTPInfrastructure:scripts/ktp-scheduled-kernel-reboot.sh` @ `b182ad4c23` SUPERSEDED
 - `/usr/local/bin/ktp-soak-verify` `46545923` = `KTPInfrastructure:scripts/ktp-soak-verify.py` @ `a26727c372` SUPERSEDED
 - `/usr/local/bin/ktp-spike-digest` `bba770a4` = `KTPInfrastructure:scripts/ktp-spike-digest.py` @ `a6b47ccca5` SUPERSEDED

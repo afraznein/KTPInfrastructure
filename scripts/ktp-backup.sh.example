@@ -1,18 +1,23 @@
 #!/bin/bash
 # KTP Backup Script
-# Backs up MySQL database and key configuration files
+# Backs up the MySQL databases and key configuration files
 #
 # Location: /opt/ktp-backup.sh (on data server)
 # Cron: 0 3 * * 0 /opt/ktp-backup.sh >> /var/log/ktp-backup.log 2>&1
 #
 # Configuration:
-#   Copy this file to ktp-backup.sh and write the hlstatsx MySQL password to
-#   /root/.ktp-backup.my.cnf (mode 0600):
+#   Copy this file to ktp-backup.sh and write the credentials of a MySQL user
+#   that can read every database in DATABASES to /root/.ktp-backup.my.cnf
+#   (mode 0600):
 #     [client]
-#     user=hlstatsx
+#     user=<MYSQL_USER>
 #     password=<MYSQL_PASS>
 #   (--defaults-extra-file keeps the password out of `ps` / /proc/cmdline —
 #   the inline -p"$PASS" form leaked it for the dump's duration.)
+#
+# Exit codes: 0 every database dumped, heartbeat touched; 2 a dump failed or the
+# config is missing, nothing pruned and the heartbeat left alone so
+# ktp-backup-watchdog.sh pages.
 
 # pipefail is load-bearing: without it, `mysqldump | gzip` reports GZIP's
 # status — a mid-dump mysqldump failure (MySQL restart, lock timeout) would
@@ -20,36 +25,57 @@
 # retention prune with a corrupt backup.
 set -uo pipefail
 
-BACKUP_DIR="/opt/backups"
+BACKUP_DIR="${KTP_BACKUP_DIR:-/opt/backups}"
+HEARTBEAT="${KTP_BACKUP_HEARTBEAT:-/var/lib/ktp-backup-lastrun}"
+MYSQL_CNF="${KTP_BACKUP_MYSQL_CNF:-/root/.ktp-backup.my.cnf}"
+# Must match DATABASES in ktp-backup-watchdog.sh, which checks each one.
+DATABASES="hlstatsx hlstatsx_lan ktp_lan"
 TIMESTAMP=$(date +%Y%m%d_%H%M%S)
-MYSQL_CNF="/root/.ktp-backup.my.cnf"
 
-[ -f "$MYSQL_CNF" ] || { echo "ERROR: $MYSQL_CNF missing (see header) — aborting"; exit 1; }
+[ -f "$MYSQL_CNF" ] || { echo "ERROR: $MYSQL_CNF missing (see header) — aborting"; exit 2; }
 
 mkdir -p "$BACKUP_DIR"
 
 # Dump first, gate EVERYTHING else on its success. The old flow pruned
 # unconditionally: 4 consecutive failed weekly dumps (MySQL down, rotated
 # password) silently destroyed every good backup while printing
-# "Backup complete". Now a failed dump keeps the old backups and exits 1.
-# --no-tablespaces is required: without PROCESS privilege MySQL 8 aborts mid-dump,
-# and the partial file it leaves behind still reads as a complete backup.
-if ! mysqldump --no-tablespaces --defaults-extra-file="$MYSQL_CNF" hlstatsx | gzip > "$BACKUP_DIR/hlstatsx_$TIMESTAMP.sql.gz"; then
-    echo "ERROR: mysqldump FAILED — keeping existing backups, skipping retention prune"
-    rm -f "$BACKUP_DIR/hlstatsx_$TIMESTAMP.sql.gz"
-    exit 1
-fi
-# Guard against a zero-row "success" (empty pipe still gzips ~20 bytes).
-if [ "$(stat -c '%s' "$BACKUP_DIR/hlstatsx_$TIMESTAMP.sql.gz")" -lt 1024 ]; then
-    echo "ERROR: dump suspiciously small ($(stat -c '%s' "$BACKUP_DIR/hlstatsx_$TIMESTAMP.sql.gz") bytes) — keeping existing backups, skipping prune"
-    rm -f "$BACKUP_DIR/hlstatsx_$TIMESTAMP.sql.gz"
-    exit 1
-fi
+# "Backup complete". Now a failed dump keeps the old backups and exits 2.
+#
+# --defaults-extra-file must be the FIRST option or mysqldump refuses it.
+# --no-tablespaces: without PROCESS privilege MySQL 8 aborts mid-dump, and the
+#   partial file it leaves behind still reads as a complete backup.
+# --single-transaction: a consistent InnoDB snapshot without locking the tables
+#   the stats daemon is writing.
+# One database per call and never --databases: that form writes USE and
+#   CREATE DATABASE, and ktp-restore-test.sh refuses such a dump.
+written=()
+for db in $DATABASES; do
+    out="$BACKUP_DIR/${db}_$TIMESTAMP.sql.gz"
+    written+=("$out")
+    if ! mysqldump --defaults-extra-file="$MYSQL_CNF" --no-tablespaces --single-transaction --quick \
+            "$db" | gzip > "$out"; then
+        echo "ERROR: mysqldump of $db FAILED — keeping existing backups, skipping retention prune"
+        rm -f "${written[@]}"
+        exit 2
+    fi
+    # Guard against a zero-row "success" (empty pipe still gzips ~20 bytes).
+    size=$(stat -c '%s' "$out")
+    if [ "$size" -lt 1024 ]; then
+        echo "ERROR: $db dump suspiciously small ($size bytes) — keeping existing backups, skipping prune"
+        rm -f "${written[@]}"
+        exit 2
+    fi
+done
 
 tar -czf "$BACKUP_DIR/configs_$TIMESTAMP.tar.gz" /opt/ktp-file-distributor/*.json /opt/hlstatsx/scripts/*.conf /home/dod/distribute/addons/ktpamx/configs/ /etc/systemd/system/ktp-*.service /etc/systemd/system/hlstatsx.service 2>/dev/null
 
-# Retention prune — only reached after a verified-good dump.
+# Retention prune — only reached after every dump verified good.
 find "$BACKUP_DIR" -name "*.sql" -mtime +28 -delete
 find "$BACKUP_DIR" -name "*.sql.gz" -mtime +28 -delete
 find "$BACKUP_DIR" -name "*.tar.gz" -mtime +28 -delete
-echo "Backup complete: $TIMESTAMP ($(stat -c '%s' "$BACKUP_DIR/hlstatsx_$TIMESTAMP.sql.gz") bytes gzipped)"
+
+# The watchdog reads this file's age; without it a healthy job pages forever.
+mkdir -p "$(dirname "$HEARTBEAT")"
+touch "$HEARTBEAT"
+echo "Backup complete: $TIMESTAMP ($DATABASES)"
+exit 0
