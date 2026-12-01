@@ -181,19 +181,29 @@ async def register_edit(request: Request):
         return await _captain_page_off_loop(request, me, reg.status()["reason"], code=400)
     if not name:
         return await _captain_page_off_loop(request, me, "A team name is required.", code=400)
-    t = reg.team(mine["team_id"])
+    tid = mine["team_id"]
+    t = reg.team(tid)
+    done = RedirectResponse(request.url_for("register_team"), status_code=303)
     if (t["name"], t["tag"]) == (name, tag):
-        return RedirectResponse(request.url_for("register_team"), status_code=303)
-    try:
-        # A new name has not been seen by staff, so an approved team goes back to pending.
-        db.execute("UPDATE lan_teams SET name=%s, tag=%s, approved_at=NULL, approved_by=NULL "
-                   "WHERE id=%s AND edition=%s", (name, tag, mine["team_id"], settings.edition))
-    except db.IntegrityError as e:
-        if db.integrity_cause(e) != "name":
-            raise
+        # Asking for the current name withdraws a waiting rename.
+        if t["pending_name"] is not None:
+            db.execute("UPDATE lan_teams SET pending_name=NULL, pending_tag=NULL, "
+                       "pending_name_at=NULL WHERE id=%s AND edition=%s", (tid, settings.edition))
+        return done
+    if t["pending_name"] is not None and (t["pending_name"], t["pending_tag"]) == (name, tag):
+        return done
+    if reg.rename_taken(tid, name):
         return await _captain_page_off_loop(request, me, f"A team called {name!r} is already registered.",
-                             code=400)
-    return RedirectResponse(request.url_for("register_team"), status_code=303)
+                                            code=400)
+    # Held for staff on every team: the public pages keep the old name until confirmed.
+    db.execute("UPDATE lan_teams SET pending_name=%s, pending_tag=%s, pending_name_at=NOW() "
+               "WHERE id=%s AND edition=%s", (name, tag, tid, settings.edition))
+    await run_in_threadpool(
+        notify.staff_alert,
+        f"**{reg.shown_name(t['name'], t['tag'])}** asks to be renamed "
+        f"**{reg.shown_name(name, tag)}** for {config.edition_name(settings)}. "
+        f"Confirm or reject: {request.url_for('admin_registration')}")
+    return done
 
 
 @router.post("/register/invite", name="register_invite_add")
@@ -482,6 +492,48 @@ async def admin_registration_approve(request: Request):
     else:
         msg = (f"**{t['name']}** is back to awaiting approval for {edition}. "
                "Staff will review it again; ask them if you were not expecting this.")
+    await run_in_threadpool(notify.notify_captains, [tid], msg)
+    return _back(request)
+
+
+@router.post("/admin/registration/rename", name="admin_registration_rename")
+async def admin_registration_rename(request: Request):
+    auth.require_admin(request)
+    f = await request.form()
+    tid = parse.as_int(f.get("team_id"))
+    t = reg.team(tid) if tid is not None else None
+    if not t:
+        raise HTTPException(400, "No such team in this edition.")
+    # The name staff saw on the page: a captain who asks again in between is not confirmed blind.
+    seen_name, seen_tag = f.get("pending_name") or "", f.get("pending_tag") or ""
+    if t["pending_name"] is None or (t["pending_name"], t["pending_tag"] or "") != (seen_name, seen_tag):
+        return _back(request)
+    confirm = bool(f.get("confirm"))
+    was, asked = reg.shown_name(t["name"], t["tag"]), reg.shown_name(seen_name, seen_tag or None)
+    where = ("id=%s AND edition=%s AND pending_name=%s AND COALESCE(pending_tag, '')=%s")
+    params = (tid, settings.edition, seen_name, seen_tag)
+    audit = admin_audit.guarded_stmt_request(
+        request, "team_rename_confirm" if confirm else "team_rename_reject", f"team:{tid}",
+        was, asked if confirm else None, table="lan_teams", where=where, where_params=params)
+    if confirm:
+        change = (f"UPDATE lan_teams SET name=pending_name, tag=pending_tag, pending_name=NULL, "
+                  f"pending_tag=NULL, pending_name_at=NULL WHERE {where}", params)
+    else:
+        change = (f"UPDATE lan_teams SET pending_name=NULL, pending_tag=NULL, "
+                  f"pending_name_at=NULL WHERE {where}", params)
+    try:
+        db.execute_all([reg.team_row_lock(tid), audit, change])
+    except db.IntegrityError as e:
+        if db.integrity_cause(e) != "name":
+            raise
+        raise HTTPException(409, f"A team called {seen_name!r} is already registered. "
+                                 "Reject this rename, or rename the other team first.")
+    edition = config.edition_name(settings)
+    if confirm:
+        msg = f"Your team is now **{asked}** for {edition}; staff confirmed the new name."
+    else:
+        msg = (f"Staff did not accept the new name **{asked}**; your team stays **{was}** "
+               f"for {edition}. Ask them if you were not expecting this.")
     await run_in_threadpool(notify.notify_captains, [tid], msg)
     return _back(request)
 

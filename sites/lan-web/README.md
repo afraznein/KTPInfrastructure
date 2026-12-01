@@ -48,7 +48,7 @@ migrations/      applied in filename order by migrate.py. Awards framework is 00
                  links; 0022 match reports; 0023 free agents; 0024 the paid flag; 0025
                  identity fixes; 0026 rules acceptance; 0027 one SteamID per edition (run
                  tools/check_duplicate_steam_ids.sql first; the key will not build over
-                 duplicates).
+                 duplicates); 0028 holds a captain's rename for staff.
 migrate.py       idempotent migration runner (tracks applied files)
 tools/lan_admin.py   CLI to seed teams/players + link Discord IDs
 tools/load_match_scoreboard.py  loads the generated per-match scoreboard

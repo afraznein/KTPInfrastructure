@@ -7,7 +7,7 @@ import pymysql
 import pytest
 
 from app import db, registration
-from mysql_helpers import (EDITION, OTHER_EDITION, make_player, make_team, one, rows,
+from mysql_helpers import (EDITION, OTHER_EDITION, STAFF, make_player, make_team, one, rows,
                            sign_in)
 
 MIG = Path(__file__).resolve().parents[1] / "migrations"
@@ -197,3 +197,54 @@ def test_the_roster_room_insert_runs_on_mysql_and_holds(client, edition, monkeyp
     r = post(client, "/register/invite", label="two")
     assert r.status_code == 400 and "roster is full" in r.text
     assert one("SELECT COUNT(*) AS n FROM lan_invites")["n"] == 1
+
+
+# ── a held rename ────────────────────────────────────────────────────────
+def _decide(c, tid, confirm, name="Bravo", tag="BRV"):
+    data = dict(team_id=str(tid), pending_name=name, pending_tag=tag)
+    if confirm:
+        data["confirm"] = "1"
+    return post(c, "/admin/registration/rename", **data)
+
+
+def test_a_rename_is_held_then_confirmed_with_its_record(client):
+    sign_in(client, CAPTAIN, "cap")
+    assert register(client).status_code == 303
+    tid = one("SELECT id FROM lan_teams")["id"]
+    assert post(client, "/register/team", name="Bravo", tag="BRV").status_code == 303
+    t = one("SELECT name, tag, pending_name, pending_tag, pending_name_at FROM lan_teams")
+    assert (t["name"], t["pending_name"], t["pending_tag"]) == ("Alpha", "Bravo", "BRV")
+    assert t["pending_name_at"] is not None
+
+    sign_in(client, STAFF, "staff")
+    assert _decide(client, tid, True).status_code == 303
+    t = one("SELECT name, tag, pending_name, pending_tag, pending_name_at FROM lan_teams")
+    assert t == {"name": "Bravo", "tag": "BRV", "pending_name": None, "pending_tag": None,
+                 "pending_name_at": None}
+    a = rows("SELECT actor, action, target, old_value, new_value FROM lan_admin_audit")
+    assert a == [{"actor": STAFF, "action": "team_rename_confirm", "target": f"team:{tid}",
+                  "old_value": "Alpha [ALP]", "new_value": "Bravo [BRV]"}]
+
+
+def test_a_rejected_rename_with_no_tag_matches_and_is_recorded(client):
+    sign_in(client, CAPTAIN, "cap")
+    assert register(client).status_code == 303
+    tid = one("SELECT id FROM lan_teams")["id"]
+    post(client, "/register/team", name="Bravo", tag="")
+    sign_in(client, STAFF, "staff")
+    assert _decide(client, tid, False, tag="").status_code == 303
+    t = one("SELECT name, tag, pending_name FROM lan_teams")
+    assert t == {"name": "Alpha", "tag": "ALP", "pending_name": None}
+    assert [r["action"] for r in rows("SELECT action FROM lan_admin_audit")] == ["team_rename_reject"]
+
+
+def test_confirming_a_name_taken_since_leaves_no_record(client):
+    sign_in(client, CAPTAIN, "cap")
+    assert register(client).status_code == 303
+    tid = one("SELECT id FROM lan_teams")["id"]
+    post(client, "/register/team", name="Bravo", tag="BRV")
+    make_team("Bravo")
+    sign_in(client, STAFF, "staff")
+    assert _decide(client, tid, True).status_code == 409
+    assert one("SELECT pending_name FROM lan_teams WHERE id=%s", tid)["pending_name"] == "Bravo"
+    assert one("SELECT COUNT(*) AS n FROM lan_admin_audit")["n"] == 0
