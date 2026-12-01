@@ -329,6 +329,23 @@ def fetch_deployed(host, pw):
         ssh.close()
 
 
+def consensus_of(deployed, local_md5):
+    """The md5 every reachable host still to be updated agrees on, else None.
+
+    Taken over the whole fleet, never the --hosts subset: a subset of one is its
+    own consensus, which would overwrite a hand-edited copy without --force.
+    Hosts already on the canonical are left out, so a one-host soak does not
+    break the consensus for the rest.
+    """
+    seen = {m for m in deployed.values() if m not in (None, 'ERROR')}
+    pending = seen - {local_md5}
+    if len(pending) == 1:
+        return next(iter(pending))
+    if not pending and seen:
+        return local_md5
+    return None
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--hosts', help='comma-separated subset (default: all)')
@@ -362,33 +379,34 @@ def main():
 
     pw = fleet_password()
 
-    # Phase 1: fleet-consensus drift baseline
-    print("\nPhase 1: fetching deployed copies for consensus check...")
+    # Phase 1: fleet-consensus drift baseline, read from every host
+    print("\nPhase 1: fetching deployed copies from every host for the consensus check...")
     deployed_md5 = {}
-    sample_content = None
-    for name in targets:
+    contents = {}
+    for name in SERVERS:
         try:
             m, data = fetch_deployed(SERVERS[name], pw)
             deployed_md5[name] = m
-            if sample_content is None and data is not None:
-                sample_content = data
-            print(f"  {name}: {m or 'ABSENT'}")
+            if data is not None:
+                contents.setdefault(m, data)
+            print(f"  {name}: {m or 'ABSENT'}{'' if name in targets else '  (read only)'}")
         except Exception as e:
             print(f"  {name}: FETCH ERROR {e}")
             deployed_md5[name] = 'ERROR'
-    fetched = {m for m in deployed_md5.values() if m not in (None, 'ERROR')}
-    distinct = set(fetched)
-    consensus = next(iter(distinct)) if len(distinct) == 1 else None
-    if consensus is None and not args.force:
-        raise SystemExit(f"No fleet consensus (distinct deployed md5s: {len(distinct)}; "
-                         f"absent/errored hosts excluded) — inspect by hand or rerun with --force")
     # "Nothing to deploy" requires EVERY targeted host to already match — an
     # absent or fetch-errored host must not be silently skipped just because
     # the reachable ones form a matching consensus (its cron would run a stale
     # or missing script at 03:00 while this tool reports green).
-    if all(m == local_md5 for m in deployed_md5.values()):
-        print("\nFleet already matches the canonical — nothing to deploy.")
+    if all(deployed_md5[name] == local_md5 for name in targets):
+        print("\nTargets already match the canonical — nothing to deploy.")
         return
+    consensus = consensus_of(deployed_md5, local_md5)
+    if consensus is None and not args.force:
+        distinct = {m for m in deployed_md5.values() if m not in (None, 'ERROR', local_md5)}
+        raise SystemExit(f"No fleet consensus (distinct deployed md5s not on the canonical: "
+                         f"{len(distinct)}; absent/errored hosts excluded) — inspect by hand or "
+                         f"rerun with --force")
+    sample_content = contents.get(consensus)
     if sample_content is not None:
         diff = list(difflib.unified_diff(
             sample_content.decode(errors='replace').splitlines(),

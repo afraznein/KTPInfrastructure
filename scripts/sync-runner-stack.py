@@ -352,7 +352,7 @@ def main():
                          "for a credential first; one that holds one belongs in "
                          "CONFIGS_RUNNER_LOCAL instead.")
     args = ap.parse_args()
-    require_current(__file__,
+    require_current(__file__, also=["ktp-tier2-stack-drift.py"],
                     purpose="overwrite the Tier-2 runner stack")
 
     paths, excluded = sync_set()
