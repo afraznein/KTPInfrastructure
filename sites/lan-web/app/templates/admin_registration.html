@@ -50,6 +50,15 @@
           <button type="submit" style="font-size:11px;">{{ 'Unapprove' if t.approved_at else 'Approve' }}</button>
         </form>{% endif %}
       </h3>
+      {% if t.pending_name is not none %}<p style="font-size:12px;">Rename asked for: <strong>{{ t.pending_name }}{% if t.pending_tag %} [{{ t.pending_tag }}]{% endif %}</strong>{% if t.pending_name_at %} <span style="color:var(--ink-faint);">({{ t.pending_name_at }})</span>{% endif %}
+        {% for label, val in [('Confirm name', '1'), ('Reject', '')] %}
+        <form method="post" action="{{ url_for('admin_registration_rename') }}" style="display:inline;margin-left:8px;">
+          <input type="hidden" name="team_id" value="{{ t.id }}">
+          <input type="hidden" name="pending_name" value="{{ t.pending_name }}">
+          <input type="hidden" name="pending_tag" value="{{ t.pending_tag or '' }}">
+          {% if val %}<input type="hidden" name="confirm" value="1">{% endif %}
+          <button type="submit" style="font-size:11px;">{{ label }}</button>
+        </form>{% endfor %}</p>{% endif %}
       {% if t.registered_at %}<p style="font-size:12px;color:var(--ink-faint);">registered {{ t.registered_at }} by discord {{ t.registered_by }}{% if t.approved_at %} · approved {{ t.approved_at }}{% endif %}</p>{% endif %}
       <p style="font-size:12px;">Fee: <strong>{{ t.fee.paid }}</strong> paid · <span{% if t.fee.unpaid %} style="color:var(--alert);"{% endif %}>{{ t.fee.unpaid }} unpaid</span> · {{ t.fee.confirmed }} confirmed</p>
       <table>
