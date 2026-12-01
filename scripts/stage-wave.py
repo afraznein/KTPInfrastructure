@@ -1332,6 +1332,7 @@ def main():
                    if b == a.basename and s}) or None}
              for a in artifacts],
             hosts=host_keys, targets=len(targets), narrowed=port_filter is not None,
+            instances=[f"{hk}:{p}" for hk, p in targets],
             emergency=args.emergency.strip() if args.emergency else None, partial=partial)
 
     # ---- Stage + mode-match ----

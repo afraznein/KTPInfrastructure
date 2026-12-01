@@ -62,14 +62,18 @@ Usage:
   ktp-wave-ledger.py cancel WAVE_ID --reason "why"  # unstaged before its swap; reads the fleet
   ktp-wave-ledger.py repin-expected [--write]   # re-pin the weekly audit's baseline to the fleet
 
-A wave has two resolved states, not one. `reconcile` closes a wave that shipped;
+A wave has three resolved states. `reconcile` closes a wave that shipped;
 `cancel` closes one whose artifacts were deliberately removed before 03:00, which
 otherwise stays pending for ever and blocks the NEXT stage on a row that is never
 going to flip. Until `cancel` existed the only way past that was
 `--allow-unreconciled`, which lifts the gate for every wave instead of resolving
 one. `cancel` reads the fleet and REFUSES unless it can show the artifact is not
 live and no matching `.new` remains -- a row claiming a wave never happened, over
-a fleet running it, is worse than the pending row it replaces.
+a fleet running it, is worse than the pending row it replaces. A soak wave --
+one narrowed with `--ports`, which records its target instances -- is closed by
+`reconcile` as SOAK VERIFIED once every target runs its md5. It needs no row
+flip, because the rest of the fleet still runs the build the row names, and its
+md5 on its own targets is reported as SOAK rather than as drift.
 
 "No fleet, no network" is not "no side effect": `check` MARKS a satisfied wave
 reconciled in the ledger unless `--no-clear` is passed. `sweep` says it marks
@@ -94,7 +98,8 @@ is marked reconciled only when the whole fleet agrees with CLAUDE.md:
 Exit codes (`check` / `reconcile` / `sweep`):
   0  nothing due, or every due wave's rows agree with the fleet
   1  a row is STALE -- the fleet moved and CLAUDE.md did not -- or a finding above
-  2  could not check (CLAUDE.md unreadable, fleet unreachable, no ledger). Never a pass.
+  2  could not check (CLAUDE.md unreadable, fleet unreachable, no ledger, or a
+     ledger entry that cannot be parsed). Never a pass.
 """
 
 from __future__ import annotations
@@ -364,7 +369,8 @@ def _publish_new(d: str, stem: str, entry: dict) -> str:
 
 def record_wave(artifacts: list[dict], hosts: list[str], targets: int,
                 narrowed: bool = False, staged_at: float | None = None,
-                emergency: str | None = None, partial: dict | None = None) -> str:
+                emergency: str | None = None, partial: dict | None = None,
+                instances: list[str] | None = None) -> str:
     """Write one wave's intent. `artifacts` items: basename, md5, remote_dir, version?, base?
 
     `base` is accepted as None so a hand-recorded or pre-existing wave still
@@ -383,8 +389,15 @@ def record_wave(artifacts: list[dict], hosts: list[str], targets: int,
     `partial` is set when a stage failed part-way and its `.new` files could not
     all be taken back: {"will_activate": [instance, ...], "reason": str}. The
     wave is still recorded, because those instances swap at 03:00 regardless.
+
+    `instances` is the `host:port` list the stage targeted. Reconcile and
+    cancel read only those, so a narrowed soak is judged on what it touched.
     """
     staged_at = time.time() if staged_at is None else staged_at
+    for i in instances or []:
+        hk, sep, port = i.partition(":")
+        if not (hk and sep and port.isdigit()):
+            raise ValueError(f"not an instance (want host:port): {i!r}")
     for a in artifacts:
         if not MD5_RE.match(a.get("md5", "")):
             raise ValueError(f"{a.get('basename')}: not an md5: {a.get('md5')!r}")
@@ -405,6 +418,7 @@ def record_wave(artifacts: list[dict], hosts: list[str], targets: int,
         "hosts": sorted(hosts),
         "targets": targets,
         "narrowed": narrowed,
+        "instances": sorted(instances) if instances else None,
         "emergency": emergency,
         "partial": partial,
         "artifacts": [{"basename": a["basename"], "md5": a["md5"].lower(),
@@ -419,14 +433,32 @@ def record_wave(artifacts: list[dict], hosts: list[str], targets: int,
     return _publish_new(d, stem, entry)
 
 
-def load_waves(include_reconciled: bool = False) -> list[tuple[str, dict]]:
-    """Unresolved waves, oldest first. Resolved means reconciled OR cancelled --
-    a wave unstaged before its swap never activates, so leaving it pending would
-    block the next stage on a row that is never going to flip."""
+RESOLVED_KEYS = ("reconciled_at", "cancelled_at", "soak_verified_at")
+
+
+def is_resolved(entry: dict) -> bool:
+    return any(entry.get(k) for k in RESOLVED_KEYS)
+
+
+def is_soak(entry: dict) -> bool:
+    """A narrowed wave that recorded its targets. An older narrowed entry has no
+    target list, so it cannot be scoped and is judged as a fleet wave."""
+    return bool(entry.get("narrowed") and entry.get("instances"))
+
+
+def in_scope(entry: dict, inst: str) -> bool:
+    """Was `inst` (host:port) a target of this wave?"""
+    if entry.get("instances"):
+        return inst in entry["instances"]
+    return inst.split(":", 1)[0] in entry["hosts"]
+
+
+def scan_ledger() -> tuple[list[tuple[str, dict]], list[str]]:
+    """(every parsed wave oldest first, paths that could not be parsed)."""
     d = ledger_dir()
     if not os.path.isdir(d):
-        return []
-    out = []
+        return [], []
+    out, bad = [], []
     for name in sorted(os.listdir(d)):
         if not (name.startswith("wave-") and name.endswith(".json")):
             continue
@@ -434,19 +466,43 @@ def load_waves(include_reconciled: bool = False) -> list[tuple[str, dict]]:
         try:
             with open(p, encoding="utf-8") as fh:
                 entry = json.load(fh)
+            if not isinstance(entry, dict) or not isinstance(entry.get("artifacts"), list):
+                raise ValueError("not a wave entry")
         except Exception:
-            continue
-        if (entry.get("reconciled_at") or entry.get("cancelled_at")) and not include_reconciled:
+            bad.append(p)
             continue
         out.append((p, entry))
     out.sort(key=lambda pe: pe[1].get("staged_at", 0))
-    return out
+    return out, bad
+
+
+def load_waves(include_reconciled: bool = False) -> list[tuple[str, dict]]:
+    """Unresolved waves, oldest first. Resolved means reconciled, cancelled or
+    soak verified -- a wave unstaged before its swap never activates, so leaving
+    it pending would block the next stage on a row that is never going to flip.
+    An unparseable entry is not here; callers that gate use `scan_ledger`."""
+    waves, _bad = scan_ledger()
+    return [(p, e) for p, e in waves if include_reconciled or not is_resolved(e)]
+
+
+def unreadable_lines(bad: list[str]) -> list[str]:
+    return ([f"{len(bad)} ledger entr{'y' if len(bad) == 1 else 'ies'} could not be parsed, "
+             "and an unreadable entry may be an unreconciled wave:"]
+            + [f"  {p}" for p in bad]
+            + ["Repair or move the file aside by hand. An unverifiable gate is not a passed gate."])
 
 
 def mark_reconciled(path: str, entry: dict, by: str) -> None:
     entry["reconciled_at"] = int(time.time())
     entry["reconciled_by"] = by
     entry["reconciled_actor"] = deploy_actor()
+    os.replace(_write_json(path, entry), path)
+
+
+def mark_soak_verified(path: str, entry: dict, by: str) -> None:
+    entry["soak_verified_at"] = int(time.time())
+    entry["soak_verified_by"] = by
+    entry["soak_verified_actor"] = deploy_actor()
     os.replace(_write_json(path, entry), path)
 
 
@@ -476,11 +532,8 @@ def cancel_check(entry: dict, read: FleetRead) -> CancelCheck:
     bad = []
     for a in entry["artifacts"]:
         b, want = a["basename"], a["md5"]
-        hosts = set(entry["hosts"])
-        live = {i: m for i, m in read.live.get(b, {}).items()
-                if i.split(":", 1)[0] in hosts}
-        staged = {i: m for i, m in read.staged.get(b, {}).items()
-                  if i.split(":", 1)[0] in hosts}
+        live = {i: m for i, m in read.live.get(b, {}).items() if in_scope(entry, i)}
+        staged = {i: m for i, m in read.staged.get(b, {}).items() if in_scope(entry, i)}
 
         if not live:
             bad.append(f"  {b}: no instance reported this artifact -- absence is unestablished, "
@@ -509,7 +562,8 @@ def cancel_check(entry: dict, read: FleetRead) -> CancelCheck:
                        f"roll back, not one to cancel.")
     if bad:
         return CancelCheck(False, ["Refusing to record this wave as cancelled:", ""] + bad)
-    insts = {i for a in entry["artifacts"] for i in read.live.get(a["basename"], {})}
+    insts = {i for a in entry["artifacts"] for i in read.live.get(a["basename"], {})
+             if in_scope(entry, i)}
     return CancelCheck(True, [
         f"Verified across {len(insts)} instance(s): no artifact of this wave is live, and no "
         f"matching .new remains."])
@@ -583,7 +637,11 @@ def gate(claude_md: str | None = None, now: float | None = None,
     is itself what clears the gate -- there is no second command to remember.
     """
     now = time.time() if now is None else now
-    waves = load_waves()
+    every, bad = scan_ledger()
+    if bad:
+        return GateResult("inconclusive", ["Row-flip gate: " + unreadable_lines(bad)[0]]
+                          + unreadable_lines(bad)[1:])
+    waves = [(p, e) for p, e in every if not is_resolved(e)]
     due = [(p, e) for p, e in waves if e.get("activates_after", 0) <= now]
     if not due:
         pending = len(waves)
@@ -604,6 +662,14 @@ def gate(claude_md: str | None = None, now: float | None = None,
     path, text = got
     lines, blocked = [], []
     for p, entry in due:
+        if is_soak(entry):
+            # No row is expected to move, and only a fleet read can verify the targets.
+            blocked.append((entry, [RowFinding(
+                a["basename"], a["md5"], COMPONENT_BY_BASENAME.get(a["basename"]), False, "soak",
+                f"soak on {len(entry['instances'])} instance(s) has activated and is not yet "
+                f"verified -- `reconcile` reads its targets and closes it with no row flip.")
+                for a in entry["artifacts"]]))
+            continue
         findings = [_gate_finding(text, a) for a in entry["artifacts"]]
         bad = [f for f in findings if not f.ok]
         if bad:
@@ -635,6 +701,9 @@ def format_block(result: GateResult, claude_md: str | None = None) -> list[str]:
         "If that wave did NOT activate cleanly, do not flip the row: find the leftover `.new` first",
         "(`ktp-verify-post-swap.sh`). --allow-unreconciled overrides, for a deliberate stack only.",
     ]
+    if any(is_soak(e) for e, _ in result.blocked):
+        out += ["", "A SOAK wave above needs no row flip: run `ktp-wave-ledger.py reconcile`, which "
+                    "reads its targets and closes it once they run its md5."]
     return out
 
 
@@ -794,11 +863,17 @@ def sweep(read: FleetRead, text: str, waves: list[tuple[str, dict]] | None) -> l
     """
     ledgered = set()
     pending = set()
+    soak: dict[tuple[str, str], set[str]] = {}
     for _p, e in waves or []:
+        if e.get("cancelled_at"):
+            continue
         for a in e.get("artifacts", []):
-            ledgered.add((a["basename"], a["md5"].lower()))
-            if not e.get("reconciled_at"):
-                pending.add((a["basename"], a["md5"].lower()))
+            key = (a["basename"], a["md5"].lower())
+            ledgered.add(key)
+            if not is_resolved(e):
+                pending.add(key)
+            if is_soak(e):
+                soak.setdefault(key, set()).update(e["instances"])
 
     out: list[SweepFinding] = []
     for base in sorted(read.live):
@@ -810,12 +885,23 @@ def sweep(read: FleetRead, text: str, waves: list[tuple[str, dict]] | None) -> l
         if not present and base not in COMPONENT_BY_BASENAME:
             continue
         total = len(seen)
+        claim = row_claim(text, base)
 
-        if present and len(by_md5) > 1:
+        soaking = {m: i for m, i in present.items()
+                   if m != claim and set(i) <= soak.get((base, m), set())}
+        for md5, insts in sorted(soaking.items()):
+            out.append(SweepFinding("SOAK", base, md5, sorted(insts),
+                                    f"live on {_short(insts, total)}, the targets of a recorded soak "
+                                    "wave; the row stays on the fleet build until it is promoted"))
+        judged = {m: i for m, i in by_md5.items() if m not in soaking}
+
+        if present and len(judged) > 1:
             spread = "; ".join(f"{m} on {_short(i, total)}" for m, i in sorted(by_md5.items()))
             out.append(SweepFinding("NOT_UNIFORM", base, None, sorted(seen), f"partial activation: {spread}"))
 
         for md5, insts in sorted(present.items()):
+            if md5 in soaking:
+                continue
             f = check_row(text, base, md5)
             if f.ok:
                 continue
@@ -828,7 +914,6 @@ def sweep(read: FleetRead, text: str, waves: list[tuple[str, dict]] | None) -> l
             out.append(SweepFinding(kind, base, md5, insts,
                                     f"live on {_short(insts, total)}; {f.detail} ({why})"))
 
-        claim = row_claim(text, base)
         if claim and claim not in present:
             out.append(SweepFinding("ROW_NOT_LIVE", base, claim, [],
                                     f"the row's live md5 {claim} is on no instance "
@@ -847,6 +932,14 @@ def sweep(read: FleetRead, text: str, waves: list[tuple[str, dict]] | None) -> l
     return out
 
 
+# Reported, never a failure.
+INFO_KINDS = frozenset({"SOAK"})
+
+
+def failing(findings: list[SweepFinding]) -> list[SweepFinding]:
+    return [f for f in findings if f.kind not in INFO_KINDS]
+
+
 def format_sweep(read: FleetRead, findings: list[SweepFinding], ledger_note: str) -> list[str]:
     insts = {i for seen in read.live.values() for i in seen}
     staged = sum(len(v) for v in read.staged.values())
@@ -854,7 +947,7 @@ def format_sweep(read: FleetRead, findings: list[SweepFinding], ledger_note: str
              f"{staged} staged .new file(s). Ledger: {ledger_note}."]
     for f in findings:
         lines.append(f"  {f.kind}: {f.basename}" + (f" {f.md5}" if f.md5 else "") + f" -- {f.detail}")
-    if not findings:
+    if not failing(findings):
         lines.append("  clean: every live pinned md5 is on its CLAUDE.md row, and every staged .new is in a pending wave.")
     return lines
 
@@ -973,7 +1066,10 @@ def check_expected_binaries(read: FleetRead, path: str | None = None
 # --------------------------------------------------------------------------
 
 def _cmd_status(args) -> int:
-    waves = load_waves(include_reconciled=args.all)
+    every, bad = scan_ledger()
+    for ln in unreadable_lines(bad) if bad else []:
+        print(ln, file=sys.stderr)
+    waves = [(p, e) for p, e in every if args.all or not is_resolved(e)]
     if not waves:
         print("No waves recorded." if args.all else "No unreconciled waves.")
         return 0
@@ -984,9 +1080,13 @@ def _cmd_status(args) -> int:
             due = f"reconciled by {e['reconciled_by']}"
         if e.get("cancelled_at"):
             due = f"CANCELLED -- {e.get('cancelled_reason') or 'no reason recorded'}"
+        if e.get("soak_verified_at"):
+            due = f"SOAK VERIFIED by {e.get('soak_verified_by')}"
         print(f"{e['wave_id']}  [{due}]  {e['targets']} instance(s)"
               f"  staged by {e.get('staged_by') or 'NOT RECORDED'}"
               f"{'  NARROWED (not a fleet wave)' if e.get('narrowed') else ''}")
+        if e.get("instances"):
+            print(f"    targets: {', '.join(e['instances'])}")
         if e.get("partial"):
             will = e["partial"].get("will_activate") or []
             print(f"    PARTIAL STAGE -- {len(will)} instance(s) will activate: "
@@ -1023,7 +1123,12 @@ def _print_read_errors(read: FleetRead) -> None:
 
 def _cmd_reconcile(args) -> int:
     now = time.time()
-    waves = [(p, e) for p, e in load_waves() if e["activates_after"] <= now]
+    every, bad = scan_ledger()
+    if bad:
+        for ln in unreadable_lines(bad):
+            print(ln, file=sys.stderr)
+        return 2
+    waves = [(p, e) for p, e in every if not is_resolved(e) and e["activates_after"] <= now]
     if not waves and args.no_fleet:
         print("Nothing to reconcile: no activated wave is awaiting a row flip. "
               "(--no-fleet: the fleet was NOT swept, so a stage that skipped the ledger is invisible here.)")
@@ -1038,7 +1143,7 @@ def _cmd_reconcile(args) -> int:
 
     read: FleetRead | None = None
     if not args.no_fleet:
-        read = fleet_read(sweep_basenames(load_waves(include_reconciled=True)))
+        read = fleet_read(sweep_basenames(every))
         if read.errors:
             _print_read_errors(read)
             print("(--no-fleet checks CLAUDE.md alone, and says so.)", file=sys.stderr)
@@ -1049,14 +1154,18 @@ def _cmd_reconcile(args) -> int:
 
     rc = 0
     pin_stale: list[PinFinding] = []
-    ready = []
+    ready, soak_ready = [], []
     for p, entry in waves:
-        print(f"\nwave {entry['wave_id']} ({entry['targets']} instance(s)):")
+        soak = is_soak(entry)
+        print(f"\nwave {entry['wave_id']} ({entry['targets']} instance(s))"
+              f"{' -- SOAK on ' + ', '.join(entry['instances']) if soak else ''}:")
+        if soak and read is None:
+            print("  left open: a soak is verified on its targets, and --no-fleet read none.")
+            continue
         live: dict[str, dict[str, str | None]] = {}
         if read is not None:
-            hosts = set(entry["hosts"])
             live = {a["basename"]: {i: m for i, m in read.live.get(a["basename"], {}).items()
-                                    if i.split(":", 1)[0] in hosts}
+                                    if in_scope(entry, i)}
                     for a in entry["artifacts"]}
 
         stale, unactivated = [], []
@@ -1078,7 +1187,12 @@ def _cmd_reconcile(args) -> int:
             # written, and the row is the only place the base outlives the
             # ledger entry that is about to be marked reconciled.
             print(f"    built from {a['base']}" if a.get("base") else f"    built from {NO_BASE}")
-            f = check_row(text, a["basename"], want, a.get("version"))
+            if soak:
+                print("    CLAUDE.md: not judged -- the rest of the fleet still runs the row's build.")
+                continue
+            # The gate's check, not mere presence: the incoming md5 sits in the
+            # row tail from stage time, before anything has activated.
+            f = _gate_finding(text, a)
             print(f"    CLAUDE.md: {'OK' if f.ok else 'STALE'} -- {f.detail}")
             if not f.ok:
                 stale.append(f)
@@ -1087,18 +1201,20 @@ def _cmd_reconcile(args) -> int:
             rc = 1
         elif unactivated:
             print(f"  left open: {', '.join(unactivated)} has not activated on every target yet.")
+        elif soak:
+            soak_ready.append((p, entry))
         else:
             ready.append((p, entry))
 
     blocking: list[SweepFinding] = []
     if read is not None:
-        findings = sweep(read, text, load_waves(include_reconciled=True))
+        findings = sweep(read, text, every)
         print("\nrestart (the whole fleet, not only the waves above):")
         for ln in format_sweep(read, findings, "read"):
             print(f"  {ln}")
-        if findings:
+        if failing(findings):
             rc = 1
-        blocking = [f for f in findings if f.kind != "STAGED_UNLEDGERED"]
+        blocking = [f for f in failing(findings) if f.kind != "STAGED_UNLEDGERED"]
         # A stale audit baseline fails the run but holds no wave open: the rows are
         # what the ledger reconciles, and the pin changes only when a PR merges.
         pin_stale, pin_lines = check_expected_binaries(read)
@@ -1112,6 +1228,14 @@ def _cmd_reconcile(args) -> int:
         else:
             mark_reconciled(p, entry, "reconcile" if read is not None else "reconcile --no-fleet")
             print(f"  wave {entry['wave_id']} reconciled.")
+    for p, entry in soak_ready:
+        if blocking:
+            print(f"  left open: soak wave {entry['wave_id']} -- the restart moved more than the "
+                  "ledger accounts for.")
+        else:
+            mark_soak_verified(p, entry, "reconcile")
+            print(f"  wave {entry['wave_id']} SOAK VERIFIED on {', '.join(entry['instances'])}. "
+                  "Promote it with a fleet wave, or roll the targets back.")
 
     if rc:
         print(f"\nFAILED: CLAUDE.md ({path}) disagrees with what the fleet is running.",
@@ -1140,7 +1264,11 @@ def _cmd_sweep(args) -> int:
               "--no-ledger to sweep against CLAUDE.md alone.", file=sys.stderr)
         return 2
     else:
-        waves = load_waves(include_reconciled=True)
+        waves, bad = scan_ledger()
+        if bad:
+            for ln in unreadable_lines(bad):
+                print(ln, file=sys.stderr)
+            return 2
         note = f"{len(waves)} wave(s) at {ledger_dir()}"
 
     read = fleet_read(sweep_basenames(waves or []))
@@ -1153,7 +1281,7 @@ def _cmd_sweep(args) -> int:
     pin_stale, pin_lines = check_expected_binaries(read)
     for ln in pin_lines:
         print(ln)
-    return 1 if findings or pin_stale else 0
+    return 1 if failing(findings) or pin_stale else 0
 
 
 def _cmd_repin_expected(args) -> int:
@@ -1217,7 +1345,13 @@ def _cmd_record(args) -> int:
     if bases:
         sys.exit(f"FATAL: --base names artifacts not in this wave: {', '.join(sorted(bases))}")
 
-    path = record_wave(artifacts, args.hosts.split(","), args.targets)
+    instances = [i.strip() for i in args.instances.split(",") if i.strip()] \
+        if args.instances else None
+    try:
+        path = record_wave(artifacts, args.hosts.split(","), args.targets,
+                           narrowed=bool(instances), instances=instances)
+    except ValueError as e:
+        sys.exit(f"FATAL: {e}")
     print(path)
     return 0
 
@@ -1236,6 +1370,10 @@ def _cmd_cancel(args) -> int:
         print(f"wave {args.wave_id} was reconciled at {when:%Y-%m-%d %H:%M} UTC by "
               f"{entry.get('reconciled_by')} -- a wave that shipped cannot be cancelled.",
               file=sys.stderr)
+        return 2
+    if entry.get("soak_verified_at"):
+        print(f"wave {args.wave_id} was soak verified -- it activated on its targets, so it "
+              "cannot be cancelled. Roll the targets back with a new wave.", file=sys.stderr)
         return 2
     if entry.get("cancelled_at"):
         when = datetime.fromtimestamp(entry["cancelled_at"], tz=timezone.utc)
@@ -1310,6 +1448,8 @@ def main(argv=None) -> int:
                         "stage-wave.py supplies this for you and refuses to stage without it.")
     w.add_argument("--hosts", required=True)
     w.add_argument("--targets", type=int, required=True)
+    w.add_argument("--instances", metavar="HOST:PORT,...",
+                   help="Record a narrowed soak: reconcile and cancel read only these.")
     w.set_defaults(func=_cmd_record)
 
     e = sub.add_parser("repin-expected",
