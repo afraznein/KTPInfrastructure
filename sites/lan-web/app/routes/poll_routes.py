@@ -2,7 +2,7 @@
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import RedirectResponse
 
-from .. import auth, common, db, event_field, parse, seeding
+from .. import admin_audit, auth, common, db, event_field, parse, seeding
 from .. import schedule as sched
 from ..templating import templates
 
@@ -107,14 +107,14 @@ def seeds_page(request: Request):
 @router.post("/admin/poll/open")
 def poll_open(request: Request):
     auth.require_admin(request)
-    seeding.set_setting("poll_open", "1")
+    admin_audit.setting_change(request, "poll_open", "poll_open", "1")
     return RedirectResponse(url=request.url_for("seeds"), status_code=303)
 
 
 @router.post("/admin/poll/close")
 def poll_close(request: Request):
     auth.require_admin(request)
-    seeding.set_setting("poll_open", "0")
+    admin_audit.setting_change(request, "poll_close", "poll_open", "0")
     return RedirectResponse(url=request.url_for("seeds"), status_code=303)
 
 
@@ -122,4 +122,5 @@ def poll_close(request: Request):
 def poll_compute(request: Request):
     auth.require_admin(request)
     seeding.compute_and_store()
+    admin_audit.log_request(request, "seeds_compute", "seeds")
     return RedirectResponse(url=request.url_for("seeds"), status_code=303)

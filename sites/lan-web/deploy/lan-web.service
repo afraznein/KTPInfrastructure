@@ -1,5 +1,5 @@
 [Unit]
-Description=WSDoD LAN 2026 web service
+Description=WSDoD LAN web service
 After=network.target mysql.service
 Wants=mysql.service
 

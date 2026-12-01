@@ -11,7 +11,7 @@ from datetime import date
 from fastapi import APIRouter, Request
 from fastapi.responses import RedirectResponse, Response
 
-from .. import auth, common, db, event_field
+from .. import admin_audit, auth, common, db, event_field
 from ..config import edition
 from ..sheet import safe_cell
 from ..templating import templates
@@ -127,8 +127,11 @@ def checkin_team(request: Request):
 def checkin_reset(request: Request):
     """Staff: clear the whole board so the next pass (Friday -> Saturday) starts fresh."""
     auth.require_admin(request)
-    db.execute("UPDATE lan_players SET checked_in_at=NULL WHERE checked_in_at IS NOT NULL AND edition=%s",
-               (edition(),))
-    db.execute("UPDATE lan_teams SET checked_in_at=NULL WHERE checked_in_at IS NOT NULL AND edition=%s",
-               (edition(),))
+    db.execute_all([
+        ("UPDATE lan_players SET checked_in_at=NULL WHERE checked_in_at IS NOT NULL AND edition=%s",
+         (edition(),)),
+        ("UPDATE lan_teams SET checked_in_at=NULL WHERE checked_in_at IS NOT NULL AND edition=%s",
+         (edition(),)),
+        admin_audit.stmt_request(request, "checkin_reset", f"edition:{edition()}"),
+    ])
     return RedirectResponse(request.url_for("checkin"), status_code=303)

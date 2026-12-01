@@ -1,4 +1,4 @@
-# WSDoD LAN 2026 — web service
+# WSDoD LAN — web service
 
 Dedicated FastAPI service for the LAN site: Discord login, a captain-only
 seeding poll, result reporting, an auto-fed bracket, awards, uploads and the
@@ -27,9 +27,8 @@ app/
   config.py      env-backed settings
   db.py          thin PyMySQL helpers (query_one/query_all/execute)
   auth.py        Discord OAuth + session_user / current_identity / require_captain
-  routes/        16 routers — public, auth, admin, api, poll, mappoll, schedule,
-                 bracket, veto, stations, placements, checkin, demo, extras,
-                 match. Registered BEFORE the static mount, which claims "/".
+  routes/        one router per feature (app/main.py lists them). Registered
+                 BEFORE the static mount, which claims "/".
   site_gate.py   serves the built site's HTML and strips the stats payload when
                  stats_published is 0 — the flag cannot hide data baked into a
                  static file, so the withholding happens on the way out
@@ -42,8 +41,14 @@ app/
   roster_history.py  past LAN teams + league history shown beside a registration
   free_agents.py   free-agent list reads; the public one never selects an unticked SteamID
   team_exit.py     a captain withdrawing or handing over, a player leaving; each logged
-migrations/      0001 … 0023. Awards framework is 0015-0018; 0020 scopes rosters by edition;
-                 0021 adds team registration and invite links; 0022 adds match reports (#925); 0023 adds free agents.
+  uploads.py       spools demo and photo uploads to disk in chunks, off the event loop
+  sheet.py         the one spreadsheet-formula guard every CSV export uses
+migrations/      applied in filename order by migrate.py. Awards framework is 0015-0018;
+                 0020 scopes rosters by edition; 0021 adds team registration and invite
+                 links; 0022 match reports; 0023 free agents; 0024 the paid flag; 0025
+                 identity fixes; 0026 rules acceptance; 0027 one SteamID per edition (run
+                 tools/check_duplicate_steam_ids.sql first; the key will not build over
+                 duplicates).
 migrate.py       idempotent migration runner (tracks applied files)
 tools/lan_admin.py   CLI to seed teams/players + link Discord IDs
 tools/load_match_scoreboard.py  loads the generated per-match scoreboard
@@ -155,9 +160,10 @@ python tools/lan_admin.py add-player  --team "Test Team" --display you \
 ## Deploy (prod)
 
 1. Point the LAN domain at the box (A-record) + Let's Encrypt cert.
-2. Register the Discord app; redirect `https://YOUR_DOMAIN/lan/auth/callback`.
-3. `/opt/lan-web` ← this dir + a venv; secrets in `/etc/ktp/lan-web.env`
-   (`LAN_WEB_ENV=prod`, `LAN_WEB_ROOT_PATH=/lan`, Discord creds, DB creds).
+2. Register the Discord app; redirect `https://YOUR_DOMAIN/auth/callback`.
+3. `/opt/lan-web` ← this dir + a venv with `requirements.txt` (Pillow included:
+   photo uploads are refused without it); secrets in `/etc/ktp/lan-web.env`
+   (`LAN_WEB_ENV=prod`, `LAN_WEB_ROOT_PATH` empty, Discord creds, DB creds).
 4. `python migrate.py`
 5. Install `deploy/lan-web.service`; add `deploy/nginx-lan.conf.example` to the
    TLS server block; reload nginx.

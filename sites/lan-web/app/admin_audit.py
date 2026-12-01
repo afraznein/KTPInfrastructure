@@ -46,6 +46,14 @@ def guarded_stmt_request(request, action: str, target, old, new, *,
             (*params, *where_params))
 
 
+def setting_change(request, action: str, key: str, value) -> None:
+    """Write one lan_settings value and the row recording it, in one transaction."""
+    from . import seeding
+    was = seeding.get_setting(key)
+    db.execute_all([seeding.set_setting_stmt(key, value),
+                    stmt_request(request, action, f"setting:{key}", was, value)])
+
+
 def log(actor, actor_name, action: str, target=None, old=None, new=None) -> None:
     """One row per staff decision, on its own. Prefer pairing stmt_request()
     with the mutation through db.execute_all() — this commits separately, so

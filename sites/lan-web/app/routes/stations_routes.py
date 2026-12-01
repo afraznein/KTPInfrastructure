@@ -44,11 +44,13 @@ async def station_add(request: Request):
     label, connect, password, now_playing, status, sort_order = _fields(await request.form())
     if not label:
         raise HTTPException(400, "Station label required.")
-    db.execute(
-        "INSERT INTO lan_stations (label, connect, password, now_playing, status, sort_order) "
-        "VALUES (%s,%s,%s,%s,%s,%s)",
-        (label, connect, password, now_playing, status, sort_order),
-    )
+    db.execute_all([
+        ("INSERT INTO lan_stations (label, connect, password, now_playing, status, sort_order) "
+         "VALUES (%s,%s,%s,%s,%s,%s)",
+         (label, connect, password, now_playing, status, sort_order)),
+        admin_audit.stmt_request(request, "station_add", f"station:{label}", None,
+                                 f"{label} / {connect or '-'}"),
+    ])
     return RedirectResponse(request.url_for("stations"), status_code=303)
 
 
@@ -62,10 +64,19 @@ async def station_edit(request: Request):
     label, connect, password, now_playing, status, sort_order = _fields(f)
     if not label:
         raise HTTPException(400, "Station label required.")
-    db.execute(
-        "UPDATE lan_stations SET label=%s, connect=%s, password=%s, now_playing=%s, status=%s, sort_order=%s WHERE id=%s",
-        (label, connect, password, now_playing, status, sort_order, sid),
-    )
+    prior = db.query_one("SELECT label, connect, status FROM lan_stations WHERE id=%s", (sid,))
+    if prior is None:  # nothing to edit; a row would assert a change that never happened
+        return RedirectResponse(request.url_for("stations"), status_code=303)
+    # The password is left out of both notes: the audit log is wider than the station page.
+    db.execute_all([
+        ("UPDATE lan_stations SET label=%s, connect=%s, password=%s, now_playing=%s, status=%s, "
+         "sort_order=%s WHERE id=%s",
+         (label, connect, password, now_playing, status, sort_order, sid)),
+        admin_audit.stmt_request(
+            request, "station_edit", f"station:{sid}",
+            f"{prior['label'] or '?'} / {prior['connect'] or '-'} / {prior['status']}",
+            f"{label} / {connect or '-'} / {status}"),
+    ])
     return RedirectResponse(request.url_for("stations"), status_code=303)
 
 

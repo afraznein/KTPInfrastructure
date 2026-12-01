@@ -1,7 +1,7 @@
-"""WSDoD LAN 2026 web service — app entry.
+"""WSDoD LAN web service — app entry.
 
 Run (dev):  uvicorn app.main:app --reload --port 8099
-Behind nginx at /lan/ set LAN_WEB_ROOT_PATH=/lan."""
+Production serves the site at the domain root, so LAN_WEB_ROOT_PATH stays empty."""
 from pathlib import Path
 
 from fastapi import FastAPI

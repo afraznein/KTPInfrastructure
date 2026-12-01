@@ -3,7 +3,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import RedirectResponse
 from starlette.concurrency import run_in_threadpool
 
-from .. import auth, bracket, common, db, event_field, notify, parse, seeding, standings, stations
+from .. import admin_audit, auth, bracket, common, db, event_field, notify, parse, seeding, standings, stations
 from .. import schedule as sched
 from ..templating import templates
 
@@ -77,6 +77,7 @@ def generate(request: Request):
         sched.materialize_matches()
     except ValueError as e:
         raise HTTPException(400, str(e))
+    admin_audit.log_request(request, "schedule_generate", "schedule")
     return RedirectResponse(url=request.url_for("schedule"), status_code=303)
 
 
@@ -89,7 +90,7 @@ async def set_draw(request: Request):
     draw = (f.get("draw") or "").strip()
     if draw not in sched.DRAW_CHOICES:
         raise HTTPException(400, "Unknown draw.")
-    seeding.set_setting("active_draw", draw)
+    admin_audit.setting_change(request, "schedule_set_draw", "active_draw", draw)
     return RedirectResponse(url=request.url_for("seeds"), status_code=303)
 
 
@@ -102,6 +103,7 @@ async def set_station(request: Request):
         raise HTTPException(400, "match id required")
     station = parse.bounded(f.get("station"), 1, stations.match_capacity())
     sched.set_station(match_id, station)
+    admin_audit.log_request(request, "schedule_station", f"match:{match_id}", None, station)
     if station:  # ping both captains: you're up on Server N
         m = db.query_one(
             "SELECT m.round, m.team_a_id, m.team_b_id, ta.name a, tb.name b FROM lan_schedule m "
@@ -125,5 +127,7 @@ async def set_round_map(request: Request):
     rnd = parse.as_int(f.get("round"))
     if rnd is None:
         raise HTTPException(400, "round required")
-    sched.set_round_map(rnd, (f.get("map") or "").strip()[:48] or None)
+    map_name = (f.get("map") or "").strip()[:48] or None
+    sched.set_round_map(rnd, map_name)
+    admin_audit.log_request(request, "schedule_round_map", f"round:{rnd}", None, map_name)
     return RedirectResponse(url=request.url_for("schedule"), status_code=303)

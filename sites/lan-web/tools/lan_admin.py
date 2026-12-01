@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Phase-0 admin CLI: populate LAN teams/players until the admin UI lands.
+"""Admin CLI: add LAN teams and players from a shell (the staff page does the same).
 
   python tools/lan_admin.py add-team   --name "Money Crew" --tag MC
   python tools/lan_admin.py add-player  --team "Money Crew" --display ck \
@@ -62,7 +62,7 @@ def list_all(_a):
 
 
 def main():
-    ap = argparse.ArgumentParser(description="WSDoD LAN 2026 Phase-0 admin CLI")
+    ap = argparse.ArgumentParser(description="WSDoD LAN admin CLI")
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     p = sub.add_parser("add-team")

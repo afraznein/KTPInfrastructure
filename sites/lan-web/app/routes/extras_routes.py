@@ -68,10 +68,12 @@ async def award_add(request: Request):
     slug = _SAFE.sub("-", (f.get("slug") or title).strip().lower())[:48] or "award"
     kind = "team" if (f.get("kind") == "team") else "player"
     try:
-        db.execute(
-            "INSERT INTO lan_awards (slug, title, kind, sort_order) VALUES (%s,%s,%s,%s)",
-            (slug, title[:96], kind, parse.as_int(f.get("sort_order"), 0)),
-        )
+        db.execute_all([
+            ("INSERT INTO lan_awards (slug, title, kind, sort_order) VALUES (%s,%s,%s,%s)",
+             (slug, title[:96], kind, parse.as_int(f.get("sort_order"), 0))),
+            admin_audit.stmt_request(request, "award_add", f"award:{slug}", None,
+                                     f"{title[:96]} ({kind})"),
+        ])
     except db.IntegrityError:
         raise HTTPException(400, f"Could not add (slug {slug!r} may already exist).")
     return RedirectResponse(request.url_for("awards"), status_code=303)
