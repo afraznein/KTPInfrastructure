@@ -94,6 +94,9 @@ CRITICAL_TIMERS=(
     # measure of how wrong that can get while looking fine -- after weeks unfitted
     # it proposed 13 changes, including one map whose alive coefficient had halved.
     ktp-map-coefficients.timer
+    # Hit-registration scoring. Stopped, the hitreg leg reads a window that is
+    # only getting older; the stale item takes seven days to say so.
+    ktp-hitreg-score.timer
     # Not listed: ktp-monday-reminder.timer. A reminder that fails to arrive is
     # noticed by the people expecting it, which is the alert.
 )
@@ -170,6 +173,12 @@ BANLIST_STALE_SEC=900
 [ -f /etc/ktp/discord-relay.conf ] && source /etc/ktp/discord-relay.conf
 
 ts() { date '+%Y-%m-%d %H:%M:%S'; }
+
+# >>> ktp-health-mysql-bound -- extracted verbatim by tests/unit/test_health_hang_bounds.py
+# A hung server must surface as that leg's query-failed item, not hold the Discord post behind it.
+HEALTH_MYSQL_TIMEOUT="${HEALTH_MYSQL_TIMEOUT:-60}"
+mysql() { timeout --kill-after=10 "$HEALTH_MYSQL_TIMEOUT" mysql "$@"; }
+# <<< ktp-health-mysql-bound
 
 # Severity → glyph / colour / lane, decided in one place for every producer
 # (docs/runbooks/ALERT_ROUTING.md). Sourced when deployed beside this script.
@@ -381,8 +390,9 @@ done <<< "$(ledger_items "$PREV_LEDGER" "$(date +%s)" "$RUN_GAP_SEC")"
 
 for svc in "${CRITICAL_SERVICES[@]}"; do
     settled_state "$svc"; state=$SETTLED
+    # Constant key, state in detail: activating -> failed is one fault, not a recovery plus a new one.
     if [ "$state" != "active" ]; then
-        down+=("$svc=$state")
+        down+=("$svc"); detail[$svc]="state: $state"
     fi
 done
 
@@ -390,7 +400,7 @@ for t in "${CRITICAL_TIMERS[@]}"; do
     state=$(systemctl is-active "$t" 2>/dev/null || true)
     enabled=$(systemctl is-enabled "$t" 2>/dev/null || true)
     if [ "$state" != "active" ] || [ "$enabled" != "enabled" ]; then
-        down+=("$t=${state}/${enabled}")
+        down+=("$t"); detail[$t]="state: ${state}/${enabled}"
     fi
 done
 
@@ -763,7 +773,7 @@ for p in $(seq "$HLTV_PORT_START" "$HLTV_PORT_END"); do
         active_hltv=$((active_hltv + 1))
         up_ports+=("$p")
     else
-        missing_hltv+=("hltv@$p=$state")
+        missing_hltv+=("hltv@$p"); detail["hltv@$p"]="state: $state"
     fi
 done
 if [ "$active_hltv" -lt "$expected_hltv" ]; then
@@ -1149,11 +1159,10 @@ fi
 # docs/runbooks/ALERT_COVERAGE.md.
 #
 # Two steps, both against ktp_hitreg_quality (KTPHLStatsX migration 036):
-#   1. score every finished (match, half) that carries target state
-#      (ktp_stats_shot_detail on -- 12-mans by default) and has no row yet.
-#      One INSERT ... SELECT per run, capped at 25 halves so the first run over
-#      a backlog is bounded; idx_damage_pair makes each lookup a seek.
-#   2. read the trailing window and latch on misses per thousand -- tenths of
+#   1. ktp-hitreg-score.timer (:07, scripts/ktp-hitreg-score.sh) scores every
+#      finished (match, half) that carries target state and has no row yet.
+#      It is its own unit so a slow INSERT cannot hold this script's alerts.
+#   2. this script reads the trailing window and latches on misses per thousand -- tenths of
 #      a percent, because the latch compares integers and the interesting
 #      band is 99.0-99.9%. Warn at 10 (1.0% missed), clear at 5 (0.5%), and
 #      only once 300 clean hits have landed so one lost row in a short half
@@ -1169,7 +1178,6 @@ HITREG_CLEAR_PERMILLE="${HITREG_CLEAR_PERMILLE:-5}"
 HITREG_MIN_CLEAN="${HITREG_MIN_CLEAN:-300}"
 HITREG_WINDOW_HOURS="${HITREG_WINDOW_HOURS:-48}"
 HITREG_STALE_DAYS="${HITREG_STALE_DAYS:-7}"
-HITREG_SCORE_LIMIT="${HITREG_SCORE_LIMIT:-25}"
 # stdin:  clean<TAB>registered<TAB>halves, one row (mysql -N -B). Empty/NULL
 #         sums (no scorable half in the window) read as zeros.
 # stdout: missed_permille<TAB>clean<TAB>registered<TAB>halves, only once
@@ -1181,49 +1189,7 @@ hitreg_reg_rows() {
 }
 # <<< ktp-hitreg-reg
 
-# Step 1: score unscored halves. Same root socket and the same failure
-# posture as capture-loss: a missing table or revoked grant is a down item,
-# not a silent skip that reads as healthy forever.
-if ! mysql hlstatsx -N -B -e "
-        INSERT INTO ktp_hitreg_quality
-            (match_id, half, server_id, match_end, clean_hits, registered_300ms,
-             registered_1s, dead_target_hits, teammate_hits)
-        SELECT c.match_id, c.half, c.server_id, c.match_end,
-               SUM(s.tgt_dead = 0 AND s.tgt_team <> s.shooter_team
-                   AND (COALESCE(s.trace_flags, 0) & 15) = 0 AND s.tgt_player_id IS NOT NULL),
-               SUM(s.tgt_dead = 0 AND s.tgt_team <> s.shooter_team
-                   AND (COALESCE(s.trace_flags, 0) & 15) = 0 AND s.tgt_player_id IS NOT NULL
-                   AND EXISTS (SELECT 1 FROM ktp_damage_events d
-                               WHERE d.match_id = s.match_id AND d.attacker_id = s.player_id
-                                 AND d.victim_id = s.tgt_player_id
-                                 AND d.game_time BETWEEN s.game_time - 0.30 AND s.game_time + 0.30)),
-               SUM(s.tgt_dead = 0 AND s.tgt_team <> s.shooter_team
-                   AND (COALESCE(s.trace_flags, 0) & 15) = 0 AND s.tgt_player_id IS NOT NULL
-                   AND EXISTS (SELECT 1 FROM ktp_damage_events d
-                               WHERE d.match_id = s.match_id AND d.attacker_id = s.player_id
-                                 AND d.victim_id = s.tgt_player_id
-                                 AND d.game_time BETWEEN s.game_time - 1.0 AND s.game_time + 1.0)),
-               SUM(s.tgt_dead <> 0),
-               SUM(s.tgt_dead = 0 AND s.tgt_team = s.shooter_team)
-        FROM (SELECT m.match_id, m.half, m.server_id, m.end_time AS match_end
-              FROM ktp_matches m
-              WHERE m.end_time IS NOT NULL
-                AND m.end_time >= NOW() - INTERVAL 14 DAY
-                AND m.end_time <= NOW() - INTERVAL 10 MINUTE
-                AND NOT EXISTS (SELECT 1 FROM ktp_hitreg_quality q
-                                WHERE q.match_id = m.match_id AND q.half = m.half)
-                AND EXISTS (SELECT 1 FROM ktp_shot_events s0
-                            WHERE s0.match_id = m.match_id AND s0.half = m.half
-                              AND s0.tgt_dead IS NOT NULL)
-              ORDER BY m.end_time LIMIT ${HITREG_SCORE_LIMIT}) c
-        JOIN ktp_shot_events s ON s.match_id = c.match_id AND s.half = c.half
-        WHERE s.tgt_dead IS NOT NULL
-        GROUP BY c.match_id, c.half, c.server_id, c.match_end
-        ON DUPLICATE KEY UPDATE id = id" 2>/dev/null; then
-    down+=("hitreg-reg=query-failed")
-fi
-
-# Step 2: the trailing window, and staleness against the matches that should
+# The trailing window, and staleness against the matches that should
 # have been scorable. match_type 2 is KTPMatchHandler's 12-man -- the type the
 # fleet runs shot detail on (bitmask 4 = 1 << 2).
 if hitreg_row=$(mysql hlstatsx -N -B -e "
@@ -1996,6 +1962,30 @@ if [ ${#down[@]} -gt 0 ]; then
     fi
 fi
 
+# >>> ktp-health-cap -- extracted verbatim by tests/unit/test_health_embed_cap.py
+# Discord rejects a description over 4096 characters, and the biggest outage
+# writes the longest one: the post fails, state is not saved, and it repeats hourly.
+HEALTH_DESC_MAX="${HEALTH_DESC_MAX:-3900}"
+cap_desc() {
+    local text="$1" out="" line keep=1 more=0
+    if [ "${#text}" -le "$HEALTH_DESC_MAX" ]; then printf '%s' "$text"; return; fi
+    while IFS= read -r line || [ -n "$line" ]; do
+        if [ "$keep" -eq 1 ] && [ $(( ${#out} + ${#line} + 1 + 80 )) -le "$HEALTH_DESC_MAX" ]; then
+            out+="$line"$'\n'
+        else
+            keep=0
+            case "$line" in "• "*) more=$((more + 1)) ;; esac
+        fi
+    done <<< "$text"
+    if [ "$more" -gt 0 ]; then
+        printf '%s… +%d more; the full list is in the log' "$out" "$more"
+    else
+        printf '%s… truncated; the full list is in the log' "$out"
+    fi
+}
+# <<< ktp-health-cap
+desc=$(cap_desc "$desc")
+
 # Colour, glyph, lane and channel from the shared routing helper; see
 # health_alert_route above for what happens when it is not deployed yet.
 health_alert_route "${#new_down[@]}"
@@ -2008,7 +1998,7 @@ payload=$(jq -n \
     --argjson color "$KTP_ALERT_COLOR" \
     '{channelId: $ch, embeds: [{title: $title, description: $desc, color: $color, footer: {text: $footer}}]}')
 
-http=$(curl -sS -o /tmp/ktp-health-resp.txt -w "%{http_code}" \
+http=$(curl -sS --connect-timeout 10 --max-time 30 -o /tmp/ktp-health-resp.txt -w "%{http_code}" \
     -X POST "${RELAY_URL:-}" \
     -H "X-Relay-Auth: ${AUTH_SECRET:-}" \
     -H "Content-Type: application/json" \
