@@ -14,6 +14,8 @@
 # Usage: ktp-verify-post-swap.sh
 # Exit:  0 = no leftover .new files (this host's wave fully activated)
 #        1 = one or more leftover .new files found (partial activation)
+#        2 = could not look: no enabled dod-2701* instance under this home
+#            (run as the wrong user, most often root)
 #
 # Read-only. Does not move, delete, or otherwise touch anything it finds.
 
@@ -48,6 +50,13 @@ for BASE in "${SWAP_BASES[@]}"; do
     done
 done
 
+if [ "${#PORTS[@]}" -eq 0 ]; then
+    echo "COULD NOT LOOK: no enabled dod-2701* instance under $HOME — nothing was checked." >&2
+    echo "                Run this as the game user. This is not an activated wave." >&2
+    exit 2
+fi
+
+echo "instances checked: ${#PORTS[@]}"
 if [ "$FOUND" -eq 0 ]; then
     echo "OK: no leftover .new files — this host's wave fully activated"
     exit 0

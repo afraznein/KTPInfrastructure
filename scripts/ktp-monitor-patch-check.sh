@@ -18,6 +18,7 @@
 # Usage:  bash ktp-monitor-patch-check.sh
 # Exit:   0 = every instance parses AND its old-type check is not armed
 #         1 = at least one instance is broken or dangerous
+#         2 = could not look: no dod-2701* instance under DOD_HOME
 #
 # DOD_HOME overrides the instance root (tests only). Absolute by default so the
 # audit can run this as root, the way it runs the snapshot.
@@ -113,7 +114,7 @@ fi
 # silence this script exists to break.
 if [ "$instances" -eq 0 ]; then
     echo "no dod-2701* instances under $DOD_HOME" >&2
-    exit 1
+    exit 2
 fi
 
 [ "$faults" -eq 0 ] || exit 1

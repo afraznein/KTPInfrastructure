@@ -135,7 +135,7 @@ def test_a_checkout_on_a_branch_keeps_its_branch(estate):
 def test_the_deploy_checkout_path_is_no_longer_refused(estate):
     r = run(estate, FRESHNESS_REPO="/opt/ktp-infra/does-not-exist-here")
     assert "must not be auto-pulled" not in r.stderr
-    assert r.returncode == 1
+    assert r.returncode == 2
     assert "does not exist" in r.stderr
 
 
@@ -150,7 +150,7 @@ def test_a_failed_fetch_writes_no_result(estate):
     co = estate["checkout"]
     git(co, "remote", "set-url", "origin", str(estate["tmp"] / "gone.git"))
     r = run(estate)
-    assert r.returncode == 1
+    assert r.returncode == 2
     assert "fetch failed" in r.stderr
     assert not (estate["tmp"] / "state" / "last-run.json").exists()
     assert git(co, "rev-parse", "origin/main") == estate["a"]
@@ -196,7 +196,7 @@ def test_a_baseline_naming_a_different_commit_is_fatal(estate):
     _fake(estate, "printf 'baseline        %s  %s  (verified)\\n' deadbeef "
                   "0000000000000000000000000000000000000000\n")
     r = run(estate)
-    assert r.returncode == 1, r.stdout + r.stderr
+    assert r.returncode == 2, r.stdout + r.stderr
     assert "not the %s this run fetched" % estate["b"] in r.stderr, r.stderr
     assert not (estate["tmp"] / "state" / "last-run.json").exists()
 
@@ -211,3 +211,46 @@ def test_the_baseline_header_does_not_enter_the_non_fresh_set(estate):
     assert "baseline" not in non_fresh, non_fresh
     result = json.loads((estate["tmp"] / "state" / "last-run.json").read_text())
     assert result["non_fresh"] == 0, result
+
+
+# ------------------------------------------------ the report child's exit status
+
+def _fake_exit(estate, body, rc):
+    f = estate["fake"]
+    f.write_text("#!/bin/bash\n"
+                 "# accepts --against-ref\n"
+                 'printf \'%s\\n\' "$@" > "$ARGV_LOG"\n'
+                 + body + "exit %d\n" % rc)
+    f.chmod(0o755)
+
+
+STALE_ROW = ("printf 'STALE           /usr/local/bin/a  0  "
+             "KTPInfrastructure@0:scripts/a\\n'\n")
+
+
+def test_a_stale_report_is_a_finding_and_the_unit_still_succeeds(estate):
+    """Positive control for the two refusals below: exit 1 with rows is a result."""
+    _fake_exit(estate, STALE_ROW, 1)
+    r = run(estate)
+    assert r.returncode == 0, r.stderr
+    assert json.loads((estate["tmp"] / "state" / "last-run.json").read_text())["non_fresh"] == 1
+
+
+@pytest.mark.parametrize("rc", [2, 3, 127])
+def test_a_report_that_could_not_look_writes_no_result(estate, rc):
+    _fake_exit(estate, "", rc)
+    r = run(estate)
+    assert r.returncode == 2, r.stderr
+    assert "could not look" in r.stderr
+    assert not (estate["tmp"] / "state" / "last-run.json").exists()
+
+
+def test_a_crashed_report_is_not_read_as_stale_rows(estate):
+    """Python exits 1 on a traceback, the same status as a stale estate."""
+    _fake_exit(estate, "echo 'Traceback (most recent call last):'\n"
+                       "echo '  File \"ktp-install\", line 1, in <module>'\n"
+                       "echo 'KeyError: 1'\n", 1)
+    r = run(estate)
+    assert r.returncode == 2, r.stderr
+    assert "crashed" in r.stderr
+    assert not (estate["tmp"] / "state" / "last-run.json").exists()

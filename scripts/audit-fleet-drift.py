@@ -13,6 +13,14 @@ Usage:
 
 Dependencies: paramiko.
 
+Exit (the fleet standard, scripts/README.md "Exit codes"):
+    0 = every host snapshotted, no baremetal or repo-vs-fleet drift
+    1 = drift found, every host snapshotted
+    2 = could not look: a host's snapshot failed, or the audit could not run
+        (missing config, no snapshot at all). Drift on the hosts that WERE
+        reached is still reported. Until 2026-11-30 this script exited 2 for
+        drift and 1 for its own failure.
+
 Design notes:
 - A "fact" is (section, key, value) where key is "line content before =" for
   key=value sections, or the line itself for list-only sections (GRUB cmdline,
@@ -63,6 +71,7 @@ import paramiko
 # unredacted report.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from audit_redact import redact_diagnostic, redact_snapshot  # noqa: E402
+import ktp_exit_codes  # noqa: E402
 
 # The report is UTF-8 whatever the console's codepage is. reconfigure() in
 # preference to a fresh TextIOWrapper: wrapping .buffer leaves the old wrapper
@@ -109,16 +118,16 @@ def load_fleet_config():
               file=sys.stderr)
         print(f'KTP_AUDIT_FLEET_CONFIG) and fill in real credentials.',
               file=sys.stderr)
-        sys.exit(1)
+        sys.exit(ktp_exit_codes.COULD_NOT_LOOK)
     try:
         data = json.loads(config_path.read_text())
     except Exception as e:
         print(f'ERROR: parsing fleet config {config_path}: {e}', file=sys.stderr)
-        sys.exit(1)
+        sys.exit(ktp_exit_codes.COULD_NOT_LOOK)
     hosts = data.get('hosts')
     if not isinstance(hosts, list) or not hosts:
         print(f'ERROR: {config_path} missing non-empty "hosts" array', file=sys.stderr)
-        sys.exit(1)
+        sys.exit(ktp_exit_codes.COULD_NOT_LOOK)
     for h in hosts:
         h.setdefault('sample_port', 27015)
     return hosts
@@ -772,6 +781,25 @@ def save_state(path, repo_drift_keys):
         print(f'WARN: could not save state file {path}: {e}', file=sys.stderr)
 
 
+def carry_forward(previous_keys, failed_hosts):
+    """Previous drift keys belonging to hosts this run could not snapshot.
+
+    A host that failed SSH reports nothing, so without these its standing items
+    read as resolved, and return next week as new.
+    """
+    kept = set()
+    for key in previous_keys:
+        parsed = parse_drift_key(key)
+        if parsed and parsed[1] in failed_hosts:
+            kept.add(key)
+    return kept
+
+
+def audit_exit_code(bm_count, repo_count, failed_hosts):
+    return ktp_exit_codes.verdict(found=bool(bm_count or repo_count),
+                                  could_not_look=bool(failed_hosts))
+
+
 def post_discord(relay_url, auth_secret, channel_id, title, description, color=16763904):
     """Post an embed to the KTP Discord relay. Mirrors send_discord_embed from
     ktp-scheduled-restart.sh. Silent on failure (we don't want a broken relay
@@ -817,7 +845,7 @@ def main():
 
     if not SNAPSHOT_SCRIPT.exists():
         print(f'ERROR: snapshot script not found at {SNAPSHOT_SCRIPT}', file=sys.stderr)
-        sys.exit(1)
+        sys.exit(ktp_exit_codes.COULD_NOT_LOOK)
 
     print(f'Snapshotting {len(HOSTS)} hosts in parallel...', file=sys.stderr)
     host_snapshots = {}
@@ -835,7 +863,7 @@ def main():
 
     if not host_snapshots:
         print('ERROR: no successful snapshots', file=sys.stderr)
-        sys.exit(1)
+        sys.exit(ktp_exit_codes.COULD_NOT_LOOK)
 
     report, bm_items, fleet_items, repo_by_category = render_report(
         host_snapshots, errors, include_ignored=args.include_ignored
@@ -850,6 +878,8 @@ def main():
     total_repo = sum(len(v) for v in repo_by_category.values())
     print(f'\nBaremetal drift items: {len(bm_items)}', file=sys.stderr)
     print(f'Fleet-wide drift items: {len(fleet_items)}', file=sys.stderr)
+    # The gate's completion marker, and the only line that says a sweep was partial.
+    print(f'hosts reached: {len(host_snapshots)}/{len(HOSTS)}', file=sys.stderr)
     print(f'Repo-vs-fleet drift items: {total_repo}', file=sys.stderr)
     for cat, items in repo_by_category.items():
         print(f'  {cat}: {len(items)}', file=sys.stderr)
@@ -860,6 +890,7 @@ def main():
         for item in items:
             current_keys.add(drift_item_key(item, cat))
     previous_keys = load_state(args.state) if args.state else set()
+    current_keys |= carry_forward(previous_keys, set(errors))
     new_keys = current_keys - previous_keys
     resolved_keys = previous_keys - current_keys
 
@@ -914,9 +945,11 @@ def main():
     if args.state:
         save_state(args.state, current_keys)
 
-    # Exit code: non-zero if either baremetal or repo drift exists (CI-friendly)
-    sys.exit(0 if (len(bm_items) == 0 and total_repo == 0) else 2)
+    if errors:
+        print(f'AUDIT INCOMPLETE: {len(errors)} host(s) not snapshotted. '
+              'This is not a clean result.', file=sys.stderr)
+    sys.exit(audit_exit_code(len(bm_items), total_repo, errors))
 
 
 if __name__ == '__main__':
-    main()
+    ktp_exit_codes.run(main)

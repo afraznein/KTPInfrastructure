@@ -181,7 +181,7 @@ def test_a_host_stamping_in_utc_is_caught_loudly(tzd, ref):
         instances={"27015": {"log_lastline": utc_line}}))
     assert levels(findings) == ["DRIFT"]
     assert "+14400s" in findings[0].message
-    assert tzd.exit_code(findings) == 2
+    assert tzd.exit_code(findings) == 1
 
 
 def test_the_load_bearing_check_fires_even_when_timedatectl_is_perfect(tzd, ref):
@@ -233,13 +233,13 @@ def test_a_relocated_localtime_symlink_is_drift(tzd, ref):
 def test_mysql_drifting_off_the_host_clock_is_caught(tzd, ref):
     findings = evaluate_data(tzd, ref, data_probe(mysql_row="UTC|UTC|SYSTEM|0|0|159"))
     assert sorted(levels(findings)) == ["DRIFT", "DRIFT", "DRIFT", "INFO"]
-    assert tzd.exit_code(findings) == 2
+    assert tzd.exit_code(findings) == 1
 
 
 def test_a_daemon_with_tz_pinned_in_its_environment_is_drift(tzd, ref):
     findings = evaluate_data(tzd, ref, data_probe(daemon_tz_vars="1"))
     assert "DRIFT" in levels(findings)
-    assert tzd.exit_code(findings) == 2
+    assert tzd.exit_code(findings) == 1
 
 
 # ------------------------------------- probes that fail while looking like a pass
@@ -248,7 +248,7 @@ def test_a_truncated_probe_is_an_error_not_a_clean_host(tzd, ref):
     """A killed probe emits a prefix that parses perfectly."""
     findings = evaluate_game(tzd, ref, game_probe(complete=False))
     assert levels(findings) == ["ERROR"]
-    assert tzd.exit_code(findings) == 1
+    assert tzd.exit_code(findings) == 2
 
 
 def test_a_negative_control_that_succeeded_invalidates_the_host(tzd, ref):
@@ -305,7 +305,7 @@ def test_a_schema_control_of_zero_invalidates_the_mysql_row(tzd, ref):
 
 def test_error_outranks_drift_in_the_exit_code(tzd):
     both = [tzd.Finding("DRIFT", "H", "", "x"), tzd.Finding("ERROR", "H", "", "y")]
-    assert tzd.exit_code(both) == 1
+    assert tzd.exit_code(both) == 2
     assert tzd.exit_code([tzd.Finding("INFO", "H", "", "z")]) == 0
 
 

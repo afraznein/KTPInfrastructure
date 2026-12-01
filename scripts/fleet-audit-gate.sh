@@ -21,8 +21,8 @@
 #      host that dropped off, or a resolution. Not the level -- the change.
 #      This is how ktp-data-server-health.sh already treats persistent-down,
 #      and it is the estate's settled answer to repeat alerts.
-#   4. The restart-drift check failing to complete at all. That is a broken
-#      instrument, not drift, and it is always news.
+#   4. The restart-drift check failing to complete at all, or missing a host.
+#      That is a broken instrument, not drift, and it is always news. See 12.
 #   5. A data-server health item open longer than KTP_GATE_LONG_OPEN_DAYS
 #      (default 3). The hourly check pages once when an item appears and never
 #      again while it persists -- that is correct for a channel and wrong for
@@ -66,20 +66,74 @@
 #      the declared exception. It stays in the transition baseline, so a path
 #      entering or leaving that set is still news once.
 #
+#  12. A check that COULD NOT LOOK, on every run -- a level. Each collect step
+#      writes its check's exit status to <name>.rc, and the fleet standard
+#      (scripts/README.md, "Exit codes") is 0 clean, 1 finding, anything else
+#      could not look. The status decides; the completion marker each check
+#      prints is kept only to cross-check it, and the two disagreeing is itself
+#      news. A missing .rc means the check never ran. One deliberate quiet case:
+#      the config-key check exits 2 when the only paths it could not compare are
+#      the ruled-excluded ones (leg 11), and that stays quiet.
+#
 # Inputs (cwd):  audit-stdout.txt  audit-report.md  restart-drift.txt
 #                distribute-drift.txt  config-key-drift.txt  health-state.json
+#                audit.rc  restart-drift.rc  distribute-drift.rc
+#                config-key-drift.rc
 # State:         $KTP_GATE_STATE_DIR/ktp-restart-drift-ci.txt (default /var/lib)
 #                $KTP_GATE_STATE_DIR/ktp-distribute-drift-ci.txt
 #                $KTP_GATE_STATE_DIR/ktp-config-key-drift-ci.txt
 # Output:        needs_triage=true|false and reason=... on stdout, one per line,
 #                in GITHUB_OUTPUT form. Exit 0 always; a gate that crashes
 #                would skip triage silently, which is the worst outcome here.
+#                It is a reporter: its verdict is needs_triage, not its status.
 
 set -uo pipefail
 
 state_dir="${KTP_GATE_STATE_DIR:-/var/lib}"
 prev="$state_dir/ktp-restart-drift-ci.txt"
 reasons=""
+
+# Leg 12. Sets `looked`: full (a verdict over everything), partial (finished,
+# but said it missed something) or none (no usable output). $3 is the check's
+# coverage as "got want", empty when its completion marker is absent.
+looked=none
+read_status() {
+    local label="$1" rc_file="$2" coverage="$3" rc got want
+    rc=""
+    [ -r "$rc_file" ] && rc="$(tr -d '[:space:]' < "$rc_file")"
+    got="${coverage%% *}"
+    want="${coverage##* }"
+    looked=none
+    case "$rc" in
+        '')
+            reasons="${reasons}${label} check did not complete (no exit status recorded). " ;;
+        0|1)
+            if [ -z "$coverage" ]; then
+                reasons="${reasons}${label} check exited ${rc} but printed no completion line -- exit code and output disagree. "
+            elif [ "$got" != "$want" ]; then
+                looked=partial
+                reasons="${reasons}${label} check exited ${rc} but reached only ${got} of ${want} -- exit code and output disagree. "
+            else
+                looked=full
+            fi ;;
+        *)
+            if [ -z "$coverage" ]; then
+                reasons="${reasons}${label} check did not complete (exit ${rc}: it could not look). "
+            else
+                looked=partial
+            fi ;;
+    esac
+}
+coverage_of() {
+    grep -Eo "$1 [0-9]+/[0-9]+" "$2" 2>/dev/null | tail -1 \
+        | sed -E 's/.* ([0-9]+)\/([0-9]+)$/\1 \2/'
+}
+
+before="$reasons"
+read_status "Fleet drift audit" audit.rc "$(coverage_of '^hosts reached:' audit-stdout.txt)"
+if [ "$looked" = partial ] && [ "$reasons" = "$before" ]; then
+    reasons="${reasons}Fleet drift audit could not look at every host ($(coverage_of '^hosts reached:' audit-stdout.txt | tr ' ' '/') reached). "
+fi
 
 # 1. New repo drift. The audit prints no delta on its very first run against a
 #    fresh state file, so this leg is quiet then by construction -- the
@@ -100,9 +154,12 @@ fi
 #    lines: DRIFT findings verbatim, UNREACHABLE trimmed to host and exception
 #    class -- the redacted detail after it can differ between two identical
 #    outages and must not read as a change.
-if ! grep -q '^hosts reached:' restart-drift.txt 2>/dev/null; then
-    reasons="${reasons}Restart-drift check did not complete. "
-else
+before="$reasons"
+read_status "Restart-drift" restart-drift.rc "$(coverage_of '^hosts reached:' restart-drift.txt)"
+if [ "$looked" != none ]; then
+    if [ "$looked" = partial ] && [ "$reasons" = "$before" ]; then
+        reasons="${reasons}Restart-drift check could not reach every host ($(coverage_of '^hosts reached:' restart-drift.txt | tr ' ' '/') reached). "
+    fi
     cur="$(grep -E 'DRIFT:|UNREACHABLE' restart-drift.txt \
            | sed -E 's/(UNREACHABLE \([^)]*\)).*/\1/' | sort || true)"
     if [ -f "$prev" ]; then
@@ -119,9 +176,12 @@ fi
 #    level leg in this file. `targets reached:` is the completion marker: the
 #    check prints it on every run that finished, and its absence means the sweep
 #    died -- which renders identically to a clean fleet if nobody asks.
-if ! grep -q 'targets reached:' distribute-drift.txt 2>/dev/null; then
-    reasons="${reasons}Distribute-drift check did not complete. "
-else
+before="$reasons"
+read_status "Distribute-drift" distribute-drift.rc "$(coverage_of 'targets reached:' distribute-drift.txt)"
+if [ "$looked" != none ]; then
+    if [ "$looked" = partial ] && [ "$reasons" = "$before" ]; then
+        reasons="${reasons}Distribute-drift check could not reach every target ($(coverage_of 'targets reached:' distribute-drift.txt | tr ' ' '/') reached). "
+    fi
     dist_prev="$state_dir/ktp-distribute-drift-ci.txt"
     dist_cur="$(grep -E '^DRIFT:|^Unreachable:' distribute-drift.txt | sort || true)"
     if [ -f "$dist_prev" ] && [ "$dist_cur" != "$(cat "$dist_prev")" ]; then
@@ -154,9 +214,14 @@ fi
 #        nags. The one exception is a path every target names in
 #        `excludePatterns`: the key check keeps it in scope and prints it, and
 #        the count it reports as `ruled-excluded:` is not counted here.
-if ! grep -q 'instances compared:' config-key-drift.txt 2>/dev/null; then
-    reasons="${reasons}Config-key-drift check did not complete. "
-else
+# The status is read without the coverage cross-check: leg 10 below already
+# reports short coverage, in its own words, on every run.
+key_cov="$(coverage_of 'instances compared:' config-key-drift.txt)"
+key_rc=""
+[ -r config-key-drift.rc ] && key_rc="$(tr -d '[:space:]' < config-key-drift.rc)"
+read_status "Config-key-drift" config-key-drift.rc "${key_cov:+x x}"
+if [ "$looked" != none ]; then
+    key_before="$reasons"
     key_prev="$state_dir/ktp-config-key-drift-ci.txt"
     # KEYDRIFT-INCONCLUSIVE is in the baseline too, deliberately. Without it,
     # one path gaining a reader while another loses one is byte-identical here
@@ -199,6 +264,16 @@ else
         if [ $((key_excluded - key_ruled)) -gt 0 ]; then
             reasons="${reasons}$((key_excluded - key_ruled)) of those parse fine and are accepted by no target. "
         fi
+    fi
+    # Could not look, and neither level leg above said at what. Quiet only for
+    # the ruled case. A transition reason does not count: it is gone next week.
+    key_said=0
+    case "${reasons#"$key_before"}" in
+        *"reached only"*|*"could not be compared"*) key_said=1 ;;
+    esac
+    if [ "$key_rc" != 0 ] && [ "$key_rc" != 1 ] && [ "$key_said" -eq 0 ] \
+       && ! { [ "$key_ruled" -gt 0 ] && ! grep -q '^KEYDRIFT-UNREACHABLE:' config-key-drift.txt; }; then
+        reasons="${reasons}Config-key-drift check could not look (exit ${key_rc}) and its output does not say at what. "
     fi
 fi
 

@@ -132,8 +132,10 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+import ktp_exit_codes  # noqa: E402
 
-EXIT_OK, EXIT_FINDINGS, EXIT_CANNOT_RUN = 0, 1, 2
+EXIT_OK, EXIT_FINDINGS, EXIT_CANNOT_RUN = (
+    ktp_exit_codes.OK, ktp_exit_codes.FINDING, ktp_exit_codes.COULD_NOT_LOOK)
 
 # Paths whose key loss disables a feature with no error anywhere, so a run that
 # could not compare them has answered nothing. Absent, unparsable, or short of
@@ -1111,4 +1113,4 @@ def main():
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    ktp_exit_codes.run(main)

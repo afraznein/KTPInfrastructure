@@ -217,7 +217,7 @@ def test_no_instances_is_a_failure_not_a_pass(tmp_path):
     empty = tmp_path / "empty"
     empty.mkdir()
     r = _run(empty)
-    assert r.returncode == 1
+    assert r.returncode == 2
     assert _facts(r.stdout)["instances"] == "0"
 
 

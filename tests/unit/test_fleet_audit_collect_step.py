@@ -88,7 +88,8 @@ def _bash() -> str:
     return found
 
 
-def _exec_step(script: str, stub_rc: int) -> subprocess.CompletedProcess[str]:
+def _exec_step(script: str, stub_rc: int, stub_output: str = "stub audit output",
+               keep: str | None = None) -> subprocess.CompletedProcess[str]:
     """Run `script` the way a GitHub runner does: `bash -e <file>`.
 
     `python3` is shadowed by a stub exiting `stub_rc`, so the shipped script runs
@@ -107,7 +108,7 @@ def _exec_step(script: str, stub_rc: int) -> subprocess.CompletedProcess[str]:
         stub = bindir / "python3"
         stub.write_text(
             "#!/bin/sh\n"
-            'echo "stub audit output"\n'
+            'echo "%s"\n' % stub_output +
             'exit "${KTP_STUB_RC:-0}"\n',
             encoding="utf-8",
             newline="\n",
@@ -123,13 +124,16 @@ def _exec_step(script: str, stub_rc: int) -> subprocess.CompletedProcess[str]:
         # Supplied by the step's `env:` block on a real run; `set -u` needs it.
         env["STATE_FILE"] = str(work / "state.json")
 
-        return subprocess.run(
+        result = subprocess.run(
             [bash, "-e", str(step)],
             cwd=work,
             env=env,
             capture_output=True,
             text=True,
         )
+        kept = work / keep if keep else None
+        result.kept = kept.read_text(encoding="utf-8") if kept and kept.exists() else None
+        return result
 
 
 def _strip_set_plus_e(script: str) -> str:
@@ -195,7 +199,7 @@ def test_no_step_enables_pipefail_without_clearing_errexit() -> None:
     ("stub_rc", "expect_exit", "expect_stdout"),
     [
         (0, 0, "Audit clean."),
-        (2, 0, "Audit found drift."),
+        (1, 0, "Audit found drift."),
     ],
 )
 def test_audit_step_reaches_the_case(
@@ -206,12 +210,42 @@ def test_audit_step_reaches_the_case(
     assert expect_stdout in result.stdout
 
 
-def test_audit_step_still_fails_the_job_on_a_broken_audit() -> None:
-    """Exit 1 is the audit breaking, not drift. That must stay fatal."""
-    result = _exec_step(_run_blocks()[AUDIT_STEP], stub_rc=1)
-    assert result.returncode == 1
-    assert "FATAL: audit exited 1" in result.stderr
+@pytest.mark.parametrize("stub_rc", [2, 3, 127])
+def test_audit_step_still_fails_the_job_on_a_broken_audit(stub_rc: int) -> None:
+    """Anything but 0 and 1 could not look. With no report, that stays fatal."""
+    result = _exec_step(_run_blocks()[AUDIT_STEP], stub_rc=stub_rc)
+    assert result.returncode == stub_rc
+    assert "FATAL: audit exited %d" % stub_rc in result.stderr
     assert "Audit found drift." not in result.stdout
+    assert "Audit clean." not in result.stdout
+
+
+def test_a_partial_audit_reaches_the_gate_instead_of_killing_the_job() -> None:
+    """One host down must not cost the report for the hosts that answered."""
+    result = _exec_step(_run_blocks()[AUDIT_STEP], stub_rc=2,
+                        stub_output="hosts reached: 4/5")
+    assert result.returncode == 0, result.stderr
+    assert "Audit incomplete (exit 2)" in result.stdout
+    assert "Audit clean." not in result.stdout
+    assert "Audit found drift." not in result.stdout
+
+
+@pytest.mark.parametrize(
+    ("step", "rc_file"),
+    [
+        (AUDIT_STEP, "audit.rc"),
+        (RESTART_STEP, "restart-drift.rc"),
+        (DISTRIBUTE_STEP, "distribute-drift.rc"),
+        (CONFIG_KEY_STEP, "config-key-drift.rc"),
+    ],
+)
+@pytest.mark.parametrize("stub_rc", [0, 1, 2])
+def test_every_check_step_records_the_exit_status_the_gate_reads(
+    step: str, rc_file: str, stub_rc: int
+) -> None:
+    result = _exec_step(_run_blocks()[step], stub_rc=stub_rc,
+                        stub_output="hosts reached: 4/5", keep=rc_file)
+    assert result.kept == "%d\n" % stub_rc, result.stderr
 
 
 def test_audit_step_captures_stderr_into_the_file_the_gate_reads() -> None:
@@ -235,25 +269,24 @@ def test_the_pre_fix_step_still_reproduces_the_failure() -> None:
     assert clean.returncode == 0, "rc=0 passed even when broken -- that is the point"
     assert "Audit clean." in clean.stdout
 
-    drift = _exec_step(broken, stub_rc=2)
-    assert drift.returncode == 2, "the pre-fix step should die on the drift exit"
+    drift = _exec_step(broken, stub_rc=1)
+    assert drift.returncode == 1, "the pre-fix step should die on the drift exit"
     assert "Audit found drift." not in drift.stdout
     assert "Audit clean." not in drift.stdout
 
 
-def test_the_pre_fix_restart_step_reproduces_nothing() -> None:
-    """Honest limit: `set +e` on `Restart-script drift` changes no outcome.
-
-    Its pipeline is the last command, so pipefail hands the same status to the
-    step either way and the gate's `steps.restart_drift.outcome` read is
-    unaffected. It was cleared for the shape, not for a live bug -- recorded
-    here so nobody later "proves" a fix that never did anything.
-    """
+def test_the_pre_fix_restart_step_loses_the_status_the_gate_reads() -> None:
+    """`set +e` on `Restart-script drift` is load-bearing since the gate reads
+    restart-drift.rc: without it a non-zero kills the step before the status is
+    written, and the gate reports a check that never ran. The step's own exit is
+    the child's either way."""
     script = _run_blocks()[RESTART_STEP]
     broken = _strip_set_plus_e(script)
     for rc in (0, 2, 1):
         assert _exec_step(script, stub_rc=rc).returncode == rc
         assert _exec_step(broken, stub_rc=rc).returncode == rc
+        assert _exec_step(script, stub_rc=rc, keep="restart-drift.rc").kept == "%d\n" % rc
+    assert _exec_step(broken, stub_rc=1, keep="restart-drift.rc").kept is None
 
 
 # --- the config-key step ----------------------------------------------------

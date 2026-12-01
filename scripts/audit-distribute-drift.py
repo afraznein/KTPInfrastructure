@@ -47,9 +47,12 @@ Usage:
     python3 audit-distribute-drift.py [--out report.md] [--state FILE]
                                       [--distributor-dir DIR] [--verbose]
 
-Exit: 0 = every reached target matches on every path AND every target reached
-      1 = drift found, or a target could not be reached
-      2 = the check could not run (missing/unparsable config, no credentials)
+Exit (the fleet standard, scripts/README.md "Exit codes"):
+      0 = every reached target matches on every path AND every target reached
+      1 = drift found, every target reached
+      2 = could not look: a target could not be reached, or the check could not
+          run (missing/unparsable config, no credentials). Drift on the targets
+          that WERE reached is still printed.
 
 A target that could not be reached is a FAILURE, not a skip -- the same rule
 ktp-restart-drift.py follows, and for the same reason: a sweep that quietly
@@ -73,17 +76,20 @@ from pathlib import Path
 try:
     import paramiko
 except ImportError:  # pragma: no cover - environment guard
-    sys.exit("ERROR: paramiko not installed (pip3 install paramiko)")
+    print("ERROR: paramiko not installed (pip3 install paramiko)", file=sys.stderr)
+    sys.exit(2)
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from audit_redact import redact_diagnostic  # noqa: E402
+import ktp_exit_codes  # noqa: E402
 
 DEFAULT_DISTRIBUTOR_DIR = "/opt/ktp-file-distributor"
 # Short enough that audit_redact's 32-hex rule leaves it alone, which is the
 # same reason the fleet snapshot prints 16-char binary md5 prefixes.
 HASH_CHARS = 16
 
-EXIT_OK, EXIT_DRIFT, EXIT_BROKEN = 0, 1, 2
+EXIT_OK, EXIT_DRIFT, EXIT_BROKEN = (
+    ktp_exit_codes.OK, ktp_exit_codes.FINDING, ktp_exit_codes.COULD_NOT_LOOK)
 
 
 # --------------------------------------------------------------- pattern rules
@@ -429,8 +435,9 @@ def main():
         except OSError:
             pass  # a read-only checkout must not fail the check
 
-    return EXIT_DRIFT if (findings or unreachable) else EXIT_OK
+    return ktp_exit_codes.verdict(found=bool(findings),
+                                  could_not_look=bool(unreachable))
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    ktp_exit_codes.run(main)

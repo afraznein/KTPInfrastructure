@@ -28,7 +28,9 @@
 # failure here means the CHECK could not run; the estate's state is carried by
 # the transition post and by $RESULT_FILE, not by the exit code.
 #
-# Exit: 0 the check ran (clean or not), 1 it could not run, 2 misconfigured.
+# Exit: 0 the check ran (clean or not), 2 it could not run or is misconfigured.
+# Never 1: the fleet standard (scripts/README.md, "Exit codes") keeps 1 for a
+# finding, and this unit delivers its findings as the transition post instead.
 
 set -Eeuo pipefail
 
@@ -54,7 +56,7 @@ ALERT_CHANNEL="${ALERT_CHANNEL:-}"
 [ -f /etc/ktp/discord-relay.conf ] && . /etc/ktp/discord-relay.conf
 
 ts() { date '+%Y-%m-%d %H:%M:%S'; }
-die() { echo "[$(ts)] FATAL: $*" >&2; exit "${2:-1}"; }
+die() { echo "[$(ts)] FATAL: $*" >&2; exit "${2:-2}"; }
 
 # A bare local ref would never be refreshed by a fetch, so it would read as
 # fresh forever.
@@ -108,12 +110,18 @@ set +e
 "$KTP_INSTALL" --report --repo "$FRESHNESS_REPO" --against-ref "$head_sha" > "$REPORT_FILE.partial" 2>&1
 report_rc=$?
 set -e
-if [ "$report_rc" -eq 2 ]; then
+if [ "$report_rc" -ne 0 ] && [ "$report_rc" -ne 1 ]; then
     # UNTRUSTED: no manifest, an unreadable one, a ref that will not resolve.
     # A check that could not run must fail the unit, not write a result.
     cat "$REPORT_FILE.partial" >&2
     rm -f "$REPORT_FILE.partial"
-    die "report exited 2 (untrusted); no result written"
+    die "report exited $report_rc (could not look); no result written"
+fi
+# Python exits 1 on an uncaught exception, which is also the report's "stale" code.
+if grep -q '^Traceback (most recent call last):' "$REPORT_FILE.partial"; then
+    cat "$REPORT_FILE.partial" >&2
+    rm -f "$REPORT_FILE.partial"
+    die "report exited $report_rc with a traceback (it crashed, it did not find drift); no result written"
 fi
 mv "$REPORT_FILE.partial" "$REPORT_FILE"
 
