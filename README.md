@@ -19,32 +19,21 @@ KTP runs a multi-server infrastructure for competitive Day of Defeat matches —
 
 Chicago runs four instances by design — its 4 dedicated vCPUs measured best with a 1:1 instance-to-core layout, and the fifth instance was removed in July 2026.
 
-Configure your server IPs in `deploy/config.yaml` (see Initial Setup).
-
 ---
 
 ## Quick Start
 
 ### Initial Setup
 
-Before deploying, configure your credentials:
-
 ```bash
 cd KTPInfrastructure
 
-# 1. Copy example configs and fill in your credentials
-cp deploy/config.yaml.example deploy/config.yaml
-cp deploy/.env.example deploy/.env  # Optional: for environment variables
-
-# 2. Edit deploy/config.yaml with your server IPs and passwords
-# Or use environment variables in deploy/.env
-
-# 3. Copy online config examples
+# Copy the online config examples and fill in your credentials
 cp config/online/discord.ini.example config/online/discord.ini
 cp config/online/hltv_recorder.ini.example config/online/hltv_recorder.ini
 ```
 
-**Note:** Files with credentials (`config.yaml`, `.env`, `*.ini`) are gitignored.
+**Note:** the filled-in `*.ini` files are gitignored.
 
 ### Build All Components
 
@@ -57,8 +46,6 @@ make build-plugins VERSION=20260127
 ```
 
 ### Deploy to Servers
-
-There are two deploy paths, and they are for different jobs.
 
 **The production fleet takes a staged wave.** A binary is pushed to every instance as
 `<file>.new` and swaps in at the 03:00 ET nightly restart; nothing restarts a server
@@ -79,18 +66,10 @@ The fleet-writing scripts check themselves against `origin/main` before they run
 (`scripts/ktp_script_freshness.py`) and refuse from a stale checkout, so run them from a
 current one.
 
-**A fresh host, a test cluster or a LAN box takes a full deploy** of a built artifact set:
-
-```bash
-# Deploy everything to a cluster
-make deploy-atlanta VERSION=20260127
-
-# Deploy only plugins to all clusters
-make deploy-plugins VERSION=20260127
-
-# Deploy with LAN profile
-python deploy/deploy.py --cluster <lan-box> --profile lan --version 20260127
-```
+A LAN box is set up with `provision/lan-deploy.sh` (see
+[provision/LAN-DEPLOY.md](provision/LAN-DEPLOY.md)). The old full-deploy tool
+(`deploy/deploy.py`, `make deploy`) is retired; `make deploy` now only prints where
+the wave tooling is.
 
 ### Provision New Server
 
@@ -147,13 +126,6 @@ KTPInfrastructure/
 │   └── bots/, lane-b/           # Bot-backed test-match images (CI only)
 │
 ├── runtime/                     # Container image reproducing the production server layout
-│
-├── deploy/                      # Deployment automation
-│   ├── deploy.py                # Main deployment script
-│   ├── config.yaml.example      # Server inventory template
-│   ├── .env.example             # Environment variables template
-│   ├── requirements.txt         # Python dependencies
-│   └── templates/               # Jinja2 config templates
 │
 ├── provision/                   # Fresh server setup
 │   ├── provision-gameserver.sh  # Ubuntu 22.04 game server setup

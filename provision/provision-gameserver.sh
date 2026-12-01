@@ -43,7 +43,7 @@ NON_INTERACTIVE=false
 INSTALL_NETDATA=true
 # Empty = generate a random password at user creation (never a well-known
 # default); --password overrides. The value used is recorded in
-# /root/ktp-gameserver-credentials.txt and the final summary.
+# /root/ktp-gameserver-credentials.txt when generated; the summary never prints it.
 DODSERVER_PASSWORD=""
 NUM_SERVERS=5
 WITH_HLTV=false
@@ -244,7 +244,7 @@ log_info "Enabling noatime on all filesystems..."
 if grep -qP 'ext[234]' /etc/fstab; then
     cp /etc/fstab /etc/fstab.bak.provision
     # Add noatime to "defaults" entries
-    sed -i '/ext[234]/{s/defaults/defaults,noatime/}' /etc/fstab
+    sed -i '/ext[234]/{/noatime/!s/defaults/defaults,noatime/}' /etc/fstab
     # Add noatime to entries with "errors=" but no "defaults" (e.g., Chicago)
     sed -i '/ext[234]/{/noatime/!s/errors=/noatime,errors=/}' /etc/fstab
     log_info "Updated /etc/fstab with noatime"
@@ -550,7 +550,11 @@ COMMIT
     log_info "Added KTP NOTRACK *raw block to $UFW_BEFORE (survives ufw reload)"
 fi
 
-# Create rc.local for persistence across reboots
+# Create rc.local for persistence across reboots. A foreign rc.local is kept aside, not lost.
+if [ -f /etc/rc.local ] && ! grep -q '^# KTP Game Server Performance' /etc/rc.local; then
+    cp -p /etc/rc.local "/etc/rc.local.bak.provision-$(date +%Y%m%d%H%M%S)"
+    log_warn "Existing non-KTP /etc/rc.local backed up beside it before replacing"
+fi
 cat > /etc/rc.local << 'RCEOF'
 #!/bin/bash
 # KTP Game Server Performance - applied at boot
@@ -725,7 +729,7 @@ if [ "$NUM_CPUS" -gt 4 ] && [ "$AVAIL_GAME_CPUS" -lt "$NUM_SERVERS" ]; then
     log_warn " $((NUM_SERVERS - AVAIL_GAME_CPUS)) server(s) will SHARE a core -> expect timing jitter."
     log_warn " For $NUM_SERVERS servers, use a CPU with at least $((NUM_SERVERS + RESERVED_CPUS)) cores."
     log_warn "================================================================"
-    if [ "${YES:-0}" != "1" ]; then
+    if [ "$NON_INTERACTIVE" != true ]; then
         read -p "Continue with oversubscribed cores anyway? (y/n) " -n 1 -r; echo
         [[ ! $REPLY =~ ^[Yy]$ ]] && exit 1
     fi
@@ -796,6 +800,9 @@ log_info "Dirty ratio and netdev_budget tuning applied"
 # ============================================
 log_info "Configuring file descriptor limits..."
 
+if grep -q '^# KTP Game Server - increased limits' /etc/security/limits.conf; then
+    log_info "limits.conf already carries the KTP block; leaving it"
+else
 cat >> /etc/security/limits.conf << 'EOF'
 
 # KTP Game Server - increased limits
@@ -810,6 +817,7 @@ dodserver        -       nice            -5
 dodserver soft core unlimited
 dodserver hard core unlimited
 EOF
+fi
 
 log_info "File descriptor limits increased to 65535"
 
@@ -1344,7 +1352,7 @@ echo "Provisioning Complete!"
 echo "========================================"
 echo ""
 echo "User created: $DODSERVER_USER"
-echo "Password: $DODSERVER_PASSWORD"
+echo "Password: not printed (a generated one is in /root/ktp-gameserver-credentials.txt)"
 echo "Timezone: $TIMEZONE"
 echo "Swap: $SWAP_SIZE"
 echo "Kernel: $LOWLATENCY_KERNEL (lowlatency)"

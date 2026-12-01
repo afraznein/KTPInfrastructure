@@ -12,7 +12,7 @@
 <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
   :root {
-    /* Shared KTP tokens — same set support.ktpdod.com and the fastdl pages use.
+    /* Shared KTP tokens — same set the fastdl pages use.
        --blue is MOSS GREEN; the name is kept from the blue era because every rule
        below references it. */
     --bg:        #171c0a;
@@ -173,7 +173,7 @@ html{scrollbar-gutter:stable}
   }
   footer a { color: var(--blue); }
 
-  /* ---- shared KTP chrome (support.ktpdod.com) ---- */
+  /* ---- shared KTP chrome ---- */
   a:focus-visible, button:focus-visible { outline: 2px solid var(--blue-soft); outline-offset: 2px; }
   .mt8 { margin-top: 8px; }
   @media (max-width: 720px) { nav .hidesm { display: none; } }
@@ -208,7 +208,7 @@ html{scrollbar-gutter:stable}
     <a class="navlink hidesm" href="https://profiles.ktpdod.com/">Profiles</a>
     <a class="navlink hidesm" href="https://bundles.ktpdod.com/">My Data</a>
     <a class="navlink hidesm" href="https://ac.ktpdod.com/">Anti-Cheat</a>
-    <a class="navlink" href="https://support.ktpdod.com/">Support</a>
+    <a class="navlink" href="https://ktpleague.gg/support">Support</a>
   </div>
 </nav>
 
@@ -335,7 +335,7 @@ html{scrollbar-gutter:stable}
   you send: movement, aim,          server sends: where everyone is,
   buttons, weapon actions           hits, scores, game events</div>
 
-<p>When your shot arrives, the server computes your effective latency (<b>ping + ex_interp</b>), rewinds every opponent to where they were on your screen at that moment (up to 500&nbsp;ms), and runs the shot against those positions. If your crosshair was on the target on <i>your</i> screen, it hits. That's why the settings above aim for the smallest honest buffers: less rewind, fewer "how did that hit me" moments on both ends.</p>
+<p>When your shot arrives, the server computes your effective latency (<b>ping + ex_interp</b>), rewinds every opponent to where they were on your screen at that moment (up to 300&nbsp;ms), and runs the shot against those positions. If your crosshair was on the target on <i>your</i> screen, it hits. That's why the settings above aim for the smallest honest buffers: less rewind, fewer "how did that hit me" moments on both ends.</p>
 
 <p class="dim"><b>June 2026 change:</b> lag compensation now uses your single most recent latency sample (<code>sv_unlagsamples 1</code>) instead of averaging a window of samples. The old averaging smeared stale ping history into the rewind, and one ping spike inside the window could silently zero out compensation for that shot. One fresh sample tracks your actual current ping.</p>
 
@@ -345,10 +345,9 @@ html{scrollbar-gutter:stable}
 <table>
   <tr><th>Setting</th><th>Value</th><th>Purpose</th></tr>
   <tr><td><code>sys_ticrate</code></td><td>1500</td><td>Requested tick ceiling; achieves ~1000 real fps of physics</td></tr>
-  <tr><td><code>sv_maxupdaterate</code> / <code>sv_minupdaterate</code></td><td>120 / 100</td><td>Entity update band offered to clients</td></tr>
-  <tr><td><code>sv_maxcmdrate</code> / <code>sv_mincmdrate</code></td><td>500 / 100</td><td>Command packet band accepted from clients</td></tr>
+  <tr><td><code>sv_maxupdaterate</code> / <code>sv_minupdaterate</code></td><td>120 / 90</td><td>Entity update band offered to clients</td></tr>
   <tr><td><code>sv_maxrate</code> / <code>sv_minrate</code></td><td>100000 / 100000</td><td>Bandwidth locked: identical budget for every player</td></tr>
-  <tr><td><code>sv_unlag</code> / <code>sv_maxunlag</code></td><td>1 / 0.5</td><td>Lag compensation on, max 500 ms rewind</td></tr>
+  <tr><td><code>sv_unlag</code> / <code>sv_maxunlag</code></td><td>1 / 0.3</td><td>Lag compensation on, max 300 ms rewind</td></tr>
   <tr><td><code>sv_unlagsamples</code></td><td>1</td><td>Latest latency sample used: tracks your real current ping</td></tr>
 </table>
 </div>
@@ -424,7 +423,7 @@ html{scrollbar-gutter:stable}
   <ul>
     <li>Verify <code>cl_lc 1</code> and <code>cl_lw 1</code>; without them you're leading shots by your full ping.</li>
     <li>Check <code>ex_interp 0.01</code>; above that you're aiming at older positions than you need to.</li>
-    <li>Check your ping; lag compensation works to 500 ms but degrades above ~150 ms.</li>
+    <li>Check your ping; lag compensation works to 300 ms but degrades above ~150 ms.</li>
     <li>Make sure <code>cl_cmdrate</code> &ge; 100, since low cmdrate delays the server seeing your click.</li>
   </ul>
 </details>
@@ -471,7 +470,7 @@ html{scrollbar-gutter:stable}
     <p><a href="https://profiles.ktpdod.com/">Player profiles</a> &middot;
       <a href="https://bundles.ktpdod.com/">My data</a></p>
     <p><a href="https://github.com/sponsors/afraznein">Sponsor the infrastructure</a> &middot;
-      <a href="https://support.ktpdod.com">Report a problem</a></p>
+      <a href="https://ktpleague.gg/tickets/new">Report a problem</a></p>
     <p class="mt8"><span class="accent">Keep the Practice</span></p>
   </div>
 </footer>

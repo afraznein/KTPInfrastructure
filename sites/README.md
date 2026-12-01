@@ -39,11 +39,52 @@ Deploying a change:
 - `/var/www/netcode/` also holds the page's icons and logo. They are not tracked
   at that path here, so copy `index.html` alone unless an asset really changed.
 
+## `sites/fastdl/index.html` — the FastDL landing page
+
+Public URL `https://fastdl.ktpdod.com/`. The `fastdl.ktpdod.com` vhost has
+`root /var/www/fastdl`, so the page is `/var/www/fastdl/index.html`. That path is
+derived from the vhost's `root`, not yet confirmed by an md5 match on the box:
+confirm it that way before the first write (see below). Unlike the netcode page it
+sits inside the FTP-reachable docroot.
+
+Deploying a change follows the netcode steps: back up the live file to
+`/root/netcode-backups/` (outside every docroot), keep its owner and mode, and
+copy `index.html` alone.
+
+## `sites/wsdod-lan-2026/` — the WSDoD site
+
+Not served as tracked. `build_site.py` builds `dist/` (gitignored) from
+`design/prototype.html`, and **lan-web** serves that build at
+`https://dodworldseries.com/` from the directory named by `LAN_SITE_DIR` in its
+env file on the data server (`LAN_SITE_AT_ROOT=1`; see `sites/lan-web/README.md`).
+Read `LAN_SITE_DIR` there before copying a build; it is not recorded here.
+
+## `sites/icons/` — favicons
+
+`make-icons.py` builds the three icon files; its docstring lists the docroots
+they are copied into. Not checked for drift.
+
+## `sites/support-web/` — retired, not served
+
+The support app is retired and its vhost is out of `sites-enabled`; nothing
+here is served. Its status poller lives on in `services/support-poller/`, which
+is the source of record for what runs from `/opt/support-web`.
+
+## Drift check
+
+`scripts/audit-static-pages.py` fetches each tracked page's public URL and
+compares the md5 of what is served with the tracked file. Read-only, one GET per
+page; exit 0 all match, 1 a page differs, 2 a page could not be fetched. The
+page-to-URL map is in the script, and a unit test fails when a page under
+`sites/` is in neither that map nor its not-served list.
+
+It is not yet a step of the weekly fleet audit; wiring it into
+`.github/workflows/fleet-audit.yml` is a follow-up.
+
 ## Locating a page's real path
 
 Match the **outgoing md5** across candidate paths instead of trusting a path you
 reasoned your way to. That is how the netcode page was found at all: the obvious
 candidate under the FastDL docroot came back absent, and the md5 sweep is what
-kept a wrong guess from becoming a write somewhere else. It applies to
-`sites/fastdl`, `sites/support-web` and `sites/wsdod-lan-2026` too, whose serving
-paths are not recorded here.
+kept a wrong guess from becoming a write somewhere else. The FastDL page's path
+above has not been through that check yet.

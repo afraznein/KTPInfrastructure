@@ -44,6 +44,7 @@ import os
 import re
 import subprocess
 import sys
+import traceback
 
 DEFAULT_REMOTE = "https://github.com/afraznein/KTPInfrastructure.git"
 LEDGER = "scripts/ktp-wave-ledger.py"
@@ -175,5 +176,16 @@ def main() -> int:
     return rc
 
 
+def run() -> int:
+    # A crash here would exit 1, which reads downstream as drift found.
+    try:
+        return main()
+    except Exception:
+        traceback.print_exc()
+        print("FATAL: could not look -- the sweep wrapper crashed; reporting 2, not a finding",
+              file=sys.stderr)
+        return 2
+
+
 if __name__ == "__main__":
-    raise SystemExit(main())
+    raise SystemExit(run())

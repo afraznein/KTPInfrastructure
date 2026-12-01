@@ -240,7 +240,7 @@ payload="$(jq -n \
     --argjson color "$KTP_ALERT_COLOR" \
     '{channelId:$ch, embeds:[{title:$title, description:$desc, color:$color, footer:{text:$footer}}]}')"
 
-http="$(curl -sS -o /tmp/ktp-install-freshness-resp.txt -w '%{http_code}' \
+http="$(curl -sS -o "$STATE_DIR/relay-response.txt" -w '%{http_code}' \
     -X POST "${RELAY_URL:-}" \
     -H "X-Relay-Auth: ${AUTH_SECRET:-}" \
     -H 'Content-Type: application/json' \

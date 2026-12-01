@@ -11,12 +11,18 @@ COPY KTPhlsdk /build/KTPhlsdk
 
 WORKDIR /build/KTPAMXX
 
-# Clone AMBuild (support/ambuild is .gitignored in KTPAMXX, so it must be
+# Fetch AMBuild (support/ambuild is .gitignored in KTPAMXX, so it must be
 # populated before building — this mirrors what support/checkout-deps.sh does)
 # Remove any existing support/ambuild first — local checkouts may already
 # have it populated from a prior host-side build.
+# Pinned: AMBuild builds ktpamx_i386.so and amxxpc, so an upstream change must
+# arrive as a diff here, not silently on the next build.
+ARG AMBUILD_COMMIT=5b0aa725beef33c9cf6a1b00659a010c3d9120d3
 RUN rm -rf support/ambuild && \
-    git clone --depth 1 https://github.com/alliedmodders/ambuild support/ambuild
+    git init -q support/ambuild && \
+    git -C support/ambuild fetch -q --depth 1 https://github.com/alliedmodders/ambuild "$AMBUILD_COMMIT" && \
+    git -C support/ambuild checkout -q --detach FETCH_HEAD && \
+    test "$(git -C support/ambuild rev-parse HEAD)" = "$AMBUILD_COMMIT"
 
 # Set up Python virtual environment and install AMBuild
 RUN python3 -m venv /opt/ambuild-venv && \
@@ -60,7 +66,8 @@ RUN mkdir -p /output/ktpamx/dlls /output/ktpamx/modules /output/ktpamx/scripting
     # AMXX core needs lang/ for FCOS_LANG_* string lookups. Without these,
     # boot logs spam "Failed to open dictionary file" warnings. Production
     # gets these via the standard install; the docker build was missing them.
-    cp -r obj-linux/packages/base/addons/ktpamx/data/* /output/ktpamx/data/ 2>/dev/null || true && \
+    cp -r obj-linux/packages/base/addons/ktpamx/data/* /output/ktpamx/data/ && \
+    test -n "$(ls -A /output/ktpamx/data/gamedata 2>/dev/null)" && \
     # Set permissions
     chmod +x /output/ktpamx/dlls/* /output/ktpamx/modules/* /output/ktpamx/scripting/amxxpc && \
     # List what was built
