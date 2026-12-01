@@ -91,3 +91,100 @@ jobs:
             echo "::error::Only $n tests collected (expected 120+). Tests were lost, not fixed."
             exit 1
           fi
+
+  # The job above answers SQL with fakes, so a typo in a key, a foreign key, a
+  # generated column or an INSERT ... SELECT guard passes it. This one builds the
+  # schema from empty with migrate.py and runs registration, identity, paid and
+  # reset paths against it. Hosted runner only: the tier-2 runner is production.
+  lan-web-mysql:
+    name: lan-web against MySQL
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: ci-only-root
+          MYSQL_DATABASE: ktp_lan
+          MYSQL_USER: ktp_lan
+          MYSQL_PASSWORD: ci-only
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -pci-only-root"
+          --health-interval=5s --health-timeout=5s --health-retries=30
+
+    env:
+      LAN_DB_HOST: 127.0.0.1
+      LAN_DB_PORT: "3306"
+      LAN_DB_USER: ktp_lan
+      LAN_DB_PASSWORD: ci-only
+      LAN_DB_NAME: ktp_lan
+      LAN_WEB_MYSQL_TESTS: "1"
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Detect relevant changes
+        id: changes
+        run: |
+          set -e
+          if [ "${{ github.event_name }}" != "pull_request" ]; then
+            echo "run=1" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          base="${{ github.event.pull_request.base.sha }}"
+          head="${{ github.event.pull_request.head.sha }}"
+          if git diff --name-only "$base" "$head" \
+              | grep -qE '^(sites/lan-web/|\.github/workflows/lan-web-tests\.yml$)'; then
+            echo "run=1" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=0" >> "$GITHUB_OUTPUT"
+            echo "::notice::No sites/lan-web changes in this PR; skipping the MySQL tests."
+          fi
+
+      - name: Set up Python
+        if: steps.changes.outputs.run == '1'
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+
+      - name: Install dependencies
+        if: steps.changes.outputs.run == '1'
+        working-directory: sites/lan-web
+        run: pip install -r requirements.txt pytest
+
+      # Twice: the second run must find nothing to do, or migrate.py is not idempotent.
+      - name: Apply every migration to the empty database
+        if: steps.changes.outputs.run == '1'
+        working-directory: sites/lan-web
+        run: |
+          set -e
+          python migrate.py
+          second=$(python migrate.py)
+          echo "$second"
+          if [ "$second" != "No pending migrations." ]; then
+            echo "::error::A second migrate.py run applied something; it is not idempotent."
+            exit 1
+          fi
+
+      - name: Run the MySQL tests
+        if: steps.changes.outputs.run == '1'
+        working-directory: sites/lan-web
+        run: python -m pytest tests_mysql/ -v --tb=short
+
+      - name: Assert the MySQL suite is not empty
+        if: steps.changes.outputs.run == '1'
+        working-directory: sites/lan-web
+        run: |
+          set -e
+          n=$(python -m pytest tests_mysql/ --collect-only -q 2>/dev/null | grep -cE '::test_')
+          echo "collected $n tests"
+          if [ "$n" -lt 15 ]; then
+            echo "::error::Only $n MySQL tests collected (expected 15+). The env gate or a collection error dropped them."
+            exit 1
+          fi
