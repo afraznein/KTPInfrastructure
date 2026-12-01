@@ -191,12 +191,10 @@ def _guarded(request, action, player_id, column, old, new, old_note, new_note) -
     holds what the admin was looking at — a double submit records nothing."""
     same = f"{column} IS NULL" if old is None else f"{column}=%s"
     same_params = () if old is None else (old,)
-    sql, params = admin_audit.stmt_request(request, action, f"player:{player_id}",
-                                           old_note, new_note)
-    head = sql.split(" VALUES ")[0]
-    audit = (f"{head} SELECT %s,%s,%s,%s,%s,%s FROM lan_players "
-             f"WHERE id=%s AND edition=%s AND {same}",
-             (*params, player_id, settings.edition, *same_params))
+    audit = admin_audit.guarded_stmt_request(
+        request, action, f"player:{player_id}", old_note, new_note,
+        table="lan_players", where=f"id=%s AND edition=%s AND {same}",
+        where_params=(player_id, settings.edition, *same_params))
     extra = ", discord_name=NULL" if column == "discord_id" else ""
     change = (f"UPDATE lan_players SET {column}=%s{extra} WHERE id=%s AND edition=%s AND {same}",
               (new, player_id, settings.edition, *same_params))
@@ -226,10 +224,10 @@ def add_alias(request, actor: int, player_id: int, raw, reason) -> None:
               "WHERE id=%s AND edition=%s",
               (new, reason, int(actor), str(name)[:96] if name else None,
                player_id, settings.edition))
-    sql, params = admin_audit.stmt_request(request, "player_alias_add", f"player:{player_id}",
-                                           None, _note(new, reason))
-    audit = (sql.split(" VALUES ")[0] + " SELECT %s,%s,%s,%s,%s,%s FROM lan_players "
-             "WHERE id=%s AND edition=%s", (*params, player_id, settings.edition))
+    audit = admin_audit.guarded_stmt_request(
+        request, "player_alias_add", f"player:{player_id}", None, _note(new, reason),
+        table="lan_players", where="id=%s AND edition=%s",
+        where_params=(player_id, settings.edition))
     try:
         db.execute_all([insert, audit])
     except Exception as e:
@@ -248,14 +246,12 @@ def revoke_alias(request, actor: int, alias_id: int, reason) -> int:
         raise Refused("No such alternate in this edition.")
     if a["revoked_at"]:
         return a["player_id"]
-    sql, params = admin_audit.stmt_request(request, "player_alias_revoke",
-                                           f"player:{a['player_id']}",
-                                           a["steam_id"], _note("revoked", reason))
-    head = sql.split(" VALUES ")[0]
     db.execute_all([
-        (f"{head} SELECT %s,%s,%s,%s,%s,%s FROM lan_player_aliases "
-         "WHERE id=%s AND edition=%s AND revoked_at IS NULL",
-         (*params, alias_id, settings.edition)),
+        admin_audit.guarded_stmt_request(
+            request, "player_alias_revoke", f"player:{a['player_id']}",
+            a["steam_id"], _note("revoked", reason),
+            table="lan_player_aliases", where="id=%s AND edition=%s AND revoked_at IS NULL",
+            where_params=(alias_id, settings.edition)),
         ("UPDATE lan_player_aliases SET revoked_at=NOW(), revoked_by=%s, revoke_reason=%s "
          "WHERE id=%s AND edition=%s AND revoked_at IS NULL",
          (int(actor), reason, alias_id, settings.edition)),

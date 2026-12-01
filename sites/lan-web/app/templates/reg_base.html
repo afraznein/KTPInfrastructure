@@ -8,6 +8,7 @@
 <meta name="robots" content="noindex">
 <title>{% block title %}Team registration{% endblock %} · WSDoD</title>
 <link rel="stylesheet" href="{{ url_for('static', path='property.css') }}">
+<script src="{{ url_for('static', path='confirm.js') }}" defer></script>
 </head>
 <body>
 <nav>
@@ -20,7 +21,7 @@
     <a class="navlink{{ ' on' if nav == 'fa' }}" href="{{ url_for('free_agents') }}">Free agents</a>
     {% if is_admin %}<a class="navlink" href="{{ url_for('admin_registration') }}">Staff</a>{% endif %}
     {% if session_user %}
-    <span class="who"><b>{{ session_user.discord_name }}</b> <a href="{{ url_for('logout') }}?next={{ request.url.path|urlencode }}">sign out</a></span>
+    <span class="who"><b>{{ session_user.discord_name }}</b> <form class="signout" method="post" action="{{ url_for('logout') }}?next={{ request.url.path|urlencode }}"><button type="submit">sign out</button></form></span>
     {% else %}
     <a class="who" href="{{ url_for('login') }}?next={{ request.url.path|urlencode }}">Sign in with <b>Discord</b></a>
     {% endif %}

@@ -41,9 +41,8 @@ def in_draw(team_id) -> bool:
 
 
 def _logged_if(request, action, target, old, new, table, where, params):
-    sql, vals = admin_audit.stmt_request(request, action, target, old, new)
-    head = sql.split(" VALUES ")[0]
-    return (f"{head} SELECT %s,%s,%s,%s,%s,%s FROM {table} WHERE {where}", (*vals, *params))
+    return admin_audit.guarded_stmt_request(request, action, target, old, new,
+                                            table=table, where=where, where_params=params)
 
 
 def withdraw(request, team: dict) -> None:

@@ -125,7 +125,7 @@ DRIFT 1, TEMPLATED 2, EXTERNAL 5, MATCH 116.
 
 - `/home/hltvserver/hltv-wrapper.sh` `26f31b0a` = `KTPInfrastructure:scripts/hltv-wrapper.sh` @ `5df1d26d2a`
 - `/opt/hlstatsx/scripts/hlstats.pl` `7f0f6b57` = `KTPHLStatsX:scripts/hlstats.pl` @ `b87c490ba1`
-- `/opt/lan-web/app/admin_audit.py` `6704d45d` = `KTPInfrastructure:sites/lan-web/app/admin_audit.py` @ `a12be3e8f9`
+- `/opt/lan-web/app/admin_audit.py` `6704d45d` = `KTPInfrastructure:sites/lan-web/app/admin_audit.py` @ `a12be3e8f9` SUPERSEDED
 - `/opt/lan-web/app/audit.py` `0cd0645a` = `KTPInfrastructure:sites/lan-web/app/audit.py` @ `a12be3e8f9`
 - `/opt/lan-web/app/auth.py` `9b1f81f6` = `KTPInfrastructure:sites/lan-web/app/auth.py` @ `a12be3e8f9`
 - `/opt/lan-web/app/awards.py` `c74f11bc` = `KTPInfrastructure:sites/lan-web/app/awards.py` @ `a12be3e8f9`
@@ -135,7 +135,7 @@ DRIFT 1, TEMPLATED 2, EXTERNAL 5, MATCH 116.
 - `/opt/lan-web/app/db.py` `5c378469` = `KTPInfrastructure:sites/lan-web/app/db.py` @ `a12be3e8f9`
 - `/opt/lan-web/app/demos.py` `bdeae8b8` = `KTPInfrastructure:sites/lan-web/app/demos.py` @ `a12be3e8f9`
 - `/opt/lan-web/app/ics.py` `e24c292d` = `KTPInfrastructure:sites/lan-web/app/ics.py` @ `a12be3e8f9`
-- `/opt/lan-web/app/main.py` `3c775bc4` = `KTPInfrastructure:sites/lan-web/app/main.py` @ `a12be3e8f9`
+- `/opt/lan-web/app/main.py` `3c775bc4` = `KTPInfrastructure:sites/lan-web/app/main.py` @ `a12be3e8f9` SUPERSEDED
 - `/opt/lan-web/app/mapskip.py` `7a635947` = `KTPInfrastructure:sites/lan-web/app/mapskip.py` @ `a12be3e8f9`
 - `/opt/lan-web/app/match_slugs.py` `ff3a4125` = `KTPInfrastructure:sites/lan-web/app/match_slugs.py` @ `a12be3e8f9`
 - `/opt/lan-web/app/match_stats.py` `e9e9648d` = `KTPInfrastructure:sites/lan-web/app/match_stats.py` @ `a12be3e8f9`
@@ -149,13 +149,13 @@ DRIFT 1, TEMPLATED 2, EXTERNAL 5, MATCH 116.
 - `/opt/lan-web/app/standings.py` `c7760a21` = `KTPInfrastructure:sites/lan-web/app/standings.py` @ `a12be3e8f9`
 - `/opt/lan-web/app/stat_awards.py` `9f223b0f` = `KTPInfrastructure:sites/lan-web/app/stat_awards.py` @ `a12be3e8f9`
 - `/opt/lan-web/app/stations.py` `e09ec9e0` = `KTPInfrastructure:sites/lan-web/app/stations.py` @ `a12be3e8f9`
-- `/opt/lan-web/app/templating.py` `63c16660` = `KTPInfrastructure:sites/lan-web/app/templating.py` @ `a12be3e8f9`
+- `/opt/lan-web/app/templating.py` `63c16660` = `KTPInfrastructure:sites/lan-web/app/templating.py` @ `a12be3e8f9` SUPERSEDED
 - `/opt/lan-web/app/veto.py` `7b5b43b2` = `KTPInfrastructure:sites/lan-web/app/veto.py` @ `a12be3e8f9`
 - `/opt/lan-web/migrate.py` `b35332b7` = `KTPInfrastructure:sites/lan-web/migrate.py` @ `a12be3e8f9`
 - `/opt/lan-web/tools/backfill_thumbs.py` `79033be3` = `KTPInfrastructure:sites/lan-web/tools/backfill_thumbs.py` @ `a12be3e8f9`
 - `/opt/lan-web/tools/lan_admin.py` `5a8b3bbd` = `KTPInfrastructure:sites/lan-web/tools/lan_admin.py` @ `a12be3e8f9`
 - `/opt/lan-web/tools/load_match_scoreboard.py` `5e7f98c0` = `KTPInfrastructure:sites/lan-web/tools/load_match_scoreboard.py` @ `a12be3e8f9`
-- `/opt/lan-web/tools/reset_for_event.py` `57dd6525` = `KTPInfrastructure:sites/lan-web/tools/reset_for_event.py` @ `a12be3e8f9`
+- `/opt/lan-web/tools/reset_for_event.py` `57dd6525` = `KTPInfrastructure:sites/lan-web/tools/reset_for_event.py` @ `a12be3e8f9` SUPERSEDED
 - `/opt/lan-web/tools/seed_awards.py` `f50f1f3a` = `KTPInfrastructure:sites/lan-web/tools/seed_awards.py` @ `a12be3e8f9`
 - `/opt/support-web/app/a2s.py` `63edfac7` = `KTPInfrastructure:sites/support-web/app/a2s.py` @ `243dae2c7a`
 - `/opt/support-web/app/config.py` `39d9c315` = `KTPInfrastructure:sites/support-web/app/config.py` @ `e4db6bab07` SUPERSEDED

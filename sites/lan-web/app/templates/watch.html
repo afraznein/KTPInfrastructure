@@ -267,7 +267,7 @@
 
 {% if twitch_channel %}
 <script src="https://embed.twitch.tv/embed/v1.js"></script>
-<script>
+<script nonce="{{ csp_nonce(request) }}">
   new Twitch.Embed("twitch-embed", {
     channel: {{ twitch_channel|tojson }},
     parent: ["dodworldseries.com", "www.dodworldseries.com", "localhost"],
@@ -277,7 +277,7 @@
 </script>
 {% endif %}
 
-<script>
+<script nonce="{{ csp_nonce(request) }}">
 (function () {
   "use strict";
 

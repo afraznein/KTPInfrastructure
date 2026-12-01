@@ -107,7 +107,7 @@
             <span class="end"><span class="pill ok">confirmed</span>
             {% if mine.is_captain and not p.is_captain and reg.open %}
               <form method="post" action="{{ url_for('register_player_remove') }}"
-                    onsubmit="return confirm('Remove this player from the roster?');">
+                    data-confirm="Remove this player from the roster?">
                 <input type="hidden" name="player_id" value="{{ p.id }}">
                 <button class="btn ghost small" type="submit">Remove</button></form>
             {% endif %}</span>{{ hist(p.steam_id) }}</li>
@@ -181,7 +181,7 @@
       <div class="body">
         {% if heirs %}
         <form method="post" action="{{ url_for('register_hand_over') }}"
-              onsubmit="return confirm('Make this player captain? You stay on the roster as a player.');">
+              data-confirm="Make this player captain? You stay on the roster as a player.">
           <div class="field"><label for="heir">New captain</label>
             <select id="heir" name="player_id" required>
               {% for p in heirs %}<option value="{{ p.id }}">{{ p.display_name }}</option>{% endfor %}

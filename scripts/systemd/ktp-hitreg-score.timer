@@ -1,0 +1,12 @@
+[Unit]
+Description=Score hit registration hourly, ahead of the :17 data-server health check
+Documentation=https://github.com/afraznein/KTPInfrastructure
+
+[Timer]
+# :07 so the health check at :17 reads this hour's scores.
+OnCalendar=*-*-* *:07:00
+RandomizedDelaySec=60
+Persistent=true
+
+[Install]
+WantedBy=timers.target
