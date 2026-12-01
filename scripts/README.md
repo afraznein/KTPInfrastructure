@@ -596,6 +596,16 @@ Creates a tarball of base DoD game files for deployment to new servers.
 ./package-dod-base.sh [source_path] [output_path]
 ```
 
+### audit-static-pages.py
+Read-only drift check for the static pages under `sites/`: fetches each tracked page's public URL
+and compares the md5 of what is served with the tracked file. One GET per page, nothing written but
+an optional `--out` report. Exit 0 all match, 1 a page differs, 2 a page could not be fetched. The
+page-to-URL map and the serving paths are in `sites/README.md`.
+
+```bash
+python3 audit-static-pages.py [--out report.txt]
+```
+
 ### precache_audit.py
 Fleet-wide precache-gap audit. Cross-references map-declared asset references against the actual on-disk state of every game-server instance + FastDL. Surfaces files that are referenced (and could be precached on map load) but missing on one or more hosts → crash candidates when those hosts rotate to the relevant map.
 
