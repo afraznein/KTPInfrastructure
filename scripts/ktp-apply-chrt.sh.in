@@ -1,0 +1,42 @@
+#!/bin/bash
+# KTP Game Server CPU Pinning + Real-Time Scheduling
+# Run by: ktp-chrt.timer (every 5 minutes)
+# Purpose: Safety net - ensures scheduling survives process restarts
+# Primary setting is done by ktp-scheduled-restart.sh at boot
+# Rendered from KTPInfrastructure scripts/ktp-apply-chrt.sh.in by
+# scripts/deploy-chrt-service.sh and provision/provision-gameserver.sh.
+@CPU_COMMENT@
+@CPU_MAP_LINE@
+
+# Re-assert the performance governor every run. intel_pstate boots in powersave,
+# and rc.local's early set can be reset before cpufreq init finishes, so the
+# governor must be re-asserted after boot (this runs at OnBootSec=60 + every 5m).
+# Done before the no-servers early-exit so it holds even with servers stopped.
+for g in /sys/devices/system/cpu/cpu*/cpufreq/scaling_governor; do
+    [ "$(cat "$g" 2>/dev/null)" != performance ] && echo performance > "$g" 2>/dev/null
+done
+
+pids=$(pgrep -f hlds_linux 2>/dev/null)
+[ -z "$pids" ] && exit 0
+
+# Check all processes - at 5-minute intervals the overhead is negligible
+for pid in $pids; do
+    port=$(tr '\0' ' ' < /proc/$pid/cmdline 2>/dev/null | grep -oP '(?<=-port )\d+')
+    [ -z "$port" ] && port=$(ps -p "$pid" -o args= 2>/dev/null | grep -oP '(?<=-port )\d+')
+    [ -z "$port" ] && continue
+
+    target_cpu=${PORT_CPU_MAP[$port]}
+    [ -z "$target_cpu" ] && continue
+
+    # Pin to designated CPU
+    current=$(taskset -cp "$pid" 2>/dev/null | grep -oP '(?<=: ).*')
+    [ "$current" != "$target_cpu" ] && sudo taskset -cp "$target_cpu" "$pid" 2>/dev/null && \
+        logger -t ktp-chrt "Pinned port $port PID $pid to CPU $target_cpu"
+
+    # Apply SCHED_FIFO priority 50
+    policy=$(chrt -p "$pid" 2>/dev/null | grep -o 'SCHED_[A-Z]*')
+    [ "$policy" != "SCHED_FIFO" ] && sudo chrt -f -p 50 "$pid" 2>/dev/null && \
+        logger -t ktp-chrt "Applied SCHED_FIFO 50 to port $port PID $pid"
+done
+
+exit 0
