@@ -53,7 +53,9 @@ verdict was reached, and they are distinct because a run that contacted no host
 must not look like a run that found nothing wrong:
   0  GREEN
   1  not GREEN (red/yellow/unreachable) -- a verdict
-  2  fatal: the reference host was unreachable or returned an empty manifest
+  2  fatal: the reference host was unreachable or returned an empty manifest,
+     or --check-runtime was asked for and the reference's rcon leg failed or
+     returned no plugin table, so no instance's loaded build was compared
   3  the freshness guard refused -- raised by ktp_script_freshness, not here,
      and already documented as 3 in the deploy ledger's verify leg
   4  refused before starting: a required credential is not configured
@@ -181,24 +183,14 @@ SCOPE_GLOBS = {
 ENGINE_GLOBS = ["../engine_i486.so", "../hlds_linux", "../libsteam_api.so"]
 
 # Paths intentionally NOT deployed to the full fleet. Missing-on-target for
-# these is reported as INFO (informational, not drift). Maintain explicitly
-# here — if you want a plugin to be considered "must-be-everywhere," remove
-# it from this set.
-KNOWN_PARTIAL_DEPLOYS: set[str] = {
-    # Jimmy's external-contributor plugin. Released at his pace, deployed
-    # only to a subset of instances (currently ATL1, DAL1, DEN5 per
-    # 2026-05-02 verify-deploy first run). Not a deploy gap.
-    "addons/ktpamx/plugins/KTPHudObserver.amxx",
-}
+# these is reported as INFO (informational, not drift). Empty on purpose:
+# KTPHudObserver is enabled on every instance because the league site reads its
+# feed, so a missing copy is RED even though we do not stage that plugin.
+KNOWN_PARTIAL_DEPLOYS: set[str] = set()
 
-# Same allowlist for runtime version checks — but keyed on PLUGIN_NAME (the
-# string the plugin passes to KTP_RegisterVersion), not the .amxx filename.
-# `KTP_RegisterVersion` emits the display name from the plugin's
-# `PLUGIN_NAME` macro, which by convention has spaces (e.g. "KTP HUD Observer"
-# vs file `KTPHudObserver.amxx`). Maintain in sync with KNOWN_PARTIAL_DEPLOYS.
-KNOWN_PARTIAL_RUNTIME: set[str] = {
-    "KTP HUD Observer",
-}
+# Same allowlist for runtime version checks, keyed on the PLUGIN_NAME a plugin
+# passes to KTP_RegisterVersion ("KTP HUD Observer"), not the .amxx filename.
+KNOWN_PARTIAL_RUNTIME: set[str] = set()
 
 
 # ──────────────────────────────────────────────────────────────────────────
@@ -482,6 +474,12 @@ def verify_fleet(reference: str, scope: str, include_engine: bool,
                   file=sys.stderr)
         except Exception as e:
             ref_runtime_error = f"{type(e).__name__}: {e}"
+        # A wrong rcon password answers "Bad rcon_password." with no table, so an
+        # empty parse is as much a failure as an exception.
+        if ref_runtime_error is None and not ref_runtime:
+            ref_runtime_error = ("reference answered amx_ktp_versions with no plugin "
+                                 "table (wrong rcon password, or nothing loaded)")
+        if ref_runtime_error:
             print(f"[verify-deploy] reference runtime FAILED: {ref_runtime_error}",
                   file=sys.stderr)
 
@@ -645,6 +643,11 @@ def verify_fleet(reference: str, scope: str, include_engine: bool,
     if check_runtime:
         report["reference"]["runtime_plugins"] = sorted(ref_runtime.keys())
         report["reference"]["runtime_error"] = ref_runtime_error
+        if ref_runtime_error:
+            # The full report is kept so the soak suite can still name the cause.
+            report["overall"] = "red"
+            report["error"] = ("--check-runtime was asked for and no instance's loaded "
+                               f"build was compared: {ref_runtime_error}")
     return report
 
 
