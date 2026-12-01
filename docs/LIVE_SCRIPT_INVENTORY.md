@@ -161,7 +161,7 @@ DRIFT 1, TEMPLATED 2, EXTERNAL 5, MATCH 116.
 - `/opt/support-web/app/config.py` `39d9c315` = `KTPInfrastructure:sites/support-web/app/config.py` @ `e4db6bab07` SUPERSEDED
 - `/opt/support-web/app/hostname.py` `82766609` = `KTPInfrastructure:services/support-poller/app/hostname.py` @ `3e9e398e5d`
 - `/opt/support-web/app/main.py` `261efac5` = `KTPInfrastructure:sites/support-web/app/main.py` @ `871d2365ae` SUPERSEDED
-- `/opt/support-web/app/poller.py` `085d4d74` = `KTPInfrastructure:services/support-poller/app/poller.py` @ `3e9e398e5d`
+- `/opt/support-web/app/poller.py` `085d4d74` = `KTPInfrastructure:services/support-poller/app/poller.py` @ `3e9e398e5d` SUPERSEDED
 - `/opt/support-web/app/relay.py` `f3258127` = `KTPInfrastructure:sites/support-web/app/relay.py` @ `871d2365ae`
 - `/opt/support-web/app/reports.py` `dd91445d` = `KTPInfrastructure:sites/support-web/app/reports.py` @ `d194750f71`
 - `/opt/support-web/app/season.py` `73c1c827` = `KTPInfrastructure:sites/support-web/app/season.py` @ `dbed070332`
