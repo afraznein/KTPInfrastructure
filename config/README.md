@@ -41,20 +41,24 @@ Configuration for `docker-compose.local.yml` (local game server containers):
 
 ### Manual Deployment
 
-Copy config files to each server instance:
+Copy only the files you filled in, one by one, to each server instance:
 
 ```bash
-scp config/online/*.ini dodserver@server:~/dod-27015/serverfiles/dod/addons/ktpamx/configs/
+scp config/online/discord.ini config/online/hltv_recorder.ini     dodserver@server:~/dod-27015/serverfiles/dod/addons/ktpamx/configs/
 ```
+
+Never copy `*.ini` wholesale: `plugins.ini` and `modules.ini` here are reference
+copies, and a glob would overwrite the live per-instance files with them. Diff
+against the instance first.
 
 ## Customization
 
 These configs are templates. After deployment, you need to fill in:
 
 1. **discord.ini**
-   - `relay_url` - Your Cloud Run Discord Relay URL
-   - `auth_secret` - Shared authentication secret
-   - `match_channel` - Discord channel ID for match notifications
+   - `discord_relay_url` - Your Cloud Run Discord Relay URL
+   - `discord_auth_secret` - Shared authentication secret
+   - `discord_channel_id` and the `discord_channel_id_*` keys - Discord channel IDs per match type
 
 2. **hltv_recorder.ini**
    - `hltv_api_key` - API authentication key

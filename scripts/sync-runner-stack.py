@@ -84,8 +84,8 @@ Env: KTP_TIER2_SSH_HOST (required)   KTP_TIER2_SSH_USER (default root)
      KTP_TIER2_TREE (default /opt/ktp-tier2-runner/serverfiles)
      KTP_DRIFT_REF_HOST (required)   KTP_DRIFT_REF_TREE (default dod-27015/serverfiles)
      GAME_SSH_USER (default dodserver)  GAME_SSH_PASSWORD
-No default hosts: this tool holds no IPs, and syncing a production runner
-from a guessed reference is worse than failing.
+No default hosts: both come from the environment, and syncing a production
+runner from a guessed reference is worse than failing.
 """
 
 import argparse

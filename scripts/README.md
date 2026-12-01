@@ -510,7 +510,7 @@ Backs up MySQL database and key configuration files.
 **Setup:**
 ```bash
 cp ktp-backup.sh.example ktp-backup.sh
-# Edit ktp-backup.sh and fill in MYSQL_PASS
+# Put the hlstatsx credentials in /root/.ktp-backup.my.cnf (mode 600); see the example's header
 ```
 
 **Deployed to:** `/opt/ktp-backup.sh` (data server)

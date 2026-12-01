@@ -46,8 +46,11 @@ Env (all optional):
   KTP_FLEET_SSH_KEY      per-person dodserver key (default ~/.ssh/ktp_deploy_ed25519 if present)
   KTP_DEPLOY_PASSWORD_FILE  shared-password fallback (default /etc/ktp-deploy/fleet-ssh-password)
   KTP_DEPLOY_ACTOR       honoured only for root, who otherwise has no name to record
+  KTP_DEPLOY_TIMEOUT     seconds before a hung child is stopped and the lock freed
+                         (default 7200)
 
-Exit codes: the child's, except 2 when this wrapper could not run it at all.
+Exit codes: the child's, except 2 when this wrapper could not run it at all or
+had to stop a child that overran KTP_DEPLOY_TIMEOUT.
 """
 from __future__ import annotations
 
@@ -88,7 +91,8 @@ def actor() -> str:
     """The person, never `root` when a person is knowable."""
     is_root = hasattr(os, "geteuid") and os.geteuid() == 0
     named = os.environ.get("KTP_DEPLOY_ACTOR", "").strip() if is_root else ""
-    sudo = os.environ.get("SUDO_USER", "").strip()
+    # Only sudo sets SUDO_USER for a root process; anyone else can export it.
+    sudo = os.environ.get("SUDO_USER", "").strip() if is_root else ""
     if named:
         return named
     if sudo and sudo != "root":
@@ -98,6 +102,37 @@ def actor() -> str:
         return getpass.getuser()
     except Exception:
         return "unknown"
+
+
+def child_timeout() -> float:
+    raw = os.environ.get("KTP_DEPLOY_TIMEOUT", "").strip()
+    try:
+        value = float(raw) if raw else 7200.0
+    except ValueError:
+        raise CouldNotLook("KTP_DEPLOY_TIMEOUT=%r is not a number of seconds" % raw)
+    if value <= 0:
+        raise CouldNotLook("KTP_DEPLOY_TIMEOUT must be positive, got %r" % raw)
+    return value
+
+
+def run_child(argv: list[str], cwd: str, env: dict[str, str]) -> int:
+    """Run the wrapped tool, but never hold stage.lock forever on a hang."""
+    limit = child_timeout()
+    proc = subprocess.Popen(argv, cwd=cwd, env=env)
+    try:
+        return proc.wait(timeout=limit)
+    except subprocess.TimeoutExpired:
+        # SIGTERM first so the child can run its own cleanup of a partial stage.
+        proc.terminate()
+        try:
+            proc.wait(timeout=60)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            proc.wait()
+        print("FATAL: %s ran past %.0fs and was stopped. What it staged is unknown: "
+              "run `ktp-wave-ledger.py sweep` before anything else." % (argv[1], limit),
+              file=sys.stderr)
+        return 2
 
 
 class Lock:
@@ -234,7 +269,7 @@ def main(argv: list[str] | None = None) -> int:
             print("[ktp-deploy] %s as %s from %s at %s" % (cmd, who, tree, record["commit"][:12]),
                   file=sys.stderr)
             print("[ktp-deploy] %s" % " ".join(shlex.quote(a) for a in full[1:]), file=sys.stderr)
-            record["rc"] = subprocess.run(full, cwd=tree, env=env).returncode
+            record["rc"] = run_child(full, tree, env)
     except Busy as exc:
         print("FATAL: %s. Nothing was run." % exc, file=sys.stderr)
         record["refused"] = str(exc)
