@@ -505,12 +505,12 @@ game server after the restart (`Received baseline` or `Connected to Game Server`
 `ktp-soak-verify.py` reads `journalctl -u hltv-restart`, which a cron job would not write.
 
 ### ktp-backup.sh
-Backs up MySQL database and key configuration files.
+Backs up the three MySQL databases the watchdog checks, and key configuration files. Touches the heartbeat the watchdog reads.
 
 **Setup:**
 ```bash
 cp ktp-backup.sh.example ktp-backup.sh
-# Put the hlstatsx credentials in /root/.ktp-backup.my.cnf (mode 600); see the example's header
+# Put credentials that can read all three databases in /root/.ktp-backup.my.cnf (mode 600); see the example's header
 ```
 
 **Deployed to:** `/opt/ktp-backup.sh` (data server)
