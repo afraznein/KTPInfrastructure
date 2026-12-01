@@ -27,6 +27,10 @@ name: Coordination check (reusable)
 # Requires an Actions secret COORD_DEPLOY_KEY in the calling repo: the private half of a
 # read-only SSH deploy key added to andsmit9/ktp-coordination. See that repo's README.
 #
+# The state lives in a private repo and most callers' Actions logs are public, so an error
+# here names only what the PR itself already says: never a successor slug, a Blocked-by
+# sentence, a deploy id or another repo's PR.
+#
 # If the coordination clone fails
 #
 # Symptom: the "Load coordination repo deploy key" or "Clone coordination repo" step
@@ -64,11 +68,22 @@ jobs:
         env:
           PR_BODY: ${{ github.event.pull_request.body }}
         run: |
-          SLUG=$(printf '%s\n' "$PR_BODY" | grep -oP '(?<=^Coordination-Workstream: ).+' | head -1 || true)
+          # tests/unit/test_coordination_gate_slug_status.py runs the block between these markers.
+          # --- BEGIN slug ---
+          # A body saved on Windows ends every line in CR, which used to ride along into the
+          # path and report a workstream that exists as unknown.
+          SLUG=$(printf '%s\n' "$PR_BODY" | tr -d '\r' | grep -oP '(?<=^Coordination-Workstream: ).+' | head -1 || true)
+          SLUG="${SLUG%"${SLUG##*[![:space:]]}"}"
           if [ -z "$SLUG" ]; then
             echo "::error::PR body is missing a 'Coordination-Workstream: <slug>' line. See the ktp-coordination repo README."
             exit 1
           fi
+          # The slug becomes a path, so nothing but a plain state-file name gets through.
+          if ! printf '%s' "$SLUG" | grep -qxE '[a-z0-9][a-z0-9-]*'; then
+            echo "::error::The Coordination-Workstream value is not a workstream slug: use lower-case letters, digits and hyphens only, with nothing else on the line."
+            exit 1
+          fi
+          # --- END slug ---
           echo "slug=$SLUG" >> "$GITHUB_OUTPUT"
 
       - name: Load coordination repo deploy key
@@ -84,31 +99,46 @@ jobs:
 
       - name: Verify workstream exists
         id: state
+        env:
+          SLUG: ${{ steps.slug.outputs.slug }}
         run: |
-          STATE="coord/state/${{ steps.slug.outputs.slug }}.md"
+          STATE="coord/state/${SLUG}.md"
           if [ ! -f "$STATE" ]; then
-            echo "::error::Unknown workstream '${{ steps.slug.outputs.slug }}' — no $STATE in ktp-coordination."
+            echo "::error::Unknown workstream '${SLUG}' — no $STATE in ktp-coordination."
             exit 1
           fi
           echo "path=$STATE" >> "$GITHUB_OUTPUT"
 
       - name: Verify workstream is not closed
+        env:
+          SLUG: ${{ steps.slug.outputs.slug }}
+          STATE_PATH: ${{ steps.state.outputs.path }}
         run: |
-          status=$(awk 'NR==1&&$0!="---"{exit} NR>1&&$0=="---"{exit} NR>1&&index($0,"status:")==1{sub("status:[ ]*","");print;exit}' "${{ steps.state.outputs.path }}")
+          # --- BEGIN status ---
+          status=$(awk 'NR==1&&$0!="---"{exit} NR>1&&$0=="---"{exit} NR>1&&index($0,"status:")==1{sub("status:[ ]*","");print;exit}' "$STATE_PATH" | tr -d '\r')
+          # Open statuses are listed, so a closed one spelled any other way still blocks.
           case "${status:-active}" in
+            active|paused) ;;
             done)
-              echo "::error::Workstream '${{ steps.slug.outputs.slug }}' is closed (status: done). Bump it to a new version (/bump) or open a new slug, then re-tag this PR."
+              echo "::error::Workstream '${SLUG}' is closed (status: done). Bump it to a new version (/bump) or open a new slug, then re-tag this PR."
               exit 1 ;;
             superseded)
-              succ=$(awk 'NR==1&&$0!="---"{exit} NR>1&&$0=="---"{exit} NR>1&&index($0,"superseded_by:")==1{sub("superseded_by:[ ]*","");print;exit}' "${{ steps.state.outputs.path }}")
-              echo "::error::Workstream '${{ steps.slug.outputs.slug }}' is superseded by '${succ}'. Tag the PR with the live version's slug."
+              echo "::error::Workstream '${SLUG}' is superseded. Its state file names the live version; tag the PR with that slug."
+              exit 1 ;;
+            *)
+              echo "::error::Workstream '${SLUG}' has a status this gate does not treat as open (only active and paused are). Correct it in ktp-coordination."
               exit 1 ;;
           esac
+          # --- END status ---
 
       - name: Verify this repo is in scope
+        env:
+          SLUG: ${{ steps.slug.outputs.slug }}
+          STATE_PATH: ${{ steps.state.outputs.path }}
+          REPO_NAME: ${{ inputs.repo_name }}
         run: |
-          if ! grep -qE "^\| *${{ inputs.repo_name }} *\|" "${{ steps.state.outputs.path }}"; then
-            echo "::error::Repo '${{ inputs.repo_name }}' is not listed in workstream '${{ steps.slug.outputs.slug }}''s Repos in scope table."
+          if ! grep -qE "^\| *${REPO_NAME} *\|" "$STATE_PATH"; then
+            echo "::error::Repo '${REPO_NAME}' is not listed in workstream '${SLUG}''s Repos in scope table."
             exit 1
           fi
 
@@ -116,6 +146,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+          SLUG: ${{ steps.slug.outputs.slug }}
+          STATE_PATH: ${{ steps.state.outputs.path }}
+          REPO_NAME: ${{ inputs.repo_name }}
+          PR_NUM: ${{ github.event.pull_request.number }}
         run: |
           # A blocked_by cell holds two different kinds of reference and they resolve
           # differently. A dpl- id is a DEPLOY, recorded in NEIN-DEPLOY.md; looking one
@@ -132,7 +166,7 @@ jobs:
           # scripts/test-coordination-row-select.sh extracts the awk between the markers
           # below and runs it against fixtures; move the markers and the test fails loudly.
           # --- BEGIN row-select ---
-          selection=$(awk -v want="${{ inputs.repo_name }}" -v pr="${{ github.event.pull_request.number }}" '
+          selection=$(awk -v want="$REPO_NAME" -v pr="$PR_NUM" '
             BEGIN { FS = "|"; insec = 0; n = 0; hit = 0
                     # pr reaches a dynamic regex below, so anything but digits is refused
                     # rather than compiled -- an unanchored id becomes a character class.
@@ -160,26 +194,26 @@ jobs:
               sub(/^[ \t]+/, "", out); sub(/[ \t]+$/, "", out)
               printf "%s\n%s\n", mode, out
             }
-          ' "${{ steps.state.outputs.path }}")
+          ' "$STATE_PATH")
           # --- END row-select ---
           mode=$(printf '%s\n' "$selection" | sed -n 1p)
           blocked_by=$(printf '%s\n' "$selection" | sed -n 2p)
-          pr_num="${{ github.event.pull_request.number }}"
+          pr_num="$PR_NUM"
           case "$mode" in
             row)
               echo "Using the Repos-in-scope row for PR #${pr_num}." ;;
             single)
-              echo "PR #${pr_num} has no row yet; '${{ inputs.repo_name }}' has exactly one row in this workstream, so that row applies." ;;
+              echo "PR #${pr_num} has no row yet; '${REPO_NAME}' has exactly one row in this workstream, so that row applies." ;;
             clear)
-              echo "PR #${pr_num} has no row yet, and no '${{ inputs.repo_name }}' row in this workstream carries a Blocked-by entry -- nothing to enforce." ;;
+              echo "PR #${pr_num} has no row yet, and no '${REPO_NAME}' row in this workstream carries a Blocked-by entry -- nothing to enforce." ;;
             none)
-              echo "::error::Repo '${{ inputs.repo_name }}' has no row under '## Repos in scope' in ${{ steps.state.outputs.path }}. Refusing rather than passing an unresolvable block."
+              echo "::error::Repo '${REPO_NAME}' has no row under '## Repos in scope' in ${STATE_PATH}. Refusing rather than passing an unresolvable block."
               exit 1 ;;
             ambiguous)
-              echo "::error::'${{ inputs.repo_name }}' has several rows in workstream '${{ steps.slug.outputs.slug }}', at least one carries a Blocked-by entry, and none names PR #${pr_num} -- which block applies is undecidable. Add this PR to its Repos-in-scope row (or add a row for it); guessing a row is how #547 ended up blocked on itself."
+              echo "::error::'${REPO_NAME}' has several rows in workstream '${SLUG}', at least one carries a Blocked-by entry, and none names PR #${pr_num} -- which block applies is undecidable. Add this PR to its Repos-in-scope row (or add a row for it); guessing a row is how #547 ended up blocked on itself."
               exit 1 ;;
             *)
-              echo "::error::Row selection produced no verdict for '${{ inputs.repo_name }}' (mode: '${mode}'). Refusing rather than continuing with an unknown Blocked-by state."
+              echo "::error::Row selection produced no verdict for '${REPO_NAME}' (mode: '${mode}'). Refusing rather than continuing with an unknown Blocked-by state."
               exit 1 ;;
           esac
           ledger="coord/NEIN-DEPLOY.md"
@@ -193,14 +227,14 @@ jobs:
             refs_only='^([[:space:]]*(dpl-[A-Za-z0-9._-]+|#?[0-9]+|https?://[^[:space:]]+/pull/[0-9]+))+[[:space:]]*$'
             # --- END refs-only ---
             if ! printf '%s' "$blocked_by" | grep -qE "$refs_only"; then
-              echo "::error::Blocked by a human-stated condition, not a reference this gate can resolve: \"$blocked_by\". Clear it in ktp-coordination, or restate the cell as a PR ref or dpl- id."
+              echo "::error::Blocked by a human-stated condition, not a reference this gate can resolve. Read this PR's Blocked-by cell in ktp-coordination, then clear it or restate it as a PR ref or dpl- id."
               exit 1
             fi
             for ref in $blocked_by; do
               case "$ref" in
                 dpl-*)
                   if [ ! -f "$ledger" ]; then
-                    echo "::error::Blocked by deploy $ref, but $ledger is missing, so the block cannot be resolved. Refusing rather than passing."
+                    echo "::error::Blocked by a deploy, but $ledger is missing, so the block cannot be resolved. Refusing rather than passing."
                     exit 1
                   fi
                   # The section runs from its own heading to the next deploy heading.
@@ -214,17 +248,17 @@ jobs:
                     inside { print }
                   ' "$ledger")
                   if [ -z "$section" ]; then
-                    echo "::error::Blocked by deploy $ref, which has no section in $ledger. Either add the deploy row or correct the blocked_by cell -- an unresolvable id must not pass silently."
+                    echo "::error::Blocked by a deploy id that has no section in $ledger. Either add the deploy row or correct the Blocked-by cell -- an unresolvable id must not pass silently."
                     exit 1
                   fi
                   # grep -c prints 0 and exits 1 when nothing matches; `|| true` keeps the
                   # zero without appending a second value to the capture.
                   outstanding=$(printf '%s\n' "$section" | grep -cE '^[[:space:]]*- \[ \]' || true)
                   if [ "$outstanding" != "0" ]; then
-                    echo "::error::Blocked by DEPLOY $ref, which still has $outstanding step(s) outstanding in NEIN-DEPLOY.md. This is a deploy nobody has finished, not a problem with this pull request."
+                    echo "::error::Blocked by a DEPLOY in this PR's Blocked-by cell that still has $outstanding step(s) outstanding in NEIN-DEPLOY.md. This is a deploy nobody has finished, not a problem with this pull request."
                     exit 1
                   fi
-                  echo "deploy $ref is complete -- not blocking"
+                  echo "a blocking deploy is complete -- not blocking"
                   ;;
                 \#[0-9]*|[0-9]*|*/pull/[0-9]*)
                   # `--json merged` is not a gh field (the list has mergedAt/mergedBy, no
@@ -233,17 +267,30 @@ jobs:
                   # GH_REPO is what makes a bare "547" or "#547" resolvable: nothing checks
                   # the caller out, so gh has no remote to infer a repo from. A full URL
                   # still wins over GH_REPO, which is how a cross-repo blocker resolves.
-                  state=$(gh pr view "${ref#\#}" --json state --jq .state 2>/dev/null || echo "unknown")
+                  case "$ref" in
+                    */pull/*) shown="a PR named in the Blocked-by cell"
+                              ref_repo=$(printf '%s' "$ref" | sed -nE 's#^https?://[^/]+/([^/]+/[^/]+)/pull/.*#\1#p') ;;
+                    *)        shown="PR #${ref#\#}"; ref_repo="$GH_REPO" ;;
+                  esac
+                  if ! state=$(gh pr view "${ref#\#}" --json state --jq .state 2>/dev/null); then
+                    # A public repo's token cannot see a private repo's PR, so that block
+                    # could never clear here; say so rather than calling it unmerged.
+                    if [ -z "$ref_repo" ] || ! gh api "repos/${ref_repo}" --silent 2>/dev/null; then
+                      echo "::error::Blocked by a PR in a repository this run's token cannot read, so the block can never clear from this check. Restate the Blocked-by cell (a dpl- id or a PR in this repo), or clear it in ktp-coordination once that PR merges."
+                      exit 1
+                    fi
+                    state="unknown"
+                  fi
                   if [ "$state" != "MERGED" ]; then
-                    echo "::error::Blocked by PR $ref, which is not merged yet (state: $state)."
+                    echo "::error::Blocked by ${shown}, which is not merged yet (state: $state)."
                     exit 1
                   fi
-                  echo "PR $ref is merged -- not blocking"
+                  echo "${shown} is merged -- not blocking"
                   ;;
                 *)
                   # Unreachable while the refs_only guard above holds; if the two ever
                   # disagree, refuse rather than fall out of the case having checked nothing.
-                  echo "::error::Blocked by '$ref', which is neither a deploy id nor a PR reference. Refusing rather than passing an unresolvable block."
+                  echo "::error::A Blocked-by entry is neither a deploy id nor a PR reference. Refusing rather than passing an unresolvable block."
                   exit 1
                   ;;
               esac
