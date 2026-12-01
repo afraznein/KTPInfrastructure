@@ -268,10 +268,10 @@ ran read-only against the live box and passed every check.
 
 ## After the cutover
 
-- `sync-runner-stack.py` and `stage-runner.py` SFTP in as root. An overwritten file keeps its
-  owner; a **new** file or directory lands root-owned, and a root-owned directory blocks
-  the runner's writes. Run `chown -R ktp-tier2:ktp-tier2 $RUN/serverfiles` after every sync
-  until those tools do it themselves.
+- `sync-runner-stack.py` and `stage-runner.py` SFTP in as root, then give each file they
+  wrote (and the manifest or sync record) the owner of `$RUN/serverfiles` with
+  `chown --reference`, and fail if that does not complete. Neither creates a directory
+  inside the tree. A file put there by hand still lands root-owned: `chown` it the same way.
 - Still to do, with the runner already de-rooted: open the stack-drift checker's files with
   `O_NOFOLLOW` (it runs as root over a tree the runner now owns), have the crash reporter
   skip cores owned by `ktp-tier2`, and move the relay credential the runner reads to a

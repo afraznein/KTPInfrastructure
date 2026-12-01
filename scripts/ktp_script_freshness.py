@@ -513,6 +513,12 @@ def check(script_path, also=()):
     if not top:
         return _check_installed(script_path, ref, also)
     repo = os.path.abspath(os.environ.get("KTP_FRESHNESS_REPO") or top)
+    # A stale guard passes stale callers, so it checks itself when it was loaded
+    # from beside the caller.
+    me = os.path.abspath(__file__)
+    if os.path.dirname(me) == here and me != script_path:
+        also = (*also, os.path.basename(me))
+    also = tuple(dict.fromkeys(also))
 
     targets = []
     for path in (script_path, *(os.path.join(here, name) for name in also)):
