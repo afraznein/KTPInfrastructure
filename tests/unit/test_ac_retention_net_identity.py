@@ -209,6 +209,7 @@ def run_script(tmp_path, env=None, script_text=None, rows=SEED, runs=1, interval
     full["STUB_SQL_LOG"] = str(sql_log)
     # A path that cannot exist, so sweep 1 takes its documented skip branch.
     full["UPLOADS_DIR"] = str(tmp_path / "no-such-uploads")
+    full["AC_RETENTION_STAMP"] = str(tmp_path / "state" / "last-success")
     full.update(env or {})
 
     for _ in range(runs):

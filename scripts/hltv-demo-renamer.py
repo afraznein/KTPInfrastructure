@@ -117,31 +117,34 @@ def hltv_port_to_friendly(hltv_port: int) -> Optional[str]:
 # AMXX log_amx() format:
 #   L 04/29/2026 - 21:50:57: [KTPHLTVRecorder.amxx] [KTP HLTV] MATCH_WINDOW_OPEN ...
 #
-# We match the [KTP HLTV] portion and split key=value pairs.
-_RE_WINDOW_OPEN = re.compile(
-    r"\[KTP HLTV\] MATCH_WINDOW_OPEN\s+(?P<kv>.+?)$"
-)
-_RE_WINDOW_CLOSE = re.compile(
-    r"\[KTP HLTV\] MATCH_WINDOW_CLOSE\s+(?P<kv>.+?)$"
+# Anchored on the timestamp and the plugin's own prefix: the marker text alone can
+# appear inside another plugin's line (chat, a player name) and forge a window.
+_RE_WINDOW_LINE = re.compile(
+    r"^L \d{2}/\d{2}/\d{4} - \d{2}:\d{2}:\d{2}: \[KTPHLTVRecorder\.amxx\] "
+    r"\[KTP HLTV\] MATCH_WINDOW_(?P<kind>OPEN|CLOSE)\s+(?P<kv>.+?)\s*$"
 )
 _RE_KV = re.compile(r"(\w+)=(\S+)")
+
+# These fields become part of a filename, so nothing that could leave DEMOS_DIR.
+_SAFE_VALUE = re.compile(r"^[A-Za-z0-9._-]+$")
+_FILENAME_FIELDS = ("match_id", "match_type", "map", "half")
 
 
 def parse_window_line(line: str) -> Optional[Tuple[str, Dict[str, str]]]:
     """Parse a MATCH_WINDOW_OPEN/CLOSE line.
 
     Returns (kind, kv_dict) where kind is "open" or "close", or None if the
-    line is unrelated.
+    line is unrelated, not the plugin's own, or carries an unsafe field value.
     """
-    m = _RE_WINDOW_OPEN.search(line)
-    if m:
-        kv = dict(_RE_KV.findall(m.group("kv")))
-        return ("open", kv)
-    m = _RE_WINDOW_CLOSE.search(line)
-    if m:
-        kv = dict(_RE_KV.findall(m.group("kv")))
-        return ("close", kv)
-    return None
+    m = _RE_WINDOW_LINE.match(line)
+    if m is None:
+        return None
+    kv = dict(_RE_KV.findall(m.group("kv")))
+    bad = [k for k in _FILENAME_FIELDS if k in kv and not _SAFE_VALUE.match(kv[k])]
+    if bad:
+        logging.warning("Window line rejected: unsafe %s value(s)", ",".join(bad))
+        return None
+    return (m.group("kind").lower(), kv)
 
 
 # Source filename produced by HLTV when cfg has `record auto_<friendly>`.
@@ -224,6 +227,9 @@ class State:
         tmp.write_text(json.dumps({
             "log_offsets": self.log_offsets,
             "last_read_ok": self.last_read_ok,
+            # The cleanup interlock checks every region here, so a region that has
+            # never been read counts as stale rather than as absent from the check.
+            "expected_regions": sorted(GAME_HOSTS),
             "open_windows": [asdict(w) for w in self.open_windows],
         }, indent=2))
         tmp.replace(STATE_FILE)
@@ -299,17 +305,97 @@ class HostTailer:
                     pass
                 setattr(self, obj_name, None)
 
-    def _today_log_path(self, port: int) -> str:
-        # AMXX rotates daily on the local server's date. Servers run TZ=ET so
-        # match midnight ET for log rotation; here we use the data server's
-        # local date which is also ET. Good enough — a few-second skew at
-        # midnight will resolve next poll.
-        date = datetime.now().strftime("%Y%m%d")
+    def _log_path(self, port: int, date: str) -> str:
+        # AMXX rotates daily on the game server's local date (ET), and the data
+        # server's local date is also ET.
         return f"/home/{self.user}/dod-{port}/serverfiles/dod/addons/ktpamx/logs/L{date}.log"
 
-    def _offset_key(self, port: int) -> str:
-        date = datetime.now().strftime("%Y%m%d")
+    def _offset_key(self, port: int, date: str) -> str:
         return f"{self.region}/{port}/{date}"
+
+    def _read_file(self, port: int, path: str, key: str, state: State,
+                   out: List[str]) -> Optional[bool]:
+        """Append new MATCH_WINDOW lines from one log file to `out`.
+
+        Returns True when the file was read to its last complete line (or is
+        absent), False when there was nothing new, None when the session failed
+        and has been dropped.
+        """
+        try:
+            stat = self._sftp.stat(path)  # type: ignore[union-attr]
+        except socket.timeout:
+            # Must precede the IOError clause: socket.timeout subclasses
+            # OSError, so the handler below would file a wedged session as
+            # "log absent" and skip the port forever.
+            logging.warning("[%s/%d] SFTP stat timed out — dropping session",
+                            self.region, port)
+            self._disconnect()
+            return None
+        except FileNotFoundError:
+            # Log doesn't exist yet (server not started today, or no plugin
+            # output yet). Skip silently — next poll will pick it up.
+            # paramiko maps SFTP_NO_SUCH_FILE to IOError(ENOENT), which
+            # Python 3 constructs as FileNotFoundError, so this still covers
+            # the benign case that the old broad IOError clause was for.
+            return True
+        except Exception as e:
+            # Everything else means the session is suspect, and reusing it is
+            # how a transient fault becomes permanent: _connect() returns
+            # early while self._ssh is set, so a torn transport is never
+            # replaced. A torn transport raises EOFError or SSHException,
+            # NEITHER an OSError -- so these escaped the old clause entirely
+            # -- while ConnectionResetError IS an OSError and would have been
+            # filed as "log absent" and skipped silently.
+            logging.warning("[%s/%d] stat failed: %s — dropping session",
+                            self.region, port, e)
+            self._disconnect()
+            return None
+
+        offset = state.log_offsets.get(key, 0)
+        if offset > stat.st_size:
+            # File rotated or truncated — start over.
+            logging.info("[%s/%d] log truncated (offset=%d size=%d), resetting",
+                         self.region, port, offset, stat.st_size)
+            offset = 0
+        if offset == stat.st_size:
+            return True
+
+        try:
+            with self._sftp.open(path, "r") as f:  # type: ignore[union-attr]
+                f.seek(offset)
+                chunk = f.read(stat.st_size - offset)
+        except socket.timeout:
+            logging.warning("[%s/%d] SFTP read timed out — dropping session",
+                            self.region, port)
+            self._disconnect()
+            return None
+        except Exception as e:
+            # Drop the session rather than reuse it: a torn transport
+            # raises here and every later poll would reuse the corpse.
+            logging.warning("[%s/%d] read failed: %s — dropping session",
+                            self.region, port, e)
+            self._disconnect()
+            return None
+
+        # Advance the offset only past the last COMPLETE line. The async
+        # line-buffered writer can be mid-line at read time; consuming a
+        # torn MATCH_WINDOW line parses wall_time=0 (open instantly
+        # abandoned / close scans the 1970 epoch) and silently loses the
+        # window's rename. The remainder re-reads next poll. Byte math on
+        # the raw chunk — the persisted offset is a byte offset.
+        raw = chunk if isinstance(chunk, bytes) else chunk.encode("utf-8")
+        last_nl = raw.rfind(b"\n")
+        if last_nl == -1:
+            return False  # no complete line yet — don't advance the offset
+        raw = raw[: last_nl + 1]
+        text = raw.decode("utf-8", errors="replace")
+        state.log_offsets[key] = offset + last_nl + 1
+
+        # Only retain MATCH_WINDOW lines; everything else is noise.
+        for line in text.splitlines():
+            if "MATCH_WINDOW_" in line:
+                out.append(line)
+        return state.log_offsets[key] == stat.st_size
 
     def read_new_lines(self, state: State) -> List[str]:
         """Returns concatenated new lines from all this host's instance logs."""
@@ -320,84 +406,34 @@ class HostTailer:
             self._disconnect()
             return []
 
+        now = datetime.now()
+        today = now.strftime("%Y%m%d")
+        yesterday = (now - timedelta(days=1)).strftime("%Y%m%d")
+
         all_lines: List[str] = []
         for port in self.ports:
-            path = self._today_log_path(port)
-            key = self._offset_key(port)
-            try:
-                stat = self._sftp.stat(path)  # type: ignore[union-attr]
-            except socket.timeout:
-                # Must precede the IOError clause: socket.timeout subclasses
-                # OSError, so the handler below would file a wedged session as
-                # "log absent" and skip the port forever.
-                logging.warning("[%s/%d] SFTP stat timed out — dropping session",
-                                self.region, port)
-                self._disconnect()
-                return all_lines
-            except FileNotFoundError:
-                # Log doesn't exist yet (server not started today, or no plugin
-                # output yet). Skip silently — next poll will pick it up.
-                # paramiko maps SFTP_NO_SUCH_FILE to IOError(ENOENT), which
-                # Python 3 constructs as FileNotFoundError, so this still covers
-                # the benign case that the old broad IOError clause was for.
-                continue
-            except Exception as e:
-                # Everything else means the session is suspect, and reusing it is
-                # how a transient fault becomes permanent: _connect() returns
-                # early while self._ssh is set, so a torn transport is never
-                # replaced. A torn transport raises EOFError or SSHException,
-                # NEITHER an OSError -- so these escaped the old clause entirely
-                # -- while ConnectionResetError IS an OSError and would have been
-                # filed as "log absent" and skipped silently.
-                logging.warning("[%s/%d] stat failed: %s — dropping session",
-                                self.region, port, e)
-                self._disconnect()
+            # Lines written to yesterday's file after the last poll before
+            # midnight are only reachable here; a CLOSE among them would
+            # otherwise leave the window open until the abandon timeout.
+            prev_key = self._offset_key(port, yesterday)
+            if prev_key in state.log_offsets:
+                drained = self._read_file(port, self._log_path(port, yesterday),
+                                          prev_key, state, all_lines)
+                if drained is None:
+                    return all_lines
+                if drained:
+                    del state.log_offsets[prev_key]
+
+            done = self._read_file(port, self._log_path(port, today),
+                                   self._offset_key(port, today), state, all_lines)
+            if done is None:
                 return all_lines
 
-            offset = state.log_offsets.get(key, 0)
-            if offset > stat.st_size:
-                # File rotated or truncated — start over.
-                logging.info("[%s/%d] log truncated (offset=%d size=%d), resetting",
-                             self.region, port, offset, stat.st_size)
-                offset = 0
-            if offset == stat.st_size:
-                continue
-
-            try:
-                with self._sftp.open(path, "r") as f:  # type: ignore[union-attr]
-                    f.seek(offset)
-                    chunk = f.read(stat.st_size - offset)
-            except socket.timeout:
-                logging.warning("[%s/%d] SFTP read timed out — dropping session",
-                                self.region, port)
-                self._disconnect()
-                return all_lines
-            except Exception as e:
-                # Drop the session rather than reuse it: a torn transport
-                # raises here and every later poll would reuse the corpse.
-                logging.warning("[%s/%d] read failed: %s — dropping session",
-                                self.region, port, e)
-                self._disconnect()
-                return all_lines
-
-            # Advance the offset only past the last COMPLETE line. The async
-            # line-buffered writer can be mid-line at read time; consuming a
-            # torn MATCH_WINDOW line parses wall_time=0 (open instantly
-            # abandoned / close scans the 1970 epoch) and silently loses the
-            # window's rename. The remainder re-reads next poll. Byte math on
-            # the raw chunk — the persisted offset is a byte offset.
-            raw = chunk if isinstance(chunk, bytes) else chunk.encode("utf-8")
-            last_nl = raw.rfind(b"\n")
-            if last_nl == -1:
-                continue  # no complete line yet — don't advance the offset
-            raw = raw[: last_nl + 1]
-            text = raw.decode("utf-8", errors="replace")
-            state.log_offsets[key] = offset + last_nl + 1
-
-            # Only retain MATCH_WINDOW lines; everything else is noise.
-            for line in text.splitlines():
-                if "MATCH_WINDOW_" in line:
-                    all_lines.append(line)
+        # Keys older than yesterday can never be read again.
+        prefix = f"{self.region}/"
+        for key in [k for k in state.log_offsets if k.startswith(prefix)]:
+            if key.rsplit("/", 1)[-1] < yesterday:
+                del state.log_offsets[key]
 
         # Reached only on a clean pass: every failure path above returns early.
         state.last_read_ok[self.region] = int(time.time())

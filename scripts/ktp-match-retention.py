@@ -3,6 +3,9 @@
 
 Dry-run is the default. Scheduled execution must pass --apply explicitly.
 Official, KTP OT, draft, draft OT, and unclassified matches are fail-closed.
+
+Exit: 0 the run completed, 2 mysql failed, 3 the ledger lock was held elsewhere,
+so nothing was considered for deletion.
 """
 
 from __future__ import annotations
@@ -14,6 +17,10 @@ import sys
 
 DEFAULT_DAYS = 14
 DATABASE = "hlstatsx"
+
+EXIT_MYSQL_FAILED = 2
+EXIT_LOCK_HELD = 3
+LOCK_HELD = "retention_lock=held"
 
 # Every known match-scoped table is explicit. New tables must be reviewed and
 # added deliberately; broad information_schema-driven deletion is too risky.
@@ -101,6 +108,8 @@ HAVING MAX(COALESCE(end_time, start_time)) < DATE_SUB(NOW(), INTERVAL {days} DAY
 def build_sql(days: int, apply: bool) -> str:
     prefix = (
         "SELECT GET_LOCK('ktp_team_score_ledger_v1', 0) INTO @retention_lock;\n"
+        "SELECT IF(@retention_lock = 1, 'retention_lock=acquired', "
+        f"'{LOCK_HELD}') AS retention_lock;\n"
         "START TRANSACTION;\n"
     )
     candidates = candidate_sql(days)
@@ -174,10 +183,24 @@ def main() -> int:
     proc = subprocess.run(
         [args.mysql_bin, "--batch", "--raw", args.database],
         input=sql,
+        stdout=subprocess.PIPE,
         text=True,
         check=False,
     )
-    return proc.returncode
+    sys.stdout.write(proc.stdout)
+    return exit_status(proc.returncode, proc.stdout)
+
+
+def exit_status(mysql_rc: int, output: str) -> int:
+    if mysql_rc != 0:
+        return EXIT_MYSQL_FAILED
+    # Without the lock the candidate set is empty by construction, which reads
+    # exactly like a night with nothing to purge.
+    if LOCK_HELD in output.split():
+        print("ktp-match-retention: ledger lock held elsewhere; nothing was "
+              "considered for deletion", file=sys.stderr)
+        return EXIT_LOCK_HELD
+    return 0
 
 
 if __name__ == "__main__":

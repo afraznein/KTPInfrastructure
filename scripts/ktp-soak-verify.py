@@ -43,6 +43,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
 from typing import Callable, List, Optional
+from zoneinfo import ZoneInfo
 
 
 # ──────────────────────────────────────────────────────────────────────────
@@ -89,6 +90,34 @@ def sh(cmd: str, timeout: int = 30, env: Optional[dict] = None) -> tuple[int, st
         return p.returncode, p.stdout.strip(), p.stderr.strip()
     except subprocess.TimeoutExpired:
         return -1, "", f"timeout after {timeout}s"
+
+
+def count_of(cmd: str, timeout: int = 30) -> Optional[int]:
+    """The number a `... | wc -l` pipeline printed, or None if it did not finish."""
+    rc, out, _ = sh(cmd, timeout=timeout)
+    if rc != 0 or not out.isdigit():
+        return None
+    return int(out)
+
+
+def uncounted(name: str, what: str) -> CheckResult:
+    # A count that never came back is not a zero.
+    return CheckResult(name=name, status=Status.RED,
+                       summary=f"could not count {what} (command failed or timed out)")
+
+
+MATCHDAY_TZ = ZoneInfo("America/New_York")
+
+
+def matchday_anchor(now: datetime) -> datetime:
+    """Sunday 12:00 ET of the most recent matchday at or before `now`."""
+    local = now.astimezone(MATCHDAY_TZ)
+    days_back = (local.weekday() - 6) % 7
+    anchor = (local - timedelta(days=days_back)).replace(
+        hour=12, minute=0, second=0, microsecond=0)
+    if anchor > local:
+        anchor -= timedelta(days=7)
+    return anchor
 
 
 # ──────────────────────────────────────────────────────────────────────────
@@ -275,15 +304,10 @@ def suite_post_matchday() -> SuiteResult:
     """
     result = SuiteResult(suite="post-matchday")
 
-    # The "since" anchor is Sunday 12:00 ET (16:00 UTC) of the most recent
-    # Sunday before now. Computed dynamically so the script works whether
-    # it fires Monday morning OR is run manually mid-week.
-    now = datetime.now(timezone.utc)
-    days_back = (now.weekday() - 6) % 7  # 0 if today IS Sunday, else days since Sunday
-    if days_back == 0 and now.hour < 16:  # Sunday before noon ET → use last Sunday
-        days_back = 7
-    sunday = (now - timedelta(days=days_back)).replace(hour=16, minute=0, second=0, microsecond=0)
-    since_iso_local = (sunday - timedelta(hours=4)).strftime("%Y-%m-%d %H:%M:%S")  # journalctl wants local
+    # One anchor for journalctl and find alike. Both read `@<epoch>` as an
+    # absolute instant, so neither depends on the box's own time zone.
+    sunday = matchday_anchor(datetime.now(timezone.utc))
+    since = f"@{int(sunday.timestamp())}"
     since_label = sunday.strftime("%Y-%m-%d 12:00 ET")
 
     # ── 1. Renamer service ──
@@ -328,14 +352,15 @@ def suite_post_matchday() -> SuiteResult:
         ))
 
     # ── 3. Renames since Sunday matchday ──
-    rc, out, _ = sh(
-        f'journalctl -u hltv-demo-renamer --since "{since_iso_local}" --no-pager 2>&1 | grep "Renamed:" | wc -l'
+    rename_count = count_of(
+        f'journalctl -u hltv-demo-renamer --since "{since}" --no-pager 2>&1 | grep "Renamed:" | wc -l'
     )
-    rename_count = int(out) if out.isdigit() else 0
-    if rename_count > 0:
+    if rename_count is None:
+        result.checks.append(uncounted(f"Renames since {since_label}", "renames"))
+    elif rename_count > 0:
         # Get a sample of canonical names to verify single-friendly format
         _, sample, _ = sh(
-            f'journalctl -u hltv-demo-renamer --since "{since_iso_local}" --no-pager 2>&1 | grep "Renamed:" | tail -3'
+            f'journalctl -u hltv-demo-renamer --since "{since}" --no-pager 2>&1 | grep "Renamed:" | tail -3'
         )
         result.checks.append(CheckResult(
             name=f"Renames since {since_label}",
@@ -347,11 +372,12 @@ def suite_post_matchday() -> SuiteResult:
         # Zero renames could mean: (a) no matches played Sunday (unusual but possible),
         # (b) renamer is broken. Differentiate by checking whether any auto-* files
         # were created during the window.
-        rc, n_auto, _ = sh(
-            f"find /home/hltvserver/hlds/dod -maxdepth 1 -name 'auto_*.dem' -newermt '{sunday.strftime('%Y-%m-%d %H:%M:%S')}' 2>/dev/null | wc -l"
+        n_auto = count_of(
+            f"find /home/hltvserver/hlds/dod -maxdepth 1 -name 'auto_*.dem' -newermt '{since}' 2>/dev/null | wc -l"
         )
-        n_auto = int(n_auto) if n_auto.isdigit() else 0
-        if n_auto == 0:
+        if n_auto is None:
+            result.checks.append(uncounted(f"Renames since {since_label}", "new auto-*.dem"))
+        elif n_auto == 0:
             result.checks.append(CheckResult(
                 name=f"Renames since {since_label}",
                 status=Status.YELLOW,
@@ -379,12 +405,13 @@ def suite_post_matchday() -> SuiteResult:
     # log line is INTENTIONALLY EXCLUDED here — that's a single-file-match case
     # with data preserved, no operator action needed (was the bulk of the prior
     # YELLOW noise pre-fix).
-    rc, out, _ = sh(
-        f'journalctl -u hltv-demo-renamer --since "{since_iso_local}" --no-pager 2>&1 '
+    loss_count = count_of(
+        f'journalctl -u hltv-demo-renamer --since "{since}" --no-pager 2>&1 '
         f'| grep -E "no matching auto-\\* files in mtime|Deferred-rename abandon|Abandoning stale window|Orphaned window" | wc -l'
     )
-    loss_count = int(out) if out.isdigit() else 0
-    if loss_count == 0:
+    if loss_count is None:
+        result.checks.append(uncounted("Recording-loss / abandon warnings", "renamer warnings"))
+    elif loss_count == 0:
         result.checks.append(CheckResult(
             name="Recording-loss / abandon warnings",
             status=Status.GREEN,
@@ -392,7 +419,7 @@ def suite_post_matchday() -> SuiteResult:
         ))
     else:
         _, detail, _ = sh(
-            f'journalctl -u hltv-demo-renamer --since "{since_iso_local}" --no-pager 2>&1 '
+            f'journalctl -u hltv-demo-renamer --since "{since}" --no-pager 2>&1 '
             f'| grep -E "no matching auto-\\* files in mtime|Deferred-rename abandon|Abandoning stale window|Orphaned window" | head -10'
         )
         result.checks.append(CheckResult(
@@ -403,11 +430,12 @@ def suite_post_matchday() -> SuiteResult:
         ))
 
     # ── 5. Errors / exceptions ──
-    rc, out, _ = sh(
-        f'journalctl -u hltv-demo-renamer --since "{since_iso_local}" --no-pager 2>&1 | grep -iE "error|fail|exception|traceback" | wc -l'
+    err_count = count_of(
+        f'journalctl -u hltv-demo-renamer --since "{since}" --no-pager 2>&1 | grep -iE "error|fail|exception|traceback" | wc -l'
     )
-    err_count = int(out) if out.isdigit() else 0
-    if err_count == 0:
+    if err_count is None:
+        result.checks.append(uncounted("No errors in journal", "renamer error lines"))
+    elif err_count == 0:
         result.checks.append(CheckResult(
             name="No errors in journal",
             status=Status.GREEN,
@@ -415,7 +443,7 @@ def suite_post_matchday() -> SuiteResult:
         ))
     else:
         _, detail, _ = sh(
-            f'journalctl -u hltv-demo-renamer --since "{since_iso_local}" --no-pager 2>&1 | grep -iE "error|fail|exception|traceback" | head -10'
+            f'journalctl -u hltv-demo-renamer --since "{since}" --no-pager 2>&1 | grep -iE "error|fail|exception|traceback" | head -10'
         )
         result.checks.append(CheckResult(
             name="No errors in journal",
@@ -425,11 +453,12 @@ def suite_post_matchday() -> SuiteResult:
         ))
 
     # ── 6. Portal populated since Sunday ──
-    rc, out, _ = sh(
-        f'find /home/hltvserver/hlds/dod/demos -name "*.dem" -newermt "{sunday.strftime("%Y-%m-%d %H:%M:%S")}" 2>/dev/null | wc -l'
+    portal_count = count_of(
+        f'find /home/hltvserver/hlds/dod/demos -name "*.dem" -newermt "{since}" 2>/dev/null | wc -l'
     )
-    portal_count = int(out) if out.isdigit() else 0
-    if portal_count > 0:
+    if portal_count is None:
+        result.checks.append(uncounted(f"Portal populated since {since_label}", "portal demos"))
+    elif portal_count > 0:
         result.checks.append(CheckResult(
             name=f"Portal populated since {since_label}",
             status=Status.GREEN,
@@ -450,11 +479,13 @@ def suite_post_matchday() -> SuiteResult:
         ))
 
     # ── 7. Double-friendly sanity check (regression guard for the 1.5.11 fix) ──
-    rc, out, _ = sh(
+    dbl_friendly = count_of(
         r'find /home/hltvserver/hlds/dod/demos -name "*.dem" -mmin -2880 2>/dev/null | xargs -I{} basename {} 2>/dev/null | grep -E "\-([A-Z]+[0-9]+)-\1" | wc -l'
     )
-    dbl_friendly = int(out) if out.isdigit() else 0
-    if dbl_friendly == 0:
+    if dbl_friendly is None:
+        result.checks.append(uncounted("No double-friendly demos (1.5.11 regression check)",
+                                       "double-friendly demos"))
+    elif dbl_friendly == 0:
         result.checks.append(CheckResult(
             name="No double-friendly demos (1.5.11 regression check)",
             status=Status.GREEN,
@@ -497,7 +528,7 @@ def suite_post_matchday() -> SuiteResult:
     # journal, not a flat file. We want to confirm the most recent fire
     # produced a "restart complete" line and didn't error out.
     rc, completion, _ = sh(
-        f'journalctl -u hltv-restart --since "{since_iso_local}" --no-pager 2>/dev/null '
+        f'journalctl -u hltv-restart --since "{since}" --no-pager 2>/dev/null '
         '| grep -iE "scheduled restart complete|restart complete" | tail -1'
     )
     # Exclude the script's success summary line ("N succeeded, 0 failed") from
@@ -506,13 +537,14 @@ def suite_post_matchday() -> SuiteResult:
     # post-matchday: the restart logged `[03:00:01 EST] 24 succeeded, 0 failed`
     # and check 9 flagged that one line as an error. A real partial failure
     # would say `23 succeeded, 1 failed` — also matched, also (correctly) flagged.
-    rc, errors, _ = sh(
-        f'journalctl -u hltv-restart --since "{since_iso_local}" --no-pager 2>/dev/null '
+    err_count_restart = count_of(
+        f'journalctl -u hltv-restart --since "{since}" --no-pager 2>/dev/null '
         r'| grep -vE "succeeded, 0 failed$" '
         '| grep -iE "error|failed|fatal" | wc -l'
     )
-    err_count_restart = int(errors) if errors.isdigit() else 0
-    if completion and err_count_restart == 0:
+    if err_count_restart is None:
+        result.checks.append(uncounted("HLTV restart timer", "restart error lines"))
+    elif completion and err_count_restart == 0:
         # Strip systemd journal prefix (date/host/unit) for readability
         m = re.search(r'\[(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}[^]]*)\]\s*(.*)', completion)
         if m:
@@ -615,6 +647,7 @@ def suite_post_restart() -> SuiteResult:
         with open(out_path) as f:
             report = json.load(f)
     except Exception as e:
+        _remove_quietly(out_path)
         said = "\n".join(s for s in (err, out) if s)
         result.checks.append(CheckResult(
             name="ktp-verify-deploy invocation",
@@ -623,6 +656,7 @@ def suite_post_restart() -> SuiteResult:
             detail=said[-500:] if said else None,
         ))
         return result
+    _remove_quietly(out_path)
 
     # Reference manifest sanity
     ref = report.get("reference", {})
@@ -661,14 +695,6 @@ def suite_post_restart() -> SuiteResult:
 
     # Per-status rollup across all instances
     counts = report.get("counts", {})
-    overall = report.get("overall", "?")
-
-    # Map verify-deploy status to suite status
-    suite_status = {
-        "green":  Status.GREEN,
-        "yellow": Status.YELLOW,
-        "red":    Status.RED,
-    }.get(overall, Status.YELLOW)
 
     # Per-status detail
     instances = report.get("instances", {})
@@ -730,9 +756,10 @@ def suite_post_restart() -> SuiteResult:
         ))
 
     if unreachable:
+        # RED, so --quiet-yellow cannot hide an instance nobody looked at.
         result.checks.append(CheckResult(
             name="Unreachable instances",
-            status=Status.YELLOW,
+            status=Status.RED,
             summary=f"⚠ {len(unreachable)} instance(s) unreachable",
             detail=", ".join(l for l, _ in unreachable),
         ))
@@ -745,6 +772,13 @@ def suite_post_restart() -> SuiteResult:
         ))
 
     return result
+
+
+def _remove_quietly(path: str) -> None:
+    try:
+        os.remove(path)
+    except OSError:
+        pass
 
 
 def runtime_coverage(report: dict) -> CheckResult:
