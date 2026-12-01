@@ -56,7 +56,12 @@ def _pending(state_dir: Path, run_id: str) -> Path:
 
 def _gate(work: Path, gate_state: Path, drift: str) -> dict[str, str]:
     work.mkdir(parents=True, exist_ok=True)
-    (work / "audit-stdout.txt").write_text("", newline="\n")
+    (work / "audit-stdout.txt").write_text("hosts reached: 5/5\n", newline="\n")
+    # The status each collect step records; the gate decides on these.
+    statuses = {"audit.rc": 0, "restart-drift.rc": 1 if "DRIFT:" in drift else 0,
+                "distribute-drift.rc": 0, "config-key-drift.rc": 0}
+    for name, status in statuses.items():
+        (work / name).write_text("%d\n" % status, newline="\n")
     (work / "audit-report.md").write_text("", newline="\n")
     (work / "restart-drift.txt").write_text(drift, newline="\n")
     (work / "distribute-drift.txt").write_text(
