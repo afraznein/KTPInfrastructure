@@ -6,9 +6,7 @@
 #   make build-engine       - Build only KTPReHLDS
 #   make build-amxx         - Build only KTPAMXX
 #   make build-plugins      - Build only plugins
-#   make deploy             - Deploy to all clusters
-#   make deploy-atlanta     - Deploy to Atlanta cluster
-#   make deploy-plugins     - Deploy only plugins to all clusters
+#   make deploy             - Retired; prints where the wave tooling is
 #   make local-build        - Build runtime game server image for local dev
 #   make local-up           - Start local game server(s)
 #   make clean              - Remove build artifacts
@@ -225,42 +223,14 @@ verify-plugin-artifacts:
 # Deployment Targets
 # ============================================
 
-.PHONY: deploy deploy-atlanta deploy-dallas deploy-denver deploy-plugins configure-names
+.PHONY: deploy deploy-atlanta deploy-dallas deploy-denver deploy-plugins deploy-plugins-atlanta deploy-plugins-dallas configure-names configure-names-atlanta configure-names-dallas
 
-# Deploy to all clusters
-deploy:
-	@echo "Deploying version $(VERSION) to all clusters..."
-	$(PYTHON) deploy/deploy.py --all --version $(VERSION)
-
-# Deploy to specific cluster
-deploy-atlanta:
-	$(PYTHON) deploy/deploy.py --cluster atlanta --version $(VERSION)
-
-deploy-dallas:
-	$(PYTHON) deploy/deploy.py --cluster dallas --version $(VERSION)
-
-deploy-denver:
-	$(PYTHON) deploy/deploy.py --cluster denver --version $(VERSION)
-
-# Deploy only plugins
-deploy-plugins:
-	$(PYTHON) deploy/deploy.py --all --component plugins --version $(VERSION)
-
-deploy-plugins-atlanta:
-	$(PYTHON) deploy/deploy.py --cluster atlanta --component plugins --version $(VERSION)
-
-deploy-plugins-dallas:
-	$(PYTHON) deploy/deploy.py --cluster dallas --component plugins --version $(VERSION)
-
-# Configure server names (LinuxGSM hostname/servername)
-configure-names:
-	$(PYTHON) deploy/deploy.py --all --component plugins --configure-names --version $(VERSION)
-
-configure-names-atlanta:
-	$(PYTHON) deploy/deploy.py --cluster atlanta --component plugins --configure-names --version $(VERSION)
-
-configure-names-dallas:
-	$(PYTHON) deploy/deploy.py --cluster dallas --component plugins --configure-names --version $(VERSION)
+# The fleet is staged with scripts/stage-wave.py; nothing here pushes to a server.
+deploy deploy-atlanta deploy-dallas deploy-denver deploy-plugins deploy-plugins-atlanta deploy-plugins-dallas configure-names configure-names-atlanta configure-names-dallas:
+	@echo "make $@ is retired: this Makefile no longer deploys anything."
+	@echo "Stage a fleet wave with scripts/stage-wave.py (see docs/DEPLOYING.md and"
+	@echo "docs/RELEASE_CHECKLISTS.md); the 03:00 ET nightly restart activates it."
+	@exit 1
 
 # ============================================
 # Local Development Targets
@@ -547,13 +517,8 @@ help:
 	@echo "  make build-curl      - Build KTPAmxxCurl only"
 	@echo "  make build-plugins   - Build all plugins"
 	@echo ""
-	@echo "Deploy targets:"
-	@echo "  make deploy          - Deploy to all clusters"
-	@echo "  make deploy-atlanta  - Deploy to Atlanta cluster"
-	@echo "  make deploy-dallas   - Deploy to Dallas cluster"
-	@echo "  make deploy-denver   - Deploy to Denver cluster (PRODUCTION)"
-	@echo "  make deploy-plugins  - Deploy only plugins to all"
-	@echo "  make configure-names - Configure server names (all clusters)"
+	@echo "Deploy:"
+	@echo "  Fleet waves are staged with scripts/stage-wave.py (docs/DEPLOYING.md)."
 	@echo ""
 	@echo "Local development:"
 	@echo "  make refresh         - Rebuild all KTP components (no-cache) + stamp SOURCE_SHAs"

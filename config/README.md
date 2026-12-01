@@ -39,16 +39,6 @@ Configuration for `docker-compose.local.yml` (local game server containers):
 
 ## Usage
 
-### With deploy.py
-
-```bash
-# Deploy with online profile (default)
-python deploy/deploy.py --cluster atlanta --version 20260127 --with-configs
-
-# Deploy with LAN profile
-python deploy/deploy.py --cluster <lan-box> --version 20260127 --profile lan --with-configs
-```
-
 ### Manual Deployment
 
 Copy config files to each server instance:
