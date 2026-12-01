@@ -27,12 +27,17 @@ could-not-look. It was already the majority convention.
   root it used to print `fully activated` and exit 0.
 - `ktp-monitor-patch-check.sh`: no instance found is 2, not the 1 it shares with
   a broken monitor patch.
-- `ktp-install-freshness.sh`: could-not-run is 2 (was 1). Any report-child
-  status other than 0 and 1 writes no result, and so does a traceback under
-  exit 1, which was being read as stale rows.
+- `ktp-install-freshness.sh`: could-not-run is 2 (was 1), including an
+  unguarded command failure, through an `ERR` trap. Any report-child status
+  other than 0 and 1 writes no result, and so does a traceback under exit 1,
+  which was being read as stale rows.
+- `audit-config-key-drift.py`: exit 3 when the only shortfall is paths every
+  target excludes by name. It was a 2, the same code as a required path that
+  was never compared.
 - Callers, changed in the same commit. `fleet-audit.yml` writes each check's
   status to `<name>.rc`; `fleet-audit-gate.sh` decides on it and keeps the
-  completion line as a cross-check that fires when the two disagree.
+  completion line as a cross-check that fires when the two disagree. It is
+  quiet on the config-key check's 3 and fires on every 2.
   `ktp-fleet-audit.sh` reads 1 as drift and refuses a verdict whose output does
   not show every host reached.
 - A partial restart-drift or distribute-drift sweep is now news on every run,

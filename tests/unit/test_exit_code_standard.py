@@ -97,7 +97,12 @@ def test_run_passes_a_verdict_through(codes):
     assert _run_main(codes, lambda: 0) == OK
     assert _run_main(codes, lambda: 1) == FINDING
     assert _run_main(codes, lambda: 2) == COULD_NOT_LOOK
-    assert _run_main(codes, lambda: None) == OK
+
+
+@pytest.mark.parametrize("returned", [None, "drift", True, 1.0])
+def test_a_main_that_returns_no_exit_code_is_not_a_pass(codes, returned):
+    """A main() that falls off its end returns None. That is not a verdict."""
+    assert _run_main(codes, lambda: returned) == COULD_NOT_LOOK
 
 
 def test_a_crash_is_not_a_finding(codes, capsys):
@@ -484,3 +489,28 @@ def test_wrapper_refuses_a_plain_directory(tmp_path):
                        capture_output=True, text=True, env=env, timeout=60)
     assert r.returncode == 3
     assert r.returncode not in (OK, FINDING)
+
+
+# --------------------------------------- audit-config-key-drift.py: 2 versus 3
+
+@pytest.fixture
+def keydrift(tmp_path, monkeypatch):
+    return _load("audit-config-key-drift.py", "_ktp_exit_keydrift", tmp_path, monkeypatch)
+
+
+def test_config_key_exit_3_is_only_for_ruled_excluded_paths(keydrift):
+    targets = [{"name": "A1", "excludePatterns": ["listip.cfg"]},
+               {"name": "B1", "excludePatterns": ["listip.cfg"]}]
+    ruled = {"listip.cfg": keydrift.reason_excluded_everywhere()}
+    assert keydrift.inconclusive_exit_code(ruled, targets) == 3
+
+    unparsable = dict(ruled, **{"configs/x.cfg": "unparsable in the source tree"})
+    assert keydrift.inconclusive_exit_code(unparsable, targets) == COULD_NOT_LOOK
+
+    one_target_accepts = [targets[0], {"name": "B1", "excludePatterns": []}]
+    assert keydrift.inconclusive_exit_code(ruled, one_target_accepts) == COULD_NOT_LOOK
+    assert keydrift.inconclusive_exit_code(ruled, []) == COULD_NOT_LOOK
+
+
+def test_config_key_exit_3_is_not_a_verdict_to_a_generic_caller(keydrift, codes):
+    assert codes.interpret(keydrift.EXIT_RULED_EXCLUDED_ONLY) == COULD_NOT_LOOK

@@ -103,8 +103,14 @@ run until somebody masked it. Non-zero from this script means the check *could
 not run* — no checkout, a failed fetch, no manifest, an unresolvable ref — and
 that is the only thing the drop-in should ever see. It is always exit `2`, the
 fleet standard's could-not-look code (`scripts/README.md`, "Exit codes"); the
-script never exits `1`. The report child is read the same way: `0` and `1` are
-results, and any other status, or a traceback under exit `1`, writes no result.
+script never exits `1`: an `ERR` trap turns any unguarded command failure into
+`2` as well. The report child is read the same way: `0` and `1` are results, and
+any other status, or a traceback under exit `1`, writes no result.
+
+⚠️ **One could-not-look still reaches the result as a row.** `ktp-install
+--report` turns any failed `git show` for a recorded path into `SOURCE-GONE`,
+which is a state row under exit `1`, not a refusal. A crash or a traceback no
+longer reads as stale rows; that path still can.
 
 **A failed relay post does not save the transition**, so the next run
 re-announces it rather than swallowing a change nobody saw.

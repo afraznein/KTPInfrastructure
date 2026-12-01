@@ -43,7 +43,11 @@ Rules that go with the table:
   a pass and only `1` is a finding. `ktp_exit_codes.interpret()` is that rule.
 - **Python exits 1 on an uncaught exception and on `sys.exit("message")`**, which
   is the finding code. Scripts end in `ktp_exit_codes.run(main)`, which maps both
-  to `2`. argparse already exits `2` on bad usage.
+  to `2`, along with a `main()` that returns nothing. argparse already exits `2`
+  on bad usage. This holds once the script's imports have succeeded: a failure
+  while importing (a syntax error, a missing sibling module) happens before
+  `run` exists and still exits 1. Every automated caller catches that case
+  through the completion-line cross-check below, because such a run prints none.
 - **A caller reads the status, not the text.** Where a completion line exists
   (`hosts reached: n/m`, `targets reached:`, `instances compared:`), the caller
   keeps it as a cross-check and reports a disagreement between the two loudly.
@@ -61,10 +65,16 @@ that differed were brought to it on 2026-11-30:
 | `ktp-timezone-drift.py` | 0 clean, **2 drift, 1 check not trusted** | 0, 1 drift, 2 check not trusted |
 | `audit-distribute-drift.py` | 0, **1 drift or unreachable**, 2 could not run; a config error raised as a message exited 1 | 0, 1 drift, 2 unreachable or could not run |
 | `ktp-restart-drift.py` | 0, **1 drift or unreachable or config error** | 0, 1 drift, 2 unreachable or could not run |
-| `audit-config-key-drift.py` | 0, 1, 2 already; a crash exited 1 | unchanged; a crash exits 2 |
+| `audit-config-key-drift.py` | 0, 1, 2 already; a crash exited 1; 2 also covered "only the ruled-excluded paths were uncompared" | a crash exits 2; **3** = full coverage, no findings, and the only uncompared paths are ones every target excludes by name. Still not clean. Every other shortfall stays 2 |
 | `ktp-verify-post-swap.sh` | 0, 1 leftover; **0 when it found no instance to check** | 0, 1, 2 no instance found |
 | `ktp-monitor-patch-check.sh` | 0, 1 a broken instance, **1 when it found no instance to check** | 0, 1, 2 no instance found |
 | `ktp-install-freshness.sh` | 0 ran, **1 could not run**, 2 misconfigured; a crashed report child (exit 1) was read as stale rows | 0 ran, 2 could not run or misconfigured; any child status but 0 and 1, or a traceback, is could-not-look |
+
+Script-specific codes of 3 and above in use: `audit-config-key-drift.py` 3
+(ruled-excluded paths only; the weekly gate is quiet on it and on no other
+non-verdict), `ktp-verify-deploy.py` 3 and 4 (freshness refusal, no credential),
+`check-hltv-api-drift.py` 3 (redaction failed), `ktp-soak-verify.py` 3 and 5,
+`ktp-fleet-audit.sh` 3 (not a git checkout).
 
 Two documented exceptions:
 

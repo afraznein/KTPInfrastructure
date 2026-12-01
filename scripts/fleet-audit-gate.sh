@@ -72,8 +72,10 @@
 #      could not look. The status decides; the completion marker each check
 #      prints is kept only to cross-check it, and the two disagreeing is itself
 #      news. A missing .rc means the check never ran. One deliberate quiet case:
-#      the config-key check exits 2 when the only paths it could not compare are
-#      the ruled-excluded ones (leg 11), and that stays quiet.
+#      the config-key check exits 3, and only 3, when the sole shortfall is the
+#      ruled-excluded paths (leg 11). Its 2 always fires, whatever the output
+#      says: a required path not compared is a 2, and the ruled path is in the
+#      output every week.
 #
 # Inputs (cwd):  audit-stdout.txt  audit-report.md  restart-drift.txt
 #                distribute-drift.txt  config-key-drift.txt  health-state.json
@@ -97,6 +99,7 @@ reasons=""
 # but said it missed something) or none (no usable output). $3 is the check's
 # coverage as "got want", empty when its completion marker is absent.
 looked=none
+status=""
 read_status() {
     local label="$1" rc_file="$2" coverage="$3" rc got want
     rc=""
@@ -104,6 +107,7 @@ read_status() {
     got="${coverage%% *}"
     want="${coverage##* }"
     looked=none
+    status="$rc"
     case "$rc" in
         '')
             reasons="${reasons}${label} check did not complete (no exit status recorded). " ;;
@@ -128,11 +132,20 @@ coverage_of() {
     grep -Eo "$1 [0-9]+/[0-9]+" "$2" 2>/dev/null | tail -1 \
         | sed -E 's/.* ([0-9]+)\/([0-9]+)$/\1 \2/'
 }
+# $1 label, $2 what was being reached, $3 coverage as "got want".
+partial_reason() {
+    local got="${3%% *}" want="${3##* }"
+    if [ "$got" = "$want" ]; then
+        reasons="${reasons}$1 exited ${status} after reaching ${got}/${want} $2 -- it could not look, and its output says why. "
+    else
+        reasons="${reasons}$1 could not reach every $2 (${got}/${want} reached). "
+    fi
+}
 
 before="$reasons"
 read_status "Fleet drift audit" audit.rc "$(coverage_of '^hosts reached:' audit-stdout.txt)"
 if [ "$looked" = partial ] && [ "$reasons" = "$before" ]; then
-    reasons="${reasons}Fleet drift audit could not look at every host ($(coverage_of '^hosts reached:' audit-stdout.txt | tr ' ' '/') reached). "
+    partial_reason "Fleet drift audit" host "$(coverage_of '^hosts reached:' audit-stdout.txt)"
 fi
 
 # 1. New repo drift. The audit prints no delta on its very first run against a
@@ -158,7 +171,7 @@ before="$reasons"
 read_status "Restart-drift" restart-drift.rc "$(coverage_of '^hosts reached:' restart-drift.txt)"
 if [ "$looked" != none ]; then
     if [ "$looked" = partial ] && [ "$reasons" = "$before" ]; then
-        reasons="${reasons}Restart-drift check could not reach every host ($(coverage_of '^hosts reached:' restart-drift.txt | tr ' ' '/') reached). "
+        partial_reason "Restart-drift check" host "$(coverage_of '^hosts reached:' restart-drift.txt)"
     fi
     cur="$(grep -E 'DRIFT:|UNREACHABLE' restart-drift.txt \
            | sed -E 's/(UNREACHABLE \([^)]*\)).*/\1/' | sort || true)"
@@ -180,7 +193,7 @@ before="$reasons"
 read_status "Distribute-drift" distribute-drift.rc "$(coverage_of 'targets reached:' distribute-drift.txt)"
 if [ "$looked" != none ]; then
     if [ "$looked" = partial ] && [ "$reasons" = "$before" ]; then
-        reasons="${reasons}Distribute-drift check could not reach every target ($(coverage_of 'targets reached:' distribute-drift.txt | tr ' ' '/') reached). "
+        partial_reason "Distribute-drift check" target "$(coverage_of 'targets reached:' distribute-drift.txt)"
     fi
     dist_prev="$state_dir/ktp-distribute-drift-ci.txt"
     dist_cur="$(grep -E '^DRIFT:|^Unreachable:' distribute-drift.txt | sort || true)"
@@ -265,15 +278,22 @@ if [ "$looked" != none ]; then
             reasons="${reasons}$((key_excluded - key_ruled)) of those parse fine and are accepted by no target. "
         fi
     fi
-    # Could not look, and neither level leg above said at what. Quiet only for
-    # the ruled case. A transition reason does not count: it is gone next week.
+    # Could not look, and neither level leg above said at what. A transition
+    # reason does not count: it is gone next week.
     key_said=0
     case "${reasons#"$key_before"}" in
         *"reached only"*|*"could not be compared"*) key_said=1 ;;
     esac
-    if [ "$key_rc" != 0 ] && [ "$key_rc" != 1 ] && [ "$key_said" -eq 0 ] \
-       && ! { [ "$key_ruled" -gt 0 ] && ! grep -q '^KEYDRIFT-UNREACHABLE:' config-key-drift.txt; }; then
-        reasons="${reasons}Config-key-drift check could not look (exit ${key_rc}) and its output does not say at what. "
+    # Quiet on the check's own code for "ruled-excluded paths only", and only
+    # while the output backs it. The ruled path is present every week, so the
+    # text alone would also silence a required path that was never compared.
+    key_quiet=0
+    if [ "$key_rc" = 3 ] && [ "$key_ruled" -gt 0 ] && [ "$key_open" -eq 0 ] \
+       && ! grep -qE '^KEYDRIFT-UNREACHABLE:|^KEYDRIFT:|CHECK DID NOT RUN' config-key-drift.txt; then
+        key_quiet=1
+    fi
+    if [ "$key_rc" != 0 ] && [ "$key_rc" != 1 ] && [ "$key_said" -eq 0 ] && [ "$key_quiet" -eq 0 ]; then
+        reasons="${reasons}Config-key-drift check could not look (exit ${key_rc}); see its CHECK DID NOT RUN line. "
     fi
 fi
 

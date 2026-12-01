@@ -57,6 +57,9 @@ ALERT_CHANNEL="${ALERT_CHANNEL:-}"
 
 ts() { date '+%Y-%m-%d %H:%M:%S'; }
 die() { echo "[$(ts)] FATAL: $*" >&2; exit "${2:-2}"; }
+# errexit alone would exit with the failing command's own status, often 1.
+on_err() { echo "[$(ts)] FATAL: unexpected failure at line $1 (status $2); could not look" >&2; exit 2; }
+trap 'on_err "$LINENO" "$?"' ERR
 
 # A bare local ref would never be refreshed by a fetch, so it would read as
 # fresh forever.
@@ -107,8 +110,10 @@ head_sha="$(git -C "$FRESHNESS_REPO" rev-parse --verify "$AGAINST_REF^{commit}")
 # fetched makes the comparison deterministic, and the agreement check below is
 # what proves the report used it.
 set +e
+trap - ERR
 "$KTP_INSTALL" --report --repo "$FRESHNESS_REPO" --against-ref "$head_sha" > "$REPORT_FILE.partial" 2>&1
 report_rc=$?
+trap 'on_err "$LINENO" "$?"' ERR
 set -e
 if [ "$report_rc" -ne 0 ] && [ "$report_rc" -ne 1 ]; then
     # UNTRUSTED: no manifest, an unreadable one, a ref that will not resolve.

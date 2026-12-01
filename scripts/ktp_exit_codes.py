@@ -44,7 +44,8 @@ def run(main):
     """Run main() and exit with its code, mapping every non-verdict to COULD_NOT_LOOK.
 
     Python exits 1 on an uncaught exception and on sys.exit("message"), which
-    is FINDING here. Neither looked, so neither may report one.
+    is FINDING here. Neither looked, so neither may report one. A main() that
+    falls off its end returns None, which is also not a verdict.
     """
     try:
         code = main()
@@ -61,6 +62,8 @@ def run(main):
     except Exception:
         traceback.print_exc()
         code = COULD_NOT_LOOK
-    if code is None:
-        code = OK
+    if not isinstance(code, int) or isinstance(code, bool):
+        print("%s returned %r, which is not an exit code" % (main.__name__, code),
+              file=sys.stderr)
+        code = COULD_NOT_LOOK
     sys.exit(code)

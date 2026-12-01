@@ -174,10 +174,9 @@ jobs:
         id: restart_drift
         continue-on-error: true
         run: |
-          # Same `bash -e {0}` note as above. The step's outcome is unchanged --
-          # the pipeline is the last command either way, so pipefail still hands
-          # its status to the gate's `steps.restart_drift.outcome` read. Cleared
-          # anyway so the next line someone appends here does not vanish.
+          # Same `bash -e {0}` note as above, and load-bearing here: the gate
+          # reads restart-drift.rc, and without `set +e` a non-zero kills the
+          # step before that file is written.
           set +e
           set -uo pipefail
           python3 scripts/ktp-restart-drift.py | tee restart-drift.txt

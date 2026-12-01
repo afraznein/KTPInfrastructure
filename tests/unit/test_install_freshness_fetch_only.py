@@ -254,3 +254,11 @@ def test_a_crashed_report_is_not_read_as_stale_rows(estate):
     assert r.returncode == 2, r.stderr
     assert "crashed" in r.stderr
     assert not (estate["tmp"] / "state" / "last-run.json").exists()
+
+
+def test_an_unguarded_command_failure_is_could_not_look_not_its_own_status(estate):
+    """errexit alone exits with the failing command's status, which for `mv` is
+    1 -- the code this script promises never to return."""
+    r = run(estate, RESULT_FILE=str(estate["tmp"] / "no-such-dir" / "last-run.json"))
+    assert r.returncode == 2, r.stdout + r.stderr
+    assert "unexpected failure at line" in r.stderr

@@ -108,8 +108,13 @@ def _exit_status(kind, text):
         return 2
     if re.search(r"^KEYDRIFT:", text, re.M):
         return 1
+    if "CHECK DID NOT RUN" in text:
+        return 2
     inconclusive = re.search(r"inconclusive: (\d+)", text)
-    return 2 if inconclusive and int(inconclusive.group(1)) else 0
+    ruled = re.search(r"ruled-excluded: (\d+)", text)
+    if not inconclusive or not int(inconclusive.group(1)):
+        return 0
+    return 3 if ruled and ruled.group(1) == inconclusive.group(1) else 2
 
 
 RC_FILES = {"audit": "audit.rc", "restart": "restart-drift.rc",
@@ -746,7 +751,7 @@ def test_a_partial_audit_names_its_coverage(tmp_path):
     _lay(work, audit_reached="4/5")
     out = _run(work, state)
     assert out["needs_triage"] == "true"
-    assert "Fleet drift audit could not look at every host (4/5 reached)" in out["reason"]
+    assert "Fleet drift audit could not reach every host (4/5 reached)" in out["reason"]
 
 
 def test_a_partial_distribute_sweep_is_news_every_run(tmp_path):
@@ -759,31 +764,78 @@ def test_a_partial_distribute_sweep_is_news_every_run(tmp_path):
         assert "Distribute-drift check could not reach every target (19/24 reached)" in out["reason"]
 
 
-def test_the_ruled_excluded_exit_2_is_the_one_quiet_could_not_look(tmp_path):
-    """The config-key check exits 2 while any path is uncompared, including the
-    path servers.json excludes on every target by ruling. That one stays quiet;
-    the same exit status without the ruled path in the output does not."""
+RULED_ONLY = _key(1, 1, 1, LISTIP_LINE)
+# The 2026-08-19 shape with the ruled path beside it, as the check prints it:
+# discord.ini gone from every instance, so a REQUIRED path was never compared.
+REQUIRED_NOT_COMPARED = (
+    "KEYDRIFT: addons/ktpamx/configs/discord.ini key=<whole file> "
+    "kind=file-missing-instance shape=uniform instances=24\n"
+    "CHECK DID NOT RUN: required path(s) not compared: "
+    "addons/ktpamx/configs/discord.ini. This is not a clean result.\n"
+    + RULED_ONLY)
+
+
+def test_exit_3_with_the_ruled_path_is_the_one_quiet_could_not_look(tmp_path):
+    """Positive control for the three negatives below."""
     work, state = tmp_path / "w", tmp_path / "s"
-    ruled = _key(1, 1, 1, LISTIP_LINE)
-    _lay(work, config_key=ruled, rc={"config_key": 2})
-    _run(work, state)
-    _lay(work, config_key=ruled, rc={"config_key": 2})
-    assert _run(work, state)["needs_triage"] == "false"
-
-    _lay(work, config_key=_key(0, 0, 0, LISTIP_LINE), rc={"config_key": 2})
-    out = _run(work, state)
-    assert out["needs_triage"] == "true"
-    assert "Config-key-drift check could not look (exit 2)" in out["reason"]
+    for _ in range(3):
+        _lay(work, config_key=RULED_ONLY, rc={"config_key": 3})
+        out = _run(work, state)
+        assert out == {"needs_triage": "false", "reason": "Nothing new."}, out
 
 
-def test_a_ruled_path_does_not_excuse_an_unreachable_target(tmp_path):
+@pytest.mark.parametrize("status", [2, 139, 4, 127])
+def test_the_ruled_path_does_not_quiet_any_other_status(tmp_path, status):
+    """The ruled path is in the output every week. Only the status tells the
+    standing case from a check that could not look at something else."""
     work, state = tmp_path / "w", tmp_path / "s"
-    text = "KEYDRIFT-UNREACHABLE: KTP - Chicago 1 (TimeoutError)\n" + _key(1, 1, 1, LISTIP_LINE)
-    for _ in range(2):
-        _lay(work, config_key=text, rc={"config_key": 2})
+    for _ in range(3):
+        _lay(work, config_key=RULED_ONLY, rc={"config_key": status})
         out = _run(work, state)
         assert out["needs_triage"] == "true", out
-        assert "Config-key-drift check could not look (exit 2)" in out["reason"]
+        assert "Config-key-drift check could not look (exit %d)" % status in out["reason"]
+
+
+@pytest.mark.parametrize("status", [2, 139])
+def test_a_required_path_not_compared_fires_every_run_beside_the_ruled_path(tmp_path, status):
+    """THE REGRESSION. Missing discord.ini is one transition and then standing
+    text; with the ruled path present it went quiet from the second run on."""
+    work, state = tmp_path / "w", tmp_path / "s"
+    for _ in range(3):
+        _lay(work, config_key=REQUIRED_NOT_COMPARED, rc={"config_key": status})
+        out = _run(work, state)
+        assert out["needs_triage"] == "true", out
+        assert "Config-key-drift check could not look (exit %d)" % status in out["reason"]
+
+
+def test_exit_3_does_not_quiet_output_that_contradicts_it(tmp_path):
+    """Belt and braces on the quiet case: 3 claims ruled paths only."""
+    work, state = tmp_path / "w", tmp_path / "s"
+    unreachable = "KEYDRIFT-UNREACHABLE: KTP - Chicago 1 (TimeoutError)\n" + RULED_ONLY
+    for text in (unreachable, REQUIRED_NOT_COMPARED):
+        for _ in range(2):
+            _lay(work, config_key=text, rc={"config_key": 3})
+            out = _run(work, state)
+            assert out["needs_triage"] == "true", out
+            assert "Config-key-drift check could not look (exit 3)" in out["reason"]
+
+
+def test_exit_3_without_a_ruled_path_fires(tmp_path):
+    work, state = tmp_path / "w", tmp_path / "s"
+    for _ in range(2):
+        _lay(work, rc={"config_key": 3})
+        out = _run(work, state)
+        assert "Config-key-drift check could not look (exit 3)" in out["reason"]
+
+
+def test_a_non_verdict_with_full_coverage_is_not_worded_as_a_missed_host(tmp_path):
+    work, state = tmp_path / "w", tmp_path / "s"
+    _lay(work, rc={"audit": 2, "restart": 2, "distribute": 3})
+    reason = _run(work, state)["reason"]
+    assert "Fleet drift audit exited 2 after reaching 5/5 host" in reason
+    assert "Restart-drift check exited 2 after reaching 5/5 host" in reason
+    assert "Distribute-drift check exited 3 after reaching 24/24 target" in reason
+    assert "could not reach every" not in reason
 
 
 def test_a_changed_finding_does_not_stand_in_for_the_could_not_look_reason(tmp_path):

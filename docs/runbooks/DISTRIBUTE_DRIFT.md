@@ -106,7 +106,9 @@ tree or onto any instance.
 python3 scripts/audit-distribute-drift.py --verbose
 ```
 
-Exit `0` clean, `1` drift or an unreachable target, `2` the check could not run.
+Exit `0` clean, `1` drift, `2` an unreachable target or the check could not run
+(the fleet standard, `scripts/README.md` "Exit codes"). Drift on the targets
+that were reached still prints under a `2`.
 
 ## Writing into the deploy tree is a deploy
 
