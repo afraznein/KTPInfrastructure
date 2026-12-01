@@ -9,89 +9,52 @@ use the ordered
 ## Prerequisites
 
 - Built artifacts (see [BUILDING.md](BUILDING.md))
-- Python 3.8+ with pip
+- Python 3.8+ with `paramiko`
 - SSH access to target servers
 
-## Quick Start
+## How the fleet is deployed
+
+The production fleet takes a **staged wave**. An artifact is pushed to every
+instance as `<file>.new` and swaps in at the 03:00 ET nightly restart; nothing
+restarts a server mid-day and nothing overwrites a live binary.
+
+`scripts/stage-wave.py` is the standard entry point. It refuses to stack onto a
+leftover `.new`, refuses an artifact whose md5 is not the reviewed one
+(`--expect NAME=MD5`), can pull the outgoing live build first (`--pull-live DIR`;
+the fleet keeps no rollback copies), verifies the stage on every instance and
+records the wave in the ledger that `scripts/ktp-wave-ledger.py` reconciles the
+morning after. The full checklist is
+[RELEASE_CHECKLISTS.md](RELEASE_CHECKLISTS.md); script detail is in
+[scripts/README.md](../scripts/README.md).
 
 ```bash
-# Install deployment dependencies
-pip install -r deploy/requirements.txt
-
-# Deploy everything to Atlanta
-make deploy-atlanta VERSION=20260127
-
-# Deploy only plugins to all clusters
-make deploy-plugins VERSION=20260127
+python3 scripts/stage-wave.py --preflight-only     # is the fleet clean to stage into?
+python3 scripts/stage-wave.py -f KTPMatchHandler.amxx --expect KTPMatchHandler.amxx=<md5>
+python3 scripts/ktp-verify-deploy.py --help        # the morning-after check
 ```
 
-## Server Inventory
+The fleet-writing scripts check themselves against `origin/main` before they run
+(`scripts/ktp_script_freshness.py`) and refuse from a stale checkout, so run them
+from a current one.
 
-Servers are defined in `deploy/config.yaml`. Copy from `config.yaml.example` and fill in your IPs:
+> The old full-deploy tool, `deploy/deploy.py`, and the `make deploy*` targets
+> that wrapped it are retired. It reported success when nothing was deployed and
+> bypassed the md5 pins and the wave ledger. `make deploy` now prints where the
+> wave tooling is and exits non-zero.
 
-> **2026-07-07:** deploy.py is the LEGACY tool. The actual production
-> deploy pattern is `scripts/deploy-to-fleet.py` -> stage artifacts as
-> `<dest>.new` -> the nightly 03:00 ET restart auto-swaps them (never
-> overwrite a live binary). deploy.py itself now also stages `.new`, but
-> prefer deploy-to-fleet for fleet work. Current fleet inventory lives in the
-> root `CLAUDE.md` (5 production hosts: Atlanta/Dallas/Denver/NYC baremetal +
-> Chicago VPS — **Denver is production, not a test cluster**, despite older
-> labels in this doc's examples).
->
-> Branch promotion policy and current preprod gate status are documented in
-> [handover/PREPROD_BRANCHING.md](handover/PREPROD_BRANCHING.md). A preprod
-> branch is an integration gate, not permission to deploy its artifacts to a
-> persistent fleet server.
+A LAN box is set up with `provision/lan-deploy.sh`; see
+[provision/LAN-DEPLOY.md](../provision/LAN-DEPLOY.md) and [LAN_SETUP.md](LAN_SETUP.md).
 
-| Cluster | Ports | Description |
-|---------|-------|-------------|
-| `atlanta`/`dallas`/... | 27015-27019 | Production (5 servers each; Chicago runs 4 active) |
-
-## Deployment Commands
-
-### Using Make
-
-```bash
-# Deploy all components to all production clusters
-make deploy VERSION=20260127
-
-# Deploy to specific cluster
-make deploy-atlanta VERSION=20260127
-make deploy-dallas VERSION=20260127
-make deploy-denver VERSION=20260127  # Denver is PRODUCTION (old 'test' label retired)
-
-# Deploy only plugins
-make deploy-plugins VERSION=20260127
-make deploy-plugins-atlanta VERSION=20260127
-```
-
-### Using deploy.py Directly
-
-```bash
-# Full syntax
-python deploy/deploy.py --cluster atlanta --version 20260127
-
-# All production clusters
-python deploy/deploy.py --all --version 20260127
-
-# Specific component
-python deploy/deploy.py --cluster atlanta --component plugins --version 20260127
-
-# With config deployment
-python deploy/deploy.py --cluster atlanta --version 20260127 --with-configs
-
-# LAN profile
-python deploy/deploy.py --cluster <lan-box> --profile lan --version 20260127
-
-# Dry run (show what would be deployed)
-python deploy/deploy.py --cluster atlanta --version 20260127 --dry-run
-```
+Branch promotion policy and current preprod gate status are documented in
+[handover/PREPROD_BRANCHING.md](handover/PREPROD_BRANCHING.md). A preprod
+branch is an integration gate, not permission to deploy its artifacts to a
+persistent fleet server.
 
 ## Component Deployment
 
 ### Engine
 
-Deploys to each server instance's `serverfiles/` directory:
+Lives in each server instance's `serverfiles/` directory:
 
 | File | Destination | Permissions |
 |------|-------------|-------------|
@@ -100,7 +63,7 @@ Deploys to each server instance's `serverfiles/` directory:
 
 ### KTPAMXX
 
-Deploys to `serverfiles/dod/addons/ktpamx/`:
+Lives in `serverfiles/dod/addons/ktpamx/`:
 
 | File | Destination | Permissions |
 |------|-------------|-------------|
@@ -114,7 +77,7 @@ Deploys to `serverfiles/dod/addons/ktpamx/`:
 
 ### Plugins
 
-Deploys to `serverfiles/dod/addons/ktpamx/plugins/`:
+Lives in `serverfiles/dod/addons/ktpamx/plugins/`:
 
 | File | Destination |
 |------|-------------|
@@ -127,131 +90,27 @@ Deploys to `serverfiles/dod/addons/ktpamx/plugins/`:
 | `KTPGrenadeDamage.amxx` | `plugins/KTPGrenadeDamage.amxx` |
 | `KTPPracticeMode.amxx` | `plugins/KTPPracticeMode.amxx` |
 
-## Backup System
+## Rollback
 
-The deployment script automatically creates backups before overwriting files:
-
-```
-~/backups/{version}/
-├── engine_i486.so.27015.bak
-├── engine_i486.so.27016.bak
-├── ...
-├── ktpamx.27015.tar.gz
-├── ktpamx.27016.tar.gz
-└── ...
-```
-
-To restore from backup:
-
-```bash
-# Example: Restore engine on port 27015
-cp ~/backups/20260127/engine_i486.so.27015.bak ~/dod-27015/serverfiles/engine_i486.so
-chmod +x ~/dod-27015/serverfiles/engine_i486.so
-```
+The fleet keeps no rollback copies: the nightly swap is a plain move and nothing
+backs up the outgoing file. Pull the live artifact off a host **before** staging
+(`stage-wave.py --pull-live DIR`) and record its md5 as the rollback pin. Rolling
+back is staging that pinned artifact as the next wave.
 
 ## Configuration Profiles
 
-### Online Profile (Default)
-
-Full-featured mode with all external services:
-
-- Discord integration enabled
-- HLStatsX logging enabled
-- HLTV API recording enabled
-
-```bash
-python deploy/deploy.py --cluster atlanta --profile online --with-configs
-```
-
-### LAN Profile
-
-Standalone mode for LAN events:
-
-- Discord disabled
-- HLStatsX disabled
-- HLTV API disabled
-
-```bash
-python deploy/deploy.py --cluster <lan-box> --profile lan --with-configs
-```
-
-## Deployment Workflow
-
-### Standard Update (Plugins Only)
-
-1. Build plugins:
-   ```bash
-   make build-plugins VERSION=20260127
-   ```
-
-2. Deploy to test cluster:
-   ```bash
-   make deploy-denver VERSION=20260127
-   ```
-
-3. Verify on test cluster:
-   ```bash
-   ssh dodserver@denver "tail -f ~/dod-27015/log/console/*.log | grep -i ktpamx"
-   ```
-
-4. Deploy to production:
-   ```bash
-   make deploy-plugins VERSION=20260127
-   ```
-
-### Full Stack Update
-
-1. Build all components:
-   ```bash
-   make build VERSION=20260127
-   ```
-
-2. Deploy to test cluster:
-   ```bash
-   python deploy/deploy.py --cluster denver --version 20260127
-   ```
-
-3. Test thoroughly:
-   - Start servers
-   - Run a test match
-   - Verify all plugins load
-   - Check Discord notifications
-   - Verify HLTV recording
-
-4. Deploy to production:
-   ```bash
-   python deploy/deploy.py --all --version 20260127
-   ```
-
-5. Restart servers (requires permission):
-   ```bash
-   ssh dodserver@<CLUSTER1_IP> "~/restart-all-servers.sh"
-   ssh dodserver@<CLUSTER2_IP> "~/restart-all-servers.sh"
-   ```
+`config/online/` holds the production templates and `config/lan/` the LAN ones;
+see [config/README.md](../config/README.md). Per-instance config files are not
+pushed by any deploy tool here.
 
 ## Adding New Servers
 
-### 1. Update config.yaml
+### 1. Provision and install the stack
 
-```yaml
-clusters:
-  new-cluster:
-    host: 192.168.1.100
-    user: dodserver
-    password: REDACTED
-    ports: [27015, 27016, 27017, 27018, 27019]
-    hostname: newcluster
-    server_name_prefix: "KTP NewCluster"
-    description: "New Cluster"
-```
+Provision the host (below), install the KTP stack, and stage subsequent changes
+with `stage-wave.py` like any other host.
 
-### 2. Deploy
-
-```bash
-python deploy/deploy.py --cluster new-cluster --version 20260127
-```
-
-### 3. Configure FileDistributor SSH Key (Required)
+### 2. Configure FileDistributor SSH Key (Required)
 
 The FileDistributor service on the data server needs SSH access to deploy files (maps, plugins, configs) to the new server.
 
@@ -268,7 +127,7 @@ ssh -i /opt/ktp-file-distributor/.ssh/id_distributor_ed25519 dodserver@<NEW_SERV
 
 **Verify:** Distribute a test file through FileDistributor. All servers should show successful uploads.
 
-### 4. Add to FileDistributor servers.json
+### 3. Add to FileDistributor servers.json
 
 Edit `/opt/ktp-file-distributor/servers.json` on the data server to add entries for the new server instances:
 
@@ -419,11 +278,11 @@ file with armed checks is the worst of the outcomes.
 
 - Verify SSH access: `ssh dodserver@<host>`
 - Check firewall rules on the server
-- Verify the IP address in config.yaml
+- Verify the host the script resolved (it prints it before connecting)
 
 ### Permission Denied
 
-- Verify password in config.yaml
+- Verify the credential the script resolved (see the credentials notes in `scripts/README.md`)
 - Check that the user has write access to server directories
 
 ### File Not Found
@@ -433,17 +292,10 @@ file with armed checks is the worst of the outcomes.
 
 ### Servers Not Loading New Files
 
-After deployment, servers need to be restarted to load new binaries:
-
-```bash
-# Individual server
-ssh dodserver@host "~/dod-27015/dodserver restart"
-
-# All servers on a cluster
-ssh dodserver@host "~/restart-all-servers.sh"
-```
-
-**Note**: Restarting disconnects all players. Only restart during maintenance windows or when servers are empty.
+A staged `<file>.new` activates at the 03:00 ET nightly restart, which is the
+only activation path: a map change does not reload plugins. Check the stage with
+`ls` for the `.new` beside the live file. Restarting a server early disconnects
+every player and needs the operator's go.
 
 ### Verify Plugin Loading
 

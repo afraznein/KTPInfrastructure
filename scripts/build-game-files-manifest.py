@@ -1121,7 +1121,8 @@ def main():
 
     ssh = paramiko.SSHClient()
     ssh.set_missing_host_key_policy(paramiko.AutoAddPolicy())
-    ssh.connect(args.source_server, username=args.source_user, password=args.ssh_password)
+    ssh.connect(args.source_server, username=args.source_user, password=args.ssh_password,
+                timeout=15, banner_timeout=15, auth_timeout=15)
 
     try:
         entries = build_manifest(ssh, args.source_port_dir, args.filelist)

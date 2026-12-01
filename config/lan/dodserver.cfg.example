@@ -81,7 +81,7 @@ tracerspeed 6250
 //               Netcode & Rates
 //-----------------------------------------------
 sv_unlag 1
-sv_maxunlag 0.5  // 500ms max rewind window
+sv_maxunlag 0.3  // 300ms max rewind window, same as the online fleet
 sv_unlagsamples 1  // Engine default. Raising it widens the SV_CalcClientTime jitter guard, so one ping spike can silently zero out lag comp for that shot — do not raise
 sv_minupdaterate 100
 sv_maxupdaterate 120

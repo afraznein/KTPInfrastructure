@@ -571,7 +571,8 @@ def connect(server, user, key_path):
     # difference between a warning and none.
     ssh.load_system_host_keys()
     ssh.set_missing_host_key_policy(paramiko.AutoAddPolicy())
-    ssh.connect(server, username=user, key_filename=key_path)
+    ssh.connect(server, username=user, key_filename=key_path,
+                timeout=15, banner_timeout=15, auth_timeout=15)
     return ssh
 
 

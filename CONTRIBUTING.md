@@ -36,8 +36,8 @@ and let a maintainer schedule it.
 Staged binaries are picked up by the nightly restart. That is the only activation path; a map
 change does not reload plugins.
 
-The same applies to the `deploy-*` and `configure-names-*` Makefile targets and anything in
-`deploy/` or `provision/` pointed at real hosts. Contributors develop against the local Docker
+The same applies to the fleet scripts in `scripts/` and anything in `provision/` pointed at
+real hosts. Contributors develop against the local Docker
 stack (`make local-up`), never against the fleet.
 
 ### 2. This repository is public — treat every commit as published
@@ -72,7 +72,6 @@ infrastructure reference docs. Copy the `.example` to the real filename locally 
 own values:
 
 ```bash
-cp deploy/config.yaml.example deploy/config.yaml
 cp config/online/discord.ini.example config/online/discord.ini
 cp scripts/hltv-api.py.example scripts/hltv-api.py
 ```
@@ -145,7 +144,6 @@ path. A standalone clone will build nothing.
 Then:
 
 ```bash
-pip install -r deploy/requirements.txt          # deployment tooling
 pip install -r sites/lan-web/requirements.txt   # only if touching sites/lan-web
 pip install pytest
 scripts/install-hooks.sh                        # installs the pre-push hook

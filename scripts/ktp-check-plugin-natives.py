@@ -230,9 +230,9 @@ def main():
                                       "the basename of --plugin or --staged")
     ap.add_argument("--hosts", default="all",
                     help="comma-separated host keys, or 'all' (default)")
-    ap.add_argument("--hosts-dir", default=os.environ.get(
-        "KTP_HOSTS_DIR", r"N:\Nein_\KTP Git Projects"),
-        help="directory holding ktp_hosts.py")
+    ap.add_argument("--hosts-dir", default=os.environ.get("KTP_HOSTS_DIR") or os.path.dirname(
+        os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
+        help="directory holding ktp_hosts.py (default: the directory above this checkout)")
     args = ap.parse_args()
 
     basename = args.basename or os.path.basename(args.plugin or args.staged)
@@ -240,7 +240,12 @@ def main():
         basename = basename[:-4]
 
     sys.path.insert(0, args.hosts_dir)
-    import ktp_hosts  # noqa: E402
+    try:
+        import ktp_hosts  # noqa: E402
+    except ImportError as exc:
+        print("FAIL: cannot import ktp_hosts from %s (%s); pass --hosts-dir or set "
+              "KTP_HOSTS_DIR" % (args.hosts_dir, exc))
+        return 2
 
     hosts = HOST_KEYS if args.hosts == "all" else args.hosts.split(",")
 

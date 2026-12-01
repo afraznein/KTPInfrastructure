@@ -5,7 +5,7 @@
 #
 # This mirrors production bare-metal topology:
 #   LinuxGSM → SteamCMD installs HLDS app 90 (mod dod) →
-#   deploy.py overlays KTP-ReHLDS + KTPAMXX + DODX + ReAPI + KTPAMXXCurl
+#   the KTP stack is overlaid: KTP-ReHLDS + KTPAMXX + DODX + ReAPI + KTPAMXXCurl
 #   No Metamod. Same binaries and same install path production uses.
 #
 # Prerequisites:

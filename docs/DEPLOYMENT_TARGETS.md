@@ -44,8 +44,8 @@ Usable for:
 
 ### Deployment tooling
 
-- `deploy/deploy.py` — pushes built artifacts (`.so`, `.amxx`, configs) to live servers via SSH/SFTP
-- Makefile `build`, `build-*`, `deploy`, `deploy-*` targets — the pipeline that produces versioned artifacts and ships them
+- Makefile `build`, `build-*` targets — the pipeline that produces versioned artifacts
+- `scripts/stage-wave.py` — stages an artifact as `<file>.new` on every instance for the 03:00 ET swap, with md5 pins and the wave ledger (`docs/RELEASE_CHECKLISTS.md`). The old `deploy/deploy.py` and the `make deploy` targets are retired.
 
 ---
 
@@ -84,7 +84,7 @@ This stack is tied to the sibling `DoD-hud-observer` repo. It activates only wit
 | LAN event on a Docker host | `runtime/Dockerfile` + `config/lan/` |
 | Dev iteration on KTP code (single machine) | `make local-up` |
 | Dev iteration including HUD Observer | `make local-up-full` (needs sibling `DoD-hud-observer`) |
-| Push new binaries to the live fleet | `make build` + `deploy/deploy.py` |
+| Push new binaries to the live fleet | `make build` + `scripts/stage-wave.py` |
 
 ---
 
