@@ -120,25 +120,15 @@ extract-artifacts:
 	@echo "Extracting artifacts to $(ARTIFACTS_DIR)..."
 	@mkdir -p $(ARTIFACTS_DIR)/engine $(ARTIFACTS_DIR)/ktpamx/dlls $(ARTIFACTS_DIR)/ktpamx/modules $(ARTIFACTS_DIR)/ktpamx/scripting $(ARTIFACTS_DIR)/plugins
 	@# Extract from rehlds
-	@docker create --name ktp-extract-rehlds ktp-rehlds:$(VERSION) 2>/dev/null || true
-	@docker cp ktp-extract-rehlds:/output/engine/. $(ARTIFACTS_DIR)/engine/ 2>/dev/null || echo "  Warning: Could not extract engine artifacts"
-	@docker rm ktp-extract-rehlds 2>/dev/null || true
+	@bash scripts/extract-artifact.sh ktp-extract-rehlds ktp-rehlds:$(VERSION) /output/engine/. $(ARTIFACTS_DIR)/engine
 	@# Extract from amxx
-	@docker create --name ktp-extract-amxx ktp-amxx:$(VERSION) 2>/dev/null || true
-	@docker cp ktp-extract-amxx:/output/ktpamx/. $(ARTIFACTS_DIR)/ktpamx/ 2>/dev/null || echo "  Warning: Could not extract amxx artifacts"
-	@docker rm ktp-extract-amxx 2>/dev/null || true
+	@bash scripts/extract-artifact.sh ktp-extract-amxx ktp-amxx:$(VERSION) /output/ktpamx/. $(ARTIFACTS_DIR)/ktpamx
 	@# Extract from reapi
-	@docker create --name ktp-extract-reapi ktp-reapi:$(VERSION) 2>/dev/null || true
-	@docker cp ktp-extract-reapi:/output/ktpamx/modules/. $(ARTIFACTS_DIR)/ktpamx/modules/ 2>/dev/null || echo "  Warning: Could not extract reapi artifacts"
-	@docker rm ktp-extract-reapi 2>/dev/null || true
+	@bash scripts/extract-artifact.sh ktp-extract-reapi ktp-reapi:$(VERSION) /output/ktpamx/modules/. $(ARTIFACTS_DIR)/ktpamx/modules
 	@# Extract from curl
-	@docker create --name ktp-extract-curl ktp-curl:$(VERSION) 2>/dev/null || true
-	@docker cp ktp-extract-curl:/output/ktpamx/modules/. $(ARTIFACTS_DIR)/ktpamx/modules/ 2>/dev/null || echo "  Warning: Could not extract curl artifacts"
-	@docker rm ktp-extract-curl 2>/dev/null || true
+	@bash scripts/extract-artifact.sh ktp-extract-curl ktp-curl:$(VERSION) /output/ktpamx/modules/. $(ARTIFACTS_DIR)/ktpamx/modules
 	@# Extract from plugins
-	@docker create --name ktp-extract-plugins ktp-plugins:$(VERSION) 2>/dev/null || true
-	@docker cp ktp-extract-plugins:/output/plugins/. $(ARTIFACTS_DIR)/plugins/ 2>/dev/null || echo "  Warning: Could not extract plugin artifacts"
-	@docker rm ktp-extract-plugins 2>/dev/null || true
+	@bash scripts/extract-artifact.sh ktp-extract-plugins ktp-plugins:$(VERSION) /output/plugins/. $(ARTIFACTS_DIR)/plugins
 	@echo "Artifacts extracted:"
 	@ls -la $(ARTIFACTS_DIR)/engine/ 2>/dev/null || echo "  (no engine artifacts)"
 	@ls -la $(ARTIFACTS_DIR)/ktpamx/dlls/ 2>/dev/null || echo "  (no amxx dlls)"
@@ -150,9 +140,7 @@ build-engine: build-base seed-from-latest
 	@echo "Building KTPReHLDS..."
 	$(COMPOSE) build ktp-rehlds
 	@mkdir -p $(ARTIFACTS_DIR)/engine
-	@docker create --name ktp-extract-rehlds ktp-rehlds:$(VERSION) 2>/dev/null || true
-	@docker cp ktp-extract-rehlds:/output/engine/. $(ARTIFACTS_DIR)/engine/
-	@docker rm ktp-extract-rehlds 2>/dev/null || true
+	@bash scripts/extract-artifact.sh ktp-extract-rehlds ktp-rehlds:$(VERSION) /output/engine/. $(ARTIFACTS_DIR)/engine
 	@$(MAKE) publish-latest
 	@echo "Engine artifacts:"
 	@ls -la $(ARTIFACTS_DIR)/engine/
@@ -161,9 +149,7 @@ build-amxx: build-base seed-from-latest
 	@echo "Building KTPAMXX..."
 	$(COMPOSE) build ktp-amxx
 	@mkdir -p $(ARTIFACTS_DIR)/ktpamx
-	@docker create --name ktp-extract-amxx ktp-amxx:$(VERSION) 2>/dev/null || true
-	@docker cp ktp-extract-amxx:/output/ktpamx/. $(ARTIFACTS_DIR)/ktpamx/
-	@docker rm ktp-extract-amxx 2>/dev/null || true
+	@bash scripts/extract-artifact.sh ktp-extract-amxx ktp-amxx:$(VERSION) /output/ktpamx/. $(ARTIFACTS_DIR)/ktpamx
 	@# Record source SHA for staleness detection. See check-artifacts target.
 	@if [ -d "$(KTP_PROJECT_ROOT)/KTPAMXX/.git" ]; then \
 		git -C "$(KTP_PROJECT_ROOT)/KTPAMXX" rev-parse HEAD > $(ARTIFACTS_DIR)/ktpamx/SOURCE_SHA 2>/dev/null || true; \
@@ -176,9 +162,7 @@ build-reapi: build-base seed-from-latest
 	@echo "Building KTPReAPI..."
 	$(COMPOSE) build ktp-reapi
 	@mkdir -p $(ARTIFACTS_DIR)/ktpamx/modules
-	@docker create --name ktp-extract-reapi ktp-reapi:$(VERSION) 2>/dev/null || true
-	@docker cp ktp-extract-reapi:/output/ktpamx/modules/. $(ARTIFACTS_DIR)/ktpamx/modules/
-	@docker rm ktp-extract-reapi 2>/dev/null || true
+	@bash scripts/extract-artifact.sh ktp-extract-reapi ktp-reapi:$(VERSION) /output/ktpamx/modules/. $(ARTIFACTS_DIR)/ktpamx/modules
 	@$(MAKE) publish-latest
 	@echo "ReAPI artifacts:"
 	@ls -la $(ARTIFACTS_DIR)/ktpamx/modules/reapi*
@@ -187,9 +171,7 @@ build-curl: build-base seed-from-latest
 	@echo "Building KTPAmxxCurl..."
 	$(COMPOSE) build ktp-curl
 	@mkdir -p $(ARTIFACTS_DIR)/ktpamx/modules
-	@docker create --name ktp-extract-curl ktp-curl:$(VERSION) 2>/dev/null || true
-	@docker cp ktp-extract-curl:/output/ktpamx/modules/. $(ARTIFACTS_DIR)/ktpamx/modules/
-	@docker rm ktp-extract-curl 2>/dev/null || true
+	@bash scripts/extract-artifact.sh ktp-extract-curl ktp-curl:$(VERSION) /output/ktpamx/modules/. $(ARTIFACTS_DIR)/ktpamx/modules
 	@$(MAKE) publish-latest
 	@echo "Curl artifacts:"
 	@ls -la $(ARTIFACTS_DIR)/ktpamx/modules/amxxcurl*
@@ -198,9 +180,7 @@ build-plugins: build-base build-amxx seed-from-latest
 	@echo "Building plugins..."
 	$(COMPOSE) build ktp-plugins
 	@mkdir -p $(ARTIFACTS_DIR)/plugins
-	@docker create --name ktp-extract-plugins ktp-plugins:$(VERSION) 2>/dev/null || true
-	@docker cp ktp-extract-plugins:/output/plugins/. $(ARTIFACTS_DIR)/plugins/
-	@docker rm ktp-extract-plugins 2>/dev/null || true
+	@bash scripts/extract-artifact.sh ktp-extract-plugins ktp-plugins:$(VERSION) /output/plugins/. $(ARTIFACTS_DIR)/plugins
 	@$(MAKE) verify-plugin-artifacts
 	@$(MAKE) publish-latest
 	@echo "Plugin artifacts:"
@@ -208,8 +188,8 @@ build-plugins: build-base build-amxx seed-from-latest
 
 # runtime/Dockerfile copies artifacts/$(VERSION)/plugins/ into the image, so
 # that directory — not the builder image — decides what the container ships.
-# extract-artifacts downgrades a failed `docker cp` to a warning, which is how
-# a stale or short plugin set reaches a published base image unnoticed.
+# A failed extraction stops make, but a short plugin set can still extract
+# cleanly, which is what this checks.
 #
 # --sources covers the other direction: the builder prints `SKIP: ... not
 # found` and exits 0 for an absent .sma, so an un-checked-out plugin repo
@@ -323,26 +303,33 @@ local-bots-match:
 
 
 # Check artifact freshness against sibling repo HEADs. Warns (does not fail)
-# when the baked KTPAMXX source SHA doesn't match the current working tree —
+# when any of the four baked source SHAs doesn't match its sibling repo's HEAD —
 # silent staleness has bitten us before (local tests against yesterday's code
 # while prod runs a post-canary binary). Runs automatically before local-up.
 .PHONY: check-artifacts
 check-artifacts:
-	@if [ -f "$(ARTIFACTS_LATEST)/ktpamx/SOURCE_SHA" ] && [ -d "$(KTP_PROJECT_ROOT)/KTPAMXX/.git" ]; then \
-		artifact_sha=$$(cat $(ARTIFACTS_LATEST)/ktpamx/SOURCE_SHA); \
-		current_sha=$$(git -C "$(KTP_PROJECT_ROOT)/KTPAMXX" rev-parse HEAD); \
+	@stamped=0; \
+	for pair in KTPAMXX:ktpamx/SOURCE_SHA KTPReHLDS:engine/SOURCE_SHA \
+	            KTPReAPI:ktpamx/SOURCE_SHA_reapi KTPAmxxCurl:ktpamx/SOURCE_SHA_curl; do \
+		repo=$${pair%%:*}; stamp=$(ARTIFACTS_LATEST)/$${pair#*:}; \
+		[ -f "$$stamp" ] || continue; \
+		stamped=$$((stamped + 1)); \
+		[ -d "$(KTP_PROJECT_ROOT)/$$repo/.git" ] || continue; \
+		artifact_sha=$$(cat "$$stamp"); \
+		current_sha=$$(git -C "$(KTP_PROJECT_ROOT)/$$repo" rev-parse HEAD); \
 		if [ "$$artifact_sha" != "$$current_sha" ]; then \
 			echo ""; \
-			echo "WARNING: KTPAMXX artifacts are stale"; \
+			echo "WARNING: $$repo artifacts are stale"; \
 			echo "  artifact:  $$artifact_sha"; \
 			echo "  current:   $$current_sha"; \
-			echo "  run 'make build-amxx' to refresh"; \
+			echo "  run 'make refresh' to rebuild and re-stamp"; \
 			echo ""; \
 		fi; \
-	elif [ ! -f "$(ARTIFACTS_LATEST)/ktpamx/SOURCE_SHA" ]; then \
+	done; \
+	if [ "$$stamped" -eq 0 ]; then \
 		echo ""; \
-		echo "WARNING: no SOURCE_SHA in $(ARTIFACTS_LATEST)/ktpamx/"; \
-		echo "  artifacts predate staleness tracking — run 'make build-amxx' to refresh and record"; \
+		echo "WARNING: no SOURCE_SHA stamps in $(ARTIFACTS_LATEST)/"; \
+		echo "  artifacts predate staleness tracking — run 'make refresh' to rebuild and record"; \
 		echo ""; \
 	fi
 

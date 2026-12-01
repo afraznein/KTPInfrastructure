@@ -2,7 +2,8 @@
 # Ubuntu 22.04 with GCC 32-bit development environment
 # Used as base for all KTP component builds
 
-FROM ubuntu:22.04
+# Pinned by digest (the multi-arch index for 22.04): a retag upstream must arrive as a diff here.
+FROM ubuntu:22.04@sha256:b000e69a50ff940390233025e7a337fb8469b509e2334fa4d018ac30f3e18cdb
 
 # Prevent interactive prompts during install
 ENV DEBIAN_FRONTEND=noninteractive
