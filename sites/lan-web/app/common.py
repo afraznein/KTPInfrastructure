@@ -14,12 +14,16 @@ def now_edt() -> str:
 
 
 def client_ip(request: Request) -> str | None:
-    """Real client IP, trusting nginx's forwarded headers (the app binds to
-    127.0.0.1 behind the proxy, so request.client.host alone is useless)."""
-    for h in ("x-forwarded-for", "x-real-ip"):
-        v = request.headers.get(h)
-        if v:
-            return v.split(",")[0].strip()[:45]
+    """Real client IP from nginx (the app binds to 127.0.0.1, so
+    request.client.host alone is useless). nginx sets X-Real-IP itself and
+    appends to X-Forwarded-For, so only that header's LAST entry is its own."""
+    v = (request.headers.get("x-real-ip") or "").strip()
+    if v:
+        return v[:45]
+    v = request.headers.get("x-forwarded-for") or ""
+    last = v.split(",")[-1].strip()
+    if last:
+        return last[:45]
     return request.client.host if request.client else None
 
 

@@ -30,6 +30,8 @@ def api_session(request: Request):
         "team_name": ident["team_name"] if ident else None,
         "is_admin": auth.is_admin(request),
         "is_owner": auth.is_owner(request),
+        # The gallery's upload rule: a roster row in this edition, or staff.
+        "can_post_photos": su is not None and (ident is not None or auth.is_admin(request)),
         "matches": demos.team_matches(ident["team_id"]) if ident else [],
         # Draft/scrim/12-man demos belong to no bracket match, so they are their
         # own list rather than being mixed into the uploader's fixtures.

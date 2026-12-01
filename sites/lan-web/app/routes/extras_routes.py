@@ -1,4 +1,5 @@
 """Post-event extras: awards voting and the photo gallery."""
+import io
 import re
 from pathlib import Path
 
@@ -13,6 +14,9 @@ router = APIRouter()
 _SAFE = re.compile(r"[^A-Za-z0-9._-]+")
 _IMG_EXT = {"jpg": "image/jpeg", "jpeg": "image/jpeg", "png": "image/png",
             "webp": "image/webp", "gif": "image/gif"}
+# Per uploader; staff are exempt because they post the event's own photo dumps.
+PHOTOS_PER_HOUR = 10
+PHOTOS_PER_ACCOUNT = 60
 
 
 # ── awards ───────────────────────────────────────────────────────────────
@@ -125,10 +129,30 @@ def gallery_page(request: Request):
         "ORDER BY ph.uploaded_at DESC, ph.id DESC"
     )
     ctx = common.base_ctx(request, "gallery")
-    ctx.update(photos=rows, can_upload=auth.session_user(request) is not None,
+    ctx.update(photos=rows, can_upload=_may_post_photos(request),
                is_admin=auth.is_admin(request),
                max_mb=settings.photo_max_bytes // (1024 * 1024))
     return templates.TemplateResponse(request, "gallery.html", ctx)
+
+
+def _may_post_photos(request: Request) -> bool:
+    """Rostered players in this edition, and staff. The gallery is public the
+    moment a photo lands, so an account with no roster row cannot post."""
+    if auth.session_user(request) is None:
+        return False
+    return auth.is_admin(request) or auth.current_identity(request) is not None
+
+
+def _check_photo_limits(discord_id) -> None:
+    r = db.query_one(
+        "SELECT COUNT(*) AS total, "
+        "COALESCE(SUM(uploaded_at > NOW() - INTERVAL 1 HOUR), 0) AS last_hour "
+        "FROM lan_photos WHERE uploaded_by=%s", (discord_id,)) or {}
+    if int(r.get("last_hour") or 0) >= PHOTOS_PER_HOUR:
+        raise HTTPException(429, f"That is {PHOTOS_PER_HOUR} photos this hour; try again later.")
+    if int(r.get("total") or 0) >= PHOTOS_PER_ACCOUNT:
+        raise HTTPException(429, f"You have posted {PHOTOS_PER_ACCOUNT} photos, the most one "
+                                 "account can. Ask staff if you have more.")
 
 
 @router.post("/gallery/upload", name="gallery_upload")
@@ -136,14 +160,23 @@ async def gallery_upload(request: Request, file: UploadFile = File(...), caption
     su = auth.session_user(request)
     if not su:
         raise HTTPException(403, "Sign in with Discord to post photos.")
+    if not _may_post_photos(request):
+        raise HTTPException(403, "Photo uploads are open to rostered players and staff.")
     ext = (file.filename or "").rsplit(".", 1)[-1].lower()
     if ext not in _IMG_EXT:
         raise HTTPException(400, "Image must be jpg, png, webp, or gif.")
+    if not auth.is_admin(request):
+        _check_photo_limits(su["discord_id"])
     data = await file.read(settings.photo_max_bytes + 1)
     if not data:
         raise HTTPException(400, "Empty file.")
     if len(data) > settings.photo_max_bytes:
         raise HTTPException(413, f"Image exceeds the {settings.photo_max_bytes // (1024*1024)} MB limit.")
+    checked = photos.image_check(io.BytesIO(data))
+    if checked is None:
+        raise HTTPException(503, "Photo uploads are paused: the image check is unavailable.")
+    if not checked:
+        raise HTTPException(400, "That file is not a readable jpg, png, webp or gif image.")
     pid = db.execute(
         "INSERT INTO lan_photos (stored_name, caption, uploaded_by, uploaded_ip, uploaded_name) "
         "VALUES (%s,%s,%s,%s,%s)",
