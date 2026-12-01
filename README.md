@@ -284,7 +284,7 @@ deploying. The rest ship ready to run.
 | Script | Ships as | Deploy To | Description |
 |--------|----------|-----------|-------------|
 | `ktp-scheduled-restart.sh` | **(example)** | `~/` on game servers | Nightly restart with Discord notification |
-| `ktp-log-rotation.sh` | as-is | `~/` on game servers | Compress logs >120 days, delete >365 days |
+| `ktp-log-rotation.sh` | as-is | `~/` on game servers | AMXX + LinuxGSM logs: compress >30 days, delete >60 days (not HLDS game logs) |
 
 ### Data Server Scripts
 
@@ -324,7 +324,7 @@ All times are **ET (America/New_York)**. This table is a summary; the captured c
 | Every minute | LinuxGSM monitor | Auto-restart crashed servers |
 | Every minute | `ktp-fleet-health.sh` | Process-count heartbeat → Discord on degrade/recover |
 | Daily 3:00 AM | `ktp-scheduled-restart.sh` | Nightly restart + staged `.new` binary swap + Discord |
-| Sunday 4:00 AM | `ktp-log-rotation.sh` | Prune logs > 120 days |
+| Sunday 4:00 AM | `ktp-log-rotation.sh` | Rotate AMXX + LinuxGSM logs (60-day window; not installed yet) |
 
 ### Data Server
 
