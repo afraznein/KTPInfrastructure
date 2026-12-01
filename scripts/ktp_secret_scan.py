@@ -31,6 +31,7 @@ commit as having leaked, so it stays in the inventory forever).
 from __future__ import annotations
 
 import argparse
+import hashlib
 import os
 import subprocess
 import sys
@@ -234,7 +235,9 @@ def scan_history(root: Path, needles: list[str]):
 
 
 def redact(value: str) -> str:
-    return f"{value[:4]}...{value[-2:]} (len {len(value)})"
+    """Name a finding by hash so no character of a short secret reaches a log."""
+    digest = hashlib.sha256(value.encode()).hexdigest()[:8]
+    return f"sha256:{digest} (len {len(value)})"
 
 
 def report(findings, kind: str) -> int:

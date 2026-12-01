@@ -8,7 +8,7 @@
 #
 # Usage:
 #   sudo ./package-hlstatsx-bundle.sh [output-tarball]
-# Default output: /tmp/hlstatsx-bundle-<YYYYMMDD>.tar.gz
+# Default output: /root/ktp-bundles/hlstatsx-bundle-<YYYYMMDD>.tar.gz (mode 600, dir 700)
 #
 # Restore on the LAN box:
 #   mkdir -p /tmp/hlstatsx-staging
@@ -16,9 +16,10 @@
 #   # then in lan-deploy.conf: HLSTATSX_SOURCE_PATH="/tmp/hlstatsx-staging"
 
 set -eu -o pipefail
+umask 077
 
 SRC_DIR=/opt/hlstatsx
-DEFAULT_OUT=/tmp/hlstatsx-bundle-$(date +%Y%m%d).tar.gz
+DEFAULT_OUT=/root/ktp-bundles/hlstatsx-bundle-$(date +%Y%m%d).tar.gz
 OUT=${1:-$DEFAULT_OUT}
 
 if [ "$EUID" -ne 0 ]; then
@@ -43,14 +44,16 @@ fi
 
 echo "Packaging HLStatsX bundle from $SRC_DIR ..."
 echo "  Output:   $OUT"
-echo "  Excludes: hlstats.conf (contains DB password), logs/, *.log, .git*"
+echo "  Excludes: hlstats.conf* (contains DB password), *.bak*, logs/, *.log, .git*"
 echo
 
 # Pack from inside scripts/ + sql/ so paths in the archive are
 # `scripts/...` and `sql/...` — matches the layout HLSTATSX_SOURCE_PATH
 # expects (extracted dir contains scripts/ and sql/ subdirs).
+mkdir -p "$(dirname "$OUT")"
 tar -C "$SRC_DIR" \
-    --exclude='scripts/hlstats.conf' \
+    --exclude='scripts/hlstats.conf*' \
+    --exclude='*.bak*' \
     --exclude='scripts/logs' \
     --exclude='*.log' \
     --exclude='.git*' \

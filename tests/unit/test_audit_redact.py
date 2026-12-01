@@ -403,3 +403,37 @@ def test_line_count_is_preserved(ar):
     read as drift on every host at once."""
     raw = _snapshot_text()
     assert len(ar.redact_snapshot(raw).splitlines()) == len(raw.splitlines())
+
+
+# ------------------------------- lower-case and argument-shaped credentials
+
+# Invented, and deliberately all lower case: the shape rule needs mixed case, so
+# only the name- and flag-based rules can catch these.
+FAKE_LOWER = "lowerfakevaluenotreal"
+
+
+@pytest.mark.parametrize("line", [
+    'curl -H "authorization: bearer %s" https://x.invalid' % FAKE_LOWER,
+    "mysql -uroot -p%s hlstatsx" % FAKE_LOWER,
+    "mysqldump --password %s hlstatsx" % FAKE_LOWER,
+    "sshpass -p %s ssh host.invalid" % FAKE_LOWER,
+    "curl -u someone:%s https://x.invalid" % FAKE_LOWER,
+    "curl https://discord.com/api/webhooks/123456789012345678/%s" % FAKE_LOWER,
+    '{"secret": "%s"}' % FAKE_LOWER,
+    '{"password":"%s"}' % FAKE_LOWER,
+])
+def test_lower_case_credential_shapes_are_redacted(ar, line):
+    assert FAKE_LOWER in line
+    out = ar.redact_line(line, RC_LOCAL)
+    assert FAKE_LOWER not in out
+    assert ar.PLACEHOLDER in out
+
+
+@pytest.mark.parametrize("line", [
+    "mkdir -p /var/log/ktp && ssh -p 22 host.invalid",
+    'mysql --password "$PW" hlstatsx',
+    'mysql -p"$PW" hlstatsx',
+    "sort -u /tmp/list",
+])
+def test_argument_rules_leave_flags_and_variable_references_alone(ar, line):
+    assert ar.redact_line(line, RC_LOCAL) == line

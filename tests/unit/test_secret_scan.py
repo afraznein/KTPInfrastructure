@@ -211,6 +211,14 @@ def test_redact_never_echoes_the_whole_value():
     assert "len 19" in out
 
 
+def test_redact_shows_no_slice_of_a_short_value():
+    value = "Fak3short"
+    out = scan.redact(value)
+    assert value[:4] not in out and value[-2:] not in out
+    assert out == scan.redact(value)
+    assert out.startswith("sha256:")
+
+
 # ------------------------------------------------------------------ ignore audit
 
 sys.path.insert(0, str(SCRIPTS))

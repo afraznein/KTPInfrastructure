@@ -118,6 +118,40 @@ def test_upgrade_banks_backup_keeps_mode_and_records_previous_md5(env):
     assert not (env["dest"] / "tool.sh.new").exists()
 
 
+def test_backup_of_a_private_file_is_private_whatever_the_umask(env):
+    install(env, env["c1"], "-")
+    os.chmod(env["dest"] / "tool.sh", 0o600)
+    bdir = env["tmp"] / "backups"
+    bdir.mkdir(mode=0o755)
+    os.chmod(bdir, 0o755)
+    old = os.umask(0o022)
+    try:
+        p = install(env, env["c2"], md5(V1))
+    finally:
+        os.umask(old)
+    assert p.returncode == 0, p.stderr
+    assert os.stat(bdir).st_mode & 0o777 == 0o700
+    (bk,) = os.listdir(bdir)
+    assert os.stat(bdir / bk).st_mode & 0o777 == 0o600
+    assert os.stat(env["dest"] / "tool.sh").st_mode & 0o777 == 0o600
+
+
+def test_staged_copy_is_opened_private_even_over_a_readable_leftover(tmp_path):
+    import importlib.util
+    from importlib.machinery import SourceFileLoader
+
+    loader = SourceFileLoader("ktp_install_mod", TOOL)
+    mod = importlib.util.module_from_spec(importlib.util.spec_from_loader(loader.name, loader))
+    loader.exec_module(mod)
+    leftover = tmp_path / "x.new"
+    leftover.write_bytes(b"old")
+    os.chmod(leftover, 0o644)
+    with mod.open_private(str(leftover)) as f:
+        assert os.fstat(f.fileno()).st_mode & 0o777 == 0o600
+        f.write(b"new")
+    assert leftover.read_bytes() == b"new"
+
+
 def _foreign_ownership():
     """An (uid, gid) this process does not already have but is allowed to set, or None.
 
