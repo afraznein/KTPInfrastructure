@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import datetime
 
-from fastapi import Request
+from fastapi import HTTPException, Request
 
 from . import auth
 
@@ -52,6 +52,34 @@ def home_url(request) -> str:
     once LAN_SITE_AT_ROOT is set — logging out would then land on the briefing
     rather than the front page. The site root is home in both modes."""
     return str(request.base_url)
+
+
+def signed_in_id(request: Request) -> int | None:
+    u = auth.session_user(request)
+    return int(u["discord_id"]) if u else None
+
+
+def need_signed_in_id(request: Request) -> int:
+    me = signed_in_id(request)
+    if me is None:
+        raise HTTPException(401, "Sign in with Discord first.")
+    return me
+
+
+def clean_text(raw, limit: int) -> str:
+    """Whitespace collapsed and cut to the column width."""
+    return " ".join((raw or "").split())[:limit]
+
+
+def registration_ctx(request: Request, **extra) -> dict:
+    """Vars every registration and free-agent page needs."""
+    from . import registration as reg
+    ctx = base_ctx(request, "registration")
+    ctx["reg"] = reg.status()
+    ctx["steam_help"] = reg.STEAM_ID_HELP
+    ctx["home"] = home_url(request)
+    ctx.update(extra)
+    return ctx
 
 
 def base_ctx(request: Request, active: str = "") -> dict:

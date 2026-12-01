@@ -21,30 +21,13 @@ from ..templating import templates
 router = APIRouter()
 
 
-def _me(request: Request) -> int | None:
-    u = auth.session_user(request)
-    return int(u["discord_id"]) if u else None
-
-
-def _need_me(request: Request) -> int:
-    me = _me(request)
-    if me is None:
-        raise HTTPException(401, "Sign in with Discord first.")
-    return me
-
-
-def _clean(raw, limit: int) -> str:
-    return " ".join((raw or "").split())[:limit]
+_me = common.signed_in_id
+_need_me = common.need_signed_in_id
+_clean = common.clean_text
 
 
 def _ctx(request: Request, **extra) -> dict:
-    ctx = common.base_ctx(request, "registration")
-    ctx["reg"] = reg.status()
-    ctx["steam_help"] = reg.STEAM_ID_HELP
-    ctx["home"] = common.home_url(request)
-    ctx["roles"] = fa.ROLES
-    ctx.update(extra)
-    return ctx
+    return common.registration_ctx(request, roles=fa.ROLES, **extra)
 
 
 def _sees_contact(request: Request, on_team: dict | None) -> bool:

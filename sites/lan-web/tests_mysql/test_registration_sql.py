@@ -120,3 +120,48 @@ def test_the_same_steam_id_cannot_join_twice(client):
     sign_in(client, JOINER, "joiner")
     assert accept(client, token, steam=STEAM_A).status_code == 400
     assert rows("SELECT id FROM lan_players WHERE discord_id=%s", JOINER) == []
+
+
+# ── one Steam account per edition (0027) ─────────────────────────────────
+ACCOUNT_ID64 = str(registration.STEAM_ID64_BASE + 11111 * 2 + 1)   # STEAM_A
+
+
+@pytest.mark.parametrize("spelling", ["STEAM_1:1:11111", ACCOUNT_ID64])
+def test_one_steam_account_per_edition_whatever_the_spelling(spelling):
+    t = make_team("Alpha")
+    make_player(t, "one", STEAM_A, CAPTAIN)
+    with pytest.raises(pymysql.err.IntegrityError) as e:
+        make_player(t, "two", spelling, JOINER)
+    assert "uq_lan_players_edition_steam" in str(e.value)
+
+
+def test_the_steam_key_column_matches_the_app():
+    t = make_team("Alpha")
+    for i, v in enumerate(["STEAM_0:1:11111", "STEAM_1:0:22222",
+                           str(registration.STEAM_ID64_BASE + 33333 * 2)]):
+        make_player(t, f"p{i}", v, CAPTAIN + i)
+    got = {r["steam_id"]: r["steam_key"] for r in rows("SELECT steam_id, steam_key FROM lan_players")}
+    assert len(got) == 3
+    assert got == {v: registration.steam_key(v) for v in got}
+
+
+def test_unparseable_and_missing_ids_never_collide():
+    t = make_team("Alpha")
+    make_player(t, "a", None, CAPTAIN)
+    make_player(t, "b", None, JOINER)
+    make_player(t, "c", "typo", LATE)
+    assert one("SELECT COUNT(*) AS n FROM lan_players WHERE steam_key IS NULL")["n"] == 3
+
+
+def test_the_same_account_may_play_in_two_editions():
+    make_player(make_team("Alpha"), "now", STEAM_A, CAPTAIN)
+    make_player(make_team("Past", edition=OTHER_EDITION), "then", "STEAM_1:1:11111", CAPTAIN,
+                edition=OTHER_EDITION)
+
+
+def test_the_duplicate_check_runs_and_counts_what_it_read():
+    make_player(make_team("Alpha"), "one", STEAM_A, CAPTAIN)
+    sql = (MIG.parent / "tools" / "check_duplicate_steam_ids.sql").read_text(encoding="utf-8")
+    body = "\n".join(l for l in sql.splitlines() if not l.lstrip().startswith("--")).strip().rstrip(";")
+    got = rows(body)
+    assert [r["what"] for r in got] == ["rows examined"] and got[0]["n"] == 1

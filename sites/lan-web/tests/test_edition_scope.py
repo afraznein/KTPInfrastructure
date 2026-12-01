@@ -66,6 +66,9 @@ def _schema() -> str:
       FOREIGN KEY ({', '.join(cols)}) REFERENCES {ref} ({', '.join(refcols)}) ON DELETE CASCADE);
     CREATE TABLE lan_admin_audit (
       id INTEGER PRIMARY KEY AUTOINCREMENT, actor, actor_name, action, target, old_value, new_value);
+    CREATE TABLE lan_player_aliases (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, edition TEXT NOT NULL, player_id INTEGER NOT NULL,
+      steam_id TEXT NOT NULL, revoked_at TEXT);
     """
 
 

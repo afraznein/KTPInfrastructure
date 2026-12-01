@@ -9,33 +9,18 @@ from __future__ import annotations
 import csv
 import io
 import json
-import re
 
 from . import admin_audit, db, parse
 from .config import settings
-from .registration import normalize_steam_id, steam_or_error
+from .registration import normalize_steam_id, steam_key, steam_or_error
+from .registration import steam_owner as _steam_owner
+from .sheet import safe_cell
 
 REASON_MAX = 255
-_BARE_LEGACY = re.compile(r"^\d:[01]:\d+$", re.ASCII)
 
 
 class Refused(ValueError):
     """The change would break an identity rule; the message says which."""
-
-
-def steam_key(raw) -> str:
-    """One spelling per account: 'Y:Z'. The same key report_build.canonical_steam
-    gives a STEAM_0 or STEAM_1 value, so the report roster and this map agree."""
-    s = str(raw or "").strip()
-    if _BARE_LEGACY.match(s):
-        s = "STEAM_" + s
-    r = normalize_steam_id(s)
-    if r.ok:
-        return r.legacy[len("STEAM_0:"):]
-    for prefix in ("STEAM_0:", "STEAM_1:"):
-        if s.upper().startswith(prefix):
-            return s[len(prefix):]
-    return s
 
 
 def steam_map(edition: str) -> dict[str, dict]:
@@ -120,21 +105,6 @@ def clean_reason(raw) -> str:
 
 def _note(value, reason: str) -> str:
     return f"{value} | reason: {reason}"
-
-
-def _steam_owner(key: str, exclude: int | None = None) -> str | None:
-    """Who already answers to this SteamID in the current edition, as words, or None."""
-    for p in db.query_all("SELECT id, display_name, steam_id FROM lan_players WHERE edition=%s",
-                          (settings.edition,)):
-        if p["id"] != exclude and (p["steam_id"] or "").strip() and steam_key(p["steam_id"]) == key:
-            return f"{p['display_name']}'s registered SteamID"
-    for a in db.query_all(
-            "SELECT a.player_id, p.display_name, a.steam_id FROM lan_player_aliases a "
-            "JOIN lan_players p ON p.id = a.player_id WHERE a.edition=%s AND a.revoked_at IS NULL",
-            (settings.edition,)):
-        if steam_key(a["steam_id"]) == key:
-            return f"an alternate for {a['display_name']}"
-    return None
 
 
 def _valid_steam(raw) -> str:
@@ -290,18 +260,12 @@ def export_rows(edition: str | None = None) -> list[dict]:
     } for a in aliases(edition=edition)]
 
 
-def _cell(v) -> str:
-    """Clan tags lead with formula characters, and a spreadsheet evaluates them."""
-    s = "" if v is None else str(v)
-    return "'" + s if s.startswith(("=", "+", "-", "@")) else s
-
-
 def export_csv(edition: str | None = None) -> str:
     buf = io.StringIO()
     w = csv.writer(buf, lineterminator="\n")
     w.writerow(EXPORT_COLUMNS)
     for r in export_rows(edition):
-        w.writerow([_cell(r[c]) for c in EXPORT_COLUMNS])
+        w.writerow([safe_cell(r[c]) for c in EXPORT_COLUMNS])
     return buf.getvalue()
 
 

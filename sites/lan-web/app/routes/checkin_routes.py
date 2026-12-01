@@ -13,16 +13,10 @@ from fastapi.responses import RedirectResponse, Response
 
 from .. import auth, common, db, event_field
 from ..config import edition
+from ..sheet import safe_cell
 from ..templating import templates
 
 router = APIRouter()
-
-
-def _sheet_safe(name: str) -> str:
-    """Clan tags lead with formula characters — =DoD=, -=SS=-, +Rep, @dolf — and
-    Sheets/Excel evaluate them, so the name lands as #NAME? in the draft sheet.
-    A leading apostrophe is the text marker; Sheets hides it, Excel shows it."""
-    return "'" + name if name.startswith(("=", "+", "-", "@")) else name
 
 
 # Columns B:H of the draft sheet's Pool tab, in order. The sheet keeps its formula
@@ -48,11 +42,11 @@ def _draft_pool() -> list[list[str]]:
     clean.sort(key=lambda r: r["display_name"].strip().casefold())
     return [
         [
-            _sheet_safe(r["display_name"].strip()),
+            safe_cell(r["display_name"].strip()),
             "TRUE",
             "IN",
             "CAPTAIN" if r["is_captain"] else "PLAYER",
-            _sheet_safe((r["steam_id"] or "").strip()),
+            safe_cell((r["steam_id"] or "").strip()),
             "",
             "SITE",
         ]

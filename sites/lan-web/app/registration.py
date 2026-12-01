@@ -16,6 +16,7 @@ from typing import NamedTuple
 from . import config, db
 from .config import settings
 from .paid import CONFIRMED
+from .sheet import safe_cell
 
 STEAM_ID64_BASE = 76561197960265728
 STEAM_ID64_MAX = STEAM_ID64_BASE + 4294967295
@@ -23,6 +24,7 @@ STEAM_ID64_MAX = STEAM_ID64_BASE + 4294967295
 # number nobody typed.
 _LEGACY = re.compile(r"^STEAM_\d:([01]):(\d+)$", re.ASCII)
 _ID64 = re.compile(r"^\d{17}$", re.ASCII)
+_BARE_LEGACY = re.compile(r"^\d:[01]:\d+$", re.ASCII)
 
 STEAM_ID_HELP = ("Enter your SteamID as STEAM_X:Y:Z (type status in the game console to see it), "
                  "or as a 17-digit SteamID64.")
@@ -55,6 +57,28 @@ def normalize_steam_id(raw) -> SteamId:
         return SteamId(False, reason="unrecognised")
     account = id64 - STEAM_ID64_BASE
     return SteamId(True, str(id64), f"STEAM_0:{account % 2}:{account // 2}")
+
+
+def coerce_steam_id(raw) -> SteamId:
+    """normalize_steam_id for staff-typed values: stray quotes and backticks
+    stripped, and a bare 'X:Y:Z' read as STEAM_X:Y:Z."""
+    s = (raw or "").strip().strip("`'\"").strip()
+    if _BARE_LEGACY.match(s):
+        s = "STEAM_" + s
+    return normalize_steam_id(s)
+
+
+def steam_key(raw) -> str:
+    """One spelling per account: 'Y:Z'. The same key report_build.canonical_steam
+    gives a STEAM_0 or STEAM_1 value, so the report roster and this map agree."""
+    s = str(raw or "").strip()
+    r = coerce_steam_id(s)
+    if r.ok:
+        return r.legacy[len("STEAM_0:"):]
+    for prefix in ("STEAM_0:", "STEAM_1:"):
+        if s.upper().startswith(prefix):
+            return s[len(prefix):]
+    return s
 
 
 def steam_or_error(raw) -> tuple[str | None, str | None]:
@@ -180,14 +204,26 @@ def accept_rules(player_id) -> None:
                (player_id, settings.edition))
 
 
+def steam_owner(key: str, exclude: int | None = None) -> str | None:
+    """Who already answers to this SteamID key in the current edition, as words,
+    or None. Compared by key, so STEAM_0, STEAM_1 and a SteamID64 all collide."""
+    for p in db.query_all("SELECT id, display_name, steam_id FROM lan_players WHERE edition=%s",
+                          (settings.edition,)):
+        if p["id"] != exclude and (p["steam_id"] or "").strip() and steam_key(p["steam_id"]) == key:
+            return f"{p['display_name']}'s registered SteamID"
+    for a in db.query_all(
+            "SELECT a.player_id, p.display_name, a.steam_id FROM lan_player_aliases a "
+            "JOIN lan_players p ON p.id = a.player_id WHERE a.edition=%s AND a.revoked_at IS NULL",
+            (settings.edition,)):
+        if steam_key(a["steam_id"]) == key:
+            return f"an alternate for {a['display_name']}"
+    return None
+
+
 def steam_taken(legacy: str) -> bool:
     """A live alternate counts: registering it as a primary would take the
     matches played on it away from the player it was lent to."""
-    return db.query_one(
-        "SELECT id FROM lan_players WHERE steam_id=%s AND edition=%s "
-        "UNION ALL SELECT id FROM lan_player_aliases WHERE steam_id=%s AND edition=%s "
-        "AND revoked_at IS NULL LIMIT 1",
-        (legacy, settings.edition, legacy, settings.edition)) is not None
+    return steam_owner(steam_key(legacy)) is not None
 
 
 def invite_by_token(raw: str) -> dict | None:
@@ -237,12 +273,6 @@ def admin_teams() -> list[dict]:
 
 
 # ── export ───────────────────────────────────────────────────────────────
-def _cell(v) -> str:
-    """A spreadsheet reads a leading = + - @ as a formula, and team names are typed by the public."""
-    s = "" if v is None else str(v)
-    return "'" + s if s[:1] in ("=", "+", "-", "@", "\t", "\r") else s
-
-
 EXPORT_HEADER = ["edition", "team", "tag", "team_status", "role", "status", "alias",
                  "discord_name", "discord_id", "steam_id", "paid", "paid_at"]
 
@@ -259,10 +289,10 @@ def export_csv(teams: list[dict]) -> str:
             role = "captain" if p["is_captain"] else ("sub" if p["is_sub"] else "player")
             confirmed = p.get("confirmed")
             paid = ("yes" if p.get("paid_at") else "no") if confirmed else None
-            w.writerow([_cell(v) for v in base + [role, "confirmed", p["display_name"],
+            w.writerow([safe_cell(v) for v in base + [role, "confirmed", p["display_name"],
                         p["discord_name"], p["discord_id"], p["steam_id"], paid,
                         p.get("paid_at") if confirmed else None]])
         for i in t["invites"]:
-            w.writerow([_cell(v) for v in base + ["sub" if i["is_sub"] else "player", "invited",
+            w.writerow([safe_cell(v) for v in base + ["sub" if i["is_sub"] else "player", "invited",
                         i["label"], None, None, i["steam_hint"], None, None]])
     return buf.getvalue()

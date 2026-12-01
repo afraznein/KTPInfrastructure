@@ -8,6 +8,7 @@ from starlette.concurrency import run_in_threadpool
 
 from .. import (admin_audit, audit, auth, bracket, common, db, mapskip, notify,
                 parse, seeding)
+from .. import registration as reg
 from .. import schedule as sched
 from ..config import settings
 from ..templating import templates
@@ -15,20 +16,15 @@ from ..templating import templates
 router = APIRouter()
 
 
-def _norm_steam(raw: str) -> str | None:
-    """Store Steam IDs in the STEAM_universe:Y:Z form the AC tables use.
-
-    60 of 62 rows were typed bare and one carried a trailing backtick, so a
-    verbatim join to ktp_ac_players matched 2. Prepends to whatever was entered
-    rather than composing a prefix -- the AC side is not uniformly STEAM_0, and
-    inventing the universe digit would point the row at a different account.
-    """
-    s = (raw or "").strip().strip("`'\"")
-    if not s:
-        return None
-    if s.upper().startswith("STEAM_"):
-        return "STEAM_" + s[6:]
-    return "STEAM_" + s if s.count(":") == 2 else s
+def _staff_steam(raw) -> str:
+    """A staff-typed SteamID in the registration form's spelling, or a 400.
+    Bare 'X:Y:Z' and stray quotes are accepted, since that is how rosters arrive."""
+    r = reg.coerce_steam_id(raw)
+    if r.ok:
+        return r.legacy
+    if r.reason == "empty":
+        raise HTTPException(400, "Player Steam ID required.")
+    raise HTTPException(400, "That SteamID is not in a form we recognise. " + reg.STEAM_ID_HELP)
 
 
 def _player_note(display, steam, discord) -> str:
@@ -472,9 +468,10 @@ async def player_add(request: Request):
     display = (f.get("display_name") or "").strip()
     if not display:
         raise HTTPException(400, "Player alias required.")
-    steam = _norm_steam(f.get("steam_id"))
-    if not steam:
-        raise HTTPException(400, "Player Steam ID required.")
+    steam = _staff_steam(f.get("steam_id"))
+    owner = reg.steam_owner(reg.steam_key(steam))
+    if owner:
+        raise HTTPException(400, f"That SteamID is already {owner} in {settings.edition}.")
     discord = parse.snowflake(f.get("discord_id"))
     is_cap = 1 if f.get("is_captain") else 0
     stmts = []

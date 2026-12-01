@@ -24,6 +24,9 @@ def staff_db(fake_db, monkeypatch):
     fake_db.admins = [{"discord_id": ME, "label": "nein", "added_at": None}]
     fake_db.add("FROM lan_admins ORDER BY added_at", lambda p: fake_db.admins)
     fake_db.add("FROM lan_players p", [])
+    # the SteamID duplicate check on player add: nobody holds it yet
+    fake_db.add("SELECT id, display_name, steam_id FROM lan_players WHERE edition", [])
+    fake_db.add("FROM lan_player_aliases a", [])
     monkeypatch.setattr(sched, "get_matches", lambda: [])
     monkeypatch.setattr(bracket, "get_bracket", lambda: [])
     return fake_db

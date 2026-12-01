@@ -24,20 +24,9 @@ FLASH = "reg_links"
 RULES_REQUIRED = "Tick the box to accept the event rules, code of conduct and venue policy."
 
 
-def _me(request: Request) -> int | None:
-    u = auth.session_user(request)
-    return int(u["discord_id"]) if u else None
-
-
-def _need_me(request: Request) -> int:
-    me = _me(request)
-    if me is None:
-        raise HTTPException(401, "Sign in with Discord first.")
-    return me
-
-
-def _clean(raw, limit: int) -> str:
-    return " ".join((raw or "").split())[:limit]
+_me = common.signed_in_id
+_need_me = common.need_signed_in_id
+_clean = common.clean_text
 
 
 def _flash(request: Request, label: str, url: str) -> None:
@@ -50,13 +39,7 @@ def _invite_url(request: Request, raw: str) -> str:
     return str(request.url_for("invite_page", token=raw))
 
 
-def _ctx(request: Request, **extra) -> dict:
-    ctx = common.base_ctx(request, "registration")
-    ctx["reg"] = reg.status()
-    ctx["steam_help"] = reg.STEAM_ID_HELP
-    ctx["home"] = common.home_url(request)
-    ctx.update(extra)
-    return ctx
+_ctx = common.registration_ctx
 
 
 # ── public ───────────────────────────────────────────────────────────────
