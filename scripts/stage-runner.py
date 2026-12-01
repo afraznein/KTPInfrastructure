@@ -162,15 +162,37 @@ def run(ssh, cmd, timeout=60):
 
 
 def read_manifest(ssh):
-    out, _ = run(ssh, f"cat '{MANIFEST}' 2>/dev/null")
-    if not out:
+    out, _ = run(ssh, f"if [ -e '{MANIFEST}' ]; then echo @@PRESENT; cat '{MANIFEST}'; "
+                      f"else echo @@ABSENT; fi")
+    return parse_manifest_read(out)
+
+
+def parse_manifest_read(out):
+    """Absent is an empty manifest; present-but-empty or an unanswered probe is not."""
+    head, _, body = out.partition("\n")
+    if head.strip() == "@@ABSENT":
         return {}
+    if head.strip() != "@@PRESENT":
+        sys.exit(f"FATAL: could not tell whether {MANIFEST} exists on the runner "
+                 f"(got {out[:80]!r}). Nothing staged.")
+    if not body.strip():
+        sys.exit(f"FATAL: {MANIFEST} exists on the runner but read back empty. Rewriting it "
+                 "would erase the record of every other plugin. Inspect it by hand.")
     try:
-        return json.loads(out)
+        return json.loads(body)
     except json.JSONDecodeError:
         # Don't silently reset a manifest we failed to parse -- that would erase
         # the record of every other plugin to fix one.
         sys.exit(f"FATAL: {MANIFEST} on the runner is not valid JSON. Inspect it by hand.")
+
+
+def chown_like_tree(ssh, paths):
+    """Hand what this run wrote to the tree's owner, so the runner user can read it."""
+    quoted = " ".join(f"'{p}'" for p in paths)
+    out, err = run(ssh, f"chown --reference='{TREE}' {quoted} && echo @@CHOWNED")
+    if out != "@@CHOWNED":
+        sys.exit(f"FATAL: could not give {', '.join(paths)} the owner of {TREE}: {err or out}\n"
+                 f"  The file is staged; fix ownership by hand: chown --reference='{TREE}' {quoted}")
 
 
 def show(ssh):
@@ -339,10 +361,15 @@ def main():
         try:
             with sftp.file(tmp, "w") as fh:
                 fh.write(payload)
-            run(ssh, f"mv -f '{tmp}' '{MANIFEST}'")
+            out, err = run(ssh, f"mv -f '{tmp}' '{MANIFEST}' && echo @@MOVED")
         finally:
             sftp.close()
+        if out != "@@MOVED":
+            sys.exit(f"FATAL: the manifest was not replaced ({err or out}). The plugin is "
+                     f"staged; {tmp} holds the new manifest. Move it into place by hand.")
         print(f"  manifest updated: {MANIFEST}")
+        chown_like_tree(ssh, [remote, MANIFEST])
+        print(f"  ownership matches {TREE}")
     finally:
         ssh.close()
 

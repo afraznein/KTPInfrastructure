@@ -300,7 +300,7 @@ Next, from the workstation (the box has no gh):
        git -C C:/ktp-wt-847 push origin HEAD:ci/tier2-refuse-root
      The 'Refuse to run as root' step must print "Running as ktp-tier2, uid $NEWUID." and integration go green.
      Then mark #847 ready and merge it.
-  After every sync-runner-stack.py / stage-runner.py run:  chown -R $NEWU:$NEWU $SF
+  sync-runner-stack.py and stage-runner.py give what they write the owner of $SF themselves.
 NEXT
 print_rollback
 }

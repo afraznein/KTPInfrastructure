@@ -178,7 +178,7 @@ class Outcome:
     host_key: str
     port: int
     artifact: str
-    status: str              # 'ok' | 'md5_mismatch' | 'ssh_fail' | 'sftp_fail' | 'rename_fail' | 'dry_run'
+    status: str              # 'ok' | 'dry_run', or one of FAIL_STATUSES
     detail: str = ''
     elapsed_ms: int = 0
 
@@ -352,15 +352,13 @@ def print_summary(outcomes: list[Outcome], artifacts: list[Artifact], dry_run: b
     if not failures and not missing:
         print()
         print("All instances OK." if not dry_run else "All instances would receive artifacts (dry-run).")
+        if not dry_run:
+            print()
+            print("NEXT: .new files are staged on disk. They auto-swap at the next nightly")
+            print("      3:00 AM ET restart cycle via ktp-scheduled-restart.sh. To activate")
+            print("      sooner, schedule a manual restart window with the operator.")
 
     return missing
-
-    # Next steps hint
-    if not dry_run:
-        print()
-        print("NEXT: .new files are staged on disk. They auto-swap at the next nightly")
-        print("      3:00 AM ET restart cycle via ktp-scheduled-restart.sh. To activate")
-        print("      sooner, schedule a manual restart window with the operator.")
 
 
 def main():

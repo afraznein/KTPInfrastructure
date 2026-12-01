@@ -203,7 +203,12 @@ except ImportError:
 _HERE = os.path.dirname(os.path.abspath(__file__))
 
 
+# Every sibling this file loads, so the freshness guard checks all of them.
+_LOADED = []
+
+
 def _load_sibling(mod_name, filename):
+    _LOADED.append(filename)
     spec = importlib.util.spec_from_file_location(mod_name, os.path.join(_HERE, filename))
     mod = importlib.util.module_from_spec(spec)
     # Registered before exec: dataclasses resolve annotations through
@@ -517,9 +522,44 @@ def _ports_for(hk, port_filter=None):
     return [p for p in ports if p in port_filter]
 
 
+def refuse_stray(flag, keyed, artifacts):
+    """A key naming no artifact in this wave is a typo, and a typo leaves the artifact unpinned."""
+    stray = sorted(set(keyed) - {a.basename for a in artifacts})
+    if stray:
+        sys.exit(f"FATAL: {flag} names artifacts not in this wave: {', '.join(stray)} "
+                 f"(staging: {', '.join(sorted(a.basename for a in artifacts))}). (Nothing staged.)")
+
+
 def _target_instances(host_keys, port_filter=None):
     """(host_key, port) for every selected ACTIVE instance."""
     return [(hk, p) for hk in host_keys for p in _ports_for(hk, port_filter)]
+
+
+_ATTR_DONE = "__KTP_ATTR_DONE__"
+
+
+def attribution_command(ports):
+    """List each instance's staged .new files, with a marker proving its tree was listed."""
+    parts = []
+    for p in ports:
+        globs = " ".join(f"~/dod-{p}/{g}" for g in SWAP_GLOBS)
+        parts.append(f"if ls ~/dod-{p}/serverfiles >/dev/null 2>&1; then "
+                     f"ls -d {globs} 2>/dev/null; echo '@@LISTED {p}'; fi")
+    parts.append(f"echo {_ATTR_DONE}")
+    return "; ".join(parts)
+
+
+def parse_attribution(ports, text):
+    """(found .new paths, error or None). A tree that was not listed is an error, never clean."""
+    lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
+    if _ATTR_DONE not in lines:
+        return None, "listing truncated (no completion marker) -- not treated as clean"
+    listed = {ln[len("@@LISTED "):] for ln in lines if ln.startswith("@@LISTED ")}
+    unlisted = [p for p in ports if str(p) not in listed]
+    if unlisted:
+        return None, ("could not list " + ", ".join(f"dod-{p}/serverfiles" for p in unlisted)
+                      + " -- not treated as clean")
+    return [ln for ln in lines if not ln.startswith("@@") and ln != _ATTR_DONE], None
 
 
 def preflight_attribution(host_keys, port_filter=None):
@@ -533,13 +573,12 @@ def preflight_attribution(host_keys, port_filter=None):
     def scan(hk):
         info = d2f.SERVERS[hk]
         ports = _ports_for(hk, port_filter)
-        globs = " ".join(f"~/dod-{p}/{g}" for p in ports for g in SWAP_GLOBS)
         try:
             ssh = _connect(info)
-            _, so, _ = ssh.exec_command(f"ls {globs} 2>/dev/null", timeout=40)
-            found = [ln for ln in so.read().decode().splitlines() if ln.strip()]
+            _, so, _ = ssh.exec_command(attribution_command(ports), timeout=40)
+            found, err = parse_attribution(ports, so.read().decode(errors="replace"))
             ssh.close()
-            return hk, found, None
+            return hk, found, err
         except Exception as e:
             return hk, None, repr(e)
 
@@ -598,14 +637,20 @@ def mode_match(host_keys, artifacts, port_filter=None):
             for a in artifacts:
                 base = f"/home/{info['user']}/dod-{p}/{a.remote_dir}/{a.basename}"
                 cmds.append(f"( [ -f '{base}' ] && chmod --reference='{base}' '{base}.new' "
-                            f"|| chmod 644 '{base}.new' )")
+                            f"|| chmod 644 '{base}.new' ) && echo '@@MODE {p} {a.basename}'")
+        cmds.append(f"echo {_ATTR_DONE}")
         try:
             ssh = _connect(info)
-            ssh.exec_command(" ; ".join(cmds), timeout=60)[1].read()
+            out = ssh.exec_command(" ; ".join(cmds), timeout=60)[1].read().decode(errors="replace")
             ssh.close()
-            return hk, None
         except Exception as e:
             return hk, repr(e)
+        lines = {ln.strip() for ln in out.splitlines()}
+        if _ATTR_DONE not in lines:
+            return hk, "chmod output truncated (no completion marker)"
+        failed = [f"{p}:{a.basename}" for p in ports for a in artifacts
+                  if f"@@MODE {p} {a.basename}" not in lines]
+        return hk, (f"chmod did not complete for {', '.join(failed)}" if failed else None)
 
     errs = {}
     with ThreadPoolExecutor(max_workers=len(host_keys)) as pool:
@@ -919,6 +964,19 @@ def unstage(wave_id, reason):
 SIGNOFF_WRAPPER = "python scripts/run-fleet-script.py"
 
 
+def success_banner(unpinned, attribution_skipped, mode_failed, manifest_missing):
+    """Only what actually ran: the stage can succeed with a gate skipped."""
+    parts = ["md5-verified against --expect" if not unpinned else
+             f"md5-verified against the local file only ({', '.join(unpinned)} not pinned)"]
+    parts.append("attribution gate SKIPPED (--allow-existing-new)" if attribution_skipped
+                 else "attribution clean")
+    if mode_failed:
+        parts.append("mode-match INCOMPLETE")
+    if manifest_missing:
+        parts.append("staged manifest INCOMPLETE")
+    return ", ".join(parts) + "."
+
+
 def morning_after_commands() -> list:
     return [
         f"  {SIGNOFF_WRAPPER} ktp-verify-deploy.py --scope all --include-engine --check-runtime",
@@ -1000,7 +1058,7 @@ def main():
     ap.add_argument("--parallel", type=int, default=5)
     args = ap.parse_args()
     freshness.require_current(
-        __file__, also=["deploy-to-fleet.py", "ktp-wave-ledger.py"],
+        __file__, also=list(_LOADED),
         purpose="stage a wave to all 24 instances")
 
     live_run = not (args.dry_run or args.preflight_only)
@@ -1120,6 +1178,7 @@ def main():
             sys.exit(f"FATAL: --expect must be BASENAME=MD5, got '{e}'")
         k, v = e.split("=", 1)
         expect[k.strip()] = v.strip().lower()
+    refuse_stray("--expect", expect, artifacts)
     mismatches = [(a.basename, a.md5, expect[a.basename])
                   for a in artifacts if a.basename in expect and a.md5 != expect[a.basename]]
     if mismatches:
@@ -1133,6 +1192,7 @@ def main():
             sys.exit(f"FATAL: --row-version must be BASENAME=VERSION, got '{e}'")
         k, v = e.split("=", 1)
         row_versions[k.strip()] = v.strip()
+    refuse_stray("--row-version", row_versions, artifacts)
     unpinned = [a.basename for a in artifacts if a.basename not in expect]
     if unpinned:
         print(f"WARNING: not md5-pinned (no --expect): {', '.join(unpinned)}")
@@ -1241,6 +1301,7 @@ def main():
             sys.exit(f"FATAL: --expect-runner must be BASENAME=MD5, got '{e}'")
         k, v = e.split("=", 1)
         expect_runner[k.strip()] = v.strip().lower()
+    refuse_stray("--expect-runner", expect_runner, artifacts)
 
     staged_testmode = [a.basename for a in artifacts if a.basename in RUNNER_TESTMODE_PLUGINS]
     unchecked = [b for b in staged_testmode if b not in expect_runner]
@@ -1332,6 +1393,7 @@ def main():
                    if b == a.basename and s}) or None}
              for a in artifacts],
             hosts=host_keys, targets=len(targets), narrowed=port_filter is not None,
+            instances=[f"{hk}:{p}" for hk, p in targets],
             emergency=args.emergency.strip() if args.emergency else None, partial=partial)
 
     # ---- Stage + mode-match ----
@@ -1401,7 +1463,8 @@ def main():
     is_engine = any(a.remote_dir == "serverfiles" for a in artifacts)
     is_plugin = any(a.remote_dir.endswith("plugins") for a in artifacts)
     print("\n" + "=" * 70)
-    print(f"WAVE STAGED: {len(artifacts)} artifact(s) x {len(targets)} instances, md5-verified, attribution clean.")
+    print(f"WAVE STAGED: {len(artifacts)} artifact(s) x {len(targets)} instances. "
+          + success_banner(unpinned, args.allow_existing_new, bool(mm_err), bool(unwritten)))
     print("Activates at the next 03:00 ET nightly swap. No restart performed.")
     print("\nMorning-after (AFTER activation + this verify passes -- the runner mirrors the")
     print("LIVE fleet, so update it only once the fleet is confirmed on the new build):")
