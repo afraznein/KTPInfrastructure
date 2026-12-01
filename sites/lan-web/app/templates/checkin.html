@@ -66,11 +66,11 @@
         <textarea id="ci-pool" readonly aria-hidden="true" tabindex="-1"
                   style="position:absolute;left:-9999px;width:1px;height:1px;">{{ draft_pool_tsv }}</textarea>
         <div style="margin-top:8px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;">
-          <button type="button" onclick="ciCopy()">Copy {{ draft_pool|length }} player{{ '' if draft_pool|length == 1 else 's' }}</button>
+          <button type="button" id="ci-copy">Copy {{ draft_pool|length }} player{{ '' if draft_pool|length == 1 else 's' }}</button>
           <a href="{{ url_for('checkin_export') }}">Download .csv</a>
           <span id="ci-copied" style="font-size:12px;"></span>
         </div>
-        <script>
+        <script nonce="{{ csp_nonce(request) }}">
           function ciCopy() {
             var ta = document.getElementById('ci-pool'), note = document.getElementById('ci-copied');
             function done(ok) {
@@ -88,6 +88,7 @@
             try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
             done(ok);
           }
+          document.getElementById('ci-copy').addEventListener('click', ciCopy);
         </script>
         {% else %}
         <span style="color:var(--ink-faint);">Nobody has checked in yet — the draft pool fills as players arrive.</span>

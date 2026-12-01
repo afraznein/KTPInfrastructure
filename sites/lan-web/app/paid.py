@@ -48,13 +48,11 @@ def set_paid(request, actor: int, player_id: int, paid: bool) -> None:
     """Flip one player's flag and record it, both or neither. The audit insert is
     guarded on the old state too, so a double click logs no change that did not happen."""
     was = "paid_at IS NOT NULL" if not paid else "paid_at IS NULL"
-    sql, params = admin_audit.stmt_request(
+    audit = admin_audit.guarded_stmt_request(
         request, "player_paid" if paid else "player_unpaid", f"player:{player_id}",
-        "unpaid" if paid else "paid", "paid" if paid else "unpaid")
-    head = sql.split(" VALUES ")[0]
-    audit = (f"{head} SELECT %s,%s,%s,%s,%s,%s FROM lan_players "
-             f"WHERE id=%s AND edition=%s AND {was}",
-             (*params, player_id, settings.edition))
+        "unpaid" if paid else "paid", "paid" if paid else "unpaid",
+        table="lan_players", where=f"id=%s AND edition=%s AND {was}",
+        where_params=(player_id, settings.edition))
     if paid:
         change = ("UPDATE lan_players SET paid_at=NOW(), paid_by=%s "
                   f"WHERE id=%s AND edition=%s AND {was}",

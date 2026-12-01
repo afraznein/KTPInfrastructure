@@ -40,7 +40,7 @@
                 <label style="font-size:11px;"><input type="checkbox" name="is_sub" value="1"> sub</label>
                 <button type="submit" style="font-size:11px;">Place</button></form></td>
             <td><form method="post" action="{{ url_for('admin_free_agent_remove') }}" style="display:inline;"
-                  onsubmit="return confirm('Remove this listing from the public list?');">
+                  data-confirm="Remove this listing from the public list?">
                 <input type="hidden" name="agent_id" value="{{ a.id }}"><button type="submit" style="font-size:11px;">Remove</button></form></td></tr>
           {% else %}
           <tr><td colspan="7" style="color:var(--ink-faint);">No free agents listed in {{ reg.edition_name }}.</td></tr>

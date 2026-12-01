@@ -3,7 +3,7 @@ import json
 import urllib.request
 
 from fastapi import APIRouter, HTTPException, Request
-from fastapi.responses import RedirectResponse, Response
+from fastapi.responses import JSONResponse, RedirectResponse, Response
 
 from .. import auth, bracket as bkt
 from .. import common, db, ics, registration, seeding
@@ -26,7 +26,13 @@ _WATCH_SERVERS = [
 
 @router.get("/health")
 def health():
-    return {"status": "ok"}
+    """Green only when the database answers; names the newest applied migration
+    so a deploy can see which schema it landed on."""
+    try:
+        row = db.query_one("SELECT MAX(filename) AS newest FROM lan_schema_migrations")
+    except Exception:
+        return JSONResponse({"status": "degraded", "db": "unreachable"}, status_code=503)
+    return {"status": "ok", "db": "ok", "migration": (row or {}).get("newest")}
 
 
 def _ics(text: str, filename: str) -> Response:

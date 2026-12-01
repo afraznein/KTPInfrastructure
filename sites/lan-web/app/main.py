@@ -8,9 +8,9 @@ from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.sessions import SessionMiddleware
 
-from . import site_gate
+from . import security, site_gate
 from .routes import report_routes
-from .config import settings
+from .config import secret_key_problem, settings
 from .routes import (admin_routes, api_routes, auth_routes, bracket_routes,
                      checkin_routes, demo_routes, extras_routes, free_agent_routes,
                      mappoll_routes, match_routes, placements_routes, poll_routes, public,
@@ -18,7 +18,14 @@ from .routes import (admin_routes, api_routes, auth_routes, bracket_routes,
                      veto_routes)
 from .routes import identity_routes, paid_routes
 
+_key_problem = secret_key_problem(settings)
+if _key_problem:
+    # A forged cookie carrying a staff id is a full staff session, so do not serve at all.
+    raise RuntimeError(f"lan-web refuses to start in production: {_key_problem}. "
+                       "Set a random LAN_WEB_SECRET_KEY in the env file.")
+
 app = FastAPI(title="WSDoD LAN 2026", root_path=settings.root_path)
+app.add_middleware(security.NoSniffMiddleware)
 
 # Session cookie carries the Discord identity + OAuth state. Secure-only in prod
 # (TLS terminated at nginx); lax so the OAuth top-level redirect carries it back.
