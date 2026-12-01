@@ -66,10 +66,15 @@ post_alert() {
         --arg title "${KTP_ALERT_GLYPH} hltv-api drift — $(hostname -s)" \
         --arg desc "$text" --argjson color "$KTP_ALERT_COLOR" \
         '{channelId:$ch, embeds:[{title:$title, description:$desc, color:$color}]}')"
-    http="$(curl -sS -o /dev/null -w '%{http_code}' -X POST "${RELAY_URL:-}" \
+    http="$(curl -sS --connect-timeout 10 --max-time 30 -o /dev/null -w '%{http_code}' \
+        -X POST "${RELAY_URL:-}" \
         -H "X-Relay-Auth: ${AUTH_SECRET:-}" -H 'Content-Type: application/json' \
-        -d "$payload" || echo 000)"
-    log "posted ($severity) HTTP $http via lane $KTP_ALERT_LANE"
+        -d "$payload" || true)"
+    case "$http" in
+        2[0-9][0-9]) log "posted ($severity) HTTP $http via lane $KTP_ALERT_LANE" ;;
+        *) log "alert NOT delivered ($severity): relay answered HTTP ${http:-none} via lane $KTP_ALERT_LANE"
+           return 1 ;;
+    esac
 }
 
 record() {  # <exit code> -- a durable one-line state, independent of the log's tail
