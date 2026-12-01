@@ -178,8 +178,8 @@ def _run_data_packager(ssh, script_name, remote_out, extra=""):
 
 def stage_bundles(args, out):
     jobs = [
-        ("package-hltv-bundle.sh", "/tmp/hltv-bundle.tar.gz", "", "hltv-bundle.tar.gz"),
-        ("package-hlstatsx-bundle.sh", "/tmp/hlstatsx-bundle.tar.gz", "", "hlstatsx-bundle.tar.gz"),
+        ("package-hltv-bundle.sh", "/root/ktp-bundles/hltv-bundle.tar.gz", "", "hltv-bundle.tar.gz"),
+        ("package-hlstatsx-bundle.sh", "/root/ktp-bundles/hlstatsx-bundle.tar.gz", "", "hlstatsx-bundle.tar.gz"),
         ("package-fastdl-bundle.sh", "/tmp/fastdl-bundle.tar.gz", "--maps-only", "fastdl-bundle.tar.gz"),
     ]
     if args.dry_run:

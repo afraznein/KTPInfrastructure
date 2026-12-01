@@ -8,7 +8,7 @@
 #
 # Usage:
 #   sudo ./package-hltv-bundle.sh [output-tarball]
-# Default output: /tmp/hltv-bundle-<YYYYMMDD>.tar.gz
+# Default output: /root/ktp-bundles/hltv-bundle-<YYYYMMDD>.tar.gz (mode 600, dir 700)
 #
 # Restore on the LAN box:
 #   mkdir -p /tmp/hltv-staging
@@ -16,9 +16,10 @@
 #   # then in lan-deploy.conf: HLTV_BINARIES_PATH="/tmp/hltv-staging"
 
 set -eu -o pipefail
+umask 077
 
 HLTV_DIR=/home/hltvserver/hlds
-DEFAULT_OUT=/tmp/hltv-bundle-$(date +%Y%m%d).tar.gz
+DEFAULT_OUT=/root/ktp-bundles/hltv-bundle-$(date +%Y%m%d).tar.gz
 OUT=${1:-$DEFAULT_OUT}
 
 if [ "$EUID" -ne 0 ]; then
@@ -38,7 +39,7 @@ fi
 
 echo "Packaging HLTV bundle from $HLTV_DIR ..."
 echo "  Output:   $OUT"
-echo "  Excludes: *.dem (anywhere), demos/ dirs, cstrike/, configs/*.bak-*"
+echo "  Excludes: *.dem (anywhere), demos/ dirs, cstrike/, hltv.cfg, *.bak*"
 echo
 
 # Exclude ALL demo files anywhere in the tree, not just dod/*.dem one level deep.
@@ -51,7 +52,9 @@ HLTV_EXCLUDES=(
     --exclude='demos'
     --exclude='*/demos'
     --exclude='cstrike'
-    --exclude='configs/*.bak-*'
+    --exclude='*.bak*'
+    # The base hltv.cfg carries the admin password; the LAN provisioner writes its own.
+    --exclude='hltv.cfg*'
     # Per-instance proxy configs are cluster-specific (prod ships 25 for
     # 27020-27044); the LAN provisioner regenerates the right set, so don't
     # ship them — they'd start stray proxies on the LAN box.
@@ -66,6 +69,7 @@ echo
 # tar from inside the dir so paths in the archive are relative ("./hlds_linux"
 # rather than "/home/hltvserver/hlds/hlds_linux") — makes the bundle
 # trivially extractable into any HLTV_BINARIES_PATH target dir.
+mkdir -p "$(dirname "$OUT")"
 tar -C "$HLTV_DIR" \
     "${HLTV_EXCLUDES[@]}" \
     -czf "$OUT" \

@@ -5,8 +5,8 @@
 # Usage: sudo ./provision-gameserver.sh [OPTIONS]
 #
 # OPTIONS:
-#   -y, --yes           Non-interactive mode (accept all defaults, install Netdata)
-#   --no-netdata        Skip Netdata installation (only with -y)
+#   -y, --yes           Non-interactive mode (accept all defaults)
+#   --no-netdata        Accepted and ignored: Netdata is not installed (it caused jitter)
 #   --password <pass>   Set dodserver password (default: randomly generated,
 #                       recorded to /root/ktp-gameserver-credentials.txt)
 #   --num-servers <N>   Number of game server instances (default: 5)
@@ -20,7 +20,7 @@
 # 5. Configures swap
 # 6. Installs LinuxGSM dependencies (32-bit libs, steamcmd)
 # 7. Configures firewall (UFW)
-# 8. Optionally installs Netdata monitoring
+# 8. (Netdata is deliberately not installed; see docs/SERVER_SETUP.md)
 # 9. Installs lowlatency kernel
 # 10. CPU performance: governor=performance, ALL C-states disabled (max_cstate=0), mitigations=off
 # 11. Memory optimizations: THP disabled, KSM disabled, compaction disabled
@@ -40,7 +40,6 @@ set -e
 # Parse Arguments
 # ============================================
 NON_INTERACTIVE=false
-INSTALL_NETDATA=true
 # Empty = generate a random password at user creation (never a well-known
 # default); --password overrides. The value used is recorded in
 # /root/ktp-gameserver-credentials.txt when generated; the summary never prints it.
@@ -55,7 +54,6 @@ while [[ $# -gt 0 ]]; do
             shift
             ;;
         --no-netdata)
-            INSTALL_NETDATA=false
             shift
             ;;
         --password)
@@ -351,51 +349,8 @@ if [ "$WITH_HLTV" = true ]; then
     ufw allow 8087/tcp comment "HLTV API"
 fi
 
-# Netdata port - ask or use default based on mode
-if [ "$NON_INTERACTIVE" = true ]; then
-    if [ "$INSTALL_NETDATA" = true ]; then
-        ufw allow 19999/tcp comment "Netdata"
-    fi
-else
-    read -p "Enable Netdata monitoring port (19999)? (y/n) " -n 1 -r
-    echo
-    if [[ $REPLY =~ ^[Yy]$ ]]; then
-        ufw allow 19999/tcp comment "Netdata"
-        INSTALL_NETDATA=true
-    else
-        INSTALL_NETDATA=false
-    fi
-fi
-
 ufw --force enable
 ufw status
-
-# ============================================
-# 9. Install Netdata (Optional)
-# ============================================
-if [ "$NON_INTERACTIVE" = false ]; then
-    read -p "Install Netdata monitoring? (y/n) " -n 1 -r
-    echo
-    if [[ $REPLY =~ ^[Yy]$ ]]; then
-        INSTALL_NETDATA=true
-    else
-        INSTALL_NETDATA=false
-    fi
-fi
-
-if [ "$INSTALL_NETDATA" = true ]; then
-    log_info "Installing Netdata..."
-
-    wget -q -O /tmp/netdata-kickstart.sh https://get.netdata.cloud/kickstart.sh
-    sh /tmp/netdata-kickstart.sh --non-interactive
-
-    systemctl enable netdata
-    systemctl start netdata
-
-    log_info "Netdata installed and running on port 19999"
-else
-    log_info "Skipping Netdata installation"
-fi
 
 # ============================================
 # 10. Install Lowlatency Kernel
@@ -936,49 +891,16 @@ done
 CPU_MAP_LINE="declare -A PORT_CPU_MAP=($CPU_MAP_ENTRIES)"
 log_info "Detected $NUM_CPUS CPUs — pinning $NUM_SERVERS servers to CPUs ${DEDICATED[*]}"
 
-# Create the script that applies CPU pinning + SCHED_FIFO to game servers
-cat > /usr/local/bin/ktp-apply-chrt.sh << CHRTSCRIPT
-#!/bin/bash
-# KTP Game Server CPU Pinning + Real-Time Scheduling
-# Run by: ktp-chrt.timer (every 5 minutes)
-# Purpose: Safety net - ensures scheduling survives process restarts
-# Primary setting is done by ktp-scheduled-restart.sh at boot
-$CPU_COMMENT
-$CPU_MAP_LINE
-
-# Re-assert the performance governor every run. intel_pstate boots in powersave,
-# and rc.local's early set can be reset before cpufreq init finishes, so the
-# governor must be re-asserted after boot (this runs at OnBootSec=60 + every 5m).
-# Done before the no-servers early-exit so it holds even with servers stopped.
-for g in /sys/devices/system/cpu/cpu*/cpufreq/scaling_governor; do
-    [ "\$(cat "\$g" 2>/dev/null)" != performance ] && echo performance > "\$g" 2>/dev/null
-done
-
-pids=\$(pgrep -f hlds_linux 2>/dev/null)
-[ -z "\$pids" ] && exit 0
-
-# Check all processes - at 5-minute intervals the overhead is negligible
-for pid in \$pids; do
-    port=\$(tr '\\0' ' ' < /proc/\$pid/cmdline 2>/dev/null | grep -oP '(?<=-port )\\d+')
-    [ -z "\$port" ] && port=\$(ps -p "\$pid" -o args= 2>/dev/null | grep -oP '(?<=-port )\\d+')
-    [ -z "\$port" ] && continue
-
-    target_cpu=\${PORT_CPU_MAP[\$port]}
-    [ -z "\$target_cpu" ] && continue
-
-    # Pin to designated CPU
-    current=\$(taskset -cp "\$pid" 2>/dev/null | grep -oP '(?<=: ).*')
-    [ "\$current" != "\$target_cpu" ] && sudo taskset -cp "\$target_cpu" "\$pid" 2>/dev/null && \\
-        logger -t ktp-chrt "Pinned port \$port PID \$pid to CPU \$target_cpu"
-
-    # Apply SCHED_FIFO priority 50
-    policy=\$(chrt -p "\$pid" 2>/dev/null | grep -o 'SCHED_[A-Z]*')
-    [ "\$policy" != "SCHED_FIFO" ] && sudo chrt -f -p 50 "\$pid" 2>/dev/null && \\
-        logger -t ktp-chrt "Applied SCHED_FIFO 50 to port \$port PID \$pid"
-done
-
-exit 0
-CHRTSCRIPT
+# Render the pinning script from the one template both generators share
+CHRT_TEMPLATE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/../scripts/ktp-apply-chrt.sh.in"
+if [ ! -f "$CHRT_TEMPLATE" ]; then
+    log_error "Cannot find $CHRT_TEMPLATE -- run this from a KTPInfrastructure checkout"
+    exit 1
+fi
+tpl=$(cat "$CHRT_TEMPLATE")
+tpl=${tpl//@CPU_COMMENT@/"$CPU_COMMENT"}
+tpl=${tpl//@CPU_MAP_LINE@/"$CPU_MAP_LINE"}
+printf '%s\n' "$tpl" > /usr/local/bin/ktp-apply-chrt.sh
 chmod +x /usr/local/bin/ktp-apply-chrt.sh
 
 # Create systemd service (oneshot)

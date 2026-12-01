@@ -18,6 +18,8 @@ THE PROPERTY THIS GUARANTEES. No value survives a redacted line that is
   * the right-hand side of an assignment whose NAME names a credential
     (`*password*`, `*secret*`, `*token*`, `*api_key*`, `*auth*`, `*rcon*`, ...),
     whether written with `=` or `:`,
+  * a credential passed as an argument (`--password x`, `-u user:x`, a
+    mysql/sshpass `-p`), after `Bearer`/`Basic`, or as a Discord webhook token,
   * the right-hand side of ANY shell env assignment inside root's crontab, or
   * a standalone opaque token: at least 20 characters of `[A-Za-z0-9+=_-]`
     mixing upper case, lower case and digits, or at least 32 hex characters.
@@ -68,7 +70,7 @@ _CREDENTIAL_WORDS = (
 _QUOTED_OR_BARE = r"\"[^\"]*\"|'[^']*'|[^\s\"';|&]+"
 
 _CREDENTIAL_ASSIGN_RE = re.compile(
-    r"(?i)(?P<name>[A-Za-z0-9_.-]*(?:" + _CREDENTIAL_WORDS + r")[A-Za-z0-9_.-]*)"
+    r"(?i)(?P<name>[A-Za-z0-9_.-]*(?:" + _CREDENTIAL_WORDS + r")[A-Za-z0-9_.-]*[\"']?)"
     r"(?P<sep>\s*[=:]\s*)"
     r"(?P<value>" + _QUOTED_OR_BARE + r")"
 )
@@ -80,6 +82,21 @@ _ENV_ASSIGN_RE = re.compile(
     r"(?P<sep>=)"
     r"(?P<value>\"[^\"]*\"|'[^']*'|[^\s\"';|&]*)"
 )
+
+# Credentials passed as arguments rather than assigned. Each keeps the flag and
+# loses only the value, so a reader still sees which command carries one.
+_AUTH_SCHEME_RE = re.compile(r"(?i)(?P<name>\b(?:bearer|basic)\s+)(?P<sep>)(?P<value>[^\s\"';|&]+)")
+_FLAG_SPACE_RE = re.compile(
+    r"(?i)(?<!\S)(?P<name>--?(?:" + _CREDENTIAL_WORDS + r"|pass)[A-Za-z0-9_-]*)"
+    r"(?P<sep>\s+)(?P<value>\"[^\"]*\"|'[^']*'|(?!-)[^\s\"';|&]+)"
+)
+_USERPASS_FLAG_RE = re.compile(
+    r"(?<!\S)(?P<name>(?:-u|--user)\s+[^\s:\"']+)(?P<sep>:)(?P<value>[^\s\"';|&]+)")
+_MYSQL_CMD_RE = re.compile(r"\b(?:mysql\w*|mariadb\w*|sshpass)\b")
+_ATTACHED_P_RE = re.compile(r"(?<!\S)(?P<name>-p)(?P<sep>)(?P<value>[^\s\"';|&]+)")
+_SPACED_P_RE = re.compile(r"(?<!\S)(?P<name>sshpass\s+-p)(?P<sep>\s+)(?P<value>[^\s\"';|&]+)")
+_DISCORD_WEBHOOK_RE = re.compile(
+    r"(?i)(?P<name>discord(?:app)?\.com/api/webhooks/\d+/)(?P<sep>)(?P<value>[A-Za-z0-9_-]+)")
 
 _VAR_REF_RE = re.compile(r"^\$(?:\{[A-Za-z_]\w*\}|[A-Za-z_]\w*)$")
 
@@ -119,6 +136,13 @@ def _redact_tokens(text: str) -> str:
 def redact_line(line: str, section: str | None = None) -> str:
     """Redact one line. `section` is the snapshot section it came from."""
     out = _URL_USERINFO_RE.sub(lambda m: m.group(1) + PLACEHOLDER + "@", line)
+    out = _DISCORD_WEBHOOK_RE.sub(_replace_assignment, out)
+    out = _AUTH_SCHEME_RE.sub(_replace_assignment, out)
+    out = _FLAG_SPACE_RE.sub(_replace_assignment, out)
+    out = _USERPASS_FLAG_RE.sub(_replace_assignment, out)
+    if _MYSQL_CMD_RE.search(out):
+        out = _SPACED_P_RE.sub(_replace_assignment, out)
+        out = _ATTACHED_P_RE.sub(_replace_assignment, out)
     out = _CREDENTIAL_ASSIGN_RE.sub(_replace_assignment, out)
     if section == CRONTAB_SECTION:
         out = _ENV_ASSIGN_RE.sub(_replace_assignment, out)

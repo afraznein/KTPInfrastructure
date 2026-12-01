@@ -40,41 +40,16 @@ else
     COMMENT='# CPU layout: 0,1=housekeeping, 2=27015(dedicated core), 5=27016, 4=27017, 3=27018, 7=27019'
 fi
 
-# Create the script that applies CPU pinning + SCHED_FIFO to game servers
-cat > /usr/local/bin/ktp-apply-chrt.sh << CHRTSCRIPT
-#!/bin/bash
-# KTP Game Server CPU Pinning + Real-Time Scheduling
-# Run by: ktp-chrt.timer (every 5 minutes)
-# Purpose: Safety net - ensures scheduling survives process restarts
-# Primary setting is done by ktp-scheduled-restart.sh at boot
-$COMMENT
-$CPU_MAP
-
-pids=\$(pgrep -f hlds_linux 2>/dev/null)
-[ -z "\$pids" ] && exit 0
-
-# Check all processes - at 5-minute intervals the overhead is negligible
-for pid in \$pids; do
-    port=\$(tr '\\0' ' ' < /proc/\$pid/cmdline 2>/dev/null | grep -oP '(?<=-port )\\d+')
-    [ -z "\$port" ] && port=\$(ps -p "\$pid" -o args= 2>/dev/null | grep -oP '(?<=-port )\\d+')
-    [ -z "\$port" ] && continue
-
-    target_cpu=\${PORT_CPU_MAP[\$port]}
-    [ -z "\$target_cpu" ] && continue
-
-    # Pin to designated CPU
-    current=\$(taskset -cp "\$pid" 2>/dev/null | grep -oP '(?<=: ).*')
-    [ "\$current" != "\$target_cpu" ] && sudo taskset -cp "\$target_cpu" "\$pid" 2>/dev/null && \\
-        logger -t ktp-chrt "Pinned port \$port PID \$pid to CPU \$target_cpu"
-
-    # Apply SCHED_FIFO priority 50
-    policy=\$(chrt -p "\$pid" 2>/dev/null | grep -o 'SCHED_[A-Z]*')
-    [ "\$policy" != "SCHED_FIFO" ] && sudo chrt -f -p 50 "\$pid" 2>/dev/null && \\
-        logger -t ktp-chrt "Applied SCHED_FIFO 50 to port \$port PID \$pid"
-done
-
-exit 0
-CHRTSCRIPT
+# Render the pinning script from the one template both generators share
+CHRT_TEMPLATE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/ktp-apply-chrt.sh.in"
+if [ ! -f "$CHRT_TEMPLATE" ]; then
+    echo "Cannot find $CHRT_TEMPLATE -- run this from a KTPInfrastructure checkout"
+    exit 1
+fi
+tpl=$(cat "$CHRT_TEMPLATE")
+tpl=${tpl//@CPU_COMMENT@/"$COMMENT"}
+tpl=${tpl//@CPU_MAP_LINE@/"$CPU_MAP"}
+printf '%s\n' "$tpl" > /usr/local/bin/ktp-apply-chrt.sh
 chmod +x /usr/local/bin/ktp-apply-chrt.sh
 echo "  -> Created /usr/local/bin/ktp-apply-chrt.sh"
 

@@ -12,7 +12,7 @@
 #   # on the public relay host (e.g. the KTP data server):
 #   sudo bash lan-hltv-tunnel.sh relay
 #       -> installs frps, generates /opt/frp/token, opens fw 7000/tcp + 28020-28024/udp,
-#          prints the token + the exact client command to run next.
+#          prints the exact client command to run next (the token stays in the 600 file).
 #
 #   # on the LAN box:
 #   sudo RELAY_HOST=<relay-public-ip> TUNNEL_TOKEN=<token-from-relay> bash lan-hltv-tunnel.sh client
@@ -24,7 +24,8 @@
 #
 # Env: HLTV_PORTS ("27020 27021 27022 27023 27024"), PUBLIC_BASE (28020 — remote port
 #   base, remote = PUBLIC_BASE + index), CTRL_PORT (7000), FRP_DIR (relay /opt/frp,
-#   client /srv/ktpdata/frp), GAMEUSER (dodserver).
+#   client /srv/ktpdata/frp), GAMEUSER (dodserver), FRP_VERSION + FRP_SHA256 (pinned
+#   linux_amd64 release; change both together, from the release's frp_sha256_checksums.txt).
 set -euo pipefail
 
 MODE="${1:-}"
@@ -36,16 +37,24 @@ GAMEUSER="${GAMEUSER:-dodserver}"
 # WEB_LOCAL=0 disables it (in-room OBS needs no tunnel).
 WEB_LOCAL="${WEB_LOCAL:-8080}"
 WEB_PUBLIC="${WEB_PUBLIC:-28080}"
+FRP_VERSION="${FRP_VERSION:-0.71.1}"
+FRP_SHA256="${FRP_SHA256:-1d9875210972a5d1a62b2dc4c48df45ab0af05d3ca1b5e494a014428259df803}"
 
 frp_install() {  # $1 = dir
   local dir="$1"
   mkdir -p "$dir"
   if [ ! -x "$dir/frps" ] && [ ! -x "$dir/frpc" ]; then
-    local ver
-    ver=$(curl -s https://api.github.com/repos/fatedier/frp/releases/latest | grep -oP '"tag_name": "v\K[^"]+')
-    echo "[frp] installing v$ver"
-    curl -fsSL -o /tmp/frp.tar.gz "https://github.com/fatedier/frp/releases/download/v${ver}/frp_${ver}_linux_amd64.tar.gz"
-    tar xzf /tmp/frp.tar.gz -C "$dir" --strip-components=1
+    local work
+    work=$(mktemp -d)
+    echo "[frp] installing v$FRP_VERSION"
+    curl -fsSL -o "$work/frp.tar.gz" "https://github.com/fatedier/frp/releases/download/v${FRP_VERSION}/frp_${FRP_VERSION}_linux_amd64.tar.gz"
+    if ! echo "$FRP_SHA256  $work/frp.tar.gz" | sha256sum -c --status; then
+      rm -rf "$work"
+      echo "[frp] REFUSING: download does not match the pinned sha256 for v$FRP_VERSION" >&2
+      exit 1
+    fi
+    tar xzf "$work/frp.tar.gz" -C "$dir" --strip-components=1
+    rm -rf "$work"
   fi
 }
 
@@ -56,11 +65,16 @@ case "$MODE" in
     [ -f "$FRP_DIR/token" ] || openssl rand -hex 20 > "$FRP_DIR/token"
     chmod 600 "$FRP_DIR/token"
     TOKEN="$(cat "$FRP_DIR/token")"
-    cat > "$FRP_DIR/frps.toml" <<EOF
+    ALLOW="{ start = $PUBLIC_BASE, end = $((PUBLIC_BASE + $(echo $HLTV_PORTS | wc -w) - 1)) }"
+    [ "$WEB_LOCAL" != 0 ] && ALLOW="$ALLOW, { single = $WEB_PUBLIC }"
+    ( umask 077; cat > "$FRP_DIR/frps.toml" <<EOF
 bindPort = $CTRL_PORT
 auth.method = "token"
 auth.token = "$TOKEN"
+allowPorts = [ $ALLOW ]
 EOF
+    )
+    chmod 600 "$FRP_DIR/frps.toml"
     cat > /etc/systemd/system/frps.service <<UNIT
 [Unit]
 Description=frp server (KTP LAN HLTV relay)
@@ -80,16 +94,17 @@ UNIT
     RHOST=$(hostname -I | awk '{print $1}')
     echo ""
     echo "[relay] frps active on :$CTRL_PORT — public HLTV ports $PUBLIC_BASE-$((PUBLIC_BASE+i-1))/udp$([ "$WEB_LOCAL" != 0 ] && echo ", overlay $WEB_PUBLIC/tcp")"
-    echo "[relay] TOKEN: $TOKEN"
+    echo "[relay] token is in $FRP_DIR/token (root-only); copy it to the LAN box out of band"
     echo "[relay] now on the LAN box run:"
-    echo "        sudo RELAY_HOST=<this-host-public-ip> TUNNEL_TOKEN=$TOKEN bash lan-hltv-tunnel.sh client"
+    echo "        sudo RELAY_HOST=<this-host-public-ip> TUNNEL_TOKEN=<token> bash lan-hltv-tunnel.sh client"
     ;;
 
   client)
     : "${RELAY_HOST:?set RELAY_HOST=<relay public ip>}"
-    : "${TUNNEL_TOKEN:?set TUNNEL_TOKEN=<token printed by the relay>}"
+    : "${TUNNEL_TOKEN:?set TUNNEL_TOKEN=<contents of the relay token file>}"
     FRP_DIR="${FRP_DIR:-/srv/ktpdata/frp}"
     frp_install "$FRP_DIR"
+    ( umask 077
     {
       echo "serverAddr = \"$RELAY_HOST\""
       echo "serverPort = $CTRL_PORT"
@@ -101,8 +116,12 @@ UNIT
         i=$((i+1))
       done
       # web overlay as TCP (single-origin nginx :8080 → public port); WebSocket/socket.io passes through TCP fine
-      [ "$WEB_LOCAL" != 0 ] && printf '\n[[proxies]]\nname = "hud-overlay"\ntype = "tcp"\nlocalIP = "127.0.0.1"\nlocalPort = %s\nremotePort = %s\n' "$WEB_LOCAL" "$WEB_PUBLIC"
+      if [ "$WEB_LOCAL" != 0 ]; then
+        printf '\n[[proxies]]\nname = "hud-overlay"\ntype = "tcp"\nlocalIP = "127.0.0.1"\nlocalPort = %s\nremotePort = %s\n' "$WEB_LOCAL" "$WEB_PUBLIC"
+      fi
     } > "$FRP_DIR/frpc.toml"
+    )
+    chmod 600 "$FRP_DIR/frpc.toml"
     chown -R "$GAMEUSER:$GAMEUSER" "$FRP_DIR"
     cat > /etc/systemd/system/frpc.service <<UNIT
 [Unit]
@@ -125,7 +144,7 @@ UNIT
     ;;
 
   *)
-    echo "usage: $0 relay        (on the public relay host — prints the token)"
+    echo "usage: $0 relay        (on the public relay host — writes the token file)"
     echo "       RELAY_HOST=.. TUNNEL_TOKEN=.. $0 client   (on the LAN box)"
     exit 1 ;;
 esac

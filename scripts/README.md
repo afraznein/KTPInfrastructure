@@ -556,13 +556,19 @@ failed units, then disables itself.
 runs on a boot that script caused.
 
 ### ktp-log-rotation.sh
-Compresses old logs and deletes archives older than a year.
+Compresses AMXX plugin logs (`serverfiles/dod/addons/ktpamx/logs`) and the LinuxGSM
+`log/console` and `log/script` folders after 30 days and deletes them after 60. It never
+touches the HLDS game logs in `serverfiles/dod/logs`, which the stats pipeline reads and
+which are pruned separately. It writes `~/log/log-rotation.log` itself, so the cron line
+must not also append stdout there (that doubled every line). Exit 2 means no instance
+directory was found.
 
-**Deployed to:** `/home/dodserver/ktp-log-rotation.sh` (game servers)
+**Deployed to:** `/home/dodserver/ktp-log-rotation.sh` (game servers). Not installed on any
+host yet; the per-host cron install is a separate operator step.
 
-**Cron:**
+**Cron (dodserver):**
 ```
-0 4 * * 0 /home/dodserver/ktp-log-rotation.sh >> /home/dodserver/log/log-rotation.log 2>&1
+0 4 * * 0 /home/dodserver/ktp-log-rotation.sh >/dev/null 2>>/home/dodserver/log/log-rotation.log
 ```
 
 ### hlstatsx-ingest-monitor.py

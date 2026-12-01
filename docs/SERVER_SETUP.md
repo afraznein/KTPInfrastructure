@@ -248,7 +248,6 @@ Enable UFW with rules for game servers:
 sudo ufw allow 22/tcp comment "SSH"
 sudo ufw allow 27015:27019/udp comment "DoD Game Servers"
 sudo ufw allow 27015:27019/tcp comment "DoD RCON"
-sudo ufw allow 19999/tcp comment "Netdata"
 sudo ufw allow 8087/tcp comment "HLTV API"
 sudo ufw --force enable
 sudo ufw status

@@ -8,7 +8,7 @@
 # Environment variables:
 #   MAP           - Starting map (default: dod_anzio)
 #   MAXPLAYERS    - Max player slots (default: 13, matches production)
-#   RCON_PASSWORD - RCON password (default: changeme)
+#   (rcon_password is NOT read from the environment: set it in the mounted dodserver.cfg)
 
 set -e
 set -o pipefail
@@ -75,8 +75,6 @@ MAP="${MAP:-dod_anzio}"
 MAXPLAYERS="${MAXPLAYERS:-13}"
 PORT="${PORT:-27015}"
 CLIENTPORT="${CLIENTPORT:-27005}"
-RCON_PASSWORD="${RCON_PASSWORD:-changeme}"
-HLTV_PASSWORD="${HLTV_PASSWORD:-changeme}"
 
 if [ ! -f "./hlds_linux" ]; then
     echo "[entrypoint] ERROR: hlds_linux not found in $(pwd)"

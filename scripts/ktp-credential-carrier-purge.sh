@@ -37,16 +37,21 @@ RETENTION_DAYS="${RETENTION_DAYS:-90}"
 DRY_RUN="${DRY_RUN:-1}"
 PROTECTED_DIR="${PROTECTED_DIR:-/opt/backups}"
 SCAN_DIRS="${SCAN_DIRS:-/home /opt /root /etc /usr/local/bin /srv}"
+# Every <name>-backups directory under here holds rollback pins: the only copy of
+# what was live before a deploy, since the fleet keeps no other.
+ROLLBACK_PIN_PARENT="${ROLLBACK_PIN_PARENT:-/root}"
 
 # Backup-shaped suffixes only. Deliberately excludes *.tmp (FastDL serves live
 # .ztmp assets) and bare *.gz / *.zip / *.tar.gz (those are overwhelmingly real
 # data here -- demo uploads, evidence bundles, dpkg state -- and the two archives
-# that ARE carriers already match via *.bak-* and *-backup-*).
+# that ARE carriers already match via *.bak-* and *-backup-<date>).
+# Suffix markers only: a bare *-backup-* also matches ktp-backup-watchdog.sh and
+# its cron file, which would silently delete the backup watcher.
 CARRIER_PATTERNS=(
     '*.bak' '*.bak-*' '*.bak.*' '*.bak_*'
     '*.cfg.bak*' '*.conf.bak*'
     '*.orig' '*.old' '*.save'
-    '*.pre-*' '*-backup-*' '*.backup'
+    '*.pre-*' '*-backup-[0-9]*' '*.backup'
 )
 
 # Measured 2026-08-25. Each is live data, a curated archive, or a CI fixture
@@ -62,6 +67,10 @@ EXCLUDE_PATHS=(
     /opt/ktp-tier2-runner/actions-runner/_work        # runner checkouts + Python toolcache
     /var/backups                                      # owned by dpkg-db-backup.timer
     /etc/console-setup                                # cached fonts/keymaps
+    /root/netcode-backups                             # rollback pins; also covered by the *-backups rule below
+    /root/deploy-backups
+    /root/install-backups
+    /root/ktp-script-backups
 )
 
 ts() { date '+%Y-%m-%d %H:%M:%S'; }
@@ -74,6 +83,8 @@ if [ ! -d "$PROTECTED_DIR" ]; then
     echo "[$(ts)] FATAL: protected dir $PROTECTED_DIR does not exist -- refusing to run"
     exit 1
 fi
+
+pin_parent=$(readlink -f "$ROLLBACK_PIN_PARENT" 2>/dev/null || echo "$ROLLBACK_PIN_PARENT")
 
 resolved_excludes=()
 for p in "${EXCLUDE_PATHS[@]}"; do
@@ -89,6 +100,7 @@ is_protected() {
     for e in "${resolved_excludes[@]}"; do
         case "$p" in "$e"|"$e"/*) return 0 ;; esac
     done
+    case "$p" in "$pin_parent"/*-backups/*) return 0 ;; esac
     case "$(basename "$p")" in
         .bash_history|.mysql_history|.psql_history|*fallback*) return 0 ;;
     esac
