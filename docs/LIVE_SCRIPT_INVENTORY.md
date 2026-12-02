@@ -135,10 +135,10 @@ DRIFT 1, TEMPLATED 2, EXTERNAL 5, MATCH 116.
 - `/home/hltvserver/hltv-wrapper.sh` `26f31b0a` = `KTPInfrastructure:scripts/hltv-wrapper.sh` @ `5df1d26d2a`
 - `/opt/hlstatsx/scripts/hlstats.pl` `7f0f6b57` = `KTPHLStatsX:scripts/hlstats.pl` @ `b87c490ba1`
 - `/opt/lan-web/app/admin_audit.py` `6704d45d` = `KTPInfrastructure:sites/lan-web/app/admin_audit.py` @ `a12be3e8f9` SUPERSEDED
-- `/opt/lan-web/app/audit.py` `0cd0645a` = `KTPInfrastructure:sites/lan-web/app/audit.py` @ `a12be3e8f9`
+- `/opt/lan-web/app/audit.py` `0cd0645a` = `KTPInfrastructure:sites/lan-web/app/audit.py` @ `a12be3e8f9` SUPERSEDED
 - `/opt/lan-web/app/auth.py` `9b1f81f6` = `KTPInfrastructure:sites/lan-web/app/auth.py` @ `a12be3e8f9`
 - `/opt/lan-web/app/awards.py` `c74f11bc` = `KTPInfrastructure:sites/lan-web/app/awards.py` @ `a12be3e8f9`
-- `/opt/lan-web/app/bracket.py` `217765a6` = `KTPInfrastructure:sites/lan-web/app/bracket.py` @ `a12be3e8f9`
+- `/opt/lan-web/app/bracket.py` `217765a6` = `KTPInfrastructure:sites/lan-web/app/bracket.py` @ `a12be3e8f9` SUPERSEDED
 - `/opt/lan-web/app/common.py` `049a95f9` = `KTPInfrastructure:sites/lan-web/app/common.py` @ `a12be3e8f9` SUPERSEDED
 - `/opt/lan-web/app/config.py` `68c1fd3e` = `KTPInfrastructure:sites/lan-web/app/config.py` @ `a12be3e8f9` SUPERSEDED
 - `/opt/lan-web/app/db.py` `5c378469` = `KTPInfrastructure:sites/lan-web/app/db.py` @ `a12be3e8f9` SUPERSEDED
@@ -152,9 +152,9 @@ DRIFT 1, TEMPLATED 2, EXTERNAL 5, MATCH 116.
 - `/opt/lan-web/app/parse.py` `71f46795` = `KTPInfrastructure:sites/lan-web/app/parse.py` @ `a12be3e8f9`
 - `/opt/lan-web/app/photos.py` `26b29e65` = `KTPInfrastructure:sites/lan-web/app/photos.py` @ `a12be3e8f9` SUPERSEDED
 - `/opt/lan-web/app/placements.py` `bd103845` = `KTPInfrastructure:sites/lan-web/app/placements.py` @ `a12be3e8f9`
-- `/opt/lan-web/app/schedule.py` `a76a501f` = `KTPInfrastructure:sites/lan-web/app/schedule.py` @ `a12be3e8f9`
-- `/opt/lan-web/app/seeding.py` `75d137ed` = `KTPInfrastructure:sites/lan-web/app/seeding.py` @ `a12be3e8f9`
-- `/opt/lan-web/app/site_gate.py` `d5ea8d71` = `KTPInfrastructure:sites/lan-web/app/site_gate.py` @ `a12be3e8f9`
+- `/opt/lan-web/app/schedule.py` `a76a501f` = `KTPInfrastructure:sites/lan-web/app/schedule.py` @ `a12be3e8f9` SUPERSEDED
+- `/opt/lan-web/app/seeding.py` `75d137ed` = `KTPInfrastructure:sites/lan-web/app/seeding.py` @ `a12be3e8f9` SUPERSEDED
+- `/opt/lan-web/app/site_gate.py` `d5ea8d71` = `KTPInfrastructure:sites/lan-web/app/site_gate.py` @ `a12be3e8f9` SUPERSEDED
 - `/opt/lan-web/app/standings.py` `c7760a21` = `KTPInfrastructure:sites/lan-web/app/standings.py` @ `a12be3e8f9`
 - `/opt/lan-web/app/stat_awards.py` `9f223b0f` = `KTPInfrastructure:sites/lan-web/app/stat_awards.py` @ `a12be3e8f9`
 - `/opt/lan-web/app/stations.py` `e09ec9e0` = `KTPInfrastructure:sites/lan-web/app/stations.py` @ `a12be3e8f9`
