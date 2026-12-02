@@ -76,11 +76,15 @@
 #      ruled-excluded paths (leg 11). Its 2 always fires, whatever the output
 #      says: a required path not compared is a 2, and the ruled path is in the
 #      output every week.
+#  13. A static page under sites/ that differs from what its public URL serves,
+#      on every run -- a level, like leg 8. One copy to the data server retires
+#      it, and until then the live page is not the reviewed one. A page that
+#      could not be fetched is leg 12's could-not-look.
 #
 # Inputs (cwd):  audit-stdout.txt  audit-report.md  restart-drift.txt
-#                distribute-drift.txt  config-key-drift.txt  health-state.json
-#                audit.rc  restart-drift.rc  distribute-drift.rc
-#                config-key-drift.rc
+#                distribute-drift.txt  config-key-drift.txt  static-pages.txt
+#                health-state.json  audit.rc  restart-drift.rc
+#                distribute-drift.rc  config-key-drift.rc  static-pages.rc
 # State:         $KTP_GATE_STATE_DIR/ktp-restart-drift-ci.txt (default /var/lib)
 #                $KTP_GATE_STATE_DIR/ktp-distribute-drift-ci.txt
 #                $KTP_GATE_STATE_DIR/ktp-config-key-drift-ci.txt
@@ -294,6 +298,22 @@ if [ "$looked" != none ]; then
     fi
     if [ "$key_rc" != 0 ] && [ "$key_rc" != 1 ] && [ "$key_said" -eq 0 ] && [ "$key_quiet" -eq 0 ]; then
         reasons="${reasons}Config-key-drift check could not look (exit ${key_rc}); see its CHECK DID NOT RUN line. "
+    fi
+fi
+
+# 13. Static page drift, a level. Counted off the check's own DRIFT lines, the
+#     ones it prints only for a page it fetched and compared.
+before="$reasons"
+static_cov="$(coverage_of '^pages reached:' static-pages.txt)"
+read_status "Static-page" static-pages.rc "$static_cov"
+if [ "$looked" != none ]; then
+    if [ "$looked" = partial ] && [ "$reasons" = "$before" ]; then
+        partial_reason "Static-page check" page "$static_cov"
+    fi
+    static_drift="$(grep -c '^DRIFT ' static-pages.txt 2>/dev/null || true)"
+    static_drift="${static_drift:-0}"
+    if [ "$static_drift" -gt 0 ]; then
+        reasons="${reasons}${static_drift} static page(s) differ from their tracked copy. "
     fi
 fi
 

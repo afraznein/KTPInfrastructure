@@ -38,7 +38,7 @@ POLL_SECONDS="${POLL_SECONDS:-5}"
 # ============================================================================
 # Restart Logic
 # ============================================================================
-TIMESTAMP=$(TZ='America/New_York' date '+%Y-%m-%d %H:%M:%S EST')
+TIMESTAMP=$(TZ='America/New_York' date '+%Y-%m-%d %H:%M:%S %Z')
 LOG_PREFIX="[$TIMESTAMP]"
 
 echo "$LOG_PREFIX Starting HLTV scheduled restart..."
@@ -118,7 +118,7 @@ echo "$LOG_PREFIX $SUCCESS succeeded, $FAILED failed"
 # ============================================================================
 # Discord Notification
 # ============================================================================
-FOOTER_TIMESTAMP=$(TZ='America/New_York' date '+%m/%d/%Y %I:%M %p EST')
+FOOTER_TIMESTAMP=$(TZ='America/New_York' date '+%m/%d/%Y %I:%M %p %Z')
 TOTAL=$((SUCCESS + FAILED))
 
 FAIL_DETAIL=""
