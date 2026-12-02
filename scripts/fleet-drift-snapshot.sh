@@ -160,3 +160,19 @@ echo ""
 echo "=== SCHEDULED RESTART SCRIPT ==="
 echo "md5: $(md5sum /home/dodserver/ktp-scheduled-restart.sh 2>/dev/null | cut -c1-16)"
 echo "cron: $(crontab -l 2>/dev/null | grep ktp-scheduled-restart | head -1 | awk '{print $1,$2,$3,$4,$5}')"
+
+# Every instance, not just the sample port: the pairing is per instance. Only the
+# two pairing keys leave the host; the file also holds the HLTV API key.
+echo ""
+echo "=== HLTV RECORDER PAIRING ==="
+for d in /home/dodserver/dod-[0-9]*; do
+  [ -d "$d" ] || continue
+  p=${d##*/dod-}
+  echo "$p|dir"
+  ini=$d/serverfiles/dod/addons/ktpamx/configs/hltv_recorder.ini
+  if [ -r "$ini" ]; then
+    tr -d '\r' < "$ini" | grep -iE '^[[:space:]]*hltv_(port|friendly)[[:space:]]*=' | sed "s/^/$p|/"
+  else
+    echo "$p|ini-missing"
+  fi
+done
