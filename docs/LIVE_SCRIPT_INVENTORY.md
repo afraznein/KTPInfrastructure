@@ -120,10 +120,16 @@ equals the blob on `main`, the row now pins the last commit to touch that path a
 the two `UNVERIFIABLE-PIN` demo rows closed the same way. Rows for installed files that were never
 inventoried were added from the same read.
 
+A second group went live about 00:35-00:45 ET on 2026-12-02 and was re-read the same way: on the data
+server `ktp-hitreg-score.sh` and `ktp-credential-carrier-purge.sh` (new rows) and
+`/opt/lan-web/tools/reset_for_event.py`; on all five game hosts `ktp-report-core` and
+`ktp-fleet-health.sh`, installed directly rather than by `ktp-install`. Each equals `main`.
+
 Still `SUPERSEDED` after the read, because the box is behind `main`: `/opt/lan-web/tools/lan_admin.py`
-and `/opt/lan-web/tools/reset_for_event.py` (each still equals its pinned blob). The game-host rows were
-not re-read except for `ktp-log-rotation.sh`, added on all five, and `ktp-kernel-update.sh`, whose rows
-are gone: it was removed from all five hosts on 2026-12-02 and deleted from this repo the same day.
+(it still equals its pinned blob), and on the game hosts `ktp-scheduled-restart.sh`, which was not
+re-read. Also on the game hosts, `ktp-log-rotation.sh` is added on all five and the
+`ktp-kernel-update.sh` rows are gone: it was removed from all five hosts on 2026-12-02 and deleted from
+this repo the same day.
 
 Four `RETIRED` support-web rows had pinned a blob the box does not hold (`config.py`, `main.py`,
 `store.py`, `tiers.py`); they now pin the commit whose blob equals the live file.
@@ -151,7 +157,7 @@ exists) would close this row as TEMPLATED; that install is the operator's act.
 
 ## Data server
 
-DRIFT 1, TEMPLATED 1, EXTERNAL 5, MATCH 134 (11 of them RETIRED).
+DRIFT 1, TEMPLATED 1, EXTERNAL 5, MATCH 136 (11 of them RETIRED).
 
 | path | md5 | verdict | source | note |
 |---|---|---|---|---|
@@ -168,7 +174,7 @@ DRIFT 1, TEMPLATED 1, EXTERNAL 5, MATCH 134 (11 of them RETIRED).
 | `/opt/hlstatsx/scripts/selftest-getproperties.pl` | `ef4e9542` | MATCH | `KTPHLStatsX:scripts/selftest-getproperties.pl` @ `7ca69892b4` | an older version than the repo's tip |
 | `/usr/local/bin/ktp-tier2-stack-drift.py` | `27f5d29b` | MATCH | `KTPInfrastructure:scripts/ktp-tier2-stack-drift.py` @ `e8e6ec206f` | the repo's tip as of 2026-12-02 |
 
-<details><summary>83 files match the tip of their source</summary>
+<details><summary>85 files match the tip of their source</summary>
 
 - `/etc/needrestart/conf.d/50-ktp-no-auto-restart.conf` `8518a2da` = `KTPInfrastructure:ops/data-server/needrestart/conf.d/50-ktp-no-auto-restart.conf` @ `fe293f20db`
 - `/home/hltvserver/hltv-wrapper.sh` `26f31b0a` = `KTPInfrastructure:scripts/hltv-wrapper.sh` @ `5df1d26d2a`
@@ -203,7 +209,7 @@ DRIFT 1, TEMPLATED 1, EXTERNAL 5, MATCH 134 (11 of them RETIRED).
 - `/opt/lan-web/tools/backfill_thumbs.py` `79033be3` = `KTPInfrastructure:sites/lan-web/tools/backfill_thumbs.py` @ `a12be3e8f9`
 - `/opt/lan-web/tools/lan_admin.py` `5a8b3bbd` = `KTPInfrastructure:sites/lan-web/tools/lan_admin.py` @ `a12be3e8f9` SUPERSEDED
 - `/opt/lan-web/tools/load_match_scoreboard.py` `5e7f98c0` = `KTPInfrastructure:sites/lan-web/tools/load_match_scoreboard.py` @ `a12be3e8f9`
-- `/opt/lan-web/tools/reset_for_event.py` `57dd6525` = `KTPInfrastructure:sites/lan-web/tools/reset_for_event.py` @ `a12be3e8f9` SUPERSEDED
+- `/opt/lan-web/tools/reset_for_event.py` `4abbe576` = `KTPInfrastructure:sites/lan-web/tools/reset_for_event.py` @ `b405e4bacc`
 - `/opt/lan-web/tools/seed_awards.py` `f50f1f3a` = `KTPInfrastructure:sites/lan-web/tools/seed_awards.py` @ `a12be3e8f9`
 - `/opt/support-web/app/a2s.py` `63edfac7` = `KTPInfrastructure:services/support-poller/app/a2s.py` @ `3e9e398e5d`
 - `/opt/support-web/app/hostname.py` `82766609` = `KTPInfrastructure:services/support-poller/app/hostname.py` @ `3e9e398e5d`
@@ -219,6 +225,7 @@ DRIFT 1, TEMPLATED 1, EXTERNAL 5, MATCH 134 (11 of them RETIRED).
 - `/usr/local/bin/ktp-backup-watchdog.sh` `f573d393` = `KTPInfrastructure:scripts/ktp-backup-watchdog.sh` @ `fe293f20db`
 - `/usr/local/bin/ktp-corpus-integrity-guard` `244671a3` = `KTPInfrastructure:scripts/ktp-corpus-integrity-guard.sh` @ `e293313d56`
 - `/usr/local/bin/ktp-corpus-offsite.sh` `024385ce` = `KTPInfrastructure:scripts/ktp-corpus-offsite.sh` @ `061f221042`
+- `/usr/local/bin/ktp-credential-carrier-purge.sh` `11bcd4a9` = `KTPInfrastructure:scripts/ktp-credential-carrier-purge.sh` @ `ebd41aa29a`
 - `/usr/local/bin/ktp-data-server-health.sh` `55cbf517` = `KTPInfrastructure:scripts/ktp-data-server-health.sh` @ `aaff71d112`
 - `/usr/local/bin/ktp-db-offsite.sh` `b17911a5` = `KTPInfrastructure:scripts/ktp-db-offsite.sh` @ `4a1fa4be92`
 - `/usr/local/bin/ktp-demo-cleanup-auto.sh` `f8de2a81` = `KTPInfrastructure:scripts/ktp-demo-cleanup-auto.sh` @ `930c5434a0`
@@ -227,6 +234,7 @@ DRIFT 1, TEMPLATED 1, EXTERNAL 5, MATCH 134 (11 of them RETIRED).
 - `/usr/local/bin/ktp-demo-retention.sh` `84286a2e` = `KTPInfrastructure:scripts/ktp-demo-retention.sh` @ `3488de1acc`
 - `/usr/local/bin/ktp-fastdl-indexes.py` `e1588840` = `KTPInfrastructure:scripts/ktp-fastdl-indexes.py` @ `b2fc748ab1`
 - `/usr/local/bin/ktp-fastdl-prune-configs.sh` `1b2ba512` = `KTPInfrastructure:scripts/ktp-fastdl-prune-configs.sh` @ `e471b192dd`
+- `/usr/local/bin/ktp-hitreg-score.sh` `ce6a52ae` = `KTPInfrastructure:scripts/ktp-hitreg-score.sh` @ `df8706b38b`
 - `/usr/local/bin/ktp-hltv-api-drift-guard` `d17c424f` = `KTPInfrastructure:scripts/ktp-hltv-api-drift-guard.sh` @ `762610601f`
 - `/usr/local/bin/ktp-hltv-connection-ingest.py` `54b35fcf` = `KTPInfrastructure:scripts/ktp-hltv-connection-ingest.py` @ `ca6d4046de`
 - `/usr/local/bin/ktp-hltv-correlate.py` `ae51ed0d` = `KTPInfrastructure:scripts/ktp-hltv-correlate.py` @ `ca6d4046de`
@@ -293,9 +301,9 @@ GENERATED 1, TEMPLATED 1, MATCH 4, THIRD-PARTY 10.
 
 <details><summary>3 files match the tip of their source</summary>
 
-- `/home/dodserver/ktp-fleet-health.sh` `8ea29f52` = `KTPInfrastructure:monitoring/fleet-health/ktp-fleet-health.sh` @ `90545573fc` SUPERSEDED
+- `/home/dodserver/ktp-fleet-health.sh` `4c578405` = `KTPInfrastructure:monitoring/fleet-health/ktp-fleet-health.sh` @ `762610601f`
 - `/home/dodserver/ktp-log-rotation.sh` `ebf50b31` = `KTPInfrastructure:scripts/ktp-log-rotation.sh` @ `95849ab107`
-- `/usr/local/bin/ktp-report-core` `6fde1357` = `KTPInfrastructure:monitoring/crashreporter/report_core.py` @ `fd9dd147e9` SUPERSEDED
+- `/usr/local/bin/ktp-report-core` `30f78040` = `KTPInfrastructure:monitoring/crashreporter/report_core.py` @ `762610601f`
 
 </details>
 
@@ -313,9 +321,9 @@ GENERATED 1, TEMPLATED 1, MATCH 4, THIRD-PARTY 10.
 
 <details><summary>3 files match the tip of their source</summary>
 
-- `/home/dodserver/ktp-fleet-health.sh` `8ea29f52` = `KTPInfrastructure:monitoring/fleet-health/ktp-fleet-health.sh` @ `90545573fc` SUPERSEDED
+- `/home/dodserver/ktp-fleet-health.sh` `4c578405` = `KTPInfrastructure:monitoring/fleet-health/ktp-fleet-health.sh` @ `762610601f`
 - `/home/dodserver/ktp-log-rotation.sh` `ebf50b31` = `KTPInfrastructure:scripts/ktp-log-rotation.sh` @ `95849ab107`
-- `/usr/local/bin/ktp-report-core` `6fde1357` = `KTPInfrastructure:monitoring/crashreporter/report_core.py` @ `fd9dd147e9` SUPERSEDED
+- `/usr/local/bin/ktp-report-core` `30f78040` = `KTPInfrastructure:monitoring/crashreporter/report_core.py` @ `762610601f`
 
 </details>
 
@@ -333,9 +341,9 @@ GENERATED 1, TEMPLATED 1, MATCH 4, THIRD-PARTY 10.
 
 <details><summary>3 files match the tip of their source</summary>
 
-- `/home/dodserver/ktp-fleet-health.sh` `8ea29f52` = `KTPInfrastructure:monitoring/fleet-health/ktp-fleet-health.sh` @ `90545573fc` SUPERSEDED
+- `/home/dodserver/ktp-fleet-health.sh` `4c578405` = `KTPInfrastructure:monitoring/fleet-health/ktp-fleet-health.sh` @ `762610601f`
 - `/home/dodserver/ktp-log-rotation.sh` `ebf50b31` = `KTPInfrastructure:scripts/ktp-log-rotation.sh` @ `95849ab107`
-- `/usr/local/bin/ktp-report-core` `6fde1357` = `KTPInfrastructure:monitoring/crashreporter/report_core.py` @ `fd9dd147e9` SUPERSEDED
+- `/usr/local/bin/ktp-report-core` `30f78040` = `KTPInfrastructure:monitoring/crashreporter/report_core.py` @ `762610601f`
 
 </details>
 
@@ -353,9 +361,9 @@ GENERATED 1, TEMPLATED 1, MATCH 4, THIRD-PARTY 10.
 
 <details><summary>3 files match the tip of their source</summary>
 
-- `/home/dodserver/ktp-fleet-health.sh` `8ea29f52` = `KTPInfrastructure:monitoring/fleet-health/ktp-fleet-health.sh` @ `90545573fc` SUPERSEDED
+- `/home/dodserver/ktp-fleet-health.sh` `4c578405` = `KTPInfrastructure:monitoring/fleet-health/ktp-fleet-health.sh` @ `762610601f`
 - `/home/dodserver/ktp-log-rotation.sh` `ebf50b31` = `KTPInfrastructure:scripts/ktp-log-rotation.sh` @ `95849ab107`
-- `/usr/local/bin/ktp-report-core` `6fde1357` = `KTPInfrastructure:monitoring/crashreporter/report_core.py` @ `fd9dd147e9` SUPERSEDED
+- `/usr/local/bin/ktp-report-core` `30f78040` = `KTPInfrastructure:monitoring/crashreporter/report_core.py` @ `762610601f`
 
 </details>
 
@@ -373,9 +381,9 @@ GENERATED 1, TEMPLATED 1, MATCH 4, THIRD-PARTY 8.
 
 <details><summary>3 files match the tip of their source</summary>
 
-- `/home/dodserver/ktp-fleet-health.sh` `8ea29f52` = `KTPInfrastructure:monitoring/fleet-health/ktp-fleet-health.sh` @ `90545573fc` SUPERSEDED
+- `/home/dodserver/ktp-fleet-health.sh` `4c578405` = `KTPInfrastructure:monitoring/fleet-health/ktp-fleet-health.sh` @ `762610601f`
 - `/home/dodserver/ktp-log-rotation.sh` `ebf50b31` = `KTPInfrastructure:scripts/ktp-log-rotation.sh` @ `95849ab107`
-- `/usr/local/bin/ktp-report-core` `6fde1357` = `KTPInfrastructure:monitoring/crashreporter/report_core.py` @ `fd9dd147e9` SUPERSEDED
+- `/usr/local/bin/ktp-report-core` `30f78040` = `KTPInfrastructure:monitoring/crashreporter/report_core.py` @ `762610601f`
 
 </details>
 
