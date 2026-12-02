@@ -110,6 +110,16 @@ that commit and carry no `SUPERSEDED`. That clears the health row's owed install
 described above. The systemd units for the poller were not replaced in that
 install.
 
+## Nine rows re-pinned by the evening install, 2026-12-02
+
+A later `ktp-install` on the data server took six files from `be20af473a` (#976:
+`a2s.py`, `ktp-verify-deploy`, `ktp-precache-audit`, `ktp-perf-rollup`,
+`hltv-demo-renamer.py`, and the new `ktp_fleet_topology.py`, which gets a row here
+for the first time), `ktp-data-server-health.sh` from `b62a0af26e` (#978), and
+`hltv-restart-all.sh` and `ktp-systemd-alert` from `17d086b926` (#980). Their live
+`md5sum`, read on the host at about 18:10 ET and recorded in its install ledger,
+equals the blob at each commit. Those rows pin it and carry no `SUPERSEDED`.
+
 ## Rows re-pinned by a host read, 2026-12-02
 
 Every data-server path in this file, and every path in the box's `DEPLOYED.tsv`, was hashed read-only
@@ -161,7 +171,7 @@ exists) would close this row as TEMPLATED; that install is the operator's act.
 
 ## Data server
 
-DRIFT 1, TEMPLATED 1, EXTERNAL 5, MATCH 136 (11 of them RETIRED).
+DRIFT 1, TEMPLATED 1, EXTERNAL 5, MATCH 138 (11 of them RETIRED).
 
 | path | md5 | verdict | source | note |
 |---|---|---|---|---|
@@ -178,7 +188,7 @@ DRIFT 1, TEMPLATED 1, EXTERNAL 5, MATCH 136 (11 of them RETIRED).
 | `/opt/hlstatsx/scripts/selftest-getproperties.pl` | `ef4e9542` | MATCH | `KTPHLStatsX:scripts/selftest-getproperties.pl` @ `7ca69892b4` | an older version than the repo's tip |
 | `/usr/local/bin/ktp-tier2-stack-drift.py` | `a7e12155` | MATCH | `KTPInfrastructure:scripts/ktp-tier2-stack-drift.py` @ `d8ed5e7383` | reinstalled 2026-12-02 with #966 (pinned host keys) |
 
-<details><summary>85 files match the tip of their source</summary>
+<details><summary>87 files match the tip of their source</summary>
 
 - `/etc/needrestart/conf.d/50-ktp-no-auto-restart.conf` `8518a2da` = `KTPInfrastructure:ops/data-server/needrestart/conf.d/50-ktp-no-auto-restart.conf` @ `fe293f20db`
 - `/home/hltvserver/hltv-wrapper.sh` `26f31b0a` = `KTPInfrastructure:scripts/hltv-wrapper.sh` @ `5df1d26d2a`
@@ -215,22 +225,22 @@ DRIFT 1, TEMPLATED 1, EXTERNAL 5, MATCH 136 (11 of them RETIRED).
 - `/opt/lan-web/tools/load_match_scoreboard.py` `5e7f98c0` = `KTPInfrastructure:sites/lan-web/tools/load_match_scoreboard.py` @ `a12be3e8f9`
 - `/opt/lan-web/tools/reset_for_event.py` `36a75c66` = `KTPInfrastructure:sites/lan-web/tools/reset_for_event.py` @ `d8ed5e7383`
 - `/opt/lan-web/tools/seed_awards.py` `f50f1f3a` = `KTPInfrastructure:sites/lan-web/tools/seed_awards.py` @ `a12be3e8f9`
-- `/opt/support-web/app/a2s.py` `63edfac7` = `KTPInfrastructure:services/support-poller/app/a2s.py` @ `3e9e398e5d` SUPERSEDED (source-address check and HLTV suffix match are owed an install)
+- `/opt/support-web/app/a2s.py` `e5b7b5ab` = `KTPInfrastructure:services/support-poller/app/a2s.py` @ `be20af473a` (installed 2026-12-02)
 - `/opt/support-web/app/hostname.py` `82766609` = `KTPInfrastructure:services/support-poller/app/hostname.py` @ `3e9e398e5d`
 - `/opt/support-web/app/poller.py` `b0d0063a` = `KTPInfrastructure:services/support-poller/app/poller.py` @ `aaff71d112`
 - `/opt/support-web/tools/run_poller.py` `f1f9d466` = `KTPInfrastructure:services/support-poller/tools/run_poller.py` @ `aaff71d112`
 - `/usr/local/bin/amxx_version.py` `14ab2761` = `KTPInfrastructure:scripts/amxx_version.py` @ `fb5615d5a4`
 - `/usr/local/bin/check-hltv-api-drift.py` `7e4840af` = `KTPInfrastructure:scripts/check-hltv-api-drift.py` @ `229b3c339f`
 - `/usr/local/bin/hlstatsx-ingest-monitor.py` `4227fc71` = `KTPInfrastructure:scripts/hlstatsx-ingest-monitor.py` @ `5839a4c8f6`
-- `/usr/local/bin/hltv-demo-renamer.py` `849205c1` = `KTPInfrastructure:scripts/hltv-demo-renamer.py` @ `d8ed5e7383` SUPERSEDED
-- `/usr/local/bin/hltv-restart-all.sh` `72796361` = `KTPInfrastructure:scripts/hltv-restart-all.sh` @ `762610601f` SUPERSEDED (zone-aware timestamp label is owed an install)
+- `/usr/local/bin/hltv-demo-renamer.py` `011d5321` = `KTPInfrastructure:scripts/hltv-demo-renamer.py` @ `be20af473a` (installed 2026-12-02)
+- `/usr/local/bin/hltv-restart-all.sh` `52be014d` = `KTPInfrastructure:scripts/hltv-restart-all.sh` @ `17d086b926` (installed 2026-12-02)
 - `/usr/local/bin/ktp-ac-retention.sh` `60fcce03` = `KTPInfrastructure:scripts/ktp-ac-retention.sh` @ `a5c4e80988`
 - `/usr/local/bin/ktp-alert-routing.sh` `b0a0dd5b` = `KTPInfrastructure:scripts/ktp-alert-routing.sh` @ `90bbe10713`
 - `/usr/local/bin/ktp-backup-watchdog.sh` `f573d393` = `KTPInfrastructure:scripts/ktp-backup-watchdog.sh` @ `fe293f20db`
 - `/usr/local/bin/ktp-corpus-integrity-guard` `244671a3` = `KTPInfrastructure:scripts/ktp-corpus-integrity-guard.sh` @ `e293313d56`
 - `/usr/local/bin/ktp-corpus-offsite.sh` `024385ce` = `KTPInfrastructure:scripts/ktp-corpus-offsite.sh` @ `061f221042`
 - `/usr/local/bin/ktp-credential-carrier-purge.sh` `11bcd4a9` = `KTPInfrastructure:scripts/ktp-credential-carrier-purge.sh` @ `ebd41aa29a`
-- `/usr/local/bin/ktp-data-server-health.sh` `55cbf517` = `KTPInfrastructure:scripts/ktp-data-server-health.sh` @ `aaff71d112` SUPERSEDED (the aggregator work-done leg and the certificate-expiry leg are owed an install)
+- `/usr/local/bin/ktp-data-server-health.sh` `c136a8aa` = `KTPInfrastructure:scripts/ktp-data-server-health.sh` @ `b62a0af26e` (installed 2026-12-02)
 - `/usr/local/bin/ktp-db-offsite.sh` `b17911a5` = `KTPInfrastructure:scripts/ktp-db-offsite.sh` @ `4a1fa4be92`
 - `/usr/local/bin/ktp-demo-cleanup-auto.sh` `f8de2a81` = `KTPInfrastructure:scripts/ktp-demo-cleanup-auto.sh` @ `930c5434a0`
 - `/usr/local/bin/ktp-demo-offsite.sh` `7bfe04b2` = `KTPInfrastructure:scripts/ktp-demo-offsite.sh` @ `465c4e32dd`
@@ -250,16 +260,17 @@ DRIFT 1, TEMPLATED 1, EXTERNAL 5, MATCH 136 (11 of them RETIRED).
 - `/usr/local/bin/ktp-match-retention.py` `e9636385` = `KTPInfrastructure:scripts/ktp-match-retention.py` @ `930c5434a0`
 - `/usr/local/bin/ktp-migrations-applied-check.sh` `879fee42` = `KTPInfrastructure:scripts/ktp-migrations-applied-check.sh` @ `7d7f2118f0`
 - `/usr/local/bin/ktp-organize-hltv-demos.sh` `18050bf4` = `KTPInfrastructure:scripts/ktp-organize-hltv-demos.sh` @ `930c5434a0`
-- `/usr/local/bin/ktp-perf-rollup` `323f7460` = `KTPInfrastructure:scripts/ktp-perf-rollup.py` @ `1d52ada77c` SUPERSEDED
-- `/usr/local/bin/ktp-precache-audit` `d12a4372` = `KTPInfrastructure:scripts/precache_audit.py` @ `d8ed5e7383` SUPERSEDED
+- `/usr/local/bin/ktp-perf-rollup` `01eced80` = `KTPInfrastructure:scripts/ktp-perf-rollup.py` @ `be20af473a` (installed 2026-12-02)
+- `/usr/local/bin/ktp-precache-audit` `0ec4859f` = `KTPInfrastructure:scripts/precache_audit.py` @ `be20af473a` (installed 2026-12-02)
 - `/usr/local/bin/ktp-render-banlist.sh` `0a642cd3` = `KTPInfrastructure:scripts/ktp-render-banlist.sh` @ `74310c25e0`
 - `/usr/local/bin/ktp-restore-test.sh` `5da906c6` = `KTPInfrastructure:scripts/ktp-restore-test.sh` @ `e6646c7fa0`
 - `/usr/local/bin/ktp-soak-verify` `77d9ab74` = `KTPInfrastructure:scripts/ktp-soak-verify.py` @ `49077bb460`
 - `/usr/local/bin/ktp-spike-digest` `1a053588` = `KTPInfrastructure:scripts/ktp-spike-digest.py` @ `34ad51644c`
 - `/usr/local/bin/ktp-stats-export.py` `728a1374` = `KTPInfrastructure:scripts/ktp-stats-export.py` @ `75a595e423`
-- `/usr/local/bin/ktp-systemd-alert` `c7e6b35d` = `KTPInfrastructure:scripts/ktp-systemd-alert.py` @ `fe293f20db` SUPERSEDED (docstring-only change; re-pin after the next install)
+- `/usr/local/bin/ktp-systemd-alert` `fb0bd766` = `KTPInfrastructure:scripts/ktp-systemd-alert.py` @ `17d086b926` (installed 2026-12-02)
 - `/usr/local/bin/ktp-tier2-heartbeat.sh` `921c4389` = `KTPInfrastructure:scripts/ktp-tier2-heartbeat.sh` @ `fce44f05f1`
-- `/usr/local/bin/ktp-verify-deploy` `429fbbff` = `KTPInfrastructure:scripts/ktp-verify-deploy.py` @ `d8ed5e7383` SUPERSEDED
+- `/usr/local/bin/ktp-verify-deploy` `4d0d0759` = `KTPInfrastructure:scripts/ktp-verify-deploy.py` @ `be20af473a` (installed 2026-12-02)
+- `/usr/local/bin/ktp_fleet_topology.py` `0f5f22a6` = `KTPInfrastructure:scripts/ktp_fleet_topology.py` @ `be20af473a` (new row; installed 2026-12-02)
 - `/usr/local/bin/ktp_hostkeys.py` `b80a1051` = `KTPInfrastructure:scripts/ktp_hostkeys.py` @ `d8ed5e7383`
 - `/usr/local/bin/ktp_script_freshness.py` `be882fbc` = `KTPInfrastructure:scripts/ktp_script_freshness.py` @ `b09e00ed72`
 - `/usr/local/bin/own_weapon_kills.py` `0f35b21a` = `KTPInfrastructure:scripts/own_weapon_kills.py` @ `d2a8f1f4dc`
