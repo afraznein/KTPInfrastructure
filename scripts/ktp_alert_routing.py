@@ -117,8 +117,6 @@ PRODUCER_LANE: dict[str, Lane] = {
     "ktp-backup-watchdog": Lane.PAGE,
     "ktp-fleet-audit": Lane.OPS_DAILY,
     "ktp-perf-rollup": Lane.OPS_DAILY,
-    "ktp-post-reboot-verify": Lane.OPS_DAILY,
-    "ktp-scheduled-kernel-reboot": Lane.OPS_DAILY,
     "ktp-scheduled-restart": Lane.OPS_DAILY,
     "hltv-restart-all": Lane.OPS_DAILY,
     "ktp-demo-retention": Lane.COMMUNITY,

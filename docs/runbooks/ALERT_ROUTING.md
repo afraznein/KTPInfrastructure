@@ -80,7 +80,7 @@ install -m 0755 scripts/ktp_alert_routing.py /usr/local/bin/ktp_alert_routing.py
 install -d -m 0755 /var/lib/ktp-alerts
 # then the producers
 for f in hltv-restart-all.sh ktp-demo-retention.sh ktp-backup-watchdog.sh \
-         ktp-hltv-liveness.sh ktp-scheduled-kernel-reboot.sh; do
+         ktp-hltv-liveness.sh; do
   install -m 0755 "scripts/$f" "/usr/local/bin/$f"
 done
 install -m 0755 scripts/ktp-soak-verify.py /usr/local/bin/ktp-soak-verify
@@ -316,7 +316,6 @@ Set them one lane at a time and watch a cycle.
 | `ktp-fleet-health.sh` (×5 hosts) | `page` | **a raw Discord webhook, not the relay** |
 | `ktp-perf-rollup` | `ops-daily` | `1497957091107668070` |
 | `ktp-fleet-audit` | `ops-daily` | `KTP_ALERT_CHANNEL` = `1441291572783091793` |
-| `ktp-post-reboot-verify` / `ktp-scheduled-kernel-reboot` | `ops-daily` | `1497957091107668070` |
 | `ktp-scheduled-restart.sh` (×5 hosts) | `ops-daily` | `CHANNEL_KTP` + `CHANNEL_EXTERNAL` |
 | `hltv-restart-all.sh` | `ops-daily` | `CHANNEL_HLTV_STATUS` + `_EXTERNAL` |
 | `ktp-spike-digest` | `ops-weekly` | `1497957091107668070` |
