@@ -1,3 +1,13 @@
+# ## DO NOT DELETE -- THIS IS LOAD-BEARING FOR ktpleague.gg/servers ##
+# The support.ktpdod.com VHOST WAS RETIRED 2026-09-02. This unit was NOT.
+# It is the ONLY producer of live fleet status: it A2S-queries all 24 game
+# instances over UDP every 60s and POSTs the result to
+# ktpleague.gg/api/internal/servers/status. That cannot run on Vercel (UDP),
+# and it keeps a three-consecutive-misses streak so a healthy server does not
+# flap offline -- neither survives being rebuilt in a serverless render.
+# Removing anything named support-* because "the site is gone" takes
+# /servers down with it. Paths and user are still support-web/supportweb for
+# the same reason: renaming them is a migration, not a tidy-up.
 [Unit]
 Description=KTP fleet status poller for ktpleague.gg/servers (one-shot)
 After=network-online.target

@@ -64,6 +64,10 @@ is not, and it is not needed: the aggregate the dashboard would have drawn is a
 `GROUP BY` away, and the site that would render it already exists in
 `sites/support-web/`.
 
+> **Retired 2026-12-02.** `support-web` was never fielded and its source was
+> removed from this repo (last present at `aaff71d112`). Items 4 and 6 below
+> that name it need a different home.
+
 **Proposal.** Add a tier-gated trends page to `support-web` rather than standing
 up Grafana. It reads MySQL directly, reuses the existing Discord OAuth and
 `app/tiers.py` gating, and matches the design already there. No new service, no
@@ -347,7 +351,7 @@ Conservative, and shaped by what is live rather than by what is elegant.
 | 1 | Investigate the residual frag loss | ~~Nine event types fixed by the 09-08 daemon restart; frag alone still bursting to ~22-25% on some matches~~ — **SUPERSEDED 2026-10-12: frag is now the cleanest rejecting type and the loss is no longer frag-shaped.** See § Re-measured 2026-10-12 |
 | 2 | Run `ktp-monitor-patch-check.sh` against the fleet | **DONE 2026-10-12 — clean on 24/24, handover §3 Q3 answered.** See § Re-measured 2026-10-12 |
 | 3 | Capture success-rate alert | After 1 explains the cause. As a producer for the existing health check |
-| 4 | Trends page in `support-web` | Data is ready and complete; this is rendering |
+| 4 | Trends page in `support-web` | Data is ready and complete; this is rendering. `support-web` was retired 2026-12-02, so this needs a different host |
 | 5 | Close the §2.3 drift | Live-host rollout, per-host sign-off, quiet window |
 | 6 | Incident view | Real value, meaningful build, reuses 4's plumbing |
 | 7 | Unify alerting | Refactor of working code. Not during the season |

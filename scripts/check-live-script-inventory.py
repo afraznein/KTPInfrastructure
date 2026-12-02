@@ -59,6 +59,14 @@ again. Those rows get no md5 and no supersession verdict, because a fresh clone
 cannot compute one; where the object happens to be present, what it says is
 printed as information and gates nothing.
 
+THE RETIREMENT LEG: RETIRED.
+
+When a source is deleted from the repo but its installed copy is still on the
+host as dead code, the row stays as evidence and carries the token RETIRED. Its
+md5 is still checked against the pinned blob; only the "source must still exist
+at the ref" claim is waived. Both directions again: a removed source without the
+token fails, and so does the token on a source that is still present.
+
 A shallow clone makes every reachability answer unreliable, so it exits 2 up
 front rather than reporting per-row results it cannot stand behind.
 
@@ -74,8 +82,8 @@ and feed that file back in. Rows named in the manifest get their live claim
 checked; rows absent from it stay counted as unverified.
 
 Exit 0 = every repo claim verifies and every flagged row is marked
-     1 = a repo claim is false, or a SUPERSEDED / UNVERIFIABLE-PIN marker is
-         missing or stale
+     1 = a repo claim is false, or a SUPERSEDED / UNVERIFIABLE-PIN / RETIRED
+         marker is missing or stale
      2 = the check could not trust itself (doc missing or unparseable, no row
          survived parsing, no row was hard-verifiable, a candidate line the
          grammar did not accept, or the clone is shallow -- which is correct:
@@ -92,6 +100,7 @@ import tempfile
 THIS_REPO = "KTPInfrastructure"
 MARKER = "SUPERSEDED"
 PIN_MARKER = "UNVERIFIABLE-PIN"
+RETIRED_MARKER = "RETIRED"
 DEFAULT_DOC = os.path.join(
     os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
     "docs", "LIVE_SCRIPT_INVENTORY.md",
@@ -134,6 +143,7 @@ class Row(object):
         self.commit = commit
         self.marked = MARKER in text
         self.pin_marked = PIN_MARKER in text
+        self.retired = RETIRED_MARKER in text
 
     def __str__(self):
         where = "%s:%s" % (self.repo, self.path) if self.path else "--"
@@ -270,7 +280,7 @@ def check(doc_path, repo_dir, ref, live_md5=None, warn_superseded=False, out=sys
     findings, marker_findings, pin_findings, hard_verified = [], [], [], 0
     classes = {"repo-pinned": [], "unreachable-pin": [], "repo-unpinned": [],
                "other-repo": [], "no-source": []}
-    superseded, marked_ok, unreachable_notes = [], [], []
+    superseded, marked_ok, unreachable_notes, retired = [], [], [], []
 
     for row in rows:
         if row.repo is None:
@@ -328,8 +338,18 @@ def check(doc_path, repo_dir, ref, live_md5=None, warn_superseded=False, out=sys
 
         current = git.blob(head, row.path)
         if current is None:
-            findings.append("%s -- source path has been removed from the repo at %s"
-                            % (row, ref))
+            if row.retired:
+                retired.append(row)
+            else:
+                findings.append(
+                    "%s -- source path has been removed from the repo at %s; if the "
+                    "installed copy is dead code left on the host, add the %s token"
+                    % (row, ref, RETIRED_MARKER))
+            continue
+        if row.retired:
+            findings.append(
+                "%s -- carries %s but its source is still in the repo at %s; remove "
+                "the token" % (row, RETIRED_MARKER, ref))
             continue
         overtaken = hashlib.md5(current).hexdigest() != pinned_md5
         if overtaken and not row.marked:
@@ -373,6 +393,8 @@ def check(doc_path, repo_dir, ref, live_md5=None, warn_superseded=False, out=sys
     say("rows marked %s ..... %d", MARKER, len(marked_ok))
     say("rows marked %s %d", PIN_MARKER + " " + "." * (11 - len(PIN_MARKER)),
         len(classes["unreachable-pin"]))
+    say("rows marked %s %d", RETIRED_MARKER + " " + "." * (15 - len(RETIRED_MARKER)),
+        len(retired))
     say("")
     say("LIVE CLAIMS VERIFIED ....... %d of %d", live_checked, live_checked + live_unchecked)
     if not live_md5:
@@ -505,9 +527,32 @@ def selftest(repo_dir, out=sys.stdout):
         return 2
 
     tip_commit = git.last_touch("HEAD", subject)
+
+    # A path deleted from the repo, pinned at the parent of the deleting commit.
+    gone = gone_commit = gone_md5 = None
+    log = subprocess.run(
+        ["git", "log", "--diff-filter=D", "--name-only", "--format=@%H", "-50",
+         "HEAD", "--", "docs/", "scripts/", "sites/"],
+        cwd=repo_dir, stdout=subprocess.PIPE).stdout.decode("utf-8", "replace")
+    deleting = None
+    for line in log.splitlines():
+        line = line.strip()
+        if line.startswith("@"):
+            deleting = line[1:]
+        elif line and deleting and git.blob("HEAD", line) is None:
+            parent = git.resolve(deleting + "^")
+            b = git.blob(parent, line) if parent else None
+            if b is not None:
+                gone, gone_commit, gone_md5 = line, parent, hashlib.md5(b).hexdigest()
+                break
+    if not gone:
+        say("SELFTEST UNTRUSTWORTHY: found no path deleted from the repo; the "
+            "retirement fixtures cannot be built.")
+        return 2
     say("selftest subject: %s", subject)
     say("  current  %s @ %s", tip_md5[:8], tip_commit[:10])
     say("  historic %s @ %s", old_md5[:8], old_commit[:10])
+    say("  deleted  %s %s @ %s", gone, gone_md5[:8], gone_commit[:10])
     say("")
 
     pipe = "| `/live/x` | `%s` | MATCH | `%s:%s` @ `%s` | %s |\n"
@@ -544,6 +589,17 @@ def selftest(repo_dir, out=sys.stdout):
          _fixture([pipe % (tip_md5[:8], THIS_REPO, subject, tip_commit, PIN_MARKER)])),
         ("pin marker does not satisfy the supersession leg", 1,
          _fixture([pipe % (old_md5[:8], THIS_REPO, subject, old_commit, PIN_MARKER)])),
+        ("source removed, retired marker present", 0,
+         _fixture([pipe % (tip_md5[:8], THIS_REPO, subject, tip_commit, ""),
+                   pipe % (gone_md5[:8], THIS_REPO, gone, gone_commit, RETIRED_MARKER)])),
+        ("source removed, retired marker missing", 1,
+         _fixture([pipe % (tip_md5[:8], THIS_REPO, subject, tip_commit, ""),
+                   pipe % (gone_md5[:8], THIS_REPO, gone, gone_commit, "")])),
+        ("source present but carries the retired marker", 1,
+         _fixture([pipe % (tip_md5[:8], THIS_REPO, subject, tip_commit, RETIRED_MARKER)])),
+        ("retired row whose md5 does not match its pin", 1,
+         _fixture([pipe % (tip_md5[:8], THIS_REPO, subject, tip_commit, ""),
+                   pipe % ("deadbeef", THIS_REPO, gone, gone_commit, RETIRED_MARKER)])),
         ("bullet row, pin overtaken, marker missing", 1,
          _fixture([pipe % (tip_md5[:8], THIS_REPO, subject, tip_commit, "")])
          + "\n- `/live/w` `%s` = `%s:%s` @ `%s`\n"

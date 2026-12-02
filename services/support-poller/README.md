@@ -6,8 +6,9 @@ adopted here when that vhost was decommissioned (2026-09-02/03).
 
 ## Why only these files
 
-The old app was 26 files. `support-web.service` is stopped and its nginx vhost is out
-of `sites-enabled`, so the web half is gone. What still runs is the poller timer, whose
+The old app was 26 files. It was never fielded, `support-web.service` is stopped, its
+nginx vhost is out of `sites-enabled`, and its source was removed from this repo on
+2026-12-02 (last present at `aaff71d112`). What still runs is the poller timer, whose
 import closure is exactly:
 
     tools/run_poller.py -> app.poller -> app.a2s, app.hostname
@@ -22,6 +23,16 @@ this tree and the box. Flattening the package would break both the relative impo
 that comparison.
 
 ## Deploy
+
+The units in `deploy/` have not been installed on the box yet: the live
+`/etc/systemd/system/support-poller.{service,timer}` are older copies, and
+installing these is a separate step from deploying the Python files. The live
+service still has `EnvironmentFile=-` (missing file ignored); the repo copy drops
+the `-` so a lost env file fails the unit.
+
+The old app's other modules are still in `/opt/support-web/app` as dead code; the
+poller never imports them, and `docs/LIVE_SCRIPT_INVENTORY.md` lists them as
+`RETIRED`.
 
 Not automated. The unit runs `/opt/support-web/venv/bin/python tools/run_poller.py` as
 `supportweb`, on a timer, reading `/etc/ktp/support-web.env` (which holds the push

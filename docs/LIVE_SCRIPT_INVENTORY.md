@@ -102,6 +102,15 @@ installs had in fact happened, and the box's `ktp-install --report` had said so 
 is mute in both directions.** ➡️ **`ktp-install --report` on the host is the current record; this file is a
 baseline that predates it.** A row here settles nothing about the box without a read there.
 
+## Three rows re-pinned by an install, 2026-12-02
+
+`/opt/support-web/app/poller.py`, `/opt/support-web/tools/run_poller.py` and
+`/usr/local/bin/ktp-data-server-health.sh` were installed from `aaff71d112` with
+`ktp-install`, which recorded them in the box's `DEPLOYED.tsv`. Their rows now pin
+that commit and carry no `SUPERSEDED`. That clears the health row's owed install
+described above. The systemd units for the poller were not replaced in that
+install.
+
 ## Data server
 
 DRIFT 1, TEMPLATED 2, EXTERNAL 5, MATCH 116.
@@ -121,7 +130,7 @@ DRIFT 1, TEMPLATED 2, EXTERNAL 5, MATCH 116.
 | `/opt/hlstatsx/scripts/selftest-getproperties.pl` | `ef4e9542` | MATCH | `KTPHLStatsX:scripts/selftest-getproperties.pl` @ `7ca69892b4` | an older version than the repo's tip |
 | `/usr/local/bin/ktp-tier2-stack-drift.py` | `f5937dab` | MATCH | `KTPInfrastructure:scripts/ktp-tier2-stack-drift.py` @ `a029be244f` | SUPERSEDED; an older version than the repo's tip |
 
-<details><summary>77 files match the tip of their source</summary>
+<details><summary>68 files match the tip of their source</summary>
 
 - `/home/hltvserver/hltv-wrapper.sh` `26f31b0a` = `KTPInfrastructure:scripts/hltv-wrapper.sh` @ `5df1d26d2a`
 - `/opt/hlstatsx/scripts/hlstats.pl` `7f0f6b57` = `KTPHLStatsX:scripts/hlstats.pl` @ `b87c490ba1`
@@ -157,25 +166,16 @@ DRIFT 1, TEMPLATED 2, EXTERNAL 5, MATCH 116.
 - `/opt/lan-web/tools/load_match_scoreboard.py` `5e7f98c0` = `KTPInfrastructure:sites/lan-web/tools/load_match_scoreboard.py` @ `a12be3e8f9`
 - `/opt/lan-web/tools/reset_for_event.py` `57dd6525` = `KTPInfrastructure:sites/lan-web/tools/reset_for_event.py` @ `a12be3e8f9` SUPERSEDED
 - `/opt/lan-web/tools/seed_awards.py` `f50f1f3a` = `KTPInfrastructure:sites/lan-web/tools/seed_awards.py` @ `a12be3e8f9`
-- `/opt/support-web/app/a2s.py` `63edfac7` = `KTPInfrastructure:sites/support-web/app/a2s.py` @ `243dae2c7a`
-- `/opt/support-web/app/config.py` `39d9c315` = `KTPInfrastructure:sites/support-web/app/config.py` @ `e4db6bab07` SUPERSEDED
+- `/opt/support-web/app/a2s.py` `63edfac7` = `KTPInfrastructure:services/support-poller/app/a2s.py` @ `3e9e398e5d`
 - `/opt/support-web/app/hostname.py` `82766609` = `KTPInfrastructure:services/support-poller/app/hostname.py` @ `3e9e398e5d`
-- `/opt/support-web/app/main.py` `261efac5` = `KTPInfrastructure:sites/support-web/app/main.py` @ `871d2365ae` SUPERSEDED
-- `/opt/support-web/app/poller.py` `085d4d74` = `KTPInfrastructure:services/support-poller/app/poller.py` @ `3e9e398e5d` SUPERSEDED
-- `/opt/support-web/app/relay.py` `f3258127` = `KTPInfrastructure:sites/support-web/app/relay.py` @ `871d2365ae`
-- `/opt/support-web/app/reports.py` `dd91445d` = `KTPInfrastructure:sites/support-web/app/reports.py` @ `d194750f71`
-- `/opt/support-web/app/season.py` `73c1c827` = `KTPInfrastructure:sites/support-web/app/season.py` @ `dbed070332`
-- `/opt/support-web/app/status.py` `c833f872` = `KTPInfrastructure:sites/support-web/app/status.py` @ `871d2365ae`
-- `/opt/support-web/app/store.py` `ea62f112` = `KTPInfrastructure:sites/support-web/app/store.py` @ `871d2365ae` SUPERSEDED
-- `/opt/support-web/app/tickets.py` `b2f3f427` = `KTPInfrastructure:sites/support-web/app/tickets.py` @ `871d2365ae`
-- `/opt/support-web/app/tiers.py` `99eff417` = `KTPInfrastructure:sites/support-web/app/tiers.py` @ `c7090f0e37` SUPERSEDED
-- `/opt/support-web/tools/run_poller.py` `611b6827` = `KTPInfrastructure:services/support-poller/tools/run_poller.py` @ `8f6b61e2da` SUPERSEDED
+- `/opt/support-web/app/poller.py` `b0d0063a` = `KTPInfrastructure:services/support-poller/app/poller.py` @ `aaff71d112`
+- `/opt/support-web/tools/run_poller.py` `f1f9d466` = `KTPInfrastructure:services/support-poller/tools/run_poller.py` @ `aaff71d112`
 - `/usr/local/bin/hlstatsx-ingest-monitor.py` `0a104267` = `KTPInfrastructure:scripts/hlstatsx-ingest-monitor.py` @ `da0ee38549` SUPERSEDED
 - `/usr/local/bin/hltv-demo-renamer.py` `bc7e4a24` = `KTPInfrastructure:scripts/hltv-demo-renamer.py` @ `a26727c372` SUPERSEDED
 - `/usr/local/bin/hltv-restart-all.sh` `036ed8ab` = `KTPInfrastructure:scripts/hltv-restart-all.sh` @ `a26f37f9ca` SUPERSEDED
 - `/usr/local/bin/ktp-ac-retention.sh` `92e7926d` = `KTPInfrastructure:scripts/ktp-ac-retention.sh` @ `c4268ad113` SUPERSEDED
 - `/usr/local/bin/ktp-backup-watchdog.sh` `46f2a66a` = `KTPInfrastructure:scripts/ktp-backup-watchdog.sh` @ `1545ceac6f` SUPERSEDED
-- `/usr/local/bin/ktp-data-server-health.sh` `065f4ad7` = `KTPInfrastructure:scripts/ktp-data-server-health.sh` @ `1ae8b9c09f` SUPERSEDED
+- `/usr/local/bin/ktp-data-server-health.sh` `55cbf517` = `KTPInfrastructure:scripts/ktp-data-server-health.sh` @ `aaff71d112`
 - `/usr/local/bin/ktp-db-offsite.sh` `b17911a5` = `KTPInfrastructure:scripts/ktp-db-offsite.sh` @ `4a1fa4be92`
 - `/usr/local/bin/ktp-demo-cleanup-auto.sh` `b7ccf0e9` = `KTPInfrastructure:scripts/ktp-demo-cleanup-auto.sh` @ `63b45b20cc` UNVERIFIABLE-PIN
 - `/usr/local/bin/ktp-demo-offsite.sh` `7bfe04b2` = `KTPInfrastructure:scripts/ktp-demo-offsite.sh` @ `471aab1c59` UNVERIFIABLE-PIN
@@ -202,6 +202,22 @@ DRIFT 1, TEMPLATED 2, EXTERNAL 5, MATCH 116.
 - `/usr/local/bin/verify-hltv-demo-renamer.sh` `4049bbba` = `KTPInfrastructure:scripts/verify-hltv-demo-renamer.sh` @ `a26727c372`
 
 </details>
+
+**Retired: dead code on the box.** The support web app was never fielded and its
+source left this repo on 2026-12-02. Its installed modules are still under
+`/opt/support-web/app`, unimported by the poller. Each row keeps the pin that
+proves what those bytes were, and carries `RETIRED` so the checker verifies the
+md5 against that pin without asking for a source that no longer exists.
+
+- `/opt/support-web/app/config.py` `39d9c315` = `KTPInfrastructure:sites/support-web/app/config.py` @ `e4db6bab07` RETIRED
+- `/opt/support-web/app/main.py` `261efac5` = `KTPInfrastructure:sites/support-web/app/main.py` @ `871d2365ae` RETIRED
+- `/opt/support-web/app/relay.py` `f3258127` = `KTPInfrastructure:sites/support-web/app/relay.py` @ `871d2365ae` RETIRED
+- `/opt/support-web/app/reports.py` `dd91445d` = `KTPInfrastructure:sites/support-web/app/reports.py` @ `d194750f71` RETIRED
+- `/opt/support-web/app/season.py` `73c1c827` = `KTPInfrastructure:sites/support-web/app/season.py` @ `dbed070332` RETIRED
+- `/opt/support-web/app/status.py` `c833f872` = `KTPInfrastructure:sites/support-web/app/status.py` @ `871d2365ae` RETIRED
+- `/opt/support-web/app/store.py` `ea62f112` = `KTPInfrastructure:sites/support-web/app/store.py` @ `871d2365ae` RETIRED
+- `/opt/support-web/app/tickets.py` `b2f3f427` = `KTPInfrastructure:sites/support-web/app/tickets.py` @ `871d2365ae` RETIRED
+- `/opt/support-web/app/tiers.py` `99eff417` = `KTPInfrastructure:sites/support-web/app/tiers.py` @ `c7090f0e37` RETIRED
 
 Plus 35 live files from private repos, each matching a commit in its repo.
 
