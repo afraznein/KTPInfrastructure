@@ -116,10 +116,10 @@ RENAMER_STALE_SEC=900
 
 # The AC retention sweep is a cron.d job (04:40 daily), not a timer, so it can never
 # appear in CRITICAL_TIMERS above -- that list is checked against `systemctl
-# list-timers` and a cron job is structurally invisible to it. Its only durable
-# artifact is this log, so the mtime is the work-done signal, same reasoning as the
-# renamer's state.json. Two days allows one missed run before it pages.
-AC_RETENTION_LOG=/var/log/ktp-ac-retention.log
+# list-timers` and a cron job is structurally invisible to it. The sweep touches this
+# stamp only after every pass finished; its log's mtime also moves on a run that
+# aborts, so the log cannot say it worked. Two days allows one missed run.
+AC_RETENTION_STAMP="${AC_RETENTION_STAMP:-/var/lib/ktp-ac-retention/last-success}"
 AC_RETENTION_STALE_SEC="${AC_RETENTION_STALE_SEC:-172800}"
 
 # The position-corpus integrity guard is also a cron.d job (06:35 daily), so it is
@@ -157,6 +157,9 @@ AGGREGATOR_STALE_SEC="${AGGREGATOR_STALE_SEC:-900}"
 # systemd watchdog and the cleanup interlock all read healthy while no match
 # window is ever seen. last_read_ok stamps the last clean pass per game host.
 RENAMER_READ_STALE_SEC=1800
+# Every region the renamer tails, plus the renamer's own expected_regions. A
+# region with no stamp was never read, which is the same as stale.
+RENAMER_EXPECTED_REGIONS="${RENAMER_EXPECTED_REGIONS:-ATL CHI DAL DEN NY}"
 # A page the HLTV liveness check DETECTED but could not deliver. That check exits
 # 4 for it, which marks its unit failed -- but it runs every 5 min and the next
 # run that exits 0/1/2 clears the failure, while this sweep samples hourly. So the
@@ -538,6 +541,7 @@ if [ ! -f "$BANLIST_FILE" ]; then
     down+=("ktp_ac_bans.ini=absent")
 fi
 
+# >>> hltv-demo-renamer-liveness — extracted verbatim by tests/unit/test_health_renamer_read.py
 # Renamer liveness. Only meaningful while the unit is up — a stopped unit is
 # already reported by CRITICAL_SERVICES, and both legs firing would double-count
 # one fault as two set members.
@@ -551,37 +555,43 @@ if [ "$(systemctl is-active hltv-demo-renamer.service 2>/dev/null || true)" = "a
             # value would read as a fresh failure on every hourly run.
             down+=("hltv-demo-renamer=wedged")
         else
-            # Fresh file, but is it reading? One token per stale host, each a
-            # fixed string. Silent on a pre-upgrade state.json that has no
-            # stamps yet -- the cleanup interlock fails safe on that case, so a
-            # page here would be noise, not news.
-            for reg in $(python3 - "$RENAMER_STATE_FILE" "$RENAMER_READ_STALE_SEC" <<'PY' 2>/dev/null
+            # Fresh file, but is it reading? One fixed token per expected region
+            # that is stale or has no stamp at all: iterating only the stamps
+            # present lets a region that never stamps pass forever.
+            for reg in $(python3 - "$RENAMER_STATE_FILE" "$RENAMER_READ_STALE_SEC" "$RENAMER_EXPECTED_REGIONS" <<'PY' 2>/dev/null || echo "-unreadable"
 import json, sys, time
 try:
-    stamps = json.load(open(sys.argv[1])).get("last_read_ok", {})
+    state = json.load(open(sys.argv[1]))
+    stamps = state.get("last_read_ok") or {}
+    expected = set(sys.argv[3].split()) | set(state.get("expected_regions") or [])
 except Exception:
-    raise SystemExit
+    print("-unreadable"); raise SystemExit
 now, limit = time.time(), int(sys.argv[2])
-for r in sorted(stamps):
-    if now - stamps[r] > limit:
+for r in sorted(expected | set(stamps)):
+    if r not in stamps or now - stamps[r] > limit:
         print(r)
 PY
             ); do
-                down+=("hltv-demo-renamer-read=$reg")
+                if [ "$reg" = "-unreadable" ]; then
+                    down+=("hltv-demo-renamer-state=unreadable")
+                else
+                    down+=("hltv-demo-renamer-read=$reg")
+                fi
             done
         fi
     fi
 fi
+# <<< hltv-demo-renamer-liveness
 
 # >>> ktp-ac-retention-sweep — extracted verbatim by tests/unit/test_health_ac_retention_sweep.py
 # The AC token/weapon retention sweep. A cron job cannot be in CRITICAL_TIMERS, and
 # this sweep is the one that enforces the ruled 105-day token window -- if it stops,
 # nothing deletes and nothing says so, because the absence of a delete looks exactly
 # like a quiet night.
-if [ ! -f "$AC_RETENTION_LOG" ]; then
-    down+=("ktp-ac-retention-log=absent")
+if [ ! -f "$AC_RETENTION_STAMP" ]; then
+    down+=("ktp-ac-retention-stamp=absent")
 else
-    ac_retention_epoch=$(stat -c %Y "$AC_RETENTION_LOG" 2>/dev/null || echo 0)
+    ac_retention_epoch=$(stat -c %Y "$AC_RETENTION_STAMP" 2>/dev/null || echo 0)
     if [ "$ac_retention_epoch" -eq 0 ] ||
        [ $(( $(date +%s) - ac_retention_epoch )) -gt "$AC_RETENTION_STALE_SEC" ]; then
         # Fixed token, never the age: the report is a set-diff, so a ticking value
