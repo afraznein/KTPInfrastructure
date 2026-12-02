@@ -1,4 +1,4 @@
-"""ktp-data-server-health.sh: the AC retention sweep is watched by its log, not by a timer.
+"""ktp-data-server-health.sh: the AC retention sweep is watched by its success stamp, not a timer.
 
 The sweep enforces the ruled 105-day token window. Nothing watched it at all, and it is
 structurally unwatchable by the mechanism that watches everything else here: it is a
@@ -11,6 +11,10 @@ delete looks exactly like a quiet night. So the question has to be whether work 
 which is the same reasoning as the renamer's `state.json` leg -- `hltv-demo-renamer` wedged
 while `systemctl is-active` kept answering `active` and two days of demos were purged
 unrenamed.
+
+The leg keys on `last-success`, which the sweep touches only after every pass finished. It
+used to key on the log's mtime, and the log is written by a run that aborts too, so a sweep
+failing every night read as healthy.
 
 The leg is extracted from the shipped script by marker, so renaming or deleting it fails
 this file rather than testing a copy that no longer ships.
@@ -45,15 +49,15 @@ def shipped_default(var):
     return int(m.group(1))
 
 
-def run(log_path, age_seconds=None, stale_sec=None):
-    """Run the shipped leg against a scratch log and return the tokens it emitted."""
+def run(stamp_path, age_seconds=None, stale_sec=None):
+    """Run the shipped leg against a scratch stamp and return the tokens it emitted."""
     if age_seconds is not None:
         when = time.time() - age_seconds
-        os.utime(log_path, (when, when))
+        os.utime(stamp_path, (when, when))
     script = "down=()\n" + block("ktp-ac-retention-sweep") + '\nprintf "%s\\n" "${down[@]}"\n'
     # The extracted leg does not carry its own constant, so supply the SHIPPED default
     # rather than a number restated here.
-    env = dict(os.environ, AC_RETENTION_LOG=str(log_path),
+    env = dict(os.environ, AC_RETENTION_STAMP=str(stamp_path),
                AC_RETENTION_STALE_SEC=str(stale_sec if stale_sec is not None
                                           else shipped_default("AC_RETENTION_STALE_SEC")))
     p = subprocess.run([BASH, "-c", script], capture_output=True, text=True, env=env)
@@ -64,30 +68,52 @@ def run(log_path, age_seconds=None, stale_sec=None):
     return [t for t in p.stdout.split("\n") if t.strip()]
 
 
-def test_a_fresh_log_is_quiet(tmp_path):
+def make_stamp(tmp_path):
+    p = tmp_path / "last-success"
+    p.write_text("")
+    return p
+
+
+def test_a_fresh_stamp_is_quiet(tmp_path):
     """The direction that must stay silent, or the check is noise on every hourly run."""
-    log = tmp_path / "ktp-ac-retention.log"
-    log.write_text("ac-retention: done\n")
-    assert run(log, age_seconds=60) == []
+    assert run(make_stamp(tmp_path), age_seconds=60) == []
 
 
-def test_a_stale_log_pages(tmp_path):
+def test_a_stale_stamp_pages(tmp_path):
     """And the direction that must fire -- a check that cannot page proves nothing."""
-    log = tmp_path / "ktp-ac-retention.log"
-    log.write_text("ac-retention: done\n")
-    assert run(log, age_seconds=shipped_default("AC_RETENTION_STALE_SEC") + 3600) == \
+    assert run(make_stamp(tmp_path),
+               age_seconds=shipped_default("AC_RETENTION_STALE_SEC") + 3600) == \
         ["ktp-ac-retention=stale"]
 
 
-def test_an_absent_log_is_distinguished_from_a_stale_one(tmp_path):
-    """'Never ran' and 'stopped running' are different facts and get different tokens."""
-    assert run(tmp_path / "does-not-exist.log") == ["ktp-ac-retention-log=absent"]
+def test_an_absent_stamp_is_distinguished_from_a_stale_one(tmp_path):
+    """'Never succeeded' and 'stopped succeeding' are different facts and get different tokens."""
+    assert run(tmp_path / "does-not-exist") == ["ktp-ac-retention-stamp=absent"]
+
+
+def test_a_fresh_log_does_not_rescue_a_stale_stamp(tmp_path, monkeypatch):
+    """The defect this leg was moved for: an aborting sweep still writes its log every night."""
+    log = tmp_path / "ktp-ac-retention.log"
+    log.write_text("ac-retention: ERROR mysql failed\n")
+    monkeypatch.setenv("AC_RETENTION_LOG", str(log))
+    assert run(make_stamp(tmp_path),
+               age_seconds=shipped_default("AC_RETENTION_STALE_SEC") + 3600) == \
+        ["ktp-ac-retention=stale"]
+
+
+def test_the_stamp_path_matches_what_the_sweep_touches():
+    """The same default restated in two scripts drifts apart silently; this holds them equal."""
+    pat = r'^AC_RETENTION_STAMP="\$\{AC_RETENTION_STAMP:-([^}]+)\}"'
+    health = re.search(pat, SCRIPT.read_text(encoding="utf-8"), re.M)
+    sweep = re.search(pat, (SCRIPT.parent / "ktp-ac-retention.sh").read_text(encoding="utf-8"),
+                      re.M)
+    assert health and sweep, "AC_RETENTION_STAMP default is gone from one of the scripts"
+    assert health.group(1) == sweep.group(1)
 
 
 def test_the_token_carries_no_age(tmp_path):
     """The report is a set-diff, so a ticking value would read as a fresh failure hourly."""
-    log = tmp_path / "ktp-ac-retention.log"
-    log.write_text("ac-retention: done\n")
+    log = make_stamp(tmp_path)
     stale = shipped_default("AC_RETENTION_STALE_SEC")
     first = run(log, age_seconds=stale + 3600)
     second = run(log, age_seconds=stale + 7200)
