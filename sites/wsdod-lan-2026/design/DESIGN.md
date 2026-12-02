@@ -25,6 +25,7 @@ and the Discord-attributed feedback form (two states, deployment prerequisites
 recorded).
 
 Style source of record: `KTPInfrastructure/sites/support-web/app/templates/index.html`
+(removed 2026-12-02 with the retired support app; read it at `aaff71d112`)
 (the live KTP look — itself derived from `KTPAntiCheat/docs/bundles-web/styles.css`, then
 re-paletted to the WSDoD olive scheme; see support-web `design/DESIGN.md` § "Palette change
 — WSDoD olive"). Tokens, type scale, spacing scale, panel/pill/table/details components are

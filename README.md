@@ -186,7 +186,6 @@ KTPInfrastructure/
 │   ├── netcode/                 # Public netcode/config guide
 │   ├── fastdl/                  # FastDL landing page
 │   ├── lan-web/                 # LAN event web app
-│   ├── support-web/             # Retired support site (its poller lives on in services/)
 │   └── wsdod-lan-2026/          # WSDoD LAN 2026 site
 │
 ├── artifacts/                   # Build output (gitignored)
