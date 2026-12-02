@@ -189,6 +189,8 @@ import time
 import zlib
 from datetime import datetime, timedelta, timezone
 from concurrent.futures import ThreadPoolExecutor, as_completed
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from ktp_hostkeys import pinned_host_key_policy  # noqa: E402
 
 try:
     import paramiko
@@ -508,7 +510,7 @@ def detect_build_base(local_path):
 
 def _connect(host_info):
     ssh = paramiko.SSHClient()
-    ssh.set_missing_host_key_policy(paramiko.AutoAddPolicy())
+    ssh.set_missing_host_key_policy(pinned_host_key_policy())
     ssh.connect(host_info["host"], username=host_info["user"], timeout=30,
                 **d2f.fleet_ssh_auth())
     return ssh
@@ -611,7 +613,7 @@ RUNNER_PLUGIN_DIR = "dod/addons/ktpamx/plugins"
 def runner_md5s(basenames):
     """{basename: md5-or-None} for the runner's copy of each plugin. Raises on connect failure."""
     ssh = paramiko.SSHClient()
-    ssh.set_missing_host_key_policy(paramiko.AutoAddPolicy())
+    ssh.set_missing_host_key_policy(pinned_host_key_policy())
     pw = os.environ.get("KTP_TIER2_SSH_PASSWORD") or None
     ssh.connect(RUNNER_HOST, username=RUNNER_USER, password=pw, timeout=30)
     try:
@@ -1058,7 +1060,7 @@ def main():
     ap.add_argument("--parallel", type=int, default=5)
     args = ap.parse_args()
     freshness.require_current(
-        __file__, also=list(_LOADED),
+        __file__, also=[*_LOADED, "ktp_hostkeys.py"],
         purpose="stage a wave to all 24 instances")
 
     live_run = not (args.dry_run or args.preflight_only)

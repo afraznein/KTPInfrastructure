@@ -67,6 +67,7 @@ import paramiko
 # existing — a copy predating the severity gate would install a widening and
 # report success, because a check it has never heard of cannot decline.
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from ktp_hostkeys import pinned_host_key_policy  # noqa: E402
 from ktp_script_freshness import require_current  # noqa: E402
 
 
@@ -570,7 +571,7 @@ def connect(server, user, key_path):
     # which for the script that replaces what every client is checked against is the
     # difference between a warning and none.
     ssh.load_system_host_keys()
-    ssh.set_missing_host_key_policy(paramiko.AutoAddPolicy())
+    ssh.set_missing_host_key_policy(pinned_host_key_policy())
     ssh.connect(server, username=user, key_filename=key_path,
                 timeout=15, banner_timeout=15, auth_timeout=15)
     return ssh
@@ -583,7 +584,7 @@ def main(argv=None):
     # printed by a stale copy is wrong in exactly the way that is hard to notice. `also`
     # covers the generator because its diff is what this gate decides on — a current
     # installer reading a stale diff would refuse and accept the wrong things.
-    require_current(__file__, also=["build-game-files-manifest.py"],
+    require_current(__file__, also=["build-game-files-manifest.py", "ktp_hostkeys.py"],
                     purpose="replace the manifest every AC client is checked against")
 
     gen = load_generator()

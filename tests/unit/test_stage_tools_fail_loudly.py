@@ -142,12 +142,12 @@ def test_stage_wave_checks_every_sibling_it_loaded():
     assert set(sw._LOADED) == {"deploy-to-fleet.py", "ktp-wave-ledger.py",
                                "ktp-check-plugin-natives.py", "ktp_script_freshness.py"}
     src = (_SCRIPTS / "stage-wave.py").read_text(encoding="utf-8")
-    assert "also=list(_LOADED)" in src
+    assert 'also=[*_LOADED, "ktp_hostkeys.py"]' in src
 
 
 def test_sync_runner_stack_checks_the_drift_module_it_loads():
     src = (_SCRIPTS / "sync-runner-stack.py").read_text(encoding="utf-8")
-    assert 'require_current(__file__, also=["ktp-tier2-stack-drift.py"]' in src
+    assert 'require_current(__file__, also=["ktp-tier2-stack-drift.py", "ktp_hostkeys.py"]' in src
 
 
 def _git(cwd, *args):

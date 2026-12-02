@@ -44,6 +44,8 @@ import os
 import posixpath
 import subprocess
 import sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from ktp_hostkeys import pinned_host_key_policy  # noqa: E402
 
 try:
     import paramiko
@@ -70,7 +72,7 @@ def log(msg):
 
 def connect(host, user, password):
     c = paramiko.SSHClient()
-    c.set_missing_host_key_policy(paramiko.AutoAddPolicy())
+    c.set_missing_host_key_policy(pinned_host_key_policy())
     c.connect(host, username=user, password=password, timeout=30)
     return c
 

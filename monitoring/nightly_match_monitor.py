@@ -16,6 +16,8 @@ import json
 import os
 import sys
 from datetime import datetime
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "scripts"))
+from ktp_hostkeys import pinned_host_key_policy  # noqa: E402
 
 # Server configurations
 # Repointed to the live fleet 2026-08-09. This had monitored two DECOMMISSIONED
@@ -129,7 +131,7 @@ def collect_all_metrics():
 
     for server in SERVERS:
         ssh = paramiko.SSHClient()
-        ssh.set_missing_host_key_policy(paramiko.AutoAddPolicy())
+        ssh.set_missing_host_key_policy(pinned_host_key_policy())
 
         try:
             # Key auth, not a password: root@data already holds a key the fleet

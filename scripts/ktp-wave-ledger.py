@@ -198,6 +198,7 @@ except Exception:  # no tzdata (common on Windows without the tzdata package)
 # Fleet-writing entry point: refuse to run from a checkout behind origin/main
 # (ktp_script_freshness.py). An older copy never SEES the flags it lacks.
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from ktp_hostkeys import pinned_host_key_policy  # noqa: E402
 from ktp_script_freshness import require_current  # noqa: E402
 
 
@@ -825,7 +826,7 @@ def fleet_read(basenames: dict[str, str], hosts: list[str] | None = None) -> Fle
         info = d2f.SERVERS[hk]
         ports = list(info.get("ports", d2f.PORTS))
         ssh = paramiko.SSHClient()
-        ssh.set_missing_host_key_policy(paramiko.AutoAddPolicy())
+        ssh.set_missing_host_key_policy(pinned_host_key_policy())
         try:
             ssh.connect(info["host"], username=info["user"], timeout=30,
                         **d2f.fleet_ssh_auth())
@@ -1468,7 +1469,7 @@ def main(argv=None) -> int:
     k.set_defaults(func=_cmd_cancel)
 
     args = ap.parse_args(argv)
-    require_current(__file__, also=["deploy-to-fleet.py"],
+    require_current(__file__, also=["deploy-to-fleet.py", "ktp_hostkeys.py"],
                     purpose="write the ledger the fleet is reconciled against")
     return args.func(args)
 

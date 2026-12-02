@@ -20,6 +20,8 @@ import sys
 import warnings
 
 import paramiko
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "scripts"))
+from ktp_hostkeys import pinned_host_key_policy  # noqa: E402
 
 warnings.filterwarnings("ignore")
 
@@ -70,7 +72,7 @@ def esc(s: str) -> str:
 def main() -> int:
     caps = json.load(open("captures-placed.json", encoding="utf-8"))
     c = paramiko.SSHClient()
-    c.set_missing_host_key_policy(paramiko.AutoAddPolicy())
+    c.set_missing_host_key_policy(pinned_host_key_policy())
     c.connect(HOST, username=USER, password=PW, timeout=25)
 
     def sudo(script, t=600):

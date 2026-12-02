@@ -53,6 +53,8 @@ import urllib.request
 from pathlib import Path
 
 import paramiko
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from ktp_hostkeys import pinned_host_key_policy  # noqa: E402
 
 DOD_POSITIVE_CONTROL_MAP = "dod_thunder2"
 FASTDL_BASE = "https://fastdl.ktpdod.com/dod/maps"
@@ -75,7 +77,7 @@ def load_fleet_config(explicit_path: str | None) -> dict:
 
 def ssh_connect(host_info: dict, timeout: int = 30) -> paramiko.SSHClient:
     client = paramiko.SSHClient()
-    client.set_missing_host_key_policy(paramiko.AutoAddPolicy())
+    client.set_missing_host_key_policy(pinned_host_key_policy())
     connect_kwargs = dict(
         hostname=host_info["host"],
         username=host_info["user"],

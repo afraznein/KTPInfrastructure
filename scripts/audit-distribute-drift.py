@@ -82,6 +82,7 @@ except ImportError:  # pragma: no cover - environment guard
     sys.exit(2)
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from ktp_hostkeys import pinned_host_key_policy  # noqa: E402
 from audit_redact import redact_diagnostic  # noqa: E402
 import ktp_exit_codes  # noqa: E402
 
@@ -228,7 +229,7 @@ def parse_md5_output(text):
 
 def ssh_connect(host_cfg, timeout=45):
     client = paramiko.SSHClient()
-    client.set_missing_host_key_policy(paramiko.AutoAddPolicy())
+    client.set_missing_host_key_policy(pinned_host_key_policy())
     kwargs = dict(hostname=host_cfg["host"], username=host_cfg["user"],
                   timeout=timeout, allow_agent=False, look_for_keys=False)
     if host_cfg.get("key_filename"):

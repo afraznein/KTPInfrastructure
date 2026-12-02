@@ -46,6 +46,8 @@ from collections import defaultdict
 from datetime import datetime, timezone
 
 import paramiko
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from ktp_hostkeys import pinned_host_key_policy  # noqa: E402
 
 GAME_HOSTS = [
     {"name": "ATL", "host": "74.91.121.9",     "ports": [27015, 27016, 27017, 27018, 27019]},
@@ -91,7 +93,7 @@ REF_HOSTS = {
 
 def ssh_connect(host, user, password=None):
     ssh = paramiko.SSHClient()
-    ssh.set_missing_host_key_policy(paramiko.AutoAddPolicy())
+    ssh.set_missing_host_key_policy(pinned_host_key_policy())
     if password:
         ssh.connect(host, username=user, password=password, timeout=15)
     else:
