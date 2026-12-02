@@ -587,8 +587,53 @@ def bracket_exists() -> bool:
     return len(get_bracket()) > 0
 
 
-def report_series(mkey: str, sa: int, sb: int, actor=None):
-    from . import audit, db
+class SeriesLocked(ValueError):
+    """A later series was drawn from this result, so only staff may change it."""
+
+
+SERIES_LOCKED = ("This series is locked: a series it feeds already has a result. "
+                 "Ask staff to correct it.")
+# MySQL refuses an UPDATE that reads its own table in a subquery (error 1093)
+# unless the read is a derived table it must materialize; the COUNT forces that.
+_FED_PLAYED = ("SELECT COUNT(*) AS n FROM lan_bracket d "
+               "WHERE (d.source_a IN (%s,%s) OR d.source_b IN (%s,%s)) "
+               "AND d.status <> 'pending'")
+
+
+def _fed_by(mkey: str) -> tuple:
+    return (f"W:{mkey}", f"L:{mkey}", f"W:{mkey}", f"L:{mkey}")
+
+
+def unlocked(mkey: str) -> tuple[str, tuple]:
+    """The lock as a WHERE condition, held in the write itself so a captain's
+    report racing a downstream result cannot land after it."""
+    return f"NOT EXISTS (SELECT 1 FROM ({_FED_PLAYED}) fed WHERE fed.n > 0)", _fed_by(mkey)
+
+
+def locked_series(slots) -> set[str]:
+    """Keys of the series some later series with a result was fed from."""
+    out = set()
+    for s in slots:
+        if (s.get("status") or "pending") == "pending":
+            continue
+        for src in (s.get("source_a"), s.get("source_b")):
+            if src and src.startswith(("W:", "L:")):
+                out.add(src[2:])
+    return out
+
+
+def series_locked(mkey: str) -> bool:
+    from . import db
+    return db.query_one(
+        "SELECT 1 AS x FROM lan_bracket WHERE (source_a IN (%s,%s) OR source_b IN (%s,%s)) "
+        "AND status <> 'pending' LIMIT 1", _fed_by(mkey)) is not None
+
+
+def report_series(mkey: str, sa: int, sb: int, actor=None, staff_request=None):
+    """A captain's report, or staff's when `staff_request` is the signed-in
+    staff request. Once a series it feeds has a result only staff may change
+    it, and that change is also logged as a staff action."""
+    from . import admin_audit, audit, db
     row = db.query_one(
         "SELECT team_a_id, team_b_id, score_a, score_b, winner_team_id, status "
         "FROM lan_bracket WHERE mkey=%s", (mkey,)
@@ -610,13 +655,25 @@ def report_series(mkey: str, sa: int, sb: int, actor=None):
         status = "final" if winner else "live"
     elif sa or sb:
         status = "live"
-    db.execute(
-        "UPDATE lan_bracket SET score_a=%s, score_b=%s, winner_team_id=%s, status=%s WHERE mkey=%s",
-        (sa, sb, winner, status, mkey),
-    )
-    audit.log("bracket", mkey, "edit" if row["status"] == "final" else "report",
-              {"a": row["score_a"], "b": row["score_b"], "winner": row["winner_team_id"], "status": row["status"]},
-              {"a": sa, "b": sb, "winner": winner, "status": status}, actor)
+    locked = series_locked(mkey)
+    if locked and staff_request is None:
+        raise SeriesLocked(SERIES_LOCKED)
+    guard, guard_params = ("", ()) if staff_request is not None else unlocked(mkey)
+    stmts = [
+        ("UPDATE lan_bracket SET score_a=%s, score_b=%s, winner_team_id=%s, status=%s WHERE mkey=%s"
+         + (f" AND {guard}" if guard else ""),
+         (sa, sb, winner, status, mkey, *guard_params)),
+        audit.stmt("bracket", mkey, "edit" if row["status"] == "final" else "report",
+                   {"a": row["score_a"], "b": row["score_b"], "winner": row["winner_team_id"],
+                    "status": row["status"]},
+                   {"a": sa, "b": sb, "winner": winner, "status": status}, actor,
+                   where=guard, where_params=guard_params),
+    ]
+    if locked:
+        before = "pending" if row["score_a"] is None else f"{row['score_a']}-{row['score_b']}"
+        stmts.append(admin_audit.stmt_request(staff_request, "bracket_result_after_downstream",
+                                              f"bracket:{mkey}", before, f"{sa}-{sb}"))
+    db.execute_all(stmts)
     resolve_dependents()
 
 
