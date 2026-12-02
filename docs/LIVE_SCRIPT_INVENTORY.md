@@ -222,7 +222,7 @@ DRIFT 1, TEMPLATED 1, EXTERNAL 5, MATCH 136 (11 of them RETIRED).
 - `/usr/local/bin/amxx_version.py` `14ab2761` = `KTPInfrastructure:scripts/amxx_version.py` @ `fb5615d5a4`
 - `/usr/local/bin/check-hltv-api-drift.py` `7e4840af` = `KTPInfrastructure:scripts/check-hltv-api-drift.py` @ `229b3c339f`
 - `/usr/local/bin/hlstatsx-ingest-monitor.py` `4227fc71` = `KTPInfrastructure:scripts/hlstatsx-ingest-monitor.py` @ `5839a4c8f6`
-- `/usr/local/bin/hltv-demo-renamer.py` `849205c1` = `KTPInfrastructure:scripts/hltv-demo-renamer.py` @ `d8ed5e7383`
+- `/usr/local/bin/hltv-demo-renamer.py` `849205c1` = `KTPInfrastructure:scripts/hltv-demo-renamer.py` @ `d8ed5e7383` SUPERSEDED
 - `/usr/local/bin/hltv-restart-all.sh` `72796361` = `KTPInfrastructure:scripts/hltv-restart-all.sh` @ `762610601f`
 - `/usr/local/bin/ktp-ac-retention.sh` `60fcce03` = `KTPInfrastructure:scripts/ktp-ac-retention.sh` @ `a5c4e80988`
 - `/usr/local/bin/ktp-alert-routing.sh` `b0a0dd5b` = `KTPInfrastructure:scripts/ktp-alert-routing.sh` @ `90bbe10713`
@@ -250,8 +250,8 @@ DRIFT 1, TEMPLATED 1, EXTERNAL 5, MATCH 136 (11 of them RETIRED).
 - `/usr/local/bin/ktp-match-retention.py` `e9636385` = `KTPInfrastructure:scripts/ktp-match-retention.py` @ `930c5434a0`
 - `/usr/local/bin/ktp-migrations-applied-check.sh` `879fee42` = `KTPInfrastructure:scripts/ktp-migrations-applied-check.sh` @ `7d7f2118f0`
 - `/usr/local/bin/ktp-organize-hltv-demos.sh` `18050bf4` = `KTPInfrastructure:scripts/ktp-organize-hltv-demos.sh` @ `930c5434a0`
-- `/usr/local/bin/ktp-perf-rollup` `323f7460` = `KTPInfrastructure:scripts/ktp-perf-rollup.py` @ `1d52ada77c`
-- `/usr/local/bin/ktp-precache-audit` `d12a4372` = `KTPInfrastructure:scripts/precache_audit.py` @ `d8ed5e7383`
+- `/usr/local/bin/ktp-perf-rollup` `323f7460` = `KTPInfrastructure:scripts/ktp-perf-rollup.py` @ `1d52ada77c` SUPERSEDED
+- `/usr/local/bin/ktp-precache-audit` `d12a4372` = `KTPInfrastructure:scripts/precache_audit.py` @ `d8ed5e7383` SUPERSEDED
 - `/usr/local/bin/ktp-render-banlist.sh` `0a642cd3` = `KTPInfrastructure:scripts/ktp-render-banlist.sh` @ `74310c25e0`
 - `/usr/local/bin/ktp-restore-test.sh` `5da906c6` = `KTPInfrastructure:scripts/ktp-restore-test.sh` @ `e6646c7fa0`
 - `/usr/local/bin/ktp-soak-verify` `77d9ab74` = `KTPInfrastructure:scripts/ktp-soak-verify.py` @ `49077bb460`
@@ -259,7 +259,7 @@ DRIFT 1, TEMPLATED 1, EXTERNAL 5, MATCH 136 (11 of them RETIRED).
 - `/usr/local/bin/ktp-stats-export.py` `728a1374` = `KTPInfrastructure:scripts/ktp-stats-export.py` @ `75a595e423`
 - `/usr/local/bin/ktp-systemd-alert` `c7e6b35d` = `KTPInfrastructure:scripts/ktp-systemd-alert.py` @ `fe293f20db`
 - `/usr/local/bin/ktp-tier2-heartbeat.sh` `921c4389` = `KTPInfrastructure:scripts/ktp-tier2-heartbeat.sh` @ `fce44f05f1`
-- `/usr/local/bin/ktp-verify-deploy` `429fbbff` = `KTPInfrastructure:scripts/ktp-verify-deploy.py` @ `d8ed5e7383`
+- `/usr/local/bin/ktp-verify-deploy` `429fbbff` = `KTPInfrastructure:scripts/ktp-verify-deploy.py` @ `d8ed5e7383` SUPERSEDED
 - `/usr/local/bin/ktp_hostkeys.py` `b80a1051` = `KTPInfrastructure:scripts/ktp_hostkeys.py` @ `d8ed5e7383`
 - `/usr/local/bin/ktp_script_freshness.py` `be882fbc` = `KTPInfrastructure:scripts/ktp_script_freshness.py` @ `b09e00ed72`
 - `/usr/local/bin/own_weapon_kills.py` `0f35b21a` = `KTPInfrastructure:scripts/own_weapon_kills.py` @ `d2a8f1f4dc`

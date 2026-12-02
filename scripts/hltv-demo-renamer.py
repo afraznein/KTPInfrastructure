@@ -42,6 +42,7 @@ from typing import Dict, List, Optional, Tuple
 
 import paramiko
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from ktp_fleet_topology import GAME_HOSTS as _TOPOLOGY, GAME_USER  # noqa: E402
 from ktp_hostkeys import pinned_host_key_policy  # noqa: E402
 
 
@@ -80,15 +81,11 @@ WINDOW_ABANDON_AGE_SEC = 4 * 3600
 MTIME_WINDOW_PAD_BEFORE_SEC = 90
 MTIME_WINDOW_PAD_AFTER_SEC = 90
 
-# Fleet topology — kept here in code rather than config so a typo can't
-# silently mis-route renames. Maintained alongside the canonical mapping
-# in fleet_alias_convention memory + KTPInfrastructure TECHNICAL_GUIDE.
+# Fleet topology comes from code rather than config so a typo can't silently
+# mis-route renames; the keys must match the /demos/ directory tree.
 GAME_HOSTS: Dict[str, Dict] = {
-    "ATL": {"ip": "74.91.121.9",   "user": "dodserver", "ports": [27015, 27016, 27017, 27018, 27019]},
-    "DAL": {"ip": "74.91.126.55",  "user": "dodserver", "ports": [27015, 27016, 27017, 27018, 27019]},
-    "DEN": {"ip": "66.163.114.109","user": "dodserver", "ports": [27015, 27016, 27017, 27018, 27019]},
-    "NY":  {"ip": "74.91.123.64",  "user": "dodserver", "ports": [27015, 27016, 27017, 27018, 27019]},
-    "CHI": {"ip": "172.238.176.101","user": "dodserver","ports": [27015, 27016, 27017, 27018]},  # 27019 disabled
+    h.alias: {"ip": h.ip, "user": GAME_USER, "ports": list(h.ports)}
+    for h in _TOPOLOGY
 }
 
 # HLTV port → UPPER_FRIENDLY (must match existing /demos/ directory tree).

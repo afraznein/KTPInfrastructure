@@ -94,6 +94,9 @@ from typing import Optional
 import pymysql
 from pymysql.cursors import DictCursor
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from ktp_fleet_topology import GAME_HOSTS, INSTANCE_PORTS  # noqa: E402
+
 
 # ──────────────────────────────────────────────────────────────────────────
 # Constants
@@ -526,18 +529,12 @@ def fleet_label(endpoint: str) -> str:
     """Map a host:port endpoint to its fleet alias (ATL1..CHI5). Falls back
     to the raw endpoint if the host is unknown — keeps the embed readable
     even for new hosts not yet in the alias table."""
-    REGION_BY_HOST = {
-        "74.91.121.9":     "ATL",
-        "74.91.126.55":    "DAL",
-        "66.163.114.109":  "DEN",
-        "74.91.123.64":    "NY",
-        "172.238.176.101": "CHI",
-    }
+    region_by_host = {h.ip: h.alias for h in GAME_HOSTS}
     try:
         host, port = endpoint.split(":")
         port = int(port)
-        region = REGION_BY_HOST.get(host)
-        if region and 27015 <= port <= 27019:
+        region = region_by_host.get(host)
+        if region and port in INSTANCE_PORTS:
             return f"{region}{port - 27014}"
     except (ValueError, KeyError):
         pass

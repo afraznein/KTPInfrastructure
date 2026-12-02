@@ -10,6 +10,7 @@ echo "Installing from $SCRIPT_DIR"
 # 1. Service script
 install -m 755 "$SCRIPT_DIR/hltv-demo-renamer.py" /usr/local/bin/hltv-demo-renamer.py
 install -m 644 "$SCRIPT_DIR/ktp_hostkeys.py" /usr/local/bin/ktp_hostkeys.py
+install -m 644 "$SCRIPT_DIR/ktp_fleet_topology.py" /usr/local/bin/ktp_fleet_topology.py
 
 # 2. systemd unit
 install -m 644 "$SCRIPT_DIR/hltv-demo-renamer.service" /etc/systemd/system/hltv-demo-renamer.service

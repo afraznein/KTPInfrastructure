@@ -91,22 +91,20 @@ import paramiko
 # Fleet-writing entry point: refuse to run from a checkout behind origin/main
 # (ktp_script_freshness.py). An older copy never SEES the flags it lacks.
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from ktp_fleet_topology import GAME_HOSTS as _TOPOLOGY, GAME_USER  # noqa: E402
 from ktp_hostkeys import pinned_host_key_policy  # noqa: E402
 from ktp_script_freshness import require_current  # noqa: E402
 
 
 # ──────────────────────────────────────────────────────────────────────────
-# Fleet topology — mirrors ktp-soak-verify and precache_audit.py
+# Fleet topology — from ktp_fleet_topology.py
 # ──────────────────────────────────────────────────────────────────────────
 
+# NYC, not NY: these names are the instance labels in the verdict JSON.
 GAME_HOSTS = [
-    {"name": "ATL", "host": "74.91.121.9",     "ports": [27015, 27016, 27017, 27018, 27019]},
-    {"name": "DAL", "host": "74.91.126.55",    "ports": [27015, 27016, 27017, 27018, 27019]},
-    {"name": "DEN", "host": "66.163.114.109",  "ports": [27015, 27016, 27017, 27018, 27019]},
-    {"name": "NYC", "host": "74.91.123.64",    "ports": [27015, 27016, 27017, 27018, 27019]},
-    {"name": "CHI", "host": "172.238.176.101", "ports": [27015, 27016, 27017, 27018]},
+    {"name": "NYC" if h.alias == "NY" else h.alias, "host": h.ip, "ports": list(h.ports)}
+    for h in _TOPOLOGY
 ]
-GAME_USER = "dodserver"
 
 
 # A verdict about the fleet, versus no verdict at all. See the docstring.
@@ -733,7 +731,7 @@ def main() -> int:
     ap.add_argument("--out", default="-",
                     help="Output JSON path (default: - = stdout)")
     args = ap.parse_args()
-    require_current(__file__, also=["ktp_hostkeys.py"],
+    require_current(__file__, also=["ktp_hostkeys.py", "ktp_fleet_topology.py"],
                     purpose="issue the verdict a wave is judged by")
 
     # Before anything else that could be mistaken for work. Every wave is signed
