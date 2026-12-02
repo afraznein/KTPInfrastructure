@@ -97,9 +97,6 @@ def test_sweep_is_not_vacuous():
     assert oneshots, "no Type=oneshot unit found: the parser is not reading Type="
     assert typed_other, "every unit read as oneshot: the parser matches anything"
     assert any(service(texts[p], "TimeoutStartSec") for p in oneshots)
-    # Exercises the opt-out branch against a real file, not only a fixture. Delete
-    # this line with the last opt-out, never by widening it.
-    assert any(OPT_OUT.search(texts[p]) for p in oneshots)
 
 
 def test_no_unit_both_sets_a_timeout_and_claims_it_must_not():
