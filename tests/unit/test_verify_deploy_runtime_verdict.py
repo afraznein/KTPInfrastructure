@@ -10,6 +10,7 @@ opens a socket or touches a host.
 from __future__ import annotations
 
 import importlib.util
+import io
 import os
 import sys
 import types
@@ -44,12 +45,31 @@ Total: 2 KTP plugin(s) loaded
 BAD_PASSWORD = "Bad rcon_password.\n"
 
 
-def _fleet(monkeypatch, replies, manifests=None):
-    """SSH replaced; rcon replaced at the client so the real parse runs."""
+def _fleet(monkeypatch, replies, manifests=None, consoles=None):
+    """SSH replaced; rcon replaced at the client so the real parse runs.
+
+    `consoles` maps (host, port) to the console-probe output; the real probe
+    parser reads it. Default: a live log with no ReAPI refusal.
+    """
     manifests = manifests or {}
+    consoles = consoles or {}
+
+    class FakeSsh:
+        def __init__(self, host):
+            self.host = host
+
+        def close(self):
+            pass
+
+        def exec_command(self, cmd, timeout=None):
+            port = int(cmd.split("/dod-")[1].split("/")[0])
+            reply = consoles.get((self.host, port), "KTP_COUNT 0\n")
+            if isinstance(reply, Exception):
+                raise reply
+            return None, io.BytesIO(reply.encode()), io.BytesIO()
 
     def connect(host, *a, **k):
-        return types.SimpleNamespace(host=host, close=lambda: None)
+        return FakeSsh(host)
 
     class FakeRcon:
         def __init__(self, host, port, password, timeout):
@@ -132,3 +152,66 @@ def test_a_hud_observer_that_did_not_load_is_red_at_runtime(monkeypatch):
     rep = vd.verify_fleet(REF, "all", include_engine=False, check_runtime=True)
     assert rep["instances"]["NYC3"]["runtime_missing"] == ["KTP HUD Observer"]
     assert rep["overall"] == "red"
+
+
+# The ReAPI handshake refusal leaves every plugin loaded at the right version,
+# so only the console line can turn the wave RED.
+
+def test_a_reapi_api_mismatch_in_the_console_log_is_red(monkeypatch):
+    _fleet(monkeypatch, {"default": TABLE},
+           consoles={("74.91.126.55", 27018): "KTP_COUNT 2\n"})
+    rep = vd.verify_fleet(REF, "all", include_engine=False, check_runtime=True)
+    assert rep["instances"]["DAL4"]["status"] == "red"
+    assert rep["instances"]["DAL4"]["reapi_fatal"] == 2
+    assert rep["instances"]["DAL3"]["status"] == "green"
+    assert rep["overall"] == "red"
+
+
+def test_a_reapi_mismatch_on_the_reference_is_red_too(monkeypatch):
+    _fleet(monkeypatch, {"default": TABLE},
+           consoles={("74.91.121.9", 27015): "KTP_COUNT 1\n"})
+    rep = vd.verify_fleet(REF, "all", include_engine=False, check_runtime=True)
+    assert rep["instances"]["ATL1"]["status"] == "red"
+    assert rep["overall"] == "red"
+
+
+def test_a_clean_console_log_stays_green(monkeypatch):
+    _fleet(monkeypatch, {"default": TABLE})
+    rep = vd.verify_fleet(REF, "all", include_engine=False, check_runtime=True)
+    assert rep["overall"] == "green"
+    assert all(d["reapi_fatal"] == 0 for d in rep["instances"].values())
+
+
+def test_an_unreadable_console_log_is_not_a_pass(monkeypatch):
+    _fleet(monkeypatch, {"default": TABLE},
+           consoles={("172.238.176.101", 27016): "KTP_NOLOG\n",
+                     ("66.163.114.109", 27015): OSError("channel closed")})
+    rep = vd.verify_fleet(REF, "all", include_engine=False, check_runtime=True)
+    assert rep["instances"]["CHI2"]["status"] == "yellow"
+    assert "no live console log" in rep["instances"]["CHI2"]["reapi_fatal_error"]
+    assert rep["instances"]["DEN1"]["status"] == "yellow"
+    assert rep["overall"] == "yellow"
+
+
+def test_without_check_runtime_the_console_is_not_read(monkeypatch):
+    _fleet(monkeypatch, {"default": TABLE},
+           consoles={("74.91.126.55", 27018): "KTP_COUNT 2\n"})
+    rep = vd.verify_fleet(REF, "all", include_engine=False, check_runtime=False)
+    assert rep["overall"] == "green"
+    assert "reapi_fatal" not in rep["instances"]["DAL4"]
+
+
+@pytest.mark.parametrize("out,expected", [
+    ("KTP_COUNT 0\n", (0, None)),
+    ("KTP_COUNT 3\n", (3, None)),
+    ("", (None, "console-log probe printed no verdict")),
+    ("KTP_COUNT x\n", (None, "unparseable probe output: 'KTP_COUNT x'")),
+])
+def test_probe_parse(out, expected):
+    assert vd.parse_reapi_fatal_probe(out) == expected
+
+
+def test_probe_greps_the_exact_string_in_every_instance_log():
+    cmd = vd.reapi_fatal_probe_cmd(27017)
+    assert "grep -cF '[ReAPI] FATAL: engine API mismatch'" in cmd
+    assert "/home/dodserver/dod-27017/log/console/*-console.log" in cmd

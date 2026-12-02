@@ -189,19 +189,23 @@ def test_audit_exit_paths(audit):
     assert audit.audit_exit_code(0, 3, {}) == FINDING
     assert audit.audit_exit_code(0, 0, {"Bravo": "SSH failed"}) == COULD_NOT_LOOK
     assert audit.audit_exit_code(2, 3, {"Bravo": "SSH failed"}) == COULD_NOT_LOOK
+    assert audit.audit_exit_code(0, 0, {}, ["Bravo: no instances found"]) == COULD_NOT_LOOK
+    assert audit.audit_exit_code(0, 2, {}, ["Bravo: no instances found"]) == COULD_NOT_LOOK
 
 
-def _audit_main(audit, monkeypatch, tmp_path, snapshots, drift):
+def _audit_main(audit, monkeypatch, tmp_path, snapshots, drift, hltv_unchecked=()):
     """Run main() with the fleet faked: `snapshots` maps host -> error or None."""
     def fake_snapshot(host):
         err = snapshots[host["name"]]
         return (host["name"], "" if err else "=== S ===\nk=v\n", err)
 
-    def fake_report(host_snapshots, errors, include_ignored=False):
+    def fake_report(host_snapshots, errors, include_ignored=False, hltv=None):
         return "report", [], [], {"sysctl": list(drift)}
 
     monkeypatch.setattr(audit, "run_snapshot", fake_snapshot)
     monkeypatch.setattr(audit, "render_report", fake_report)
+    monkeypatch.setattr(audit, "compute_hltv_pairing",
+                        lambda hosts, snaps: ([], list(hltv_unchecked)))
     state = tmp_path / "state.json"
     monkeypatch.setattr(sys, "argv", ["audit", "--out", str(tmp_path / "r.md"),
                                       "--state", str(state)])
@@ -226,6 +230,15 @@ def test_audit_main_clean_drift_and_partial(audit, monkeypatch, tmp_path, capsys
     assert code == COULD_NOT_LOOK, "a sweep that missed a host exited as clean"
     assert "hosts reached: 1/2" in err
     assert "AUDIT INCOMPLETE" in err
+
+
+def test_audit_main_with_an_unchecked_hltv_pairing_is_could_not_look(audit, monkeypatch,
+                                                                    tmp_path, capsys):
+    both = {"Alpha": None, "Bravo": None}
+    code, _ = _audit_main(audit, monkeypatch, tmp_path, both, [],
+                          hltv_unchecked=["Bravo: no instances found"])
+    assert code == COULD_NOT_LOOK
+    assert "HLTV pairing not checked: Bravo" in capsys.readouterr().err
 
 
 def test_audit_main_with_no_snapshot_at_all_is_could_not_look(audit, monkeypatch, tmp_path):
@@ -386,12 +399,13 @@ def test_audit_keeps_a_host_whose_snapshot_also_wrote_stderr(audit, monkeypatch,
         return (host["name"], "=== S ===\nk=v\n",
                 "warning: something" if host["name"] == "Bravo" else None)
 
-    def fake_report(host_snapshots, errors, include_ignored=False):
+    def fake_report(host_snapshots, errors, include_ignored=False, hltv=None):
         assert set(host_snapshots) == {"Alpha", "Bravo"} and not errors
         return "report", [], [], {"sysctl": []}
 
     monkeypatch.setattr(audit, "run_snapshot", fake_snapshot)
     monkeypatch.setattr(audit, "render_report", fake_report)
+    monkeypatch.setattr(audit, "compute_hltv_pairing", lambda hosts, snaps: ([], []))
     monkeypatch.setattr(sys, "argv", ["audit", "--out", str(tmp_path / "r.md")])
     with pytest.raises(SystemExit) as caught:
         audit.main()

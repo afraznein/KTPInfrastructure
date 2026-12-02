@@ -34,13 +34,22 @@ Usage:
                     [--include-engine]   (also check serverfiles/*.so engine + steam_api)
                     [--check-runtime]    (also rcon `amx_ktp_versions` on each instance --
                                           catches "right .amxx on disk, prior version
-                                          still loaded because instance hasn't restarted")
+                                          still loaded because instance hasn't restarted";
+                                          and greps each instance's live console log for
+                                          the ReAPI handshake refusal)
 
 --check-runtime compares each instance's loaded version and sha against the
 REFERENCE instance, so it answers "did every instance load the same build",
 never "did the intended build go live". A reference that also failed to swap
 reads GREEN fleet-wide on the old one; the plugin's own version cvar read over
 rcon is the only absolute answer.
+
+--check-runtime also fails an instance RED when its live console log carries
+`[ReAPI] FATAL: engine API mismatch`. That refusal leaves the module loaded
+with every rh_* native stubbed, so plugins load, versions match, and `.tech`
+stops pausing; the console line is the only place it shows. The live
+`*-console.log` starts at the instance's last start, so a hit is from this
+activation, not an older one. An unreadable log is YELLOW, never a pass.
 
 Defaults:
   --reference     74.91.121.9:27015 (ATL1)
@@ -191,6 +200,8 @@ KNOWN_PARTIAL_DEPLOYS: set[str] = set()
 # Same allowlist for runtime version checks, keyed on the PLUGIN_NAME a plugin
 # passes to KTP_RegisterVersion ("KTP HUD Observer"), not the .amxx filename.
 KNOWN_PARTIAL_RUNTIME: set[str] = set()
+
+REAPI_FATAL = "[ReAPI] FATAL: engine API mismatch"
 
 
 # ──────────────────────────────────────────────────────────────────────────
@@ -419,6 +430,40 @@ def _parse_amx_ktp_versions(output: str) -> dict[str, dict[str, str]]:
     return plugins
 
 
+def reapi_fatal_probe_cmd(port: int) -> str:
+    """Count REAPI_FATAL in the instance's live console log(s).
+
+    `*-console.log`, never `dodserver-console.log`: only 27015's carries that
+    name, the others are dodserver2..5. Rotated logs do not match the glob.
+    """
+    logs = f"/home/dodserver/dod-{port}/log/console/*-console.log"
+    return (f"set -- {logs}; "
+            f'if [ ! -f "$1" ]; then echo KTP_NOLOG; '
+            f"else echo KTP_COUNT $(cat \"$@\" | grep -cF '{REAPI_FATAL}'); fi")
+
+
+def parse_reapi_fatal_probe(output: str) -> tuple[Optional[int], Optional[str]]:
+    """(count, None) when the log was read, else (None, why it could not be)."""
+    for line in output.splitlines():
+        line = line.strip()
+        if line == "KTP_NOLOG":
+            return None, "no live console log found"
+        if line.startswith("KTP_COUNT "):
+            try:
+                return int(line.split()[1]), None
+            except (IndexError, ValueError):
+                return None, f"unparseable probe output: {line!r}"
+    return None, "console-log probe printed no verdict"
+
+
+def reapi_fatal_count(ssh: paramiko.SSHClient, port: int) -> tuple[Optional[int], Optional[str]]:
+    try:
+        _, out, _ = ssh.exec_command(reapi_fatal_probe_cmd(port), timeout=30)
+        return parse_reapi_fatal_probe(out.read().decode(errors="replace"))
+    except Exception as e:
+        return None, f"{type(e).__name__}: {e}"
+
+
 def list_new_files(ssh: paramiko.SSHClient, port: int) -> list[str]:
     """List any *.new files lingering — these indicate a swap-script gap."""
     base = f"/home/dodserver/dod-{port}/serverfiles"
@@ -580,6 +625,16 @@ def verify_fleet(reference: str, scope: str, include_engine: bool,
                                 "actual_sha": tv["sha"],
                             })
 
+            # Independent of the reference: a refused handshake on the reference
+            # itself still loads the same plugin table everywhere.
+            reapi_red = reapi_yellow = False
+            if check_runtime:
+                count, err = reapi_fatal_count(ssh, port)
+                inst_data["reapi_fatal"] = count
+                inst_data["reapi_fatal_error"] = err
+                reapi_red = bool(count)
+                reapi_yellow = err is not None
+
             # Status classification — KNOWN_PARTIAL_DEPLOYS missing doesn't
             # count toward drift severity (it's expected partial coverage).
             # Runtime drift (version mismatch on a loaded plugin) is RED;
@@ -595,9 +650,10 @@ def verify_fleet(reference: str, scope: str, include_engine: bool,
                 )
             )
 
-            if new_files or inst_data["missing"] or inst_data["drift"] or runtime_red:
+            if (new_files or inst_data["missing"] or inst_data["drift"] or runtime_red
+                    or reapi_red):
                 inst_data["status"] = "red"
-            elif inst_data["extra"] or runtime_yellow:
+            elif inst_data["extra"] or runtime_yellow or reapi_yellow:
                 inst_data["status"] = "yellow"
             else:
                 inst_data["status"] = "green"
@@ -607,8 +663,10 @@ def verify_fleet(reference: str, scope: str, include_engine: bool,
                 inst_data["is_reference"] = True
                 # But record any .new files at the reference itself as RED:
                 # the reference shouldn't have unswapped artifacts either.
-                if new_files:
+                if new_files or reapi_red:
                     inst_data["status"] = "red"
+                elif reapi_yellow:
+                    inst_data["status"] = "yellow"
 
             instances[label] = inst_data
         ssh.close()
