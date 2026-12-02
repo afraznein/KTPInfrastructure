@@ -39,6 +39,7 @@ def schedule_page(request: Request):
         schedule_sat_published=seeding.is_published("schedule_sat_published"),
         show_schedule=seeding.reveal_schedule(
             auth.is_admin(request), seeding.is_published("schedule_sat_published")),
+        results_locked=bool(matches) and bracket.bracket_exists(),
         my_team_id=ident["team_id"] if ident else None,
         am_captain=bool(ident and ident["is_captain"]),
         preview=seeding.get_setting("preview_banner") == "1",
@@ -49,7 +50,10 @@ def schedule_page(request: Request):
 
 @router.post("/schedule/report", name="report_result")
 async def report(request: Request):
-    ident = auth.require_login(request)
+    # Staff need no roster row: after the bracket is drawn they are the only
+    # ones who can correct a group result.
+    staff = auth.is_admin(request)
+    ident = None if staff else auth.require_login(request)
     form = await request.form()
     # as_int takes digits only, so a negative score is rejected here rather than
     # by a separate check.
@@ -61,12 +65,19 @@ async def report(request: Request):
     m = db.query_one("SELECT team_a_id, team_b_id FROM lan_schedule WHERE id=%s", (match_id,))
     if not m:
         raise HTTPException(404, "No such match.")
-    can = auth.is_admin(request) or (
+    can = staff or (
         ident["is_captain"] and ident["team_id"] in (m["team_a_id"], m["team_b_id"])
     )
     if not can:
         raise HTTPException(403, "Only a captain of one of the two teams (or staff) may report.")
-    sched.report_result(match_id, sa, sb, ident["discord_id"])
+    try:
+        reporter = request.session.get(auth.SESSION_ID) if staff else ident["discord_id"]
+        sched.report_result(match_id, sa, sb, reporter,
+                            staff_request=request if staff else None)
+    except sched.ResultsLocked as e:
+        raise HTTPException(403, str(e))
+    except ValueError as e:
+        raise HTTPException(400, str(e))
     return RedirectResponse(url=request.url_for("schedule"), status_code=303)
 
 

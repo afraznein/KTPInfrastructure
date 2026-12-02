@@ -601,6 +601,9 @@ def report_series(mkey: str, sa: int, sb: int, actor=None):
     need = wins_for(best_of)
     if sa > need or sb > need:
         raise ValueError(f"Best-of-{best_of}: a side can win at most {need}.")
+    if sa >= need and sb >= need:
+        raise ValueError(f"Best-of-{best_of}: only one side can reach {need}. Each map is "
+                         "played to a winner (ruleset §1.10).")
     winner, status = None, "pending"
     if sa >= need or sb >= need:
         winner = row["team_a_id"] if sa > sb else row["team_b_id"] if sb > sa else None
