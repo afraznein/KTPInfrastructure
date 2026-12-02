@@ -12,11 +12,9 @@ Cleared:   schedule, bracket, ballots, veto logs, stations, streams, awards +
            votes, result audit, photos, demos, the preview/announcement
            settings, the active draw, this edition's check-ins, and every file
            under the photo + demo upload dirs. The polls are closed and every
-           publish switch but stats_published is turned off, so each reveal is
-           a staff decision again.
-
-stats_published is left alone: it also gates the archived editions' stats, so
-turning it off here would take the past event's pages down with it.
+           publish switch is turned off, so each reveal is a staff decision
+           again. stats_published is this edition's own row; past editions'
+           stats stay public whatever it says.
 """
 import argparse
 import sys
@@ -26,7 +24,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))  # repo root, fo
 
 from app import db
 from app.config import settings
-from app.seeding import PUBLISH_FLAGS
+from app.seeding import PUBLISH_FLAGS, flag_key
 
 WIPE_TABLES = [
     "lan_schedule", "lan_bracket", "lan_seed_ballots", "lan_map_skip_ballots",
@@ -36,8 +34,12 @@ WIPE_TABLES = [
 WIPE_SETTINGS = ["playoff_seeds", "preview_banner", "final_placements",
                  "announcement", "gf_advantage", "skip_map", "playoff_team_count",
                  "active_draw"]
-KEEP_FLAGS = frozenset({"stats_published"})
-SWITCHES_OFF = sorted(PUBLISH_FLAGS - KEEP_FLAGS) + ["poll_open", "map_skip_poll_open"]
+
+
+def switches_off() -> list[str]:
+    """The lan_settings keys the reset turns off, this edition's included."""
+    return sorted(flag_key(f) for f in PUBLISH_FLAGS) + ["poll_open", "map_skip_poll_open"]
+
 CHECKIN_TABLES = ["lan_players", "lan_teams"]
 
 
@@ -54,7 +56,7 @@ def _counts():
 def _switch_values():
     """Every switch the reset touches or deliberately keeps, as stored now."""
     out = {}
-    for k in SWITCHES_OFF + sorted(KEEP_FLAGS):
+    for k in switches_off():
         row = db.query_one("SELECT v FROM lan_settings WHERE k=%s", (k,))
         out[k] = row["v"] if row else "(unset)"
     return out
@@ -74,7 +76,7 @@ def statements() -> list[tuple[str, tuple]]:
     out = [("UPDATE lan_teams SET seed=NULL WHERE edition=%s", (settings.edition,))]
     ph = ",".join(["%s"] * len(WIPE_SETTINGS))
     out.append((f"DELETE FROM lan_settings WHERE k IN ({ph})", tuple(WIPE_SETTINGS)))
-    for k in SWITCHES_OFF:
+    for k in switches_off():
         out.append(("INSERT INTO lan_settings (k, v) VALUES (%s,'0') "
                     "ON DUPLICATE KEY UPDATE v='0'", (k,)))
     for t in CHECKIN_TABLES:
@@ -107,9 +109,7 @@ def main() -> int:
     print(f"  upload files         {len(files)} (photos + demos)")
     print("Switches (now -> after):")
     for k, v in switches.items():
-        after = v if k in KEEP_FLAGS else "0"
-        note = "  kept: also gates archived editions' stats" if k in KEEP_FLAGS else ""
-        print(f"  {k:<28} {v} -> {after}{note}")
+        print(f"  {k:<36} {v} -> 0")
     print(f"Preserved: lan_teams ({settings.edition} seeds reset to NULL), lan_players, lan_admins.")
 
     if not a.yes:
@@ -135,7 +135,7 @@ def main() -> int:
 
     print(f"\nDone — cleared {len(WIPE_TABLES)} tables, reset seeds and check-ins, closed "
           f"the polls, turned the publish switches off, removed {removed} upload files.")
-    print("Teams, players and staff access preserved. stats_published was not changed. "
+    print("Teams, players and staff access preserved. "
           "Reopen the poll when ready for real ballots.")
     return 0
 

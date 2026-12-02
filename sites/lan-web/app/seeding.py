@@ -135,8 +135,29 @@ PUBLISH_FLAGS = frozenset({
 })
 
 
-def is_published(flag: str) -> bool:
-    return get_setting(flag, "0") == "1"
+# Stored per edition, so opening a new event never inherits the last one's reveal.
+PER_EDITION_FLAGS = frozenset({"stats_published"})
+
+
+def flag_key(flag: str, ed: str | None = None) -> str:
+    """The lan_settings key a publish flag lives under: the running edition's
+    own row for a per-edition flag, the bare name for the rest."""
+    if flag in PER_EDITION_FLAGS:
+        return f"{flag}:{ed or edition()}"
+    return flag
+
+
+def is_published(flag: str, ed: str | None = None) -> bool:
+    return get_setting(flag_key(flag, ed), "0") == "1"
+
+
+def stats_public(ed: str | None) -> bool:
+    """A past edition's stats are its published record; only the running
+    edition waits for its flag. No edition reads as the running one."""
+    current = edition()
+    if (ed or current) != current:
+        return True
+    return is_published("stats_published", current)
 
 
 def reveal_poll_results(is_admin: bool, poll_open: bool, published: bool,

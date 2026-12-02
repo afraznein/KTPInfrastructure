@@ -7,17 +7,24 @@ from __future__ import annotations
 from . import db
 
 
+def stmt(scope: str, ref, action: str, prev: dict, new: dict, actor, where: str = ""):
+    """The insert as an unexecuted (sql, params). With `where`, the row is written
+    only if that condition still holds, so it can share a guard with its change."""
+    params = (scope, str(ref), action,
+              prev.get("a"), prev.get("b"), prev.get("winner"), prev.get("status"),
+              new.get("a"), new.get("b"), new.get("winner"), new.get("status"), actor)
+    cols = ("INSERT INTO lan_result_audit "
+            "(scope, ref, action, prev_a, prev_b, prev_winner, prev_status, "
+            " new_a, new_b, new_winner, new_status, actor) ")
+    marks = ",".join(["%s"] * len(params))
+    if where:
+        return f"{cols}SELECT {marks} FROM DUAL WHERE {where}", params
+    return f"{cols}VALUES ({marks})", params
+
+
 def log(scope: str, ref, action: str, prev: dict, new: dict, actor) -> None:
     """Record a result change. prev/new are {a, b, winner, status} snapshots."""
-    db.execute(
-        "INSERT INTO lan_result_audit "
-        "(scope, ref, action, prev_a, prev_b, prev_winner, prev_status, "
-        " new_a, new_b, new_winner, new_status, actor) "
-        "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
-        (scope, str(ref), action,
-         prev.get("a"), prev.get("b"), prev.get("winner"), prev.get("status"),
-         new.get("a"), new.get("b"), new.get("winner"), new.get("status"), actor),
-    )
+    db.execute(*stmt(scope, ref, action, prev, new, actor))
 
 
 def recent(limit: int = 200) -> list[dict]:

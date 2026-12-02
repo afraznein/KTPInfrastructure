@@ -1,5 +1,6 @@
 """The reset tool used to stand up a new edition: every reveal goes back behind
-staff, except the stats switch that also serves the archive."""
+staff, this edition's stats switch included. Past editions' stats do not ride
+that row, so turning it off cannot take the archive down."""
 import importlib.util
 import sys
 from pathlib import Path
@@ -26,10 +27,16 @@ def _switched_off(stmts):
     return {p[0] for sql, p in stmts if sql.startswith("INSERT INTO lan_settings")}
 
 
-def test_every_publish_switch_but_stats_is_turned_off():
+def test_every_publish_switch_is_turned_off():
     off = _switched_off(reset.statements())
-    assert seeding.PUBLISH_FLAGS - {"stats_published"} <= off
-    assert "stats_published" not in off
+    assert seeding.PUBLISH_FLAGS - seeding.PER_EDITION_FLAGS <= off
+    assert f"stats_published:{reset.settings.edition}" in off
+
+
+def test_only_this_editions_stats_row_is_touched():
+    off = _switched_off(reset.statements())
+    assert not [k for k in off if k.startswith("stats_published")
+                and k != f"stats_published:{reset.settings.edition}"]
 
 
 def test_both_polls_are_closed():
@@ -38,7 +45,7 @@ def test_both_polls_are_closed():
 
 def test_a_new_publish_flag_is_covered_without_editing_the_tool(monkeypatch):
     monkeypatch.setattr(seeding, "PUBLISH_FLAGS", seeding.PUBLISH_FLAGS | {"future_published"})
-    assert "future_published" in sorted(_load().SWITCHES_OFF)
+    assert "future_published" in _load().switches_off()
 
 
 def test_the_veto_log_is_wiped_so_a_reused_match_key_starts_clean():
@@ -60,7 +67,8 @@ def test_check_ins_are_cleared_for_this_edition_only(table):
 
 
 def test_the_dry_run_prints_each_switch_and_changes_nothing(fake_db, monkeypatch, capsys):
-    stored = {"seeding_results_published": "1", "stats_published": "1", "poll_open": "0"}
+    stats = f"stats_published:{reset.settings.edition}"
+    stored = {"seeding_results_published": "1", stats: "1", "poll_open": "0"}
     fake_db.add("FROM lan_settings WHERE k=%s",
                 lambda p: {"v": stored[p[0]]} if p[0] in stored else None)
     fake_db.add("COUNT(*) AS c FROM", {"c": 0})
@@ -69,9 +77,9 @@ def test_the_dry_run_prints_each_switch_and_changes_nothing(fake_db, monkeypatch
 
     assert reset.main() == 0
     out = capsys.readouterr().out
-    assert "seeding_results_published    1 -> 0" in out
-    assert "schedule_sat_published       (unset) -> 0" in out
-    assert "stats_published              1 -> 1" in out and "kept" in out
+    assert f"{'seeding_results_published':<36} 1 -> 0" in out
+    assert f"{'schedule_sat_published':<36} (unset) -> 0" in out
+    assert f"{stats:<36} 1 -> 0" in out
     for flag in seeding.PUBLISH_FLAGS:
-        assert flag in out
+        assert seeding.flag_key(flag) in out
     assert fake_db.writes == []

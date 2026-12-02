@@ -81,9 +81,11 @@ def get(client, key=KEY):
 def test_unpublished_public_never_reads_the_scoreboard_tables(client, fake_db):
     """No fake rule for either match table is registered here, so a query that
     got past the gate would raise rather than quietly answer — the response
-    being well-formed is itself the proof nothing was read."""
+    being well-formed is itself the proof nothing was read. The match's own
+    entry is read first, because its edition decides which rule applies."""
     fake_db.add("FROM lan_admins ORDER BY added_at", [])
     fake_db.add("FROM lan_settings WHERE k", None)
+    fake_db.add("FROM lan_matches WHERE match_key", lambda p: dict(MATCH))
     r = get(client)
     assert r.status_code == 200
     assert r.json() == {"published": False, "match": None, "players": []}
@@ -106,7 +108,7 @@ def test_unpublished_staff_body_does_carry_them(client, board):
 
 
 def test_published_public_body_carries_them_too(client, board):
-    board.flags["stats_published"] = "1"
+    board.flags["stats_published:philly-2026"] = "1"
     r = get(client)
     assert r.json()["published"] is True and r.json()["is_staff"] is False
     assert PLAYER in r.text and str(DAMAGE) in r.text
@@ -131,7 +133,7 @@ def test_an_unknown_match_key_is_a_404_for_staff(client, board):
 
 
 def test_an_unknown_match_key_is_a_404_when_published(client, board):
-    board.flags["stats_published"] = "1"
+    board.flags["stats_published:philly-2026"] = "1"
     assert get(client, "no-such-match").status_code == 404
 
 

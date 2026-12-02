@@ -17,19 +17,48 @@ from . import auth, seeding
 from .config import settings
 
 FLAG = "stats_published"
-# Philly 2025 ships its own board (#lan-data-2025) — a past event's published
-# record, which this flag does not govern.
+# Written by build_site.py from its OWNED map: {edition: [that edition's stats blocks]}.
+MANIFEST = "assets/stats-blocks.json"
 
 
 def gated_edition() -> str:
-    """The edition the flag governs: whichever one LAN_EDITION names now."""
+    """The edition the flag governs: whichever one LAN_EDITION names now. Past
+    editions' boards are their published record and are never stripped."""
     return settings.edition
-STATS_BLOCKS = ("lan-data", "lanboard-data", "player-names")
+
+
+_manifest: dict[str, tuple[str, ...]] | None = None
+
+
+def load_manifest(site_dir: Path) -> dict[str, tuple[str, ...]] | None:
+    """None when the build wrote none or it does not parse; the strip then
+    withholds every data block on the gated edition's pages."""
+    try:
+        raw = json.loads((Path(site_dir) / MANIFEST).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if not isinstance(raw, dict):
+        return None
+    out = {}
+    for ed, names in raw.items():
+        if not isinstance(names, list) or not all(isinstance(n, str) for n in names):
+            return None
+        out[ed] = tuple(names)
+    return out
+
+
+def stats_blocks() -> tuple[str, ...] | None:
+    """The gated edition's stats block ids, or None when the build did not say."""
+    if _manifest is None:
+        return None
+    return _manifest.get(gated_edition())
+
 
 # Deliberately the same shape the strip matches, so the check cannot disagree
 # with it about what a block looks like.
 _BLOCK = r'<script[^>]*\bid="%s"[^>]*>'
-_SURVIVOR = re.compile(_BLOCK % ("(?:%s)" % "|".join(re.escape(b) for b in STATS_BLOCKS)))
+_JSON_BLOCK = re.compile(
+    r'<script[^>]*\bid="([^"]+)"[^>]*\btype="application/json"[^>]*>.*?</script>\n?', re.S)
 _EDITIONS = re.compile(r'(<script[^>]*\bid="editions"[^>]*>)(.*?)(</script>)', re.S)
 _BODY = re.compile(r"<body[^>]*>")
 
@@ -45,10 +74,38 @@ class GateFailure(RuntimeError):
     """The strip did not take. Serving the page anyway is the fail-open bug."""
 
 
+def _on_gated_page(html: str) -> bool:
+    body = _BODY.search(html)
+    return bool(body) and f'data-edition="{gated_edition()}"' in body.group(0)
+
+
+def _unlisted(html: str) -> list[str]:
+    """Without a manifest, every data block but #editions on a gated page."""
+    if not _on_gated_page(html):
+        return []
+    return [m.group(0) for m in _JSON_BLOCK.finditer(html) if m.group(1) != "editions"]
+
+
 def _drop_blocks(html: str) -> str:
-    for name in STATS_BLOCKS:
+    names = stats_blocks()
+    if names is None:
+        for block in _unlisted(html):
+            html = html.replace(block, "", 1)
+        return html
+    for name in names:
         html = re.sub(_BLOCK % re.escape(name) + r".*?</script>\n?", "", html, flags=re.S)
     return html
+
+
+def _survivor(html: str) -> str | None:
+    names = stats_blocks()
+    if names is None:
+        left = _unlisted(html)
+        return left[0] if left else None
+    if not names:
+        return None
+    m = re.search(_BLOCK % ("(?:%s)" % "|".join(re.escape(b) for b in names)), html)
+    return m.group(0) if m else None
 
 
 def _close_edition_flag(html: str) -> str:
@@ -78,9 +135,9 @@ def _close_body_flag(html: str) -> str:
 
 
 def _verify(html: str) -> None:
-    left = _SURVIVOR.search(html)
+    left = _survivor(html)
     if left:
-        raise GateFailure(f"stats block survived the strip: {left.group(0)[:80]}")
+        raise GateFailure(f"stats block survived the strip: {left[:80]}")
     m = _EDITIONS.search(html)
     if m:
         try:
@@ -103,13 +160,13 @@ def withhold(html: str) -> str:
     return out
 
 
-_cache: dict[tuple[str, bool], tuple[tuple[int, int], bytes]] = {}
+_cache: dict[tuple[str, bool, str], tuple[tuple[int, int], bytes]] = {}
 
 
 def page_bytes(path: Path, gated: bool) -> bytes:
     """Memoized on the file's stamp and the gate state, so a rebuild or a publish
     flip invalidates and a request does not."""
-    key = (str(path), gated)
+    key = (str(path), gated, gated_edition())
     st = path.stat()
     stamp = (st.st_mtime_ns, st.st_size)
     hit = _cache.get(key)
@@ -125,7 +182,7 @@ def is_gated(request: Request) -> bool:
     """Staff read an unpublished board; everyone else waits. Fails closed — a DB
     blip serves the public page, never the dataset."""
     try:
-        published = seeding.is_published(FLAG)
+        published = seeding.is_published(FLAG, gated_edition())
     except Exception:
         published = False
     if published:
@@ -160,7 +217,10 @@ def entry_urls(path: Path, site_dir: Path) -> list[str]:
 def register(app: FastAPI, site_dir: Path, mount: str, at_root: bool) -> None:
     """Every HTML entry point the mounts would otherwise serve. One missed path
     is a way around the gate, so this walks the tree rather than listing paths —
-    at startup, so a rebuild that adds a page needs a restart to be covered."""
+    at startup, so a rebuild that adds a page or changes the manifest needs a
+    restart to be covered."""
+    global _manifest
+    _manifest = load_manifest(site_dir)
     prefixes = [mount.rstrip("/")]
     if at_root:
         prefixes.append("")

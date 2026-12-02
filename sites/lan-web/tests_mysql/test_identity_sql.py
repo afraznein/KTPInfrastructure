@@ -98,20 +98,23 @@ def test_the_reset_turns_reveals_off_and_clears_only_this_editions_check_ins(edi
     past = make_player(make_team("Past", edition=OTHER_EDITION), "old", STEAM_B, P2,
                        edition=OTHER_EDITION)
     db.execute("UPDATE lan_players SET checked_in_at=NOW()")
-    for flag in seeding.PUBLISH_FLAGS:
-        seeding.set_setting(flag, "1")
+    keys = sorted(seeding.flag_key(f) for f in seeding.PUBLISH_FLAGS)
+    past_stats = seeding.flag_key("stats_published", OTHER_EDITION)
+    for key in keys + [past_stats]:
+        seeding.set_setting(key, "1")
     seeding.set_setting("active_draw", "random")
     try:
         with db.get_conn() as conn, conn.cursor() as cur:
             for sql, params in reset.statements():
                 cur.execute(sql, params)
 
-        for flag in seeding.PUBLISH_FLAGS - {"stats_published"}:
-            assert seeding.get_setting(flag) == "0", flag
-        assert seeding.get_setting("stats_published") == "1"
+        for key in keys:
+            assert seeding.get_setting(key) == "0", key
+        assert f"stats_published:{EDITION}" in keys
+        assert seeding.get_setting(past_stats) == "1"
         assert seeding.get_setting("active_draw") is None
         assert one("SELECT checked_in_at FROM lan_players WHERE id=%s", now)["checked_in_at"] is None
         assert one("SELECT checked_in_at FROM lan_players WHERE id=%s", past)["checked_in_at"]
     finally:
         db.execute("DELETE FROM lan_settings WHERE k IN ('active_draw',"
-                   + ",".join(f"'{f}'" for f in sorted(seeding.PUBLISH_FLAGS)) + ")")
+                   + ",".join(f"'{k}'" for k in keys + [past_stats]) + ")")

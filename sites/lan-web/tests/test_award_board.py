@@ -11,7 +11,7 @@ from decimal import Decimal
 
 import pytest
 
-from app import config, db, stat_awards
+from app import config, db, seeding, stat_awards
 from conftest import sign_in
 
 EDITION = "philly-2026"
@@ -186,7 +186,7 @@ def test_published_public_see_only_the_ticked_ones(client, board_db):
 
 def test_publishing_is_the_awards_flag_alone(client, board_db):
     """Publishing the stats board must not carry the awards with it."""
-    board_db.flags["stats_published"] = "1"
+    board_db.flags[f"stats_published:{EDITION}"] = "1"
     assert board(client) == {"published": False, "awards": []}
 
 
@@ -197,11 +197,11 @@ def test_each_new_flag_flips_through_the_existing_publish_route(client, board_db
     r = client.post("/admin/publish", data={"flag": flag, "publish": "1"},
                     follow_redirects=False)
     assert r.status_code == 303
-    board_db.flags[flag] = "1"           # so the second post is a real flip back
+    board_db.flags[seeding.flag_key(flag)] = "1"           # so the second post is a real flip back
     client.post("/admin/publish", data={"flag": flag}, follow_redirects=False)
     # By SQL, not by index — the audit row now lands between the two.
     assert [p for sql, p in board_db.writes
-            if sql.startswith("INSERT INTO lan_settings")] == [(flag, "1"), (flag, "0")]
+            if sql.startswith("INSERT INTO lan_settings")] == [(seeding.flag_key(flag), "1"), (seeding.flag_key(flag), "0")]
 
 
 @pytest.mark.parametrize("flag", ["stats_published", "awards_published"])
@@ -209,12 +209,12 @@ def test_flipping_a_publish_gate_is_audited_both_ways(client, board_db, flag):
     as_staff(board_db, client)
     client.post("/admin/publish", data={"flag": flag, "publish": "1"},
                 follow_redirects=False)
-    board_db.flags[flag] = "1"
+    board_db.flags[seeding.flag_key(flag)] = "1"
     client.post("/admin/publish", data={"flag": flag}, follow_redirects=False)
     rows = [p for sql, p in board_db.writes if sql.startswith("INSERT INTO lan_admin_audit")]
     assert [(p[2], p[3], p[4], p[5]) for p in rows] == [
-        ("publish_flag", flag, "0", "1"),
-        ("publish_flag", flag, "1", "0"),
+        ("publish_flag", seeding.flag_key(flag), "0", "1"),
+        ("publish_flag", seeding.flag_key(flag), "1", "0"),
     ]
 
 
@@ -222,7 +222,7 @@ def test_flipping_a_publish_gate_is_audited_both_ways(client, board_db, flag):
 def test_a_publish_that_changes_nothing_writes_no_audit_row(client, board_db, flag):
     """Otherwise a double-click reads as two separate decisions."""
     as_staff(board_db, client)
-    board_db.flags[flag] = "1"
+    board_db.flags[seeding.flag_key(flag)] = "1"
     client.post("/admin/publish", data={"flag": flag, "publish": "1"},
                 follow_redirects=False)
     assert not [1 for sql, _ in board_db.writes if sql.startswith("INSERT INTO lan_admin_audit")]
@@ -829,7 +829,7 @@ def test_a_match_strip_is_hidden_while_the_stats_are_unpublished(client, board_d
     assert r.json() == {"published": False, "awards": []}
     for leak in ("piff", "match-kills-high", "harrington"):
         assert leak not in r.text
-    board_db.flags["stats_published"] = "1"
+    board_db.flags[f"stats_published:{EDITION}"] = "1"
     assert "piff" in client.get(
         f"/api/awards/candidates?edition={EDITION}&match={MATCH}").text
 
@@ -855,7 +855,7 @@ def test_staff_see_a_match_strip_the_public_cannot(client, board_db):
 def test_a_published_match_strip_carries_records_nobody_ticked(client, board_db):
     """The behaviour change. Both of these are unselected and both are public."""
     with_match_rows(board_db)
-    board_db.flags["stats_published"] = "1"
+    board_db.flags[f"stats_published:{EDITION}"] = "1"
     b = board(client, match=MATCH)
     assert b["published"] is True and b["is_staff"] is False
     assert [a["slug"] for a in b["awards"]] == ["match-kills-high", "match-ktpr-high"]
@@ -868,7 +868,7 @@ def test_a_ticked_match_record_still_reports_selected(client, board_db):
     is the control for the all-False assertion above."""
     with_match_rows(board_db)
     board_db.selected_at[MATCH] = {"match-ktpr-high"}
-    board_db.flags["stats_published"] = "1"
+    board_db.flags[f"stats_published:{EDITION}"] = "1"
     assert {a["slug"]: a["selected"] for a in board(client, match=MATCH)["awards"]} == {
         "match-kills-high": False, "match-ktpr-high": True}
 
@@ -880,7 +880,7 @@ def test_a_match_strip_rides_the_stats_flag_and_not_the_awards_one(client, board
     board_db.flags["awards_published"] = "1"
     assert board(client, match=MATCH) == {"published": False, "awards": []}
     board_db.flags["awards_published"] = "0"
-    board_db.flags["stats_published"] = "1"
+    board_db.flags[f"stats_published:{EDITION}"] = "1"
     assert [a["slug"] for a in board(client, match=MATCH)["awards"]] == [
         "match-kills-high", "match-ktpr-high"]
 
@@ -890,7 +890,7 @@ def test_the_weekend_board_still_waits_for_the_tick(client, board_db):
     real candidate nobody ticked, and it stays off."""
     with_match_rows(board_db)
     board_db.flags["awards_published"] = "1"
-    board_db.flags["stats_published"] = "1"
+    board_db.flags[f"stats_published:{EDITION}"] = "1"
     assert [a["slug"] for a in board(client)["awards"]] == ["clean-award", "renamed-award"]
     board_db.selected.add("tie-award")
     assert "tie-award" in [a["slug"] for a in board(client)["awards"]]
@@ -899,7 +899,7 @@ def test_the_weekend_board_still_waits_for_the_tick(client, board_db):
 def test_a_match_card_is_the_same_shape_as_a_weekend_card(client, board_db):
     """The page mounts one renderer at both scopes, so the key set must not move."""
     with_match_rows(board_db)
-    board_db.flags["stats_published"] = "1"
+    board_db.flags[f"stats_published:{EDITION}"] = "1"
     board_db.flags["awards_published"] = "1"
     weekend = board(client)["awards"][0]
     card = board(client, match=MATCH)["awards"][0]
