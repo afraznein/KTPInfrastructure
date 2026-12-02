@@ -126,7 +126,7 @@ def test_unpublished_staff_get_the_whole_page(site, flags, url):
 
 @pytest.mark.parametrize("url", ENTRY_URLS)
 def test_published_public_get_the_whole_page(site, flags, url):
-    flags.flags["stats_published"] = "1"
+    flags.flags["stats_published:philly-2026"] = "1"
     r = site.get(url)
     assert r.status_code == 200 and carries_dataset(r.text)
 
@@ -135,7 +135,7 @@ def test_published_public_get_the_whole_page(site, flags, url):
 def test_the_rest_of_the_page_survives_every_state(site, flags, url):
     """Tells "stripped" from "broke the page" — the sections either side of the
     board must be there whoever asks."""
-    states = [(False, {}), (False, {"stats_published": "1"}), (True, {})]
+    states = [(False, {}), (False, {"stats_published:philly-2026": "1"}), (True, {})]
     for staff, f in states:
         client = TestClient(site.app)
         flags.flags = dict(f)
@@ -156,7 +156,7 @@ def test_a_signed_in_non_staff_player_is_still_public(site, flags):
 # ── the positive controls ─────────────────────────────────────────────────
 def test_the_needles_are_in_the_page_this_test_gates(site, flags):
     """An absence assertion against data that was never there proves nothing."""
-    flags.flags["stats_published"] = "1"
+    flags.flags["stats_published:philly-2026"] = "1"
     body = site.get("/").text
     assert PLAYER in body and DAMAGE in body
     assert 'id="lan-data"' in body

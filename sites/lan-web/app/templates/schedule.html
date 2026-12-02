@@ -91,7 +91,7 @@
 
       <h3 style="margin-top:30px;">Matches</h3>
       <p style="font-size:13px;color:var(--ink-faint);">Each map is best-of-one. Report the two <strong>flag scores</strong> — the
-         higher score wins the map. The left box is the team listed first.{% if is_admin %} Every match in a round is on the <strong>same map</strong>, set once at the round header; staff also set each match's <strong>server</strong> (1–{{ station_count }}).{% endif %}</p>
+         higher score wins the map, and a level score is played out in overtime before it is reported. The left box is the team listed first.{% if results_locked %} <strong>The bracket is drawn, so these results are locked; staff correct any that are wrong.</strong>{% endif %}{% if is_admin %} Every match in a round is on the <strong>same map</strong>, set once at the round header; staff also set each match's <strong>server</strong> (1–{{ station_count }}).{% endif %}</p>
       <datalist id="comp-maps">{% for mp in comp_maps %}<option value="{{ mp }}">{% endfor %}</datalist>
       {% for rnum, group in matches|groupby('round') %}
       {% set rmap = (group|first).map %}
@@ -119,7 +119,7 @@
           </thead>
           <tbody>
           {% for m in group %}
-            {% set can = is_admin or (am_captain and (my_team_id == m.team_a_id or my_team_id == m.team_b_id)) %}
+            {% set can = is_admin or (not results_locked and am_captain and (my_team_id == m.team_a_id or my_team_id == m.team_b_id)) %}
             <tr>
               <td style="width:auto;color:var(--ink);">
                 <span style="{{ 'font-weight:bold;' if m.winner_team_id == m.team_a_id }}">{{ m.a_name }}</span>

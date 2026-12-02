@@ -254,17 +254,17 @@ def api_award_candidates(request: Request, edition: str = "", match: str = ""):
     unpublished dataset is never one view-source away. Staff see every
     candidate the build produced, published or not.
 
-    A per-match request rides `stats_published`, because those records are a
-    readout of the scoreboard they sit under on the same page and the two must
-    never disagree about being visible. The weekend board is unchanged: it
+    A per-match request rides that edition's stats rule, because those records
+    are a readout of the scoreboard they sit under on the same page and the two
+    must never disagree about being visible. The weekend board is unchanged: it
     waits for the tick and for `awards_published`."""
     staff = auth.is_admin(request)
     match_key = (match or "").strip()
-    published = seeding.is_published(
-        "stats_published" if match_key else "awards_published")
+    edition = (edition or "").strip()
+    published = (seeding.stats_public(edition) if match_key
+                 else seeding.is_published("awards_published"))
     if not (staff or published):
         return {"published": False, "awards": []}
-    edition = (edition or "").strip()
     if not edition:
         raise HTTPException(400, "An edition is required.")
     master = staff and auth.is_master_admin(request)
@@ -284,17 +284,18 @@ def api_match_stats(request: Request, match_key: str):
 
     Per-match pages are static shells that fetch this, which is the whole
     reason they can be gated: an unpublished board is not baked into fifty-odd
-    files. Unpublished answers with no rows at all — the gate is checked before
-    anything is read, so the dataset is never one view-source away. Staff see
-    it whatever the flag says.
+    files. A past edition's match is public; the running edition's waits for
+    its flag. Unpublished answers with no rows at all — only the match's edition
+    is read before the gate, never its scoreboard. Staff see it whatever the
+    flag says.
 
     A key no match owns is a 404. A match with an empty scoreboard is a 200
     with no players, and the page has to say something different about each."""
     staff = auth.is_admin(request)
-    published = seeding.is_published("stats_published")
+    m = match_stats.match(match_key.strip())
+    published = seeding.stats_public(m["edition"] if m else None)
     if not (staff or published):
         return {"published": False, "match": None, "players": []}
-    m = match_stats.match(match_key.strip())
     if not m:
         raise HTTPException(404, "No such match.")
     players = match_stats.scoreboard(m)

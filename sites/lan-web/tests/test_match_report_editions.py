@@ -101,14 +101,14 @@ def test_unpublished_current_edition_is_hidden_from_the_public(client, reports):
 
 def test_unreleased_past_batch_stays_hidden_from_the_public(client, reports):
     for flag in ("0", "1"):
-        reports.flags["stats_published"] = flag
+        reports.flags[f"stats_published:{CURRENT}"] = flag
         assert "Held Red" not in client.get("/reports/").text
         for url in pages(HELD_KEY):
             assert client.get(url).status_code == 404, (flag, url)
 
 
 def test_published_current_edition_released_report_shows(client, reports):
-    reports.flags["stats_published"] = "1"
+    reports.flags[f"stats_published:{CURRENT}"] = "1"
     index = client.get("/reports/").text
     assert "Current Red" in index and "Past Red" in index and "Held Red" not in index
     for url in pages(NEW_KEY):

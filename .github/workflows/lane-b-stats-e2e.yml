@@ -322,6 +322,7 @@ jobs:
           path: KTPAMXX
           fetch-depth: 0
           token: ${{ secrets.KTP_CHECKOUT_TOKEN || github.token }}
+          persist-credentials: false
 
       - name: Checkout KTPHLStatsX at the ref under test
         uses: actions/checkout@v6
@@ -331,6 +332,7 @@ jobs:
           path: KTPHLStatsX
           fetch-depth: 0
           token: ${{ secrets.KTP_CHECKOUT_TOKEN || github.token }}
+          persist-credentials: false
 
       - name: Checkout KTPMatchHandler for the test-mode match driver
         uses: actions/checkout@v6
@@ -340,6 +342,7 @@ jobs:
           path: KTPMatchHandler
           fetch-depth: 0
           token: ${{ secrets.KTP_CHECKOUT_TOKEN || github.token }}
+          persist-credentials: false
 
       # Resolve each checked-out tree once. Every later build consumes these
       # immutable values (or the exact detached working tree) rather than

@@ -137,6 +137,7 @@ jobs:
           repository: ${{ inputs.ktp_owner }}/KTPInfrastructure
           path: KTPInfrastructure
           token: ${{ secrets.ktp_checkout_token || github.token }}
+          persist-credentials: false
 
       - name: Set up Python
         uses: actions/setup-python@v6
@@ -155,6 +156,7 @@ jobs:
           path: KTPAMXX
           submodules: recursive
           token: ${{ secrets.ktp_checkout_token || github.token }}
+          persist-credentials: false
 
       - name: Checkout KTPhlsdk (fast path, cpp_module headers)
         if: ${{ inputs.use_base_image && inputs.under_test_kind == 'cpp_module' }}
@@ -163,6 +165,7 @@ jobs:
           repository: ${{ inputs.ktp_owner }}/KTPHLSDK
           path: KTPhlsdk
           token: ${{ secrets.ktp_checkout_token || github.token }}
+          persist-credentials: false
 
       # ============================================================
       # SLOW PATH: full 14-repo sibling checkout
@@ -174,6 +177,7 @@ jobs:
           repository: ${{ inputs.ktp_owner }}/KTP-ReHLDS
           path: KTPReHLDS
           token: ${{ secrets.ktp_checkout_token || github.token }}
+          persist-credentials: false
           # The engine's build number is the commit count, so appversion refuses a shallow clone.
           fetch-depth: 0
 
@@ -185,6 +189,7 @@ jobs:
           path: KTPAMXX
           submodules: recursive
           token: ${{ secrets.ktp_checkout_token || github.token }}
+          persist-credentials: false
 
       # Metamod headers are vendored in KTPAMXX/third_party/metamod/ since
       # 2026-04-29 (KTPAMXX 2.7.14); no longer needs an external checkout.
@@ -196,6 +201,7 @@ jobs:
           repository: ${{ inputs.ktp_owner }}/KTP-ReAPI
           path: KTPReAPI
           token: ${{ secrets.ktp_checkout_token || github.token }}
+          persist-credentials: false
 
       - name: Checkout KTPhlsdk (slow path)
         if: ${{ !inputs.use_base_image && inputs.under_test_kind != 'cpp_module' }}
@@ -204,6 +210,7 @@ jobs:
           repository: ${{ inputs.ktp_owner }}/KTPHLSDK
           path: KTPhlsdk
           token: ${{ secrets.ktp_checkout_token || github.token }}
+          persist-credentials: false
 
       - name: Checkout KTPAmxxCurl (slow path)
         if: ${{ !inputs.use_base_image && env.CALLER_REPO_DIR != 'KTPAmxxCurl' }}
@@ -212,6 +219,7 @@ jobs:
           repository: ${{ inputs.ktp_owner }}/KTPAMXXCurl
           path: KTPAmxxCurl
           token: ${{ secrets.ktp_checkout_token || github.token }}
+          persist-credentials: false
 
       - name: Checkout KTPMatchHandler (slow path)
         if: ${{ !inputs.use_base_image && env.CALLER_REPO_DIR != 'KTPMatchHandler' }}
@@ -220,6 +228,7 @@ jobs:
           repository: ${{ inputs.ktp_owner }}/KTPMatchHandler
           path: KTPMatchHandler
           token: ${{ secrets.ktp_checkout_token || github.token }}
+          persist-credentials: false
 
       - name: Checkout KTPHLTVRecorder (slow path)
         if: ${{ !inputs.use_base_image && env.CALLER_REPO_DIR != 'KTPHLTVRecorder' }}
@@ -228,6 +237,7 @@ jobs:
           repository: ${{ inputs.ktp_owner }}/KTPHLTVRecorder
           path: KTPHLTVRecorder
           token: ${{ secrets.ktp_checkout_token || github.token }}
+          persist-credentials: false
 
       - name: Checkout KTPCvarChecker (slow path)
         if: ${{ !inputs.use_base_image && env.CALLER_REPO_DIR != 'KTPCvarChecker' }}
@@ -236,6 +246,7 @@ jobs:
           repository: ${{ inputs.ktp_owner }}/KTPCvarChecker
           path: KTPCvarChecker
           token: ${{ secrets.ktp_checkout_token || github.token }}
+          persist-credentials: false
 
       - name: Checkout KTPFileChecker (slow path)
         if: ${{ !inputs.use_base_image && env.CALLER_REPO_DIR != 'KTPFileChecker' }}
@@ -244,6 +255,7 @@ jobs:
           repository: ${{ inputs.ktp_owner }}/KTPFileChecker
           path: KTPFileChecker
           token: ${{ secrets.ktp_checkout_token || github.token }}
+          persist-credentials: false
 
       - name: Checkout KTPAdminAudit (slow path)
         if: ${{ !inputs.use_base_image && env.CALLER_REPO_DIR != 'KTPAdminAudit' }}
@@ -252,6 +264,7 @@ jobs:
           repository: ${{ inputs.ktp_owner }}/KTPAdminAudit
           path: KTPAdminAudit
           token: ${{ secrets.ktp_checkout_token || github.token }}
+          persist-credentials: false
 
       - name: Checkout KTPGrenades (slow path)
         if: ${{ !inputs.use_base_image && env.CALLER_REPO_DIR != 'KTPGrenades' }}
@@ -260,6 +273,7 @@ jobs:
           repository: ${{ inputs.ktp_owner }}/KTPGrenades
           path: KTPGrenades
           token: ${{ secrets.ktp_checkout_token || github.token }}
+          persist-credentials: false
 
       - name: Checkout KTPPracticeMode (slow path)
         if: ${{ !inputs.use_base_image && env.CALLER_REPO_DIR != 'KTPPracticeMode' }}
@@ -268,6 +282,7 @@ jobs:
           repository: ${{ inputs.ktp_owner }}/KTPPracticeMode
           path: KTPPracticeMode
           token: ${{ secrets.ktp_checkout_token || github.token }}
+          persist-credentials: false
 
       - name: Checkout KTPScoreTracker (slow path)
         if: ${{ !inputs.use_base_image && env.CALLER_REPO_DIR != 'KTPScoreTracker' }}
@@ -276,6 +291,7 @@ jobs:
           repository: ${{ inputs.ktp_owner }}/KTPScoreTracker
           path: KTPScoreTracker
           token: ${{ secrets.ktp_checkout_token || github.token }}
+          persist-credentials: false
 
       # KTPHudObserver lives in an external repo (JimmyLockhart65616/DoD-hud-
       # observer). First-class member of the smoke runtime — built into the

@@ -407,24 +407,58 @@ def materialize_matches():
                 )
 
 
-def report_result(match_id: int, score_a: int, score_b: int, reporter_discord_id: int | None):
-    from . import audit, db
+class ResultsLocked(ValueError):
+    """Group results feed the bracket's seeding, so once it is drawn only staff edit them."""
+
+
+# Held in the write itself, so a report racing the bracket draw cannot land after it.
+UNLOCKED = "NOT EXISTS (SELECT 1 FROM lan_bracket)"
+TIE = ("A group match cannot end level: play overtime to a winner (ruleset §1.10) "
+       "and report the final score.")
+LOCKED = ("Group results are locked now the bracket is drawn. Ask staff to "
+          "correct a result.")
+
+
+def results_locked() -> bool:
+    from . import db
+    return db.query_one("SELECT 1 AS x FROM lan_bracket LIMIT 1") is not None
+
+
+def report_result(match_id: int, score_a: int, score_b: int, reporter_discord_id: int | None,
+                  staff_request=None):
+    """A captain's report, or staff's when `staff_request` is the signed-in
+    staff request. Staff may edit after the bracket is drawn, and that edit is
+    logged as a staff action beside the result log."""
+    from . import admin_audit, audit, db
+    if score_a == score_b:
+        raise ValueError(TIE)
     m = db.query_one(
         "SELECT team_a_id, team_b_id, score_a, score_b, winner_team_id, status "
         "FROM lan_schedule WHERE id=%s", (match_id,)
     )
     if not m:
         raise ValueError("No such match.")
-    winner = m["team_a_id"] if score_a > score_b else m["team_b_id"] if score_b > score_a else None
-    db.execute(
-        "UPDATE lan_schedule SET score_a=%s, score_b=%s, winner_team_id=%s, status='final', "
-        "reported_by=%s, reported_at=NOW() WHERE id=%s",
-        (score_a, score_b, winner, reporter_discord_id, match_id),
-    )
-    audit.log("schedule", match_id, "edit" if m["status"] == "final" else "report",
-              {"a": m["score_a"], "b": m["score_b"], "winner": m["winner_team_id"], "status": m["status"]},
-              {"a": score_a, "b": score_b, "winner": winner, "status": "final"},
-              reporter_discord_id)
+    locked = results_locked()
+    if locked and staff_request is None:
+        raise ResultsLocked(LOCKED)
+    guard = "" if staff_request is not None else UNLOCKED
+    winner = m["team_a_id"] if score_a > score_b else m["team_b_id"]
+    stmts = [
+        ("UPDATE lan_schedule SET score_a=%s, score_b=%s, winner_team_id=%s, status='final', "
+         "reported_by=%s, reported_at=NOW() WHERE id=%s" + (f" AND {guard}" if guard else ""),
+         (score_a, score_b, winner, reporter_discord_id, match_id)),
+        audit.stmt("schedule", match_id, "edit" if m["status"] == "final" else "report",
+                   {"a": m["score_a"], "b": m["score_b"], "winner": m["winner_team_id"],
+                    "status": m["status"]},
+                   {"a": score_a, "b": score_b, "winner": winner, "status": "final"},
+                   reporter_discord_id, where=guard),
+    ]
+    if locked:
+        before = "pending" if m["score_a"] is None else f"{m['score_a']}-{m['score_b']}"
+        stmts.append(admin_audit.stmt_request(staff_request, "schedule_result_after_bracket",
+                                              f"match:{match_id}", before,
+                                              f"{score_a}-{score_b}"))
+    db.execute_all(stmts)
 
 
 def match_slots(rounds, capacity: int) -> dict[tuple[int, int, int], int]:

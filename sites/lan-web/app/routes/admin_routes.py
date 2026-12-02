@@ -11,7 +11,7 @@ from .. import (admin_audit, audit, auth, bracket, common, db, mapskip, notify,
                 parse, seeding)
 from .. import registration as reg
 from .. import schedule as sched
-from ..config import settings
+from ..config import edition_name, settings
 from ..templating import templates
 
 router = APIRouter()
@@ -139,6 +139,7 @@ def admin_home(request: Request):
         schedule_sat_published=seeding.is_published("schedule_sat_published"),
         schedule_sun_published=seeding.is_published("schedule_sun_published"),
         stats_published=seeding.is_published("stats_published"),
+        stats_edition=edition_name(),
         awards_published=seeding.is_published("awards_published"),
     )
     return templates.TemplateResponse(request, "admin.html", ctx)
@@ -154,14 +155,15 @@ async def admin_publish(request: Request):
     flag = (f.get("flag") or "").strip()
     if flag not in seeding.PUBLISH_FLAGS:
         raise HTTPException(400, "Unknown publish target.")
+    key = seeding.flag_key(flag)
     was = seeding.is_published(flag)
     now = bool(f.get("publish"))
-    stmts = [seeding.set_setting_stmt(flag, "1" if now else "0")]
+    stmts = [seeding.set_setting_stmt(key, "1" if now else "0")]
     # Every individual award tick is logged; "made the whole board public" is the
     # larger act and was the one with no record. The read is not atomic with the
     # write, so simultaneous posts can still each log the same flip.
     if now != was:
-        stmts.append(admin_audit.stmt_request(request, "publish_flag", flag, int(was), int(now)))
+        stmts.append(admin_audit.stmt_request(request, "publish_flag", key, int(was), int(now)))
     db.execute_all(stmts)
     target = common.safe_next(f.get("next")) or str(request.url_for("admin"))
     return RedirectResponse(target, status_code=303)
