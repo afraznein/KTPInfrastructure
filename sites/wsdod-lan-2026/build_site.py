@@ -46,6 +46,17 @@ OWNED = {
     "denver-2027": [],
 }
 
+# Owned blocks the event needs before its stats publish. Every other owned block
+# is withheld by lan-web while its edition's stats_published is off, so a new
+# block is gated until it is listed here.
+EVENT_BLOCKS = frozenset({"demo-urls", "awards-data", "veto-data", "match-teams",
+                          "match-notes", "uploads"})
+
+
+def stats_blocks():
+    """{edition: its stats block ids}, the list lan-web's gate strips."""
+    return {eid: [b for b in names if b not in EVENT_BLOCKS] for eid, names in OWNED.items()}
+
 # Keys to keep from a data block, by block id -- everything else in that block
 # is dropped at publish time rather than trusted to stay trimmed at the source.
 # awards-data's page renderer reads only .vote/.ballots (the live-voting
@@ -516,6 +527,8 @@ def main():
     os.makedirs(os.path.join(DIST, "assets"))
     open(os.path.join(DIST, "assets", "site.css"), "w", encoding="utf-8").write(css)
     open(os.path.join(DIST, "assets", "site.js"), "w", encoding="utf-8").write(js)
+    open(os.path.join(DIST, "assets", "stats-blocks.json"), "w", encoding="utf-8",
+         newline="").write(json.dumps(stats_blocks(), sort_keys=True))
 
     sponsors = {eid: load_sponsors(eid) for eid in PAGE}
     # lan-web reads these to put the same strip on its own pages.
