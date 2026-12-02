@@ -6,6 +6,7 @@ import os
 import pathlib
 import re
 import socket
+import sys
 import threading
 
 import pytest
@@ -147,8 +148,15 @@ def test_bracketed_port_hostname_without_a_transport(pinned):
     assert _run(pinned, FakeClient(None), "[192.0.2.10]:2222", FakeKey(GOOD)) == ""
 
 
-def test_policy_lands_on_a_real_paramiko_client(hk):
-    paramiko = pytest.importorskip("paramiko")
+def _real_paramiko(monkeypatch):
+    # other tests in this directory leave a stub module under this name
+    if not getattr(sys.modules.get("paramiko"), "__file__", None):
+        monkeypatch.delitem(sys.modules, "paramiko", raising=False)
+    return pytest.importorskip("paramiko")
+
+
+def test_policy_lands_on_a_real_paramiko_client(hk, monkeypatch):
+    paramiko = _real_paramiko(monkeypatch)
     mod = _load("ktp_hostkeys_real_paramiko")
     assert issubclass(mod.HostKeyRejected, paramiko.SSHException)
     client = paramiko.SSHClient()
@@ -198,7 +206,7 @@ def _connect(paramiko, mod, port):
 
 
 def test_end_to_end_warn_connects_and_reject_refuses(monkeypatch, capsys):
-    paramiko = pytest.importorskip("paramiko")
+    paramiko = _real_paramiko(monkeypatch)
     mod = _load("ktp_hostkeys_e2e")
     key = paramiko.RSAKey.generate(1024)
     monkeypatch.setitem(mod.PINS, "127.0.0.1", ("loopback", "SHA256:" + "A" * 43))
@@ -222,7 +230,7 @@ def _ed25519_blob(paramiko, seed):
 
 
 def test_check_known_hosts_match_mismatch_absent_and_hashed(tmp_path, monkeypatch, capsys):
-    paramiko = pytest.importorskip("paramiko")
+    paramiko = _real_paramiko(monkeypatch)
     mod = _load("ktp_hostkeys_kh")
     good, bad = _ed25519_blob(paramiko, b"\x01"), _ed25519_blob(paramiko, b"\x02")
     monkeypatch.setattr(mod, "PINS", {
