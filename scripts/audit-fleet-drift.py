@@ -109,6 +109,10 @@ EXPECTED_RC_LOCAL = Path(__file__).resolve().parent.parent / 'provision' / 'expe
 #   group        — 'baremetal' or 'vps' (scopes expected-*.conf overrides)
 #   sample_port  — dod-NNNNN instance used for per-port checks (default 27015;
 #                  override per-host to sidestep a canary occupying 27015)
+#   ports        — optional: every instance on the host. The HLTV pairing check
+#                  uses it, else the dod-NNNNN directories the snapshot found.
+#   hltv_alias   — optional: the host's hltv_friendly prefix (ATL, NY, ...).
+#                  Without it, the prefix most of the host's instances carry.
 def load_fleet_config():
     config_path = Path(os.environ.get('KTP_AUDIT_FLEET_CONFIG',
                                       '/etc/ktp/audit-fleet.json'))
@@ -154,6 +158,7 @@ IGNORED_KEYS = {
 IGNORED_KEY_PATTERNS = (
     'GRUB CMDLINE > root=UUID=*',    # root filesystem UUID, one distinct value per host
     'GRUB CMDLINE > BOOT_IMAGE=*',   # kernel image path; /boot vs / depends on the /boot layout
+    'HLTV RECORDER PAIRING > *',     # per instance by design; judged by compute_hltv_pairing
 )
 
 
@@ -240,6 +245,7 @@ LIST_SECTIONS = {
     'DODSERVER CRONTAB (non-comment, sorted)',
     '/etc/rc.local (non-comment, sorted)',
     '/etc/sysctl.conf (non-comment, sorted)',
+    'HLTV RECORDER PAIRING',
 }
 
 
@@ -523,6 +529,147 @@ def compute_repo_drift(host_snapshots, host_groups, expected_by_group, section_n
     return drift
 
 
+HLTV_SECTION = 'HLTV RECORDER PAIRING'
+# First HLTV proxy port; the proxies follow the game instances in inventory order.
+HLTV_BASE_PORT = 27020
+_FRIENDLY_RE = re.compile(r'^([A-Za-z]+)(\d+)$')
+
+
+def parse_hltv_pairing(facts):
+    """Snapshot lines -> ({port: {key: value} or None}, [instance dirs]).
+
+    Last occurrence wins and keys are case-insensitive, as the plugin reads
+    them. An `ini-missing` instance maps to None.
+    """
+    per_port, dirs = {}, []
+    for line, _ in facts:
+        port, sep, rest = line.partition('|')
+        if not sep:
+            continue
+        if rest == 'dir':
+            dirs.append(port)
+        elif rest == 'ini-missing':
+            per_port[port] = None
+        else:
+            key, eq, value = rest.partition('=')
+            entry = per_port.setdefault(port, {})
+            if eq and entry is not None:
+                entry[key.strip().lower()] = value.strip()
+    return per_port, dirs
+
+
+def _host_prefix(h, per_port, ports):
+    """The inventory's hltv_alias, else the prefix a strict majority carries."""
+    if h.get('hltv_alias'):
+        return h['hltv_alias']
+    seen = []
+    for p in ports:
+        m = _FRIENDLY_RE.match((per_port.get(str(p)) or {}).get('hltv_friendly', ''))
+        if m:
+            seen.append(m.group(1))
+    for prefix in set(seen):
+        if seen.count(prefix) * 2 > len(seen):
+            return prefix
+    return None
+
+
+def compute_hltv_pairing(hosts, host_snapshots, base_port=HLTV_BASE_PORT):
+    """Check every instance's hltv_port/hltv_friendly against the fleet's order.
+
+    The mapping is derived, never tabled: instance k (0-based; hosts in
+    inventory order, ports ascending) pairs with base_port + k and is
+    friendly <host prefix><n>, n its 1-based position on its host.
+
+    Returns (findings, unchecked): findings are (host, key, expected, actual);
+    unchecked says why some instances could not be judged.
+    """
+    findings, unchecked, plans = [], [], []
+    index = 0
+    for h in hosts:
+        name = h['name']
+        snap = host_snapshots.get(name)
+        looked = snap is not None and HLTV_SECTION in snap
+        if snap is not None and not looked:
+            unchecked.append(f'{name}: snapshot has no {HLTV_SECTION} section')
+        per_port, dirs = parse_hltv_pairing(snap.get(HLTV_SECTION, []) if looked else [])
+        if h.get('ports'):
+            ports = sorted(int(p) for p in h['ports'])
+        elif looked:
+            ports = sorted(int(d) for d in dirs if d.isdigit())
+        else:
+            unchecked.append(f'{name}: instance list unknown (no `ports` in the inventory '
+                             'and no snapshot), so no later host can be mapped either')
+            break
+        if looked and not ports:
+            unchecked.append(f'{name}: no instances found')
+        plans.append((h, looked, per_port, dirs, ports, index))
+        index += len(ports)
+
+    prefixes = {h['name']: _host_prefix(h, per_port, ports)
+                for h, looked, per_port, _, ports, _ in plans}
+    taken = [p for p in prefixes.values() if p]
+
+    for h, looked, per_port, dirs, ports, start in plans:
+        if not looked:
+            continue
+        name = h['name']
+        prefix = prefixes[name]
+        own = prefix is not None and taken.count(prefix) == 1
+        for pos, port in enumerate(ports):
+            label = f'dod-{port}'
+            want_port = str(base_port + start + pos)
+            want_friendly = f'{prefix if own else "<host prefix>"}{pos + 1}'
+            if str(port) not in dirs:
+                findings.append((name, f'{label} instance', '<present>', '<absent>'))
+                continue
+            entry = per_port.get(str(port), {})
+            if entry is None:
+                findings.append((name, f'{label} hltv_recorder.ini', '<present>', '<absent>'))
+                continue
+            got_port = entry.get('hltv_port')
+            if got_port is None:
+                findings.append((name, f'{label} hltv_port', want_port, '<absent>'))
+            elif not (got_port.isdigit() and 1024 <= int(got_port) <= 65535):
+                findings.append((name, f'{label} hltv_port', want_port, f'<invalid> {got_port}'))
+            elif str(int(got_port)) != want_port:
+                findings.append((name, f'{label} hltv_port', want_port, got_port))
+
+            got_friendly = entry.get('hltv_friendly')
+            if not got_friendly:
+                findings.append((name, f'{label} hltv_friendly', want_friendly, '<absent>'))
+            elif not own:
+                findings.append((name, f'{label} hltv_friendly', want_friendly,
+                                 f'{got_friendly} (no prefix unique to this host)'))
+            elif got_friendly != want_friendly:
+                findings.append((name, f'{label} hltv_friendly', want_friendly, got_friendly))
+    return findings, unchecked
+
+
+def render_hltv_pairing_section(findings, unchecked, checked):
+    out = ['## HLTV recorder pairing',
+           "Each instance's `hltv_recorder.ini` `hltv_port` and `hltv_friendly` against the "
+           f'mapping derived from the inventory: HLTV ports from {HLTV_BASE_PORT} in host and '
+           'instance order, friendly `<host prefix><instance number>`. A wrong pair sends '
+           "`.hltvrestart`, the health check and the match-window lines to another server's proxy.",
+           '']
+    for why in unchecked:
+        out.append(f'- ⚠ could not check: {why}')
+    if unchecked:
+        out.append('')
+    if not findings:
+        out.append(f'_All {checked} instance(s) checked match._')
+        out.append('')
+        return out
+    out.append(f'**{len(findings)} pairing items:**')
+    out.append('')
+    out.append('| Host | Key | Expected | Actual |')
+    out.append('|------|-----|----------|--------|')
+    for host, key, exp, actual in findings:
+        out.append(f'| {host} | `{visible(key)}` | `{visible(exp)}` | `{visible(actual)}` |')
+    out.append('')
+    return out
+
+
 def render_repo_drift_section(title, intro, drift_items, expected_by_group, expected_path):
     out = [f'## {title}']
     out.append(intro)
@@ -612,7 +759,7 @@ def render_drift_section(title, drift, intro=None, include_ignored=False):
     return out, drift_items
 
 
-def render_report(host_snapshots, errors, include_ignored=False):
+def render_report(host_snapshots, errors, include_ignored=False, hltv=None):
     """Render group-aware markdown report.
 
     Comparing baremetals against the Chicago VPS is mostly noise (different
@@ -726,12 +873,19 @@ def render_report(host_snapshots, errors, include_ignored=False):
     )
     out.extend(rclocal_lines)
 
+    # 8. HLTV recorder pairing, per instance against the derived mapping
+    hltv_findings, hltv_unchecked = hltv or compute_hltv_pairing(HOSTS, host_snapshots)
+    hltv_checked = sum(len(parse_hltv_pairing(s.get(HLTV_SECTION, []))[1])
+                       for s in host_snapshots.values())
+    out.extend(render_hltv_pairing_section(hltv_findings, hltv_unchecked, hltv_checked))
+
     repo_drift_by_category = {
         'sysctl': list(sysctl_drift),
         'binary': list(binary_drift),
         'cmdline': list(cmdline_drift),
         'timer': list(timer_drift),
         'rc.local': list(rclocal_drift),
+        'hltv': list(hltv_findings),
     }
     return '\n'.join(out), bm_items, fleet_items, repo_drift_by_category
 
@@ -795,9 +949,9 @@ def carry_forward(previous_keys, failed_hosts):
     return kept
 
 
-def audit_exit_code(bm_count, repo_count, failed_hosts):
+def audit_exit_code(bm_count, repo_count, failed_hosts, unchecked=()):
     return ktp_exit_codes.verdict(found=bool(bm_count or repo_count),
-                                  could_not_look=bool(failed_hosts))
+                                  could_not_look=bool(failed_hosts or unchecked))
 
 
 def post_discord(relay_url, auth_secret, channel_id, title, description, color=16763904):
@@ -869,8 +1023,9 @@ def main():
         print('ERROR: no successful snapshots', file=sys.stderr)
         sys.exit(ktp_exit_codes.COULD_NOT_LOOK)
 
+    hltv = compute_hltv_pairing(HOSTS, host_snapshots)
     report, bm_items, fleet_items, repo_by_category = render_report(
-        host_snapshots, errors, include_ignored=args.include_ignored
+        host_snapshots, errors, include_ignored=args.include_ignored, hltv=hltv
     )
 
     if args.out:
@@ -922,7 +1077,7 @@ def main():
                     parsed = parse_drift_key(k)
                     if parsed:
                         by_cat[parsed[0]].append(parsed)
-                for cat in ('sysctl', 'binary', 'cmdline', 'timer', 'rc.local'):
+                for cat in ('sysctl', 'binary', 'cmdline', 'timer', 'rc.local', 'hltv'):
                     if cat not in by_cat:
                         continue
                     out.append(f'__{cat}__ ({len(by_cat[cat])})')
@@ -952,7 +1107,9 @@ def main():
     if errors:
         print(f'AUDIT INCOMPLETE: {len(errors)} host(s) not snapshotted. '
               'This is not a clean result.', file=sys.stderr)
-    sys.exit(audit_exit_code(len(bm_items), total_repo, errors))
+    for why in hltv[1]:
+        print(f'AUDIT INCOMPLETE: HLTV pairing not checked: {why}', file=sys.stderr)
+    sys.exit(audit_exit_code(len(bm_items), total_repo, errors, hltv[1]))
 
 
 if __name__ == '__main__':

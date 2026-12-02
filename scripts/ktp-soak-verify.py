@@ -718,6 +718,8 @@ def suite_post_restart() -> SuiteResult:
                 runtime_paths[f"{name} (not loaded)"] += 1
             for x in d.get("runtime_drift") or []:
                 runtime_paths[f"{x.get('plugin')} (loaded build differs)"] += 1
+            if d.get("reapi_fatal"):
+                runtime_paths["[ReAPI] FATAL: engine API mismatch (console log)"] += 1
             new_file_count += len(d.get("new_files", []))
 
         detail_lines = [f"{len(red_instances)} instances RED:"]
