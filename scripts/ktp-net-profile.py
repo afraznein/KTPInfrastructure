@@ -71,6 +71,7 @@ from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from ktp_fleet_topology import GAME_HOSTS, GAME_USER  # noqa: E402
 from ktp_hostkeys import pinned_host_key_policy  # noqa: E402
 
 try:
@@ -78,14 +79,8 @@ try:
 except ImportError:
     raise SystemExit("paramiko is required:  pip install paramiko")
 
-FLEET = {
-    "atlanta": "74.91.121.9",
-    "dallas": "74.91.126.55",
-    "denver": "66.163.114.109",
-    "newyork": "74.91.123.64",
-    "chicago": "172.238.176.101",
-}
-SSH_USER = "dodserver"
+FLEET = {h.key: h.ip for h in GAME_HOSTS}
+SSH_USER = GAME_USER
 
 # clients=0 unlag=1 lagcomp_off=0 ignorecmd_hits=0 drops=0 latzero=0
 # choke_peak=0 loss_worst=0 latency_worst=0.0ms jitter_worst=0.0ms

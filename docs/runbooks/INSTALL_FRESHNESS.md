@@ -177,6 +177,12 @@ from their own directory, so **install `scripts/ktp_hostkeys.py` to
 callers list it in `also`, so a copy placed without `ktp-install` has no manifest row and
 `ktp-verify-deploy` refuses.
 
+`ktp_fleet_topology.py` (fleet host addresses and instance ports) is the third:
+`ktp-verify-deploy`, `ktp-precache-audit`, `hltv-demo-renamer.py` and `ktp-perf-rollup`
+import it from their own directory, so **install `scripts/ktp_fleet_topology.py` to
+`/usr/local/bin/ktp_fleet_topology.py` with `ktp-install` before any of them**.
+`ktp-verify-deploy` lists it in `also` and refuses without a manifest row, the same way.
+
 ### Install steps (not performed)
 
 ```bash

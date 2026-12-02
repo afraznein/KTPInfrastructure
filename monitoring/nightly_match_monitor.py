@@ -17,6 +17,7 @@ import os
 import sys
 from datetime import datetime
 sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "scripts"))
+from ktp_fleet_topology import GAME_HOSTS, GAME_USER  # noqa: E402
 from ktp_hostkeys import pinned_host_key_policy  # noqa: E402
 
 # Server configurations
@@ -29,15 +30,13 @@ from ktp_hostkeys import pinned_host_key_policy  # noqa: E402
 # ram_mb is measured MemTotal, not nominal: it is the denominator for the memory
 # percentages, so a wrong value here silently skews the numbers rather than
 # failing. Re-measure if a host is rebuilt.
+RAM_MB = {'atlanta': 32055, 'dallas': 32054, 'denver': 15964, 'newyork': 32055, 'chicago': 7941}
 SERVERS = [
-    {'host': '74.91.121.9',     'name': 'Atlanta',  'ram_mb': 32055},
-    {'host': '74.91.126.55',    'name': 'Dallas',   'ram_mb': 32054},
-    {'host': '66.163.114.109',  'name': 'Denver',   'ram_mb': 15964},
-    {'host': '74.91.123.64',    'name': 'NewYork',  'ram_mb': 32055},
-    {'host': '172.238.176.101', 'name': 'Chicago',  'ram_mb': 7941},
+    {'host': h.ip, 'name': h.city.replace(' ', ''), 'ram_mb': RAM_MB[h.key]}
+    for h in GAME_HOSTS
 ]
 
-SSH_USER = 'dodserver'
+SSH_USER = GAME_USER
 
 LOG_DIR = '/var/log/ktp-nightly-monitor'
 

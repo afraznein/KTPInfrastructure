@@ -47,16 +47,14 @@ from datetime import datetime, timezone
 
 import paramiko
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from ktp_fleet_topology import GAME_HOSTS as _TOPOLOGY, GAME_USER  # noqa: E402
 from ktp_hostkeys import pinned_host_key_policy  # noqa: E402
 
+# NYC, not NY: the report's host labels have always said NYC.
 GAME_HOSTS = [
-    {"name": "ATL", "host": "74.91.121.9",     "ports": [27015, 27016, 27017, 27018, 27019]},
-    {"name": "DAL", "host": "74.91.126.55",    "ports": [27015, 27016, 27017, 27018, 27019]},
-    {"name": "DEN", "host": "66.163.114.109",  "ports": [27015, 27016, 27017, 27018, 27019]},
-    {"name": "NYC", "host": "74.91.123.64",    "ports": [27015, 27016, 27017, 27018, 27019]},
-    {"name": "CHI", "host": "172.238.176.101", "ports": [27015, 27016, 27017, 27018]},
+    {"name": "NYC" if h.alias == "NY" else h.alias, "host": h.ip, "ports": list(h.ports)}
+    for h in _TOPOLOGY
 ]
-GAME_USER = "dodserver"
 
 
 def _resolve_secret(env_var: str, dotfile: str, label: str) -> str:

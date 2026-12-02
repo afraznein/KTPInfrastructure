@@ -150,6 +150,7 @@ KTPInfrastructure/
 │   ├── ktp-verify-deploy.py     # Morning-after verification of a wave
 │   ├── ktp_script_freshness.py  # Guard: fleet writers refuse to run from a stale checkout
 │   ├── ktp_hostkeys.py          # Pinned SSH host keys every paramiko connect goes through
+│   ├── ktp_fleet_topology.py    # Game host addresses and the instance ports each runs
 │   ├── ktp-install              # Installs scripts onto a host and records them in a manifest
 │   ├── hltv-api.py.example      # HLTV HTTP API
 │   ├── hltv-restart-all.sh      # Scheduled HLTV restart (shipped as-is)

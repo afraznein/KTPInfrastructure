@@ -29,6 +29,7 @@ from typing import Iterable
 import paramiko
 import os
 sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "scripts"))
+from ktp_fleet_topology import GAME_HOSTS, GAME_USER  # noqa: E402
 from ktp_hostkeys import pinned_host_key_policy  # noqa: E402
 
 sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8')
@@ -50,13 +51,9 @@ def _fleet_ssh_password():
 
 
 SERVERS = {
-    'atlanta': {'host': '74.91.121.9',     'user': 'dodserver'},
-    'dallas':  {'host': '74.91.126.55',    'user': 'dodserver'},
-    'denver':  {'host': '66.163.114.109',  'user': 'dodserver'},
-    'newyork': {'host': '74.91.123.64',    'user': 'dodserver'},
-    'chicago': {'host': '172.238.176.101', 'user': 'dodserver'},
+    h.key: {'host': h.ip, 'user': GAME_USER, 'ports': list(h.ports)}
+    for h in GAME_HOSTS
 }
-PORTS = [27015, 27016, 27017, 27018, 27019]
 
 FPS_RE = re.compile(r'\[KTP_PROFILE\][^\n]*\bfps=([0-9]+(?:\.[0-9]+)?)')
 NFO_LO, NFO_HI = 998.0, 1002.0
@@ -145,13 +142,14 @@ def main() -> int:
     ap.add_argument('--out-dir', default=str(Path(__file__).parent))
     args = ap.parse_args()
 
-    print(f'Pulling [KTP_PROFILE] data from {len(SERVERS)} hosts × {len(PORTS)} ports...',
+    n_instances = sum(len(cfg['ports']) for cfg in SERVERS.values())
+    print(f'Pulling [KTP_PROFILE] data from {len(SERVERS)} hosts, {n_instances} instances...',
           file=sys.stderr)
     start = dt.datetime.now(dt.timezone.utc)
 
     per_instance: dict[str, list[float]] = {}
     with ThreadPoolExecutor(max_workers=len(SERVERS)) as ex:
-        futures = {ex.submit(ssh_pull, lbl, cfg, PORTS): lbl
+        futures = {ex.submit(ssh_pull, lbl, cfg, cfg['ports']): lbl
                    for lbl, cfg in SERVERS.items()}
         for fut in as_completed(futures):
             lbl = futures[fut]
@@ -159,10 +157,10 @@ def main() -> int:
                 got = fut.result()
             except Exception as e:
                 print(f'  [{lbl}] task failed: {e}', file=sys.stderr)
-                got = {f'{lbl}:{p}': [] for p in PORTS}
+                got = {f'{lbl}:{p}': [] for p in SERVERS[lbl]['ports']}
             per_instance.update(got)
             total = sum(len(v) for v in got.values())
-            print(f'  [{lbl}] collected {total} samples across {len(PORTS)} ports',
+            print(f'  [{lbl}] collected {total} samples across {len(SERVERS[lbl]["ports"])} ports',
                   file=sys.stderr)
 
     fleet: list[float] = []

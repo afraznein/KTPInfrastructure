@@ -68,6 +68,7 @@ except ImportError:
 # Fleet-writing entry point: refuse to run from a checkout behind origin/main
 # (ktp_script_freshness.py). An older copy never SEES the flags it lacks.
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from ktp_fleet_topology import GAME_HOSTS  # noqa: E402
 from ktp_hostkeys import pinned_host_key_policy  # noqa: E402
 from ktp_script_freshness import require_current  # noqa: E402
 
@@ -103,13 +104,7 @@ _PLACEHOLDER = re.compile(r"(?i)placeholder|changeme|replace_?me|your_|__[A-Z0-9
 
 Finding = collections.namedtuple("Finding", "kind detail")
 
-SERVERS = {
-    'atlanta': '74.91.121.9',
-    'dallas':  '74.91.126.55',
-    'denver':  '66.163.114.109',
-    'newyork': '74.91.123.64',
-    'chicago': '172.238.176.101',
-}
+SERVERS = {h.key: h.ip for h in GAME_HOSTS}
 
 # Formatted with the path under test (the .tmp during pre-swap verification).
 TRIPWIRES = [
@@ -359,7 +354,7 @@ def main():
                          'why the tracked .example is deliberately out of step with the '
                          'canonical; deliberately not a bare --force')
     args = ap.parse_args()
-    require_current(__file__, also=["ktp_hostkeys.py"],
+    require_current(__file__, also=["ktp_hostkeys.py", "ktp_fleet_topology.py"],
                     purpose="replace the nightly restart script on every game host")
     override_reason = validated_override(args.override_example_guard)
 
