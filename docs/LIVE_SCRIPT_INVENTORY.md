@@ -215,7 +215,7 @@ DRIFT 1, TEMPLATED 1, EXTERNAL 5, MATCH 136 (11 of them RETIRED).
 - `/opt/lan-web/tools/load_match_scoreboard.py` `5e7f98c0` = `KTPInfrastructure:sites/lan-web/tools/load_match_scoreboard.py` @ `a12be3e8f9`
 - `/opt/lan-web/tools/reset_for_event.py` `36a75c66` = `KTPInfrastructure:sites/lan-web/tools/reset_for_event.py` @ `d8ed5e7383`
 - `/opt/lan-web/tools/seed_awards.py` `f50f1f3a` = `KTPInfrastructure:sites/lan-web/tools/seed_awards.py` @ `a12be3e8f9`
-- `/opt/support-web/app/a2s.py` `63edfac7` = `KTPInfrastructure:services/support-poller/app/a2s.py` @ `3e9e398e5d`
+- `/opt/support-web/app/a2s.py` `63edfac7` = `KTPInfrastructure:services/support-poller/app/a2s.py` @ `3e9e398e5d` SUPERSEDED (source-address check and HLTV suffix match are owed an install)
 - `/opt/support-web/app/hostname.py` `82766609` = `KTPInfrastructure:services/support-poller/app/hostname.py` @ `3e9e398e5d`
 - `/opt/support-web/app/poller.py` `b0d0063a` = `KTPInfrastructure:services/support-poller/app/poller.py` @ `aaff71d112`
 - `/opt/support-web/tools/run_poller.py` `f1f9d466` = `KTPInfrastructure:services/support-poller/tools/run_poller.py` @ `aaff71d112`
