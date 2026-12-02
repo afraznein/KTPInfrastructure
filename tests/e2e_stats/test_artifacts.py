@@ -184,6 +184,8 @@ def daemon_repo(tmp_path):
         (52, "shot_miss_events"),
         (53, "move_census_prefix_label"),
         (54, "causal_parent_links"),
+        (55, "damage_events_dedup"),
+        (56, "match_end_status"),
     ):
         (repo / "sql" / f"migrate_{number:03d}_{name}.sql").write_text(
             f"-- migration {number}\n")
@@ -275,6 +277,8 @@ def test_default_schema_sequence_includes_retention_through_shot_events():
         "sql/migrate_052_shot_miss_events.sql",
         "sql/migrate_053_move_census_prefix_label.sql",
         "sql/migrate_054_causal_parent_links.sql",
+        "sql/migrate_055_damage_events_dedup.sql",
+        "sql/migrate_056_match_end_status.sql",
     )
     assert DEFAULT_SCHEMA_FILES[-len(expected):] == expected
 

@@ -205,6 +205,10 @@ DEFAULT_SCHEMA_FILES = (
     # Causal parent links on frags and assists: which life-end a frag closed, and
     # which frag an assist fed. NULL means no parent -- 0 already means untracked.
     "sql/migrate_054_causal_parent_links.sql",
+    # Unique producer-sequence key on ktp_damage_events, so a retried damage insert is a no-op.
+    "sql/migrate_055_damage_events_dedup.sql",
+    # ktp_matches.end_status: why a match ended (completed, cancelled, abandoned...).
+    "sql/migrate_056_match_end_status.sql",
 )
 
 DEFAULT_SEED_FILES = (
