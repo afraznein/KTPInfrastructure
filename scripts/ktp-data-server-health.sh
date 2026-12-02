@@ -147,6 +147,11 @@ MIGRATIONS_CHECK_STALE_SEC="${MIGRATIONS_CHECK_STALE_SEC:-172800}"
 SUPPORT_PUSH_DIR="${SUPPORT_PUSH_DIR:-/var/lib/support-web}"
 SUPPORT_PUSH_STAMP="${SUPPORT_PUSH_STAMP:-/var/lib/support-web/last-push}"
 SUPPORT_PUSH_STALE_SEC="${SUPPORT_PUSH_STALE_SEC:-900}"
+# ktp-profile-aggregator moves a watermark row every 5-minute cycle, so the newest
+# updated_at is its work-done signal. CRITICAL_SERVICES only sees is-active, which a
+# daemon parked on a MySQL lock or crash-looping under Restart= still passes.
+AGGREGATOR_UNIT_FILE="${AGGREGATOR_UNIT_FILE:-/etc/systemd/system/ktp-profile-aggregator.service}"
+AGGREGATOR_STALE_SEC="${AGGREGATOR_STALE_SEC:-900}"
 # Liveness is not reading. The poll loop can iterate while every SSH session
 # fails -- which rewrites state.json on schedule, so the mtime leg above, a
 # systemd watchdog and the cleanup interlock all read healthy while no match
@@ -163,6 +168,13 @@ RENAMER_READ_STALE_SEC=1800
 # become perpetual.
 LIVENESS_STATE_FILE="${LIVENESS_STATE_FILE:-/var/lib/ktp-hltv-liveness/state}"
 LIVENESS_SEND_FAIL_SEC="${LIVENESS_SEND_FAIL_SEC:-21600}"
+# Game plugins reach the AC and HLTV APIs through these names, so a lapsed cert stops
+# them fleet-wide. certbot renews at 30 days left, so under 21 means renewal has been
+# failing for over a week, and nothing else here or in certbot's own email says so.
+CERT_LIVE_DIR="${CERT_LIVE_DIR:-/etc/letsencrypt/live}"
+CERT_EXPIRY_NAMES="${CERT_EXPIRY_NAMES:-api.ktpdod.com hltv-api.ktpdod.com}"
+CERT_EXPIRY_WARN_DAYS="${CERT_EXPIRY_WARN_DAYS:-21}"
+CERT_EXPIRY_ALERT_DAYS="${CERT_EXPIRY_ALERT_DAYS:-10}"
 
 # Weekly precache audit, which nothing watched. The audit writes
 # /var/log/ktp-precache-audit-<date>.md on every run; the cron's own .log is
@@ -676,6 +688,52 @@ if [ -r "$LIVENESS_STATE_FILE" ]; then
     fi
 fi
 # <<< ktp-hltv-liveness-page
+
+# >>> ktp-cert-expiry -- extracted verbatim by tests/unit/test_health_cert_expiry.py
+# cert_expiry_rows <now-epoch> <name>... -> `key<TAB>detail` per finding, nothing when fine.
+# Fixed tokens, never the day count: the report is a set-diff. The critical key is added
+# beside the warning one rather than replacing it, so crossing it pages without a
+# false "recovered" for the warning.
+cert_expiry_rows() {
+    local now=$1 name pem end end_epoch days
+    shift
+    for name in "$@"; do
+        pem="$CERT_LIVE_DIR/$name/fullchain.pem"
+        # A cert that cannot be read has an unknown expiry, which is not a healthy one.
+        if [ ! -r "$pem" ]; then
+            printf 'cert:%s=unreadable\t%s is missing or unreadable, so its expiry is unknown\n' \
+                "$name" "$pem"
+            continue
+        fi
+        end=$(openssl x509 -enddate -noout -in "$pem" 2>/dev/null) || end=""
+        end=${end#notAfter=}
+        end_epoch=""
+        if [ -n "$end" ]; then end_epoch=$(date -d "$end" +%s 2>/dev/null) || end_epoch=""; fi
+        if ! [[ $end_epoch =~ ^[0-9]+$ ]]; then
+            printf 'cert:%s=unparsable\topenssl could not read an expiry date from %s\n' \
+                "$name" "$pem"
+            continue
+        fi
+        days=$(( (end_epoch - now) / 86400 ))
+        if [ "$days" -lt "$CERT_EXPIRY_WARN_DAYS" ]; then
+            printf 'cert:%s=expiring\t%s days left (notAfter %s); certbot renews at 30, so renewal is failing\n' \
+                "$name" "$days" "$end"
+        fi
+        if [ "$days" -lt "$CERT_EXPIRY_ALERT_DAYS" ]; then
+            printf 'cert:%s=expiring-critical\t%s days left (notAfter %s); renew by hand now\n' \
+                "$name" "$days" "$end"
+        fi
+    done
+    return 0
+}
+# <<< ktp-cert-expiry
+
+# Unquoted on purpose: the names are a space-separated list.
+# shellcheck disable=SC2086
+while IFS=$'\t' read -r cert_key cert_note; do
+    [ -n "$cert_key" ] || continue
+    down+=("$cert_key"); detail[$cert_key]="$cert_note"
+done <<< "$(cert_expiry_rows "$(date +%s)" $CERT_EXPIRY_NAMES)"
 
 # >>> ktp-precache-freshness — extracted verbatim by tests/unit/test_health_precache_freshness.py
 # Alert on work DONE, never on process state. The cron sets MAILTO='' and the
@@ -1238,6 +1296,32 @@ if hitreg_row=$(mysql hlstatsx -N -B -e "
     fi
 else
     down+=("hitreg-reg=query-failed")
+fi
+
+# >>> ktp-aggregator-work-done -- extracted verbatim by tests/unit/test_health_aggregator_work_done.py
+# stdin:  seconds since the newest ktp_telemetry_watermarks write (mysql -N -B);
+#         NULL or nothing means the table has no rows at all.
+# stdout: one down token, or nothing. Fixed tokens, never the age: the report is a set-diff.
+aggregator_work_rows() {
+    awk -v max="$AGGREGATOR_STALE_SEC" '
+        NR == 1 { seen = 1
+                  if ($1 == "" || $1 == "NULL") print "ktp-profile-aggregator=no-watermarks"
+                  else if ($1 + 0 > max + 0) print "ktp-profile-aggregator=stale" }
+        END { if (!seen) print "ktp-profile-aggregator=no-watermarks" }'
+}
+# <<< ktp-aggregator-work-done
+
+if [ -f "$AGGREGATOR_UNIT_FILE" ]; then
+    if agg_age=$(mysql hlstatsx -N -B -e "
+            SELECT TIMESTAMPDIFF(SECOND, MAX(updated_at), NOW()) FROM ktp_telemetry_watermarks" 2>/dev/null); then
+        while IFS= read -r key; do
+            [ -n "$key" ] || continue
+            down+=("$key"); detail[$key]="no ktp_telemetry_watermarks row has moved in over ${AGGREGATOR_STALE_SEC}s (newest ${agg_age:-none}s ago) -- ktp-profile-aggregator is hung, crash-looping or failing every write; read its journal"
+        done <<< "$(printf '%s
+' "$agg_age" | aggregator_work_rows)"
+    else
+        down+=("ktp-profile-aggregator=query-failed")
+    fi
 fi
 
 # ---- ktp_* tables an analytics session cannot read ----

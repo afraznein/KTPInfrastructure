@@ -12,6 +12,7 @@ that cries wolf is worse than none, so slow is not down.
 from __future__ import annotations
 
 import socket
+import time
 from dataclasses import dataclass
 
 QUERY = b"\xFF\xFF\xFF\xFFTSource Engine Query\x00"
@@ -21,7 +22,8 @@ DEFAULT_TIMEOUT = 2.5
 # Every instance carries an HLTV proxy and it occupies a player slot. A2S counts
 # it as a player and reports bots=0, so a naive count reads "24 players online"
 # on a completely empty fleet -- measured against production 2026-08-05.
-HLTV_MARKER = "HLTV"
+# Matched as a suffix: a player can put "HLTV" anywhere in their own name.
+HLTV_SUFFIX = " - HLTV"
 
 
 class A2SError(Exception):
@@ -80,16 +82,29 @@ def parse_info(data: bytes) -> ServerInfo:
     return ServerInfo(name, mapname, players, max_players, bots)
 
 
+def _recv_reply(s: socket.socket, addr: tuple[str, int], timeout: float) -> bytes:
+    """Next datagram from `addr`; anything else is dropped without extending the wait."""
+    deadline = time.monotonic() + timeout
+    while True:
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise socket.timeout("timed out")
+        s.settimeout(remaining)
+        data, src = s.recvfrom(4096)
+        if src[:2] == addr:
+            return data
+
+
 def query(ip: str, port: int, timeout: float = DEFAULT_TIMEOUT) -> ServerInfo:
     """One A2S_INFO round-trip, answering a challenge if the server sends one."""
     s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-    s.settimeout(timeout)
     try:
-        s.sendto(QUERY, (ip, port))
-        data, _ = s.recvfrom(4096)
+        addr = (socket.gethostbyname(ip), port)
+        s.sendto(QUERY, addr)
+        data = _recv_reply(s, addr, timeout)
         if data[4:5] == b"A":                       # challenge -> retry with it
-            s.sendto(QUERY + data[5:9], (ip, port))
-            data, _ = s.recvfrom(4096)
+            s.sendto(QUERY + data[5:9], addr)
+            data = _recv_reply(s, addr, timeout)
         return parse_info(data)
     except socket.timeout as exc:
         raise A2SError("timeout") from exc
@@ -101,7 +116,7 @@ def query(ip: str, port: int, timeout: float = DEFAULT_TIMEOUT) -> ServerInfo:
 
 def is_hltv(player_name: str) -> bool:
     """HLTV proxies name themselves "<server hostname> - HLTV"."""
-    return HLTV_MARKER in player_name.upper()
+    return player_name.rstrip().upper().endswith(HLTV_SUFFIX)
 
 
 def parse_players(data: bytes) -> list[str]:
@@ -133,13 +148,13 @@ def count_hltv(names: list[str]) -> int:
 def query_players(ip: str, port: int, timeout: float = DEFAULT_TIMEOUT) -> list[str]:
     """A2S_PLAYER, answering the challenge GoldSrc always sends for it."""
     s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-    s.settimeout(timeout)
     try:
-        s.sendto(PLAYER_QUERY, (ip, port))
-        data, _ = s.recvfrom(4096)
+        addr = (socket.gethostbyname(ip), port)
+        s.sendto(PLAYER_QUERY, addr)
+        data = _recv_reply(s, addr, timeout)
         if data[4:5] == b"A":
-            s.sendto(b"\xFF\xFF\xFF\xFFU" + data[5:9], (ip, port))
-            data, _ = s.recvfrom(4096)
+            s.sendto(b"\xFF\xFF\xFF\xFFU" + data[5:9], addr)
+            data = _recv_reply(s, addr, timeout)
         return parse_players(data)
     except socket.timeout as exc:
         raise A2SError("timeout") from exc

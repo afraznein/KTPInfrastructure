@@ -56,10 +56,10 @@ from typing import Optional
 #
 # All eight ms-suffixed fields are required (no optional phases); engine
 # always emits all of them. `gap` can be negative on rounding artifacts —
-# the parser accepts +/- on every field. Anchored at start with `^L ` so
-# we don't accidentally match a substring deep inside another line.
+# the parser accepts +/- on every field. The tag must sit directly after the
+# timestamp: a chat line quoting the format would otherwise parse as a spike.
 _RE_UMBRELLA = re.compile(
-    r"^L (?P<date>\d{2}/\d{2}/\d{4}) - (?P<time>\d{2}:\d{2}:\d{2}):.*"
+    r"^L (?P<date>\d{2}/\d{2}/\d{4}) - (?P<time>\d{2}:\d{2}:\d{2}): "
     r"\[KTP_SPIKE\]\s+"
     r"full=(?P<full>-?\d+(?:\.\d+)?)ms\s+"
     r"read=(?P<read>-?\d+(?:\.\d+)?)ms\s+"
