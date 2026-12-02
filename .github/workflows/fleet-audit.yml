@@ -236,6 +236,23 @@ jobs:
           echo "$rc" > config-key-drift.rc
           exit "$rc"
 
+      - name: Static page drift
+        id: static_pages
+        continue-on-error: true
+        run: |
+          # Does each tracked sites/ page match what its public URL serves? Nothing
+          # under sites/ deploys itself, so a merged fix can sit unpublished and a
+          # hand edit on the box can sit untracked. One HTTPS GET per page, md5
+          # compared, nothing written. Not passed through audit_redact.py: its
+          # input is public page bytes, never fleet text, and the redactor would
+          # blank the md5s that are the whole finding. Same `bash -e {0}` note.
+          set +e
+          set -uo pipefail
+          python3 scripts/audit-static-pages.py 2>&1 | tee static-pages.txt
+          rc="${PIPESTATUS[0]}"
+          echo "$rc" > static-pages.rc
+          exit "$rc"
+
       - name: Data-server health state
         run: |
           # The hourly health check's own state file: what is down and since
@@ -271,11 +288,13 @@ jobs:
             restart-drift.txt
             distribute-drift.txt
             config-key-drift.txt
+            static-pages.txt
             health-state.json
             audit.rc
             restart-drift.rc
             distribute-drift.rc
             config-key-drift.rc
+            static-pages.rc
           retention-days: 90
 
   triage:
@@ -329,9 +348,14 @@ jobs:
             hardware while you read.
 
             Read `audit-report.md`, `audit-stdout.txt`, `restart-drift.txt`,
-            `distribute-drift.txt`, `config-key-drift.txt` and
-            `health-state.json` in the working
-            directory. `distribute-drift.txt` compares `/home/dod/distribute`
+            `distribute-drift.txt`, `config-key-drift.txt`,
+            `static-pages.txt` and `health-state.json` in the working
+            directory. `static-pages.txt` compares each tracked page under
+            `sites/` with what its public URL serves: a `DRIFT` line means the
+            live page is not the reviewed one, either a merged change nobody
+            copied to the data server or a hand edit on the box that is in no
+            commit, and the md5s alone cannot say which. Where each page lives
+            on the box is in `sites/README.md`. `distribute-drift.txt` compares `/home/dod/distribute`
             against what the 24 instances hold: the file distributor pushes on a
             filesystem event and never reconciles, so a `uniform` finding there
             means the fleet is right and the SOURCE is stale -- the next touch of

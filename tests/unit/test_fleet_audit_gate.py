@@ -78,6 +78,33 @@ STANDING_CONFIG_KEY = (
 )
 
 
+CLEAN_STATIC = (
+    "MATCH           sites/netcode/index.html  https://fastdl.ktpdod.com/netcode/  "
+    "a5d69f0c00000000000000000000000a\n"
+    "MATCH           sites/fastdl/index.html  https://fastdl.ktpdod.com/  "
+    "d7702dab00000000000000000000000b\n"
+    "pages reached: 2/2\n"
+)
+
+# A merged page fix that was never copied to the box.
+DRIFTED_STATIC = (
+    "DRIFT           sites/netcode/index.html  https://fastdl.ktpdod.com/netcode/  "
+    "tracked a5d69f0c00000000000000000000000a, served f9615c5600000000000000000000000c\n"
+    "MATCH           sites/fastdl/index.html  https://fastdl.ktpdod.com/  "
+    "d7702dab00000000000000000000000b\n"
+    "pages reached: 2/2\n"
+)
+
+# One page could not be fetched; the other still got a verdict.
+BLIND_STATIC = (
+    "COULD NOT LOOK  sites/netcode/index.html  https://fastdl.ktpdod.com/netcode/  "
+    "URLError: timed out\n"
+    "MATCH           sites/fastdl/index.html  https://fastdl.ktpdod.com/  "
+    "d7702dab00000000000000000000000b\n"
+    "pages reached: 1/2\n"
+)
+
+
 def _coverage(text, marker):
     m = re.search(marker + r" (\d+)/(\d+)", text or "")
     return (int(m.group(1)), int(m.group(2))) if m else None
@@ -98,6 +125,11 @@ def _exit_status(kind, text):
         if cov is None or cov[0] != cov[1] or "UNREACHABLE" in text:
             return 2
         return 1 if "DRIFT:" in text else 0
+    if kind == "static":
+        cov = _coverage(text, "pages reached:")
+        if cov is None or cov[0] != cov[1]:
+            return 2
+        return 1 if re.search(r"^DRIFT ", text, re.M) else 0
     if kind == "distribute":
         cov = _coverage(text, "targets reached:")
         if cov is None or cov[0] != cov[1] or "Unreachable:" in text:
@@ -118,12 +150,14 @@ def _exit_status(kind, text):
 
 
 RC_FILES = {"audit": "audit.rc", "restart": "restart-drift.rc",
-            "distribute": "distribute-drift.rc", "config_key": "config-key-drift.rc"}
+            "distribute": "distribute-drift.rc", "config_key": "config-key-drift.rc",
+            "static": "static-pages.rc"}
 
 
 def _lay(work: Path, stdout=CLEAN_STDOUT, report=CLEAN_REPORT, drift=CLEAN_DRIFT,
          health=None, distribute=CLEAN_DISTRIBUTE,
-         config_key=CLEAN_CONFIG_KEY, audit_reached="5/5", rc=None) -> None:
+         config_key=CLEAN_CONFIG_KEY, static=CLEAN_STATIC, audit_reached="5/5",
+         rc=None) -> None:
     """`rc` overrides a check's recorded exit status: {"restart": 0}, or None as
     the value for a status file that was never written."""
     work.mkdir(parents=True, exist_ok=True)
@@ -132,7 +166,8 @@ def _lay(work: Path, stdout=CLEAN_STDOUT, report=CLEAN_REPORT, drift=CLEAN_DRIFT
     statuses = {"audit": _exit_status("audit", stdout),
                 "restart": _exit_status("restart", drift),
                 "distribute": _exit_status("distribute", distribute),
-                "config_key": _exit_status("config_key", config_key)}
+                "config_key": _exit_status("config_key", config_key),
+                "static": _exit_status("static", static)}
     statuses.update(rc or {})
     for kind, name in RC_FILES.items():
         f = work / name
@@ -154,6 +189,11 @@ def _lay(work: Path, stdout=CLEAN_STDOUT, report=CLEAN_REPORT, drift=CLEAN_DRIFT
         ck.write_text(config_key, newline="\n")
     elif ck.exists():
         ck.unlink()
+    sp = work / "static-pages.txt"
+    if static is not None:
+        sp.write_text(static, newline="\n")
+    elif sp.exists():
+        sp.unlink()
     hs = work / "health-state.json"
     if health is not None:
         hs.write_text(json.dumps(health), newline="\n")
@@ -663,10 +703,11 @@ CHECKS = [
     ("restart", "Restart-drift"),
     ("distribute", "Distribute-drift"),
     ("config_key", "Config-key-drift"),
+    ("static", "Static-page"),
 ]
 
 
-def test_all_four_checks_exiting_clean_is_the_only_quiet_baseline(tmp_path):
+def test_every_check_exiting_clean_is_the_only_quiet_baseline(tmp_path):
     """Positive control for every negative below: 0 with full coverage is quiet."""
     work, state = tmp_path / "w", tmp_path / "s"
     _lay(work, rc={kind: 0 for kind, _ in CHECKS})
@@ -712,6 +753,7 @@ def test_a_check_that_recorded_no_status_never_ran(tmp_path, kind, label):
     ("restart", "Restart-drift", "drift"),
     ("distribute", "Distribute-drift", "distribute"),
     ("config_key", "Config-key-drift", "config_key"),
+    ("static", "Static-page", "static"),
 ])
 @pytest.mark.parametrize("status", [0, 1])
 def test_a_verdict_with_no_completion_line_is_a_loud_disagreement(
@@ -849,3 +891,39 @@ def test_a_changed_finding_does_not_stand_in_for_the_could_not_look_reason(tmp_p
     out = _run(work, state)
     assert "Config key drift changed since last run" in out["reason"]
     assert "Config-key-drift check could not look (exit 2)" in out["reason"]
+
+
+# ------------------------------------------- leg 13: static page drift, a level
+
+def test_matching_static_pages_are_quiet(tmp_path):
+    work, state = tmp_path / "w", tmp_path / "s"
+    _lay(work)
+    assert _run(work, state)["needs_triage"] == "false"
+
+
+def test_a_drifted_static_page_is_news_every_run(tmp_path):
+    """A level: one copy to the box retires it, and until then it nags."""
+    work, state = tmp_path / "w", tmp_path / "s"
+    for _ in range(2):
+        _lay(work, static=DRIFTED_STATIC)
+        out = _run(work, state)
+        assert out["needs_triage"] == "true", out
+        assert "1 static page(s) differ from their tracked copy." in out["reason"]
+        assert "could not" not in out["reason"]
+
+
+def test_an_unfetched_static_page_is_could_not_look_not_drift(tmp_path):
+    work, state = tmp_path / "w", tmp_path / "s"
+    _lay(work, static=BLIND_STATIC)
+    out = _run(work, state)
+    assert out["needs_triage"] == "true", out
+    assert "Static-page check could not reach every page (1/2 reached)." in out["reason"]
+    assert "differ from their tracked copy" not in out["reason"]
+
+
+def test_a_missing_static_page_report_is_news_not_silence(tmp_path):
+    work, state = tmp_path / "w", tmp_path / "s"
+    _lay(work, static=None, rc={"static": None})
+    out = _run(work, state)
+    assert out["needs_triage"] == "true"
+    assert "Static-page check did not complete" in out["reason"]

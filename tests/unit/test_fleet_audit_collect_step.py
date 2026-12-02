@@ -34,6 +34,7 @@ AUDIT_STEP = "Fleet drift audit"
 RESTART_STEP = "Restart-script drift"
 DISTRIBUTE_STEP = "Distribute-tree drift"
 CONFIG_KEY_STEP = "Config key drift"
+STATIC_STEP = "Static page drift"
 
 # Every named `run:` step in the file. Asserted as a set below so a renamed or
 # added step fails here rather than slipping past the shape check unexamined.
@@ -43,6 +44,7 @@ EXPECTED_RUN_STEPS = {
     RESTART_STEP,
     DISTRIBUTE_STEP,
     CONFIG_KEY_STEP,
+    STATIC_STEP,
     "Data-server health state",
     "Decide whether a human needs to look",
     "Open or update the issue",
@@ -237,6 +239,7 @@ def test_a_partial_audit_reaches_the_gate_instead_of_killing_the_job() -> None:
         (RESTART_STEP, "restart-drift.rc"),
         (DISTRIBUTE_STEP, "distribute-drift.rc"),
         (CONFIG_KEY_STEP, "config-key-drift.rc"),
+        (STATIC_STEP, "static-pages.rc"),
     ],
 )
 @pytest.mark.parametrize("stub_rc", [0, 1, 2])

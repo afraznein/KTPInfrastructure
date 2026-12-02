@@ -59,7 +59,7 @@ def _gate(work: Path, gate_state: Path, drift: str) -> dict[str, str]:
     (work / "audit-stdout.txt").write_text("hosts reached: 5/5\n", newline="\n")
     # The status each collect step records; the gate decides on these.
     statuses = {"audit.rc": 0, "restart-drift.rc": 1 if "DRIFT:" in drift else 0,
-                "distribute-drift.rc": 0, "config-key-drift.rc": 0}
+                "distribute-drift.rc": 0, "config-key-drift.rc": 0, "static-pages.rc": 0}
     for name, status in statuses.items():
         (work / name).write_text("%d\n" % status, newline="\n")
     (work / "audit-report.md").write_text("", newline="\n")
@@ -69,6 +69,7 @@ def _gate(work: Path, gate_state: Path, drift: str) -> dict[str, str]:
     (work / "config-key-drift.txt").write_text(
         "No key drift.\n\ninstances compared: 24/24  paths compared: 1/1  keys compared: 1  "
         "findings: 0  inconclusive: 0  nothing-to-compare: 0\n", newline="\n")
+    (work / "static-pages.txt").write_text("pages reached: 2/2\n", newline="\n")
     r = subprocess.run(
         [BASH, GATE.as_posix()], cwd=work, capture_output=True, text=True, timeout=60,
         env=dict(os.environ, KTP_GATE_STATE_DIR=gate_state.as_posix()),

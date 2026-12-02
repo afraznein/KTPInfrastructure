@@ -101,7 +101,7 @@ KTP_EMOJI="<:KTP:1002382703020212245>"
 # Helper Functions
 # ============================================================================
 log() {
-    echo "[$(TZ='America/New_York' date '+%Y-%m-%d %H:%M:%S EST')] $1"
+    echo "[$(TZ='America/New_York' date '+%Y-%m-%d %H:%M:%S %Z')] $1"
 }
 
 # Send Discord embed and capture message ID
@@ -241,7 +241,7 @@ log "Active ports: ${PORTS[*]}"
 if [ ${#SKIPPED[@]} -gt 0 ]; then
     log "Skipped ports (.ktp-disabled): ${SKIPPED[*]}"
 fi
-FOOTER_TIMESTAMP=$(TZ='America/New_York' date '+%m/%d/%Y %I:%M %p EST')
+FOOTER_TIMESTAMP=$(TZ='America/New_York' date '+%m/%d/%Y %I:%M %p %Z')
 
 INIT_TITLE="$KTP_EMOJI Server Restart In Progress"
 INIT_DESC="Stopping all game servers..."
@@ -696,7 +696,7 @@ fi
 # ============================================================================
 # Update Discord Message with Final Status
 # ============================================================================
-FOOTER_TIMESTAMP=$(TZ='America/New_York' date '+%m/%d/%Y %I:%M %p EST')
+FOOTER_TIMESTAMP=$(TZ='America/New_York' date '+%m/%d/%Y %I:%M %p %Z')
 
 if [ "$RUNNING" -eq "$EXPECTED_RUNNING" ]; then
     FINAL_TITLE="$KTP_EMOJI Server Restart Complete"

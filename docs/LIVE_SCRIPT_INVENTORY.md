@@ -223,7 +223,7 @@ DRIFT 1, TEMPLATED 1, EXTERNAL 5, MATCH 136 (11 of them RETIRED).
 - `/usr/local/bin/check-hltv-api-drift.py` `7e4840af` = `KTPInfrastructure:scripts/check-hltv-api-drift.py` @ `229b3c339f`
 - `/usr/local/bin/hlstatsx-ingest-monitor.py` `4227fc71` = `KTPInfrastructure:scripts/hlstatsx-ingest-monitor.py` @ `5839a4c8f6`
 - `/usr/local/bin/hltv-demo-renamer.py` `849205c1` = `KTPInfrastructure:scripts/hltv-demo-renamer.py` @ `d8ed5e7383` SUPERSEDED
-- `/usr/local/bin/hltv-restart-all.sh` `72796361` = `KTPInfrastructure:scripts/hltv-restart-all.sh` @ `762610601f`
+- `/usr/local/bin/hltv-restart-all.sh` `72796361` = `KTPInfrastructure:scripts/hltv-restart-all.sh` @ `762610601f` SUPERSEDED (zone-aware timestamp label is owed an install)
 - `/usr/local/bin/ktp-ac-retention.sh` `60fcce03` = `KTPInfrastructure:scripts/ktp-ac-retention.sh` @ `a5c4e80988`
 - `/usr/local/bin/ktp-alert-routing.sh` `b0a0dd5b` = `KTPInfrastructure:scripts/ktp-alert-routing.sh` @ `90bbe10713`
 - `/usr/local/bin/ktp-backup-watchdog.sh` `f573d393` = `KTPInfrastructure:scripts/ktp-backup-watchdog.sh` @ `fe293f20db`
@@ -257,7 +257,7 @@ DRIFT 1, TEMPLATED 1, EXTERNAL 5, MATCH 136 (11 of them RETIRED).
 - `/usr/local/bin/ktp-soak-verify` `77d9ab74` = `KTPInfrastructure:scripts/ktp-soak-verify.py` @ `49077bb460`
 - `/usr/local/bin/ktp-spike-digest` `1a053588` = `KTPInfrastructure:scripts/ktp-spike-digest.py` @ `34ad51644c`
 - `/usr/local/bin/ktp-stats-export.py` `728a1374` = `KTPInfrastructure:scripts/ktp-stats-export.py` @ `75a595e423`
-- `/usr/local/bin/ktp-systemd-alert` `c7e6b35d` = `KTPInfrastructure:scripts/ktp-systemd-alert.py` @ `fe293f20db`
+- `/usr/local/bin/ktp-systemd-alert` `c7e6b35d` = `KTPInfrastructure:scripts/ktp-systemd-alert.py` @ `fe293f20db` SUPERSEDED (docstring-only change; re-pin after the next install)
 - `/usr/local/bin/ktp-tier2-heartbeat.sh` `921c4389` = `KTPInfrastructure:scripts/ktp-tier2-heartbeat.sh` @ `fce44f05f1`
 - `/usr/local/bin/ktp-verify-deploy` `429fbbff` = `KTPInfrastructure:scripts/ktp-verify-deploy.py` @ `d8ed5e7383` SUPERSEDED
 - `/usr/local/bin/ktp_hostkeys.py` `b80a1051` = `KTPInfrastructure:scripts/ktp_hostkeys.py` @ `d8ed5e7383`

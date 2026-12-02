@@ -30,7 +30,8 @@
 # It also refuses --apply when the source tree is not the reviewed one. SRC is a
 # working tree, so without this the branch someone happened to have checked out
 # decides what production runs -- and the drift check, reading the same tree,
-# would call the result "in sync" afterwards. Override with
+# would call the result "in sync" afterwards. Untracked files under app/ count as
+# unreviewed too, since rsync ships them. Override with
 # --force-unreviewed-source, or point LAN_WEB_BASE_REF somewhere else.
 #
 # And it refuses --apply while any file in sites/lan-web/migrations is not
@@ -134,6 +135,27 @@ if [ "$APPLY" -eq 1 ] && [ "$FORCE_SRC" -ne 1 ]; then
     git -C "$REPO_ROOT" diff --stat "$BASE_REF" -- "$SRC_REL" >&2
     exit 1
   fi
+  # >>> lan-web-untracked-gate
+  # git diff cannot see untracked files, but rsync ships them, gitignored ones
+  # (.env) included. Read with the sync exclude list, so this is what rsync sends.
+  set +e
+  UNTRACKED="$(git -C "$REPO_ROOT" ls-files --others --exclude-from="$EXCLUDES" -- "$SRC_REL")"
+  UNTRACKED_RC=$?
+  set -e
+  if [ "$UNTRACKED_RC" -ne 0 ]; then
+    echo "untracked-file check did not run (exit $UNTRACKED_RC) — refusing to deploy blind." >&2
+    exit 2
+  fi
+  if [ -n "$UNTRACKED" ]; then
+    echo >&2
+    echo "REFUSING: $SRC_REL holds files that are not in $BASE_REF; rsync would" >&2
+    echo "deploy them. Remove them, add them to lan-web-sync.exclude, or re-run" >&2
+    echo "with --force-unreviewed-source." >&2
+    echo "$UNTRACKED" >&2
+    exit 1
+  fi
+  echo "$SRC_REL has no untracked files"
+  # <<< lan-web-untracked-gate
 fi
 
 echo
