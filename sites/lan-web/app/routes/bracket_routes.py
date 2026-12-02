@@ -37,6 +37,9 @@ def bracket_page(request: Request):
             "winner_team_id": r.get("winner_team_id"), "status": r.get("status", "pending"),
             "station": r.get("station"), "map": r.get("map"),
         })
+    locked = bracket.locked_series(slots)
+    for s in slots:
+        s["locked"] = s["mkey"] in locked
     by = {s["mkey"]: s for s in slots}
 
     # playoff seeds → seed chips + the bye/drop "round-1" boxes that make the
@@ -162,7 +165,10 @@ def bracket_page(request: Request):
 
 @router.post("/bracket/report", name="bracket_report")
 async def report(request: Request):
-    ident = auth.require_login(request)
+    # Staff need no roster row: once a later series is played they are the only
+    # ones who can correct a series result.
+    staff = auth.is_admin(request)
+    ident = None if staff else auth.require_login(request)
     form = await request.form()
     mkey = form.get("mkey", "")
     # int() read '1٢3' as 123 and wrote a score nobody typed. as_int takes a
@@ -175,13 +181,17 @@ async def report(request: Request):
     row = db.query_one("SELECT team_a_id, team_b_id FROM lan_bracket WHERE mkey=%s", (mkey,))
     if not row:
         raise HTTPException(404, "No such bracket match.")
-    can = auth.is_admin(request) or (
+    can = staff or (
         ident["is_captain"] and ident["team_id"] in (row["team_a_id"], row["team_b_id"])
     )
     if not can:
         raise HTTPException(403, "Only a captain of one of the two teams (or staff) may report.")
     try:
-        bracket.report_series(mkey, sa, sb, actor=ident["discord_id"])
+        actor = request.session.get(auth.SESSION_ID) if staff else ident["discord_id"]
+        bracket.report_series(mkey, sa, sb, actor=actor,
+                              staff_request=request if staff else None)
+    except bracket.SeriesLocked as e:
+        raise HTTPException(403, str(e))
     except ValueError as e:
         raise HTTPException(400, str(e))
     return RedirectResponse(url=request.url_for("bracket"), status_code=303)
