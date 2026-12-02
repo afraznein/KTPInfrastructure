@@ -80,6 +80,8 @@ import re
 import sys
 import tempfile
 import time
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from ktp_hostkeys import pinned_host_key_policy  # noqa: E402
 
 try:
     import paramiko
@@ -484,7 +486,7 @@ def main() -> int:
     hashed = STACK_FILES + PLUGINS_STRICT
     try:
         ssh = paramiko.SSHClient()
-        ssh.set_missing_host_key_policy(paramiko.AutoAddPolicy())
+        ssh.set_missing_host_key_policy(pinned_host_key_policy())
         ssh.connect(REF_HOST, username=SSH_USER, password=SSH_PASSWORD,
                     timeout=15, banner_timeout=15)
         _, hout, _ = ssh.exec_command("echo $HOME", timeout=30)

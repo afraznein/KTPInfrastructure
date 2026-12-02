@@ -49,6 +49,8 @@ from collections import Counter, defaultdict
 import award_catalog
 import kill_streaks
 from award_catalog import FMT_CLOCK, FMT_INT, FMT_KTPR, FMT_RATE, FMT_RATIO
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "scripts"))
+from ktp_hostkeys import pinned_host_key_policy  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DB = "hlstatsx_lan"
@@ -141,7 +143,7 @@ def connect():
     if host:
         user, _, hostname = host.rpartition("@")
         c = paramiko.SSHClient()
-        c.set_missing_host_key_policy(paramiko.AutoAddPolicy())
+        c.set_missing_host_key_policy(pinned_host_key_policy())
         c.connect(hostname, username=user or "root",
                   password=os.environ.get("KTP_DATA_PASSWORD") or None, timeout=25)
         return c

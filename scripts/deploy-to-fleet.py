@@ -64,6 +64,7 @@ except ImportError:
 # Fleet-writing entry point: refuse to run from a checkout behind origin/main
 # (ktp_script_freshness.py). An older copy never SEES the flags it lacks.
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from ktp_hostkeys import pinned_host_key_policy  # noqa: E402
 from ktp_script_freshness import require_current  # noqa: E402
 
 EXIT_OK = 0
@@ -231,7 +232,7 @@ def deploy_to_instance(host_key: str, host_info: dict, port: int, artifacts: lis
 
     t0 = time.time()
     ssh = paramiko.SSHClient()
-    ssh.set_missing_host_key_policy(paramiko.AutoAddPolicy())
+    ssh.set_missing_host_key_policy(pinned_host_key_policy())
     try:
         ssh.connect(host_info['host'], username=host_info['user'],
                     timeout=timeout, **fleet_ssh_auth())
@@ -382,7 +383,7 @@ def main():
     parser.add_argument('--parallel', type=int, default=5,
                         help='Max parallel host connections (default: 5 = one per host)')
     args = parser.parse_args()
-    require_current(__file__, purpose="push artifacts to every fleet instance")
+    require_current(__file__, also=["ktp_hostkeys.py"], purpose="push artifacts to every fleet instance")
 
     # Validate + build target list
     if args.hosts == 'all':

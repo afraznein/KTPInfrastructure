@@ -9,7 +9,12 @@ Configuration:
   Copy this file to setup_renice_cron.py and fill in your server credentials.
 """
 
+import os
+import sys
+
 import paramiko
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from ktp_hostkeys import pinned_host_key_policy  # noqa: E402
 
 SERVERS = [
     {'host': '', 'name': 'Cluster1'},  # Game server 1 IP
@@ -32,7 +37,7 @@ done
 
 def setup_renice_cron(host, name):
     ssh = paramiko.SSHClient()
-    ssh.set_missing_host_key_policy(paramiko.AutoAddPolicy())
+    ssh.set_missing_host_key_policy(pinned_host_key_policy())
 
     try:
         ssh.connect(host, username=SSH_USER, password=SSH_PASS, timeout=10)

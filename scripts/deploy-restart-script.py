@@ -68,6 +68,7 @@ except ImportError:
 # Fleet-writing entry point: refuse to run from a checkout behind origin/main
 # (ktp_script_freshness.py). An older copy never SEES the flags it lacks.
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from ktp_hostkeys import pinned_host_key_policy  # noqa: E402
 from ktp_script_freshness import require_current  # noqa: E402
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -316,7 +317,7 @@ def md5_bytes(data: bytes) -> str:
 def fetch_deployed(host, pw):
     """Return (md5, content) of the deployed script on a host, or (None, None)."""
     ssh = paramiko.SSHClient()
-    ssh.set_missing_host_key_policy(paramiko.AutoAddPolicy())
+    ssh.set_missing_host_key_policy(pinned_host_key_policy())
     ssh.connect(host, username='dodserver', password=pw, timeout=20)
     try:
         sftp = ssh.open_sftp()
@@ -358,7 +359,7 @@ def main():
                          'why the tracked .example is deliberately out of step with the '
                          'canonical; deliberately not a bare --force')
     args = ap.parse_args()
-    require_current(__file__,
+    require_current(__file__, also=["ktp_hostkeys.py"],
                     purpose="replace the nightly restart script on every game host")
     override_reason = validated_override(args.override_example_guard)
 
@@ -430,7 +431,7 @@ def main():
         host = SERVERS[name]
         print(f"\n===== {name} ({host}) =====")
         ssh = paramiko.SSHClient()
-        ssh.set_missing_host_key_policy(paramiko.AutoAddPolicy())
+        ssh.set_missing_host_key_policy(pinned_host_key_policy())
         try:
             ssh.connect(host, username='dodserver', password=pw, timeout=20)
             sftp = ssh.open_sftp()

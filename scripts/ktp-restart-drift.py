@@ -47,6 +47,7 @@ except ImportError:
     sys.exit(2)
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from ktp_hostkeys import pinned_host_key_policy  # noqa: E402
 from audit_redact import redact_diagnostic  # noqa: E402
 import ktp_exit_codes  # noqa: E402
 
@@ -141,7 +142,7 @@ def load_hosts():
 
 def connect(entry):
     client = paramiko.SSHClient()
-    client.set_missing_host_key_policy(paramiko.AutoAddPolicy())
+    client.set_missing_host_key_policy(pinned_host_key_policy())
     auth = {}
     if entry.get("key_filename"):
         auth["key_filename"] = entry["key_filename"]

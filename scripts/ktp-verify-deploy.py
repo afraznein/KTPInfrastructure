@@ -91,6 +91,7 @@ import paramiko
 # Fleet-writing entry point: refuse to run from a checkout behind origin/main
 # (ktp_script_freshness.py). An older copy never SEES the flags it lacks.
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from ktp_hostkeys import pinned_host_key_policy  # noqa: E402
 from ktp_script_freshness import require_current  # noqa: E402
 
 
@@ -225,7 +226,7 @@ def ssh_connect(host: str, user: str = GAME_USER, password: Optional[str] = None
     for attempt in range(retries):
         try:
             ssh = paramiko.SSHClient()
-            ssh.set_missing_host_key_policy(paramiko.AutoAddPolicy())
+            ssh.set_missing_host_key_policy(pinned_host_key_policy())
             ssh.connect(host, username=user, password=password, timeout=15)
             return ssh
         except Exception as e:
@@ -732,7 +733,7 @@ def main() -> int:
     ap.add_argument("--out", default="-",
                     help="Output JSON path (default: - = stdout)")
     args = ap.parse_args()
-    require_current(__file__,
+    require_current(__file__, also=["ktp_hostkeys.py"],
                     purpose="issue the verdict a wave is judged by")
 
     # Before anything else that could be mistaken for work. Every wave is signed

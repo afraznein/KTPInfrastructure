@@ -41,6 +41,8 @@ from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
 import paramiko
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from ktp_hostkeys import pinned_host_key_policy  # noqa: E402
 
 
 # ---------------------------------------------------------------------------
@@ -273,7 +275,7 @@ class HostTailer:
         if self._ssh is not None:
             return
         client = paramiko.SSHClient()
-        client.set_missing_host_key_policy(paramiko.AutoAddPolicy())
+        client.set_missing_host_key_policy(pinned_host_key_policy())
         # SSH key auth via root's id_ed25519 (set up alongside hltv-restart-all.sh).
         client.connect(
             self.ip,

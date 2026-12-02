@@ -25,6 +25,9 @@ import os
 import shlex
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from ktp_hostkeys import pinned_host_key_policy  # noqa: E402
+
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MIG_DIR = os.environ.get("LAN_WEB_MIGRATIONS",
                          os.path.join(REPO_ROOT, "sites", "lan-web", "migrations"))
@@ -107,7 +110,7 @@ def fetch_applied() -> list[str]:
     user = os.environ.get("DATA_SSH_USER", "root")
     key = os.environ.get("DATA_SSH_KEY", os.path.expanduser("~/.ssh/id_ed25519"))
     client = paramiko.SSHClient()
-    client.set_missing_host_key_policy(paramiko.AutoAddPolicy())
+    client.set_missing_host_key_policy(pinned_host_key_policy())
     try:
         client.connect(host, username=user, key_filename=key, timeout=30,
                        allow_agent=False, look_for_keys=False)

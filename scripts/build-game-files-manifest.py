@@ -95,6 +95,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import paramiko
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from ktp_hostkeys import pinned_host_key_policy  # noqa: E402
 
 
 # --------------------------------------------------------------------------
@@ -1120,7 +1122,7 @@ def main():
                  "or ~/.ktp_fleet_ssh_password")
 
     ssh = paramiko.SSHClient()
-    ssh.set_missing_host_key_policy(paramiko.AutoAddPolicy())
+    ssh.set_missing_host_key_policy(pinned_host_key_policy())
     ssh.connect(args.source_server, username=args.source_user, password=args.ssh_password,
                 timeout=15, banner_timeout=15, auth_timeout=15)
 

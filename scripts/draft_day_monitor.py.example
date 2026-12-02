@@ -24,6 +24,8 @@ import json
 import os
 import sys
 from datetime import datetime
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from ktp_hostkeys import pinned_host_key_policy  # noqa: E402
 
 # Server configurations - fill in your IPs and RAM specs
 SERVERS = [
@@ -120,7 +122,7 @@ def collect_all_metrics():
 
     for server in SERVERS:
         ssh = paramiko.SSHClient()
-        ssh.set_missing_host_key_policy(paramiko.AutoAddPolicy())
+        ssh.set_missing_host_key_policy(pinned_host_key_policy())
 
         try:
             ssh.connect(server['host'], username=SSH_USER, password=SSH_PASS, timeout=10)

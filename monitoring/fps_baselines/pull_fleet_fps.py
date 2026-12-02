@@ -27,6 +27,9 @@ from pathlib import Path
 from typing import Iterable
 
 import paramiko
+import os
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "scripts"))
+from ktp_hostkeys import pinned_host_key_policy  # noqa: E402
 
 sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8')
 
@@ -64,7 +67,7 @@ def ssh_pull(host_label: str, host_cfg: dict, ports: Iterable[int]) -> dict[str,
     """Returns {f'{host_label}:{port}': [fps_floats]}."""
     out: dict[str, list[float]] = {}
     client = paramiko.SSHClient()
-    client.set_missing_host_key_policy(paramiko.AutoAddPolicy())
+    client.set_missing_host_key_policy(pinned_host_key_policy())
     try:
         client.connect(host_cfg['host'], username=host_cfg['user'],
                        password=_fleet_ssh_password(), timeout=15,

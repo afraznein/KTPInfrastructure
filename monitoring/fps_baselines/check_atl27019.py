@@ -4,6 +4,9 @@ post-JIT σ regression is a transient (e.g. startup/match boundary)
 or a sustained anomaly."""
 import io, sys, re, datetime
 import paramiko
+import os
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "scripts"))
+from ktp_hostkeys import pinned_host_key_policy  # noqa: E402
 
 sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8')
 
@@ -25,7 +28,7 @@ def _fleet_ssh_password():
 
 
 c = paramiko.SSHClient()
-c.set_missing_host_key_policy(paramiko.AutoAddPolicy())
+c.set_missing_host_key_policy(pinned_host_key_policy())
 c.connect('74.91.121.9', username='dodserver', password=_fleet_ssh_password(), timeout=15,
           allow_agent=False, look_for_keys=False)
 _, out, _ = c.exec_command(

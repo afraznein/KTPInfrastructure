@@ -42,6 +42,8 @@ import kill_streaks
 from lookups import label_classes, label_hitboxes, primary_role, roll_up_roles
 
 import paramiko
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "scripts"))
+from ktp_hostkeys import pinned_host_key_policy  # noqa: E402
 
 warnings.filterwarnings("ignore")
 
@@ -82,7 +84,7 @@ def connect():
             "host). Unset otherwise surfaces as a connection failure.")
     user, _, hostname = host.rpartition("@")
     c = paramiko.SSHClient()
-    c.set_missing_host_key_policy(paramiko.AutoAddPolicy())
+    c.set_missing_host_key_policy(pinned_host_key_policy())
     c.connect(hostname, username=user or "root",
               password=os.environ.get("KTP_DATA_PASSWORD") or None,
               timeout=25)

@@ -108,6 +108,7 @@ except ImportError:
 # Fleet-writing entry point: refuse to run from a checkout behind origin/main
 # (ktp_script_freshness.py). An older copy never SEES the flags it lacks.
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from ktp_hostkeys import pinned_host_key_policy  # noqa: E402
 from ktp_script_freshness import require_current  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -196,7 +197,7 @@ def connect(host, user, password=None, key=None, label=""):
     if not host:
         sys.exit(f"FATAL: no host for {label}. This tool ships no default hosts -- set the env var.")
     client = paramiko.SSHClient()
-    client.set_missing_host_key_policy(paramiko.AutoAddPolicy())
+    client.set_missing_host_key_policy(pinned_host_key_policy())
     auth = {"key_filename": key} if key else {"password": password or None}
     try:
         client.connect(host, username=user, timeout=30, banner_timeout=30, auth_timeout=30,
@@ -352,7 +353,7 @@ def main():
                          "for a credential first; one that holds one belongs in "
                          "CONFIGS_RUNNER_LOCAL instead.")
     args = ap.parse_args()
-    require_current(__file__, also=["ktp-tier2-stack-drift.py"],
+    require_current(__file__, also=["ktp-tier2-stack-drift.py", "ktp_hostkeys.py"],
                     purpose="overwrite the Tier-2 runner stack")
 
     paths, excluded = sync_set()
