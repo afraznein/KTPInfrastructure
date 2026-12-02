@@ -123,6 +123,7 @@ def series(fake_db, monkeypatch):
     row = {"team_a_id": TEAM_A, "team_b_id": TEAM_B, "score_a": None, "score_b": None,
            "winner_team_id": None, "status": "pending"}
     fake_db.add("FROM lan_bracket WHERE mkey=%s", lambda p: dict(row))
+    fake_db.add("FROM lan_bracket WHERE (source_a IN", None)
     monkeypatch.setattr(bracket, "active_by_key", lambda: {"QF1": {"best_of": 3}})
     monkeypatch.setattr(bracket, "resolve_dependents", lambda: None)
     return fake_db

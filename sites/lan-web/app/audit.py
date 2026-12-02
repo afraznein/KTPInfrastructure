@@ -7,7 +7,8 @@ from __future__ import annotations
 from . import db
 
 
-def stmt(scope: str, ref, action: str, prev: dict, new: dict, actor, where: str = ""):
+def stmt(scope: str, ref, action: str, prev: dict, new: dict, actor, where: str = "",
+         where_params=()):
     """The insert as an unexecuted (sql, params). With `where`, the row is written
     only if that condition still holds, so it can share a guard with its change."""
     params = (scope, str(ref), action,
@@ -18,7 +19,7 @@ def stmt(scope: str, ref, action: str, prev: dict, new: dict, actor, where: str 
             " new_a, new_b, new_winner, new_status, actor) ")
     marks = ",".join(["%s"] * len(params))
     if where:
-        return f"{cols}SELECT {marks} FROM DUAL WHERE {where}", params
+        return f"{cols}SELECT {marks} FROM DUAL WHERE {where}", (*params, *where_params)
     return f"{cols}VALUES ({marks})", params
 
 

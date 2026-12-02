@@ -147,6 +147,11 @@ MIGRATIONS_CHECK_STALE_SEC="${MIGRATIONS_CHECK_STALE_SEC:-172800}"
 SUPPORT_PUSH_DIR="${SUPPORT_PUSH_DIR:-/var/lib/support-web}"
 SUPPORT_PUSH_STAMP="${SUPPORT_PUSH_STAMP:-/var/lib/support-web/last-push}"
 SUPPORT_PUSH_STALE_SEC="${SUPPORT_PUSH_STALE_SEC:-900}"
+# ktp-profile-aggregator moves a watermark row every 5-minute cycle, so the newest
+# updated_at is its work-done signal. CRITICAL_SERVICES only sees is-active, which a
+# daemon parked on a MySQL lock or crash-looping under Restart= still passes.
+AGGREGATOR_UNIT_FILE="${AGGREGATOR_UNIT_FILE:-/etc/systemd/system/ktp-profile-aggregator.service}"
+AGGREGATOR_STALE_SEC="${AGGREGATOR_STALE_SEC:-900}"
 # Liveness is not reading. The poll loop can iterate while every SSH session
 # fails -- which rewrites state.json on schedule, so the mtime leg above, a
 # systemd watchdog and the cleanup interlock all read healthy while no match
@@ -1238,6 +1243,32 @@ if hitreg_row=$(mysql hlstatsx -N -B -e "
     fi
 else
     down+=("hitreg-reg=query-failed")
+fi
+
+# >>> ktp-aggregator-work-done -- extracted verbatim by tests/unit/test_health_aggregator_work_done.py
+# stdin:  seconds since the newest ktp_telemetry_watermarks write (mysql -N -B);
+#         NULL or nothing means the table has no rows at all.
+# stdout: one down token, or nothing. Fixed tokens, never the age: the report is a set-diff.
+aggregator_work_rows() {
+    awk -v max="$AGGREGATOR_STALE_SEC" '
+        NR == 1 { seen = 1
+                  if ($1 == "" || $1 == "NULL") print "ktp-profile-aggregator=no-watermarks"
+                  else if ($1 + 0 > max + 0) print "ktp-profile-aggregator=stale" }
+        END { if (!seen) print "ktp-profile-aggregator=no-watermarks" }'
+}
+# <<< ktp-aggregator-work-done
+
+if [ -f "$AGGREGATOR_UNIT_FILE" ]; then
+    if agg_age=$(mysql hlstatsx -N -B -e "
+            SELECT TIMESTAMPDIFF(SECOND, MAX(updated_at), NOW()) FROM ktp_telemetry_watermarks" 2>/dev/null); then
+        while IFS= read -r key; do
+            [ -n "$key" ] || continue
+            down+=("$key"); detail[$key]="no ktp_telemetry_watermarks row has moved in over ${AGGREGATOR_STALE_SEC}s (newest ${agg_age:-none}s ago) -- ktp-profile-aggregator is hung, crash-looping or failing every write; read its journal"
+        done <<< "$(printf '%s
+' "$agg_age" | aggregator_work_rows)"
+    else
+        down+=("ktp-profile-aggregator=query-failed")
+    fi
 fi
 
 # ---- ktp_* tables an analytics session cannot read ----
