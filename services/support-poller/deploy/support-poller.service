@@ -32,7 +32,7 @@ PrivateDevices=true
 RestrictAddressFamilies=AF_INET AF_INET6
 ReadWritePaths=/var/lib/support-web
 
-# A slow fleet must not let runs pile up on top of each other. 24 instances at a
-# 2.5s timeout is ~5s worst case with the roster query; 45s is generous and
-# still well inside the 60s timer interval.
+# A slow fleet must not let runs pile up on top of each other. Worst case is every
+# A2S wait timing out across the worker pool, then the HUD fetch and the push;
+# this must stay above that sum and below the timer interval.
 TimeoutStartSec=45

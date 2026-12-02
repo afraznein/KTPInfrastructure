@@ -22,7 +22,7 @@
     {% if m.map %}<div class="bkt-srv">{{ m.map }}</div>{% endif %}
     {% if s.team_a_id and s.team_b_id %}<div class="bkt-srv"><a href="{{ url_for('veto', mkey=s.mkey) }}" style="color:var(--wsdod-blue);">{% if m.map %}map veto{% else %}run map veto{% endif %} &rsaquo;</a></div>{% endif %}
     {% set ready = s.team_a_id and s.team_b_id %}
-    {% set can = is_admin or (am_captain and ready and (my_team_id == s.team_a_id or my_team_id == s.team_b_id)) %}
+    {% set can = is_admin or (am_captain and ready and not s.locked and (my_team_id == s.team_a_id or my_team_id == s.team_b_id)) %}
     {% if can %}
     <form class="bkt-rep" method="post" action="{{ url_for('bracket_report') }}">
       <input type="hidden" name="mkey" value="{{ s.mkey }}">
