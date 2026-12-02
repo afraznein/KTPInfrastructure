@@ -64,6 +64,7 @@ except ImportError:
 # Fleet-writing entry point: refuse to run from a checkout behind origin/main
 # (ktp_script_freshness.py). An older copy never SEES the flags it lacks.
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from ktp_fleet_topology import GAME_HOSTS, GAME_USER, INSTANCE_PORTS  # noqa: E402
 from ktp_hostkeys import pinned_host_key_policy  # noqa: E402
 from ktp_script_freshness import require_current  # noqa: E402
 
@@ -116,27 +117,16 @@ def fleet_ssh_auth():
     return {'password': _fleet_ssh_password()}
 
 
-# All five active fleet hosts.  Per CLAUDE.md root creds, but we use the
-# dodserver user since all deploy paths land under ~dodserver/.
-# Per-host port lists (mirrors ktp-verify-deploy.py): Chicago 27019 is
-# DISABLED — staging a .new there was a landmine: the restart script skips
-# .ktp-disabled instances so the file never swapped, verify-deploy never
-# checked it, and a months-stale binary would silently activate if 27019
-# were ever re-enabled.
+# From ktp_fleet_topology.py. Chicago stops at 27018: a .new staged on its
+# deleted 27019 would never swap in, and would activate stale if it came back.
 SERVERS = {
-    'atlanta': {'host': '74.91.121.9',   'user': 'dodserver', 'description': 'Atlanta Baremetal',
-                'ports': [27015, 27016, 27017, 27018, 27019]},
-    'dallas':  {'host': '74.91.126.55',  'user': 'dodserver', 'description': 'Dallas Baremetal',
-                'ports': [27015, 27016, 27017, 27018, 27019]},
-    'denver':  {'host': '66.163.114.109','user': 'dodserver', 'description': 'Denver Baremetal',
-                'ports': [27015, 27016, 27017, 27018, 27019]},
-    'newyork': {'host': '74.91.123.64',  'user': 'dodserver', 'description': 'New York Baremetal',
-                'ports': [27015, 27016, 27017, 27018, 27019]},
-    'chicago': {'host': '172.238.176.101','user': 'dodserver', 'description': 'Chicago VPS (27019 disabled)',
-                'ports': [27015, 27016, 27017, 27018]},
+    h.key: {'host': h.ip, 'user': GAME_USER,
+            'description': h.description + (' (27019 disabled)' if h.key == 'chicago' else ''),
+            'ports': list(h.ports)}
+    for h in GAME_HOSTS
 }
 
-PORTS = [27015, 27016, 27017, 27018, 27019]   # default; per-host 'ports' wins
+PORTS = list(INSTANCE_PORTS)   # default; per-host 'ports' wins
 
 # Auto-routing rules. Pattern is matched on the basename's tail; first match wins.
 ROUTING = [
@@ -383,7 +373,8 @@ def main():
     parser.add_argument('--parallel', type=int, default=5,
                         help='Max parallel host connections (default: 5 = one per host)')
     args = parser.parse_args()
-    require_current(__file__, also=["ktp_hostkeys.py"], purpose="push artifacts to every fleet instance")
+    require_current(__file__, also=["ktp_hostkeys.py", "ktp_fleet_topology.py"],
+                    purpose="push artifacts to every fleet instance")
 
     # Validate + build target list
     if args.hosts == 'all':

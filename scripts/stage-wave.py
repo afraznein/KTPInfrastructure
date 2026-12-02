@@ -1060,7 +1060,7 @@ def main():
     ap.add_argument("--parallel", type=int, default=5)
     args = ap.parse_args()
     freshness.require_current(
-        __file__, also=[*_LOADED, "ktp_hostkeys.py"],
+        __file__, also=[*_LOADED, "ktp_hostkeys.py", "ktp_fleet_topology.py"],
         purpose="stage a wave to all 24 instances")
 
     live_run = not (args.dry_run or args.preflight_only)

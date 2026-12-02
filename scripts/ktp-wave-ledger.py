@@ -1469,7 +1469,8 @@ def main(argv=None) -> int:
     k.set_defaults(func=_cmd_cancel)
 
     args = ap.parse_args(argv)
-    require_current(__file__, also=["deploy-to-fleet.py", "ktp_hostkeys.py"],
+    require_current(__file__,
+                    also=["deploy-to-fleet.py", "ktp_hostkeys.py", "ktp_fleet_topology.py"],
                     purpose="write the ledger the fleet is reconciled against")
     return args.func(args)
 

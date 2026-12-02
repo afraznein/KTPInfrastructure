@@ -3,9 +3,10 @@
 Each converted script is checked against the literal it carried before it
 imported `scripts/ktp_fleet_topology.py`, so the move is proven to change no
 (host, port) a script reaches. Copies that cannot import the module (shell case
-arms, the support poller's own package, the host-key pins) or that are not
-converted yet (the wave tools) are held to it instead, so a host added or
-removed in one place and not the others fails here.
+arms, the support poller's own package, the host-key pins) are held to it
+instead, so a host added or removed in one place and not the others fails here.
+A freshness-guarded script that reaches the module must also name it in its
+guard's `also=`, or a stale module would pass the guard unchecked.
 """
 
 from __future__ import annotations
@@ -59,6 +60,19 @@ OLD_NIGHTLY = [
     {'host': '74.91.123.64',    'name': 'NewYork',  'ram_mb': 32055},
     {'host': '172.238.176.101', 'name': 'Chicago',  'ram_mb': 7941},
 ]
+OLD_DEPLOY_TO_FLEET = {
+    'atlanta': {'host': '74.91.121.9',   'user': 'dodserver', 'description': 'Atlanta Baremetal',
+                'ports': [27015, 27016, 27017, 27018, 27019]},
+    'dallas':  {'host': '74.91.126.55',  'user': 'dodserver', 'description': 'Dallas Baremetal',
+                'ports': [27015, 27016, 27017, 27018, 27019]},
+    'denver':  {'host': '66.163.114.109','user': 'dodserver', 'description': 'Denver Baremetal',
+                'ports': [27015, 27016, 27017, 27018, 27019]},
+    'newyork': {'host': '74.91.123.64',  'user': 'dodserver', 'description': 'New York Baremetal',
+                'ports': [27015, 27016, 27017, 27018, 27019]},
+    'chicago': {'host': '172.238.176.101','user': 'dodserver', 'description': 'Chicago VPS (27019 disabled)',
+                'ports': [27015, 27016, 27017, 27018]},
+}
+OLD_DEPLOY_TO_FLEET_PORTS = [27015, 27016, 27017, 27018, 27019]
 # The two fps_baselines tools sent every host all five ports, Chicago included.
 OLD_FPS_PAIRS = {(k, p) for k in OLD_KEY_TO_IP for p in FULL}
 CHI_27019 = {("chicago", 27019)}
@@ -179,6 +193,17 @@ def test_deploy_restart_script_hosts_unchanged(monkeypatch):
     assert list(m.SERVERS) == list(OLD_KEY_TO_IP)
 
 
+def test_deploy_to_fleet_hosts_unchanged(monkeypatch):
+    m = _load("scripts/deploy-to-fleet.py", "_topo_deploy_to_fleet", monkeypatch,
+              stub=("paramiko",))
+    assert m.SERVERS == OLD_DEPLOY_TO_FLEET
+    assert list(m.SERVERS) == list(OLD_DEPLOY_TO_FLEET)
+    assert m.PORTS == OLD_DEPLOY_TO_FLEET_PORTS
+    for v in m.SERVERS.values():
+        assert type(v["ports"]) is list
+    assert type(m.PORTS) is list
+
+
 def test_nightly_monitor_hosts_unchanged(monkeypatch):
     m = _load("monitoring/nightly_match_monitor.py", "_topo_nightly", monkeypatch,
               stub=("paramiko",))
@@ -210,13 +235,6 @@ def _topo_pairs():
     return set(topo.instances())
 
 
-def test_deploy_to_fleet_matches_the_module(monkeypatch):
-    m = _load("scripts/deploy-to-fleet.py", "_topo_deploy_to_fleet", monkeypatch,
-              stub=("paramiko",))
-    assert {k: v["host"] for k, v in m.SERVERS.items()} == OLD_KEY_TO_IP
-    assert {(v["host"], p) for v in m.SERVERS.values() for p in v["ports"]} == _topo_pairs()
-
-
 def test_host_key_pins_cover_exactly_the_fleet_and_the_data_server():
     import ktp_hostkeys
     expected = {h.ip: h.key for h in topo.GAME_HOSTS}
@@ -243,3 +261,45 @@ def test_shell_case_arms_name_exactly_the_fleet(rel):
     src = open(os.path.join(_ROOT, rel), encoding="utf-8").read()
     arms = set(re.findall(r"^\s*(\d+\.\d+\.\d+\.\d+)\)", src, re.M))
     assert arms == {h.ip for h in topo.GAME_HOSTS}
+
+
+# -- the freshness guard checks the module wherever it is reached --
+
+def _guard_call(src):
+    """The text of the one require_current(...) call in `src`."""
+    start = re.search(r"require_current\(\s*__file__", src).start() + len("require_current(")
+    depth, i = 1, start
+    while depth:
+        depth += {"(": 1, ")": -1}.get(src[i], 0)
+        i += 1
+    return src[start:i - 1]
+
+
+def _reaches_topology(src):
+    # Directly, or through deploy-to-fleet.py, which imports it.
+    body = re.sub(r"require_current\([^)]*\)", "", src)
+    return ("import ktp_fleet_topology" in body or "from ktp_fleet_topology import" in body
+            or '"deploy-to-fleet.py"' in body)
+
+
+def _guarded_callers():
+    out = {}
+    for name in sorted(os.listdir(_SCRIPTS)):
+        if not name.endswith(".py") or name == "ktp_script_freshness.py":
+            continue
+        src = open(os.path.join(_SCRIPTS, name), encoding="utf-8").read()
+        if "require_current(" in src and _reaches_topology(src):
+            out[name] = _guard_call(src)
+    return out
+
+
+def test_the_guarded_callers_of_the_module_are_the_expected_ones():
+    # Pinned so a detection that quietly matches nothing cannot pass the test below.
+    assert set(_guarded_callers()) == {
+        "deploy-to-fleet.py", "stage-wave.py", "ktp-wave-ledger.py",
+        "ktp-verify-deploy.py", "deploy-restart-script.py"}
+
+
+@pytest.mark.parametrize("name", sorted(_guarded_callers()))
+def test_each_guarded_caller_checks_the_module(name):
+    assert '"ktp_fleet_topology.py"' in _guarded_callers()[name]
