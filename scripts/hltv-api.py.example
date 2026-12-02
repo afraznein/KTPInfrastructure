@@ -39,10 +39,14 @@ AUTH_KEY = os.environ.get("HLTV_API_KEY", "") or ""  # or fill in here
 if not AUTH_KEY:
     sys.exit("AUTH_KEY/HLTV_API_KEY is empty — refusing to start "
              "(an empty compare authenticates anonymous requests)")
-# The 2026-08-06 rotation ran behind a dual-key window, because the fleet only
-# re-reads hltv_recorder.ini on a game-server restart. Closed 2026-08-08 once all
-# 24 instances were verified on the new key -- the window is the safe way to
-# rotate, and leaving it open is the way to waste one.
+# Set only while rotating: the fleet re-reads hltv_recorder.ini only on a game-server
+# restart, so the old key must keep working until every instance has the new one.
+# Empty it once the log shows no key=previous hits; a window left open wastes the rotation.
+PREVIOUS_AUTH_KEY = os.environ.get("HLTV_API_KEY_PREVIOUS", "") or ""  # or fill in here
+if PREVIOUS_AUTH_KEY and hmac.compare_digest(PREVIOUS_AUTH_KEY.encode("utf-8"),
+                                             AUTH_KEY.encode("utf-8")):
+    print("[HLTV-API] previous key equals the current key; ignoring it")
+    PREVIOUS_AUTH_KEY = ""
 PIPE_DIR = "/home/hltvserver/cmdpipes"
 VALID_PORTS = range(27020, 27045)
 
@@ -115,6 +119,34 @@ def validate_command(raw):
     elif len(parts) != 1:
         return None, f"{parts[0]} takes no arguments"
     return " ".join(parts), None
+
+
+def match_key(presented):
+    """Which configured key the header matches: "current", "previous" or None."""
+    p = presented.encode("utf-8", "surrogateescape")
+    # Both compares always run, so response timing does not say which key matched.
+    # An empty previous key is skipped: an empty compare matches a missing header.
+    current = hmac.compare_digest(p, AUTH_KEY.encode("utf-8"))
+    previous = bool(PREVIOUS_AUTH_KEY) and hmac.compare_digest(
+        p, PREVIOUS_AUTH_KEY.encode("utf-8"))
+    if current:
+        return "current"
+    if previous:
+        return "previous"
+    return None
+
+
+ACTOR_MAX_LEN = 64
+
+
+def sanitize_actor(raw):
+    """X-Admin-Actor made safe for one log line: printable ASCII, capped."""
+    if not raw:
+        return "-"
+    clean = "".join(c if " " <= c <= "~" else "?" for c in raw.strip())
+    if len(clean) > ACTOR_MAX_LEN:
+        clean = clean[:ACTOR_MAX_LEN] + "..."
+    return clean or "-"
 
 
 class ThreadingHTTPServer(ThreadingMixIn, HTTPServer):
@@ -286,7 +318,8 @@ class HLTVHandler(BaseHTTPRequestHandler):
     timeout = 10
 
     def log_message(self, format, *args):
-        print(f"[HLTV-API] {args[0]}")
+        key = getattr(self, "auth_key_used", None)
+        print(f"[HLTV-API] {args[0]}" + (f" key={key}" if key else ""))
 
     def send_json(self, code, data):
         try:
@@ -298,12 +331,12 @@ class HLTVHandler(BaseHTTPRequestHandler):
             pass
 
     def _check_auth(self):
-        auth = self.headers.get("X-Auth-Key", "")
-        # Timing-safe compare -- same class the Discord relay fixed in 1.1.0.
-        # bytes operands: str compare_digest raises TypeError on a non-ASCII
+        # Timing-safe compare in match_key -- same class the Discord relay fixed in
+        # 1.1.0. bytes operands: str compare_digest raises TypeError on a non-ASCII
         # header (a per-request 500 a client could spam).
-        if not hmac.compare_digest(auth.encode("utf-8", "surrogateescape"),
-                                   AUTH_KEY.encode("utf-8")):
+        matched = match_key(self.headers.get("X-Auth-Key", ""))
+        self.auth_key_used = matched or "none"
+        if matched is None:
             self.send_json(401, {"error": "Unauthorized"})
             return False
         return True
@@ -404,7 +437,9 @@ class HLTVHandler(BaseHTTPRequestHandler):
     def handle_restart(self, port):
         """Restart specific HLTV instance via systemctl"""
         service_name = f"hltv@{port}"
-        print(f"[HLTV-API] Restarting {service_name}...")
+        actor = sanitize_actor(self.headers.get("X-Admin-Actor", ""))
+        print(f"[HLTV-API] Restarting {service_name} (actor={actor}, "
+              f"key={getattr(self, 'auth_key_used', 'none')})...")
 
         try:
             result = subprocess.run(
@@ -445,5 +480,6 @@ if __name__ == "__main__":
     print(f"[HLTV-API]   POST /hltv/<port>/restart - Restart HLTV instance")
     print(f"[HLTV-API]   GET  /hltv/<port>/state   - Recording state")
     print(f"[HLTV-API]   GET  /health              - Health check")
+    print(f"[HLTV-API] Previous-key window: {'OPEN' if PREVIOUS_AUTH_KEY else 'closed'}")
     server = ThreadingHTTPServer(("0.0.0.0", API_PORT), HLTVHandler)
     server.serve_forever()
