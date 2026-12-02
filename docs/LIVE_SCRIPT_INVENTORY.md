@@ -184,10 +184,10 @@ DRIFT 1, TEMPLATED 1, EXTERNAL 5, MATCH 136 (11 of them RETIRED).
 - `/home/hltvserver/hltv-wrapper.sh` `26f31b0a` = `KTPInfrastructure:scripts/hltv-wrapper.sh` @ `5df1d26d2a`
 - `/opt/hlstatsx/scripts/hlstats.pl` `747a8d10` = `KTPHLStatsX:scripts/hlstats.pl` @ `81f7790b4e`
 - `/opt/lan-web/app/admin_audit.py` `18ccbfb7` = `KTPInfrastructure:sites/lan-web/app/admin_audit.py` @ `2091ed89eb`
-- `/opt/lan-web/app/audit.py` `446dd2de` = `KTPInfrastructure:sites/lan-web/app/audit.py` @ `d8ed5e7383`
+- `/opt/lan-web/app/audit.py` `446dd2de` = `KTPInfrastructure:sites/lan-web/app/audit.py` @ `d8ed5e7383` SUPERSEDED
 - `/opt/lan-web/app/auth.py` `9b1f81f6` = `KTPInfrastructure:sites/lan-web/app/auth.py` @ `a12be3e8f9`
 - `/opt/lan-web/app/awards.py` `c74f11bc` = `KTPInfrastructure:sites/lan-web/app/awards.py` @ `a12be3e8f9`
-- `/opt/lan-web/app/bracket.py` `7d173ed3` = `KTPInfrastructure:sites/lan-web/app/bracket.py` @ `d8ed5e7383`
+- `/opt/lan-web/app/bracket.py` `7d173ed3` = `KTPInfrastructure:sites/lan-web/app/bracket.py` @ `d8ed5e7383` SUPERSEDED
 - `/opt/lan-web/app/common.py` `398d527c` = `KTPInfrastructure:sites/lan-web/app/common.py` @ `f36b49e560`
 - `/opt/lan-web/app/config.py` `bacb0a4f` = `KTPInfrastructure:sites/lan-web/app/config.py` @ `62c03e2cd8`
 - `/opt/lan-web/app/db.py` `4886535f` = `KTPInfrastructure:sites/lan-web/app/db.py` @ `5cc14ecdc0`
@@ -230,7 +230,7 @@ DRIFT 1, TEMPLATED 1, EXTERNAL 5, MATCH 136 (11 of them RETIRED).
 - `/usr/local/bin/ktp-corpus-integrity-guard` `244671a3` = `KTPInfrastructure:scripts/ktp-corpus-integrity-guard.sh` @ `e293313d56`
 - `/usr/local/bin/ktp-corpus-offsite.sh` `024385ce` = `KTPInfrastructure:scripts/ktp-corpus-offsite.sh` @ `061f221042`
 - `/usr/local/bin/ktp-credential-carrier-purge.sh` `11bcd4a9` = `KTPInfrastructure:scripts/ktp-credential-carrier-purge.sh` @ `ebd41aa29a`
-- `/usr/local/bin/ktp-data-server-health.sh` `55cbf517` = `KTPInfrastructure:scripts/ktp-data-server-health.sh` @ `aaff71d112`
+- `/usr/local/bin/ktp-data-server-health.sh` `55cbf517` = `KTPInfrastructure:scripts/ktp-data-server-health.sh` @ `aaff71d112` SUPERSEDED (the aggregator work-done leg is owed an install)
 - `/usr/local/bin/ktp-db-offsite.sh` `b17911a5` = `KTPInfrastructure:scripts/ktp-db-offsite.sh` @ `4a1fa4be92`
 - `/usr/local/bin/ktp-demo-cleanup-auto.sh` `f8de2a81` = `KTPInfrastructure:scripts/ktp-demo-cleanup-auto.sh` @ `930c5434a0`
 - `/usr/local/bin/ktp-demo-offsite.sh` `7bfe04b2` = `KTPInfrastructure:scripts/ktp-demo-offsite.sh` @ `465c4e32dd`

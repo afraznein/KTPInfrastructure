@@ -163,6 +163,17 @@ def test_returns_none_for_garbage():
     assert parse_spike_line("[KTP_SPIKE] full=") is None  # incomplete
 
 
+def test_returns_none_for_chat_quoting_the_format():
+    """A player can type the umbrella format into chat; the server logs it after the
+    timestamp, so only a tag directly after the timestamp is a real record."""
+    line = ('L 05/04/2026 - 13:45:58: "x<5><STEAM_0:0:1><Allies>" say "[KTP_SPIKE] '
+            'full=158.761ms read=0.005ms phys=158.700ms misc1=0.000ms send=0.010ms '
+            'post=0.000ms steam=0.001ms gap=0.045ms"')
+    assert parse_spike_line(line) is None
+    assert parse_spike_line(line.split('say "', 1)[0].split(": ", 1)[0] + ": "
+                            + line.split('say "', 1)[1].rstrip('"')) is not None
+
+
 def test_returns_none_for_match_lines():
     """Match-flow log lines (`[KTPMatchHandler.amxx] [KTP] event=…`) must
     not be misidentified — they're frequent and would pollute the
