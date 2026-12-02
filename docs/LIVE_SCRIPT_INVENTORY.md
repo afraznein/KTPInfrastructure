@@ -123,7 +123,9 @@ inventoried were added from the same read.
 A second group went live about 00:35-00:45 ET on 2026-12-02 and was re-read the same way: on the data
 server `ktp-hitreg-score.sh` and `ktp-credential-carrier-purge.sh` (new rows) and
 `/opt/lan-web/tools/reset_for_event.py`; on all five game hosts `ktp-report-core` and
-`ktp-fleet-health.sh`, installed directly rather than by `ktp-install`. Each equals `main`.
+`ktp-fleet-health.sh`, installed directly rather than by `ktp-install`. Each equalled `main` when read.
+#965 then changed `reset_for_event.py` and five `lan-web/app` modules after that deploy, so those rows
+carry `SUPERSEDED` again.
 
 Still `SUPERSEDED` after the read, because the box is behind `main`: `/opt/lan-web/tools/lan_admin.py`
 (it still equals its pinned blob), and on the game hosts `ktp-scheduled-restart.sh`, which was not
@@ -209,7 +211,7 @@ DRIFT 1, TEMPLATED 1, EXTERNAL 5, MATCH 136 (11 of them RETIRED).
 - `/opt/lan-web/tools/backfill_thumbs.py` `79033be3` = `KTPInfrastructure:sites/lan-web/tools/backfill_thumbs.py` @ `a12be3e8f9`
 - `/opt/lan-web/tools/lan_admin.py` `5a8b3bbd` = `KTPInfrastructure:sites/lan-web/tools/lan_admin.py` @ `a12be3e8f9` SUPERSEDED
 - `/opt/lan-web/tools/load_match_scoreboard.py` `5e7f98c0` = `KTPInfrastructure:sites/lan-web/tools/load_match_scoreboard.py` @ `a12be3e8f9`
-- `/opt/lan-web/tools/reset_for_event.py` `4abbe576` = `KTPInfrastructure:sites/lan-web/tools/reset_for_event.py` @ `b405e4bacc`
+- `/opt/lan-web/tools/reset_for_event.py` `4abbe576` = `KTPInfrastructure:sites/lan-web/tools/reset_for_event.py` @ `b405e4bacc` SUPERSEDED
 - `/opt/lan-web/tools/seed_awards.py` `f50f1f3a` = `KTPInfrastructure:sites/lan-web/tools/seed_awards.py` @ `a12be3e8f9`
 - `/opt/support-web/app/a2s.py` `63edfac7` = `KTPInfrastructure:services/support-poller/app/a2s.py` @ `3e9e398e5d`
 - `/opt/support-web/app/hostname.py` `82766609` = `KTPInfrastructure:services/support-poller/app/hostname.py` @ `3e9e398e5d`
