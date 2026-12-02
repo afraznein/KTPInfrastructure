@@ -658,18 +658,10 @@ keep it honest:
   reverse of how the line above reads if you take it as one test.
   The producers that are neither, and post fire-and-forget, carry the full defect
   today: `hltv-restart-all.sh` — the only other thing that alerts on HLTV at all —
-  `ktp-backup-watchdog.sh`, which prints `(alert sent)` whatever the relay
-  answered, `ktp-post-reboot-verify.sh`, which appends `|| true`, and
-  `ktp-scheduled-kernel-reboot.sh`, which does the same. ⚠️ **The kernel-reboot
-  exemption below is about BOUNDING only** — it does not excuse that producer from
-  the delivery check, and the two are separate properties.
-- ⛔ **`ktp-kernel-reboot.service` is the one deliberate exemption, and bounding
-  it would be worse than the hang.** The script disables its own timer and
-  enables the post-reboot verifier before calling `systemctl reboot`; a SIGTERM
-  inside that window leaves the one-shot permanently disarmed on the old kernel
-  with a verifier armed for someone else's boot. Its real unbounded waits are
-  two `mysql` idle-gate queries, and the place to bound those is the script's own
-  abort path, which already posts and exits 0.
+  and `ktp-backup-watchdog.sh`, which prints `(alert sent)` whatever the relay
+  answered. *(The data-server kernel-reboot pair, which also posted with
+  `|| true`, was deleted from this repo on 2026-12-02 as spent; its timer is
+  disabled on the box.)*
 - Every incident that reaches this estate should end with a row in the table at
   the top of this document. That table is the argument for the whole file: five
   entries, five checks that exist now, and each one built after the outage that
