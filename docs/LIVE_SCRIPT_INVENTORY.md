@@ -163,8 +163,8 @@ DRIFT 1, TEMPLATED 1, EXTERNAL 5, MATCH 134 (11 of them RETIRED).
 | `/opt/hlstatsx/scripts/hlstats-awards.pl` | `c2c1f750` | EXTERNAL | — | upstream HLstatsX:CE, not carried in KTPHLStatsX |
 | `/opt/hlstatsx/scripts/hlstats-resolve.pl` | `a2d98cd3` | EXTERNAL | — | upstream HLstatsX:CE, not carried in KTPHLStatsX |
 | `/opt/hlstatsx/scripts/proxy-daemon.pl` | `7bc0f6c3` | EXTERNAL | — | upstream HLstatsX:CE, not carried in KTPHLStatsX |
-| `/opt/hud-observer/backend/src/app.ts` | `b8e5e0c3` | EXTERNAL | — | KTPHudObserver, maintained upstream by a collaborator; equal to upstream main after LF normalisation |
-| `/opt/ktp-tier2-runner/actions-runner/runsvc.sh` | `aa5d79f1` | EXTERNAL | — | GitHub Actions runner |
+| `/opt/hud-observer/backend/src/app.ts` | `93f7d7d6` | EXTERNAL | — | KTPHudObserver, maintained upstream by a collaborator; md5 re-read 2026-12-02 (was `b8e5e0c3`), not compared with upstream since |
+| `/opt/ktp-tier2-runner/actions-runner/runsvc.sh` | `54a82414` | EXTERNAL | — | GitHub Actions runner; md5 re-read 2026-12-02 (was `aa5d79f1`) |
 | `/opt/hlstatsx/scripts/selftest-getproperties.pl` | `ef4e9542` | MATCH | `KTPHLStatsX:scripts/selftest-getproperties.pl` @ `7ca69892b4` | an older version than the repo's tip |
 | `/usr/local/bin/ktp-tier2-stack-drift.py` | `27f5d29b` | MATCH | `KTPInfrastructure:scripts/ktp-tier2-stack-drift.py` @ `e8e6ec206f` | the repo's tip as of 2026-12-02 |
 
