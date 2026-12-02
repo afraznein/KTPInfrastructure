@@ -127,9 +127,11 @@ server `ktp-hitreg-score.sh` and `ktp-credential-carrier-purge.sh` (new rows) an
 #965 then changed `reset_for_event.py` and five `lan-web/app` modules after that deploy, so those rows
 carry `SUPERSEDED` again.
 
-Still `SUPERSEDED` after the read, because the box is behind `main`: `/opt/lan-web/tools/lan_admin.py`
-(it still equals its pinned blob), and on the game hosts `ktp-scheduled-restart.sh`, which was not
-re-read. Also on the game hosts, `ktp-log-rotation.sh` is added on all five and the
+Still `SUPERSEDED` after the read, because the box is behind `main`: on the game hosts
+`ktp-scheduled-restart.sh`, which was not re-read. *(2026-12-02: `lan_admin.py` was listed here too; it
+was installed at `d8ed5e7383` that day, with `reset_for_event.py`, after the #965 deploy, and the five
+#965 app files were re-read equal to `main`. The four #966 scripts were reinstalled the same day, together with
+`ktp_hostkeys.py`, which they now import.)* Also on the game hosts, `ktp-log-rotation.sh` is added on all five and the
 `ktp-kernel-update.sh` rows are gone: it was removed from all five hosts on 2026-12-02 and deleted from
 this repo the same day.
 
@@ -174,7 +176,7 @@ DRIFT 1, TEMPLATED 1, EXTERNAL 5, MATCH 136 (11 of them RETIRED).
 | `/opt/hud-observer/backend/src/app.ts` | `93f7d7d6` | EXTERNAL | — | KTPHudObserver, maintained upstream by a collaborator; md5 re-read 2026-12-02 (was `b8e5e0c3`), not compared with upstream since |
 | `/opt/ktp-tier2-runner/actions-runner/runsvc.sh` | `54a82414` | EXTERNAL | — | GitHub Actions runner; md5 re-read 2026-12-02 (was `aa5d79f1`) |
 | `/opt/hlstatsx/scripts/selftest-getproperties.pl` | `ef4e9542` | MATCH | `KTPHLStatsX:scripts/selftest-getproperties.pl` @ `7ca69892b4` | an older version than the repo's tip |
-| `/usr/local/bin/ktp-tier2-stack-drift.py` | `27f5d29b` | MATCH | `KTPInfrastructure:scripts/ktp-tier2-stack-drift.py` @ `e8e6ec206f` | SUPERSEDED: #966 changed the source after this read; the repo's tip as of 2026-12-02 |
+| `/usr/local/bin/ktp-tier2-stack-drift.py` | `a7e12155` | MATCH | `KTPInfrastructure:scripts/ktp-tier2-stack-drift.py` @ `d8ed5e7383` | reinstalled 2026-12-02 with #966 (pinned host keys) |
 
 <details><summary>85 files match the tip of their source</summary>
 
@@ -182,10 +184,10 @@ DRIFT 1, TEMPLATED 1, EXTERNAL 5, MATCH 136 (11 of them RETIRED).
 - `/home/hltvserver/hltv-wrapper.sh` `26f31b0a` = `KTPInfrastructure:scripts/hltv-wrapper.sh` @ `5df1d26d2a`
 - `/opt/hlstatsx/scripts/hlstats.pl` `747a8d10` = `KTPHLStatsX:scripts/hlstats.pl` @ `81f7790b4e`
 - `/opt/lan-web/app/admin_audit.py` `18ccbfb7` = `KTPInfrastructure:sites/lan-web/app/admin_audit.py` @ `2091ed89eb`
-- `/opt/lan-web/app/audit.py` `0cd0645a` = `KTPInfrastructure:sites/lan-web/app/audit.py` @ `a12be3e8f9` SUPERSEDED
+- `/opt/lan-web/app/audit.py` `446dd2de` = `KTPInfrastructure:sites/lan-web/app/audit.py` @ `d8ed5e7383`
 - `/opt/lan-web/app/auth.py` `9b1f81f6` = `KTPInfrastructure:sites/lan-web/app/auth.py` @ `a12be3e8f9`
 - `/opt/lan-web/app/awards.py` `c74f11bc` = `KTPInfrastructure:sites/lan-web/app/awards.py` @ `a12be3e8f9`
-- `/opt/lan-web/app/bracket.py` `217765a6` = `KTPInfrastructure:sites/lan-web/app/bracket.py` @ `a12be3e8f9` SUPERSEDED
+- `/opt/lan-web/app/bracket.py` `7d173ed3` = `KTPInfrastructure:sites/lan-web/app/bracket.py` @ `d8ed5e7383`
 - `/opt/lan-web/app/common.py` `398d527c` = `KTPInfrastructure:sites/lan-web/app/common.py` @ `f36b49e560`
 - `/opt/lan-web/app/config.py` `bacb0a4f` = `KTPInfrastructure:sites/lan-web/app/config.py` @ `62c03e2cd8`
 - `/opt/lan-web/app/db.py` `4886535f` = `KTPInfrastructure:sites/lan-web/app/db.py` @ `5cc14ecdc0`
@@ -199,9 +201,9 @@ DRIFT 1, TEMPLATED 1, EXTERNAL 5, MATCH 136 (11 of them RETIRED).
 - `/opt/lan-web/app/parse.py` `71f46795` = `KTPInfrastructure:sites/lan-web/app/parse.py` @ `a12be3e8f9`
 - `/opt/lan-web/app/photos.py` `94704e4a` = `KTPInfrastructure:sites/lan-web/app/photos.py` @ `99ed0a1353`
 - `/opt/lan-web/app/placements.py` `bd103845` = `KTPInfrastructure:sites/lan-web/app/placements.py` @ `a12be3e8f9`
-- `/opt/lan-web/app/schedule.py` `a76a501f` = `KTPInfrastructure:sites/lan-web/app/schedule.py` @ `a12be3e8f9` SUPERSEDED
-- `/opt/lan-web/app/seeding.py` `75d137ed` = `KTPInfrastructure:sites/lan-web/app/seeding.py` @ `a12be3e8f9` SUPERSEDED
-- `/opt/lan-web/app/site_gate.py` `d5ea8d71` = `KTPInfrastructure:sites/lan-web/app/site_gate.py` @ `a12be3e8f9` SUPERSEDED
+- `/opt/lan-web/app/schedule.py` `d6865e14` = `KTPInfrastructure:sites/lan-web/app/schedule.py` @ `d8ed5e7383`
+- `/opt/lan-web/app/seeding.py` `9ec7058f` = `KTPInfrastructure:sites/lan-web/app/seeding.py` @ `d8ed5e7383`
+- `/opt/lan-web/app/site_gate.py` `bb2b4b00` = `KTPInfrastructure:sites/lan-web/app/site_gate.py` @ `d8ed5e7383`
 - `/opt/lan-web/app/standings.py` `c7760a21` = `KTPInfrastructure:sites/lan-web/app/standings.py` @ `a12be3e8f9`
 - `/opt/lan-web/app/stat_awards.py` `9f223b0f` = `KTPInfrastructure:sites/lan-web/app/stat_awards.py` @ `a12be3e8f9`
 - `/opt/lan-web/app/stations.py` `e09ec9e0` = `KTPInfrastructure:sites/lan-web/app/stations.py` @ `a12be3e8f9`
@@ -209,9 +211,9 @@ DRIFT 1, TEMPLATED 1, EXTERNAL 5, MATCH 136 (11 of them RETIRED).
 - `/opt/lan-web/app/veto.py` `7b5b43b2` = `KTPInfrastructure:sites/lan-web/app/veto.py` @ `a12be3e8f9`
 - `/opt/lan-web/migrate.py` `b35332b7` = `KTPInfrastructure:sites/lan-web/migrate.py` @ `a12be3e8f9`
 - `/opt/lan-web/tools/backfill_thumbs.py` `79033be3` = `KTPInfrastructure:sites/lan-web/tools/backfill_thumbs.py` @ `a12be3e8f9`
-- `/opt/lan-web/tools/lan_admin.py` `5a8b3bbd` = `KTPInfrastructure:sites/lan-web/tools/lan_admin.py` @ `a12be3e8f9` SUPERSEDED
+- `/opt/lan-web/tools/lan_admin.py` `a381527f` = `KTPInfrastructure:sites/lan-web/tools/lan_admin.py` @ `d8ed5e7383`
 - `/opt/lan-web/tools/load_match_scoreboard.py` `5e7f98c0` = `KTPInfrastructure:sites/lan-web/tools/load_match_scoreboard.py` @ `a12be3e8f9`
-- `/opt/lan-web/tools/reset_for_event.py` `4abbe576` = `KTPInfrastructure:sites/lan-web/tools/reset_for_event.py` @ `b405e4bacc` SUPERSEDED
+- `/opt/lan-web/tools/reset_for_event.py` `36a75c66` = `KTPInfrastructure:sites/lan-web/tools/reset_for_event.py` @ `d8ed5e7383`
 - `/opt/lan-web/tools/seed_awards.py` `f50f1f3a` = `KTPInfrastructure:sites/lan-web/tools/seed_awards.py` @ `a12be3e8f9`
 - `/opt/support-web/app/a2s.py` `63edfac7` = `KTPInfrastructure:services/support-poller/app/a2s.py` @ `3e9e398e5d`
 - `/opt/support-web/app/hostname.py` `82766609` = `KTPInfrastructure:services/support-poller/app/hostname.py` @ `3e9e398e5d`
@@ -220,7 +222,7 @@ DRIFT 1, TEMPLATED 1, EXTERNAL 5, MATCH 136 (11 of them RETIRED).
 - `/usr/local/bin/amxx_version.py` `14ab2761` = `KTPInfrastructure:scripts/amxx_version.py` @ `fb5615d5a4`
 - `/usr/local/bin/check-hltv-api-drift.py` `7e4840af` = `KTPInfrastructure:scripts/check-hltv-api-drift.py` @ `229b3c339f`
 - `/usr/local/bin/hlstatsx-ingest-monitor.py` `4227fc71` = `KTPInfrastructure:scripts/hlstatsx-ingest-monitor.py` @ `5839a4c8f6`
-- `/usr/local/bin/hltv-demo-renamer.py` `6b12c9c1` = `KTPInfrastructure:scripts/hltv-demo-renamer.py` @ `930c5434a0` SUPERSEDED
+- `/usr/local/bin/hltv-demo-renamer.py` `849205c1` = `KTPInfrastructure:scripts/hltv-demo-renamer.py` @ `d8ed5e7383`
 - `/usr/local/bin/hltv-restart-all.sh` `72796361` = `KTPInfrastructure:scripts/hltv-restart-all.sh` @ `762610601f`
 - `/usr/local/bin/ktp-ac-retention.sh` `60fcce03` = `KTPInfrastructure:scripts/ktp-ac-retention.sh` @ `a5c4e80988`
 - `/usr/local/bin/ktp-alert-routing.sh` `b0a0dd5b` = `KTPInfrastructure:scripts/ktp-alert-routing.sh` @ `90bbe10713`
@@ -249,7 +251,7 @@ DRIFT 1, TEMPLATED 1, EXTERNAL 5, MATCH 136 (11 of them RETIRED).
 - `/usr/local/bin/ktp-migrations-applied-check.sh` `879fee42` = `KTPInfrastructure:scripts/ktp-migrations-applied-check.sh` @ `7d7f2118f0`
 - `/usr/local/bin/ktp-organize-hltv-demos.sh` `18050bf4` = `KTPInfrastructure:scripts/ktp-organize-hltv-demos.sh` @ `930c5434a0`
 - `/usr/local/bin/ktp-perf-rollup` `323f7460` = `KTPInfrastructure:scripts/ktp-perf-rollup.py` @ `1d52ada77c`
-- `/usr/local/bin/ktp-precache-audit` `29d40587` = `KTPInfrastructure:scripts/precache_audit.py` @ `90bbe10713` SUPERSEDED
+- `/usr/local/bin/ktp-precache-audit` `d12a4372` = `KTPInfrastructure:scripts/precache_audit.py` @ `d8ed5e7383`
 - `/usr/local/bin/ktp-render-banlist.sh` `0a642cd3` = `KTPInfrastructure:scripts/ktp-render-banlist.sh` @ `74310c25e0`
 - `/usr/local/bin/ktp-restore-test.sh` `5da906c6` = `KTPInfrastructure:scripts/ktp-restore-test.sh` @ `e6646c7fa0`
 - `/usr/local/bin/ktp-soak-verify` `77d9ab74` = `KTPInfrastructure:scripts/ktp-soak-verify.py` @ `49077bb460`
@@ -257,7 +259,8 @@ DRIFT 1, TEMPLATED 1, EXTERNAL 5, MATCH 136 (11 of them RETIRED).
 - `/usr/local/bin/ktp-stats-export.py` `728a1374` = `KTPInfrastructure:scripts/ktp-stats-export.py` @ `75a595e423`
 - `/usr/local/bin/ktp-systemd-alert` `c7e6b35d` = `KTPInfrastructure:scripts/ktp-systemd-alert.py` @ `fe293f20db`
 - `/usr/local/bin/ktp-tier2-heartbeat.sh` `921c4389` = `KTPInfrastructure:scripts/ktp-tier2-heartbeat.sh` @ `fce44f05f1`
-- `/usr/local/bin/ktp-verify-deploy` `73597f5e` = `KTPInfrastructure:scripts/ktp-verify-deploy.py` @ `49077bb460` SUPERSEDED
+- `/usr/local/bin/ktp-verify-deploy` `429fbbff` = `KTPInfrastructure:scripts/ktp-verify-deploy.py` @ `d8ed5e7383`
+- `/usr/local/bin/ktp_hostkeys.py` `b80a1051` = `KTPInfrastructure:scripts/ktp_hostkeys.py` @ `d8ed5e7383`
 - `/usr/local/bin/ktp_script_freshness.py` `be882fbc` = `KTPInfrastructure:scripts/ktp_script_freshness.py` @ `b09e00ed72`
 - `/usr/local/bin/own_weapon_kills.py` `0f35b21a` = `KTPInfrastructure:scripts/own_weapon_kills.py` @ `d2a8f1f4dc`
 - `/usr/local/bin/verify-hltv-demo-renamer.sh` `4049bbba` = `KTPInfrastructure:scripts/verify-hltv-demo-renamer.sh` @ `a26727c372`
