@@ -3,11 +3,10 @@
 - Deleted as spent: `scripts/ktp-kernel-update.sh` (already removed from all
   five game hosts), the data-server kernel-reboot pair
   (`ktp-scheduled-kernel-reboot.sh`, `ktp-post-reboot-verify.sh`,
-  `systemd/ktp-kernel-reboot.{service,timer}`) and `scripts/stage-mp-logecho.py`.
-  `stage-mp-logecho.py` leaves the freshness-guard list in
-  `tests/unit/test_fleet_script_freshness.py`, the two kernel-reboot producers
-  leave `ktp_alert_routing.PRODUCER_LANE`, and their README and runbook entries
-  go with them.
+  `systemd/ktp-kernel-reboot.{service,timer}`). The two kernel-reboot producers
+  leave `ktp_alert_routing.PRODUCER_LANE`, their README and runbook entries go
+  with them, and the oneshot-timeout test loses its real-file opt-out assertion,
+  whose only subject was `ktp-kernel-reboot.service`.
 - `docs/LIVE_SCRIPT_INVENTORY.md` is re-pinned from a read-only hash of every
   data-server path after the 2026-12-01 installs: rows whose live md5 equals
   `main` lose `SUPERSEDED`, both `UNVERIFIABLE-PIN` rows close, installed files

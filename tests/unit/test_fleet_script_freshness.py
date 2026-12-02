@@ -67,6 +67,7 @@ GUARDED = {
     "ktp-wave-ledger.py": "writes the ledger reconcile is blind without",
     "ktp-verify-deploy.py": "issues the 24/24 verdict a wave is judged by",
     "deploy-restart-script.py": "replaces the nightly restart script on every game host",
+    "stage-mp-logecho.py": "edits dodserver.cfg on every instance",
     "stage-runner.py": "stages artifacts onto the Tier-2 runner",
     "sync-runner-stack.py": "overwrites the Tier-2 runner stack",
     "install-game-files-manifest.py":
