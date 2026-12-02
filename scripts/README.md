@@ -476,6 +476,12 @@ cp hltv-api.py.example hltv-api.py
 # Edit hltv-api.py and fill in AUTH_KEY
 ```
 
+**Key rotation:** set `PREVIOUS_AUTH_KEY` (or `HLTV_API_KEY_PREVIOUS`) to the old key while
+the fleet moves to the new one; it is accepted only while non-empty. Each request's log
+line ends `key=current`, `key=previous` or `key=none` (never the key itself), so the window
+can be closed once `key=previous` stops appearing. `/restart` also logs `X-Admin-Actor`,
+printable ASCII only and capped at 64 characters, or `-` when the header is absent.
+
 **Deployed to:** `/home/hltvserver/hltv-api.py` (data server)
 
 **Service:** `/etc/systemd/system/hltv-api.service`
