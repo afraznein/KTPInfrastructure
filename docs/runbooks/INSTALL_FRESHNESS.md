@@ -170,6 +170,13 @@ the two things it deliberately does not do: `docs/DEPLOY_MANIFEST.md`.
 installs first**. The other way round, the verifier fails at import — a verifier
 that would have given a wrong answer becomes one that gives none.
 
+The same holds for `ktp_hostkeys.py` (pinned SSH host keys): `ktp-verify-deploy`,
+`ktp-precache-audit`, `hltv-demo-renamer.py` and `ktp-tier2-stack-drift.py` import it
+from their own directory, so **install `scripts/ktp_hostkeys.py` to
+`/usr/local/bin/ktp_hostkeys.py` with `ktp-install` before any of them**. Freshness-guarded
+callers list it in `also`, so a copy placed without `ktp-install` has no manifest row and
+`ktp-verify-deploy` refuses.
+
 ### Install steps (not performed)
 
 ```bash

@@ -3,6 +3,9 @@
 post-JIT (since 2026-04-24 03 AM ET activation)."""
 import io, sys, paramiko
 from concurrent.futures import ThreadPoolExecutor, as_completed
+import os
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "scripts"))
+from ktp_hostkeys import pinned_host_key_policy  # noqa: E402
 
 sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8')
 
@@ -32,7 +35,7 @@ def _fleet_ssh_password():
 
 def grep_one(label, host):
     c = paramiko.SSHClient()
-    c.set_missing_host_key_policy(paramiko.AutoAddPolicy())
+    c.set_missing_host_key_policy(pinned_host_key_policy())
     c.connect(host, username='dodserver', password=_fleet_ssh_password(), timeout=15,
               allow_agent=False, look_for_keys=False)
     parts = []

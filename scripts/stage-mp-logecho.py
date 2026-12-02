@@ -31,6 +31,7 @@ except ImportError:
 # Fleet-writing entry point: refuse to run from a checkout behind origin/main
 # (ktp_script_freshness.py). An older copy never SEES the flags it lacks.
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from ktp_hostkeys import pinned_host_key_policy  # noqa: E402
 from ktp_script_freshness import require_current  # noqa: E402
 
 SERVERS = {
@@ -103,7 +104,7 @@ def main():
     ap.add_argument('--hosts')
     ap.add_argument('--dry-run', action='store_true')
     args = ap.parse_args()
-    require_current(__file__,
+    require_current(__file__, also=["ktp_hostkeys.py"],
                     purpose="edit dodserver.cfg on every instance")
     targets = list(SERVERS) if not args.hosts else [h.strip() for h in args.hosts.split(',')]
     for t in targets:
@@ -115,7 +116,7 @@ def main():
     for name in targets:
         print(f"\n===== {name} ({SERVERS[name]}) =====")
         ssh = paramiko.SSHClient()
-        ssh.set_missing_host_key_policy(paramiko.AutoAddPolicy())
+        ssh.set_missing_host_key_policy(pinned_host_key_policy())
         try:
             ssh.connect(SERVERS[name], username='dodserver', password=pw, timeout=20)
             _, out, err = ssh.exec_command(cmd, timeout=120)

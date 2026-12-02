@@ -70,6 +70,8 @@ import sys
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from ktp_hostkeys import pinned_host_key_policy  # noqa: E402
 
 try:
     import paramiko
@@ -151,7 +153,7 @@ def harvest(host: str, password: str, date: str, want_detail: bool, timeout: int
     about the other returns a clean, wrong zero.
     """
     cli = paramiko.SSHClient()
-    cli.set_missing_host_key_policy(paramiko.AutoAddPolicy())
+    cli.set_missing_host_key_policy(pinned_host_key_policy())
     try:
         cli.connect(host, username=SSH_USER, password=password,
                     timeout=timeout, banner_timeout=timeout, auth_timeout=timeout)

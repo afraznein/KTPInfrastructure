@@ -87,6 +87,8 @@ EXEMPT = {
         "a systemd daemon deployed to /home/hltvserver, not run from a checkout",
     "audit_redact.py":
         "library; no entry point to gate",
+    "ktp_hostkeys.py":
+        "library; its CLI only reads a local known_hosts file",
     "build-game-files-manifest.py":
         "builds a local manifest; its remote reads do not change fleet state",
     "audit-distribute-drift.py":

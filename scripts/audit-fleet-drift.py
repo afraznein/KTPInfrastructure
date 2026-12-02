@@ -70,6 +70,7 @@ import paramiko
 # without scripts/ on sys.path, and a silent ImportError here would publish the
 # unredacted report.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from ktp_hostkeys import pinned_host_key_policy  # noqa: E402
 from audit_redact import redact_diagnostic, redact_snapshot  # noqa: E402
 import ktp_exit_codes  # noqa: E402
 
@@ -263,7 +264,7 @@ def snapshot_payload(out, err):
 def run_snapshot(host_info):
     """Run the snapshot script on one host, return (name, snapshot_text, error)."""
     ssh = paramiko.SSHClient()
-    ssh.set_missing_host_key_policy(paramiko.AutoAddPolicy())
+    ssh.set_missing_host_key_policy(pinned_host_key_policy())
     try:
         connect_kwargs = {
             'hostname': host_info['host'],

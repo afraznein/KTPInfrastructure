@@ -60,6 +60,8 @@ import posixpath
 import stat
 import subprocess
 import sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from ktp_hostkeys import pinned_host_key_policy  # noqa: E402
 
 # paramiko is imported in main(), not here: the exclude parsing and the local
 # walk are what tests/unit exercises, and a hard import would make the module
@@ -233,7 +235,7 @@ def main() -> int:
     key = os.environ.get("DATA_SSH_KEY", os.path.expanduser("~/.ssh/id_ed25519"))
 
     client = paramiko.SSHClient()
-    client.set_missing_host_key_policy(paramiko.AutoAddPolicy())
+    client.set_missing_host_key_policy(pinned_host_key_policy())
     try:
         client.connect(host, username=user, key_filename=key, timeout=30,
                        allow_agent=False, look_for_keys=False)

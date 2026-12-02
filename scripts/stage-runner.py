@@ -97,6 +97,7 @@ except ImportError:
     sys.exit(1)
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from ktp_hostkeys import pinned_host_key_policy  # noqa: E402
 
 # Fleet-writing entry point: refuse to run from a checkout behind origin/main
 # (ktp_script_freshness.py). An older copy never SEES the flags it lacks.
@@ -150,7 +151,7 @@ def connect():
     if not HOST:
         sys.exit("FATAL: KTP_TIER2_SSH_HOST is unset. Set it -- this tool ships no default host.")
     ssh = paramiko.SSHClient()
-    ssh.set_missing_host_key_policy(paramiko.AutoAddPolicy())
+    ssh.set_missing_host_key_policy(pinned_host_key_policy())
     ssh.connect(HOST, username=USER, password=os.environ.get("KTP_TIER2_SSH_PASSWORD") or None,
                 timeout=30)
     return ssh
@@ -283,7 +284,7 @@ def main():
     ap.add_argument("--allow-untracked", action="store_true",
                     help="Stage a plugin that is not a known test-mode plugin.")
     args = ap.parse_args()
-    require_current(__file__, also=["runner_manifest.py"],
+    require_current(__file__, also=["runner_manifest.py", "ktp_hostkeys.py"],
                     purpose="stage artifacts onto the Tier-2 runner")
 
     if args.show or args.check:
