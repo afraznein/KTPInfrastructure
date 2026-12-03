@@ -256,8 +256,14 @@ Scheduled restart script for game servers with Discord notification.
 **Setup:**
 ```bash
 cp ktp-scheduled-restart.sh.example ktp-scheduled-restart.sh
-# Edit ktp-scheduled-restart.sh and fill in Discord credentials and server IPs
+# Fill in CHANNEL_KTP and CHANNEL_EXTERNAL. The relay secret is read from
+# /etc/ktp/discord-relay.conf on the host and never goes in this file.
 ```
+
+Ship it with `deploy-restart-script.py`, which refuses a copy that differs from the
+`.example` in anything but those two values. See
+[docs/runbooks/SCHEDULED_RESTART_LINEAGES.md](../docs/runbooks/SCHEDULED_RESTART_LINEAGES.md)
+before editing or deploying it.
 
 **Deployed to:** `/home/dodserver/ktp-scheduled-restart.sh` (game servers)
 

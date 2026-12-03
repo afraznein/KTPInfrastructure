@@ -406,7 +406,7 @@ Before → after, per producer. "Messages" is what a reader sees; POSTs are HTTP
 |---|---|---|---|---|
 | `hltv-restart-all.sh` | 4 msg/day (2 runs × 2 channels) | **0 on a clean day** | — | 2 runs × 2 channels, silent unless partial/failed or first-green-after-bad |
 | `ktp-scheduled-restart.sh` | 10 msg, 20 POST/day | unchanged | 10 msg, 20 POST/day, **but the 10 edits say ⚪ not ✅** | 5 hosts × (2 creates + 2 edits) |
-| `ktp-data-server-health.sh` | 22/week | unchanged (#397 owns it) | — | already transition-only; #388's deadband is merged but **not deployed** |
+| `ktp-data-server-health.sh` | 22/week | unchanged (#397 owns it) | — | already transition-only; #388's deadband is deployed |
 | `ktp-spike-digest` | 7/week, posts every run | unchanged (#393 owns it) | — | cadence change described below |
 | `ktp-perf-rollup` | 0/week | unchanged | — | already silent when green |
 | `crashreporter` ×5 | 0/week | unchanged | — | already silent when green |

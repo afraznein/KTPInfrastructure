@@ -28,7 +28,7 @@ For every processed core, two sidecars land next to it:
 | File | Contents |
 |------|----------|
 | `*.bt` | Full `gdb -batch` output: bt, `thread apply all bt`, `info registers`, `info proc mappings`. Use this for deep dive. |
-| `*.reported` | JSON state — alias, port, signal, top frame, post status. Read by the v1.5 aggregator for MySQL trend ingestion. |
+| `*.reported` | JSON state — alias, port, signal, top frame, post status. Meant for the v1.5 MySQL trend ingestion below, which is not built yet. |
 
 The core itself is **not** deleted — `gdb` it interactively whenever you want.
 

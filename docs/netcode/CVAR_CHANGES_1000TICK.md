@@ -3,7 +3,7 @@
 **Date:** February 6, 2026
 **Context:** KTP servers moved from Windows (~500 actual FPS due to timer resolution) to Linux (true 1000 FPS). Several client cvars were tuned for the old tick rate and need updating.
 
-**Reference:** See `docs/NETCODE_RESEARCH.md` for full engine source analysis.
+**Reference:** See [NETCODE_RESEARCH.md](NETCODE_RESEARCH.md) for full engine source analysis.
 
 ---
 
