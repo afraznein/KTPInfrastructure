@@ -73,7 +73,7 @@
       {# ---- live mode: matches materialized, results + standings ---- #}
 
       <h3>Standings</h3>
-      <table class="standings-sheet">
+      <table class="standings-sheet cells-wrap">
         <thead><tr><td>#</td><td>Team</td><td>W–L–D</td><td>Diff</td><td>Buch.</td></tr></thead>
         <tbody>
         {% for s in standings %}
@@ -109,7 +109,7 @@
           </form>
           {% endif %}
         </div>
-        <table>
+        <table class="sched-matches">
           <thead>
             <tr style="font-family:var(--stencil);text-transform:uppercase;letter-spacing:.08em;font-size:11px;color:var(--ink-soft);">
               <td style="width:auto;">Match</td>
@@ -127,7 +127,7 @@
                 <span style="color:var(--ink-faint);">v</span>
                 <span style="{{ 'font-weight:bold;' if m.winner_team_id == m.team_b_id }}">{{ m.b_name }}</span>
               </td>
-              <td style="width:5rem;text-align:center;">
+              <td class="sm-score" style="width:5rem;text-align:center;">
                 {% if m.status == 'final' %}{{ m.score_a }}–{{ m.score_b }}{% else %}<span style="color:var(--ink-faint);">pending</span>{% endif %}
               </td>
               <td style="width:7rem;">

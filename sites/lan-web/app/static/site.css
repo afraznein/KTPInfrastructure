@@ -217,4 +217,20 @@ table.ops-timetable td:first-child { color: var(--blue-soft); font-weight: 700; 
   .gal-grid { grid-template-columns: repeat(auto-fill, minmax(45%, 1fr)); }
   .announce { flex-wrap: wrap; gap: 4px 10px; }
   .chapter-stamp { margin-left: 0; }
+  /* Tables whose first column is free text: wrap it so the later columns stay on screen. */
+  .chapter-body table.cells-wrap { white-space: normal; }
+  /* The match list stacks one match per block, so a captain reaches the report form without sideways scrolling. */
+  .chapter-body table.sched-matches, table.sched-matches :is(tbody, tr, td) { display: block; width: auto !important; white-space: normal; }
+  table.sched-matches thead { display: none; }
+  table.sched-matches tr { padding: 8px 0; border-bottom: 1px solid var(--rule); }
+  table.sched-matches tbody tr:last-child { border-bottom: none; }
+  .chapter-body table.sched-matches td { border-bottom: none; padding: 3px 0; text-align: left !important; }
+  table.sched-matches td.sm-score::before { content: "Score "; color: var(--faint); }
+  nav.secnav a { padding: 7px 11px; }
+  button, input[type="submit"], input[type="button"] { min-height: 40px; padding: 8px 14px; }
+  .signout button { min-height: 0; padding: 6px 2px; }
+  input:not([type]), input[type="text"], input[type="number"], input[type="search"], input[type="url"],
+  input[type="email"], input[type="date"], input[type="time"], input[type="datetime-local"], select, textarea {
+    font-size: 16px; min-height: 40px;
+  }
 }

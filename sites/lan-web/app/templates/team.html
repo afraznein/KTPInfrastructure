@@ -45,7 +45,7 @@
       </ol>
 
       {% macro sched_table(rows, kind) %}
-      <table class="tm-sched">
+      <table class="tm-sched cells-wrap">
         <thead><tr>
           <th>{{ 'Round' if kind == 'sat' else 'Match' }}</th>
           {% if kind == 'sat' %}<th>Time</th>{% endif %}
