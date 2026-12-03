@@ -47,9 +47,14 @@ from .log_tail import current_log_size, wait_for_log_substring
 PLUGIN = "KTPScoreTracker.amxx"
 DISPLAY_NAME = "KTP Score Tracker"
 
-EXPECTED_KTPSCORETRACKER_VERSION = _stage_manifest.expected_version(
-    PLUGIN, "KTP_EXPECTED_SCORETRACKER_VERSION", "1.1.7"
+FLOOR = "1.1.7"
+# A manifest entry older than FLOOR predates the test hook (1.1.5 was staged in
+# August and never loaded), so it neither pins the version nor counts as staged.
+_MANIFEST_VERSION = _stage_manifest.expected_version(
+    PLUGIN, "KTP_EXPECTED_SCORETRACKER_VERSION", FLOOR
 )
+_STALE_ENTRY = _stage_manifest.as_tuple(_MANIFEST_VERSION) < _stage_manifest.as_tuple(FLOOR)
+EXPECTED_KTPSCORETRACKER_VERSION = FLOOR if _STALE_ENTRY else _MANIFEST_VERSION
 
 ALLIES, AXIS = 1, 2
 TEST_BONUS = 7
@@ -77,7 +82,7 @@ def _cvar(hlds, name: str) -> str | None:
 def score_tracker(hlds):
     """Skip unless the test-mode ScoreTracker is loaded; fail if it was staged
     but is not answering. Pins the bonus cvars and undoes the capout after."""
-    staged = _stage_manifest.staged_md5(PLUGIN) is not None
+    staged = _stage_manifest.staged_md5(PLUGIN) is not None and not _STALE_ENTRY
     versions = hlds.rcon("amx_ktp_versions")
     loaded = re.search(rf"{DISPLAY_NAME}\s+(\S+)", versions)
     probe = hlds.rcon("amx_ktp_score_test_reset") if loaded else ""
