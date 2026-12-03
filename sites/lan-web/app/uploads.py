@@ -54,6 +54,31 @@ def starts_with(path, magic: bytes) -> bool:
         return f.read(len(magic)) == magic
 
 
+DEMO_MAGIC = b"HLDEMO"
+# A zip of one match is a handful of files; more than this is not a demo upload.
+ZIP_MEMBERS_MAX = 16
+
+
+def demo_kind(path) -> str | None:
+    """'dem' for a GoldSrc demo, 'zip' for an archive holding nothing but demos,
+    None for anything else. The stored file becomes a public download, so the
+    name and the extension are not evidence of what it is."""
+    if starts_with(path, DEMO_MAGIC):
+        return "dem"
+    try:
+        with zipfile.ZipFile(path) as z:
+            members = [m for m in z.infolist() if not m.is_dir()]
+            if not members or len(members) > ZIP_MEMBERS_MAX:
+                return None
+            for m in members:
+                with z.open(m) as f:
+                    if f.read(len(DEMO_MAGIC)) != DEMO_MAGIC:
+                        return None
+    except Exception:
+        return None
+    return "zip"
+
+
 def place(tmp, final) -> None:
     os.replace(tmp, final)
 

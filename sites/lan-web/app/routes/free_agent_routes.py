@@ -31,9 +31,9 @@ def _ctx(request: Request, **extra) -> dict:
 
 
 def _sees_contact(request: Request, on_team: dict | None) -> bool:
-    """Staff, and captains with a team in this edition. my_player is edition-scoped,
-    so last year's captain reads as no team at all."""
-    if on_team and on_team["is_captain"]:
+    """Staff, and captains of an approved team in this edition. my_player is
+    edition-scoped, so last year's captain reads as no team at all."""
+    if on_team and on_team["is_captain"] and auth.team_is_approved(on_team):
         return True
     return auth.is_admin(request)
 

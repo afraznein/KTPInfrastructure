@@ -214,9 +214,12 @@ def test_last_editions_captain_does_not_see_the_handle(client, sdb, cfg, listed)
     assert HANDLE not in client.get("/free-agents").text
 
 
-def test_a_captain_registered_this_edition_sees_the_handle(client, sdb, cfg, listed):
+def test_a_captain_registered_this_edition_sees_the_handle_once_staff_approve(client, sdb, cfg,
+                                                                              listed):
     sign_in(client, CAPTAIN, "cap")
     assert register(client).status_code == 303
+    assert HANDLE not in client.get("/free-agents").text
+    sdb.execute("UPDATE lan_teams SET approved_at=CURRENT_TIMESTAMP")
     assert HANDLE in client.get("/free-agents").text
 
 
@@ -233,7 +236,7 @@ def test_the_public_read_never_selects_the_handle(sdb, cfg, listed):
 def test_the_form_tells_the_player_who_sees_their_handle(client, sdb, cfg):
     sign_in(client, PLAYER, HANDLE)
     page = text(client.get("/free-agents/me").text)
-    assert "captains of teams registered for Denver 2027" in page
+    assert "captains of teams staff have approved for Denver 2027" in page
     assert "never on the public list" in page
 
 
