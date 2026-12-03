@@ -210,8 +210,8 @@ DRIFT 1, TEMPLATED 1, EXTERNAL 5, MATCH 138 (11 of them RETIRED).
 - `/opt/lan-web/app/auth.py` `9b1f81f6` = `KTPInfrastructure:sites/lan-web/app/auth.py` @ `a12be3e8f9`
 - `/opt/lan-web/app/awards.py` `c74f11bc` = `KTPInfrastructure:sites/lan-web/app/awards.py` @ `a12be3e8f9`
 - `/opt/lan-web/app/bracket.py` `eb6086a5` = `KTPInfrastructure:sites/lan-web/app/bracket.py` @ `3ecfc780f5` (read 2026-12-02)
-- `/opt/lan-web/app/common.py` `398d527c` = `KTPInfrastructure:sites/lan-web/app/common.py` @ `f36b49e560`
-- `/opt/lan-web/app/config.py` `bacb0a4f` = `KTPInfrastructure:sites/lan-web/app/config.py` @ `62c03e2cd8`
+- `/opt/lan-web/app/common.py` `398d527c` = `KTPInfrastructure:sites/lan-web/app/common.py` @ `f36b49e560` SUPERSEDED by #985's source change until the next install and host read
+- `/opt/lan-web/app/config.py` `bacb0a4f` = `KTPInfrastructure:sites/lan-web/app/config.py` @ `62c03e2cd8` SUPERSEDED by #985's source change until the next install and host read
 - `/opt/lan-web/app/db.py` `4886535f` = `KTPInfrastructure:sites/lan-web/app/db.py` @ `5cc14ecdc0`
 - `/opt/lan-web/app/demos.py` `bdeae8b8` = `KTPInfrastructure:sites/lan-web/app/demos.py` @ `a12be3e8f9`
 - `/opt/lan-web/app/ics.py` `e24c292d` = `KTPInfrastructure:sites/lan-web/app/ics.py` @ `a12be3e8f9`
@@ -229,7 +229,7 @@ DRIFT 1, TEMPLATED 1, EXTERNAL 5, MATCH 138 (11 of them RETIRED).
 - `/opt/lan-web/app/standings.py` `c7760a21` = `KTPInfrastructure:sites/lan-web/app/standings.py` @ `a12be3e8f9`
 - `/opt/lan-web/app/stat_awards.py` `9f223b0f` = `KTPInfrastructure:sites/lan-web/app/stat_awards.py` @ `a12be3e8f9`
 - `/opt/lan-web/app/stations.py` `e09ec9e0` = `KTPInfrastructure:sites/lan-web/app/stations.py` @ `a12be3e8f9`
-- `/opt/lan-web/app/templating.py` `53131106` = `KTPInfrastructure:sites/lan-web/app/templating.py` @ `62c03e2cd8`
+- `/opt/lan-web/app/templating.py` `53131106` = `KTPInfrastructure:sites/lan-web/app/templating.py` @ `62c03e2cd8` SUPERSEDED by #985's source change until the next install and host read
 - `/opt/lan-web/app/veto.py` `7b5b43b2` = `KTPInfrastructure:sites/lan-web/app/veto.py` @ `a12be3e8f9`
 - `/opt/lan-web/migrate.py` `b35332b7` = `KTPInfrastructure:sites/lan-web/migrate.py` @ `a12be3e8f9`
 - `/opt/lan-web/tools/backfill_thumbs.py` `79033be3` = `KTPInfrastructure:sites/lan-web/tools/backfill_thumbs.py` @ `a12be3e8f9`
