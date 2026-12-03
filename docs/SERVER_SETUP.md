@@ -46,6 +46,23 @@ detail, including the day-of runbook and TeamSpeak/HLTV setup: [`../provision/LA
      credential into `hlstats_Servers` and left the new host unable to rcon.
    - Create HLTV configs and enable systemd services for the new port range.
    - Restart `ktp-file-distributor.service` to reload config.
+5. **Refresh every pinned SSH host-key store.** A new host, a rebuilt or reinstalled one on the same
+   IP, and a re-keyed one all present a new ed25519 key, and each store below refuses or flags it
+   until updated. Take the fingerprint from the host's own console
+   (`ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub`) and check what `ssh-keyscan -t ed25519 <IP>`
+   returns against it, so the pin comes from the host rather than from whatever answered the scan.
+   - `/opt/ktp-profile-aggregator/known_hosts` on the data server — the aggregator connects to no host
+     at all if this file is missing, unreadable or empty, and refuses a host whose key changed. Add the
+     entry by the same IP its `SERVER_GRID` uses, keep the file readable by the service's dynamic user,
+     and restart `ktp-profile-aggregator.service`. A host left out shows up as
+     `ktp-profile-aggregator-endpoint=<ip:port>` in the data-server health check within the hour.
+   - `PINS` in `scripts/ktp_hostkeys.py` (this repo), then reinstall it to
+     `/usr/local/bin/ktp_hostkeys.py` with `ktp-install` (see
+     [`runbooks/INSTALL_FRESHNESS.md`](runbooks/INSTALL_FRESHNESS.md)).
+     `ktp_hostkeys.py --check-known-hosts` compares a keyscan against the pins.
+   - `PINS` in the admin bot's `hostkeys.py` (KTPAdminBot repo), then redeploy and restart the bot.
+   - `hostKeySha256` for each of the host's targets in `/opt/ktp-file-distributor/servers.json`, then
+     restart `ktp-file-distributor.service`.
 
 ### UDP Buffer Configuration (Required)
 Game servers generate heavy UDP traffic. Default Linux buffer sizes cause packet drops, resulting in lag and hit registration issues.

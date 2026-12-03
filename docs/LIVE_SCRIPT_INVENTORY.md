@@ -252,7 +252,7 @@ DRIFT 1, TEMPLATED 1, EXTERNAL 5, MATCH 138 (11 of them RETIRED).
 - `/usr/local/bin/ktp-corpus-integrity-guard` `244671a3` = `KTPInfrastructure:scripts/ktp-corpus-integrity-guard.sh` @ `e293313d56`
 - `/usr/local/bin/ktp-corpus-offsite.sh` `024385ce` = `KTPInfrastructure:scripts/ktp-corpus-offsite.sh` @ `061f221042`
 - `/usr/local/bin/ktp-credential-carrier-purge.sh` `11bcd4a9` = `KTPInfrastructure:scripts/ktp-credential-carrier-purge.sh` @ `ebd41aa29a` — SUPERSEDED by the CTIME_DAYS copy-age fix (INF-B-B17) until reinstalled and re-read on the host
-- `/usr/local/bin/ktp-data-server-health.sh` `c136a8aa` = `KTPInfrastructure:scripts/ktp-data-server-health.sh` @ `b62a0af26e` (installed 2026-12-02)
+- `/usr/local/bin/ktp-data-server-health.sh` `c136a8aa` = `KTPInfrastructure:scripts/ktp-data-server-health.sh` @ `b62a0af26e` (installed 2026-12-02) — SUPERSEDED by the per-endpoint aggregator staleness leg (PA-M04) until reinstalled and re-read on the host
 - `/usr/local/bin/ktp-db-offsite.sh` `b17911a5` = `KTPInfrastructure:scripts/ktp-db-offsite.sh` @ `4a1fa4be92`
 - `/usr/local/bin/ktp-demo-cleanup-auto.sh` `f8de2a81` = `KTPInfrastructure:scripts/ktp-demo-cleanup-auto.sh` @ `930c5434a0`
 - `/usr/local/bin/ktp-demo-offsite.sh` `7bfe04b2` = `KTPInfrastructure:scripts/ktp-demo-offsite.sh` @ `465c4e32dd`

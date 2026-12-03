@@ -152,6 +152,12 @@ SUPPORT_PUSH_STALE_SEC="${SUPPORT_PUSH_STALE_SEC:-900}"
 # daemon parked on a MySQL lock or crash-looping under Restart= still passes.
 AGGREGATOR_UNIT_FILE="${AGGREGATOR_UNIT_FILE:-/etc/systemd/system/ktp-profile-aggregator.service}"
 AGGREGATOR_STALE_SEC="${AGGREGATOR_STALE_SEC:-900}"
+# The newest-row leg cannot see one host going quiet while the rest keep it fresh: a
+# rebuilt host refused by the pinned known_hosts, or one server starved in catch-up.
+AGGREGATOR_ENDPOINT_STALE_SEC="${AGGREGATOR_ENDPOINT_STALE_SEC:-3600}"
+# Endpoints dropped from the aggregator's grid on purpose; their rows age forever.
+# Add one here, or delete its watermark rows, when a game server is retired.
+AGGREGATOR_EXCLUDED_ENDPOINTS="${AGGREGATOR_EXCLUDED_ENDPOINTS:-172.238.176.101:27019}"
 # Liveness is not reading. The poll loop can iterate while every SSH session
 # fails -- which rewrites state.json on schedule, so the mtime leg above, a
 # systemd watchdog and the cleanup interlock all read healthy while no match
@@ -1321,6 +1327,22 @@ aggregator_work_rows() {
 }
 # <<< ktp-aggregator-work-done
 
+# >>> ktp-aggregator-endpoint-staleness -- extracted verbatim by tests/unit/test_health_aggregator_endpoint_staleness.py
+# stdin:  endpoint<TAB>seconds since its base watermark moved, one row per endpoint.
+# stdout: one fixed token per stale endpoint, and only while another endpoint is fresh;
+#         when none is, the whole daemon is stale and the leg above owns the page.
+aggregator_endpoint_rows() {
+    awk -F'\t' -v max="$AGGREGATOR_ENDPOINT_STALE_SEC" -v fresh="$AGGREGATOR_STALE_SEC" \
+        -v skip="$AGGREGATOR_EXCLUDED_ENDPOINTS" '
+        BEGIN { n = split(skip, s, " "); for (i = 1; i <= n; i++) excluded[s[i]] = 1 }
+        $1 == "" || index($1, "|") || ($1 in excluded) { next }
+        $2 == "" || $2 == "NULL" { stale[++k] = $1; next }
+        $2 + 0 <= fresh + 0 { any_fresh = 1 }
+        $2 + 0 > max + 0 { stale[++k] = $1 }
+        END { if (any_fresh) for (i = 1; i <= k; i++) print "ktp-profile-aggregator-endpoint=" stale[i] }'
+}
+# <<< ktp-aggregator-endpoint-staleness
+
 if [ -f "$AGGREGATOR_UNIT_FILE" ]; then
     if agg_age=$(mysql hlstatsx -N -B -e "
             SELECT TIMESTAMPDIFF(SECOND, MAX(updated_at), NOW()) FROM ktp_telemetry_watermarks" 2>/dev/null); then
@@ -1331,6 +1353,19 @@ if [ -f "$AGGREGATOR_UNIT_FILE" ]; then
 ' "$agg_age" | aggregator_work_rows)"
     else
         down+=("ktp-profile-aggregator=query-failed")
+    fi
+    # Base rows only (no |stream suffix); the table is one row per endpoint per stream.
+    if agg_eps=$(mysql hlstatsx -N -B -e "
+            SET SESSION max_execution_time=10000;
+            SELECT server_endpoint, TIMESTAMPDIFF(SECOND, updated_at, NOW())
+              FROM ktp_telemetry_watermarks
+             WHERE server_endpoint NOT LIKE '%|%'" 2>/dev/null); then
+        while IFS= read -r key; do
+            [ -n "$key" ] || continue
+            down+=("$key"); detail[$key]="${key#*=} has written no metrics in over ${AGGREGATOR_ENDPOINT_STALE_SEC}s while other endpoints are current -- the aggregator cannot read it: a host key refused after a rebuild (refresh /opt/ktp-profile-aggregator/known_hosts), SSH or password failure, or the server is down; grep the aggregator journal for the endpoint"
+        done <<< "$(printf '%s\n' "$agg_eps" | aggregator_endpoint_rows)"
+    else
+        down+=("ktp-profile-aggregator-endpoint=query-failed")
     fi
 fi
 

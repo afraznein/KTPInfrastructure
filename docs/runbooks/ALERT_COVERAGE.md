@@ -164,7 +164,7 @@ that never "failed", and alerts on state transitions only.
 | `ktp-ac-api.service` | yes | yes | yes |
 | `ktp-file-distributor.service` | yes | yes | yes |
 | `hltv-demo-renamer.service` | yes | yes | yes, plus two liveness legs |
-| `ktp-profile-aggregator.service` | **no** | yes | yes — by the health check alone, plus a work-done leg: `ktp-profile-aggregator=stale` when no `ktp_telemetry_watermarks` row has moved in 15 minutes (`AGGREGATOR_STALE_SEC`), which catches a daemon hung on a MySQL lock or crash-looping while `is-active` passes |
+| `ktp-profile-aggregator.service` | **no** | yes | yes — by the health check alone, plus a work-done leg: `ktp-profile-aggregator=stale` when no `ktp_telemetry_watermarks` row has moved in 15 minutes (`AGGREGATOR_STALE_SEC`), which catches a daemon hung on a MySQL lock or crash-looping while `is-active` passes; and per endpoint, `ktp-profile-aggregator-endpoint=<ip:port>` when one endpoint's base watermark has not moved in an hour (`AGGREGATOR_ENDPOINT_STALE_SEC`) while another is current, which catches a rebuilt host refused by the pinned `known_hosts`, a server starved in catch-up, or a server that is down (retired endpoints go in `AGGREGATOR_EXCLUDED_ENDPOINTS`) |
 | `hud-observer.service` | yes | no | yes |
 | `hud-observer-web.service` | yes | no | yes |
 | `hltv-restart.service` | yes | no | yes |
