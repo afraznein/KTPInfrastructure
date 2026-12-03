@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}WSDoD / {{ edition_name() }} / {{ held_title }}{% endblock %}
+{% block content %}
+  <section class="chapter">
+    <header class="chapter-head">
+      <h2 class="chapter-title">{{ held_title }}</h2>
+      <span class="chapter-stamp">NOT YET DRAWN</span>
+    </header>
+    <div class="chapter-body">
+      <p>{{ held_what }} for {{ edition_name() }} will appear here once the schedule is drawn.</p>
+    </div>
+  </section>
+{% endblock %}

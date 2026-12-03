@@ -14,6 +14,9 @@ router = APIRouter()
 @router.get("/placements", name="placements")
 def placements_page(request: Request):
     ctx = common.base_ctx(request, "placements")
+    held = common.held_page(request, ctx, "Final Placements", "Final placements")
+    if held:
+        return held
     placed = placements.get_placements()
     champ = placements.bracket_champion()
     is_admin = auth.is_admin(request)

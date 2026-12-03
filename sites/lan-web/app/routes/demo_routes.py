@@ -34,10 +34,13 @@ def _parse_match(raw: str):
 
 @router.get("/demos", name="demos")
 def demos_page(request: Request, team: int | None = None):
+    ctx = common.base_ctx(request, "demos")
+    held = common.held_page(request, ctx, "Demo Archive", "Demos")
+    if held:
+        return held
     rows = demos.listing(team)
     ident = auth.current_identity(request)
     my_matches = (demos.team_matches(ident["team_id"]) + demos.generic_options()) if ident else []
-    ctx = common.base_ctx(request, "demos")
     ctx["demos"] = rows
     ctx["max_mb"] = settings.demo_max_bytes // (1024 * 1024)
     cond, params = event_field.where()

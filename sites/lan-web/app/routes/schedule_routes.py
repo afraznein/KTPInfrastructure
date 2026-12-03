@@ -13,6 +13,9 @@ router = APIRouter()
 @router.get("/schedule", name="schedule")
 def schedule_page(request: Request):
     ctx = common.base_ctx(request, "schedule")
+    held = common.held_page(request, ctx, "Saturday Group Stage", "The group stage")
+    if held:
+        return held
     matches = sched.get_matches()
     cond, params = event_field.where()
     teams = db.query_all(f"SELECT id, name, tag, seed FROM lan_teams WHERE {cond}",

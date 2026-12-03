@@ -22,6 +22,10 @@ PHOTOS_PER_ACCOUNT = 60
 # ── awards ───────────────────────────────────────────────────────────────
 @router.get("/awards", name="awards")
 def awards_page(request: Request):
+    ctx = common.base_ctx(request, "awards")
+    held = common.held_page(request, ctx, "Awards", "Award voting")
+    if held:
+        return held
     is_admin = auth.is_admin(request)
     ident = auth.current_identity(request)
     voter = ident["discord_id"] if ident else None
@@ -37,7 +41,6 @@ def awards_page(request: Request):
             "total": awards.total_votes(a["id"]),
             "show_results": show_results,
         })
-    ctx = common.base_ctx(request, "awards")
     ctx.update(awards=items, is_admin=is_admin,
                can_vote=ident is not None, logged_in=ctx["session_user"] is not None)
     return templates.TemplateResponse(request, "awards.html", ctx)
@@ -122,6 +125,10 @@ async def award_delete(request: Request):
 # ── photo gallery ────────────────────────────────────────────────────────
 @router.get("/gallery", name="gallery")
 def gallery_page(request: Request):
+    ctx = common.base_ctx(request, "gallery")
+    held = common.held_page(request, ctx, "Photo Gallery", "Photos")
+    if held:
+        return held
     # Admins see the upload audit (who + IP); the roster name resolves it where
     # the uploader is on a team, otherwise the stored Discord name stands in.
     rows = db.query_all(
@@ -130,7 +137,6 @@ def gallery_page(request: Request):
         "       AS roster_name FROM lan_photos ph "
         "ORDER BY ph.uploaded_at DESC, ph.id DESC"
     )
-    ctx = common.base_ctx(request, "gallery")
     ctx.update(photos=rows, can_upload=_may_post_photos(request),
                is_admin=auth.is_admin(request),
                max_mb=settings.photo_max_bytes // (1024 * 1024))

@@ -30,22 +30,28 @@
     {% endif %}
   </div>
 </nav>
+{# Until this edition's schedule is drawn, these sections hold only an earlier event's results. #}
+{% set held = schedule_drawn is defined and not schedule_drawn and not is_admin %}
 <nav class="secnav" aria-label="Sections">
   <div class="wrap row">
     <a href="{{ home or request.base_url }}" class="{{ 'on' if active_page == 'briefing' }}"{% if active_page == 'briefing' %} aria-current="page"{% endif %}>Event info</a>
     {{ sec('teams', 'Teams', 'teams') }}
     {{ sec('mapskip', 'Map-skip vote', 'mapskip') }}
     {{ sec('seeds', 'Seeding', 'seeds') }}
+    {% if not held %}
     {{ sec('schedule', 'Group stage', 'schedule') }}
     {{ sec('bracket', 'Playoffs', 'bracket') }}
+    {% endif %}
     {{ sec('stations', 'Servers', 'stations') }}
     {{ sec('watch', 'Watch', 'watch') }}
-    {{ sec('placements', 'Placements', 'placements') }}
+    {% if not held %}{{ sec('placements', 'Placements', 'placements') }}{% endif %}
     {{ sec('checkin', 'Check-in', 'checkin') }}
-    {{ sec('demos', 'Demos', 'demos') }}
+    {% if not held %}{{ sec('demos', 'Demos', 'demos') }}{% endif %}
     {{ sec('rules', 'Rules', 'rules') }}
+    {% if not held %}
     {{ sec('awards', 'Awards', 'awards') }}
     {{ sec('gallery', 'Photos', 'gallery') }}
+    {% endif %}
     <a href="{{ url_for('match_reports_index') }}">Reports</a>
     {% if registration_enabled() %}
     <a href="{{ url_for('registration') }}">Registration</a>
@@ -61,6 +67,13 @@
   <aside class="announce" role="status">
     <span class="announce-tag">Announcement</span>
     <span class="announce-body">{{ announcement }}</span>
+  </aside>
+  {% endif %}
+
+  {% if held_for_public %}
+  <aside class="announce" role="note">
+    <span class="announce-tag">Staff</span>
+    <span class="announce-body">{{ edition_name() }} has no schedule yet, so the public sees a placeholder here. What you see below is an earlier event's.</span>
   </aside>
   {% endif %}
 
