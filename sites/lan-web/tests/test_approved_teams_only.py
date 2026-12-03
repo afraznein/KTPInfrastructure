@@ -167,6 +167,7 @@ def _text(resp):
 
 @pytest.mark.parametrize("path", ["/teams", "/checkin", "/demos"])
 def test_public_pages_list_no_pending_registration(client, field, path):
+    sched.materialize_matches()  # /demos shows the public a placeholder until the draw
     text = _text(client.get(path))
     assert "Approved" in text
     assert "Staff 1" in text

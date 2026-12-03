@@ -64,7 +64,10 @@ def save_ballot(voting_team_id: int, ranks: dict[int, int], submitted_by: int | 
 
 def get_all_ballots() -> dict[int, dict[int, int]]:
     from . import db
-    rows = db.query_all("SELECT voting_team_id, ranked_team_id, rank_pos FROM lan_seed_ballots")
+    # Ballots carry their edition through the voting team; past editions' stay in the table.
+    rows = db.query_all(
+        "SELECT b.voting_team_id, b.ranked_team_id, b.rank_pos FROM lan_seed_ballots b "
+        "JOIN lan_teams t ON t.id = b.voting_team_id WHERE t.edition=%s", (edition(),))
     out: dict[int, dict[int, int]] = {}
     for r in rows:
         out.setdefault(r["voting_team_id"], {})[r["ranked_team_id"]] = r["rank_pos"]

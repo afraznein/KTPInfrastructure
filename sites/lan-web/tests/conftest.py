@@ -37,6 +37,9 @@ class FakeDB:
 
     def __init__(self):
         self.rules = []
+        # Consulted after every test's own rules. A drawn schedule keeps the
+        # event pages as they were before the not-yet-drawn placeholder existed.
+        self.defaults = [("FROM lan_schedule m JOIN lan_teams t ON t.id = m.team_a_id", {"drawn": 1})]
         self.writes = []
         self.txns = []
 
@@ -47,7 +50,7 @@ class FakeDB:
 
     def _match(self, sql, params):
         flat = " ".join(sql.split())
-        for needle, result in self.rules:
+        for needle, result in self.rules + self.defaults:
             if needle in flat:
                 return result(params) if callable(result) else result
         raise AssertionError(f"no fake rule for: {flat[:140]}")

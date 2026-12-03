@@ -51,7 +51,11 @@ def save_ballot(voting_team_id: int, skip_map: str, submitted_by: int | None = N
 
 def get_all_ballots() -> dict[int, str]:
     from . import db
-    rows = db.query_all("SELECT voting_team_id, skip_map FROM lan_map_skip_ballots")
+    from .config import edition
+    # Ballots carry their edition through the voting team; past editions' stay in the table.
+    rows = db.query_all(
+        "SELECT b.voting_team_id, b.skip_map FROM lan_map_skip_ballots b "
+        "JOIN lan_teams t ON t.id = b.voting_team_id WHERE t.edition=%s", (edition(),))
     return {r["voting_team_id"]: r["skip_map"] for r in rows}
 
 

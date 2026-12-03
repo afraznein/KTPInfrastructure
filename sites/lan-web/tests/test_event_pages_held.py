@@ -1,0 +1,117 @@
+"""While the running edition has no schedule of its own, the event-weekend pages
+show the public a placeholder: the tables behind them carry no edition, so all
+they hold is an earlier event's results. Staff still see the working page."""
+import re
+
+import pytest
+
+from app import auth, event_field, seeding
+from app import schedule as sched
+from conftest import sign_in
+
+from test_approved_teams_only import field  # noqa: F401  (fixture)
+from test_edition_isolation import NEW, OLD, edition, sdb  # noqa: F401  (fixtures)
+
+HELD = ["/schedule", "/bracket", "/placements", "/awards", "/gallery", "/demos"]
+
+
+def _old_event(sdb):
+    """A past edition's played group match and final, the way they sit in the table."""
+    a = sdb.query_one("SELECT id FROM lan_teams WHERE name='Old approved'")["id"]
+    b = sdb.query_one("SELECT id FROM lan_teams WHERE name='Old pending'")["id"]
+    sdb.execute("INSERT INTO lan_schedule (round, team_a_id, team_b_id, score_a, score_b, "
+                "winner_team_id, status) VALUES (1, %s, %s, 2, 1, %s, 'final')", (a, b, a))
+    sdb.execute("INSERT INTO lan_bracket (bracket, mkey, stage, slot, team_a_id, team_b_id, "
+                "score_a, score_b, winner_team_id, status) "
+                "VALUES ('upper', 'GF', 'F', 1, %s, %s, 2, 0, %s, 'final')", (a, b, a))
+
+
+def _text(resp):
+    assert resp.status_code == 200, resp.text[:400]
+    return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", resp.text))
+
+
+def _nav(resp):
+    return re.search(r'<nav class="secnav".*?</nav>', resp.text, re.S).group(0)
+
+
+def test_only_the_running_editions_schedule_counts_as_drawn(sdb, field):
+    _old_event(sdb)
+    assert not event_field.schedule_drawn()
+    a, b = field["staff"][:2]
+    sdb.execute("INSERT INTO lan_schedule (round, team_a_id, team_b_id, status) "
+                "VALUES (1, %s, %s, 'pending')", (a, b))
+    assert event_field.schedule_drawn()
+
+
+@pytest.mark.parametrize("path", HELD)
+def test_no_schedule_shows_a_placeholder_and_no_old_results(client, sdb, field, path):
+    _old_event(sdb)
+    text = _text(client.get(path))
+    assert "will appear here once the schedule is drawn" in text
+    assert "Old approved" not in text
+    assert "Old pending" not in text
+
+
+def test_no_schedule_drops_the_held_sections_from_the_nav(client, sdb, field):
+    _old_event(sdb)
+    nav = _nav(client.get("/teams"))
+    for path in HELD:
+        assert f'href="http://testserver{path}"' not in nav
+    for path in ("/teams", "/seeds", "/checkin", "/rules"):
+        assert f'href="http://testserver{path}"' in nav
+
+
+def test_a_drawn_schedule_brings_the_pages_and_the_nav_back(client, sdb, field, monkeypatch):
+    monkeypatch.setattr(seeding, "reveal_schedule", lambda *a: True)
+    sched.materialize_matches()
+    r = client.get("/schedule")
+    text = _text(r)
+    assert "once the schedule is drawn" not in text
+    assert "Staff 1" in text
+    for path in HELD:
+        assert f'href="http://testserver{path}"' in _nav(r)
+    assert "once the schedule is drawn" not in _text(client.get("/bracket"))
+
+
+def test_staff_still_get_the_working_page(client, sdb, field, monkeypatch):
+    _old_event(sdb)
+    monkeypatch.setattr(auth, "is_admin", lambda request: True)
+    r = client.get("/schedule")
+    text = _text(r)
+    assert "once the schedule is drawn" not in text
+    assert "the public sees a placeholder here" in text
+    for path in HELD:
+        assert f'href="http://testserver{path}"' in _nav(r)
+
+
+def test_staff_pages_render_with_no_schedule(client, fake_db):
+    fake_db.add("FROM lan_schedule m JOIN lan_teams t ON t.id = m.team_a_id", None)
+    fake_db.add("FROM lan_admins ORDER BY added_at", [{"discord_id": 1, "label": "nein"}])
+    fake_db.add("FROM lan_settings", None)
+    fake_db.add("FROM lan_players p", None)
+    fake_db.add("FROM lan_admin_audit ORDER BY", [])
+    fake_db.add("COUNT(*) AS n FROM lan_admin_audit", {"n": 0})
+    sign_in(client, 1)
+    r = client.get("/admin/audit-log")
+    assert r.status_code == 200, r.text[:400]
+    assert 'href="http://testserver/schedule"' in _nav(r)
+
+
+def test_seed_ballots_are_read_for_the_running_edition_only(sdb, field):
+    old = sdb.query_one("SELECT id FROM lan_teams WHERE name='Old approved'")["id"]
+    other = sdb.query_one("SELECT id FROM lan_teams WHERE name='Old pending'")["id"]
+    seeding.save_ballot(old, {other: 1})
+    assert seeding.get_all_ballots() == {}
+    seeding.save_ballot(field["approved"], {field["staff"][0]: 1})
+    assert set(seeding.get_all_ballots()) == {field["approved"]}
+
+
+def test_map_skip_ballots_are_read_for_the_running_edition_only(sdb, field):
+    from app import mapskip
+    sdb.conn.execute("CREATE TABLE lan_map_skip_ballots (voting_team_id INTEGER, skip_map TEXT)")
+    old = sdb.query_one("SELECT id FROM lan_teams WHERE name='Old approved'")["id"]
+    sdb.execute("INSERT INTO lan_map_skip_ballots VALUES (%s, 'dod_anzio')", (old,))
+    assert mapskip.get_all_ballots() == {}
+    sdb.execute("INSERT INTO lan_map_skip_ballots VALUES (%s, 'dod_avalanche')", (field["approved"],))
+    assert mapskip.get_all_ballots() == {field["approved"]: "dod_avalanche"}

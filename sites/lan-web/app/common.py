@@ -107,11 +107,15 @@ def registration_ctx(request: Request, **extra) -> dict:
 def base_ctx(request: Request, active: str = "") -> dict:
     """Vars every page needs. `request` is passed positionally to
     TemplateResponse, so it is intentionally NOT included here."""
-    from . import seeding
+    from . import event_field, seeding
     try:
         announcement = (seeding.get_setting("announcement") or "").strip()
     except Exception:
         announcement = ""  # never let a settings hiccup take the page down
+    try:
+        drawn = event_field.schedule_drawn()
+    except Exception:
+        drawn = False  # a hiccup hides the event pages rather than showing old results
     return {
         "active_page": active,
         # The site root, not url_for("index"): see home_url.
@@ -121,5 +125,22 @@ def base_ctx(request: Request, active: str = "") -> dict:
         "ident": auth.current_identity(request),
         "is_admin": auth.is_admin(request),
         "announcement": announcement,
+        "schedule_drawn": drawn,
         "auto_refresh": None,  # live pages set seconds; suppressed for admins (mid-edit)
     }
+
+
+def held_page(request: Request, ctx: dict, title: str, what: str):
+    """The placeholder an event-weekend page shows the public while the running
+    edition has no schedule, or None to render the page as usual.
+
+    Those pages read tables with no edition, so until a schedule is drawn
+    everything on them is an earlier event's. Staff still get the page, to run it."""
+    if ctx["schedule_drawn"]:
+        return None
+    if ctx["is_admin"]:
+        ctx["held_for_public"] = True
+        return None
+    from .templating import templates
+    ctx.update(held_title=title, held_what=what)
+    return templates.TemplateResponse(request, "held.html", ctx)
