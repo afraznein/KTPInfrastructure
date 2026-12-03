@@ -216,7 +216,7 @@ DRIFT 1, TEMPLATED 1, EXTERNAL 5, MATCH 138 (11 of them RETIRED).
 - `/opt/lan-web/app/demos.py` `bdeae8b8` = `KTPInfrastructure:sites/lan-web/app/demos.py` @ `a12be3e8f9`
 - `/opt/lan-web/app/ics.py` `e24c292d` = `KTPInfrastructure:sites/lan-web/app/ics.py` @ `a12be3e8f9`
 - `/opt/lan-web/app/main.py` `25961c2e` = `KTPInfrastructure:sites/lan-web/app/main.py` @ `2091ed89eb`
-- `/opt/lan-web/app/mapskip.py` `7a635947` = `KTPInfrastructure:sites/lan-web/app/mapskip.py` @ `a12be3e8f9`
+- `/opt/lan-web/app/mapskip.py` `7a635947` = `KTPInfrastructure:sites/lan-web/app/mapskip.py` @ `a12be3e8f9` SUPERSEDED by #989's source change until the next install and host read
 - `/opt/lan-web/app/match_slugs.py` `ff3a4125` = `KTPInfrastructure:sites/lan-web/app/match_slugs.py` @ `a12be3e8f9`
 - `/opt/lan-web/app/match_stats.py` `e9e9648d` = `KTPInfrastructure:sites/lan-web/app/match_stats.py` @ `a12be3e8f9`
 - `/opt/lan-web/app/notify.py` `907b8a3d` = `KTPInfrastructure:sites/lan-web/app/notify.py` @ `a509391f29`
@@ -224,7 +224,7 @@ DRIFT 1, TEMPLATED 1, EXTERNAL 5, MATCH 138 (11 of them RETIRED).
 - `/opt/lan-web/app/photos.py` `94704e4a` = `KTPInfrastructure:sites/lan-web/app/photos.py` @ `99ed0a1353`
 - `/opt/lan-web/app/placements.py` `bd103845` = `KTPInfrastructure:sites/lan-web/app/placements.py` @ `a12be3e8f9`
 - `/opt/lan-web/app/schedule.py` `d6865e14` = `KTPInfrastructure:sites/lan-web/app/schedule.py` @ `d8ed5e7383`
-- `/opt/lan-web/app/seeding.py` `9ec7058f` = `KTPInfrastructure:sites/lan-web/app/seeding.py` @ `d8ed5e7383`
+- `/opt/lan-web/app/seeding.py` `9ec7058f` = `KTPInfrastructure:sites/lan-web/app/seeding.py` @ `d8ed5e7383` SUPERSEDED by #989's source change until the next install and host read
 - `/opt/lan-web/app/site_gate.py` `bb2b4b00` = `KTPInfrastructure:sites/lan-web/app/site_gate.py` @ `d8ed5e7383`
 - `/opt/lan-web/app/standings.py` `c7760a21` = `KTPInfrastructure:sites/lan-web/app/standings.py` @ `a12be3e8f9`
 - `/opt/lan-web/app/stat_awards.py` `9f223b0f` = `KTPInfrastructure:sites/lan-web/app/stat_awards.py` @ `a12be3e8f9`

@@ -18,3 +18,16 @@ def where(scheduled: bool = True) -> tuple[str, tuple]:
     if scheduled:
         return FIELD_TEAMS, (edition(), edition())
     return f"({PUBLIC_TEAMS})", (edition(),)
+
+
+# A schedule row belongs to an edition through its teams; lan_schedule has no
+# edition of its own, and an earlier edition's rows stay in the table.
+_DRAWN = ("SELECT 1 AS drawn FROM lan_schedule m JOIN lan_teams t ON t.id = m.team_a_id "
+          "WHERE t.edition=%s LIMIT 1")
+
+
+def schedule_drawn() -> bool:
+    """Whether the running edition has a Saturday schedule of its own. Until it
+    does, the event-weekend pages hold only earlier editions' results."""
+    from . import db
+    return db.query_one(_DRAWN, (edition(),)) is not None
