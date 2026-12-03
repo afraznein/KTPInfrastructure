@@ -22,7 +22,9 @@ scheduled script *is* the `0 3 * * *` cron on all five hosts.
 ## The three lineages
 
 **L1 — the fleet.** `~/ktp-scheduled-restart.sh`, **one md5 across 5 of 5
-hosts**, redeployed 2026-08-27 04:27. Carries the live relay `AUTH_SECRET` and
+hosts**, redeployed 2026-08-27 04:27; the hosts now run the 2026-09-10 version. Later `.example`
+changes (#951, #980) are merged but **not installed on the game hosts**, so L3 is
+ahead of the fleet again; derive the live state by md5 before relying on either. Carries the live relay `AUTH_SECRET` and
 channel IDs, derives its instance list at run time from `~/dod-*`, and carries
 #164's swap-failure escalation.
 

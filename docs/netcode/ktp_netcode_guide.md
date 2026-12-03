@@ -350,4 +350,4 @@ KTP-ReHLDS modified `MAX_RATE` in `net.h` from `100000.0f` to `1000000.0f`, givi
 
 ---
 
-*This document is based on source code analysis of KTP-ReHLDS 3.22.0.909; config values verified against the live fleet July 9, 2026. For technical details and engine internals, see `docs/netcode_research.md`.*
+*This document is based on source code analysis of KTP-ReHLDS 3.22.0.909; config values verified against the live fleet July 9, 2026. For technical details and engine internals, see `docs/netcode/NETCODE_RESEARCH.md`.*

@@ -2,7 +2,7 @@
 
 Moved out of the stack-root `CLAUDE.md` on 2026-07-27. Consulted when building, cloning or repairing a host, not during normal work.
 
-> ⚠️ The **"old type tmux session" detection bug** below causes random server restarts DURING MATCHES and must be patched on every host before the monitor cron is enabled. `provision/clone-ktp-stack.sh` applies it for new hosts, and it **must be re-applied after any `./dodserver update-lgsm`**.
+> ⚠️ The **"old type tmux session" detection bug** below causes random server restarts DURING MATCHES and must be patched on every host before the monitor cron is enabled. `provision/install-linuxgsm.sh` and `provision/clone-ktp-stack.sh` (copied from the tracked `.example`) apply it for new hosts, and it **must be re-applied after any `./dodserver update-lgsm`**.
 
 ### Directory Structure
 Each port gets its own directory with LinuxGSM installation:
@@ -86,13 +86,15 @@ grep -i 'old type\|error' ~/log/monitor.log | tail -20
 **Fix:**
 Restart all servers to recreate tmux sessions in current format:
 ```bash
-# Dallas (<DAL_GAME_IP>)
-for s in dodserver dodserver2 dodserver3 dodserver4 dodserver5; do
-  ~/dod-2701$((${s#dodserver} + 4 - ${s#dodserver}))/$s stop
+# Per host; Chicago runs 27015-27018 only
+for port in 27015 27016 27017 27018 27019; do
+  n=$((port - 27014)); s=dodserver; [ $n -gt 1 ] && s=dodserver$n
+  ~/dod-$port/$s stop
 done
 sleep 5
-for s in dodserver dodserver2 dodserver3 dodserver4 dodserver5; do
-  ~/dod-2701$((${s#dodserver} + 4 - ${s#dodserver}))/$s start
+for port in 27015 27016 27017 27018 27019; do
+  n=$((port - 27014)); s=dodserver; [ $n -gt 1 ] && s=dodserver$n
+  ~/dod-$port/$s start
 done
 
 # Or use the restart-all-servers.sh script:
@@ -116,7 +118,7 @@ tail -20 ~/log/monitor.log | grep -E 'Checking session'
 
 **CRITICAL:** This bug causes random server restarts during matches. Must be patched on ALL servers BEFORE enabling monitor cron.
 
-**Automation:** This fix is automatically applied by `KTPInfrastructure/provision/clone-ktp-stack.sh` during new deployments.
+**Automation:** `provision/install-linuxgsm.sh` and `provision/clone-ktp-stack.sh.example` apply it on new hosts, using the content-anchored repair further down (not the line-range form below), and gate it on `bash -n`.
 
 LinuxGSM has a bug in `command_monitor.sh` where the "old type tmux session" detection uses substring matching that incorrectly matches NEW-style sessions.
 
@@ -126,13 +128,7 @@ LinuxGSM has a bug in `command_monitor.sh` where the "old type tmux session" det
 
 Because `pgrep -f` does substring matching, new-style sessions are falsely detected as "old type" and killed.
 
-**Fix applied:** Comment out lines 203-212 in `~/dod-*/lgsm/modules/command_monitor.sh`:
-```bash
-# Apply to all server instances:
-for dir in dod-27015 dod-27016 dod-27017 dod-27018 dod-27019; do
-  sed -i '203,212s/^/# KTP-DISABLED: /' ~/$dir/lgsm/modules/command_monitor.sh
-done
-```
+**Original fix (January 2026, production's current form):** lines 203-212 of `~/dod-*/lgsm/modules/command_monitor.sh` were commented out with a `# KTP-DISABLED: ` prefix. ⛔ **Do not re-run that line-range `sed` on a new or updated host** — the range is version-specific and breaks LinuxGSM v26.2.0 (see the warning below). Use the content-anchored repair further down.
 
 **IMPORTANT:** This patch must be reapplied after any `./dodserver update-lgsm` command, as LinuxGSM overwrites the modules. Always verify the patch is in place before enabling monitor cron on a new or updated server.
 

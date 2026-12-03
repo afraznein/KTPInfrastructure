@@ -68,20 +68,21 @@ sysctl net.core.rmem_max net.core.rmem_default net.core.wmem_max net.core.wmem_d
 # Default 212992 (208KB) is too small for multiple game servers
 ```
 
-**Apply fix:**
-```bash
-# Edit sysctl.conf
-sudo nano /etc/sysctl.conf
+**Apply fix** (`provision/provision-gameserver.sh` writes this same drop-in):
 
-# Add these lines:
+⚠️ Use a drop-in under `/etc/sysctl.d/`, not `/etc/sysctl.conf`. On Ubuntu 26.04 systemd-sysctl
+no longer applies `/etc/sysctl.conf` at boot, so values put there silently revert on reboot.
+```bash
+sudo tee /etc/sysctl.d/98-ktp-network.conf <<'CONF'
 # KTP Game Server UDP buffers
 net.core.rmem_max=26214400
 net.core.rmem_default=26214400
 net.core.wmem_max=26214400
 net.core.wmem_default=26214400
+CONF
 
 # Apply changes
-sudo sysctl -p
+sudo sysctl --system
 
 # Verify
 sysctl net.core.rmem_max  # Should show 26214400 (25MB)
@@ -162,7 +163,7 @@ therefore not yet been exercised by a real carrier loss — it is installed and 
 Critical kernel and network settings for competitive game server performance. Applied to all servers 2026-04-13.
 
 ```bash
-# Add to /etc/sysctl.conf:
+# Add to a drop-in under /etc/sysctl.d/ (not /etc/sysctl.conf; see UDP buffers above):
 
 # Disable RT throttling — SCHED_FIFO servers must never be descheduled
 kernel.sched_rt_runtime_us = -1
