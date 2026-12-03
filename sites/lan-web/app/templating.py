@@ -32,7 +32,13 @@ def registration_enabled() -> bool:
     return bool(getattr(config.settings, "registration_enabled", False))
 
 
+def dm_bot_configured() -> bool:
+    """Whether captain DMs can be sent at all; without the token every one is a no-op."""
+    return bool(getattr(config.settings, "discord_bot_token", ""))
+
+
 templates.env.globals["team_cap"] = team_cap
+templates.env.globals["dm_bot_configured"] = dm_bot_configured
 templates.env.globals["registration_enabled"] = registration_enabled
 templates.env.globals["edition_name"] = lambda: config.edition_name()
 # The invite the static home page links, so both halves of the site send people to one server.
