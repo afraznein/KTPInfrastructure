@@ -9,7 +9,8 @@
 </head>
 <body>
 <div class="wrap">
-  <div class="brand"><span><b>WSDoD</b> · World Series of DoD</span></div>
+  <div class="brand"><span><b>WSDoD</b> · World Series of DoD</span>
+    <a class="pill" href="{{ url_for('schedule') }}">Event pages</a></div>
   <div class="eyebrow">Match reports</div>
   <h1>Box scores, weapons and duels</h1>
   {% if is_staff and not published %}<div class="preview">Staff preview. Stats are not published, so the public cannot see this edition's reports.</div>{% endif %}

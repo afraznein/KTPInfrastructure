@@ -107,7 +107,7 @@
             <span class="end"><span class="pill ok">confirmed</span>
             {% if mine.is_captain and not p.is_captain and reg.open %}
               <form method="post" action="{{ url_for('register_player_remove') }}"
-                    data-confirm="Remove this player from the roster?">
+                    data-confirm="Remove this player from the roster? Anything staff marked against them on it, such as the entry fee, is cleared with them.">
                 <input type="hidden" name="player_id" value="{{ p.id }}">
                 <button class="btn ghost small" type="submit">Remove</button></form>
             {% endif %}</span>{{ hist(p.steam_id) }}</li>

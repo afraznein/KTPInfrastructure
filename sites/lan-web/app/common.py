@@ -2,15 +2,37 @@
 from __future__ import annotations
 
 import datetime
+import logging
+import zoneinfo
 
 from fastapi import HTTPException, Request
 
 from . import auth
 
 
-def now_edt() -> str:
-    dt = datetime.datetime.now(tz=datetime.timezone(datetime.timedelta(hours=-4)))
-    return dt.strftime("%d %b %Y / %H:%M EDT").upper()
+log = logging.getLogger(__name__)
+
+_EDT = datetime.timezone(datetime.timedelta(hours=-4), "EDT")
+
+
+def event_tz(name: str | None = None) -> datetime.tzinfo:
+    """The venue's zone from LAN_TIMEZONE. Unset or unknown falls back to fixed
+    UTC-4 rather than failing every page footer."""
+    from . import config
+    name = getattr(config.settings, "timezone", "") if name is None else name
+    if not name:
+        return _EDT
+    try:
+        return zoneinfo.ZoneInfo(name)
+    except (zoneinfo.ZoneInfoNotFoundError, ValueError):
+        log.warning("LAN_TIMEZONE %r is not a known zone; using UTC-4", name)
+        return _EDT
+
+
+def now_local(now: datetime.datetime | None = None) -> str:
+    """'02 DEC 2026 / 14:05 MST': the venue's wall clock with its abbreviation."""
+    dt = (now or datetime.datetime.now(datetime.timezone.utc)).astimezone(event_tz())
+    return dt.strftime("%d %b %Y / %H:%M ").upper() + (dt.tzname() or "").upper()
 
 
 def client_ip(request: Request) -> str | None:
@@ -94,7 +116,7 @@ def base_ctx(request: Request, active: str = "") -> dict:
         "active_page": active,
         # The site root, not url_for("index"): see home_url.
         "home": home_url(request),
-        "last_updated": now_edt(),
+        "last_updated": now_local(),
         "session_user": auth.session_user(request),
         "ident": auth.current_identity(request),
         "is_admin": auth.is_admin(request),

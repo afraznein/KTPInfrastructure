@@ -16,6 +16,7 @@
     <a class="brand" href="{{ home }}"><span class="k">WSDoD</span> — World Series of DoD</a>
     <span class="spacer"></span>
     <a class="navlink" href="{{ home }}">Event</a>
+    <a class="navlink" href="{{ url_for('teams') }}">Event pages</a>
     <a class="navlink{{ ' on' if nav == 'teams' }}" href="{{ url_for('registration') }}">Registered teams</a>
     <a class="navlink{{ ' on' if nav == 'mine' }}" href="{{ url_for('register_team') }}">My team</a>
     <a class="navlink{{ ' on' if nav == 'fa' }}" href="{{ url_for('free_agents') }}">Free agents</a>

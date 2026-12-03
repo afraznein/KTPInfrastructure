@@ -297,8 +297,8 @@ async def register_player_remove(request: Request):
     if not reg.is_open():
         return await _captain_page_off_loop(request, me, reg.status()["reason"], code=400)
     pid = parse.as_int(f.get("player_id"))
-    db.execute("DELETE FROM lan_players WHERE id=%s AND team_id=%s AND edition=%s AND is_captain=0",
-               (pid, mine["team_id"], settings.edition))
+    if pid is not None:
+        team_exit.remove(request, mine["team_id"], pid)
     return RedirectResponse(request.url_for("register_team"), status_code=303)
 
 

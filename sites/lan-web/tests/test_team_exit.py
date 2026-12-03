@@ -142,6 +142,61 @@ def test_leave_is_closed_with_registration(client, sdb, team, cfg):
     assert sdb.count("lan_players", discord_id=PLAYER) == 1
 
 
+# ── captain removes a player ──────────────────────────────────────────────
+def test_a_captain_removes_a_paid_player_and_the_mark_is_logged(client, sdb, team):
+    sdb.execute("UPDATE lan_players SET paid_at='2027-01-02 10:00:00', paid_by=%s WHERE id=%s",
+                (ADMIN, team["player"]))
+    r = post(client, "/register/player/remove", player_id=str(team["player"]))
+    assert r.status_code == 303
+    assert sdb.count("lan_players", discord_id=PLAYER) == 0
+    (row,) = _audit(sdb, "player_remove")
+    assert row["actor"] == CAPTAIN and row["target"] == f"player:{team['player']}"
+    assert row["old_value"].startswith(f"team:{team['id']} joiner / {STEAM_B}")
+    assert f"paid 2027-01-02 10:00:00 by {ADMIN}" in row["old_value"]
+    assert row["new_value"] is None
+
+
+def test_removing_an_unpaid_player_is_logged_too(client, sdb, team):
+    assert post(client, "/register/player/remove", player_id=str(team["player"])).status_code == 303
+    (row,) = _audit(sdb, "player_remove")
+    assert "paid" not in row["old_value"]
+
+
+def test_a_second_remove_logs_nothing(client, sdb, team):
+    for _ in range(2):
+        assert post(client, "/register/player/remove",
+                    player_id=str(team["player"])).status_code == 303
+    assert len(_audit(sdb, "player_remove")) == 1
+
+
+def test_remove_refuses_the_captain_and_other_rosters(client, sdb, team):
+    cap = sdb.one("SELECT id FROM lan_players WHERE discord_id=%s", CAPTAIN)["id"]
+    sdb.execute("INSERT INTO lan_teams (edition, name) VALUES (%s, 'Bravo')", (NEW,))
+    other = sdb.one("SELECT id FROM lan_teams WHERE name='Bravo'")["id"]
+    sdb.execute("INSERT INTO lan_players (edition, team_id, discord_id, steam_id, display_name) "
+                "VALUES (%s, %s, %s, %s, 'stranger')", (NEW, other, OTHER, STEAM_C))
+    stranger = sdb.one("SELECT id FROM lan_players WHERE discord_id=%s", OTHER)["id"]
+    for pid in (str(cap), str(stranger), "999", "x", ""):
+        assert post(client, "/register/player/remove", player_id=pid).status_code == 303, pid
+    assert sdb.count("lan_players", discord_id=CAPTAIN) == 1
+    assert sdb.count("lan_players", discord_id=OTHER) == 1
+    assert not _audit(sdb, "player_remove")
+
+
+def test_a_player_cannot_remove_a_teammate(client, sdb, team):
+    sign_in(client, PLAYER, "joiner")
+    cap = sdb.one("SELECT id FROM lan_players WHERE discord_id=%s", CAPTAIN)["id"]
+    assert post(client, "/register/player/remove", player_id=str(cap)).status_code == 403
+    assert sdb.count("lan_players", edition=NEW) == 2 and not _audit(sdb, "player_remove")
+
+
+def test_remove_is_closed_with_registration(client, sdb, team, cfg):
+    cfg(registration_enabled=False)
+    assert post(client, "/register/player/remove",
+                player_id=str(team["player"])).status_code == 400
+    assert sdb.count("lan_players", discord_id=PLAYER) == 1 and not _audit(sdb, "player_remove")
+
+
 # ── hand over ────────────────────────────────────────────────────────────
 def _captains(sdb, tid):
     return [r["discord_id"] for r in sdb.query_all(
