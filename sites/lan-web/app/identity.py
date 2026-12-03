@@ -165,7 +165,9 @@ def _guarded(request, action, player_id, column, old, new, old_note, new_note) -
         request, action, f"player:{player_id}", old_note, new_note,
         table="lan_players", where=f"id=%s AND edition=%s AND {same}",
         where_params=(player_id, settings.edition, *same_params))
-    extra = ", discord_name=NULL" if column == "discord_id" else ""
+    # A re-bound SteamID is one staff typed, so the row stops claiming Steam proved it.
+    extra = {"discord_id": ", discord_name=NULL",
+             "steam_id": ", steam_verified_at=NULL"}.get(column, "")
     change = (f"UPDATE lan_players SET {column}=%s{extra} WHERE id=%s AND edition=%s AND {same}",
               (new, player_id, settings.edition, *same_params))
     try:

@@ -161,8 +161,8 @@ def team(team_id) -> dict | None:
 
 def players(team_id) -> list[dict]:
     return db.query_all(
-        "SELECT id, display_name, discord_id, discord_name, steam_id, is_captain, is_sub, "
-        "invite_id FROM lan_players WHERE team_id=%s AND edition=%s "
+        "SELECT id, display_name, discord_id, discord_name, steam_id, steam_verified_at, "
+        "is_captain, is_sub, invite_id FROM lan_players WHERE team_id=%s AND edition=%s "
         "ORDER BY is_captain DESC, is_sub, display_name", (team_id, settings.edition))
 
 

@@ -1,0 +1,14 @@
+### `lan-web`: SteamIDs on registration are proven by a Steam sign-in (2026-12-03)
+
+Creating a team and accepting an invite no longer take a typed SteamID. The player signs in through
+Steam (OpenID 2.0, no API key) and the roster row carries the id Steam named. The callback checks
+the assertion against the flow that asked for it, has Steam confirm it with `check_authentication`,
+refuses any repeated `openid.*` parameter, and spends the response nonce so an assertion works once.
+The proof lasts half an hour in the session and is bound to the Discord account that made it.
+
+Migration `0030_steam_openid.sql` adds `lan_players.steam_verified_at` and the
+`lan_steam_openid_nonces` table; apply it before the deploy. Staff-typed SteamIDs (add player,
+re-bind) still work as an override and are labelled as not proven; a re-bind clears the mark.
+
+New staff page `/admin/registration/steam-check`: rostered players whose SteamID the league has
+no record of, with proven or typed beside each. Free-agent listings still take a typed SteamID.

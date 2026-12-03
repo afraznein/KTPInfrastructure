@@ -15,6 +15,8 @@
       </table>
 
       <h3>Re-bind</h3>
+      <p style="font-size:12px;color:var(--ink-faint);">Staff override. A SteamID typed here is not proven by a Steam sign-in, and the
+        <a href="{{ url_for('admin_steam_check') }}">SteamID check</a> will show it as typed.</p>
       <form method="post" action="{{ url_for('admin_identity_rebind') }}">
         <input type="hidden" name="player_id" value="{{ p.id }}">
         <select name="field" required>

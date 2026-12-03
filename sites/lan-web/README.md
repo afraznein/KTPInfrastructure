@@ -90,6 +90,22 @@ and nothing else about payment). Everything is scoped to `LAN_EDITION`.
   mints another and kills the old one.
 - SteamIDs are validated and stored as `STEAM_0:Y:Z`, ported from keep-the-prac's
   `normalizeTypedSteamId`.
+- A captain creating a team and a player accepting an invite prove their SteamID
+  by signing in through Steam (OpenID 2.0, no API key): `/steam/start` sends the
+  browser to Steam and `/steam/callback` checks the assertion against the flow
+  that asked, has Steam confirm it (`check_authentication`), refuses a repeated
+  `openid.*` parameter, and spends the response nonce in
+  `lan_steam_openid_nonces` (migration 0030). The proven id rides the session
+  for half an hour, bound to the Discord account; nothing typed on those two
+  forms is read. `lan_players.steam_verified_at` is set on such rows and NULL
+  on a SteamID a person typed (staff add, staff re-bind, placed free agent).
+  The callback address is derived from `DISCORD_REDIRECT_URI` when that ends in
+  `/auth/callback`, otherwise from the request. The service must be able to
+  reach `steamcommunity.com` over HTTPS.
+- `/admin/registration/steam-check` lists rostered players whose SteamID the
+  league has no record of (the same `player-history` call), with whether each
+  id was proven or typed and any earlier LAN teams. A league that cannot be read
+  shows those players as not checked, never as known.
 - Creating a team and accepting an invite both need a ticked box accepting the
   event rules, code of conduct, venue policy and photo notice, beside a short
   note on what is stored. The time goes in `lan_players.accepted_rules_at`

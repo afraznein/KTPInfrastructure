@@ -10,7 +10,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import RedirectResponse, Response
 
-from .. import admin_audit, auth, common, db, notify, paid, parse
+from .. import admin_audit, auth, common, db, notify, paid, parse, steam_openid
 from .. import registration as reg
 from .. import roster_history
 from .. import config
@@ -23,6 +23,8 @@ router = APIRouter()
 FLASH = "reg_links"
 RULES_REQUIRED = "Tick the box to accept the event rules, code of conduct and venue policy."
 STEAM_TAKEN = "That SteamID is already on a roster for this event."
+STEAM_PROOF_REQUIRED = ("Sign in through Steam first, so we know the SteamID is yours. "
+                        "A Steam sign-in lasts half an hour here; if yours ran out, do it again.")
 ALREADY_ROSTERED = "You are already on a {} roster."
 
 
@@ -92,7 +94,7 @@ def register_page(request: Request):
 async def register_create(request: Request):
     me = _need_me(request)
     f = await request.form()
-    form = {k: f.get(k) or "" for k in ("name", "tag", "display_name", "steam_id")}
+    form = {k: f.get(k) or "" for k in ("name", "tag", "display_name")}
     name, tag = _clean(form["name"], 64), _clean(form["tag"], 16) or None
     alias = _clean(form["display_name"], 64)
 
@@ -109,9 +111,11 @@ async def register_create(request: Request):
         return await fail("A team name is required.")
     if not alias:
         return await fail("Your player alias is required.")
-    steam, err = reg.steam_or_error(form["steam_id"])
-    if err:
-        return await fail(err)
+    # The SteamID is the one Steam vouched for; anything typed into the form is ignored.
+    proven = steam_openid.proven(request, me)
+    if proven is None:
+        return await fail(STEAM_PROOF_REQUIRED)
+    steam = proven.legacy
     if reg.steam_taken(steam):
         return await fail(STEAM_TAKEN)
     if not f.get("accept_rules"):
@@ -124,8 +128,8 @@ async def register_create(request: Request):
             *reg.team_cap_lock(),
             reg.team_insert_within_cap(name, tag, me),
             ("INSERT INTO lan_players (edition, team_id, discord_id, discord_name, steam_id, "
-             "display_name, is_captain, is_sub, accepted_rules_at) "
-             "SELECT edition, id, %s, %s, %s, %s, 1, 0, NOW() FROM lan_teams "
+             "steam_verified_at, display_name, is_captain, is_sub, accepted_rules_at) "
+             "SELECT edition, id, %s, %s, %s, NOW(), %s, 1, 0, NOW() FROM lan_teams "
              "WHERE edition=%s AND name=%s AND registered_by=%s",
              (me, _clean(u.get("discord_name"), 64) or None, steam, alias, settings.edition,
               name, me)),
@@ -141,6 +145,7 @@ async def register_create(request: Request):
         raise
     if not reg.my_player(me):
         return await fail("Registration is full.")
+    steam_openid.forget(request)
     shown = f"{name} [{tag}]" if tag else name
     await run_in_threadpool(
         notify.staff_alert,
@@ -385,7 +390,7 @@ def invite_page(request: Request, token: str):
 async def invite_accept(request: Request, token: str):
     me = _need_me(request)
     f = await request.form()
-    form = {k: f.get(k) or "" for k in ("display_name", "steam_id")}
+    form = {"display_name": f.get("display_name") or ""}
 
     def fail(msg, code=400):
         return _invite_view(request, token, msg, form, code)
@@ -402,11 +407,12 @@ async def invite_accept(request: Request, token: str):
     alias = _clean(form["display_name"], 64)
     if not alias:
         return fail("Your player alias is required.")
-    steam, err = reg.steam_or_error(form["steam_id"])
-    if err:
-        return fail(err)
+    proven = steam_openid.proven(request, me)
+    if proven is None:
+        return fail(STEAM_PROOF_REQUIRED)
+    steam = proven.legacy
     if reg.steam_taken(steam):
-        return fail("That SteamID is already on a roster for this event.")
+        return fail(STEAM_TAKEN)
     if not f.get("accept_rules"):
         return fail(RULES_REQUIRED)
     u = auth.session_user(request)
@@ -415,8 +421,8 @@ async def invite_accept(request: Request, token: str):
         # moment ago seats nobody; the unique invite_id catches a racing accept.
         db.execute_all([
             ("INSERT INTO lan_players (edition, team_id, discord_id, discord_name, steam_id, "
-             "display_name, is_captain, is_sub, invite_id, accepted_rules_at) "
-             "SELECT edition, team_id, %s, %s, %s, %s, 0, is_sub, id, NOW() FROM lan_invites "
+             "steam_verified_at, display_name, is_captain, is_sub, invite_id, accepted_rules_at) "
+             "SELECT edition, team_id, %s, %s, %s, NOW(), %s, 0, is_sub, id, NOW() FROM lan_invites "
              "WHERE id=%s AND edition=%s AND accepted_at IS NULL AND revoked_at IS NULL",
              (me, _clean(u.get("discord_name"), 64) or None, steam, alias, inv["id"],
               settings.edition)),
@@ -435,6 +441,7 @@ async def invite_accept(request: Request, token: str):
     if not db.query_one("SELECT id FROM lan_players WHERE invite_id=%s AND discord_id=%s",
                         (inv["id"], me)):
         return fail("This invite link has already been used or withdrawn.", 410)
+    steam_openid.forget(request)
     return RedirectResponse(request.url_for("register_team"), status_code=303)
 
 

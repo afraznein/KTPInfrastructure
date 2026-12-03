@@ -9,6 +9,7 @@ import pytest
 
 from app import auth, config, db, free_agents, notify, paid, registration
 from app.routes import free_agent_routes, public, registration_routes
+from conftest import prove_steam
 from test_free_agents import FA_SCHEMA, list_me
 from test_team_registration import (ADMIN, CAPTAIN, NEW, OLD, OTHER, PLAYER, STEAM_A, STEAM_B,
                                     STEAM_C, SqliteDB, accept, make_invite, post, register,
@@ -306,12 +307,14 @@ def test_the_acceptance_time_is_stored_for_captain_and_invitee(client, sdb, cfg,
 
 def test_both_forms_carry_the_box_the_rules_link_and_the_privacy_note(client, sdb, cfg, relay):
     sign_in(client, CAPTAIN, "cap")
+    prove_steam(client, STEAM_A)
     page = client.get("/register").text
     assert 'name="accept_rules"' in page and re.search(r'href="[^"]*/rules"', page)
     assert "photos may be taken" in page and "What we keep" in page
     assert register(client).status_code == 303
     token = make_invite(client)
     sign_in(client, PLAYER, "joiner")
+    prove_steam(client, STEAM_B)
     page = client.get(f"/invite/{token}").text
     assert 'name="accept_rules"' in page and "What we keep" in page
 
