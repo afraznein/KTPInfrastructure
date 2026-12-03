@@ -160,7 +160,6 @@ PLUGINS_STRICT = [
     "dod/addons/ktpamx/plugins/KTPGrenadeDamage.amxx",
     "dod/addons/ktpamx/plugins/KTPGrenadeLoadout.amxx",
     "dod/addons/ktpamx/plugins/KTPHLTVRecorder.amxx",
-    "dod/addons/ktpamx/plugins/KTPScoreTracker.amxx",
 ]
 
 # Plugins whose bytes are SUPPOSED to differ from the fleet's: KTP_TEST_MODE
@@ -184,6 +183,9 @@ PLUGINS_TESTMODE = [
     "dod/addons/ktpamx/plugins/KTPMatchHandler.amxx",
     "dod/addons/ktpamx/plugins/KTPPracticeMode.amxx",
     "dod/addons/ktpamx/plugins/KTPHudObserver.amxx",
+    # The capout case drives its amx_ktp_score_test_* rcons. While it was strict,
+    # sync-runner-stack.py overwrote any staged test build with the fleet's.
+    "dod/addons/ktpamx/plugins/KTPScoreTracker.amxx",
 ]
 
 CONFIG_DIR = "dod/addons/ktpamx/configs"

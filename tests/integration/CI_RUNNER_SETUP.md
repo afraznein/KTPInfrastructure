@@ -91,7 +91,8 @@ The tree must contain:
 | `dod/addons/ktpamx/plugins/KTPWitness.amxx` | KTPInfrastructure | from `tests/integration/witness/compiled/` |
 | `dod/addons/ktpamx/plugins/KTPHudObserver.amxx` | DoD-hud-observer build | required for `test_hud_observer_contract.py` |
 | `dod/addons/ktpamx/plugins/KTPPracticeMode.amxx` | **TEST-MODE build** (`KTP_TEST_MODE=1 bash compile.sh`, from `compiled/test/`) | required for `test_practice_mode_grenade_refill.py` (needs `amx_ktp_prac_test_enable` + entry diagnostic) |
-| `dod/addons/ktpamx/plugins.ini` | (test-mode config) | must list KTPMatchHandler + KTPWitness + KTPHudObserver + KTPPracticeMode |
+| `dod/addons/ktpamx/plugins/KTPScoreTracker.amxx` | **TEST-MODE build** (`KTP_TEST_MODE=1 bash compile.sh`, from `compiled/test/`, 1.1.7+) | required for `test_score_tracker_capout.py` (needs `amx_ktp_score_test_capout` / `amx_ktp_score_test_reset`). Stage with `stage-runner.py --as KTPScoreTracker.amxx`; until it is staged and listed below, that file skips |
+| `dod/addons/ktpamx/plugins.ini` | (test-mode config) | must list KTPMatchHandler + KTPWitness + KTPHudObserver + KTPPracticeMode + KTPScoreTracker |
 | `dod/addons/ktpamx/configs/dodserver.cfg` | (minimal test config) | rcon_password must equal `KTP_TEST_RCON_PASSWORD` |
 | `/etc/ktp/tier2-test-rcon.env` | runner box, `root:ktp-tier2` 640 (`discord-relay.conf` the same; never group-writable, the root heartbeat cron sources it) | `KTP_TEST_RCON_PASSWORD=<value>`; the workflow masks it and exports it to pytest. Never commit the value |
 
