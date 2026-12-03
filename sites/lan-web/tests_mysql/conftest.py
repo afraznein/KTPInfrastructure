@@ -24,7 +24,8 @@ if os.environ.get("LAN_WEB_MYSQL_TESTS") != "1":
 from mysql_helpers import EDITION, STAFF  # noqa: E402
 
 # Children before parents, so the deletes never trip a foreign key.
-TABLES = ["lan_player_aliases", "lan_admin_audit", "lan_players", "lan_invites", "lan_teams"]
+TABLES = ["lan_player_aliases", "lan_admin_audit", "lan_players", "lan_invites", "lan_teams",
+          "lan_steam_openid_nonces"]
 
 
 @pytest.fixture(autouse=True)
