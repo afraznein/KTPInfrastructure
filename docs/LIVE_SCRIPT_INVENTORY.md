@@ -198,7 +198,7 @@ DRIFT 1, TEMPLATED 1, EXTERNAL 5, MATCH 138 (11 of them RETIRED).
 | `/opt/hud-observer/backend/src/app.ts` | `93f7d7d6` | EXTERNAL | — | KTPHudObserver, maintained upstream by a collaborator; md5 re-read 2026-12-02 (was `b8e5e0c3`), not compared with upstream since |
 | `/opt/ktp-tier2-runner/actions-runner/runsvc.sh` | `54a82414` | EXTERNAL | — | GitHub Actions runner; md5 re-read 2026-12-02 (was `aa5d79f1`) |
 | `/opt/hlstatsx/scripts/selftest-getproperties.pl` | `ef4e9542` | MATCH | `KTPHLStatsX:scripts/selftest-getproperties.pl` @ `7ca69892b4` | an older version than the repo's tip |
-| `/usr/local/bin/ktp-tier2-stack-drift.py` | `a7e12155` | MATCH | `KTPInfrastructure:scripts/ktp-tier2-stack-drift.py` @ `d8ed5e7383` | reinstalled 2026-12-02 with #966 (pinned host keys) |
+| `/usr/local/bin/ktp-tier2-stack-drift.py` | `a7e12155` | MATCH | `KTPInfrastructure:scripts/ktp-tier2-stack-drift.py` @ `d8ed5e7383` | reinstalled 2026-12-02 with #966 (pinned host keys); SUPERSEDED by #984's source change until the next reinstall and host read |
 
 <details><summary>87 files match the tip of their source</summary>
 
