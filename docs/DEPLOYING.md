@@ -116,13 +116,17 @@ The FileDistributor service on the data server needs SSH access to deploy files 
 
 **On the data server:**
 
+⚠️ Take the key path from the `privateKeyPath` field of `/opt/ktp-file-distributor/servers.json`;
+never copy one from a doc. The key has moved and been rotated before, and a host set up from a
+stale path silently receives no distributed files.
+
 ```bash
+KEY=<privateKeyPath from servers.json>
 # Copy the FileDistributor SSH key to the new game server
-ssh-copy-id -i /opt/ktp-file-distributor/.ssh/id_distributor_ed25519.pub dodserver@<NEW_SERVER_IP>
-# Enter password: REDACTED
+ssh-copy-id -i "$KEY.pub" dodserver@<NEW_SERVER_IP>
 
 # Test the connection
-ssh -i /opt/ktp-file-distributor/.ssh/id_distributor_ed25519 dodserver@<NEW_SERVER_IP> "echo 'FileDistributor access OK'"
+ssh -i "$KEY" dodserver@<NEW_SERVER_IP> "echo 'FileDistributor access OK'"
 ```
 
 **Verify:** Distribute a test file through FileDistributor. All servers should show successful uploads.
@@ -137,13 +141,13 @@ Edit `/opt/ktp-file-distributor/servers.json` on the data server to add entries 
   "host": "192.168.1.100",
   "port": 22,
   "username": "dodserver",
-  "privateKeyPath": "/opt/ktp-file-distributor/.ssh/id_distributor_ed25519",
+  "privateKeyPath": "<same value as the existing entries>",
   "remoteBasePath": "/home/dodserver/dod-27015/serverfiles/dod",
   "enabled": true
 }
 ```
 
-Repeat for each instance (ports 27015-27019).
+Repeat for each instance (ports 27015-27019; 27015-27018 on a four-instance host).
 
 ## New Server Provisioning
 
@@ -156,7 +160,7 @@ When deploying to a new bare metal server, use the provisioning script to config
 ssh root@<NEW_SERVER_IP>
 
 # 2. Download and run provisioning script
-curl -O https://raw.githubusercontent.com/your-repo/KTPInfrastructure/main/provision/provision-gameserver.sh
+curl -O https://raw.githubusercontent.com/afraznein/KTPInfrastructure/main/provision/provision-gameserver.sh
 chmod +x provision-gameserver.sh
 sudo ./provision-gameserver.sh -y
 
@@ -174,11 +178,11 @@ The provisioning script applies these optimizations automatically:
 |--------------|-------|---------|
 | **Kernel** | lowlatency | Full preemption (on 24.04 the generic kernel is also 1000Hz; the difference is preemption) |
 | **CPU Governor** | performance | No frequency scaling delays |
-| **C-States** | C3/C6 disabled | No 59-80µs wake latency |
+| **C-States** | all disabled (`max_cstate=0`) | No 59-80µs wake latency |
 | **NMI Watchdog** | disabled | Eliminates watchdog micro-stutters |
 | **UDP Buffers** | 25MB | Prevents packet drops under load |
 | **tcp_low_latency** | 1 | Minor TCP latency improvement |
-| **busy_poll** | 50 | Reduced network latency |
+| **busy_poll / busy_read** | 100 | Reduced network latency |
 | **File Descriptors** | 65535 | Prevents "too many open files" |
 | **fail2ban** | enabled | SSH brute force protection |
 
@@ -192,8 +196,8 @@ for gov in /sys/devices/system/cpu/cpu*/cpufreq/scaling_governor; do
     echo performance | sudo tee $gov
 done
 
-# Disable deep C-states
-for state in /sys/devices/system/cpu/cpu*/cpuidle/state{3,4}/disable; do
+# Disable all C-states (what provisioning does)
+for state in /sys/devices/system/cpu/cpu*/cpuidle/state*/disable; do
     echo 1 | sudo tee $state 2>/dev/null
 done
 
@@ -202,7 +206,9 @@ sudo sysctl -w kernel.nmi_watchdog=0
 
 # Apply network tuning
 sudo sysctl -w net.ipv4.tcp_low_latency=1
-sudo sysctl -w net.core.busy_poll=50
+sudo sysctl -w net.core.busy_read=100
+sudo sysctl -w net.core.busy_poll=100
+# Runtime only: persist in /etc/sysctl.d/98-ktp-network.conf (see SERVER_SETUP.md)
 ```
 
 ### Verifying Performance Settings
@@ -211,7 +217,7 @@ sudo sysctl -w net.core.busy_poll=50
 # Check CPU governor
 cat /sys/devices/system/cpu/cpu*/cpufreq/scaling_governor | sort | uniq -c
 
-# Check C-states (should show DISABLED for C3/C6)
+# Check C-states (should show DISABLED for every state)
 for state in /sys/devices/system/cpu/cpu0/cpuidle/state*; do
     name=$(cat $state/name)
     disabled=$(cat $state/disable 2>/dev/null)
@@ -219,7 +225,7 @@ for state in /sys/devices/system/cpu/cpu0/cpuidle/state*; do
 done
 
 # Check sysctls
-sysctl kernel.nmi_watchdog net.ipv4.tcp_low_latency net.core.busy_poll
+sysctl kernel.nmi_watchdog net.ipv4.tcp_low_latency net.core.busy_read net.core.busy_poll
 ```
 
 ## Critical Post-Deployment Fixes
@@ -240,7 +246,7 @@ These fixes MUST be applied before enabling monitor cron jobs.
 grep -i 'old type\|error' ~/log/monitor.log | tail -20
 ```
 
-**Fix (REQUIRED before enabling monitor cron):** see **docs/LINUXGSM.md § the correct repair**,
+**Fix (REQUIRED before enabling monitor cron):** see [LINUXGSM.md](LINUXGSM.md) § *Correct repair*,
 and use that. Do **not** use the line-range `sed` this section used to carry:
 
 - The range is version-specific. `203,212` was right for the LinuxGSM shipped in January 2026;
@@ -253,7 +259,7 @@ and use that. Do **not** use the line-range `sed` this section used to carry:
 
 The canonical repair neutralises all three **conditions** (`if false; then`) instead of commenting
 a line range, so the file stays syntactically whole and the genuine dead-server branch still works.
-`provision/clone-ktp-stack.sh` already applies that version, so new deployments are correct.
+`provision/install-linuxgsm.sh` and `provision/clone-ktp-stack.sh.example` already apply that version, so new deployments are correct.
 
 **Verification:**
 ```bash
@@ -263,10 +269,10 @@ grep -n "KTP-DISABLED" ~/dod-27015/lgsm/modules/command_monitor.sh | head -5
 
 **IMPORTANT:** This patch must be reapplied after any `./dodserver update-lgsm` command, as LinuxGSM overwrites the modules.
 
-**Automation:** This fix is automatically applied by `clone-ktp-stack.sh` (section 9) during deployment. No manual action needed for new deployments.
+**Automation:** `install-linuxgsm.sh` and `clone-ktp-stack.sh` (section 9) apply it during deployment and revert it if the result does not parse. No manual action needed for new deployments.
 
 **After LinuxGSM Updates:** if you run `./dodserver update-lgsm`, you MUST reapply the patch —
-LinuxGSM overwrites the module. Reapply with the repair in **docs/LINUXGSM.md**, then confirm the
+LinuxGSM overwrites the module. Reapply with the repair in [LINUXGSM.md](LINUXGSM.md), then confirm the
 file still parses (`bash -n`), because a marker grep only proves something was written and a valid
 file with armed checks is the worst of the outcomes.
 

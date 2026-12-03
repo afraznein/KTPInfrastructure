@@ -666,7 +666,8 @@ Crash cores land in `/tmp`, **not** the game tree — a `find` under `serverfile
 `core.so`/`core.ini`/`core.wav` and looks clean whether or not anything crashed:
 
 ```bash
-find /tmp -maxdepth 1 -name 'core.*' -mtime -1
+# the crash reporter's .bt/.reported sidecars also match core.*; exclude them
+find /tmp -maxdepth 1 -name 'core.*' ! -name '*.bt' ! -name '*.reported' -mtime -1
 ```
 
 ### Clients 404 on custom content (WADs, models, overviews)

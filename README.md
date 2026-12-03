@@ -1,6 +1,6 @@
 # KTP Infrastructure
 
-Server infrastructure, deployment automation, and operational documentation for KTP Day of Defeat competitive servers. *(Current version: see [CHANGELOG.md](CHANGELOG.md) — this header previously pinned a version string that drifted.)*
+Server infrastructure, deployment automation, and operational documentation for KTP Day of Defeat competitive servers. Current version: see [CHANGELOG.md](CHANGELOG.md).
 
 ---
 
@@ -128,7 +128,7 @@ KTPInfrastructure/
 ├── runtime/                     # Container image reproducing the production server layout
 │
 ├── provision/                   # Fresh server setup
-│   ├── provision-gameserver.sh  # Ubuntu 22.04 game server setup
+│   ├── provision-gameserver.sh  # Ubuntu LTS game server setup
 │   ├── provision-lan-dataserver.sh  # LAN data server (HLTV, stats, FastDL)
 │   ├── lan-deploy.sh            # Single-config LAN orchestrator
 │   ├── install-linuxgsm.sh      # LinuxGSM + DoD bootstrap
@@ -266,7 +266,7 @@ deploying. The rest ship ready to run.
 | `hltv-api.py` | **(example)** | `/home/hltvserver/` | HTTP API for HLTV control |
 | `hltv-restart-all.sh` | as-is | `/usr/local/bin/` | Scheduled HLTV restart |
 | `ktp-backup.sh` | **(example)** | `/opt/` | MySQL + config backup |
-| `ktp-organize-hltv-demos.sh` | **(example)** | `/usr/local/bin/` | Organize demos by match |
+| `ktp-organize-hltv-demos.sh` | as-is | `/usr/local/bin/` | Organize demos by match |
 
 ---
 
@@ -353,7 +353,7 @@ serverfiles/
 
 ## License
 
-MIT License - See [LICENSE](LICENSE) file for details.
+MIT License. No `LICENSE` file is committed yet.
 
 ---
 
