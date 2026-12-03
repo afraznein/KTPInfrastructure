@@ -26,7 +26,14 @@ def team_cap():
     return getattr(config.settings, "team_cap", None)
 
 
+def registration_enabled() -> bool:
+    """Whether the registration pages belong in the event nav. The same switch
+    that opens sign-ups, so they appear only once staff have turned it on."""
+    return bool(getattr(config.settings, "registration_enabled", False))
+
+
 templates.env.globals["team_cap"] = team_cap
+templates.env.globals["registration_enabled"] = registration_enabled
 templates.env.globals["edition_name"] = lambda: config.edition_name()
 # The invite the static home page links, so both halves of the site send people to one server.
 templates.env.globals["wsdod_discord"] = "https://discord.gg/bDw2NmEFj2"

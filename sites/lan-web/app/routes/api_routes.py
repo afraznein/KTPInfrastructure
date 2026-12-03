@@ -103,7 +103,7 @@ def _removal_message(request: Request, photo: dict, su: dict, reason: str) -> st
     lines += [
         f"From: {su['discord_name'] or 'unknown'} (discord {su['discord_id']})",
         f"Reason: {reason or '(none given)'}",
-        f"When: {common.now_edt()}",
+        f"When: {common.now_local()}",
         f"Queue: {request.url_for('photo_requests')}",
     ]
     return "\n".join(lines)
@@ -396,7 +396,7 @@ def _feedback_message(su: dict, category: str, body: str) -> str:
     return "\n".join([
         f"\U0001f4dd **Feedback — {_CATEGORIES[category]}**",
         f"From: {su['discord_name'] or 'unknown'} (discord {su['discord_id']})",
-        f"When: {common.now_edt()}",
+        f"When: {common.now_local()}",
         "",
         body,
     ])

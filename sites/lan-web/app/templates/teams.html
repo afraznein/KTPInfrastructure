@@ -16,6 +16,11 @@
         <span>Updated: {{ last_updated }}</span>
       </div>
 
+      {% if registration_enabled() and team_count %}
+      <p class="hint">Seats, teams awaiting approval and free agents are on
+        <a href="{{ url_for('registration') }}">team registration</a>.</p>
+      {% endif %}
+
       {% if team_count == 0 %}
       <div class="pending-note">
         <strong style="font-family: var(--stencil); letter-spacing: 0.16em; color: var(--alert); display:block; margin-bottom:4px;">ROSTERS PENDING</strong>

@@ -1,5 +1,5 @@
-"""Ways off a roster in the current edition: a captain withdraws the team or
-hands the captaincy on, a player leaves.
+"""Ways off a roster in the current edition: a captain withdraws the team,
+removes a player or hands the captaincy on, a player leaves.
 
 Each change commits with its row in the staff action log, and the log row is
 written only if the thing it describes still exists, so a double submit records
@@ -63,6 +63,22 @@ def leave(request, player: dict) -> None:
         _logged_if(request, "player_leave", f"player:{player['id']}",
                    f"team:{player['team_id']} {player_note(player)}", None,
                    "lan_players", where, params),
+        (f"DELETE FROM lan_players WHERE {where}", params),
+    ])
+
+
+def remove(request, team_id, player_id) -> None:
+    """A captain takes a player off their own roster. Never the captain, never
+    another team's or edition's row."""
+    where = "id=%s AND team_id=%s AND edition=%s AND is_captain=0"
+    params = (player_id, team_id, settings.edition)
+    p = db.query_one("SELECT id, team_id, display_name, steam_id, discord_id, paid_at, paid_by "
+                     f"FROM lan_players WHERE {where}", params)
+    if p is None:
+        return
+    db.execute_all([
+        _logged_if(request, "player_remove", f"player:{p['id']}",
+                   f"team:{team_id} {player_note(p)}", None, "lan_players", where, params),
         (f"DELETE FROM lan_players WHERE {where}", params),
     ])
 

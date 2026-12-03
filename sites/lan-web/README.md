@@ -40,7 +40,8 @@ app/
   registration.py  team registration rules: SteamID normalising, open/closed, invite tokens
   roster_history.py  past LAN teams + league history shown beside a registration
   free_agents.py   free-agent list reads; the public one never selects an unticked SteamID
-  team_exit.py     a captain withdrawing or handing over, a player leaving; each logged
+  team_exit.py     a captain withdrawing, removing a player or handing over, a player
+                   leaving; each logged
   uploads.py       spools demo and photo uploads to disk in chunks, off the event loop
   sheet.py         the one spreadsheet-formula guard every CSV export uses
 migrations/      applied in filename order by migrate.py. Awards framework is 0015-0018;
@@ -79,6 +80,9 @@ and nothing else about payment). Everything is scoped to `LAN_EDITION`.
   edition. `LAN_REGISTRATION_CLOSES` (ISO 8601 with an offset) closes it; unset
   is open, and an unreadable value counts as closed. `LAN_ROSTER_MAX` (default
   10, subs included), `LAN_TEAM_CAP` and `LAN_ENTRY_FEE` are the other terms.
+- `LAN_TIMEZONE` (an IANA name such as `America/Denver`) sets the zone for page
+  footers and staff Discord posts, with its own abbreviation and daylight saving.
+  Unset, or a name the system does not know, keeps the fixed UTC-4 "EDT" stamp.
 - A registered team is public only once staff approve it; renaming it sends it
   back. Teams staff add by hand are public as before.
 - Invite links are single-use, bound to one team, and dead once registration
@@ -105,12 +109,15 @@ and nothing else about payment). Everything is scoped to `LAN_EDITION`.
   `LAN_LEAGUE_HISTORY_URL` and `LAN_LEAGUE_HISTORY_SECRET` (equal to the site's
   `INTERNAL_LAN_SECRET`). No database credential for the league lives here. If
   the league cannot be read the page says so and registration carries on.
-- While registration is open, a captain can hand the captaincy to a rostered
-  player with a Discord login, or withdraw the team by typing its name; a player
+- While registration is open, a captain can remove a player, hand the captaincy
+  to a rostered player with a Discord login, or withdraw the team by typing its name; a player
   can leave, but a captain must hand over or withdraw first. Withdrawing deletes
   the team, its roster and invites, as staff's team delete does, and is refused
   once the team is seeded or in the schedule or bracket. Each action writes a row
   to the staff action log, and a removed row's paid mark is copied into it.
+- Once `LAN_REGISTRATION` is on, the event pages' nav carries Registration and
+  Free agents, and the registration pages' nav carries Event pages. Match reports
+  (`/reports/`) are in the event nav and linked from the schedule and bracket.
 - `/team/<id>` for a team awaiting approval opens for its own players and for
   staff, marked as awaiting approval; everyone else still gets a 404.
 
