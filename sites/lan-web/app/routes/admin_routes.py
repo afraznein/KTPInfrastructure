@@ -2,13 +2,15 @@
 
 Browser equivalent of tools/lan_admin.py — create teams, add/remove players,
 set captains, link Discord IDs. All routes require_admin."""
+import time
+
 import pymysql
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import RedirectResponse
 from starlette.concurrency import run_in_threadpool
 
-from .. import (admin_audit, audit, auth, bracket, common, db, mapskip, notify,
-                parse, seeding)
+from .. import (admin_audit, audit, auth, bracket, captain_reach, common, db, mapskip,
+                notify, parse, seeding)
 from .. import registration as reg
 from .. import schedule as sched
 from ..config import edition_name, settings
@@ -599,3 +601,27 @@ async def player_captain(request: Request):
                                  prior["display_name"]),
     ])
     return RedirectResponse(request.url_for("admin"), status_code=303)
+
+
+@router.get("/admin/captain-dms", name="admin_captain_dms")
+def captain_dms(request: Request):
+    auth.require_admin(request)
+    rep = captain_reach.report()
+    rows = rep["rows"]
+    ctx = common.base_ctx(request, "admin")
+    ctx.update(
+        configured=rep["configured"],
+        roster_failed=rep["configured"] and rows is None,
+        problems=[r for r in rows or [] if r["status"] != captain_reach.REACHABLE],
+        reachable=sum(1 for r in rows or [] if r["status"] == captain_reach.REACHABLE),
+        checked_ago=None if rep["checked_at"] is None else int(time.time() - rep["checked_at"]),
+        min_refresh=captain_reach.MIN_REFRESH,
+    )
+    return templates.TemplateResponse(request, "admin_captain_dms.html", ctx)
+
+
+@router.post("/admin/captain-dms/refresh", name="admin_captain_dms_refresh")
+def captain_dms_refresh(request: Request):
+    auth.require_admin(request)
+    captain_reach.report(force=True)
+    return RedirectResponse(request.url_for("admin_captain_dms"), status_code=303)
