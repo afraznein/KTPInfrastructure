@@ -35,6 +35,9 @@ set -euo pipefail
 
 RETENTION_DAYS="${RETENTION_DAYS:-90}"
 DRY_RUN="${DRY_RUN:-1}"
+# The COPY must be old too: cp -a/-p keeps the original's mtime, but a copy always gets a fresh ctime.
+# "off" exists only so tests can fake age with utime; production must never set it.
+CTIME_DAYS="${CTIME_DAYS:-$RETENTION_DAYS}"
 PROTECTED_DIR="${PROTECTED_DIR:-/opt/backups}"
 SCAN_DIRS="${SCAN_DIRS:-/home /opt /root /etc /usr/local/bin /srv}"
 # Every <name>-backups directory under here holds rollback pins: the only copy of
@@ -118,6 +121,8 @@ for dir in $SCAN_DIRS; do
         find_args+=( -o -name "$pat" )
     done
     unset 'find_args[0]'   # drop the leading -o
+    age_args=( -mtime "+${RETENTION_DAYS}" )
+    [ "$CTIME_DAYS" = "off" ] || age_args+=( -ctime "+${CTIME_DAYS}" )
 
     # Per-directory, never one whole-box sweep: a whole-box find can be killed
     # partway and its partial output is indistinguishable from a clean zero.
@@ -125,13 +130,13 @@ for dir in $SCAN_DIRS; do
         is_protected "$f" && continue
         sz=$(stat -c %s "$f" 2>/dev/null || echo 0)
         if [ "$DRY_RUN" = "1" ]; then
-            echo "[$(ts)] DRY_RUN: would delete $f (${sz} bytes, $(( ( $(date +%s) - $(stat -c %Y "$f") ) / 86400 ))d old)"
+            echo "[$(ts)] DRY_RUN: would delete $f (${sz} bytes, $(( ( $(date +%s) - $(stat -c %Y "$f") ) / 86400 ))d since modified, $(( ( $(date +%s) - $(stat -c %Z "$f") ) / 86400 ))d since copied)"
         else
             rm -f -- "$f" && echo "[$(ts)] deleted $f (${sz} bytes)"
         fi
         total=$((total + 1))
         bytes=$((bytes + sz))
-    done < <(find "$dir" -xdev -type f -mtime "+${RETENTION_DAYS}" \( "${find_args[@]}" \) -print0 2>/dev/null)
+    done < <(find "$dir" -xdev -type f "${age_args[@]}" \( "${find_args[@]}" \) -print0 2>/dev/null)
 
     echo "[$(ts)] SWEEP_COMPLETE ${dir}"
 done

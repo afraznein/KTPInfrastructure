@@ -30,7 +30,7 @@ def _old(path: Path, days: int = 200) -> Path:
     return path
 
 
-def _run(tmp: Path, scan: list[Path]) -> subprocess.CompletedProcess:
+def _run(tmp: Path, scan: list[Path], ctime: str = "off") -> subprocess.CompletedProcess:
     protected = tmp / "protected"
     protected.mkdir(exist_ok=True)
     env = dict(
@@ -40,6 +40,10 @@ def _run(tmp: Path, scan: list[Path]) -> subprocess.CompletedProcess:
         SCAN_DIRS=" ".join(str(s) for s in scan),
         ROLLBACK_PIN_PARENT=str(tmp / "root"),
     )
+    if ctime is not None:
+        env["CTIME_DAYS"] = ctime   # utime cannot age ctime, so most tests switch that clock off
+    else:
+        env.pop("CTIME_DAYS", None)
     return subprocess.run(["bash", str(SCRIPT)], capture_output=True, text=True,
                           env=env, timeout=60)
 
@@ -82,3 +86,23 @@ def test_rollback_pin_folders_are_spared(tmp_path: Path):
     for p in pins:
         assert str(p) not in hits
     assert str(loose) in hits
+
+
+def test_fresh_copy_of_an_old_file_is_spared(tmp_path: Path):
+    # cp -a / cp -p keep the original's mtime; the copy's ctime is now. Default settings only.
+    runner = tmp_path / "opt" / "ktp-tier2-runner" / "serverfiles"
+    fresh = _old(runner / "KTPPracticeMode.amxx.bak-20261203-072842")
+    r = _run(tmp_path, [tmp_path / "opt"], ctime=None)
+    assert r.returncode == 0, r.stderr
+    assert "PURGE_COMPLETE" in r.stdout
+    assert str(fresh) not in _would_delete(r.stdout)
+    # control: with the copy clock off, the same file is a carrier, so the test can fail
+    r2 = _run(tmp_path, [tmp_path / "opt"], ctime="off")
+    assert str(fresh) in _would_delete(r2.stdout)
+
+
+def test_cron_never_disables_the_copy_clock():
+    cron = (Path(__file__).parents[2] / "scripts" / "cron.d" / "ktp-credential-carrier-purge").read_text()
+    job = [l for l in cron.splitlines() if l.strip() and not l.lstrip().startswith("#") and "purge.sh" in l]
+    assert job, "job line not found"
+    assert all("CTIME_DAYS" not in l for l in job)
