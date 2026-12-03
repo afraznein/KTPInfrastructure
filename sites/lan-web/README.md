@@ -103,6 +103,10 @@ and nothing else about payment). Everything is scoped to `LAN_EDITION`.
   channel) through the relay when a team registers. Approve and un-approve DM the
   captain through `notify_captains`, which does nothing until
   `LAN_DISCORD_BOT_TOKEN` is set; meanwhile `/register` shows the status.
+- Every staff page carries a banner while `LAN_DISCORD_BOT_TOKEN` is unset.
+  Once it is set, `/admin/captain-dms` lists captains the bot shares no Discord
+  server with (their DMs fail silently). It reads guild membership only, never
+  opens a DM, caches for five minutes and refreshes at most once a minute.
 - The captain's page shows each player's past LAN teams (from `ktp_lan`, other
   editions) and league roster history from ktpleague.gg's
   `/api/internal/lan/player-history`, matched on the SteamID64. Set

@@ -1,0 +1,39 @@
+{% extends "admin_base.html" %}
+{% block title %}WSDoD / Staff / Captain DMs{% endblock %}
+{% block content %}
+  <section class="chapter">
+    <header class="chapter-head">
+      <h2 class="chapter-title">Captain DMs — who the bot can reach</h2>
+    </header>
+    <div class="chapter-body">
+      <p>Match calls go to each captain by Discord DM. A DM only lands when the bot shares a Discord server with
+        the captain, and a failed one is silent, so anyone listed here will not hear that their match is up.
+        This check asks Discord who is in the bot's servers; it sends nobody a message.</p>
+      {% if not configured %}
+      <p>Captain DMs are off, so there is nothing to check yet.</p>
+      {% elif roster_failed %}
+      <p data-reach="unknown">Could not read the captain list. Try again shortly.</p>
+      {% else %}
+      <p>{{ reachable }} captain{{ '' if reachable == 1 else 's' }} reachable.
+        {% if checked_ago is not none %}Checked {{ checked_ago }}s ago.{% endif %}</p>
+      <form method="post" action="{{ url_for('admin_captain_dms_refresh') }}" data-disable-on-submit>
+        <button type="submit">Check again</button>
+        <span style="font-size:12px;color:var(--ink-faint);">At most once every {{ min_refresh }}s.</span>
+      </form>
+      <table>
+        <thead><tr><th>Team</th><th>Captain</th><th>Discord</th><th>Status</th></tr></thead>
+        <tbody>
+          {% for r in problems %}
+          <tr data-reach="{{ r.status }}"><td>{{ r.team }}</td><td>{{ r.display_name }}</td><td>{{ r.discord_id or '—' }}</td>
+            <td>{% if r.status == 'unreachable' %}<strong>Not in a server with the bot</strong>
+              {% elif r.status == 'no_id' %}<strong>No Discord id on the roster</strong>
+              {% else %}Unknown — Discord did not answer{% endif %}</td></tr>
+          {% else %}
+          <tr><td colspan="4">Every captain is reachable.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% endif %}
+    </div>
+  </section>
+{% endblock %}
