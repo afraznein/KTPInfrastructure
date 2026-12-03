@@ -184,3 +184,14 @@ footer h4 { color: var(--text); font-size: 0.72rem; letter-spacing: 1.6px; text-
 .signout { display: inline; margin: 0; }
 .signout button { background: none; border: 0; padding: 0; margin: 0; font: inherit;
   color: inherit; text-decoration: underline; cursor: pointer; }
+
+/* Phones: controls at 16px so iOS Safari does not zoom on focus, and taller tap targets. */
+@media (max-width: 640px) {
+  .field input[type="text"], .field select, .field textarea { font-size: 16px; }
+  .btn { padding: 11px 18px; }
+  .btn.small { padding: 8px 12px; font-size: 0.72rem; }
+  .check input[type="checkbox"] { width: 20px; height: 20px; flex: none; }
+  nav .navlink { padding: 8px 0; }
+  .who { white-space: normal; flex-wrap: wrap; max-width: 100%; border-radius: var(--radius); overflow-wrap: anywhere; }
+  .signout button { padding: 6px 2px; }
+}
