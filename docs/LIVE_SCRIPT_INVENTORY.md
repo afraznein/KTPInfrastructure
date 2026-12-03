@@ -215,7 +215,7 @@ DRIFT 1, TEMPLATED 1, EXTERNAL 5, MATCH 138 (11 of them RETIRED).
 - `/opt/lan-web/app/db.py` `4886535f` = `KTPInfrastructure:sites/lan-web/app/db.py` @ `5cc14ecdc0`
 - `/opt/lan-web/app/demos.py` `bdeae8b8` = `KTPInfrastructure:sites/lan-web/app/demos.py` @ `a12be3e8f9`
 - `/opt/lan-web/app/ics.py` `e24c292d` = `KTPInfrastructure:sites/lan-web/app/ics.py` @ `a12be3e8f9`
-- `/opt/lan-web/app/main.py` `25961c2e` = `KTPInfrastructure:sites/lan-web/app/main.py` @ `2091ed89eb`
+- `/opt/lan-web/app/main.py` `25961c2e` = `KTPInfrastructure:sites/lan-web/app/main.py` @ `2091ed89eb` SUPERSEDED by #993's source change until the next install and host read
 - `/opt/lan-web/app/mapskip.py` `7a635947` = `KTPInfrastructure:sites/lan-web/app/mapskip.py` @ `a12be3e8f9` SUPERSEDED by #989's source change until the next install and host read
 - `/opt/lan-web/app/match_slugs.py` `ff3a4125` = `KTPInfrastructure:sites/lan-web/app/match_slugs.py` @ `a12be3e8f9`
 - `/opt/lan-web/app/match_stats.py` `e9e9648d` = `KTPInfrastructure:sites/lan-web/app/match_stats.py` @ `a12be3e8f9`
