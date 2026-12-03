@@ -120,6 +120,15 @@ for the first time), `ktp-data-server-health.sh` from `b62a0af26e` (#978), and
 `md5sum`, read on the host at about 18:10 ET and recorded in its install ledger,
 equals the blob at each commit. Those rows pin it and carry no `SUPERSEDED`.
 
+## Three rows re-pinned by a host read, 2026-12-02 evening
+
+Read with `md5sum` on the data server at about 18:45 ET. `/home/hltvserver/hltv-api.py` was
+installed at 15:42:51 ET by `ktp-install --template` from `2a2677e010`; it is a filled template,
+so its md5 is checked against the host, not the blob, and `scripts/hltv-api.py.example` is
+unchanged between that commit and `main`. `/opt/lan-web/app/audit.py` and `bracket.py` equal the
+blob at `3ecfc780f5` (#970), the last commit to touch either path. All three now carry no
+`SUPERSEDED`.
+
 ## Rows re-pinned by a host read, 2026-12-02
 
 Every data-server path in this file, and every path in the box's `DEPLOYED.tsv`, was hashed read-only
@@ -138,7 +147,10 @@ server `ktp-hitreg-score.sh` and `ktp-credential-carrier-purge.sh` (new rows) an
 carry `SUPERSEDED` again.
 
 Still `SUPERSEDED` after the read, because the box is behind `main`: on the game hosts
-`ktp-scheduled-restart.sh`, which was not re-read. *(2026-12-02: `lan_admin.py` was listed here too; it
+`ktp-scheduled-restart.sh`, which was not re-read. A later host read on 2026-12-02 found it at
+`4c5297d20e01d7910a2056cfdd8ae49e` (mtime 2026-09-10) on all five, unchanged; the rows stay
+`SUPERSEDED` because #980 changed the template and installing it on the game hosts has not been
+authorized. *(2026-12-02: `lan_admin.py` was listed here too; it
 was installed at `d8ed5e7383` that day, with `reset_for_event.py`, after the #965 deploy, and the five
 #965 app files were re-read equal to `main`. The four #966 scripts were reinstalled the same day, together with
 `ktp_hostkeys.py`, which they now import.)* Also on the game hosts, `ktp-log-rotation.sh` is added on all five and the
@@ -178,7 +190,7 @@ DRIFT 1, TEMPLATED 1, EXTERNAL 5, MATCH 138 (11 of them RETIRED).
 | `/usr/local/bin/ktp-fleet-audit.sh` | `b887c510` | MATCH | `KTPInfrastructure:scripts/ktp-fleet-audit.sh` @ `b38f4b6c1d` | full md5 `b887c5102c64bba5c577c40dd9c662b1`; installed by `ktp-install` 2026-12-01, which ended the DRIFT row this replaced (an em-dash double-encoded in transit) |
 | `/opt/ktp-tier2-runner/curl_smoke.py` | `4f688004` | MATCH | `KTPInfrastructure:scripts/curl_smoke.py` @ `59ad3f93d2` | full md5 `4f688004d8c070e8d589ead2703446ae`; root 644; imports `tests.smoke.rcon` from the runner's `_work` checkout |
 | `/usr/local/bin/ktp-identity-reconcile-fetch.sh` | `ad9a5f53` | MATCH | `KTPInfrastructure:scripts/ktp-identity-reconcile-fetch.sh` @ `8d8fdccf21` | full md5 `ad9a5f53f2d134aad40448ec7735e70c`; root 750; its unit files are versioned in a private repo; reads `GH_TOKEN` from the unit's EnvironmentFile |
-| `/home/hltvserver/hltv-api.py` | `fa767067` | TEMPLATED | `KTPInfrastructure:scripts/hltv-api.py.example` @ `a76ffe32e3` | SUPERSEDED: the dual-key window and actor logging are owed an install. Full md5 `fa767067965cc600b6b475f5bfb25790`, 18410 B, mtime 2026-12-01, `hltvserver:hltvserver` 755. Filled from the example at `main`: same 449 lines, and only the line carrying the key differs (per-line md5 compare, 2026-12-02). Holds a live `AUTH_KEY`, so it can never be tracked verbatim; `scripts/check-hltv-api-drift.py` is how the two get compared. See § hltv-api drift. |
+| `/home/hltvserver/hltv-api.py` | `8d3f5b04` | TEMPLATED | `KTPInfrastructure:scripts/hltv-api.py.example` @ `2a2677e010` | Full md5 `8d3f5b0410dd388f9a3c1ae540a15e92`; installed 2026-12-02 15:42:51 ET by `ktp-install --template` from `2a2677e010` (the box's install ledger), which carries the dual-key window and actor logging (#975). Filled, so the md5 differs from the blob: the live key line replaces the template's. Holds a live `AUTH_KEY`, so it can never be tracked verbatim; `scripts/check-hltv-api-drift.py` is how the two get compared. See § hltv-api drift. |
 | `/opt/ktp-backup.sh` | `b651bce9` | DRIFT | `KTPInfrastructure:scripts/ktp-backup.sh.example` | full md5 `b651bce92455413d31207943f0a11a10`, hand-edited 2026-12-01. See § ktp-backup.sh: how the box differs from the example. |
 | `/opt/hlstatsx/scripts/hlstats-awards.pl` | `c2c1f750` | EXTERNAL | — | upstream HLstatsX:CE, not carried in KTPHLStatsX |
 | `/opt/hlstatsx/scripts/hlstats-resolve.pl` | `a2d98cd3` | EXTERNAL | — | upstream HLstatsX:CE, not carried in KTPHLStatsX |
@@ -194,10 +206,10 @@ DRIFT 1, TEMPLATED 1, EXTERNAL 5, MATCH 138 (11 of them RETIRED).
 - `/home/hltvserver/hltv-wrapper.sh` `26f31b0a` = `KTPInfrastructure:scripts/hltv-wrapper.sh` @ `5df1d26d2a`
 - `/opt/hlstatsx/scripts/hlstats.pl` `747a8d10` = `KTPHLStatsX:scripts/hlstats.pl` @ `81f7790b4e`
 - `/opt/lan-web/app/admin_audit.py` `18ccbfb7` = `KTPInfrastructure:sites/lan-web/app/admin_audit.py` @ `2091ed89eb`
-- `/opt/lan-web/app/audit.py` `446dd2de` = `KTPInfrastructure:sites/lan-web/app/audit.py` @ `d8ed5e7383` SUPERSEDED
+- `/opt/lan-web/app/audit.py` `829ac05c` = `KTPInfrastructure:sites/lan-web/app/audit.py` @ `3ecfc780f5` (read 2026-12-02)
 - `/opt/lan-web/app/auth.py` `9b1f81f6` = `KTPInfrastructure:sites/lan-web/app/auth.py` @ `a12be3e8f9`
 - `/opt/lan-web/app/awards.py` `c74f11bc` = `KTPInfrastructure:sites/lan-web/app/awards.py` @ `a12be3e8f9`
-- `/opt/lan-web/app/bracket.py` `7d173ed3` = `KTPInfrastructure:sites/lan-web/app/bracket.py` @ `d8ed5e7383` SUPERSEDED
+- `/opt/lan-web/app/bracket.py` `eb6086a5` = `KTPInfrastructure:sites/lan-web/app/bracket.py` @ `3ecfc780f5` (read 2026-12-02)
 - `/opt/lan-web/app/common.py` `398d527c` = `KTPInfrastructure:sites/lan-web/app/common.py` @ `f36b49e560`
 - `/opt/lan-web/app/config.py` `bacb0a4f` = `KTPInfrastructure:sites/lan-web/app/config.py` @ `62c03e2cd8`
 - `/opt/lan-web/app/db.py` `4886535f` = `KTPInfrastructure:sites/lan-web/app/db.py` @ `5cc14ecdc0`
@@ -410,6 +422,7 @@ LinuxGSM: 8 files (the per-instance launchers and `lgsm/modules/command_monitor.
 
 ✅ **Closed 2026-12-01.** `/home/hltvserver/hltv-api.py` was reinstalled from `scripts/hltv-api.py.example`
 at `main`: a per-line md5 compare on 2026-12-02 found the same 449 lines with only the key line different.
+It was reinstalled again on 2026-12-02 from `2a2677e010` (the dual-key window, #975); see the row above.
 The rest of this section is the 2026-09-15 finding, kept as history.
 
 Measured 2026-09-15, read-only, with `scripts/check-hltv-api-drift.py` run on the data server against
