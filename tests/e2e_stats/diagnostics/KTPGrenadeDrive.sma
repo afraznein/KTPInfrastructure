@@ -258,6 +258,12 @@ gd_poll_throw() {
 		g_ammoLast = ammo
 
 	new held = get_user_weapon(g_bot)
+	if (g_polls % 5 == 1) {
+		new clip, bpammo
+		log_amx("[GD] POLL leg=%c id=%d held=%d dodx_held=%d weapons=%d ammo=%d presses=%d button=%d flags=%d",
+			g_leg, g_bot, held, dod_get_user_weapon(g_bot, clip, bpammo), get_entvar(g_bot, var_weapons),
+			ammo, g_presses, get_entvar(g_bot, var_button), get_entvar(g_bot, var_flags))
+	}
 	if (held != DODW_HANDGRENADE && held != DODW_STICKGRENADE && held != DODW_MILLS_BOMB) {
 		new cmd[24]
 		gd_weapon_cmd(g_bot, cmd, charsmax(cmd))
