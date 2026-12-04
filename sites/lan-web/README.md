@@ -98,7 +98,10 @@ and nothing else about payment). Everything is scoped to `LAN_EDITION`.
   `lan_steam_openid_nonces` (migration 0030). The proven id rides the session
   for half an hour, bound to the Discord account; nothing typed on those two
   forms is read. `lan_players.steam_verified_at` is set on such rows and NULL
-  on a SteamID a person typed (staff add, staff re-bind, placed free agent).
+  on a SteamID a person typed (staff add, staff re-bind). A free-agent listing
+  (`/free-agents/me`) needs the same proof, keeps `lan_free_agents.steam_verified_at`,
+  and placement copies the mark onto the roster row; an edit with no fresh sign-in
+  keeps an already proven id and never reads a typed one.
   The callback address is derived from `DISCORD_REDIRECT_URI` when that ends in
   `/auth/callback`, otherwise from the request. The service must be able to
   reach `steamcommunity.com` over HTTPS.

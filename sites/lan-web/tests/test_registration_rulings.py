@@ -236,6 +236,7 @@ def test_the_public_read_never_selects_the_handle(sdb, cfg, listed):
 
 def test_the_form_tells_the_player_who_sees_their_handle(client, sdb, cfg):
     sign_in(client, PLAYER, HANDLE)
+    prove_steam(client, STEAM_B)
     page = text(client.get("/free-agents/me").text)
     assert "captains of teams staff have approved for Denver 2027" in page
     assert "never on the public list" in page

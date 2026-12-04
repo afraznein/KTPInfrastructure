@@ -24,8 +24,8 @@
     <div class="chapter-body">
       <p><a href="{{ url_for('admin_registration') }}">&larr; Team registration</a></p>
       <p style="font-size:12px;color:var(--ink-faint);">Match stats, awards and league history all hang on a player's SteamID.
-        Players who register themselves prove theirs by signing in through Steam. A SteamID staff typed (an added player,
-        a re-bind, a placed free agent) is not proven. This page lists rostered players whose SteamID the league has no
+        Players who register themselves prove theirs by signing in through Steam. A SteamID staff typed (an added player
+        or a re-bind) is not proven. This page lists rostered players whose SteamID the league has no
         record of: a new player and a mistyped id look the same here, so check the ones marked typed first.</p>
 
       {% if not league_configured %}
@@ -40,6 +40,22 @@
       <h3>Not checked: the league could not be read <span style="font-weight:400;">({{ check.unchecked|length }})</span></h3>
       <p style="font-size:12px;color:var(--ink-faint);">Reload in a minute. These are not known to be wrong.</p>
       {{ rows(check.unchecked) }}
+      {% endif %}
+
+      {% if typed_agents %}
+      <h3>Free agents listed with a typed SteamID <span style="font-weight:400;">({{ typed_agents|length }})</span></h3>
+      <p style="font-size:12px;color:var(--ink-faint);">Listed before the Steam sign-in was required. Placing one seats the typed id;
+        the player can confirm it by signing in through Steam on their listing.
+        <a href="{{ url_for('admin_free_agents') }}">Free agents</a>.</p>
+      <table>
+        <thead><tr><th>Alias</th><th>SteamID</th><th>Discord</th></tr></thead>
+        <tbody>
+          {% for a in typed_agents %}
+          <tr><td>{{ a.display_name }}</td><td style="font-size:12px;">{{ a.steam_id }} <span style="color:var(--alert);">typed, not proven</span></td>
+            <td style="font-size:12px;">{{ a.discord_name or a.discord_id }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
       {% endif %}
 
       {% if check.unreadable %}

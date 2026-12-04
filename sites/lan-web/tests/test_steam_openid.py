@@ -7,9 +7,10 @@ from urllib.parse import parse_qsl, urlsplit
 
 import pytest
 
-from app import identity, registration, roster_history, steam_openid
+from app import free_agents, identity, registration, roster_history, steam_openid
 from app.routes import registration_routes, steam_routes
 from conftest import _mint, prove_steam, session_of
+from test_free_agents import FA_SCHEMA
 from test_team_registration import (ADMIN, CAPTAIN, OTHER, PLAYER, STEAM_A, STEAM_B, STEAM_C,
                                     accept, cfg, make_invite, post, register, sdb,  # noqa: F401
                                     sign_in)
@@ -177,7 +178,7 @@ def test_only_a_plain_is_valid_true_line_on_a_200_counts(monkeypatch, status, te
 # ── the nonce store ──────────────────────────────────────────────────────
 @pytest.fixture
 def store(sdb):
-    sdb.conn.executescript(NONCES)
+    sdb.conn.executescript(NONCES + FA_SCHEMA)
     return sdb
 
 
@@ -209,7 +210,7 @@ def steam(store, cfg, monkeypatch):
     s = Steam()
     monkeypatch.setattr(steam_openid, "ask_steam", s.ask)
     s.spread = lambda: [monkeypatch.setattr(m, "settings", registration_routes.settings)
-                        for m in (steam_routes, identity, roster_history)]
+                        for m in (steam_routes, identity, roster_history, free_agents)]
     s.spread()
     return s
 
@@ -425,6 +426,20 @@ def test_staff_see_rostered_steamids_the_league_does_not_know(client, steam, sdb
     assert "typo_tom" in page and "known_kim" not in page and "nosteam_ned" in page
     assert page.count("typed, not proven") == 2 and "Steam sign-in" in page
     assert "SteamID check" in client.get("/admin/registration").text
+    assert "Free agents listed with a typed SteamID" not in page       # the control for below
+
+
+def test_the_staff_check_lists_free_agents_whose_steamid_was_typed(client, steam, sdb, monkeypatch):
+    monkeypatch.setattr(roster_history, "league_history", lambda ids: {i: None for i in ids})
+    for did, alias, sid, at in ((PLAYER, "typed_ted", STEAM_B, None),
+                                (OTHER, "proven_pat", STEAM_C, "2027-01-01 00:00:00")):
+        sdb.execute("INSERT INTO lan_free_agents (edition, discord_id, display_name, steam_id, "
+                    "steam_verified_at, role) VALUES (?,?,?,?,?,'Rifle')",
+                    ("denver-2027", did, alias, sid, at))
+    sign_in(client, ADMIN, "staff")
+    page = client.get("/admin/registration/steam-check").text
+    assert "Free agents listed with a typed SteamID" in page
+    assert "typed_ted" in page and "proven_pat" not in page
 
 
 def test_an_unreadable_league_is_reported_as_not_checked_never_as_known(client, steam, sdb,

@@ -10,7 +10,7 @@ from fastapi import APIRouter, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import RedirectResponse
 
-from .. import auth, common, db, roster_history, steam_openid
+from .. import auth, common, db, free_agents, roster_history, steam_openid
 from .. import registration as reg
 from ..config import settings
 from ..templating import templates
@@ -108,6 +108,7 @@ def admin_steam_check(request: Request):
     auth.require_admin(request)
     ctx = common.base_ctx(request, "admin")
     ctx.update(reg=reg.status(), check=unknown_to_league(),
+               typed_agents=[a for a in free_agents.admin_list() if not a["steam_verified_at"]],
                league_configured=bool(settings.league_history_url
                                       and settings.league_history_secret))
     return templates.TemplateResponse(request, "admin_steam_check.html", ctx)

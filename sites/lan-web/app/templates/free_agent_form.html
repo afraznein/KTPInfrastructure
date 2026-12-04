@@ -26,6 +26,15 @@
         list, except your SteamID unless you tick the box to include it. Your Discord handle is not public:
         only staff and the captains of teams staff have approved for {{ reg.edition_name }} can see it.</div>
       {% if not reg.open %}<div class="note-box">{{ reg.reason }} Your listing can no longer be edited, but you can still withdraw it.</div>{% endif %}
+      {% set kept = listing and listing.steam_verified_at %}
+      {% if reg.open and not steam_proof and not kept %}
+      {% if steam_error %}<div class="note-box"><b>Steam sign-in was not confirmed.</b> Nothing was saved. Try again.</div>{% endif %}
+      <p class="prose">{% if listing %}Your listing's SteamID was typed and never confirmed. Before you change the listing,
+        sign{% else %}First, sign{% endif %} in through Steam so we know the SteamID is yours. Match stats and awards are
+        credited by SteamID, so use the Steam account you will play on. Steam tells us your SteamID and nothing else;
+        we never see your Steam password.</p>
+      <p class="mt16"><a class="btn" href="{{ url_for('steam_start') }}?next={{ request.url.path|urlencode }}">Sign in through Steam</a></p>
+      {% else %}
       <form method="post" action="{{ url_for('free_agent_save') }}">
         <div class="field"><label for="display_name">Player alias</label>
           <input type="text" id="display_name" name="display_name" maxlength="64" required
@@ -41,10 +50,11 @@
         <div class="field"><label for="availability">Availability <span class="soft">(optional)</span></label>
           <input type="text" id="availability" name="availability" maxlength="200"
                  placeholder="practice nights, time zone" value="{{ form.availability or '' }}"></div>
-        <div class="field"><label for="steam_id">SteamID</label>
-          <input type="text" id="steam_id" name="steam_id" maxlength="40" required
-                 placeholder="STEAM_0:1:12345" value="{{ form.steam_id or '' }}">
-          <p class="hint">{{ steam_help }} Staff need it to place you on a team.</p></div>
+        <div class="field"><label>SteamID</label>
+          <p><b>{{ steam_proof.legacy if steam_proof else listing.steam_id }}</b>
+            <span class="soft">{% if steam_proof or kept %}confirmed by Steam sign-in{% else %}typed, not confirmed{% endif %}</span></p>
+          {% if reg.open %}<p class="hint">Staff need it to place you on a team. Not your account? Sign out at steamcommunity.com, then
+            <a href="{{ url_for('steam_start') }}?next={{ request.url.path|urlencode }}">sign in through Steam again</a>.</p>{% endif %}</div>
         <label class="check"><input type="checkbox" name="show_steam" value="1"{{ ' checked' if form.show_steam }}>
           Show my SteamID on the public list</label>
         <div class="field"><label for="notes">Notes <span class="soft">(optional)</span></label>
@@ -53,6 +63,7 @@
         {{ ack.privacy(free_agent=true) }}
         {% if reg.open %}<button class="btn" type="submit">{{ 'Save changes' if listing else 'List me' }}</button>{% endif %}
       </form>
+      {% endif %}
       {% if listing %}
       <form method="post" action="{{ url_for('free_agent_withdraw') }}" class="mt16"
             data-confirm="Take your listing off the free-agent list?">
