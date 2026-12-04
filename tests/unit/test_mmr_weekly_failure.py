@@ -1,0 +1,74 @@
+"""The weekly MMR run reports its own failure, and the report fetch is chunked.
+
+The 2026-11-30 scheduled run died on PostgREST's statement timeout reading
+`match_report` for every bound match in one request, and nothing said so: the
+ratings branch just stopped moving.
+
+`openskill` importorskips -- run_weekly imports ladder, which needs it.
+"""
+import sys
+from pathlib import Path
+
+import pytest
+import yaml
+
+ROOT = Path(__file__).resolve().parents[2]
+WORKFLOW = ROOT / ".github" / "workflows" / "mmr-weekly.yml"
+sys.path.insert(0, str(ROOT / "scripts" / "mmr"))
+
+
+def _steps():
+    wf = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))
+    return wf["jobs"]["update"]["steps"]
+
+
+def test_a_failed_run_reports_on_the_mmr_issue():
+    steps = _steps()
+    reporters = [s for s in steps if s.get("if") == "failure()"]
+    assert len(reporters) == 1
+    run = reporters[0]["run"]
+    assert "--label mmr --state open" in run
+    assert "gh issue comment" in run and "gh issue create" in run
+    assert steps[-1] is reporters[0]
+
+
+def test_the_failure_report_names_every_step_that_can_fail():
+    steps = _steps()
+    run = next(s for s in steps if s.get("if") == "failure()")["run"]
+    ids = [s["id"] for s in steps if "id" in s]
+    assert ids
+    for step_id in ids:
+        assert f"steps.{step_id}.outcome" in run
+    named = [s for s in steps if s.get("if") != "failure()" and "uses" not in s]
+    assert all("id" in s for s in named), [s["name"] for s in named if "id" not in s]
+
+
+def test_match_reports_are_fetched_a_few_at_a_time(monkeypatch):
+    pytest.importorskip("openskill")
+    import run_weekly as RW
+
+    calls = []
+
+    def fake_fetch(key, table, select, extra=""):
+        if table == "match_report":
+            ids = extra.split("in.(", 1)[1].split(")", 1)[0].split(",")
+            calls.append([i.strip('"') for i in ids])
+            return [{"match_id": i.strip('"'), "revision": 1, "ratings": None} for i in ids]
+        return []
+
+    monkeypatch.setattr(RW, "fetch", fake_fetch)
+    n = RW.REPORT_CHUNK * 3 + 1
+    bindings = {f"fx{i}": {"game_match_id": f"gm{i:03d}"} for i in range(n)}
+    RW.performance_scores("key", bindings)
+    assert len(calls) == 4
+    assert all(0 < len(c) <= RW.REPORT_CHUNK for c in calls)
+    assert sorted(sum(calls, [])) == sorted(b["game_match_id"] for b in bindings.values())
+
+
+def test_report_chunks_are_sorted_and_cover_every_id():
+    pytest.importorskip("openskill")
+    import run_weekly as RW
+
+    chunks = RW.report_id_chunks({"b", "a", "c"})
+    assert chunks == [["a", "b", "c"]]
+    assert RW.report_id_chunks(set()) == []
