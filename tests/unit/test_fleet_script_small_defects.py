@@ -129,7 +129,11 @@ def test_the_install_connect_is_bounded(monkeypatch):
         def connect(self, host, **kw):
             seen.update(kw)
 
-    sys.modules.setdefault("paramiko", types.ModuleType("paramiko"))
+    try:
+        import paramiko  # noqa: F401
+    except ImportError:
+        # Scoped to this test, so no later module sees a paramiko with no SSHClient.
+        monkeypatch.setitem(sys.modules, "paramiko", types.ModuleType("paramiko"))
     spec = importlib.util.spec_from_file_location(
         "_igfm_connect", SCRIPTS / "install-game-files-manifest.py")
     mod = importlib.util.module_from_spec(spec)
