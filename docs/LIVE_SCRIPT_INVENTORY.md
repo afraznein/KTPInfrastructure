@@ -248,7 +248,7 @@ DRIFT 1, TEMPLATED 1, EXTERNAL 5, MATCH 138 (11 of them RETIRED).
 - `/usr/local/bin/hltv-restart-all.sh` `52be014d` = `KTPInfrastructure:scripts/hltv-restart-all.sh` @ `17d086b926` (installed 2026-12-02)
 - `/usr/local/bin/ktp-ac-retention.sh` `60fcce03` = `KTPInfrastructure:scripts/ktp-ac-retention.sh` @ `a5c4e80988`
 - `/usr/local/bin/ktp-alert-routing.sh` `b0a0dd5b` = `KTPInfrastructure:scripts/ktp-alert-routing.sh` @ `90bbe10713`
-- `/usr/local/bin/ktp-backup-watchdog.sh` `f573d393` = `KTPInfrastructure:scripts/ktp-backup-watchdog.sh` @ `fe293f20db`
+- `/usr/local/bin/ktp-backup-watchdog.sh` `f573d393` = `KTPInfrastructure:scripts/ktp-backup-watchdog.sh` @ `fe293f20db` SUPERSEDED by the config-archive and empty-offsite-target legs until the next install and host read
 - `/usr/local/bin/ktp-corpus-integrity-guard` `244671a3` = `KTPInfrastructure:scripts/ktp-corpus-integrity-guard.sh` @ `e293313d56`
 - `/usr/local/bin/ktp-corpus-offsite.sh` `024385ce` = `KTPInfrastructure:scripts/ktp-corpus-offsite.sh` @ `061f221042`
 - `/usr/local/bin/ktp-credential-carrier-purge.sh` `11bcd4a9` = `KTPInfrastructure:scripts/ktp-credential-carrier-purge.sh` @ `ebd41aa29a` — SUPERSEDED by the CTIME_DAYS copy-age fix (INF-B-B17) until reinstalled and re-read on the host
