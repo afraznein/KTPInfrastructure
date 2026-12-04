@@ -198,3 +198,14 @@ def test_the_admin_home_marks_a_pending_registration(client, board_db, monkeypat
     assert "not in the seeding, draw or bracket" in page
     assert "Staff team · seed 1</h3> <a" not in page
     assert "Approved team · seed 2</h3> <a" not in page
+
+
+def test_a_team_approved_after_the_draw_is_not_ranked_or_seeded(sdb, field):
+    sched.materialize_matches()
+    sdb.execute("UPDATE lan_teams SET approved_at='2026-11-28' WHERE id=%s", (field["pending"],))
+    assert sched.team_count() == 5
+    assert field["pending"] not in {t["id"] for t in awards.targets("team")}
+    sdb.execute("UPDATE lan_schedule SET status='final', score_a=5, score_b=1, winner_team_id=team_a_id")
+    bracket.generate_bracket()
+    assert seeding.get_setting("playoff_team_count") == "5"
+    assert field["pending"] not in sdb.ids("SELECT team_a_id, team_b_id FROM lan_bracket")
