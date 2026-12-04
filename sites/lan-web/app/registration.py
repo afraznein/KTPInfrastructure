@@ -96,6 +96,18 @@ def terms() -> terms_mod.Terms:
     return terms_mod.of(settings)
 
 
+def rosters_lock_at() -> datetime.datetime | None:
+    """When rosters lock, from the edition record; None while staff have set no time."""
+    return terms_mod.edition_record(settings.edition).rosters_lock_at
+
+
+def rosters_locked(now: datetime.datetime | None = None) -> bool:
+    """Whether the roster-lock time has passed. With no time set, nothing is
+    locked: staff lock rosters by setting one."""
+    lock = rosters_lock_at()
+    return lock is not None and (now or datetime.datetime.now(datetime.timezone.utc)) >= lock
+
+
 # ── open / closed ────────────────────────────────────────────────────────
 def closes_at(t: terms_mod.Terms | None = None) -> datetime.datetime | None:
     """The configured close, or None when unset. Raises ValueError when set but
