@@ -104,9 +104,9 @@ def test_a_flipped_y_digit_is_someone_else(sdb):
 def test_league_history_is_asked_by_id64_with_the_secret_and_cached(cfg, league):
     league.known[ID64_A] = [{"season": 10, "team": "Bravo", "division": "Gold"}]
     first = roster_history.league_history([ID64_A, ID64_B])
-    assert first[ID64_A] == {"found": True, "suspension": None, "history": [
+    assert first[ID64_A] == {"found": True, "suspension": None, "profile_path": None, "history": [
         {"season": 10, "team": "Bravo", "division": "Gold"}]}
-    assert first[ID64_B] == {"found": False, "history": [], "suspension": None}
+    assert first[ID64_B] == {"found": False, "history": [], "suspension": None, "profile_path": None}
     call = league.calls[0]
     assert call["params"] == [("steamId", ID64_A), ("steamId", ID64_B)]
     assert call["headers"] == {"x-internal-lan": "test-secret"}
