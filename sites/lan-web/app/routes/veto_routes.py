@@ -2,7 +2,7 @@
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import RedirectResponse
 
-from .. import admin_audit, auth, common, seeding, veto
+from .. import auth, common, seeding, veto
 from ..templating import templates
 
 router = APIRouter()
@@ -62,6 +62,5 @@ async def veto_act(request: Request, mkey: str):
 @router.post("/admin/veto/{mkey}/reset", name="veto_reset")
 def veto_reset(request: Request, mkey: str):
     auth.require_admin(request)
-    veto.reset(mkey)
-    admin_audit.log_request(request, "veto_reset", f"bracket:{mkey}")
+    veto.reset(mkey, request)
     return RedirectResponse(request.url_for("veto", mkey=mkey), status_code=303)

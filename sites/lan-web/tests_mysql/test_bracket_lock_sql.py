@@ -7,12 +7,14 @@ from app import bracket, db
 from mysql_helpers import STAFF, make_team, one, rows
 
 CAPTAIN = 100000000000000931
+REAL_CASCADE, REAL_RESOLVE = bracket.cascade_stmts, bracket.resolve_dependents
 
 
 @pytest.fixture
 def series(monkeypatch):
     """QF1 is final and feeds SF1, which is still pending."""
     monkeypatch.setattr(bracket, "resolve_dependents", lambda: None)
+    monkeypatch.setattr(bracket, "cascade_stmts", lambda *a, **k: [])
     db.execute("DELETE FROM lan_bracket")
     db.execute("DELETE FROM lan_result_audit WHERE scope='bracket'")
     a, b, c = make_team("Alpha"), make_team("Bravo"), make_team("Charlie")
@@ -66,3 +68,30 @@ def test_staff_correct_a_locked_series_with_both_records(series, staff_request):
     assert rows("SELECT target, old_value, new_value FROM lan_admin_audit WHERE action=%s",
                 "bracket_result_after_downstream") == [
         {"target": "bracket:QF1", "old_value": "2-0", "new_value": "1-2"}]
+
+
+def test_a_staff_correction_resets_the_series_it_fed(series, staff_request, monkeypatch):
+    a, b = series
+    c = one("SELECT team_b_id FROM lan_bracket WHERE mkey='SF1'")["team_b_id"]
+    monkeypatch.setattr(bracket, "cascade_stmts", REAL_CASCADE)
+    monkeypatch.setattr(bracket, "resolve_dependents", REAL_RESOLVE)
+    monkeypatch.setattr(bracket, "active_matches", lambda: [
+        {"key": "QF1", "a": "seed:1", "b": "seed:2"}, {"key": "SF1", "a": "W:QF1", "b": "seed:3"}])
+    monkeypatch.setattr(bracket, "_stored_rank_map", lambda: {1: a, 2: b, 3: c})
+    db.execute("UPDATE lan_bracket SET source_b='seed:2' WHERE mkey='QF1'")
+    db.execute("UPDATE lan_bracket SET source_b='seed:3', `map`='dod_anzio' WHERE mkey='SF1'")
+    db.execute("DELETE FROM lan_veto WHERE mkey='SF1'")
+    db.execute("INSERT INTO lan_veto (mkey, step_no, actor, action, map) "
+               "VALUES ('SF1', 0, 'TS', 'ban', 'dod_avalanche')")
+    play_sf1()
+    bracket.report_series("QF1", 0, 2, actor=STAFF, staff_request=staff_request)
+    assert one("SELECT team_a_id, team_b_id, score_a, score_b, winner_team_id, status, `map` "
+               "FROM lan_bracket WHERE mkey='SF1'") == {
+        "team_a_id": b, "team_b_id": c, "score_a": None, "score_b": None,
+        "winner_team_id": None, "status": "pending", "map": None}
+    assert rows("SELECT action FROM lan_result_audit WHERE scope='bracket' AND ref='SF1'") == [
+        {"action": "reset"}]
+    assert rows("SELECT target, old_value FROM lan_admin_audit WHERE action=%s",
+                "bracket_reset_upstream") == [{"target": "bracket:SF1", "old_value": "1-0"}]
+    assert rows("SELECT id FROM lan_veto WHERE mkey='SF1'") == []
+    db.execute("DELETE FROM lan_veto WHERE mkey='SF1'")

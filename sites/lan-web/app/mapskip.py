@@ -68,14 +68,19 @@ def get_team_ballot(voting_team_id: int) -> str | None:
     return row["skip_map"] if row else None
 
 
-def compute_and_store():
+def compute_and_store(staff_request=None):
     """Tally current ballots and lock the winning map into lan_settings.skip_map.
     Returns (ordered, counts). A tie resolves to pool order — staff can override
     by re-running after the tie is broken, or set skip_map directly."""
     ballots = get_all_ballots()
     ordered, counts = tally(ballots, pool_maps())
     winner = ordered[0] if ordered and counts.get(ordered[0], 0) > 0 else None
-    set_setting("skip_map", winner or "")
+    from . import admin_audit, db, seeding
+    stmts = [seeding.set_setting_stmt("skip_map", winner or "")]
+    if staff_request is not None:
+        stmts.append(admin_audit.stmt_request(staff_request, "mappoll_compute", "map_skip",
+                                              get_setting("skip_map"), winner or ""))
+    db.execute_all(stmts)
     return ordered, counts
 
 

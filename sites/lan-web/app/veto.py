@@ -147,18 +147,26 @@ def act(mkey: str, by_discord, mapname, side):
         side = (side or "").strip()
         if side not in SIDES:
             raise ValueError("Pick a side for your map.")
-    db.execute(
-        "INSERT INTO lan_veto (mkey, step_no, actor, action, map, side, by_discord) "
-        "VALUES (%s,%s,%s,%s,%s,%s,%s)",
-        (mkey, st["step_no"], cur["actor"], action, mapname, side, by_discord),
-    )
+    try:
+        db.execute(
+            "INSERT INTO lan_veto (mkey, step_no, actor, action, map, side, by_discord) "
+            "VALUES (%s,%s,%s,%s,%s,%s,%s)",
+            (mkey, st["step_no"], cur["actor"], action, mapname, side, by_discord),
+        )
+    except db.IntegrityError:
+        # Another submit took this step first; uq_mkey_step is what decides it.
+        raise ValueError("That step was already recorded — reload to see the veto.")
     after = get_state(mkey)
     if after["complete"]:
         from . import bracket
         bracket.set_map(mkey, " / ".join(after["result_maps"])[:96] or None)
 
 
-def reset(mkey: str):
-    """Admin: wipe a veto so it can be re-run."""
-    from . import db
-    db.execute("DELETE FROM lan_veto WHERE mkey=%s", (mkey,))
+def reset(mkey: str, staff_request=None):
+    """Admin: wipe a veto so it can be re-run. The maps it chose go with it."""
+    from . import admin_audit, db
+    stmts = [("DELETE FROM lan_veto WHERE mkey=%s", (mkey,)),
+             ("UPDATE lan_bracket SET `map`=NULL WHERE mkey=%s", (mkey,))]
+    if staff_request is not None:
+        stmts.append(admin_audit.stmt_request(staff_request, "veto_reset", f"bracket:{mkey}"))
+    db.execute_all(stmts)
