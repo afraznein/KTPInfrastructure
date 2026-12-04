@@ -372,7 +372,8 @@ def record_wave(artifacts: list[dict], hosts: list[str], targets: int,
                 narrowed: bool = False, staged_at: float | None = None,
                 emergency: str | None = None, partial: dict | None = None,
                 instances: list[str] | None = None,
-                module_mismatch: str | None = None) -> str:
+                module_mismatch: str | None = None,
+                dropped_natives: str | None = None) -> str:
     """Write one wave's intent. `artifacts` items: basename, md5, remote_dir, version?, base?
 
     `base` is accepted as None so a hand-recorded or pre-existing wave still
@@ -397,6 +398,9 @@ def record_wave(artifacts: list[dict], hosts: list[str], targets: int,
 
     `instances` is the `host:port` list the stage targeted. Reconcile and
     cancel read only those, so a narrowed soak is judged on what it touched.
+
+    `dropped_natives` is the reason given for staging a module that no longer
+    exports a native a live plugin calls; None when the gate passed.
     """
     staged_at = time.time() if staged_at is None else staged_at
     for i in instances or []:
@@ -427,6 +431,7 @@ def record_wave(artifacts: list[dict], hosts: list[str], targets: int,
         "emergency": emergency,
         "partial": partial,
         "module_mismatch": module_mismatch,
+        "dropped_natives": dropped_natives,
         "artifacts": [{"basename": a["basename"], "md5": a["md5"].lower(),
                        "remote_dir": a.get("remote_dir", ""), "version": a.get("version"),
                        "base": a.get("base"),

@@ -43,6 +43,7 @@ from __future__ import annotations
 import argparse
 import os
 import posixpath
+import re
 import struct
 import sys
 import tempfile
@@ -104,6 +105,17 @@ _PROBE = (
     '  | grep -E "^[A-Za-z_][A-Za-z0-9_]{2,}$" | sort -u; '
     'echo "KTPNG_SOCOUNT=$(find "$base" -name "*.so" | wc -l)"'
 )
+
+
+_IDENT_RUN = re.compile(rb"[A-Za-z0-9_]+")
+_IDENT_OK = re.compile(rb"[A-Za-z_][A-Za-z0-9_]{2,}\Z")
+
+
+def module_tokens(path):
+    """The identifier tokens of a local `.so`, split the way `_PROBE` splits on a host."""
+    with open(path, "rb") as fh:
+        data = fh.read()
+    return {t.decode("ascii") for t in _IDENT_RUN.findall(data) if _IDENT_OK.match(t)}
 
 
 def provided_natives(run, instance):
@@ -210,6 +222,16 @@ def selftest():
           _identifier_tokens("dodx_get_shot_miss\nnot-an-ident\n_ok9\n12bad\n")
           == {"dodx_get_shot_miss", "_ok9"})
     check("PROVIDER_FLOOR is above any plausible empty result", PROVIDER_FLOOR > 0)
+
+    fd, so = tempfile.mkstemp(suffix=".so")
+    os.close(fd)
+    try:
+        with open(so, "wb") as fh:
+            fh.write(b"\x7fELF\0dodx_get_shot_miss\0ab\x00\xff9bad_x\0_ok9-tail\n")
+        check("module tokens split a binary like the host probe does",
+              module_tokens(so) == {"ELF", "dodx_get_shot_miss", "_ok9", "tail"})
+    finally:
+        os.remove(so)
 
     print("\nselftest: %d check(s) failed" % len(fails))
     return 1 if fails else 0

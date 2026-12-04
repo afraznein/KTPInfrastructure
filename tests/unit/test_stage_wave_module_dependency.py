@@ -45,6 +45,8 @@ def dep(harness, monkeypatch):
     real, = sw.MODULE_DEPENDENCIES
     monkeypatch.setattr(sw, "MODULE_DEPENDENCIES",
                         (real._replace(allowed_md5=frozenset({md5(NEW_CURL)})),))
+    # A curl `.so` in the wave also trips the dropped-native gate, which these fakes cannot feed.
+    monkeypatch.setattr(sw, "dropped_natives", lambda hks, arts, pf=None: ([], []))
     for hk, info in sw.d2f.SERVERS.items():
         for p in info["ports"]:
             harness.fleet.write(hk, p, f"{MODULES}/{CURL}",

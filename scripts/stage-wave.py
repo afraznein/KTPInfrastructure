@@ -131,6 +131,13 @@ holding it true):
      Discord and AC call fails with code 77 for a day. The refusal names each
      instance. `--allow-module-mismatch "<reason>"` overrides; the reason is
      written into the wave ledger.
+ 12. DROPPED-NATIVE GATE (module `.so` artifacts in the AMXX tree). The reverse
+     of gate 9: refuses to stage a module that no longer exports a native some
+     LIVE plugin on a target instance calls, because that plugin goes
+     ps_bad_load at the swap. It reads every target's plugins and modules, and
+     reports plugin, native, outgoing module and instance. A plugin staged in
+     the same wave is judged by its incoming build. `--allow-dropped-natives
+     "<reason>"` overrides; the reason is written into the wave ledger.
 
 Then it stages every artifact as `<name>.new` to all selected instances (each
 upload lands under a name the swap globs cannot match and is renamed only once
@@ -189,12 +196,16 @@ Env: KTP_FLEET_SSH_KEY (a per-person key, no fallback), else KTP_FLEET_SSH_PASSW
 """
 
 import argparse
+import hashlib
 import importlib.util
 import os
+import posixpath
 import re
+import shutil
 import struct
 import subprocess
 import sys
+import tempfile
 import time
 import zlib
 from datetime import datetime, timedelta, timezone
@@ -846,6 +857,204 @@ def module_dependencies(host_keys, artifacts, port_filter=None, deps=None):
     return findings, errors
 
 
+KTPAMX_ROOT = "serverfiles/dod/addons/ktpamx"
+
+
+def _wave_modules(artifacts):
+    """{path under ktpamx/: artifact} for every `.so` this wave stages into the AMXX tree."""
+    out = {}
+    for a in artifacts:
+        rdir = a.remote_dir.strip("/")
+        if a.basename.endswith(".so") and (rdir == KTPAMX_ROOT or rdir.startswith(KTPAMX_ROOT + "/")):
+            out[posixpath.join(rdir[len(KTPAMX_ROOT):].lstrip("/"), a.basename)] = a
+    return out
+
+
+def _ktpamx_listing_command(user, ports):
+    parts = []
+    for p in sorted(ports):
+        base = f"/home/{user}/dod-{p}/{KTPAMX_ROOT}"
+        parts.append(f"echo '@@PORT {p}'; if [ -d '{base}' ]; then ( cd '{base}' && "
+                     "find . -type f \\( -name '*.so' -o -name '*.amxx' \\) -exec md5sum {} + ); "
+                     "else echo '@@NOINST'; fi")
+    parts.append(f"echo {_REMOTE_DONE}")
+    return "; ".join(parts)
+
+
+def _parse_ktpamx_listing(text):
+    """{port: {path under ktpamx/: md5}}, or None for an instance with no ktpamx tree."""
+    out, port = {}, None
+    for ln in (text or "").splitlines():
+        if ln.startswith("@@PORT "):
+            port = int(ln.split()[1])
+            out[port] = {}
+        elif ln == "@@NOINST" and port is not None:
+            out[port] = None
+        elif port is not None and out.get(port) is not None:
+            bits = ln.split(None, 1)
+            if len(bits) == 2 and re.fullmatch(r"[0-9a-f]{32}", bits[0]):
+                rel = bits[1].strip()
+                out[port][rel[2:] if rel.startswith("./") else rel] = bits[0]
+    return out
+
+
+def dropped_natives(host_keys, artifacts, port_filter=None):
+    """Which LIVE plugins call a native that an incoming module no longer exports.
+
+    The native-resolution gate reads the plugin side of a wave. This is the other
+    side: a module wave can drop or rename a native, and every plugin that calls
+    it goes ps_bad_load at the swap with nothing on the host to say so.
+
+    Read per target instance, not from a pinned plugin set: what loads is what is
+    on that instance, and instances legitimately differ. A plugin staged in this
+    same wave is judged by its incoming build. The native names a module offers
+    are the identifier tokens in its `.so`, as the plugin gate reads them; only a
+    native that some OUTGOING module offered and nothing on the instance offers
+    after the swap is reported, so core natives that no string table yields can
+    never be reported.
+
+    Every distinct file is downloaded once (cached by md5) and read locally, so
+    the before and after token sets come from one tokenizer.
+
+    Returns (findings, errors): findings as (hk, port, plugin, [(native, module)]),
+    errors as (hk, port, name, message). An instance that cannot be read, has no
+    plugins, or yields an empty natives table is an ERROR, never a pass.
+    """
+    wave_mods = _wave_modules(artifacts)
+    if not wave_mods:
+        return [], []
+    errors = []
+    incoming_tokens = {}
+    for rel, a in wave_mods.items():
+        incoming_tokens[rel] = natgate.module_tokens(a.local_path)
+        if not incoming_tokens[rel]:
+            errors.append((None, None, a.basename, "no identifier tokens read out of the local module"))
+    incoming_plugins = {}
+    for a in artifacts:
+        if a.basename.endswith(".amxx"):
+            incoming_plugins[a.basename] = set(natgate.required_natives(a.local_path))
+            if not incoming_plugins[a.basename]:
+                errors.append((None, None, a.basename, "no natives table read out of the local artifact"))
+    if errors:
+        return [], errors
+
+    targets = _target_instances(host_keys, port_filter)
+    plan = {}
+    for hk, p in targets:
+        plan.setdefault(hk, []).append(p)
+    outs, errs = _run_per_host(plan, _ktpamx_listing_command)
+    for hk, err in errs.items():
+        errors.append((hk, None, None, f"ktpamx listing: {err}"))
+    listings = {}
+    for hk, text in outs.items():
+        if text is None:
+            continue
+        for p, files in _parse_ktpamx_listing(text).items():
+            listings[(hk, p)] = files
+
+    def is_plugin(rel):
+        return rel.startswith("plugins/") and rel.endswith(".amxx") and rel.count("/") == 1
+
+    want = {}  # md5 -> (hk, remote path), first holder wins
+    for (hk, p), files in listings.items():
+        for rel, md5 in (files or {}).items():
+            if rel.endswith(".so") or is_plugin(rel):
+                want.setdefault(md5, (hk, f"/home/{d2f.SERVERS[hk]['user']}/dod-{p}/{KTPAMX_ROOT}/{rel}"))
+
+    tmp = tempfile.mkdtemp(prefix="ktp-dropnat-")
+    fetched = {}
+
+    def fetch(hk):
+        got, bad = {}, []
+        mine = [(m, path) for m, (h, path) in want.items() if h == hk]
+        if not mine:
+            return got, bad
+        try:
+            ssh = _connect(d2f.SERVERS[hk])
+        except Exception as e:
+            return got, [(hk, None, None, f"connect: {e!r}")]
+        try:
+            sftp = ssh.open_sftp()
+            try:
+                for m, path in mine:
+                    local = os.path.join(tmp, m)
+                    try:
+                        sftp.get(path, local)
+                    except Exception as e:
+                        bad.append((hk, None, posixpath.basename(path), f"download: {e!r}"))
+                        continue
+                    got[m] = local
+            finally:
+                sftp.close()
+        finally:
+            ssh.close()
+        return got, bad
+
+    try:
+        holders = sorted({h for h, _ in want.values()})
+        if holders:
+            with ThreadPoolExecutor(max_workers=len(holders)) as ex:
+                for got, bad in ex.map(fetch, holders):
+                    fetched.update(got)
+                    errors.extend(bad)
+        tokens, natives = {}, {}
+        for m, local in fetched.items():
+            with open(local, "rb") as fh:
+                actual = hashlib.md5(fh.read()).hexdigest()
+            if actual != m:
+                errors.append((None, None, m, "downloaded file does not match its listed md5"))
+                continue
+            tokens[m] = natgate.module_tokens(local)
+            natives[m] = set(natgate.required_natives(local))
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+    findings = []
+    for hk, p in targets:
+        if (hk, p) not in listings:
+            if hk not in errs:
+                errors.append((hk, p, None, "no ktpamx listing returned"))
+            continue
+        files = listings[(hk, p)]
+        if files is None:
+            errors.append((hk, p, None, "no ktpamx tree on this instance"))
+            continue
+        offered_by = {}
+        for rel in wave_mods:
+            m = files.get(rel)
+            if m is None:
+                continue  # a module new to this instance takes nothing away
+            if m not in tokens:
+                errors.append((hk, p, posixpath.basename(rel), "live module not read"))
+                continue
+            for t in tokens[m]:
+                offered_by.setdefault(t, []).append(posixpath.basename(rel))
+        after = set().union(*incoming_tokens.values())
+        for rel, m in files.items():
+            if rel.endswith(".so") and rel not in wave_mods:
+                if m not in tokens:
+                    errors.append((hk, p, posixpath.basename(rel), "live module not read"))
+                    continue
+                after |= tokens[m]
+        dropped = set(offered_by) - after
+        plugins = sorted(rel for rel in files if is_plugin(rel))
+        if not plugins:
+            errors.append((hk, p, None, "no live plugins listed -- probe untrustworthy, not a pass"))
+            continue
+        for rel in plugins:
+            name = posixpath.basename(rel)
+            need = incoming_plugins.get(name)
+            if need is None:
+                need = natives.get(files[rel])
+                if not need:
+                    errors.append((hk, p, name, "no natives table read out of the live plugin"))
+                    continue
+            hit = sorted(need & dropped)
+            if hit:
+                findings.append((hk, p, name, [(n, "/".join(sorted(offered_by[n]))) for n in hit]))
+    return findings, errors
+
+
 def pull_live(host_keys, artifacts, dest, port_filter=None):
     """Download the LIVE counterpart of every artifact from every target instance.
 
@@ -1125,6 +1334,10 @@ def main():
                          "depends on (see MODULE_DEPENDENCIES). Needs a reason, which is written "
                          "into the wave ledger. The plugin's calls through that module will fail "
                          "on those instances until the module follows.")
+    ap.add_argument("--allow-dropped-natives", metavar="REASON",
+                    help="Stage a module that no longer exports a native a live plugin on a target "
+                         "calls. Needs a reason, which is written into the wave ledger. That plugin "
+                         "will not load on those instances after the swap.")
     ap.add_argument("--hosts", default="all",
                     help=f'Comma-separated (or "all"). Choices: {",".join(d2f.SERVERS)}')
     ap.add_argument("--ports", default="all",
@@ -1442,6 +1655,40 @@ def main():
         else:
             print(f"  clean -- every target runs an approved module build ({len(targets)} instance(s)).\n")
 
+    # ---- Dropped-native gate (before anything is staged) ----
+    # The gate above only reads plugins, so a module-only wave skipped it entirely:
+    # a module that drops a native the live plugins call staged cleanly.
+    dropped_reason = None
+    if args.allow_dropped_natives is not None:
+        dropped_reason = args.allow_dropped_natives.strip()
+        if not dropped_reason:
+            sys.exit("FATAL: --allow-dropped-natives needs a reason. (Nothing staged.)")
+    if _wave_modules(artifacts):
+        print("Preflight: checking the LIVE plugins against what each incoming module exports...")
+        dfind, derr = dropped_natives(host_keys, artifacts, port_filter)
+        if derr:
+            for hk, p, name, msg in derr:
+                where = f"[{hk}:{p}]" if p else f"[{hk or 'local'}]"
+                print(f"  {where} {name or ''} {msg}", file=sys.stderr)
+            sys.exit("FATAL: could not read every target's plugins and modules -- aborting "
+                     "(nothing staged). A gate that cannot see is not a gate that agrees.")
+        lines = [f"  [{hk}:{p}] {plugin}: " + ", ".join(f"{n} (was in {m})" for n, m in hits)
+                 for hk, p, plugin, hits in dfind]
+        if dfind and dropped_reason:
+            print(f"WARNING: --allow-dropped-natives: {dropped_reason}")
+            print("\n".join(lines) + "\n")
+        elif dfind:
+            print("FATAL: an incoming module no longer exports natives these LIVE plugins call:",
+                  file=sys.stderr)
+            print("\n".join(lines), file=sys.stderr)
+            print("\nEach plugin above goes ps_bad_load at the swap, on that instance, and nothing "
+                  "on the host reports it.", file=sys.stderr)
+            print("Restore the native in the module, or stage the plugin builds that no longer "
+                  "call it in this same invocation.", file=sys.stderr)
+            sys.exit('Aborting (nothing staged). --allow-dropped-natives "<reason>" overrides.')
+        else:
+            print(f"  clean -- every live plugin's natives survive on {len(targets)} instance(s).\n")
+
     # ---- Wave-time runner gate ----
     # The drift checker answers "has the runner fallen behind the FLEET". It
     # cannot answer "is the runner holding the build I am about to wave" -- on
@@ -1547,7 +1794,8 @@ def main():
             hosts=host_keys, targets=len(targets), narrowed=port_filter is not None,
             instances=[f"{hk}:{p}" for hk, p in targets],
             emergency=args.emergency.strip() if args.emergency else None, partial=partial,
-            module_mismatch=mismatch_reason)
+            module_mismatch=mismatch_reason,
+            dropped_natives=dropped_reason)
 
     # ---- Stage + mode-match ----
     # Again here: --pull-live and the gates above can run long enough to reach the window.
