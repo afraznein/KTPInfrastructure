@@ -15,6 +15,7 @@ from app import config, db, seeding, stat_awards
 from conftest import sign_in
 
 EDITION = "philly-2026"
+AWARDS_FLAG = f"awards_published:{EDITION}"
 DID = 218890328273321984          # in the master-admin fallback list
 OTHER = 486227681885683721        # staff, never master
 THIRD = 749415733393621101        # the other master, for a two-voter tally
@@ -177,7 +178,7 @@ def test_unpublished_staff_see_every_candidate(client, board_db):
 
 
 def test_published_public_see_only_the_ticked_ones(client, board_db):
-    board_db.flags["awards_published"] = "1"
+    board_db.flags[AWARDS_FLAG] = "1"
     b = board(client)
     assert b["published"] is True and b["is_staff"] is False
     assert [a["slug"] for a in b["awards"]] == ["clean-award", "renamed-award"]
@@ -439,7 +440,7 @@ def test_staff_sort_puts_a_clean_winner_above_a_wide_tie(client, board_db):
 
 def test_public_sort_is_the_operator_order(client, board_db):
     board_db.selected = {"tie-award", "clean-award", "renamed-award"}
-    board_db.flags["awards_published"] = "1"
+    board_db.flags[AWARDS_FLAG] = "1"
     assert [a["slug"] for a in board(client)["awards"]] == [
         "tie-award", "clean-award", "renamed-award"]
 
@@ -539,7 +540,7 @@ def test_the_panel_is_a_single_publish_decision(client, board_db):
     """Unticked, the whole panel is absent from the public board — not six rows
     to tick one at a time."""
     add_award(board_db, "weekend-positions", "weekend", "player", panel_rows())
-    board_db.flags["awards_published"] = "1"
+    board_db.flags[AWARDS_FLAG] = "1"
     assert "weekend-positions" not in [a["slug"] for a in board(client)["awards"]]
     board_db.selected.add("weekend-positions")
     panel = {a["slug"]: a for a in board(client)["awards"]}["weekend-positions"]
@@ -632,7 +633,7 @@ def test_the_same_request_from_a_master_does_carry_it(client, board_db):
 
 def test_the_public_board_carries_none_of_the_tier_fields(client, board_db):
     cast(board_db, "clean-award", DID)
-    board_db.flags["awards_published"] = "1"
+    board_db.flags[AWARDS_FLAG] = "1"
     cards = board(client)["awards"]
     assert cards
     for a in cards:
@@ -877,9 +878,9 @@ def test_a_match_strip_rides_the_stats_flag_and_not_the_awards_one(client, board
     """Publishing the awards board must not drag the match records out with it,
     and the strip must not lag the scoreboard it sits under."""
     with_match_rows(board_db)
-    board_db.flags["awards_published"] = "1"
+    board_db.flags[AWARDS_FLAG] = "1"
     assert board(client, match=MATCH) == {"published": False, "awards": []}
-    board_db.flags["awards_published"] = "0"
+    board_db.flags[AWARDS_FLAG] = "0"
     board_db.flags[f"stats_published:{EDITION}"] = "1"
     assert [a["slug"] for a in board(client, match=MATCH)["awards"]] == [
         "match-kills-high", "match-ktpr-high"]
@@ -889,7 +890,7 @@ def test_the_weekend_board_still_waits_for_the_tick(client, board_db):
     """The other half: nothing about the weekend board moved. `tie-award` is a
     real candidate nobody ticked, and it stays off."""
     with_match_rows(board_db)
-    board_db.flags["awards_published"] = "1"
+    board_db.flags[AWARDS_FLAG] = "1"
     board_db.flags[f"stats_published:{EDITION}"] = "1"
     assert [a["slug"] for a in board(client)["awards"]] == ["clean-award", "renamed-award"]
     board_db.selected.add("tie-award")
@@ -900,7 +901,7 @@ def test_a_match_card_is_the_same_shape_as_a_weekend_card(client, board_db):
     """The page mounts one renderer at both scopes, so the key set must not move."""
     with_match_rows(board_db)
     board_db.flags[f"stats_published:{EDITION}"] = "1"
-    board_db.flags["awards_published"] = "1"
+    board_db.flags[AWARDS_FLAG] = "1"
     weekend = board(client)["awards"][0]
     card = board(client, match=MATCH)["awards"][0]
     assert set(card) == set(weekend)

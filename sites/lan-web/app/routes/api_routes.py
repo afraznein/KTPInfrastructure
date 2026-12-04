@@ -259,13 +259,13 @@ def api_award_candidates(request: Request, edition: str = "", match: str = ""):
 
     A per-match request rides that edition's stats rule, because those records
     are a readout of the scoreboard they sit under on the same page and the two
-    must never disagree about being visible. The weekend board is unchanged: it
-    waits for the tick and for `awards_published`."""
+    must never disagree about being visible. The weekend board waits for the
+    tick and for the `awards_published` row of the edition it was asked for."""
     staff = auth.is_admin(request)
     match_key = (match or "").strip()
     edition = (edition or "").strip()
     published = (seeding.stats_public(edition) if match_key
-                 else seeding.is_published("awards_published"))
+                 else seeding.is_published("awards_published", edition or None))
     if not (staff or published):
         return {"published": False, "awards": []}
     if not edition:

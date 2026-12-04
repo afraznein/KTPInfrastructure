@@ -28,7 +28,7 @@
           <tr><td>Saturday matches</td><td>{{ 'generated' if matches_generated else 'not generated' }} — <a href="{{ url_for('schedule') }}">manage</a> · {{ pubtoggle('schedule_sat_published', schedule_sat_published) }}</td></tr>
           <tr><td>Playoff bracket</td><td>{{ 'generated' if bracket_generated else 'not generated' }} — <a href="{{ url_for('bracket') }}">manage</a> · {{ pubtoggle('schedule_sun_published', schedule_sun_published) }}</td></tr>
           <tr><td>Stats board · {{ stats_edition }}</td><td>post-event — {{ pubtoggle('stats_published', stats_published) }}</td></tr>
-          <tr><td>Awards board</td><td>post-event — {{ pubtoggle('awards_published', awards_published) }}</td></tr>
+          <tr><td>Awards board · {{ stats_edition }}</td><td>post-event — {{ pubtoggle('awards_published', awards_published) }}</td></tr>
           <tr><td>Station board</td><td><a href="{{ url_for('stations') }}">set "now playing" + connect info</a></td></tr>
           <tr><td>Final placements</td><td><a href="{{ url_for('placements') }}">publish final standing</a></td></tr>
         </tbody>
