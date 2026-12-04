@@ -453,10 +453,10 @@ def admin_registration(request: Request):
     teams = reg.admin_teams()
     ctx = common.base_ctx(request, "admin")
     ctx.update(reg=reg.status(), teams=teams, fee=paid.annotate(teams), seats=reg.seats(),
-               is_master=auth.is_master_admin(request),
                links=request.session.pop(FLASH, None) or [],
                confirmed=sum(len(t["players"]) for t in teams),
                invited=sum(len(t["invites"]) for t in teams))
+    ctx["is_master"] = auth.is_master_admin(request)
     return templates.TemplateResponse(request, "admin_registration.html", ctx)
 
 
