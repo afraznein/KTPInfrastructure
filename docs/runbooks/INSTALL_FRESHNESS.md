@@ -82,7 +82,8 @@ the result, and compares the **set** of non-fresh paths to the previous run's.
 **It keys on work done, not on the unit being up.** A hung unit reads as
 `active`; `hltv-demo-renamer` sat "healthy" for 53h and every demo in the window
 was lost. So the durable artifact is `/var/lib/ktp-install-freshness/last-run.json`,
-rewritten on every completed run, and the full report beside it. If a run cannot
+rewritten on every completed run (one that was silent by design or whose post
+landed), and the full report beside it. If a run cannot
 produce that file it produced nothing, whatever systemd says.
 
 **It alerts on a transition, never on a count.** Ten paths stale today will be
@@ -94,16 +95,17 @@ ten tomorrow; a daily "10 paths are stale" is a number people learn to skim. So:
 - the set is **unchanged** → silent, at any size
 - the **first run** records a baseline and says nothing; announcing every path
   once is the standing count this design exists to avoid
-- the check **did not run** for longer than `MAX_GAP_SEC` → posted on the next
-  run that completes, because a gap is always news
+- the check has **no completed run** for longer than `MAX_GAP_SEC` (it did not
+  run, or its posts kept failing) → posted on the next run that completes,
+  because a gap is always news
 
 **A dirty estate exits 0.** `ktp-install --report` exits 1 whenever anything is
 stale. Letting that fail the unit would fire the `OnFailure` drop-in every single
 run until somebody masked it. Non-zero from this script means the check *could
-not run* — no checkout, a failed fetch, no manifest, an unresolvable ref — and
-that is the only thing the drop-in should ever see. It is always exit `2`, the
-fleet standard's could-not-look code (`scripts/README.md`, "Exit codes"); the
-script never exits `1`: an `ERR` trap turns any unguarded command failure into
+not run* — no checkout, a failed fetch, no manifest, an unresolvable ref — or
+that it found a change and *could not post it*. A could-not-run is exit `2`, the
+fleet standard's could-not-look code (`scripts/README.md`, "Exit codes"); a
+failed post is exit `3`. The script never exits `1`: an `ERR` trap turns any unguarded command failure into
 `2` as well. The report child is read the same way: `0` and `1` are results, and
 any other status, or a traceback under exit `1`, writes no result.
 
@@ -112,8 +114,11 @@ any other status, or a traceback under exit `1`, writes no result.
 which is a state row under exit `1`, not a refusal. A crash or a traceback no
 longer reads as stale rows; that path still can.
 
-**A failed relay post does not save the transition**, so the next run
-re-announces it rather than swallowing a change nobody saw.
+**A failed relay post fails the unit (exit `3`) and writes nothing**: neither
+the transition nor `last-run.json`. The next run re-announces the change, the
+`OnFailure` drop-in sees the red unit, and a relay that stays down ages the
+stamp until the gap note says so. Warning and exiting 0 with the stamp already
+written made a relay outage look like a string of healthy runs.
 
 **Why the fetch is not optional, and where the same blindness lives twice.**
 `--against-ref origin/main` resolves a *remote-tracking ref inside the checkout*,
