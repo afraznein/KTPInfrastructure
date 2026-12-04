@@ -28,7 +28,7 @@ TimeoutStartSec=15min
 # anything is stale, and 10 paths are stale today; failing the unit on that
 # would fire the OnFailure alert every single run until someone muted it.
 # Non-zero here means the check could not run -- a failed fetch, no manifest, an
-# unresolvable ref -- which is the only thing worth waking a drop-in for.
+# unresolvable ref -- or that it found a change and could not post it (exit 3).
 SuccessExitStatus=0
 Nice=10
 IOSchedulingClass=idle
