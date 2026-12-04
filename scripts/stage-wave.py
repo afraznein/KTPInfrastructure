@@ -122,6 +122,15 @@ holding it true):
      the ledger's activation date is then wrong by a day. `--allow-swap-window`
      overrides.
 
+ 11. MODULE-DEPENDENCY GATE. Refuses to stage a plugin build listed in
+     MODULE_DEPENDENCIES onto any instance that will not be running an approved
+     build of the module it depends on after the swap (the live module, or the
+     one staged in this same wave). The native gate cannot catch this: the
+     natives resolve on the old module, the plugin loads, and then every call
+     fails. KTPMatchHandler 0.10.192+ needs the 1.4.0 curl module, or every
+     Discord and AC call fails with code 77 for a day. The refusal names each
+     instance. `--allow-module-mismatch "<reason>"` overrides; the reason is
+     written into the wave ledger.
  12. DROPPED-NATIVE GATE (module `.so` artifacts in the AMXX tree). The reverse
      of gate 9: refuses to stage a module that no longer exports a native some
      LIVE plugin on a target instance calls, because that plugin goes
@@ -201,6 +210,7 @@ import time
 import zlib
 from datetime import datetime, timedelta, timezone
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from typing import NamedTuple
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from ktp_hostkeys import pinned_host_key_policy  # noqa: E402
 
@@ -235,6 +245,7 @@ def _load_sibling(mod_name, filename):
 d2f = _load_sibling("deploy_to_fleet", "deploy-to-fleet.py")
 ledger = _load_sibling("ktp_wave_ledger", "ktp-wave-ledger.py")
 natgate = _load_sibling("ktp_check_plugin_natives", "ktp-check-plugin-natives.py")
+amxxver = _load_sibling("amxx_version", "amxx_version.py")
 
 # A wave stager that is itself behind origin/main stages happily and skips, in
 # silence, every gate it has never heard of. Checks the siblings too: a fresh
@@ -752,6 +763,100 @@ def native_resolution(host_keys, artifacts, port_filter=None):
     return findings, errors
 
 
+class ModuleDependency(NamedTuple):
+    plugin: str
+    min_version: str
+    module: str
+    allowed_md5: frozenset
+    why: str
+
+
+# A plugin build that only works on top of a specific module build. The native
+# gate cannot see these: the natives resolve on the old module, and the plugin
+# loads and then fails every call. Add a reviewed re-cut's md5 to allowed_md5.
+MODULE_DEPENDENCIES = (
+    ModuleDependency(
+        plugin="KTPMatchHandler.amxx", min_version="0.10.192",
+        module="amxxcurl_ktp_i386.so",
+        # KTPAMXXCurl 1.4.0, the fleet-versions soak build.
+        allowed_md5=frozenset({"cdbb655bd66d58075eedca627ceffd01"}),
+        why="it turns TLS verification on, and an older curl module fails every "
+            "Discord and AC call it makes with code 77"),
+)
+
+_VERSION_PREFIX_RE = re.compile(r"\d+(?:\.\d+)*")
+
+
+def version_tuple(text):
+    """(0, 10, 192) from '0.10.192' (a trailing suffix is ignored), or None."""
+    m = _VERSION_PREFIX_RE.match(text or "")
+    return tuple(int(x) for x in m.group().split(".")) if m else None
+
+
+def _module_md5_command(user, port_items):
+    parts = []
+    for p, items in sorted(port_items.items()):
+        for base, rdir in items:
+            f = f"/home/{user}/dod-{p}/{rdir}/{base}"
+            parts.append(f"if [ -f '{f}' ]; then echo \"@@ {p} {base} $(md5sum < '{f}' | cut -d' ' -f1)\"; "
+                         f"else echo '@@ {p} {base} ABSENT'; fi")
+    parts.append(f"echo {_REMOTE_DONE}")
+    return "; ".join(parts)
+
+
+def module_dependencies(host_keys, artifacts, port_filter=None, deps=None):
+    """Which target instances would run a plugin on a module build it cannot work with.
+
+    The module each instance will run after the swap is the incoming one when it
+    is in this wave (both activate at one restart), else the live one. Returns
+    (findings, errors): findings as (hk, port, plugin, module, md5-or-ABSENT),
+    errors as (hk, port, name, message). An unreadable version or instance is an
+    error, never a pass.
+    """
+    deps = MODULE_DEPENDENCIES if deps is None else deps
+    incoming = {a.basename: a.md5 for a in artifacts}
+    active, errors = [], []
+    for a in artifacts:
+        for dep in deps:
+            if a.basename != dep.plugin:
+                continue
+            got = version_tuple(amxxver.extract_for_basename(a.local_path, a.basename))
+            if got is None:
+                errors.append((None, None, a.basename,
+                               "version not readable out of the local artifact, so "
+                               f"whether it needs {dep.module} cannot be decided"))
+            elif got >= version_tuple(dep.min_version):
+                active.append(dep)
+    if errors or not active:
+        return [], errors
+
+    targets = _target_instances(host_keys, port_filter)
+    md5s = {}
+    to_read = sorted({d.module for d in active if d.module not in incoming})
+    if to_read:
+        plan = {}
+        for hk, p in targets:
+            plan.setdefault(hk, {})[p] = [(m, d2f.route_for(m)) for m in to_read]
+        outs, errs = _run_per_host(plan, _module_md5_command)
+        for hk, err in errs.items():
+            errors.append((hk, None, None, err))
+        for hk, text in outs.items():
+            for ln in (text or "").splitlines():
+                bits = ln.split()
+                if len(bits) == 4 and bits[0] == "@@":
+                    md5s[(hk, int(bits[1]), bits[2])] = bits[3]
+    findings = []
+    for dep in active:
+        for hk, p in targets:
+            have = incoming.get(dep.module) or md5s.get((hk, p, dep.module))
+            if have is None:
+                if hk not in {e[0] for e in errors}:
+                    errors.append((hk, p, dep.module, "live md5 not read"))
+            elif have not in dep.allowed_md5:
+                findings.append((hk, p, dep.plugin, dep.module, have))
+    return findings, errors
+
+
 KTPAMX_ROOT = "serverfiles/dod/addons/ktpamx"
 
 
@@ -1224,6 +1329,11 @@ def main():
                          "SAME wave -- both activate at one restart, so the mid-state never runs -- "
                          "and wrong otherwise: the plugin goes ps_bad_load on every instance at "
                          "once and nothing on the host says so.")
+    ap.add_argument("--allow-module-mismatch", metavar="REASON",
+                    help="Stage a plugin build onto instances whose module is not the build it "
+                         "depends on (see MODULE_DEPENDENCIES). Needs a reason, which is written "
+                         "into the wave ledger. The plugin's calls through that module will fail "
+                         "on those instances until the module follows.")
     ap.add_argument("--allow-dropped-natives", metavar="REASON",
                     help="Stage a module that no longer exports a native a live plugin on a target "
                          "calls. Needs a reason, which is written into the wave ledger. That plugin "
@@ -1507,6 +1617,44 @@ def main():
             sys.exit("Aborting (nothing staged).")
         print(f"  clean -- every native resolves on {len(targets)} instance(s).\n")
 
+    # ---- Module-dependency gate (before anything is staged) ----
+    # A plugin and a module ship in separate waves. One instance that missed the
+    # module wave would take the plugin and fail every call through it, all day.
+    mismatch_reason = None
+    if args.allow_module_mismatch is not None:
+        mismatch_reason = args.allow_module_mismatch.strip()
+        if not mismatch_reason:
+            sys.exit("FATAL: --allow-module-mismatch needs a reason. (Nothing staged.)")
+    if any(a.basename == d.plugin for a in artifacts for d in MODULE_DEPENDENCIES):
+        print("Preflight: checking each plugin's module dependency on every target...")
+        dfind, derr = module_dependencies(host_keys, artifacts, port_filter)
+        if derr:
+            for hk, p, name, msg in derr:
+                where = f"[{hk}:{p}]" if p else f"[{hk or 'local'}]"
+                print(f"  {where} {name or ''} {msg}", file=sys.stderr)
+            sys.exit("FATAL: could not establish every target's module build -- aborting "
+                     "(nothing staged). A gate that cannot see is not a gate that agrees.")
+        if dfind and mismatch_reason:
+            print(f"WARNING: --allow-module-mismatch: {mismatch_reason}")
+            for hk, p, plugin, module, have in dfind:
+                print(f"  [{hk}:{p}] {plugin} on {module} {have}")
+            print()
+        elif dfind:
+            print("FATAL: this plugin build needs a module build these instances will not run:",
+                  file=sys.stderr)
+            for hk, p, plugin, module, have in dfind:
+                print(f"  [{hk}:{p}] {plugin} needs an approved {module}; it has {have}",
+                      file=sys.stderr)
+            for d in MODULE_DEPENDENCIES:
+                if any(f[2] == d.plugin and f[3] == d.module for f in dfind):
+                    print(f"\n{d.plugin} {d.min_version}+ needs {d.module} md5 in "
+                          f"{{{', '.join(sorted(d.allowed_md5))}}}: {d.why}.", file=sys.stderr)
+            print("Stage the module to those instances first (or in this same invocation), "
+                  "or narrow --hosts/--ports to the instances that have it.", file=sys.stderr)
+            sys.exit('Aborting (nothing staged). --allow-module-mismatch "<reason>" overrides.')
+        else:
+            print(f"  clean -- every target runs an approved module build ({len(targets)} instance(s)).\n")
+
     # ---- Dropped-native gate (before anything is staged) ----
     # The gate above only reads plugins, so a module-only wave skipped it entirely:
     # a module that drops a native the live plugins call staged cleanly.
@@ -1646,6 +1794,7 @@ def main():
             hosts=host_keys, targets=len(targets), narrowed=port_filter is not None,
             instances=[f"{hk}:{p}" for hk, p in targets],
             emergency=args.emergency.strip() if args.emergency else None, partial=partial,
+            module_mismatch=mismatch_reason,
             dropped_natives=dropped_reason)
 
     # ---- Stage + mode-match ----

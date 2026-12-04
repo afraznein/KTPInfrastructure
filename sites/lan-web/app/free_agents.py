@@ -37,8 +37,9 @@ def clean_notes(raw) -> str:
 
 def mine(discord_id) -> dict | None:
     return db.query_one(
-        "SELECT id, display_name, steam_id, show_steam, role, experience, availability, notes, "
-        "created_at, updated_at FROM lan_free_agents WHERE discord_id=%s AND edition=%s",
+        "SELECT id, display_name, steam_id, steam_verified_at, show_steam, role, experience, "
+        "availability, notes, created_at, updated_at FROM lan_free_agents "
+        "WHERE discord_id=%s AND edition=%s",
         (int(discord_id), settings.edition))
 
 
@@ -53,8 +54,9 @@ def public_list(with_contact: bool = False) -> list[dict]:
 
 def admin_list() -> list[dict]:
     return db.query_all(
-        "SELECT f.id, f.discord_id, f.discord_name, f.display_name, f.steam_id, f.show_steam, "
-        "f.role, f.experience, f.availability, f.notes, f.created_at "
+        "SELECT f.id, f.discord_id, f.discord_name, f.display_name, f.steam_id, "
+        "f.steam_verified_at, f.show_steam, f.role, f.experience, f.availability, f.notes, "
+        "f.created_at "
         f"FROM lan_free_agents f WHERE {_UNPLACED} ORDER BY f.created_at, f.id",
         (settings.edition,))
 

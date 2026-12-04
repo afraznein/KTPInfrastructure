@@ -76,11 +76,14 @@ def total_votes(award_id: int) -> int:
 def eligible_voters() -> int | None:
     """The denominator turnout reads against: people who could vote at all.
 
-    Casting needs a Discord account linked to a roster row, so an unlinked
-    player is not eligible. None when nothing is linked — a denominator of zero
-    would read as an answer rather than as no answer."""
+    Casting needs a Discord account linked to a roster row on an approved team,
+    so an unlinked player is not eligible and neither is a pending registration.
+    None when nothing is linked — a denominator of zero would read as an answer
+    rather than as no answer."""
+    cond, params = event_field.where(scheduled=False)
     r = db.query_one("SELECT COUNT(*) AS n FROM lan_players WHERE discord_id IS NOT NULL "
-                     "AND edition=%s", (settings.edition,))
+                     f"AND edition=%s AND team_id IN (SELECT id FROM lan_teams WHERE {cond})",
+                     (settings.edition, *params))
     return (int(r["n"]) if r else 0) or None
 
 

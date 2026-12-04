@@ -1,22 +1,58 @@
 """LAN-day check-in. Players self-check-in via Discord login; captains confirm
 the team. Public board shows who's present.
 
-Check-in runs in two passes — Friday's draft headcount, then a fresh Saturday
-run for group play. Staff clear the board between them via checkin_reset
-(NULLs checked_in_at on players + teams)."""
+Closed until staff open it, per edition, so nobody can check in before the
+event. A player's first check-in stands: a second press never moves the time.
+Staff can still clear the board via checkin_reset."""
 import csv
+import datetime
 import io
 from datetime import date
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import RedirectResponse, Response
 
-from .. import admin_audit, auth, common, db, event_field
+from .. import admin_audit, auth, common, db, event_field, seeding
 from ..config import edition
 from ..sheet import safe_cell
 from ..templating import templates
 
 router = APIRouter()
+
+CLOSED = ("Check-in is not open yet. Staff open it when the event starts — "
+          "nothing was recorded.")
+
+
+def open_key(ed: str | None = None) -> str:
+    """Per edition, so a new event never inherits the last one's open desk."""
+    return f"checkin_open:{ed or edition()}"
+
+
+def is_open() -> bool:
+    """Only an explicit staff "1" opens it: unset, or anything else, is closed."""
+    return seeding.get_setting(open_key(), "0") == "1"
+
+
+def require_open() -> None:
+    if not is_open():
+        raise HTTPException(status_code=409, detail=CLOSED)
+
+
+def _utc_now() -> str:
+    # Written from here, not NOW(): the receipt converts to the venue zone, so
+    # the stored time must not depend on the database session's zone.
+    return datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+
+
+def receipt_time(stamp) -> str:
+    """'6:42 PM MDT on 12 Jun': a stored check-in time on the venue's clock."""
+    if isinstance(stamp, str):
+        stamp = datetime.datetime.fromisoformat(stamp)
+    if stamp.tzinfo is None:
+        stamp = stamp.replace(tzinfo=datetime.timezone.utc)
+    local = stamp.astimezone(common.event_tz())
+    clock = local.strftime("%I:%M %p").lstrip("0")
+    return f"{clock} {local.tzname() or ''}".strip() + local.strftime(" on %d %b").replace(" 0", " ")
 
 
 # Columns B:H of the draft sheet's Pool tab, in order. The sheet keeps its formula
@@ -71,6 +107,15 @@ def checkin_page(request: Request):
         t["total"] = len(roster)
     ctx = common.base_ctx(request, "checkin")
     ctx["teams"] = teams
+    ctx["checkin_open"] = is_open()
+    ctx["notice"] = CLOSED if request.query_params.get("closed") else ""
+    mine = None
+    if ctx["ident"]:
+        mine = db.query_one("SELECT checked_in_at FROM lan_players WHERE id=%s",
+                            (ctx["ident"]["player_id"],))
+    ctx["my_checkin"] = receipt_time(mine["checked_in_at"]) if mine and mine["checked_in_at"] else ""
+    ctx["my_team_in"] = bool(ctx["ident"]) and any(
+        t["id"] == ctx["ident"]["team_id"] and t["checked_in_at"] for t in teams)
     # Keeps the flat export list (and its query) out of the public page. The
     # board above is public by design, so this is tidiness, not confidentiality.
     pool = _draft_pool() if ctx["is_admin"] else []
@@ -105,27 +150,55 @@ def checkin_export(request: Request):
     )
 
 
+def _refused(request: Request):
+    """A browser form goes back to the page, which says why; a script gets the 409."""
+    if common.wants_json(request):
+        require_open()
+    return RedirectResponse(str(request.url_for("checkin")) + "?closed=1", status_code=303)
+
+
 @router.post("/checkin/me", name="checkin_me")
 def checkin_me(request: Request):
     ident = auth.require_login(request)
-    db.execute("UPDATE lan_players SET checked_in_at=NOW() WHERE id=%s", (ident["player_id"],))
+    if not is_open():
+        return _refused(request)
+    db.execute("UPDATE lan_players SET checked_in_at=%s WHERE id=%s AND checked_in_at IS NULL",
+               (_utc_now(), ident["player_id"]))
     return RedirectResponse(request.url_for("checkin"), status_code=303)
 
 
 @router.post("/checkin/team", name="checkin_team")
 def checkin_team(request: Request):
     ident = auth.require_captain(request)
-    db.execute("UPDATE lan_teams SET checked_in_at=NOW() WHERE id=%s", (ident["team_id"],))
+    if not is_open():
+        return _refused(request)
+    now = _utc_now()
+    db.execute("UPDATE lan_teams SET checked_in_at=%s WHERE id=%s AND checked_in_at IS NULL",
+               (now, ident["team_id"]))
     db.execute(
-        "UPDATE lan_players SET checked_in_at=NOW() WHERE id=%s AND checked_in_at IS NULL",
-        (ident["player_id"],),
+        "UPDATE lan_players SET checked_in_at=%s WHERE id=%s AND checked_in_at IS NULL",
+        (now, ident["player_id"]),
     )
+    return RedirectResponse(request.url_for("checkin"), status_code=303)
+
+
+@router.post("/admin/checkin/open", name="checkin_open")
+def checkin_open(request: Request):
+    auth.require_admin(request)
+    admin_audit.setting_change(request, "checkin_open", open_key(), "1")
+    return RedirectResponse(request.url_for("checkin"), status_code=303)
+
+
+@router.post("/admin/checkin/close", name="checkin_close")
+def checkin_close(request: Request):
+    auth.require_admin(request)
+    admin_audit.setting_change(request, "checkin_close", open_key(), "0")
     return RedirectResponse(request.url_for("checkin"), status_code=303)
 
 
 @router.post("/admin/checkin/reset", name="checkin_reset")
 def checkin_reset(request: Request):
-    """Staff: clear the whole board so the next pass (Friday -> Saturday) starts fresh."""
+    """Staff: clear the whole board, e.g. after a test run before doors open."""
     auth.require_admin(request)
     db.execute_all([
         ("UPDATE lan_players SET checked_in_at=NULL WHERE checked_in_at IS NOT NULL AND edition=%s",

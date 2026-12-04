@@ -262,3 +262,55 @@ def test_an_unguarded_command_failure_is_could_not_look_not_its_own_status(estat
     r = run(estate, RESULT_FILE=str(estate["tmp"] / "no-such-dir" / "last-run.json"))
     assert r.returncode == 2, r.stdout + r.stderr
     assert "unexpected failure at line" in r.stderr
+
+
+# --- a transition the relay did not take ------------------------------------
+#
+# A failed post used to warn, exit 0 and leave last-run.json freshly written, so
+# a relay that stayed down read as a string of healthy daily runs. The post is
+# the run's whole output once something changed: no post, no completed run.
+
+FAKE_CURL = """#!/bin/bash
+out=""
+while [ $# -gt 0 ]; do
+    if [ "$1" = -o ]; then out="$2"; shift; fi
+    shift
+done
+[ -n "$out" ] && : > "$out"
+[ "$FAKE_HTTP" = unreachable ] && exit 7
+printf '%s' "$FAKE_HTTP"
+"""
+
+
+def _with_relay(estate, http):
+    bin_dir = estate["tmp"] / "bin"
+    bin_dir.mkdir(exist_ok=True)
+    curl = bin_dir / "curl"
+    curl.write_text(FAKE_CURL)
+    curl.chmod(0o755)
+    return {"PATH": "%s:%s" % (bin_dir, os.environ["PATH"]), "FAKE_HTTP": http,
+            "RELAY_URL": "http://relay.invalid/post", "ALERT_CHANNEL": "1"}
+
+
+@pytest.mark.parametrize("http", ["500", "unreachable"])
+def test_a_failed_post_fails_the_unit_and_leaves_the_stamp_alone(estate, http):
+    state = estate["tmp"] / "state"
+    r = run(estate)                                  # first run: baseline, silent
+    assert r.returncode == 0, r.stderr
+    stamp = (state / "last-run.json").read_bytes()
+    baseline = (state / "non-fresh.txt").read_bytes()
+
+    _fake(estate, "printf 'DRIFT           /usr/local/bin/b  0  "
+                  "KTPInfrastructure@0:scripts/b\n'\n")
+    r = run(estate, **_with_relay(estate, http))
+    assert r.returncode == 3, r.stdout + r.stderr
+    assert (state / "last-run.json").read_bytes() == stamp
+    assert (state / "non-fresh.txt").read_bytes() == baseline
+    assert not (state / "last-run.json.partial").exists()
+
+    # The change was not swallowed: the next run whose post lands announces it.
+    r = run(estate, **_with_relay(estate, "204"))
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert "posted (HTTP 204)" in r.stdout and "entered=1" in r.stdout, r.stdout
+    result = json.loads((state / "last-run.json").read_text())
+    assert result["entered"] == 1 and result["non_fresh"] == 1, result
