@@ -1,0 +1,8 @@
+{
+  "skips": [
+    {
+      "nodeid": "tests/integration/test_match_flow_discord.py::test_9c_bad_auth_routes_to_auth_failures",
+      "reason": "Unconditional @pytest.mark.skip (SKIP_REASON_9C): KTPMatchHandler builds its relay auth header once at plugin_init, so a runtime secret rotation cannot be exercised end to end. The auth-rejection path is covered by the FakeRelay smokes in test_fake_relay.py."
+    }
+  ]
+}
