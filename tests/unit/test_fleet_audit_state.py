@@ -13,10 +13,12 @@ control -- the wiring assertions must reject the pre-fix workflow text.
 """
 from __future__ import annotations
 
+import json
 import os
 import re
 import shutil
 import subprocess
+from datetime import datetime
 from pathlib import Path
 
 import pytest
@@ -70,6 +72,10 @@ def _gate(work: Path, gate_state: Path, drift: str) -> dict[str, str]:
         "No key drift.\n\ninstances compared: 24/24  paths compared: 1/1  keys compared: 1  "
         "findings: 0  inconclusive: 0  nothing-to-compare: 0\n", newline="\n")
     (work / "static-pages.txt").write_text("pages reached: 2/2\n", newline="\n")
+    # A healthy, fresh health document: a missing one is news on every run.
+    (work / "health-state.json").write_text(
+        json.dumps({"updated_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+                    "down": [], "since": {}}), newline="\n")
     r = subprocess.run(
         [BASH, GATE.as_posix()], cwd=work, capture_output=True, text=True, timeout=60,
         env=dict(os.environ, KTP_GATE_STATE_DIR=gate_state.as_posix()),

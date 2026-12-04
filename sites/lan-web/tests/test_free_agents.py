@@ -6,8 +6,9 @@ from pathlib import Path
 
 import pytest
 
-from app import auth, config, db, free_agents, registration
+from app import auth, config, db, free_agents, registration, steam_openid
 from app.routes import free_agent_routes, public, registration_routes
+from conftest import prove_steam
 from test_team_registration import (ADMIN, CAPTAIN, NEW, OLD, OTHER, PLAYER, STEAM_A,
                                     STEAM_B, STEAM_C, SqliteDB, post, register, sign_in)
 
@@ -16,7 +17,7 @@ MIG = Path(__file__).resolve().parent.parent / "migrations"
 FA_SCHEMA = """
 CREATE TABLE lan_free_agents (
   id INTEGER PRIMARY KEY AUTOINCREMENT, edition TEXT NOT NULL, discord_id INTEGER NOT NULL,
-  discord_name TEXT, display_name TEXT NOT NULL, steam_id TEXT NOT NULL,
+  discord_name TEXT, display_name TEXT NOT NULL, steam_id TEXT NOT NULL, steam_verified_at TEXT,
   show_steam INTEGER NOT NULL DEFAULT 0, role TEXT NOT NULL, experience TEXT, availability TEXT,
   notes TEXT, created_at TEXT DEFAULT CURRENT_TIMESTAMP, updated_at TEXT,
   UNIQUE (edition, discord_id));
@@ -47,7 +48,10 @@ def cfg(monkeypatch):
 
 
 def list_me(c, steam=STEAM_B, alias="lonewolf", **extra):
-    data = dict(display_name=alias, steam_id=steam, role="Sniper",
+    """steam is the account the player proved through Steam; None skips the sign-in."""
+    if steam is not None:
+        prove_steam(c, steam)
+    data = dict(display_name=alias, role="Sniper",
                 experience="three seasons", availability="weeknights ET",
                 notes="Happy to play anything.\r\n\r\n\r\nHave a mic.")
     data.update(extra)
@@ -101,18 +105,96 @@ def test_a_signed_in_player_lists_themselves(client, sdb, cfg, listed):
 
 def test_the_form_says_beside_notes_that_everything_is_public(client, sdb, cfg):
     sign_in(client, PLAYER)
+    prove_steam(client, STEAM_B)
     page = client.get("/free-agents/me").text
     assert "Everything you enter here is shown publicly" in page
     notes_field = page[page.index('<label for="notes">'):page.index("</textarea>")]
     assert "Shown publicly." in notes_field
 
 
-def test_a_listing_needs_a_role_from_the_list_and_a_valid_steamid(client, sdb, cfg):
+def test_a_listing_needs_a_role_from_the_list(client, sdb, cfg):
     sign_in(client, PLAYER)
     assert list_me(client, role="Medic").status_code == 400
-    r = list_me(client, steam="STEAM_0:2:1")
-    assert r.status_code == 400 and "STEAM_X:Y:Z" in r.text
     assert sdb.count("lan_free_agents") == 0
+
+
+# ── the SteamID is the one Steam named ───────────────────────────────────
+def test_a_listing_without_a_steam_sign_in_is_refused_whatever_is_typed(client, sdb, cfg):
+    sign_in(client, PLAYER)
+    page = client.get("/free-agents/me").text
+    assert "Sign in through Steam" in page and 'name="steam_id"' not in page
+    r = list_me(client, steam=None, steam_id=STEAM_B)
+    assert r.status_code == 400 and "Sign in through Steam" in r.text
+    assert sdb.count("lan_free_agents") == 0
+
+
+def test_a_listing_stores_the_proven_id_in_legacy_form_not_the_typed_one(client, sdb, cfg):
+    sign_in(client, PLAYER)
+    id64 = registration.normalize_steam_id(STEAM_B).steam_id64
+    prove_steam(client, id64)
+    page = client.get("/free-agents/me").text
+    assert STEAM_B in page and "confirmed by Steam sign-in" in page
+    assert list_me(client, steam=None, steam_id=STEAM_C).status_code == 303
+    row = sdb.one("SELECT steam_id, steam_verified_at FROM lan_free_agents")
+    assert row["steam_id"] == STEAM_B and row["steam_verified_at"]
+
+
+def test_a_stale_steam_sign_in_lists_nobody(client, sdb, cfg):
+    sign_in(client, PLAYER)
+    prove_steam(client, STEAM_B, age=steam_openid.PROOF_TTL + 5)
+    assert list_me(client, steam=None).status_code == 400
+    assert sdb.count("lan_free_agents") == 0
+
+
+def test_an_edit_with_no_fresh_sign_in_keeps_the_proven_id(client, sdb, cfg, listed):
+    r = list_me(client, steam=None, steam_id=STEAM_C, alias="renamed")
+    assert r.status_code == 303
+    row = sdb.one("SELECT display_name, steam_id, steam_verified_at FROM lan_free_agents")
+    assert (row["display_name"], row["steam_id"]) == ("renamed", STEAM_B)
+    assert row["steam_verified_at"] == listed["steam_verified_at"]
+
+
+def test_an_edit_after_a_fresh_sign_in_moves_to_the_newly_proven_id(client, sdb, cfg, listed):
+    assert list_me(client, steam=STEAM_C).status_code == 303
+    assert sdb.one("SELECT steam_id FROM lan_free_agents")["steam_id"] == STEAM_C
+
+
+@pytest.fixture
+def typed_listing(client, sdb, cfg):
+    """A listing from before the Steam sign-in was required."""
+    sdb.execute("INSERT INTO lan_free_agents (edition, discord_id, discord_name, display_name, "
+                "steam_id, role) VALUES (?,?,?,?,?,?)",
+                (NEW, PLAYER, "discordname", "oldtimer", STEAM_B, "Rifle"))
+    sign_in(client, PLAYER, "discordname")
+    return sdb.one("SELECT * FROM lan_free_agents")
+
+
+def test_a_typed_listing_cannot_be_edited_until_steam_confirms_it(client, sdb, cfg, typed_listing):
+    page = client.get("/free-agents/me").text
+    assert "typed and never confirmed" in page and "Withdraw my listing" in page
+    assert list_me(client, steam=None, steam_id=STEAM_C, alias="renamed").status_code == 400
+    assert sdb.one("SELECT display_name FROM lan_free_agents")["display_name"] == "oldtimer"
+    assert list_me(client, steam=STEAM_B, alias="renamed").status_code == 303
+    assert sdb.one("SELECT steam_verified_at FROM lan_free_agents")["steam_verified_at"]
+
+
+def test_placement_seats_the_proven_id_and_carries_the_proof(client, sdb, cfg, team_id, listed):
+    sign_in(client, ADMIN, "staff")
+    assert "typed" not in client.get("/admin/free-agents").text.split("lonewolf", 1)[1][:600]
+    assert post(client, "/admin/free-agents/place", agent_id=str(listed["id"]),
+                team_id=str(team_id)).status_code == 303
+    p = sdb.one("SELECT steam_id, steam_verified_at FROM lan_players WHERE discord_id=?", PLAYER)
+    assert p["steam_id"] == STEAM_B and p["steam_verified_at"] == listed["steam_verified_at"]
+
+
+def test_placing_a_typed_listing_seats_an_id_marked_typed(client, sdb, cfg, team_id,
+                                                          typed_listing):
+    sign_in(client, ADMIN, "staff")
+    assert "typed" in client.get("/admin/free-agents").text.split("oldtimer", 1)[1][:600]
+    assert post(client, "/admin/free-agents/place", agent_id=str(typed_listing["id"]),
+                team_id=str(team_id)).status_code == 303
+    p = sdb.one("SELECT steam_id, steam_verified_at FROM lan_players WHERE discord_id=?", PLAYER)
+    assert p["steam_id"] == STEAM_B and p["steam_verified_at"] is None
 
 
 def test_listing_is_off_until_registration_is_switched_on(client, sdb, cfg):

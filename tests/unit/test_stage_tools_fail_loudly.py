@@ -140,7 +140,8 @@ def test_control_a_full_run_says_clean():
 
 def test_stage_wave_checks_every_sibling_it_loaded():
     assert set(sw._LOADED) == {"deploy-to-fleet.py", "ktp-wave-ledger.py",
-                               "ktp-check-plugin-natives.py", "ktp_script_freshness.py"}
+                               "ktp-check-plugin-natives.py", "amxx_version.py",
+                               "ktp_script_freshness.py"}
     src = (_SCRIPTS / "stage-wave.py").read_text(encoding="utf-8")
     assert 'also=[*_LOADED, "ktp_hostkeys.py", "ktp_fleet_topology.py"]' in src
 

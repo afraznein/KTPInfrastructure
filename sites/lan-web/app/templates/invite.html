@@ -29,7 +29,7 @@
     <div class="head">Sign in to accept</div>
     <div class="body">
       <p class="prose">Your captain invited you{% if invite.is_sub %} as a substitute{% endif %}. Sign in with the
-        Discord account you will use at the event, then confirm your SteamID.</p>
+        Discord account you will use at the event, then sign in through Steam to confirm your SteamID.</p>
       <p class="mt16"><a class="btn" href="{{ url_for('login') }}?next={{ request.url.path|urlencode }}">Sign in with Discord</a></p>
     </div>
   </div>
@@ -39,17 +39,25 @@
     <div class="body">
       <span class="fb-id">Signed in as <b>{{ session_user.discord_name }}</b>
         <form class="signout" method="post" action="{{ url_for('logout') }}?next={{ request.url.path|urlencode }}"><button type="submit">not you?</button></form></span>
+      {% if not steam_proof %}
+      {% if steam_error %}<div class="note-box"><b>Steam sign-in was not confirmed.</b> Nothing was saved. Try again.</div>{% endif %}
+      <p class="prose">First, sign in through Steam so we know the SteamID is yours. Match stats and awards are
+        credited by SteamID, so use the Steam account you will play on. Steam tells us your SteamID and nothing else;
+        we never see your Steam password.</p>
+      <p class="mt16"><a class="btn" href="{{ url_for('steam_start') }}?next={{ request.url.path|urlencode }}">Sign in through Steam</a></p>
+      {% else %}
       <form method="post" action="{{ url_for('invite_accept', token=token) }}">
         <div class="field"><label for="display_name">Your player alias</label>
           <input type="text" id="display_name" name="display_name" maxlength="64" required
                  value="{{ form.display_name or invite.label }}"></div>
-        <div class="field"><label for="steam_id">Your SteamID</label>
-          <input type="text" id="steam_id" name="steam_id" maxlength="40" required
-                 placeholder="STEAM_0:1:12345" value="{{ form.steam_id or invite.steam_hint or '' }}">
-          <p class="hint">{{ steam_help }}</p></div>
+        <div class="field"><label>Your SteamID</label>
+          <p><b>{{ steam_proof.legacy }}</b> <span class="soft">{{ steam_proof.steam_id64 }} · confirmed by Steam sign-in</span></p>
+          <p class="hint">Not your account? Sign out at steamcommunity.com, then
+            <a href="{{ url_for('steam_start') }}?next={{ request.url.path|urlencode }}">sign in through Steam again</a>.</p></div>
         {{ ack.checkbox() }}
         <button class="btn" type="submit">Accept and join {{ invite.team_name }}</button>
       </form>
+      {% endif %}
     </div>
   </div>
   {% endif %}

@@ -28,9 +28,14 @@
 # failure here means the CHECK could not run; the estate's state is carried by
 # the transition post and by $RESULT_FILE, not by the exit code.
 #
-# Exit: 0 the check ran (clean or not), 2 it could not run or is misconfigured.
-# Never 1: the fleet standard (scripts/README.md, "Exit codes") keeps 1 for a
-# finding, and this unit delivers its findings as the transition post instead.
+# Exit: 0 the check ran (clean or not), 2 it could not run or is misconfigured,
+# 3 it ran but the relay refused or never answered the transition post. Never 1:
+# the fleet standard (scripts/README.md, "Exit codes") keeps 1 for a finding, and
+# this unit delivers its findings as the transition post instead.
+#
+# A failed post is a unit failure, and it leaves $RESULT_FILE as it was: a
+# change nobody was told about is not a completed run, so the stamp ages, the
+# unit goes red, and the next run re-announces.
 
 set -Eeuo pipefail
 
@@ -171,15 +176,14 @@ if [ -f "$RESULT_FILE" ]; then
     if [ -n "$last_epoch" ]; then
         gap=$(( $(date +%s) - last_epoch ))
         if [ "$gap" -gt "$MAX_GAP_SEC" ]; then
-            gap_note="did not run for $(( gap / 3600 ))h before this run"
+            gap_note="no completed run for $(( gap / 3600 ))h before this one"
         fi
     fi
 fi
 
-# ── write the durable artifact BEFORE deciding to post ─────────────────────
-# The result is the record; a relay outage must not cost us the evidence that
-# the check ran. The transition state file is saved only after a post lands,
-# so a failed post re-announces rather than swallowing the change.
+# ── stage the durable artifact; it lands only once the run is complete ─────
+# Complete means silent by design or posted. The transition state file follows
+# the same rule, so a failed post re-announces rather than swallowing the change.
 tally="$(awk '{print $1}' "$REPORT_FILE" | sort | uniq -c | awk '{printf "%s\"%s\":%s", (NR>1?",":""), $2, $1}')"
 cat > "$RESULT_FILE.partial" <<EOF
 {"iso":"$(date -Is)","epoch":$(date +%s),"ref":"$AGAINST_REF","ref_commit":"$head_sha",
@@ -187,11 +191,11 @@ cat > "$RESULT_FILE.partial" <<EOF
  "entered":$(printf '%s' "$entered" | grep -c . || true),
  "left":$(printf '%s' "$left" | grep -c . || true),"tally":{$tally}}
 EOF
-mv "$RESULT_FILE.partial" "$RESULT_FILE"
 
 if [ -z "$entered" ] && [ -z "$left" ] && [ -z "$gap_note" ]; then
     echo "[$(ts)] no change: $n_now non-fresh, ref $AGAINST_REF@${head_sha:0:12}; silent"
     cp "$STATE_DIR/non-fresh.new" "$STATE_FILE"
+    mv "$RESULT_FILE.partial" "$RESULT_FILE"
     exit 0
 fi
 if [ "$previous_exists" -eq 0 ] && [ -z "$gap_note" ]; then
@@ -200,6 +204,7 @@ if [ "$previous_exists" -eq 0 ] && [ -z "$gap_note" ]; then
     # count this check exists to avoid.
     echo "[$(ts)] first run: baseline of $n_now non-fresh recorded; silent"
     cp "$STATE_DIR/non-fresh.new" "$STATE_FILE"
+    mv "$RESULT_FILE.partial" "$RESULT_FILE"
     exit 0
 fi
 
@@ -247,9 +252,11 @@ http="$(curl -sS -o "$STATE_DIR/relay-response.txt" -w '%{http_code}' \
     -d "$payload" 2>&1 || echo 000)"
 if [ "$http" != "200" ] && [ "$http" != "204" ]; then
     echo "[$(ts)] WARN: relay returned HTTP $http" >&2
-    echo "[$(ts)] transition NOT saved — it will be re-announced on the next run" >&2
-    exit 0
+    echo "[$(ts)] transition NOT saved and $RESULT_FILE NOT updated — it will be re-announced on the next run" >&2
+    rm -f "$RESULT_FILE.partial"
+    exit 3
 fi
 cp "$STATE_DIR/non-fresh.new" "$STATE_FILE"
+mv "$RESULT_FILE.partial" "$RESULT_FILE"
 echo "[$(ts)] posted (HTTP $http) severity=$severity lane=$KTP_ALERT_LANE via=$KTP_ALERT_CHANNEL_SOURCE" \
      "entered=$(printf '%s' "$entered" | grep -c . || true) left=$(printf '%s' "$left" | grep -c . || true) total=$n_now"

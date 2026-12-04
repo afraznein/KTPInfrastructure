@@ -13,6 +13,9 @@ from ..templating import templates
 
 router = APIRouter()
 _SAFE = re.compile(r"[^A-Za-z0-9._-]+")
+# Per uploader in the running edition; staff are exempt, as they are for photos.
+DEMOS_PER_HOUR = 6
+DEMOS_PER_ACCOUNT = 30
 
 
 def _parse_match(raw: str):
@@ -39,8 +42,10 @@ def demos_page(request: Request, team: int | None = None):
     if held:
         return held
     rows = demos.listing(team)
-    ident = auth.current_identity(request)
+    ident = auth.approved_identity(request)
     my_matches = (demos.team_matches(ident["team_id"]) + demos.generic_options()) if ident else []
+    ctx["may_upload"] = ident is not None
+    ctx["awaiting_approval"] = ident is None and ctx["ident"] is not None
     ctx["demos"] = rows
     ctx["max_mb"] = settings.demo_max_bytes // (1024 * 1024)
     cond, params = event_field.where()
@@ -51,6 +56,19 @@ def demos_page(request: Request, team: int | None = None):
     return templates.TemplateResponse(request, "demos.html", ctx)
 
 
+def _check_demo_limits(discord_id) -> None:
+    r = db.query_one(
+        "SELECT COUNT(*) AS total, "
+        "COALESCE(SUM(d.uploaded_at > NOW() - INTERVAL 1 HOUR), 0) AS last_hour "
+        "FROM lan_demos d JOIN lan_teams t ON t.id = d.team_id "
+        "WHERE d.uploaded_by=%s AND t.edition=%s", (discord_id, settings.edition)) or {}
+    if int(r.get("last_hour") or 0) >= DEMOS_PER_HOUR:
+        raise HTTPException(429, f"That is {DEMOS_PER_HOUR} demos this hour; try again later.")
+    if int(r.get("total") or 0) >= DEMOS_PER_ACCOUNT:
+        raise HTTPException(429, f"You have uploaded {DEMOS_PER_ACCOUNT} demos, the most one "
+                                 "account can. Ask staff if you have more.")
+
+
 @router.post("/demos/upload", name="demo_upload")
 async def demos_upload(
     request: Request,
@@ -58,11 +76,14 @@ async def demos_upload(
     note: str = Form(""),
     match: str = Form(""),
 ):
-    # Upload requires a roster-linked Discord; the alias is taken from the
-    # player's registered roster name (never typed).
-    ident = auth.current_identity(request)
+    # The alias is the player's registered roster name, never typed.
+    ident = auth.approved_identity(request)
     if not ident:
+        if auth.current_identity(request):
+            raise HTTPException(403, "Demo uploads open once staff approve your team.")
         raise HTTPException(403, "Your Discord must be linked to a roster to upload — ask staff.")
+    if not auth.is_admin(request):
+        _check_demo_limits(ident["discord_id"])
     alias = ident["display_name"]
     limit_mb = settings.demo_max_bytes // (1024 * 1024)
     try:
@@ -74,9 +95,10 @@ async def demos_upload(
         if not size:
             raise HTTPException(400, "Empty file.")
         orig = (_SAFE.sub("_", file.filename or "demo.dem") or "demo.dem")[:255]
-        # accept .dem OR an existing zip
-        already_zip = (await run_in_threadpool(uploads.starts_with, tmp, b"PK")
-                       or orig.lower().endswith(".zip"))
+        kind = await run_in_threadpool(uploads.demo_kind, tmp)
+        if kind is None:
+            raise HTTPException(400, "That file is not a GoldSrc demo (.dem), or a zip holding only demos.")
+        already_zip = kind == "zip"
 
         schedule_id, bracket_mkey, category = _parse_match(match)
         demo_id = db.execute(

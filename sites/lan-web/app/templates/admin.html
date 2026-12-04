@@ -36,6 +36,7 @@
       <p style="font-size:13px;color:var(--ink-faint);">Order of operations: build rosters → map-skip poll → seeding poll → close + compute seeds → generate Saturday matches → report results → generate bracket.</p>
 
       <h3 style="margin-top:24px;">Site-wide announcement <span style="font-size:12px;color:var(--ink-faint);">(shows on every page)</span></h3>
+      <p style="font-size:13px;color:var(--ink-faint);margin:0 0 8px;">For news that has to stay readable — fee, close date, a rule change — post it on the <a href="{{ url_for('announcements') }}">Announcements</a> page, which keeps a dated list.</p>
       <form method="post" action="{{ url_for('admin_announce') }}" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;"
             data-disable-on-submit>
         <input name="announcement" value="{{ announcement }}" maxlength="240"
@@ -174,10 +175,12 @@
         <form method="post" action="{{ url_for('admin_player_add') }}" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px;">
           <input type="hidden" name="team_id" value="{{ t.id }}">
           <input name="display_name" placeholder="alias" required style="width:9rem;">
-          <input name="steam_id" placeholder="STEAM_0:1:… (required)" required style="width:12rem;">
+          <input name="steam_id" placeholder="STEAM_0:1:… (required)" required style="width:12rem;"
+                 title="Staff override: a SteamID typed here is not proven by a Steam sign-in">
           <input name="discord_id" placeholder="discord id (optional)" style="width:11rem;">
           <label style="font-size:12px;"><input type="checkbox" name="is_captain"> captain</label>
           <button type="submit">Add player</button>
+          <span style="font-size:12px;color:var(--ink-faint);">Staff override: a SteamID typed here is not proven by a Steam sign-in.</span>
         </form>
       </article>
       {% endfor %}
