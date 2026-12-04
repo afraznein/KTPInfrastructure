@@ -290,6 +290,8 @@ def release(edition: str, day: dt.date, by: str) -> None:
 
 
 def withdraw(edition: str, day: dt.date) -> None:
+    if not existing_batch(edition, day):
+        raise Refused(f"no batch for {day}")
     db.execute("UPDATE lan_report_batches SET released_at=NULL, released_by=NULL "
                "WHERE edition=%s AND day=%s", (edition, day))
 

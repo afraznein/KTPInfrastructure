@@ -104,6 +104,5 @@ def mappoll_close(request: Request):
 @router.post("/admin/mappoll/compute")
 def mappoll_compute(request: Request):
     auth.require_admin(request)
-    mapskip.compute_and_store()
-    admin_audit.log_request(request, "mappoll_compute", "map_skip")
+    mapskip.compute_and_store(request)
     return RedirectResponse(url=request.url_for("mapskip"), status_code=303)
