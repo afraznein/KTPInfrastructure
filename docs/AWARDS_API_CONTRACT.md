@@ -11,7 +11,7 @@ in `app/seeding.py`; the third already exists and is NOT touched by this work.
 | Flag | Where | Meaning |
 |---|---|---|
 | `stats_published` | `lan_settings` (new) | the stats board is public |
-| `awards_published` | `lan_settings` (new) | ticked awards are public |
+| `awards_published:<edition>` | `lan_settings`, one row per edition | that edition's ticked awards are public |
 | `lan_awards.is_open` | existing table | a vote category is open; results hidden until closed |
 
 ⛔ **`is_open` is live with real votes cast. Do not read, write or "tidy" it.**
@@ -31,7 +31,7 @@ Staff (`is_admin`) always see everything.
 
 | Request | Gate flag | Selection |
 |---|---|---|
-| weekend board (no `match`) | `awards_published` | public sees **only ticked** awards |
+| weekend board (no `match`) | `awards_published:<edition>`, the edition the request names | public sees **only ticked** awards |
 | per-match strip (`?match=`) | **`stats_published`** | **none — every candidate publishes** |
 
 *(Amended 2026-08-14. 56 matches × ~18 award types is over a thousand tick
