@@ -3,18 +3,21 @@
 {% block content %}
   <section class="chapter">
     <header class="chapter-head">
-      <h2 class="chapter-title">Captain DMs — who the bot can reach</h2>
+      <h2 class="chapter-title">Captain DMs — who shares a server with the bot</h2>
     </header>
     <div class="chapter-body">
-      <p>Match calls go to each captain by Discord DM. A DM only lands when the bot shares a Discord server with
-        the captain, and a failed one is silent, so anyone listed here will not hear that their match is up.
+      <p>Match calls go to each captain by Discord DM. A DM can only land when the bot shares a Discord server with
+        the captain, so anyone listed here will not hear that their match is up.
         This check asks Discord who is in the bot's servers; it sends nobody a message.</p>
+      <p>Being in a server with the bot is not enough on its own: a captain who has turned off DMs from server
+        members cannot be messaged, and Discord does not say so until a message is tried. Those refusals are listed
+        under <em>Refused DMs</em> once they happen.</p>
       {% if not configured %}
       <p>Captain DMs are off, so there is nothing to check yet.</p>
       {% elif roster_failed %}
       <p data-reach="unknown">Could not read the captain list. Try again shortly.</p>
       {% else %}
-      <p>{{ reachable }} captain{{ '' if reachable == 1 else 's' }} reachable.
+      <p>{{ reachable }} captain{{ '' if reachable == 1 else 's' }} in a server with the bot.
         {% if checked_ago is not none %}Checked {{ checked_ago }}s ago.{% endif %}</p>
       <form method="post" action="{{ url_for('admin_captain_dms_refresh') }}" data-disable-on-submit>
         <button type="submit">Check again</button>
@@ -29,7 +32,21 @@
               {% elif r.status == 'no_id' %}<strong>No Discord id on the roster</strong>
               {% else %}Unknown — Discord did not answer{% endif %}</td></tr>
           {% else %}
-          <tr><td colspan="4">Every captain is reachable.</td></tr>
+          <tr><td colspan="4">Every captain is in a server with the bot.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      <h3>Refused DMs (last 48 hours)</h3>
+      <table>
+        <thead><tr><th>When</th><th>Captain</th><th>Discord</th><th>Discord said</th></tr></thead>
+        <tbody>
+          {% for f in failed %}
+          <tr data-dm-failed="{{ f.discord_id }}"><td>{{ f.failed_at }}</td>
+            <td>{% if f.captain %}{{ f.captain.display_name }} ({{ f.captain.team }}){% else %}—{% endif %}</td>
+            <td>{{ f.discord_id }}</td>
+            <td>{% if f.code == 50007 %}DMs are closed to the bot{% else %}{{ f.detail or 'failed' }}{% endif %}</td></tr>
+          {% else %}
+          <tr><td colspan="4">No DM has been refused.</td></tr>
           {% endfor %}
         </tbody>
       </table>

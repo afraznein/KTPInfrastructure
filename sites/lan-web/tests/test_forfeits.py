@@ -110,6 +110,7 @@ def desk(fake_db, monkeypatch):
     fake_db.add("FROM lan_bracket WHERE mkey=%s", lambda p: dict(fake_db.match) if p[0] == "QF1" else None)
     fake_db.resolved = []
     monkeypatch.setattr(bracket, "resolve_dependents", lambda: fake_db.resolved.append(1))
+    monkeypatch.setattr(bracket, "cascade_stmts", lambda *a, **k: [])
     return fake_db
 
 
