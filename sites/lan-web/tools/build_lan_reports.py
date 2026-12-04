@@ -114,6 +114,15 @@ def roster(edition: str) -> dict[str, dict]:
             for k, v in identity.steam_map(edition).items()}
 
 
+def roster_ids(edition: str) -> dict[tuple, int]:
+    """{(team, alias): roster row id}. An alias two players on one team share
+    names neither of them, so it is left out rather than guessed."""
+    seen: dict[tuple, set] = {}
+    for v in identity.steam_map(edition).values():
+        seen.setdefault((v["team"], v["name"]), set()).add(v["player_id"])
+    return {k: next(iter(ids)) for k, ids in seen.items() if len(ids) == 1}
+
+
 def staff_scope(edition: str) -> tuple[set, set]:
     """(held, included): what staff decided on earlier runs."""
     rows = db.query_all(
@@ -124,7 +133,8 @@ def staff_scope(edition: str) -> tuple[set, set]:
 
 
 def plan_batch(source, day: dt.date, held=frozenset(), included=frozenset()) -> tuple[list, list]:
-    """(match ids to build, held matches with why), or Refused. Read-only."""
+    """(match ids to build, held matches with why), or Refused. Read-only.
+    The ids are (match id, is official): an included match builds without being one."""
     live = [m for m in source.live_matches() if m not in held]
     if live:
         raise Refused(f"still live: {', '.join(live)}; run after the last match ends. "
@@ -147,18 +157,18 @@ def plan_batch(source, day: dt.date, held=frozenset(), included=frozenset()) -> 
             holds.append({"match_key": key, "reason": HELD_UNFINISHED,
                           "detail": "a half has no end time"})
         else:
-            build.append(key)
+            build.append((key, bool(int(m.get("official_halves") or 0))))
     return build, holds
 
 
 def build_day(source, day: dt.date, edition: str, generator, roster_map,
-              held=frozenset(), included=frozenset()) -> dict:
+              held=frozenset(), included=frozenset(), ids_by_name=None) -> dict:
     """Every report for the day, built in memory. A match that cannot be built
     is listed under `failed`, one left out on purpose under `held`, and the
     rest still build."""
     reports, failed, summaries = [], [], []
     ids, holds = plan_batch(source, day, held, included)
-    for match_id in ids:
+    for match_id, official in ids:
         try:
             report, summary = report_build.build_report(
                 match_id, source.match_rows(match_id), roster_map, generator)
@@ -175,6 +185,12 @@ def build_day(source, day: dt.date, edition: str, generator, roster_map,
             "contract_version": report["contract_version"],
             "payload": payload,
             "payload_sha256": hashlib.sha256(payload.encode("utf-8")).hexdigest(),
+            "official": 1 if official else 0,
+            # Private, beside the report and never in it: the report is names only.
+            "player_ids": json.dumps({
+                p["name"]: (ids_by_name or {})[(teams[p["team_key"]], p["name"])]
+                for p in report["players"]
+                if (teams[p["team_key"]], p["name"]) in (ids_by_name or {})}, sort_keys=True),
         })
         summaries.append(summary)
     return {"reports": reports, "failed": failed, "summaries": summaries, "held": holds}
@@ -220,14 +236,16 @@ def write_day(edition: str, day: dt.date, built: dict, exclude=(), include=()) -
     for r in built["reports"]:
         statements.append((
             "INSERT INTO lan_match_reports (match_key, edition, day, map_name, team_a, "
-            "team_b, contract_version, payload, payload_sha256) "
-            "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s) ON DUPLICATE KEY UPDATE "
+            "team_b, contract_version, payload, payload_sha256, official, player_ids) "
+            "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) ON DUPLICATE KEY UPDATE "
             "edition=VALUES(edition), day=VALUES(day), map_name=VALUES(map_name), "
             "team_a=VALUES(team_a), team_b=VALUES(team_b), "
             "contract_version=VALUES(contract_version), payload=VALUES(payload), "
-            "payload_sha256=VALUES(payload_sha256), built_at=CURRENT_TIMESTAMP",
+            "payload_sha256=VALUES(payload_sha256), official=VALUES(official), "
+            "player_ids=VALUES(player_ids), built_at=CURRENT_TIMESTAMP",
             (r["match_key"], r["edition"], r["day"], r["map_name"], r["team_a"],
-             r["team_b"], r["contract_version"], r["payload"], r["payload_sha256"])))
+             r["team_b"], r["contract_version"], r["payload"], r["payload_sha256"],
+             r["official"], r["player_ids"])))
     statements += scope_statements(edition, day, built, exclude, include)
     db.execute_all(statements)
 
@@ -246,7 +264,8 @@ def run_build(source, day: dt.date, edition: str, *, rerun: bool, dry_run: bool,
     # This run's flags win over what an earlier run remembered.
     held = (was_held - include) | exclude
     included = (was_included - exclude) | include
-    built = build_day(source, day, edition, generator, roster(edition), held, included)
+    built = build_day(source, day, edition, generator, roster(edition), held, included,
+                      roster_ids(edition))
     if not built["reports"] and not built["held"]:
         raise Refused(f"no report could be built for {day}: {built['failed']}")
     if not dry_run:

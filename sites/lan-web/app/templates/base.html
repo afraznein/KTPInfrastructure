@@ -53,6 +53,7 @@
     {{ sec('gallery', 'Photos', 'gallery') }}
     {% endif %}
     <a href="{{ url_for('match_reports_index') }}">Reports</a>
+    <a href="{{ url_for('lan_stats') }}">Stats</a>
     {% if registration_enabled() %}
     <a href="{{ url_for('registration') }}">Registration</a>
     <a href="{{ url_for('free_agents') }}">Free agents</a>

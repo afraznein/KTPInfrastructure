@@ -41,3 +41,29 @@ def test_holds_and_decisions_round_trip_and_a_rebuild_keeps_staff_rows():
     _write({"held": []}, include=["m-out"])
     assert batch.staff_scope(EDITION) == (set(), {"m-out", "m-show"})
     assert len(rows("SELECT * FROM lan_report_scope")) == 2
+
+
+def test_the_leaderboard_reads_only_official_released_reports():
+    """0036's columns through the real query: an included showmatch is stored
+    as not official and the board's read leaves it out."""
+    import json
+
+    from app import report_stats
+    for t in ("lan_match_reports", "lan_report_batches"):
+        db.execute(f"DELETE FROM {t}")
+    try:
+        db.execute("INSERT INTO lan_report_batches (edition, day, matches, released_at, released_by) "
+                   "VALUES (%s,%s,2,CURRENT_TIMESTAMP,'staff')", (EDITION, DAY))
+        for key, official in (("m-official", 1), ("m-show", 0)):
+            db.execute(
+                "INSERT INTO lan_match_reports (match_key, edition, day, map_name, team_a, team_b, "
+                "contract_version, payload, payload_sha256, official, player_ids) "
+                "VALUES (%s,%s,%s,'dod_anzio','A','B','1.3.0',%s,%s,%s,%s)",
+                (key, EDITION, DAY, json.dumps({"players": [], "teams": []}), "0" * 64, official,
+                 json.dumps({"Ash": 41})))
+        got = report_stats.rows(EDITION, staff=True, published=False)
+        assert [r["match_key"] for r in got] == ["m-official"]
+        assert report_stats._json(got[0]["player_ids"]) == {"Ash": 41}
+    finally:
+        for t in ("lan_match_reports", "lan_report_batches"):
+            db.execute(f"DELETE FROM {t}")

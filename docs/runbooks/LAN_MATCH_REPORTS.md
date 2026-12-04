@@ -24,8 +24,8 @@ from `scripts/build_public_report_v1.py` (report contract 1.3.0).
 
 ## Before the event
 
-1. Migrations `0022_match_reports.sql` and `0033_report_scope.sql` applied
-   (`python migrate.py`).
+1. Migrations `0022_match_reports.sql`, `0033_report_scope.sql` and
+   `0036_report_pooling.sql` applied (`python migrate.py`).
 2. `LAN_EDITION` set to the event's edition (for 2027, `denver-2027` or
    whatever the roster rows carry). The site gate follows it, so the event's
    stats board is withheld until `stats_published` is on.
@@ -83,6 +83,19 @@ Staff see the held list on `/reports/` under "Held from the batch"; the
 public does not. A match held for an unfinished half stays held even when
 included, because its numbers are not complete. Fixing the half in the stats
 database is the only way to publish it.
+
+## The player leaderboard
+
+`/stats` adds up every player's numbers across the released reports of the
+edition. It needs no step of its own: it reads the same rows as `/reports/`
+under the same rule, so a night's numbers join the board when that night is
+released, and a withdrawn night leaves it. It pools official matches only; a
+match built with `--include` has a report and is left off the board. It shows
+no rating: KTPR is worked out after the event.
+
+Assists and cap breaks are read from the HUD event tables, which nothing fills
+during an event. While no report of the edition carries either, the board
+shows no column for it and says so under the table.
 
 ## What a report does not carry
 
