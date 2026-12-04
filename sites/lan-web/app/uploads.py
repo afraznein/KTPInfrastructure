@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import os
 import tempfile
+import time
 import zipfile
 from pathlib import Path
 
@@ -88,5 +89,21 @@ def zip_into(tmp, final, arcname: str) -> None:
     try:
         with zipfile.ZipFile(final, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
             z.write(tmp, arcname=arcname)
+    except BaseException:
+        discard(final)
+        raise
     finally:
         discard(tmp)
+
+
+def sweep_parts(dest_dir, max_age: int = 3600) -> int:
+    """Remove spool files a dead process left behind; a live upload's is newer."""
+    cutoff, n = time.time() - max_age, 0
+    for p in Path(dest_dir).glob("*.part"):
+        try:
+            if p.stat().st_mtime < cutoff:
+                p.unlink()
+                n += 1
+        except FileNotFoundError:
+            pass
+    return n

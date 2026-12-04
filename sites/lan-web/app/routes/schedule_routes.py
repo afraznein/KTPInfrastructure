@@ -8,6 +8,8 @@ from .. import schedule as sched
 from ..templating import templates
 
 router = APIRouter()
+# Well past any real score and inside the INT column.
+SCORE_MAX = 9999
 
 
 @router.get("/schedule", name="schedule")
@@ -67,10 +69,10 @@ async def report(request: Request):
     # as_int takes digits only, so a negative score is rejected here rather than
     # by a separate check.
     match_id = parse.as_int(form.get("match_id"))
-    sa = parse.as_int(form.get("score_a"))
-    sb = parse.as_int(form.get("score_b"))
+    sa = parse.bounded(form.get("score_a"), 0, SCORE_MAX)
+    sb = parse.bounded(form.get("score_b"), 0, SCORE_MAX)
     if match_id is None or sa is None or sb is None:
-        raise HTTPException(400, "Match id and both scores required, as non-negative numbers.")
+        raise HTTPException(400, f"Match id and both scores required, as numbers from 0 to {SCORE_MAX}.")
     m = db.query_one("SELECT team_a_id, team_b_id FROM lan_schedule WHERE id=%s", (match_id,))
     if not m:
         raise HTTPException(404, "No such match.")
@@ -91,7 +93,7 @@ async def report(request: Request):
         # The score is final on this captain's word, so the other one is told.
         other = m["team_b_id"] if ident["team_id"] == m["team_a_id"] else m["team_a_id"]
         await run_in_threadpool(result_flags.tell_other_captain, "schedule", match_id, other,
-                                sa, sb, str(request.url_for("schedule")))
+                                sa, sb, common.outbound_url(request, "schedule"))
     return RedirectResponse(url=request.url_for("schedule"), status_code=303)
 
 

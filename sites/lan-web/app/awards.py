@@ -41,11 +41,13 @@ def my_votes(voter) -> dict[int, int]:
 
 
 def cast_vote(award_id: int, voter, target_id: int) -> None:
-    aw = db.query_one("SELECT is_open FROM lan_awards WHERE id=%s", (award_id,))
+    aw = db.query_one("SELECT is_open, kind FROM lan_awards WHERE id=%s", (award_id,))
     if not aw:
         raise ValueError("No such award.")
     if not aw["is_open"]:
         raise ValueError("Voting for this award is closed.")
+    if target_id not in {t["id"] for t in targets(aw["kind"])}:
+        raise ValueError("That choice isn't on this award's ballot.")
     db.execute(
         "INSERT INTO lan_award_votes (award_id, voter, target_id) VALUES (%s,%s,%s) "
         "ON DUPLICATE KEY UPDATE target_id=VALUES(target_id), created_at=CURRENT_TIMESTAMP",
