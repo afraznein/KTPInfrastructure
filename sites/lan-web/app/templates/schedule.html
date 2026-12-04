@@ -14,6 +14,7 @@
 
     <div class="chapter-body">
       {% if preview %}<div class="preview-banner">Preview — sample data · not real results</div>{% endif %}
+      {% include "_result_notices.html" %}
       <p class="hint">Box scores, weapons and duels for each match: <a href="{{ url_for('match_reports_index') }}">match reports</a>, posted the night after each day's last match.</p>
 
     {% if is_admin and matches %}

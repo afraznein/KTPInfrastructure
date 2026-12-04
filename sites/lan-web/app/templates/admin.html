@@ -35,7 +35,26 @@
       </table>
       <p style="font-size:13px;color:var(--ink-faint);">Order of operations: build rosters → map-skip poll → seeding poll → close + compute seeds → generate Saturday matches → report results → generate bracket.</p>
 
+      {% if result_flags %}
+      <h3 style="margin-top:24px;color:var(--alert);">Results flagged as wrong ({{ result_flags|length }})</h3>
+      <p style="font-size:13px;color:var(--ink-faint);margin:0 0 8px;">A captain says a reported score is wrong. The score stands until you change it on the page linked; then mark the flag resolved. Flags and resolutions are in the <a href="{{ url_for('admin_audit_log') }}">staff action log</a>.</p>
+      <table>
+        <thead><tr><th>Match</th><th>Stands as</th><th>Flagged by</th><th>Note</th><th></th></tr></thead>
+        <tbody>
+          {% for f in result_flags %}
+          <tr><td><a href="{{ url_for('bracket' if f.scope == 'bracket' else 'schedule') }}">{{ 'Series' if f.scope == 'bracket' else 'Group match' }} {{ f.ref }}</a>: {{ f.match.a_name or '?' }} v {{ f.match.b_name or '?' }}</td>
+            <td>{{ f.match.score_a }}–{{ f.match.score_b }}{% if f.match.score_a != f.score_a or f.match.score_b != f.score_b %} <span style="color:var(--ink-faint);">(was {{ f.score_a }}–{{ f.score_b }} when flagged)</span>{% endif %}</td>
+            <td>{{ f.flagged_name or f.flagged_by }} <span style="color:var(--ink-faint);font-size:12px;">{{ f.created_at }}</span></td>
+            <td>{{ f.note or '' }}</td>
+            <td><form method="post" action="{{ url_for('result_flag_resolve') }}" style="display:inline;">
+              <input type="hidden" name="flag_id" value="{{ f.id }}"><button type="submit" style="font-size:11px;">Mark resolved</button></form></td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% endif %}
+
       <h3 style="margin-top:24px;">Site-wide announcement <span style="font-size:12px;color:var(--ink-faint);">(shows on every page)</span></h3>
+      <p style="font-size:13px;color:var(--ink-faint);margin:0 0 8px;">For news that has to stay readable — fee, close date, a rule change — post it on the <a href="{{ url_for('announcements') }}">Announcements</a> page, which keeps a dated list.</p>
       <form method="post" action="{{ url_for('admin_announce') }}" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;"
             data-disable-on-submit>
         <input name="announcement" value="{{ announcement }}" maxlength="240"
@@ -174,10 +193,12 @@
         <form method="post" action="{{ url_for('admin_player_add') }}" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px;">
           <input type="hidden" name="team_id" value="{{ t.id }}">
           <input name="display_name" placeholder="alias" required style="width:9rem;">
-          <input name="steam_id" placeholder="STEAM_0:1:… (required)" required style="width:12rem;">
+          <input name="steam_id" placeholder="STEAM_0:1:… (required)" required style="width:12rem;"
+                 title="Staff override: a SteamID typed here is not proven by a Steam sign-in">
           <input name="discord_id" placeholder="discord id (optional)" style="width:11rem;">
           <label style="font-size:12px;"><input type="checkbox" name="is_captain"> captain</label>
           <button type="submit">Add player</button>
+          <span style="font-size:12px;color:var(--ink-faint);">Staff override: a SteamID typed here is not proven by a Steam sign-in.</span>
         </form>
       </article>
       {% endfor %}

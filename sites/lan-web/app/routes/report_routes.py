@@ -28,7 +28,8 @@ def reports_index(request: Request):
         days.setdefault(r["day"], []).append(r)
     return templates.TemplateResponse(
         request, "match_report_index.html",
-        {"days": days, "is_staff": staff, "published": published},
+        {"days": days, "is_staff": staff, "published": published,
+         "held": match_reports.held() if staff else []},
         headers=_HEADERS)
 
 

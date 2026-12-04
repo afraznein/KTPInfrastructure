@@ -16,10 +16,12 @@ _EDT = datetime.timezone(datetime.timedelta(hours=-4), "EDT")
 
 
 def event_tz(name: str | None = None) -> datetime.tzinfo:
-    """The venue's zone from LAN_TIMEZONE. Unset or unknown falls back to fixed
-    UTC-4 rather than failing every page footer."""
-    from . import config
-    name = getattr(config.settings, "timezone", "") if name is None else name
+    """The venue's zone: the edition record's, else LAN_TIMEZONE. Unset or
+    unknown falls back to fixed UTC-4 rather than failing every page footer."""
+    from . import config, terms
+    if name is None:
+        name = (terms.edition_record(config.settings.edition).timezone
+                or getattr(config.settings, "timezone", ""))
     if not name:
         return _EDT
     try:
@@ -99,6 +101,9 @@ def registration_ctx(request: Request, **extra) -> dict:
     ctx = base_ctx(request, "registration")
     ctx["reg"] = reg.status()
     ctx["steam_help"] = reg.STEAM_ID_HELP
+    from . import steam_openid
+    ctx["steam_proof"] = steam_openid.proven(request, signed_in_id(request))
+    ctx["steam_error"] = bool(request.query_params.get("steam_error"))
     ctx["home"] = home_url(request)
     ctx.update(extra)
     return ctx

@@ -224,6 +224,21 @@ Follow-up PRs (out of first-cut scope): DODX-forward consumption, alt
 match-type variants, half-2 transition + score carryover, flag events,
 roster dump, auth-rejection path.
 
+## Test surface — plugin state across map changes
+
+`test_map_change_plugin_state.py` drives real map changes against the
+KTPWitness 1.9.0 probe (see `witness/README.md`).
+
+| Test | Asserts |
+|------|---------|
+| `test_console_changelevel_control_fires_next_map_init_task` | Ungated control: a console `changelevel` reaches the next map's `plugin_init` and its task fires. |
+| `test_precache_state_survives_to_plugin_init_on_two_later_maps` | KTPAMXX#202: an Array, a task and an `RH_SV_Rcon` hook created in `plugin_precache` survive to `plugin_init` on map B and map C. |
+| `test_map_change_inside_task_keeps_next_map_init_task[map\|changelevel]` | KTPAMXX#203: a map change run from inside a task callback does not wipe the task the next map's `plugin_init` arms. |
+
+The last two SKIP until the runner core is build 6070 or later, and name the
+core they found. `KTP_MAPCHANGE_PROBE_FORCE=1` runs them on any core; on an
+older core they must fail.
+
 ## Future sessions
 
 - **Session 3 (~8h)** — Phase B/C/D fill-out: DODX context propagation,

@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}WSDoD / {{ edition_name() }} / Announcements{% endblock %}
+{% block content %}
+  <section class="chapter">
+    <header class="chapter-head">
+      <div class="chapter-num">00</div>
+      <h2 class="chapter-title">Announcements</h2>
+      <span class="chapter-stamp">{{ edition_name() }}</span>
+    </header>
+    <div class="chapter-body">
+      <p>News from staff for {{ edition_name() }}, newest first. Rule changes are posted here.</p>
+
+      {% if is_admin %}
+      <div class="pending-note" id="post-form" style="margin-bottom:24px;">
+        <strong style="font-family:var(--stencil);letter-spacing:.14em;display:block;margin-bottom:4px;">STAFF — {{ 'EDIT ANNOUNCEMENT' if editing else 'NEW ANNOUNCEMENT' }}</strong>
+        {% if error %}<p role="alert" style="color:var(--alert);">{{ error }}</p>{% endif %}
+        <form method="post" action="{{ url_for('announcement_edit', post_id=editing) if editing else url_for('announcement_add') }}"
+              style="display:flex;flex-direction:column;gap:8px;">
+          <label>Title
+            <input name="title" value="{{ draft.title }}" maxlength="{{ title_max }}" required style="width:100%;"></label>
+          <label>Text <span style="color:var(--ink-faint);">(plain text; line breaks are kept)</span>
+            <textarea name="body" rows="6" maxlength="{{ body_max }}" required style="width:100%;">{{ draft.body }}</textarea></label>
+          <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;">
+            <button type="submit">{{ 'Save changes' if editing else 'Post' }}</button>
+            {% if editing %}<a href="{{ url_for('announcements') }}">Cancel</a>{% endif %}
+            <span style="font-size:12px;color:var(--ink-faint);">The time shown is set when you post. Every post, edit and removal is in the staff log.</span>
+          </div>
+        </form>
+      </div>
+      {% endif %}
+
+      {% for p in posts %}
+      <article class="ann-post" id="a{{ p.id }}" style="border-top:1px solid var(--rule);padding:14px 0;">
+        <h3 style="margin:0 0 4px;">{{ p.title }}</h3>
+        <div class="ann-when" style="font-size:12px;color:var(--ink-faint);margin-bottom:8px;">
+          <time>{{ p.posted_local }}</time>{% if p.edited_local %} · edited {{ p.edited_local }}{% endif %}
+        </div>
+        <div class="ann-body" style="white-space:pre-line;overflow-wrap:anywhere;color:var(--ink);">{{ p.body }}</div>
+        {% if is_admin %}
+        <div style="margin-top:8px;display:flex;gap:12px;align-items:center;font-size:12px;">
+          <a href="{{ url_for('announcements') }}?edit={{ p.id }}#post-form">Edit</a>
+          <form method="post" action="{{ url_for('announcement_delete', post_id=p.id) }}" style="display:inline;"
+                data-confirm="Remove this announcement? It disappears from the public list; the staff log keeps its text.">
+            <button type="submit">Remove</button>
+          </form>
+        </div>
+        {% endif %}
+      </article>
+      {% else %}
+      <div class="pending-note">Nothing has been announced yet.</div>
+      {% endfor %}
+    </div>
+  </section>
+{% endblock %}

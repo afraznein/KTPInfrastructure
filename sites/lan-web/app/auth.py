@@ -3,7 +3,9 @@
 Two distinct states, kept separate on purpose:
   - session_user(): authenticated via Discord (we know their snowflake)
   - current_identity(): that Discord account is linked to a LAN roster row
-A user can be the first without the second (logged in, but not yet drafted)."""
+  - approved_identity(): and staff have approved that row's team
+A user can be the first without the second (logged in, but not yet drafted),
+and the second without the third (registered a team nobody has reviewed)."""
 from __future__ import annotations
 
 from typing import Optional
@@ -49,13 +51,30 @@ def current_identity(request: Request) -> Optional[dict]:
         """
         SELECT p.id AS player_id, p.discord_id, p.discord_name, p.display_name,
                p.steam_id, p.is_captain, p.team_id,
-               t.name AS team_name, t.tag AS team_tag, t.seed
+               t.name AS team_name, t.tag AS team_tag, t.seed,
+               t.registered_by, t.approved_at
         FROM lan_players p
         JOIN lan_teams t ON t.id = p.team_id
         WHERE p.discord_id = %s AND p.edition = %s
         """,
         (did, settings.edition),
     )
+
+
+def team_is_approved(row: Optional[dict]) -> bool:
+    """Whether a roster row's team is in the public field: staff-added, or a
+    registration staff approved. The same rule as registration.PUBLIC_TEAMS."""
+    return bool(row) and (row.get("registered_by") is None or row.get("approved_at") is not None)
+
+
+def approved_identity(request: Request) -> Optional[dict]:
+    """current_identity once the team is approved. Self-registration creates a
+    roster row with no review, so the row alone must not unlock anything public.
+    Staff keep whatever their own roster row gave them."""
+    ident = current_identity(request)
+    if ident and (team_is_approved(ident) or is_admin(request)):
+        return ident
+    return None
 
 
 def require_login(request: Request) -> dict:
@@ -115,17 +134,11 @@ def require_master_admin(request: Request) -> int:
 
 
 def is_owner(request: Request) -> bool:
-    """The single account allowed to end a vote. Not the admin list — closing a
-    category is final for everyone, so it must not widen as staff are added."""
+    """The event owner's account. The awards page shows its close button to
+    this account; any staff may close a vote."""
     did = request.session.get(SESSION_ID)
     owner = parse.snowflake(settings.owner_discord_id)
     return bool(did) and owner is not None and int(did) == owner
-
-
-def require_owner(request: Request) -> int:
-    if not is_owner(request):
-        raise HTTPException(status_code=403, detail="Only the event owner can do that.")
-    return request.session.get(SESSION_ID)
 
 
 def require_admin(request: Request) -> int:

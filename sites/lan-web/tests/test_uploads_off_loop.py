@@ -87,7 +87,7 @@ def test_a_zip_is_stored_as_sent_and_no_spool_is_left(client, fake_db, demo_dir)
     sign_in(client, DID)
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w") as z:
-        z.writestr("m.dem", b"demo")
+        z.writestr("m.dem", uploads.DEMO_MAGIC + b"demo")
     r = client.post("/demos/upload", files={"file": ("m.zip", buf.getvalue())}, headers=JSON)
     assert r.status_code == 200
     assert [p.name for p in demo_dir.iterdir()] == ["000001.zip"]
@@ -116,7 +116,8 @@ def test_the_blocking_steps_run_in_the_thread_pool(client, fake_db, demo_dir, mo
     monkeypatch.setattr(uploads, "zip_into", spy)
     fake_db.add("FROM lan_players p", IDENT)
     sign_in(client, DID)
-    client.post("/demos/upload", files={"file": ("m.dem", b"demo")}, headers=JSON)
+    client.post("/demos/upload", files={"file": ("m.dem", uploads.DEMO_MAGIC + b"demo")},
+                headers=JSON)
     assert seen == [False]
 
 

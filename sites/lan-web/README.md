@@ -83,6 +83,14 @@ and nothing else about payment). Everything is scoped to `LAN_EDITION`.
 - `LAN_TIMEZONE` (an IANA name such as `America/Denver`) sets the zone for page
   footers and staff Discord posts, with its own abbreviation and daylight saving.
   Unset, or a name the system does not know, keeps the fixed UTC-4 "EDT" stamp.
+- Those environment values are the defaults. Master staff set the terms in force
+  (open or closed, close date, roster max, team cap, seats, fee) on `/admin/terms`,
+  stored per edition in `lan_settings` as `terms:<edition>:<name>`; an emptied
+  value falls back to the environment's. The same page keeps the edition record
+  (`lan_editions`: name, dates, venue, time zone, map pool, server count, roster
+  lock); its name and time zone override `LAN_EDITION_NAME` and `LAN_TIMEZONE`.
+  Every change is in the staff action log. If the stored terms cannot be read,
+  registration counts as closed.
 - A registered team is public only once staff approve it; renaming it sends it
   back. Teams staff add by hand are public as before.
 - Invite links are single-use, bound to one team, and dead once registration
@@ -90,6 +98,25 @@ and nothing else about payment). Everything is scoped to `LAN_EDITION`.
   mints another and kills the old one.
 - SteamIDs are validated and stored as `STEAM_0:Y:Z`, ported from keep-the-prac's
   `normalizeTypedSteamId`.
+- A captain creating a team and a player accepting an invite prove their SteamID
+  by signing in through Steam (OpenID 2.0, no API key): `/steam/start` sends the
+  browser to Steam and `/steam/callback` checks the assertion against the flow
+  that asked, has Steam confirm it (`check_authentication`), refuses a repeated
+  `openid.*` parameter, and spends the response nonce in
+  `lan_steam_openid_nonces` (migration 0030). The proven id rides the session
+  for half an hour, bound to the Discord account; nothing typed on those two
+  forms is read. `lan_players.steam_verified_at` is set on such rows and NULL
+  on a SteamID a person typed (staff add, staff re-bind). A free-agent listing
+  (`/free-agents/me`) needs the same proof, keeps `lan_free_agents.steam_verified_at`,
+  and placement copies the mark onto the roster row; an edit with no fresh sign-in
+  keeps an already proven id and never reads a typed one.
+  The callback address is derived from `DISCORD_REDIRECT_URI` when that ends in
+  `/auth/callback`, otherwise from the request. The service must be able to
+  reach `steamcommunity.com` over HTTPS.
+- `/admin/registration/steam-check` lists rostered players whose SteamID the
+  league has no record of (the same `player-history` call), with whether each
+  id was proven or typed and any earlier LAN teams. A league that cannot be read
+  shows those players as not checked, never as known.
 - Creating a team and accepting an invite both need a ticked box accepting the
   event rules, code of conduct, venue policy and photo notice, beside a short
   note on what is stored. The time goes in `lan_players.accepted_rules_at`
