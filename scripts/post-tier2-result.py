@@ -102,11 +102,12 @@ def color_for(report: dict) -> int:
         all-pass (failed=0, errors=0)         → green
         partial-skip-only (e.g. env-less mode) → green
         any failure or error                  → red
+        a skip missing from the skip baseline  → red
         unknown shape                         → yellow (catch-all)
     """
     failed = int(report.get("failed", 0))
     errors = int(report.get("errors", 0))
-    if failed > 0 or errors > 0:
+    if failed > 0 or errors > 0 or report.get("unbaselined_skips"):
         return KTP_RED
     if "passed" in report:
         return KTP_GREEN
@@ -118,10 +119,13 @@ def title_for(report: dict) -> str:
     f = int(report.get("failed", 0))
     s = int(report.get("skipped", 0))
     e = int(report.get("errors", 0))
-    label = "GREEN" if (f == 0 and e == 0) else "RED"
+    unbaselined = len(report.get("unbaselined_skips") or [])
+    label = "GREEN" if (f == 0 and e == 0 and not unbaselined) else "RED"
     parts = [f"{p}p", f"{f}f", f"{s}s"]
     if e:
         parts.append(f"{e}err")
+    if unbaselined:
+        parts.append(f"{unbaselined} unbaselined skip")
     return f"{KTP_EMOJI}  KTP Tier 2 Integration — {label} ({' / '.join(parts)})"
 
 
@@ -155,7 +159,8 @@ def failures_field(report: dict, max_lines: int = 5) -> Optional[dict]:
     THEN append the count sentinel — which itself has a tiny budget."""
     failures = report.get("failures") or []
     errors = report.get("error_tests") or []
-    items = list(failures) + list(errors)
+    unbaselined = [f"{n} (skipped, not in skip baseline)" for n in report.get("unbaselined_skips") or []]
+    items = list(failures) + list(errors) + unbaselined
     if not items:
         return None
     shown = items[:max_lines]

@@ -226,6 +226,14 @@ table.ops-timetable td:first-child { color: var(--blue-soft); font-weight: 700; 
   table.sched-matches tbody tr:last-child { border-bottom: none; }
   .chapter-body table.sched-matches td { border-bottom: none; padding: 3px 0; text-align: left !important; }
   table.sched-matches td.sm-score::before { content: "Score "; color: var(--faint); }
+  /* The check-in board stacks one team per block: its status column sat off-screen. */
+  .chapter-body table.ci-board, table.ci-board :is(tbody, tr, td) { display: block; width: auto !important; white-space: normal; }
+  table.ci-board thead { display: none; }
+  table.ci-board tr { padding: 8px 0; border-bottom: 1px solid var(--rule); }
+  table.ci-board tbody tr:last-child { border-bottom: none; }
+  .chapter-body table.ci-board td { border-bottom: none; padding: 3px 0; }
+  table.ci-board td.ci-present::before { content: "Present "; color: var(--faint); }
+  table.ci-board td.ci-status::before { content: "Team "; color: var(--faint); }
   nav.secnav a { padding: 7px 11px; }
   button, input[type="submit"], input[type="button"] { min-height: 40px; padding: 8px 14px; }
   .signout button { min-height: 0; padding: 6px 2px; }

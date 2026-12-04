@@ -5,7 +5,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import RedirectResponse
 from starlette.concurrency import run_in_threadpool
 
-from .. import admin_audit, auth, bracket, common, db, notify, parse, seeding, stations
+from .. import admin_audit, auth, bracket, common, db, notify, parse, result_flags, seeding, stations
 from .. import schedule as sched
 from ..config import edition
 from ..templating import templates
@@ -162,6 +162,9 @@ def bracket_page(request: Request):
         am_captain=bool(ident and ident["is_captain"]),
         preview=seeding.get_setting("preview_banner") == "1",
         auto_refresh=60,
+        result_notices=result_flags.notices("bracket", [
+            dict(r, ref=k, label=bracket.BY_KEY.get(k, {}).get("label", k))
+            for k, r in db_rows.items()], ident),
     )
     return templates.TemplateResponse(request, "bracket.html", ctx)
 
@@ -197,6 +200,10 @@ async def report(request: Request):
         raise HTTPException(403, str(e))
     except ValueError as e:
         raise HTTPException(400, str(e))
+    if not staff:
+        other = row["team_b_id"] if ident["team_id"] == row["team_a_id"] else row["team_a_id"]
+        await run_in_threadpool(result_flags.tell_other_captain, "bracket", mkey, other,
+                                sa, sb, str(request.url_for("bracket")))
     return RedirectResponse(url=request.url_for("bracket"), status_code=303)
 
 

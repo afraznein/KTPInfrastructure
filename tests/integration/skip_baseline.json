@@ -1,0 +1,20 @@
+{
+  "skips": [
+    {
+      "nodeid": "tests/integration/test_match_flow_discord.py::test_9c_bad_auth_routes_to_auth_failures",
+      "reason": "Unconditional @pytest.mark.skip (SKIP_REASON_9C): KTPMatchHandler builds its relay auth header once at plugin_init, so a runtime secret rotation cannot be exercised end to end. The auth-rejection path is covered by the FakeRelay smokes in test_fake_relay.py."
+    },
+    {
+      "nodeid": "tests/integration/test_map_change_plugin_state.py::test_map_change_inside_task_keeps_next_map_init_task[changelevel]",
+      "reason": "Gated on the runner core: needs KTPAMXX build 6070+ (#202 + #203) and the runner runs 6062. Remove when the runner stack is re-synced after the fleet activates that core."
+    },
+    {
+      "nodeid": "tests/integration/test_map_change_plugin_state.py::test_map_change_inside_task_keeps_next_map_init_task[map]",
+      "reason": "Gated on the runner core: needs KTPAMXX build 6070+ (#202 + #203) and the runner runs 6062. Remove when the runner stack is re-synced after the fleet activates that core."
+    },
+    {
+      "nodeid": "tests/integration/test_map_change_plugin_state.py::test_precache_state_survives_to_plugin_init_on_two_later_maps",
+      "reason": "Gated on the runner core: needs KTPAMXX build 6070+ (#202 + #203) and the runner runs 6062. Remove when the runner stack is re-synced after the fleet activates that core."
+    }
+  ]
+}
