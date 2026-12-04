@@ -3,7 +3,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import RedirectResponse
 from starlette.concurrency import run_in_threadpool
 
-from .. import admin_audit, auth, bracket, common, db, event_field, notify, parse, seeding, standings, stations
+from .. import admin_audit, auth, bracket, common, db, event_field, forfeits, notify, parse, result_flags, seeding, standings, stations
 from .. import schedule as sched
 from ..templating import templates
 
@@ -17,6 +17,9 @@ def schedule_page(request: Request):
     if held:
         return held
     matches = sched.get_matches()
+    known = forfeits.kinds("schedule") if any(forfeits.is_forfeit(m) for m in matches) else {}
+    for m in matches:
+        m["forfeit"] = forfeits.label(m, m["id"], known)
     cond, params = event_field.where()
     teams = db.query_all(f"SELECT id, name, tag, seed FROM lan_teams WHERE {cond}",
                          params) if matches else []
@@ -47,8 +50,11 @@ def schedule_page(request: Request):
         am_captain=bool(ident and ident["is_captain"]),
         preview=seeding.get_setting("preview_banner") == "1",
         auto_refresh=60,
+        result_notices=result_flags.notices("schedule", [
+            dict(m, ref=m["id"], label=f"Round {m['round']}") for m in matches], ident),
     )
     return templates.TemplateResponse(request, "schedule.html", ctx)
+
 
 
 @router.post("/schedule/report", name="report_result")
@@ -81,7 +87,86 @@ async def report(request: Request):
         raise HTTPException(403, str(e))
     except ValueError as e:
         raise HTTPException(400, str(e))
+    if not staff:
+        # The score is final on this captain's word, so the other one is told.
+        other = m["team_b_id"] if ident["team_id"] == m["team_a_id"] else m["team_a_id"]
+        await run_in_threadpool(result_flags.tell_other_captain, "schedule", match_id, other,
+                                sa, sb, str(request.url_for("schedule")))
     return RedirectResponse(url=request.url_for("schedule"), status_code=303)
+
+
+@router.post("/admin/schedule/forfeit", name="schedule_forfeit")
+async def schedule_forfeit(request: Request):
+    """Staff: record a group match as a forfeit or a no-show."""
+    auth.require_admin(request)
+    f = await request.form()
+    match_id = parse.as_int(f.get("match_id"))
+    if match_id is None:
+        raise HTTPException(400, "match id required")
+    try:
+        sched.record_forfeit(match_id, (f.get("winner") or "").strip(),
+                             (f.get("kind") or "").strip(), request)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    return RedirectResponse(url=request.url_for("schedule"), status_code=303)
+
+
+@router.post("/result/flag", name="result_flag")
+async def result_flag(request: Request):
+    """A captain tells staff a reported score is wrong. The score does not change."""
+    ident = auth.require_captain(request)
+    f = await request.form()
+    scope, ref = (f.get("scope") or "").strip(), (f.get("ref") or "").strip()[:16]
+    back = request.url_for("bracket" if scope == "bracket" else "schedule")
+    if scope not in result_flags.SCOPES or not ref:
+        raise HTTPException(400, "Which result?")
+    m = result_flags.match(scope, ref)
+    if not m:
+        raise HTTPException(404, "No such match.")
+    if ident["team_id"] not in (m["team_a_id"], m["team_b_id"]):
+        raise HTTPException(403, "Only a captain of one of the two teams may flag this result.")
+    if m["score_a"] is None or m["score_b"] is None:
+        raise HTTPException(400, "No result has been reported for this match yet.")
+    if result_flags.last_reporter(scope, ref) == int(ident["discord_id"]):
+        raise HTTPException(400, "You reported this result. Report it again to correct it.")
+    if any(x["scope"] == scope and str(x["ref"]) == ref and x["team_id"] == ident["team_id"]
+           for x in result_flags.open_flags()):
+        return RedirectResponse(back, status_code=303)  # already with staff; not a second flag
+    note = common.clean_text(f.get("note"), result_flags.NOTE_MAX) or None
+    stood = f"{m['score_a']}-{m['score_b']}"
+    db.execute_all([
+        ("INSERT INTO lan_result_flags (edition, scope, ref, team_id, flagged_by, flagged_name, "
+         "score_a, score_b, note) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)",
+         (result_flags.edition(), scope, ref, ident["team_id"], ident["discord_id"],
+          ident["display_name"], m["score_a"], m["score_b"], note)),
+        admin_audit.stmt(ident["discord_id"], ident["display_name"], "result_flag",
+                         f"{scope}:{ref}", stood, note or "flagged as wrong"),
+    ])
+    await run_in_threadpool(
+        notify.staff_alert,
+        f"\U0001f6a9 **{ident['display_name']}** ({ident['team_name']}) flagged the reported "
+        f"result of {result_flags.label(scope, ref, m)} ({stood}). {request.url_for('admin')}")
+    return RedirectResponse(back, status_code=303)
+
+
+@router.post("/admin/result-flag/resolve", name="result_flag_resolve")
+async def result_flag_resolve(request: Request):
+    """Staff: this flag has been dealt with. Correcting the score is a separate act."""
+    actor = auth.require_admin(request)
+    f = await request.form()
+    flag_id = parse.as_int(f.get("flag_id"))
+    if flag_id is None:
+        raise HTTPException(400, "A flag id is required.")
+    still_open = "id=%s AND resolved_at IS NULL"
+    db.execute_all([
+        # Before the update, so the guard still sees the flag as open.
+        admin_audit.guarded_stmt_request(request, "result_flag_resolve", f"flag:{flag_id}",
+                                         "open", "resolved", table="lan_result_flags",
+                                         where=still_open, where_params=(flag_id,)),
+        ("UPDATE lan_result_flags SET resolved_at=CURRENT_TIMESTAMP, resolved_by=%s "
+         f"WHERE {still_open}", (int(actor), flag_id)),
+    ])
+    return RedirectResponse(request.url_for("admin"), status_code=303)
 
 
 @router.post("/admin/schedule/generate", name="schedule_generate")

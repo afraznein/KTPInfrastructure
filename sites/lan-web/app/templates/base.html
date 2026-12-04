@@ -35,6 +35,7 @@
 <nav class="secnav" aria-label="Sections">
   <div class="wrap row">
     <a href="{{ home or request.base_url }}" class="{{ 'on' if active_page == 'briefing' }}"{% if active_page == 'briefing' %} aria-current="page"{% endif %}>Event info</a>
+    {{ sec('announcements', 'Announcements', 'announcements') }}
     {{ sec('teams', 'Teams', 'teams') }}
     {{ sec('mapskip', 'Map-skip vote', 'mapskip') }}
     {{ sec('seeds', 'Seeding', 'seeds') }}

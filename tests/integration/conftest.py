@@ -523,6 +523,14 @@ def pytest_sessionstart(session):
     session.config._ktp_session_start = time.time()
 
 
+def _skip_reason(report) -> str:
+    longrepr = report.longrepr
+    if isinstance(longrepr, tuple) and len(longrepr) == 3:
+        reason = str(longrepr[2])
+        return reason[len("Skipped: "):] if reason.startswith("Skipped: ") else reason
+    return str(longrepr or "")
+
+
 def pytest_sessionfinish(session, exitstatus):
     """Emit tier2-report.json with pass/fail/skip/error counts + duration +
     failed-test node IDs. Skipped if KTP_TIER2_REPORT_PATH is unset."""
@@ -554,10 +562,11 @@ def pytest_sessionfinish(session, exitstatus):
         stats = reporter.stats
         failures = [r.nodeid for r in stats.get("failed", [])]
         errors = [r.nodeid for r in stats.get("error", [])]
+        skipped = stats.get("skipped", [])
         report = {
             "passed": len(stats.get("passed", [])),
             "failed": len(failures),
-            "skipped": len(stats.get("skipped", [])),
+            "skipped": len(skipped),
             "errors": len(errors),
             "rerun": len(stats.get("rerun", [])),
             "total": session.testscollected,
@@ -565,6 +574,9 @@ def pytest_sessionfinish(session, exitstatus):
             "exitstatus": int(exitstatus),
             "failures": failures,
             "error_tests": errors,
+            # Read by scripts/tier2_skip_baseline.py against skip_baseline.json.
+            "skipped_tests": [{"nodeid": r.nodeid, "reason": _skip_reason(r)} for r in skipped],
+            "passed_tests": [r.nodeid for r in stats.get("passed", [])],
         }
 
     try:

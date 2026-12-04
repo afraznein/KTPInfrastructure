@@ -187,9 +187,9 @@ def api_awards(request: Request):
 
 @router.post("/api/awards/{award_id}/close", name="api_award_close")
 def api_award_close(request: Request, award_id: int):
-    """End voting in one category. Owner only, and one-way from here — results
+    """End voting in one category. Any staff, and one-way from here — results
     publish the moment it closes, so reopening is a staff-page decision."""
-    auth.require_owner(request)
+    auth.require_admin(request)
     aw = db.query_one("SELECT id, slug, is_open FROM lan_awards WHERE id=%s", (award_id,))
     if not aw:
         raise HTTPException(404, "No such award.")
@@ -259,13 +259,13 @@ def api_award_candidates(request: Request, edition: str = "", match: str = ""):
 
     A per-match request rides that edition's stats rule, because those records
     are a readout of the scoreboard they sit under on the same page and the two
-    must never disagree about being visible. The weekend board is unchanged: it
-    waits for the tick and for `awards_published`."""
+    must never disagree about being visible. The weekend board waits for the
+    tick and for the `awards_published` row of the edition it was asked for."""
     staff = auth.is_admin(request)
     match_key = (match or "").strip()
     edition = (edition or "").strip()
     published = (seeding.stats_public(edition) if match_key
-                 else seeding.is_published("awards_published"))
+                 else seeding.is_published("awards_published", edition or None))
     if not (staff or published):
         return {"published": False, "awards": []}
     if not edition:

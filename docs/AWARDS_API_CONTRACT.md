@@ -11,7 +11,7 @@ in `app/seeding.py`; the third already exists and is NOT touched by this work.
 | Flag | Where | Meaning |
 |---|---|---|
 | `stats_published` | `lan_settings` (new) | the stats board is public |
-| `awards_published` | `lan_settings` (new) | ticked awards are public |
+| `awards_published:<edition>` | `lan_settings`, one row per edition | that edition's ticked awards are public |
 | `lan_awards.is_open` | existing table | a vote category is open; results hidden until closed |
 
 ⛔ **`is_open` is live with real votes cast. Do not read, write or "tidy" it.**
@@ -31,7 +31,7 @@ Staff (`is_admin`) always see everything.
 
 | Request | Gate flag | Selection |
 |---|---|---|
-| weekend board (no `match`) | `awards_published` | public sees **only ticked** awards |
+| weekend board (no `match`) | `awards_published:<edition>`, the edition the request names | public sees **only ticked** awards |
 | per-match strip (`?match=`) | **`stats_published`** | **none — every candidate publishes** |
 
 *(Amended 2026-08-14. 56 matches × ~18 award types is over a thousand tick
@@ -265,8 +265,8 @@ can each log the same flip. Same caveat `admin_announce` documents for itself, a
 unlike that form the publish toggle does not disable its buttons on submit. Every
 individual award tick was logged while "made the whole board public" was not.
 
-`award_close` — `POST /api/awards/{award_id}/close`, target = the award slug. Owner
-only, one-way, and it publishes the tally; a repeat close short-circuits and writes
+`award_close` — `POST /api/awards/{award_id}/close`, target = the award slug. Any
+staff, one-way, and it publishes the tally; a repeat close short-circuits and writes
 nothing. Same concurrency caveat: the row is written after the UPDATE rather than on
 its rowcount, so two simultaneous closes log twice against one real transition.
 

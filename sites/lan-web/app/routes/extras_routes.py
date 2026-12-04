@@ -89,8 +89,8 @@ async def award_add(request: Request):
 
 @router.post("/admin/awards/toggle", name="award_toggle")
 async def award_toggle(request: Request):
-    """Open or close voting on one category. Closing reveals the result to
-    everyone, so it is a decision rather than a setting."""
+    """Open or close voting on one category, for any staff. Closing reveals the
+    result to everyone, so each flip is logged with what it replaced."""
     auth.require_admin(request)
     f = await request.form()
     aid = parse.as_int(f.get("award_id"))

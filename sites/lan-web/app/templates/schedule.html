@@ -14,6 +14,7 @@
 
     <div class="chapter-body">
       {% if preview %}<div class="preview-banner">Preview — sample data · not real results</div>{% endif %}
+      {% include "_result_notices.html" %}
       <p class="hint">Box scores, weapons and duels for each match: <a href="{{ url_for('match_reports_index') }}">match reports</a>, posted the night after each day's last match.</p>
 
     {% if is_admin and matches %}
@@ -88,7 +89,8 @@
         {% endfor %}
         </tbody>
       </table>
-      <p style="font-size:13px;color:var(--ink-faint);">Tiebreak: record → head-to-head → Buchholz → differential → seed. Live as results post.</p>
+      <p style="font-size:13px;color:var(--ink-faint);">Tiebreak: record → head-to-head → Buchholz → differential → seed. Live as results post.
+        A forfeit or a no-show counts as a win and a loss and changes no differential.</p>
 
       <h3 style="margin-top:30px;">Matches</h3>
       <p style="font-size:13px;color:var(--ink-faint);">Each map is best-of-one. Report the two <strong>flag scores</strong> — the
@@ -128,7 +130,7 @@
                 <span style="{{ 'font-weight:bold;' if m.winner_team_id == m.team_b_id }}">{{ m.b_name }}</span>
               </td>
               <td class="sm-score" style="width:5rem;text-align:center;">
-                {% if m.status == 'final' %}{{ m.score_a }}–{{ m.score_b }}{% else %}<span style="color:var(--ink-faint);">pending</span>{% endif %}
+                {% if m.forfeit %}<strong class="ff" style="color:var(--alert);letter-spacing:.08em;">{{ m.forfeit|upper }}</strong>{% elif m.status == 'final' %}{{ m.score_a }}–{{ m.score_b }}{% else %}<span style="color:var(--ink-faint);">pending</span>{% endif %}
               </td>
               <td style="width:7rem;">
                 {% if m.station %}<span style="font-family:var(--mono);font-size:12px;color:var(--olive);">Server {{ m.station }}</span>{% endif %}
@@ -150,6 +152,15 @@
                   <span style="color:var(--ink-faint);">–</span>
                   <input type="number" name="score_b" min="0" value="{{ m.score_b if m.score_b is not none else '' }}" style="width:4.5rem;" title="{{ m.b_name }} flag score" aria-label="{{ m.b_name }} flag score" required>
                   <button type="submit">{{ 'Edit' if m.status == 'final' else 'Report' }}</button>
+                </form>
+                {% endif %}
+                {% if is_admin %}
+                <form method="post" action="{{ url_for('schedule_forfeit') }}" style="display:flex;gap:3px;align-items:center;margin-top:4px;"
+                      data-confirm="Record this match as not played? The team you pick gets the win, with no score.">
+                  <input type="hidden" name="match_id" value="{{ m.id }}">
+                  <select name="kind" style="font-size:11px;" aria-label="Forfeit or no-show"><option value="forfeit">Forfeit</option><option value="noshow">No-show</option></select>
+                  <select name="winner" style="font-size:11px;" aria-label="Winner" required><option value="">winner…</option><option value="a">{{ m.a_name }}</option><option value="b">{{ m.b_name }}</option></select>
+                  <button type="submit" style="font-size:11px;">Record</button>
                 </form>
                 {% endif %}
               </td>

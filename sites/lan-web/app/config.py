@@ -116,8 +116,7 @@ def load() -> Settings:
             str(Path(__file__).resolve().parents[2] / "wsdod-lan-2026" /
                 "lan-stats" / "match-slugs.json"),
         ),
-        # Deliberately one id, not the admin list: closing a vote ends it for
-        # everyone, so it does not widen when staff are added.
+        # Who the awards page offers its close button to. Any staff may close a vote.
         owner_discord_id=os.getenv("LAN_OWNER_DISCORD_ID", "218890328273321984"),
         # The edition registration reads and writes. Rosters are kept between
         # events, so the next one starts by changing this, not by clearing them.
@@ -190,6 +189,9 @@ def edition_label(key: str) -> str:
 
 
 def edition_name(s: Settings | None = None) -> str:
-    """The human name of the running edition, looked up at call time."""
+    """The human name of the running edition, looked up at call time: the
+    edition record's, else LAN_EDITION_NAME, else derived from the key."""
     s = s or settings
-    return getattr(s, "edition_name", "") or edition_label(s.edition)
+    from . import terms
+    return (terms.edition_record(s.edition).name or getattr(s, "edition_name", "")
+            or edition_label(s.edition))
