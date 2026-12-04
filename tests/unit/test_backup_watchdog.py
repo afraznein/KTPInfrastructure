@@ -23,6 +23,8 @@ pytestmark = pytest.mark.skipif(shutil.which(BASH) is None or shutil.which("time
 DUMPS = ["hlstatsx_20261129_030000.sql.gz", "hlstatsx_lan_20261129_030000.sql.gz",
          "ktp_lan_20261129_030000.sql.gz"]
 
+CONFIGS = "configs_20261129_030000.tar.gz"
+
 RSYNC = """#!/usr/bin/env bash
 while [ $# -gt 0 ]; do
   case "$1" in --files-from=*) cp "${1#--files-from=}" "$FAKE_DIR/files-from" ;; esac
@@ -50,6 +52,7 @@ def box(tmp_path):
         older.write_bytes(b"x" * 4096)
         os.utime(older, (old, old))
         (backups / name).write_bytes(b"x" * 4096)
+    (backups / CONFIGS).write_bytes(b"x" * 4096)
     hb = tmp_path / "lastrun"
     hb.write_text("", encoding="utf-8")
     offsite = tmp_path / "offsite.conf"
@@ -87,6 +90,31 @@ def test_every_newest_dump_arrived_is_clean(box):
     asked = (box["dir"] / "files-from").read_text().split()
     assert sorted(asked) == sorted(DUMPS), "the storage box was not asked about the newest dumps"
     assert not (box["dir"] / "curl-called").exists()
+
+
+def test_a_missing_config_archive_is_a_finding(box):
+    (box["dir"] / "backups" / CONFIGS).unlink()
+    r = run(box, FAKE_RSYNC_OUT="sending incremental file list\\n")
+    assert r.returncode == 1
+    assert "No config archive" in r.stdout
+
+
+def test_a_stale_or_stub_config_archive_is_a_finding(box):
+    archive = box["dir"] / "backups" / CONFIGS
+    archive.write_bytes(b"x" * 20)
+    old = time.time() - 9 * 86400
+    os.utime(archive, (old, old))
+    r = run(box, FAKE_RSYNC_OUT="sending incremental file list\\n")
+    assert r.returncode == 1
+    assert "Newest config archive is 216h old" in r.stdout
+    assert "Newest config archive is only 20 bytes" in r.stdout
+
+
+def test_an_offsite_config_naming_no_target_is_a_finding(box):
+    box["offsite"].write_text("KTP_OFFSITE_HOST='typo'\n", encoding="utf-8", newline="\n")
+    r = run(box)
+    assert r.returncode == 1
+    assert "names no targets" in r.stdout
 
 
 def test_a_dump_missing_on_the_storage_box_is_a_finding(box):
