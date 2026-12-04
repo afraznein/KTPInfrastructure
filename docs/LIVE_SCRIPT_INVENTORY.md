@@ -267,7 +267,7 @@ DRIFT 1, TEMPLATED 1, EXTERNAL 5, MATCH 138 (11 of them RETIRED).
 - `/usr/local/bin/ktp-hltv-liveness.sh` `a6eb2520` = `KTPInfrastructure:scripts/ktp-hltv-liveness.sh` @ `9aecea8752`
 - `/usr/local/bin/ktp-hud-archive-retention.sh` `f2e31404` = `KTPInfrastructure:scripts/ktp-hud-archive-retention.sh` @ `7f142acc4d`
 - `/usr/local/bin/ktp-install` `0cb2279f` = `KTPInfrastructure:scripts/ktp-install` @ `f4ded9314a`
-- `/usr/local/bin/ktp-install-freshness.sh` `707b556b` = `KTPInfrastructure:scripts/ktp-install-freshness.sh` @ `f3a31fad5c`
+- `/usr/local/bin/ktp-install-freshness.sh` `707b556b` = `KTPInfrastructure:scripts/ktp-install-freshness.sh` @ `f3a31fad5c` SUPERSEDED by the failed-post exit change until the next install and host read
 - `/usr/local/bin/ktp-map-coefficients-refit.sh` `1e428f58` = `KTPInfrastructure:scripts/ktp-map-coefficients-refit.sh` @ `2fba159d6a`
 - `/usr/local/bin/ktp-match-retention.py` `e9636385` = `KTPInfrastructure:scripts/ktp-match-retention.py` @ `930c5434a0`
 - `/usr/local/bin/ktp-migrations-applied-check.sh` `879fee42` = `KTPInfrastructure:scripts/ktp-migrations-applied-check.sh` @ `7d7f2118f0`
