@@ -497,10 +497,11 @@ def test_the_public_page_does_not_even_read_the_held_list(client, pages):
     pages.flags["stats_published"] = "1"
     pages.released = "2027-07-31 23:00:00"
 
-    def never(params):
-        raise AssertionError("the held list was read for a public viewer")
-    pages.add("FROM lan_report_scope", never)
-    assert client.get("/reports/").status_code == 200
+    reads = []
+    # Recorded, not raised: the read swallows errors so a missing table cannot break the page.
+    pages.add("FROM lan_report_scope", lambda p: reads.append(p) or [HELD_ROW])
+    page = client.get("/reports/")
+    assert page.status_code == 200 and reads == [] and CRASHED not in page.text
 
 
 def test_status_lists_what_is_held(ktp_lan, capsys):
