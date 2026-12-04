@@ -62,6 +62,14 @@ def fetch(key: str, table: str, select: str, extra: str = "") -> list[dict]:
         raise RuntimeError(f"{table}: HTTP {e.code} -- {e.read().decode('utf-8','replace')[:300]}") from e
 
 
+REPORT_CHUNK = 10
+
+
+def report_id_chunks(ids) -> list[list[str]]:
+    ordered = sorted(ids)
+    return [ordered[i:i + REPORT_CHUNK] for i in range(0, len(ordered), REPORT_CHUNK)]
+
+
 def steam64_to_hlstats(steam_id64: str) -> str:
     n = int(steam_id64) - STEAM64_BASE
     return f"{n % 2}:{n // 2}"
@@ -142,13 +150,15 @@ def performance_scores(key: str, bindings) -> dict:
     wanted = {b["game_match_id"] for b in bindings.values() if b.get("game_match_id")}
     if not wanted:
         return {}
-    quoted = ",".join(f'"{m}"' for m in sorted(wanted))
-    # Only the ratings block, not the whole payload: 80+ full reports in one request is
-    # several hundred KB each and PostgREST cancels it on statement timeout (measured
-    # 2026-11-03, HTTP 500 57014), which is why --use-performance never split a match.
-    reports = fetch(key, "match_report", "match_id,revision,ratings:payload->ratings",
-                    f"&match_id=in.({quoted})&order=revision")
-    latest = {r["match_id"]: r for r in reports}   # ordered by revision, last wins
+    latest = {}
+    for chunk in report_id_chunks(wanted):
+        quoted = ",".join(f'"{m}"' for m in chunk)
+        # Only the ratings block, not the whole payload, and a few matches per request:
+        # the extraction still reads each full payload, so one request for the season
+        # hits PostgREST's statement timeout (HTTP 500 57014) as the season grows.
+        reports = fetch(key, "match_report", "match_id,revision,ratings:payload->ratings",
+                        f"&match_id=in.({quoted})&order=revision")
+        latest.update({r["match_id"]: r for r in reports})   # ordered by revision, last wins
     out = {}
     for fixture_id, binding in bindings.items():
         report = latest.get(binding.get("game_match_id"))

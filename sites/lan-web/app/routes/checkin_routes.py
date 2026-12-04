@@ -72,7 +72,7 @@ def _draft_pool() -> list[list[str]]:
     block aligned with the sheet — drop it and every later column lands one left."""
     rows = db.query_all(
         "SELECT display_name, steam_id, is_captain FROM lan_players "
-        "WHERE checked_in_at IS NOT NULL"
+        "WHERE checked_in_at IS NOT NULL AND edition=%s", (edition(),)
     )
     clean = [r for r in rows if (r["display_name"] or "").strip()]
     clean.sort(key=lambda r: r["display_name"].strip().casefold())

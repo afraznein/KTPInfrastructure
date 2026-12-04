@@ -139,10 +139,19 @@ def staff(client, staff_db):
 
 
 @pytest.mark.parametrize("bad", UNICODE_DIGITS)
-def test_adding_a_player_with_a_junk_discord_id_stores_null(staff, staff_db, bad):
+def test_adding_a_player_with_a_junk_discord_id_is_refused(staff, staff_db, bad):
     r = staff.post("/admin/player/add",
                    data={"team_id": "3", "display_name": "nein",
                          "steam_id": "0:0:1", "discord_id": bad},
+                   follow_redirects=False)
+    assert r.status_code == 400 and "not a number" in r.text
+    assert staff_db.writes == []
+
+
+def test_adding_a_player_with_no_discord_id_stores_null(staff, staff_db):
+    r = staff.post("/admin/player/add",
+                   data={"team_id": "3", "display_name": "nein",
+                         "steam_id": "0:0:1", "discord_id": "  "},
                    follow_redirects=False)
     assert r.status_code == 303
     assert staff_db.writes[0][1][2] is None            # discord_id column
