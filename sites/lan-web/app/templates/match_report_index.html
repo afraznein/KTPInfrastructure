@@ -14,6 +14,17 @@
   <div class="eyebrow">Match reports</div>
   <h1>Box scores, weapons and duels</h1>
   {% if is_staff and not published %}<div class="preview">Staff preview. Stats are not published, so the public cannot see this edition's reports.</div>{% endif %}
+  {% if is_staff and held %}
+  <section class="panel held">
+    <h2>Held from the batch</h2>
+    <p class="note">Staff only. These matches have no report. The batch tool's <code>--include</code> builds one that was held by type or by staff; a match with a half that never ended stays held.</p>
+    <ul>
+    {% for h in held %}
+      <li><code>{{ h.match_key }}</code> · {{ h.day }} · {{ {'excluded': 'held by staff', 'match_type': 'not an official match', 'unfinished': 'unfinished half'}.get(h.reason, h.reason) }}{% if h.detail %} <span class="note">({{ h.detail }})</span>{% endif %}</li>
+    {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
   {% if not days %}
   <section class="panel"><p class="note">No reports yet. Each day's reports appear the night after its last match.</p></section>
   {% endif %}

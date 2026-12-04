@@ -13,8 +13,9 @@ Cleared:   schedule, bracket, ballots, veto logs, stations, streams, awards +
            settings, the active draw, this edition's check-ins, and every file
            under the photo + demo upload dirs. The polls are closed and every
            publish switch is turned off, so each reveal is a staff decision
-           again. stats_published is this edition's own row; past editions'
-           stats stay public whatever it says.
+           again. stats_published and awards_published are this edition's own
+           rows: past editions' stats stay public whatever they say, and a past
+           edition's awards board keeps its own switch.
 """
 import argparse
 import sys

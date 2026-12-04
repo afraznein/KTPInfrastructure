@@ -42,7 +42,8 @@ jobs:
   config-tests:
     name: Config parse + assertions
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    # Green runs take 4-5 min; at 5 the push run was cancelled on otherwise passing commits.
+    timeout-minutes: 12
 
     steps:
       - name: Checkout

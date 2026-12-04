@@ -3,7 +3,7 @@ from authlib.integrations.base_client.errors import OAuthError
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import RedirectResponse
 
-from .. import auth, common
+from .. import admin_audit, auth, common, db
 from .. import registration
 from ..config import settings
 from ..templating import templates
@@ -46,8 +46,45 @@ async def logout(request: Request, next: str | None = None):
     return RedirectResponse(url=dest, status_code=303)
 
 
-@router.get("/me", name="me_page")
-def me(request: Request):
+ALIAS_MAX = 64
+ROSTERS_LOCKED = "Rosters are locked, so your alias can no longer be changed here. Ask staff."
+
+
+def _me_page(request: Request, status_code: int = 200, **extra):
     ctx = common.base_ctx(request, "")
     ctx["reg"] = registration.status()
-    return templates.TemplateResponse(request, "me.html", ctx)
+    lock = registration.rosters_lock_at()
+    ctx.update(alias_locked=registration.rosters_locked(), alias_max=ALIAS_MAX, alias_error="",
+               alias_saved=bool(request.query_params.get("alias")),
+               alias_until=lock.astimezone(common.event_tz()).strftime("%d %b %Y, %H:%M %Z")
+               if lock else "")
+    ctx.update(extra)
+    return templates.TemplateResponse(request, "me.html", ctx, status_code=status_code)
+
+
+@router.get("/me", name="me_page")
+def me(request: Request):
+    return _me_page(request)
+
+
+@router.post("/me/alias", name="me_alias")
+async def me_alias(request: Request):
+    """A rostered player renames themselves, until rosters lock. Nothing else
+    about the roster row can be changed here."""
+    ident = auth.require_login(request)
+    f = await request.form()
+    if "steam_id" in f or "discord_id" in f:
+        raise HTTPException(400, "Only your alias can be changed here. Staff change a SteamID.")
+    if registration.rosters_locked():
+        return _me_page(request, 403, alias_error=ROSTERS_LOCKED)
+    alias = common.clean_text(f.get("display_name"), ALIAS_MAX)
+    if not alias:
+        return _me_page(request, 400, alias_error="Your player alias is required.")
+    if alias != ident["display_name"]:
+        db.execute_all([
+            ("UPDATE lan_players SET display_name=%s WHERE id=%s AND edition=%s",
+             (alias, ident["player_id"], settings.edition)),
+            admin_audit.stmt_request(request, "player_alias_self", f"player:{ident['player_id']}",
+                                     ident["display_name"], alias),
+        ])
+    return RedirectResponse(str(request.url_for("me_page")) + "?alias=1", status_code=303)

@@ -105,6 +105,18 @@ def _staff_view(me: int) -> tuple[list[dict], list[dict]]:
     return admins, candidates
 
 
+def _open_result_flags() -> list[dict]:
+    """Empty if the table is not there yet, so the staff page still opens."""
+    from .. import result_flags
+    try:
+        flags = result_flags.open_flags()
+        for f in flags:
+            f["match"] = result_flags.match(f["scope"], f["ref"]) or {}
+        return flags
+    except Exception:
+        return []
+
+
 @router.get("/admin", name="admin")
 def admin_home(request: Request):
     me = auth.require_admin(request)
@@ -143,6 +155,7 @@ def admin_home(request: Request):
         stats_published=seeding.is_published("stats_published"),
         stats_edition=edition_name(),
         awards_published=seeding.is_published("awards_published"),
+        result_flags=_open_result_flags(),
     )
     return templates.TemplateResponse(request, "admin.html", ctx)
 

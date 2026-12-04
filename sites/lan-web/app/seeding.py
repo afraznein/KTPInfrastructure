@@ -139,7 +139,7 @@ PUBLISH_FLAGS = frozenset({
 
 
 # Stored per edition, so opening a new event never inherits the last one's reveal.
-PER_EDITION_FLAGS = frozenset({"stats_published"})
+PER_EDITION_FLAGS = frozenset({"stats_published", "awards_published"})
 
 
 def flag_key(flag: str, ed: str | None = None) -> str:
