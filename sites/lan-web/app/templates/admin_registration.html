@@ -1,4 +1,5 @@
 {% extends "admin_base.html" %}
+{% import "_roster_history.html" as rh %}
 {% block title %}WSDoD / Staff / Registration{% endblock %}
 {% block content %}
   <section class="chapter">
@@ -31,6 +32,12 @@
         A new link for an invite replaces the old one, which stops working. Approvals, new links, removals and paid marks go in the
         <a href="{{ url_for('admin_audit_log') }}">staff action log</a>.
         Paid is a flag staff set by hand once a fee is received off-site; no payment details are kept here.</p>
+
+      <p style="font-size:12px;color:var(--ink-faint);">Under each confirmed player: earlier LAN teams, league stints, and whether the league
+        has them suspended right now. A league suspension is shown for your decision and blocks nothing here; "unknown" means the league
+        could not say, not that the player is clear.
+        {% if league_flagged %}<strong style="color:var(--alert);">{{ league_flagged }} player{{ '' if league_flagged == 1 else 's' }} on these rosters {{ 'is' if league_flagged == 1 else 'are' }} suspended in the league.</strong>{% endif %}
+        {% if history.league_unavailable %}<span style="color:var(--alert);">The league could not be read for at least one player just now.</span>{% endif %}</p>
 
       {% if links %}
       <div style="border:2px dashed var(--olive);padding:10px 14px;margin:14px 0;">
@@ -66,7 +73,8 @@
         <thead><tr><th>Alias</th><th>Role</th><th>Status</th><th>Fee</th><th>Discord</th><th>SteamID</th><th></th></tr></thead>
         <tbody>
           {% for p in t.players %}
-          <tr id="player-{{ p.id }}"><td>{{ p.display_name }}</td>
+          {% set h = history.players.get(id64_of(p.steam_id)) if p.steam_id else none %}
+          <tr id="player-{{ p.id }}"><td>{{ p.display_name }}{{ rh.line(h) }}{{ rh.suspension(h) }}</td>
             <td>{{ 'captain' if p.is_captain else ('sub' if p.is_sub else 'player') }}</td>
             <td style="color:var(--olive);">confirmed</td>
             <td style="white-space:nowrap;">{% if p.confirmed %}
