@@ -371,7 +371,8 @@ def _publish_new(d: str, stem: str, entry: dict) -> str:
 def record_wave(artifacts: list[dict], hosts: list[str], targets: int,
                 narrowed: bool = False, staged_at: float | None = None,
                 emergency: str | None = None, partial: dict | None = None,
-                instances: list[str] | None = None) -> str:
+                instances: list[str] | None = None,
+                module_mismatch: str | None = None) -> str:
     """Write one wave's intent. `artifacts` items: basename, md5, remote_dir, version?, base?
 
     `base` is accepted as None so a hand-recorded or pre-existing wave still
@@ -390,6 +391,9 @@ def record_wave(artifacts: list[dict], hosts: list[str], targets: int,
     `partial` is set when a stage failed part-way and its `.new` files could not
     all be taken back: {"will_activate": [instance, ...], "reason": str}. The
     wave is still recorded, because those instances swap at 03:00 regardless.
+
+    `module_mismatch` is the reason given for staging a plugin onto instances
+    whose module is not the build it depends on; None when the gate passed.
 
     `instances` is the `host:port` list the stage targeted. Reconcile and
     cancel read only those, so a narrowed soak is judged on what it touched.
@@ -422,6 +426,7 @@ def record_wave(artifacts: list[dict], hosts: list[str], targets: int,
         "instances": sorted(instances) if instances else None,
         "emergency": emergency,
         "partial": partial,
+        "module_mismatch": module_mismatch,
         "artifacts": [{"basename": a["basename"], "md5": a["md5"].lower(),
                        "remote_dir": a.get("remote_dir", ""), "version": a.get("version"),
                        "base": a.get("base"),

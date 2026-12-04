@@ -130,6 +130,35 @@ def test_a_drop_inside_the_floor_publishes(box):
     assert box["dest"].read_text(encoding="utf-8").count("STEAM_") == 8
 
 
+@pytest.mark.parametrize("prev,new", [(3, 2), (4, 2), (10, 9)])
+def test_a_drop_of_two_rows_or_fewer_publishes(box, prev, new):
+    # One revoke on a short list is over any percentage; it must not hold the list forever.
+    box["dest"].write_text(listing(prev), encoding="utf-8", newline="\n")
+    r = run(box, listing(new))
+    assert r.returncode == 0, log(box)
+    assert box["dest"].read_text(encoding="utf-8").count("STEAM_") == new
+
+
+@pytest.mark.parametrize("prev", [1, 2])
+def test_a_small_drop_to_zero_is_still_refused(box, prev):
+    box["dest"].write_text(listing(prev), encoding="utf-8", newline="\n")
+    r = run(box, listing(0))
+    assert r.returncode == 1
+    assert box["dest"].read_text(encoding="utf-8").count("STEAM_") == prev
+
+
+def test_an_empty_list_staying_empty_is_fine(box):
+    box["dest"].write_text(listing(0, gen=6), encoding="utf-8", newline="\n")
+    r = run(box, listing(0))
+    assert r.returncode == 0, log(box)
+    assert "STEAM_" not in box["dest"].read_text(encoding="utf-8")
+    assert "REFUSED" not in log(box)
+
+
+def test_non_numeric_small_drop_is_usage_error(box):
+    assert run(box, listing(3), KTP_BANLIST_SMALL_DROP="two").returncode == 2
+
+
 def test_override_publishes_a_shrink(box):
     box["dest"].write_text(listing(10), encoding="utf-8", newline="\n")
     r = run(box, listing(0), args=("--allow-shrink",))
