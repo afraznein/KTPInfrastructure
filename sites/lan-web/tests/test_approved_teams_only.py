@@ -22,7 +22,7 @@ CREATE TABLE lan_players (
   checked_in_at TEXT);
 CREATE TABLE lan_demos (
   id INTEGER PRIMARY KEY AUTOINCREMENT, team_id INTEGER, schedule_id INTEGER,
-  bracket_mkey TEXT, category TEXT, uploaded_at TEXT);
+  bracket_mkey TEXT, category TEXT, uploaded_at TEXT, stored_name TEXT);
 """
 
 

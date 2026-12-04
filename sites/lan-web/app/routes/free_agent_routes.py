@@ -134,8 +134,9 @@ async def free_agent_save(request: Request):
             return await fail("You are already listed.")
         await run_in_threadpool(
             notify.staff_alert,
-            f"New free agent for {config.edition_name(settings)}: **{form['display_name']}** "
-            f"({form['role']}). {request.url_for('admin_free_agents')}")
+            f"New free agent for {config.edition_name(settings)}: "
+            f"**{notify.md(form['display_name'])}** ({notify.md(form['role'])}). "
+            f"{common.outbound_url(request, 'admin_free_agents')}")
     steam_openid.forget(request)
     return RedirectResponse(request.url_for("free_agent_me"), status_code=303)
 
@@ -224,8 +225,9 @@ async def admin_free_agent_place(request: Request):
     role = " as a substitute" if is_sub else ""
     await run_in_threadpool(
         notify.notify_user, agent["discord_id"],
-        f"Staff placed you on **{team['name']}**{role} for {config.edition_name(settings)}. "
-        f"Your team page: {request.url_for('register_team')}")
+        f"Staff placed you on **{notify.md(team['name'])}**{role} for "
+        f"{config.edition_name(settings)}. "
+        f"Your team page: {common.outbound_url(request, 'register_team')}")
     await run_in_threadpool(
         notify.notify_captains, [tid],
         f"Staff placed free agent **{agent['display_name']}** on your roster{role}.")

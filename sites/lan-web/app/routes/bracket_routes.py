@@ -182,8 +182,8 @@ async def report(request: Request):
     # int() read '1٢3' as 123 and wrote a score nobody typed. as_int takes a
     # plain ASCII digit string or nothing, which also covers the missing key
     # and the negative.
-    sa = parse.as_int(form.get("score_a"))
-    sb = parse.as_int(form.get("score_b"))
+    sa = parse.bounded(form.get("score_a"), 0, 99)
+    sb = parse.bounded(form.get("score_b"), 0, 99)
     if sa is None or sb is None:
         raise HTTPException(400, "Both series scores required, as whole numbers.")
     row = db.query_one("SELECT team_a_id, team_b_id FROM lan_bracket WHERE mkey=%s", (mkey,))
@@ -205,7 +205,7 @@ async def report(request: Request):
     if not staff:
         other = row["team_b_id"] if ident["team_id"] == row["team_a_id"] else row["team_a_id"]
         await run_in_threadpool(result_flags.tell_other_captain, "bracket", mkey, other,
-                                sa, sb, str(request.url_for("bracket")))
+                                sa, sb, common.outbound_url(request, "bracket"))
     return RedirectResponse(url=request.url_for("bracket"), status_code=303)
 
 

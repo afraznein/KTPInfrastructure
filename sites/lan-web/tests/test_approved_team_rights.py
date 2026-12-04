@@ -61,7 +61,8 @@ def as_player(client, fake_db, dirs):
         fake_db.add("FROM lan_players p", ident)
         fake_db.add("FROM lan_photos WHERE uploaded_by", {"total": 0, "last_hour": 0})
         fake_db.add("FROM lan_demos d JOIN lan_teams t", {"total": demos[0], "last_hour": demos[1]})
-        fake_db.add("SELECT is_open FROM lan_awards WHERE id", {"is_open": 1})
+        fake_db.add("SELECT is_open, kind FROM lan_awards WHERE id", {"is_open": 1, "kind": "player"})
+        fake_db.rules.insert(0, ("CONCAT(p.display_name", [{"id": 2, "label": "on the ballot"}]))
         sign_in(client, DID)
         return client
     return go
