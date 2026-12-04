@@ -189,6 +189,9 @@ def edition_label(key: str) -> str:
 
 
 def edition_name(s: Settings | None = None) -> str:
-    """The human name of the running edition, looked up at call time."""
+    """The human name of the running edition, looked up at call time: the
+    edition record's, else LAN_EDITION_NAME, else derived from the key."""
     s = s or settings
-    return getattr(s, "edition_name", "") or edition_label(s.edition)
+    from . import terms
+    return (terms.edition_record(s.edition).name or getattr(s, "edition_name", "")
+            or edition_label(s.edition))
