@@ -24,7 +24,13 @@ question. On 2026-08-16 the box held 29 .bak-* fossils that matched none of the
 seven, so they were invisible: the check reported no box-only files and the
 next --apply would have deleted all 29 with the guard reporting clean.
 
-So: everything under the sync root is compared, and the only blind spot is
+WHAT A DEPLOY SHIPS. Not app/ alone: tools/ (the reset and report tools import
+the app, so they have to match it), migrations/ and migrate.py go with it.
+They sat on the box unshipped and unchecked, so a tool fixed on main could be
+the unfixed one in /opt/lan-web with nothing to say so. TARGETS below is that
+list, and deploy-lan-web.sh syncs exactly it.
+
+So: everything under each synced directory is compared, and the only blind spot is
 provision/lan-web-sync.exclude -- the same file rsync reads. An unknown file is
 visible by default. Adding a blind spot means editing the exclude list, where
 it is one line of review rather than a suffix nobody thinks about.
@@ -39,8 +45,8 @@ WHICH SOURCE IT COMPARED. The repo side is a WORKING TREE, so the verdict is
 about whichever branch is checked out and whatever is uncommitted in it. "In
 sync" then reads as "in sync with main" when it may mean "in sync with
 somebody's feature branch", and every future answer silently depends on who ran
-it from where. So each report opens with a source: line naming the checkout and
-whether sites/lan-web/app matches LAN_WEB_BASE_REF (default origin/main). It is
+it from where. So each report opens with a source: line per shipped path, naming
+the checkout and whether that path matches LAN_WEB_BASE_REF (default origin/main). It is
 reported, not enforced -- refusing is deploy-lan-web.sh's job, and this stays a
 reporter with a fixed exit-code contract.
 
@@ -68,7 +74,15 @@ from ktp_hostkeys import pinned_host_key_policy  # noqa: E402
 # unimportable on a runner that has no SSH stack.
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-REMOTE_ROOT = os.environ.get("LAN_WEB_REMOTE", "/opt/lan-web/app")
+SRC_HOME = os.environ.get("LAN_WEB_SRC_HOME", os.path.join(REPO_ROOT, "sites", "lan-web"))
+REMOTE_HOME = os.environ.get("LAN_WEB_REMOTE_HOME", "/opt/lan-web")
+
+# What a deploy ships, relative to both homes. A directory is synced with
+# --delete, so a box-only file inside one is what a deploy would destroy; a
+# single file is copied over. deploy-lan-web.sh carries the same list.
+TARGETS = (("app", "dir"), ("tools", "dir"), ("migrations", "dir"), ("migrate.py", "file"))
+# The app must be on a box that serves the site; the rest may never have been shipped.
+REQUIRED_ON_BOX = ("app",)
 EXCLUDE_FILE = os.path.join(REPO_ROOT, "provision", "lan-web-sync.exclude")
 BASE_REF = os.environ.get("LAN_WEB_BASE_REF", "origin/main")
 
@@ -207,16 +221,96 @@ def remote_manifest(sftp, root: str, dir_globs, file_globs) -> dict[str, str]:
     return out
 
 
+def local_targets(src_home: str, dir_globs, file_globs, targets=TARGETS) -> dict[str, str]:
+    """Every shipped file in the checkout, keyed as the box would hold it."""
+    out = {}
+    for name, kind in targets:
+        path = os.path.join(src_home, name)
+        if kind == "dir":
+            if os.path.isdir(path):
+                for rel, digest in local_manifest(path, dir_globs, file_globs).items():
+                    out["%s/%s" % (name, rel)] = digest
+        elif os.path.isfile(path):
+            with open(path, "rb") as fh:
+                out[name] = _digest(fh.read())
+    return out
+
+
+def _missing(exc: Exception) -> bool:
+    import errno
+    return isinstance(exc, FileNotFoundError) or getattr(exc, "errno", None) == errno.ENOENT
+
+
+def remote_targets(sftp, remote_home: str, dir_globs, file_globs,
+                   targets=TARGETS) -> tuple[dict[str, str], list[str]]:
+    """(every shipped path the box holds, the targets that are not there at all).
+
+    Only "no such file" counts as absent. Any other failure propagates: a
+    directory that could not be read must not be reported as one with nothing in it.
+    """
+    out, absent = {}, []
+    for name, kind in targets:
+        path = posixpath.join(remote_home, name)
+        try:
+            if kind == "dir":
+                found = remote_manifest(sftp, path, dir_globs, file_globs)
+                for rel, digest in found.items():
+                    out["%s/%s" % (name, rel)] = digest
+            else:
+                sftp.stat(path)
+                with sftp.open(path, "rb") as fh:
+                    out[name] = _digest(fh.read())
+        except OSError as exc:
+            if not _missing(exc):
+                raise
+            absent.append(name)
+    return out, absent
+
+
+def verdict(repo: dict[str, str], box: dict[str, str], absent=()) -> tuple[list[str], int]:
+    """The report lines and the exit code for two manifests."""
+    lines = []
+    for name in absent:
+        lines.append("not on the box yet: %s -- a deploy will create it" % name)
+    differ = sorted(f for f in set(repo) & set(box) if repo[f] != box[f])
+    box_only = sorted(set(box) - set(repo))
+    repo_only = sorted(set(repo) - set(box))
+
+    lines.append("lan-web: %d files repo / %d box" % (len(repo), len(box)))
+    if not (differ or box_only or repo_only):
+        lines.append("in sync")
+        return lines, EXIT_SYNC
+
+    if box_only:
+        lines.append("")
+        lines.append("BOX-ONLY (%d) -- a deploy with --delete would DESTROY these:" % len(box_only))
+        lines += ["   + %s" % f for f in box_only]
+    if repo_only:
+        lines.append("")
+        lines.append("REPO-ONLY (%d) -- committed, never deployed:" % len(repo_only))
+        lines += ["   - %s" % f for f in repo_only]
+    if differ:
+        lines.append("")
+        lines.append("DIFFER (%d) -- contents disagree:" % len(differ))
+        lines += ["   ! %s" % f for f in differ]
+    return lines, EXIT_BOX_ONLY if box_only else EXIT_DRIFT
+
+
 def main() -> int:
-    src_root = os.environ.get(
-        "LAN_WEB_SRC",
-        os.path.join(REPO_ROOT, "sites", "lan-web", "app"))
-    if not os.path.isdir(src_root):
-        print("source tree not found: %s" % src_root, file=sys.stderr)
+    for old in ("LAN_WEB_SRC", "LAN_WEB_REMOTE"):
+        if os.environ.get(old):
+            # They named the app directory alone; honouring one would check less
+            # than a deploy ships and still print "in sync".
+            print("%s is no longer read: set LAN_WEB_SRC_HOME / LAN_WEB_REMOTE_HOME "
+                  "to the lan-web directory, not its app/" % old, file=sys.stderr)
+            return EXIT_FAILED
+    if not os.path.isdir(os.path.join(SRC_HOME, "app")):
+        print("source tree not found: %s" % os.path.join(SRC_HOME, "app"), file=sys.stderr)
         return EXIT_FAILED
 
     # Printed before the SSH work so it survives a check that fails there.
-    print(source_provenance(REPO_ROOT, src_root, BASE_REF))
+    for name, _ in TARGETS:
+        print(source_provenance(REPO_ROOT, os.path.join(SRC_HOME, name), BASE_REF))
 
     try:
         dir_globs, file_globs = load_excludes(EXCLUDE_FILE)
@@ -240,7 +334,7 @@ def main() -> int:
         client.connect(host, username=user, key_filename=key, timeout=30,
                        allow_agent=False, look_for_keys=False)
         sftp = client.open_sftp()
-        box = remote_manifest(sftp, REMOTE_ROOT, dir_globs, file_globs)
+        box, absent = remote_targets(sftp, REMOTE_HOME, dir_globs, file_globs)
         sftp.close()
     except Exception as exc:                                  # noqa: BLE001
         print("check failed: %s" % exc, file=sys.stderr)
@@ -248,35 +342,18 @@ def main() -> int:
     finally:
         client.close()
 
-    repo = local_manifest(src_root, dir_globs, file_globs)
-    if not repo or not box:
+    repo = local_targets(SRC_HOME, dir_globs, file_globs)
+    gone = [n for n in REQUIRED_ON_BOX if n in absent]
+    if not repo or not box or gone:
         # an empty manifest compares "clean" against anything; refuse to say OK
-        print("empty manifest (repo=%d box=%d) -- check the paths, not the result"
-              % (len(repo), len(box)), file=sys.stderr)
+        print("empty manifest (repo=%d box=%d%s) -- check the paths, not the result"
+              % (len(repo), len(box), ", missing on the box: %s" % ", ".join(gone) if gone else ""),
+              file=sys.stderr)
         return EXIT_FAILED
 
-    differ = sorted(f for f in set(repo) & set(box) if repo[f] != box[f])
-    box_only = sorted(set(box) - set(repo))
-    repo_only = sorted(set(repo) - set(box))
-
-    print("lan-web: %d files repo / %d box" % (len(repo), len(box)))
-    if not (differ or box_only or repo_only):
-        print("in sync")
-        return EXIT_SYNC
-
-    if box_only:
-        print("\nBOX-ONLY (%d) -- a deploy with --delete would DESTROY these:" % len(box_only))
-        for f in box_only:
-            print("   + %s" % f)
-    if repo_only:
-        print("\nREPO-ONLY (%d) -- committed, never deployed:" % len(repo_only))
-        for f in repo_only:
-            print("   - %s" % f)
-    if differ:
-        print("\nDIFFER (%d) -- contents disagree:" % len(differ))
-        for f in differ:
-            print("   ! %s" % f)
-    return EXIT_BOX_ONLY if box_only else EXIT_DRIFT
+    lines, code = verdict(repo, box, absent)
+    print("\n".join(lines))
+    return code
 
 
 if __name__ == "__main__":
