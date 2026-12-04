@@ -53,6 +53,7 @@ def registration_page(request: Request):
     me = _me(request)
     return templates.TemplateResponse(request, "registration.html", _ctx(
         request, teams=teams, pending=reg.pending_count(), team_total=reg.team_count(),
+        profile_urls=roster_history.profile_urls([t["id"] for t in teams], settings.edition),
         seats=reg.seats(), mine=reg.my_player(me) if me is not None else None))
 
 
