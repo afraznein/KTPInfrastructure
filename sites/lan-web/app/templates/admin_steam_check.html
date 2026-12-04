@@ -1,0 +1,67 @@
+{% extends "admin_base.html" %}
+{% block title %}WSDoD / Staff / SteamID check{% endblock %}
+{% macro rows(players) %}
+      <table>
+        <thead><tr><th>Team</th><th>Alias</th><th>SteamID</th><th>How we got it</th><th>Earlier LANs</th><th></th></tr></thead>
+        <tbody>
+          {% for p in players %}
+          <tr><td>{{ p.team_name }}</td><td>{{ p.display_name }}</td>
+            <td style="font-size:12px;">{{ p.steam_id or '—' }}{% if p.steam_id64 %}<br><span style="color:var(--ink-faint);">{{ p.steam_id64 }}</span>{% endif %}</td>
+            <td style="font-size:12px;">{% if p.steam_verified_at %}Steam sign-in{% else %}<span style="color:var(--alert);">typed, not proven</span>{% endif %}</td>
+            <td style="font-size:12px;">{% for e in p.lan or [] %}{{ e.edition }}: {{ e.team }}{% if not loop.last %}<br>{% endif %}{% else %}none{% endfor %}</td>
+            <td><a href="{{ url_for('admin_identity_player', player_id=p.id) }}" style="font-size:12px;">identity</a></td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+{% endmacro %}
+{% block content %}
+  <section class="chapter">
+    <header class="chapter-head">
+      <div class="chapter-num">&#9733;</div>
+      <h2 class="chapter-title">SteamID check — {{ reg.edition_name }}</h2>
+      <span class="chapter-stamp">RESTRICTED</span>
+    </header>
+    <div class="chapter-body">
+      <p><a href="{{ url_for('admin_registration') }}">&larr; Team registration</a></p>
+      <p style="font-size:12px;color:var(--ink-faint);">Match stats, awards and league history all hang on a player's SteamID.
+        Players who register themselves prove theirs by signing in through Steam. A SteamID staff typed (an added player
+        or a re-bind) is not proven. This page lists rostered players whose SteamID the league has no
+        record of: a new player and a mistyped id look the same here, so check the ones marked typed first.</p>
+
+      {% if not league_configured %}
+      <p style="color:var(--alert);"><strong>The league lookup is not configured,</strong> so nobody could be checked.</p>
+      {% endif %}
+
+      <h3>Not known to the league <span style="font-weight:400;">({{ check.unknown|length }} of {{ check.total }} rostered)</span></h3>
+      {% if check.unknown %}{{ rows(check.unknown) }}
+      {% else %}<p style="font-size:12px;color:var(--ink-faint);">None.</p>{% endif %}
+
+      {% if check.unchecked %}
+      <h3>Not checked: the league could not be read <span style="font-weight:400;">({{ check.unchecked|length }})</span></h3>
+      <p style="font-size:12px;color:var(--ink-faint);">Reload in a minute. These are not known to be wrong.</p>
+      {{ rows(check.unchecked) }}
+      {% endif %}
+
+      {% if typed_agents %}
+      <h3>Free agents listed with a typed SteamID <span style="font-weight:400;">({{ typed_agents|length }})</span></h3>
+      <p style="font-size:12px;color:var(--ink-faint);">Listed before the Steam sign-in was required. Placing one seats the typed id;
+        the player can confirm it by signing in through Steam on their listing.
+        <a href="{{ url_for('admin_free_agents') }}">Free agents</a>.</p>
+      <table>
+        <thead><tr><th>Alias</th><th>SteamID</th><th>Discord</th></tr></thead>
+        <tbody>
+          {% for a in typed_agents %}
+          <tr><td>{{ a.display_name }}</td><td style="font-size:12px;">{{ a.steam_id }} <span style="color:var(--alert);">typed, not proven</span></td>
+            <td style="font-size:12px;">{{ a.discord_name or a.discord_id }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% endif %}
+
+      {% if check.unreadable %}
+      <h3>No usable SteamID <span style="font-weight:400;">({{ check.unreadable|length }})</span></h3>
+      {{ rows(check.unreadable) }}
+      {% endif %}
+    </div>
+  </section>
+{% endblock %}

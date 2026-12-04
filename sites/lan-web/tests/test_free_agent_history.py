@@ -7,6 +7,7 @@ import pytest
 
 from app import auth, config, db, free_agents, registration, roster_history
 from app.routes import free_agent_routes, public, registration_routes
+from conftest import prove_steam
 from test_free_agents import FA_SCHEMA, list_me
 from test_roster_history import ID64_B, League, URL, seat
 from test_team_registration import ADMIN, NEW, OLD, PLAYER, STEAM_B, SqliteDB, sign_in
@@ -62,6 +63,7 @@ def test_the_free_agent_sees_their_own_history_once_listed(client, listed):
 
 def test_no_history_panel_before_there_is_a_listing(client, sdb, cfg, league):
     sign_in(client, PLAYER, "discordname")
+    prove_steam(client, STEAM_B)
     page = client.get("/free-agents/me").text
     assert "Your roster history" not in page and "List me" in page   # control: the form rendered
     assert league.calls == []

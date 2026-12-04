@@ -19,6 +19,7 @@ def api_session(request: Request):
     out is a state, not an error."""
     su = auth.session_user(request)
     ident = auth.current_identity(request) if su else None
+    approved = auth.approved_identity(request) if ident else None
     return {
         "logged_in": su is not None,
         # Snowflakes overflow JavaScript's safe-integer range, so they ship quoted.
@@ -30,12 +31,12 @@ def api_session(request: Request):
         "team_name": ident["team_name"] if ident else None,
         "is_admin": auth.is_admin(request),
         "is_owner": auth.is_owner(request),
-        # The gallery's upload rule: a roster row in this edition, or staff.
-        "can_post_photos": su is not None and (ident is not None or auth.is_admin(request)),
-        "matches": demos.team_matches(ident["team_id"]) if ident else [],
+        # The gallery's upload rule: an approved team in this edition, or staff.
+        "can_post_photos": su is not None and (approved is not None or auth.is_admin(request)),
+        "matches": demos.team_matches(approved["team_id"]) if approved else [],
         # Draft/scrim/12-man demos belong to no bracket match, so they are their
         # own list rather than being mixed into the uploader's fixtures.
-        "categories": demos.generic_options() if ident else [],
+        "categories": demos.generic_options() if approved else [],
     }
 
 
@@ -154,7 +155,7 @@ def api_awards(request: Request):
     point, not the selectable set — a third of those names are in-game aliases
     that resolve to no roster row, so restricting the options to them would
     drop real people from the ballot without saying so."""
-    ident = auth.current_identity(request)
+    ident = auth.approved_identity(request)
     mine = awards.my_votes(ident["discord_id"]) if ident else {}
     master = auth.is_master_admin(request)
     # One roster count for the whole response rather than one per category.
@@ -206,8 +207,10 @@ def api_award_close(request: Request, award_id: int):
 @router.post("/api/awards/vote", name="api_award_vote")
 async def api_award_vote(request: Request):
     """One vote per voter per category; re-voting replaces the previous choice."""
-    ident = auth.current_identity(request)
+    ident = auth.approved_identity(request)
     if not ident:
+        if auth.current_identity(request):
+            raise HTTPException(403, "Voting opens once staff approve your team.")
         raise HTTPException(403, "Voting is for players on a roster — sign in with the "
                                  "Discord account staff linked to your roster entry.")
     try:
