@@ -53,6 +53,10 @@ HERE_PING_COOLDOWN_SEC = 3600      # one @here per server per hour
 DISCORD_EMBED_RED = 15548997       # Discord brand danger red
 BACKTRACE_FRAMES_IN_EMBED = 20
 BACKTRACE_CHARS_IN_EMBED = 1500    # field-value cap is 1024; we use a 1500-char ceiling and truncate
+MAX_POST_ATTEMPTS = 5
+RELAY_TIMEOUT_SEC = 15
+# Below the timeout so the relay's 429 reaches us before we stop listening.
+RELAY_BUDGET_MS = 12_000
 
 
 def _parse_env_file(path: str) -> dict:
@@ -325,7 +329,24 @@ def build_embed(alias: str, host_ip: str, port: int, info: dict, core_path: Path
     }
 
 
-def post_to_discord(cfg: dict, embed: dict, ping_here: bool) -> bool:
+# Delivery outcomes. UNKNOWN means the relay may have posted after we stopped
+# waiting, so resending risks a duplicate alert (and a second @here).
+POSTED, FAILED, UNKNOWN = "posted", "failed", "unknown"
+
+
+def _retry_after_sec(r) -> float | None:
+    try:
+        return max(float(r.headers.get("Retry-After")), 0.0)
+    except (TypeError, ValueError):
+        pass
+    try:
+        return max(float(r.json().get("retry_after")), 0.0)
+    except Exception:
+        return None
+
+
+def post_to_discord(cfg: dict, embed: dict, ping_here: bool) -> tuple[str, float | None]:
+    """Returns (outcome, retry_after_sec)."""
     body = {
         "channelId": cfg["CRASHES_CHANNEL_ID"],
         "embeds": [embed],
@@ -337,16 +358,34 @@ def post_to_discord(cfg: dict, embed: dict, ping_here: bool) -> bool:
         r = requests.post(
             cfg["RELAY_URL"],
             json=body,
-            headers={"X-Relay-Auth": cfg["RELAY_SECRET"], "Content-Type": "application/json"},
-            timeout=15,
+            headers={
+                "X-Relay-Auth": cfg["RELAY_SECRET"],
+                "Content-Type": "application/json",
+                "X-Relay-Budget-Ms": str(RELAY_BUDGET_MS),
+            },
+            timeout=RELAY_TIMEOUT_SEC,
         )
-        if r.status_code >= 300:
-            sys.stderr.write(f"discord post failed: {r.status_code} {r.text[:300]}\n")
-            return False
-        return True
+    except requests.ConnectTimeout as e:
+        sys.stderr.write(f"discord post connect timeout: {e}\n")
+        return FAILED, None
+    except requests.Timeout as e:
+        sys.stderr.write(f"discord post timed out after the request was sent, outcome unknown: {e}\n")
+        return UNKNOWN, None
     except requests.RequestException as e:
         sys.stderr.write(f"discord post exception: {e}\n")
-        return False
+        return FAILED, None
+    if r.status_code < 300:
+        return POSTED, None
+    sys.stderr.write(f"discord post failed: {r.status_code} {r.text[:300]}\n")
+    if r.status_code == 429:
+        return FAILED, _retry_after_sec(r)
+    if r.status_code in (502, 504):
+        try:
+            if r.json().get("may_have_posted") is True:
+                return UNKNOWN, None
+        except Exception:
+            pass
+    return FAILED, None
 
 
 # --------------------------------------------------------------------------
@@ -378,11 +417,15 @@ def process_core(cfg: dict, core: Path, pid_port_cache: dict[int, int],
             prior = json.loads(sidecar_reported.read_text(encoding="utf-8"))
         except Exception:
             return  # unreadable sidecar — treat as handled (old behavior)
+        if prior.get("delivery") == UNKNOWN:
+            return  # may have posted; a resend could duplicate the alert
         if prior.get("discord_posted", True):
             return  # already delivered
         prior_attempts = int(prior.get("post_attempts", 1))
-        if prior_attempts >= 5:
+        if prior_attempts >= MAX_POST_ATTEMPTS:
             return  # gave up — relay was down across ~25 min of scans
+        if time.time() < float(prior.get("retry_not_before", 0)):
+            return  # the relay answered 429; wait out its Retry-After
 
     parsed = parse_core_filename(core)
     if parsed is None:
@@ -430,12 +473,19 @@ def process_core(cfg: dict, core: Path, pid_port_cache: dict[int, int],
 
     embed = build_embed(alias, host_ip, port or 0, info, core, pid, exe, core_ts)
     ping_here = deduper.should_ping(alias)
-    posted = post_to_discord(cfg, embed, ping_here)
-    state["discord_posted"] = posted
+    outcome, retry_after = post_to_discord(cfg, embed, ping_here)
+    state["delivery"] = outcome
+    state["discord_posted"] = outcome == POSTED
     state["post_attempts"] = prior_attempts + 1
-    if not posted:
+    if retry_after is not None:
+        state["retry_not_before"] = int(time.time() + retry_after) + 1
+    if outcome == UNKNOWN:
         sys.stderr.write(
-            f"discord post FAILED for {core.name} (attempt {prior_attempts + 1}/5) — "
+            f"discord post OUTCOME UNKNOWN for {core.name} — the relay may have posted it; "
+            "not retrying, check #ktp-crashes and the .bt sidecar\n")
+    elif outcome == FAILED:
+        sys.stderr.write(
+            f"discord post FAILED for {core.name} (attempt {prior_attempts + 1}/{MAX_POST_ATTEMPTS}) — "
             "will retry on the next safety scan\n")
 
     write_sidecar(sidecar_reported, json.dumps(state, indent=2))

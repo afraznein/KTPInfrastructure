@@ -16,7 +16,7 @@ from .routes import (admin_routes, api_routes, auth_routes, bracket_routes,
                      mappoll_routes, match_routes, placements_routes, poll_routes, public,
                      registration_routes, schedule_routes, stations_routes, steam_routes,
                      veto_routes)
-from .routes import identity_routes, paid_routes
+from .routes import announcement_routes, identity_routes, paid_routes
 
 _key_problem = secret_key_problem(settings)
 if _key_problem:
@@ -81,6 +81,7 @@ app.include_router(admin_routes.router)
 app.include_router(terms_routes.router)
 app.include_router(paid_routes.router)
 app.include_router(identity_routes.router)
+app.include_router(announcement_routes.router)
 
 # The site at "/" as well as /2026, once LAN_SITE_AT_ROOT is set.
 #

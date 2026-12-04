@@ -452,7 +452,12 @@ def admin_registration(request: Request):
     auth.require_admin(request)
     teams = reg.admin_teams()
     ctx = common.base_ctx(request, "admin")
+    history = roster_history.for_roster(
+        [p["steam_id"] for t in teams for p in t["players"] if p["steam_id"]], settings.edition)
+    flagged = sum(1 for h in history["players"].values()
+                  if roster_history.suspended(h["league"]))
     ctx.update(reg=reg.status(), teams=teams, fee=paid.annotate(teams), seats=reg.seats(),
+               history=history, id64_of=roster_history.id64_of, league_flagged=flagged,
                links=request.session.pop(FLASH, None) or [],
                confirmed=sum(len(t["players"]) for t in teams),
                invited=sum(len(t["invites"]) for t in teams))

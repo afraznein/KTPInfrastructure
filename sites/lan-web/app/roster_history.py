@@ -2,7 +2,10 @@
 
 Past LAN teams come from ktp_lan. League stints come from ktpleague.gg's
 internal route, never from its database, and a failed read degrades to a note
-so registration never waits on the league."""
+so registration never waits on the league.
+
+The same route says whether the league has the player suspended. That is shown
+to LAN staff only, as a flag: it blocks nothing here, and staff decide."""
 from __future__ import annotations
 
 import logging
@@ -78,6 +81,35 @@ def lan_history(id64s, current_edition: str) -> dict[str, list[dict]]:
     return out
 
 
+_DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
+
+
+def _clean_suspension(raw) -> dict | None:
+    """The league's suspension flag, or None for unknown. A league build that
+    predates the field, or any shape we did not ask for, is unknown: only an
+    explicit `active: false` may read as not suspended. The league sends no
+    reason and none is kept if one ever appears."""
+    if not isinstance(raw, dict) or not isinstance(raw.get("active"), bool):
+        return None
+    if not raw["active"]:
+        return {"active": False}
+    if raw.get("record") not in ("current", "historical"):
+        return None
+    ends = raw.get("endsAt")
+    if ends is not None:
+        m = _DATE.match(ends) if isinstance(ends, str) else None
+        if not m:
+            return None
+        ends = m.group(0)
+    return {"active": True, "record": raw["record"], "ends_on": ends}
+
+
+def suspended(league: dict | None) -> bool:
+    """True only for a flag the league actually raised; unknown is not a yes."""
+    s = (league or {}).get("suspension")
+    return bool(s) and s["active"]
+
+
 def _clean_player(p) -> tuple[str, dict] | None:
     """One answer from the route, or None if it is not the shape we asked for."""
     if not isinstance(p, dict) or not isinstance(p.get("steamId64"), str):
@@ -93,7 +125,8 @@ def _clean_player(p) -> tuple[str, dict] | None:
             return None
         history.append({"season": season, "team": team,
                         "division": division if isinstance(division, str) else None})
-    return p["steamId64"], {"found": p["found"], "history": history}
+    return p["steamId64"], {"found": p["found"], "history": history,
+                            "suspension": _clean_suspension(p.get("leagueSuspension"))}
 
 
 def _fetch(id64s: list[str]) -> dict[str, dict]:
