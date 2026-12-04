@@ -53,6 +53,7 @@ from scripts import team_score_telemetry  # noqa: E402
 from tests.e2e_stats import own_weapon_scenario, voice_menu_scenario  # noqa: E402
 from tests.e2e_stats import untracked_after_match_scenario  # noqa: E402
 from tests.e2e_stats import door_hold_scenario  # noqa: E402
+from tests.e2e_stats import grenade_loadout_scenario  # noqa: E402
 from tests.e2e_stats import (assertions, assist_scenario, break_scenarios,  # noqa: E402
                              containment, engine_telemetry, log_invariants,
                              metamod)
@@ -287,7 +288,9 @@ def stage_tree(hlds: Path, *, ktpamx_so: Path, dodx_so: Path,
                matchhandler: Path | None = None,
                engine_so: Path | None = None,
                maxunlag: float = 0.3,
-               profile_interval: int = 5
+               profile_interval: int = 5,
+               grenade_loadout: Path | None = None,
+               grenade_drive: Path | None = None
                ) -> tuple[EphemeralTree, list[str], dict]:
     """Lay the branch's artifacts over the image's server tree.
 
@@ -358,6 +361,21 @@ def stage_tree(hlds: Path, *, ktpamx_so: Path, dodx_so: Path,
         tree.overlay_file(
             telemetry_drive, "dod/addons/ktpamx/plugins/KTPWitness.amxx")
         plugins_txt = plugins_txt.rstrip() + "\nKTPWitness.amxx\n"
+
+    if grenade_loadout is not None:
+        # Same filename and plugins.ini slot as the image's production build. The
+        # ini replaces the local profile's empty one, which leaves Loadout inert.
+        tree.overlay_file(grenade_loadout,
+                          "dod/addons/ktpamx/plugins/KTPGrenadeLoadout.amxx")
+        tree.write_text("dod/addons/ktpamx/configs/grenade_loadout.ini",
+                        grenade_loadout_scenario.INI)
+        if "KTPGrenadeLoadout.amxx" not in plugins_txt:
+            raise SystemExit("plugins.ini does not load KTPGrenadeLoadout.amxx, so the "
+                             "grenade scenario would test nothing")
+    if grenade_drive is not None:
+        tree.overlay_file(grenade_drive,
+                          "dod/addons/ktpamx/plugins/KTPGrenadeDrive.amxx")
+        plugins_txt = plugins_txt.rstrip() + "\nKTPGrenadeDrive.amxx\n"
 
     tree.write_text(plugins_rel, plugins_txt)
 
@@ -1197,6 +1215,14 @@ def main() -> int:
                     help="after everything else, change to dod_thunder2 and run the "
                          "rotating-door hold scenario (guard off, control, guard on); "
                          "report-only unless the door does the wrong thing")
+    ap.add_argument("--grenade-scenario", action="store_true",
+                    help="run the KTPGrenadeLoadout spawn-window scenario after the "
+                         "matches: real bot grenades, judged on the respawned count; "
+                         "fails the run only when the count is wrong")
+    ap.add_argument("--grenades-src", type=Path, default=Path("/src/KTPGrenades"),
+                    help="KTPGrenades checkout; its Loadout is built with KTP_TEST_MODE=1")
+    ap.add_argument("--grenade-drive-sma", type=Path,
+                    default=Path("/work/tests/e2e_stats/diagnostics/KTPGrenadeDrive.sma"))
     ap.add_argument("--no-break-scenarios", action="store_true",
                     help="skip the staged scenarios (they kill bots on command)")
     ap.add_argument("--kill-switch-seconds", type=int, default=60,
@@ -1332,6 +1358,23 @@ def main() -> int:
             raise SystemExit(
                 f"--telemetry-drive-sma {args.telemetry_drive_sma} is missing")
 
+        grenade_loadout_amxx = grenade_drive_amxx = None
+        if args.grenade_scenario:
+            loadout_src = args.grenades_src / "KTPGrenadeLoadout.sma"
+            if not loadout_src.is_file():
+                raise SystemExit(f"--grenade-scenario needs {loadout_src}")
+            grenade_loadout_amxx = compile_sma(
+                loadout_src, Path("/tmp/KTPGrenadeLoadout.amxx"),
+                scripting=args.serverfiles / "dod/addons/ktpamx/scripting",
+                defines=("KTP_TEST_MODE=1",),
+                include_dir=args.matchhandler_includes)
+            grenade_drive_amxx = compile_sma(
+                args.grenade_drive_sma, Path("/tmp/KTPGrenadeDrive.amxx"),
+                scripting=args.serverfiles / "dod/addons/ktpamx/scripting",
+                include_dir=args.matchhandler_includes)
+            print(f"compiled test-mode {grenade_loadout_amxx.name} and "
+                  f"{grenade_drive_amxx.name}", flush=True)
+
         tree, dropped, gamedata_provenance = stage_tree(
             args.serverfiles, ktpamx_so=args.ktpamx_so,
             dodx_so=args.dodx_so, amxx_gamedata=args.amxx_gamedata,
@@ -1340,7 +1383,9 @@ def main() -> int:
             assist_drive=assist_drive_amxx,
             telemetry_drive=telemetry_drive_amxx, matchhandler=mh_amxx,
             engine_so=args.engine_so, maxunlag=args.maxunlag,
-            profile_interval=args.profile_interval)
+            profile_interval=args.profile_interval,
+            grenade_loadout=grenade_loadout_amxx,
+            grenade_drive=grenade_drive_amxx)
         if args.engine_so is not None:
             report["engine"] = engine_identity(
                 tree.path / "engine_i486.so", args.engine_provenance)
@@ -1539,6 +1584,12 @@ def main() -> int:
                         play(play_seconds=args.play_seconds, log_path=args.log)
                         _stage_clean_scenarios()
                         _stage_break_diagnostics()
+                    if args.grenade_scenario:
+                        print("staging grenade-loadout spawn-window scenario", flush=True)
+                        report["grenade_loadout_scenario"] = (
+                            grenade_loadout_scenario.run(handle, args.log))
+                        print("  grenade loadout: "
+                              + report["grenade_loadout_scenario"]["detail"], flush=True)
                     if args.door_scenario:
                         # It changes the map, so nothing may run on this server after it.
                         if assist_drive_amxx is None:
@@ -2084,6 +2135,11 @@ def main() -> int:
         door = report.get("door_hold_scenario")
         if door and door["status"] == "pipeline":
             failures.append(f"{door['code']}: {door['detail']}")
+        # Opt-in like the door: not_exercised is printed, a wrong count or a broken
+        # drive fails the run.
+        nade = report.get("grenade_loadout_scenario")
+        if nade and nade["status"] in ("regression", "pipeline"):
+            failures.append(f"{nade['code']}: {nade['detail']}")
         for sc in report.get("break_scenarios", []):
             if sc["status"] == "violation":
                 failures.append(f"{sc['name']}: {sc['detail']}")
