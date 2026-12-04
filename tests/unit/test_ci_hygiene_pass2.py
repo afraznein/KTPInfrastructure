@@ -10,26 +10,21 @@ import subprocess
 from pathlib import Path
 
 import pytest
-import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 WF = ROOT / ".github" / "workflows"
 BASH = os.environ.get("KTP_TEST_BASH", "bash")
+TIER2 = (WF / "tier2-integration.yml").read_text(encoding="utf-8")
 
 
-def _steps(path, job):
-    return yaml.safe_load(path.read_text(encoding="utf-8"))["jobs"][job]["steps"]
-
-
-# -- Tier 2 heartbeat marker --
+# -- Tier 2 heartbeat marker (read as text: the Tier 1 job has no YAML library) --
 
 def _marker_if():
-    wf = yaml.safe_load((WF / "tier2-integration.yml").read_text(encoding="utf-8"))
-    for job in wf["jobs"].values():
-        for step in job.get("steps", []):
-            if step.get("name", "").startswith("Record Tier 2 last-run marker"):
-                return step["if"]
-    raise AssertionError("the marker step is gone")
+    step = TIER2.split("- name: Record Tier 2 last-run marker", 1)
+    assert len(step) == 2, "the marker step is gone"
+    m = re.search(r"\n        if: >-\n((?:          .*\n)+)", step[1])
+    assert m, "the marker step's if: is not the folded form this test reads"
+    return " ".join(m.group(1).split())
 
 
 def test_only_mains_push_and_nightly_write_the_tier2_marker():
@@ -40,9 +35,8 @@ def test_only_mains_push_and_nightly_write_the_tier2_marker():
 
 
 def test_tier2_no_longer_names_the_retired_branch():
-    wf = yaml.safe_load((WF / "tier2-integration.yml").read_text(encoding="utf-8"))
-    on = wf.get("on", wf.get(True))
-    assert on["pull_request"]["branches"] == ["main"]
+    m = re.search(r"^  pull_request:\n    branches: \[([^\]]*)\]", TIER2, re.M)
+    assert m and m.group(1).strip() == "main"
 
 
 # -- AMXX image --
