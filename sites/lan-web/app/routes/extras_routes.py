@@ -27,7 +27,7 @@ def awards_page(request: Request):
     if held:
         return held
     is_admin = auth.is_admin(request)
-    ident = auth.current_identity(request)
+    ident = auth.approved_identity(request)
     voter = ident["discord_id"] if ident else None
     mine = awards.my_votes(voter)
     items = []
@@ -42,13 +42,18 @@ def awards_page(request: Request):
             "show_results": show_results,
         })
     ctx.update(awards=items, is_admin=is_admin,
-               can_vote=ident is not None, logged_in=ctx["session_user"] is not None)
+               can_vote=ident is not None, logged_in=ctx["session_user"] is not None,
+               awaiting_approval=ident is None and ctx["ident"] is not None)
     return templates.TemplateResponse(request, "awards.html", ctx)
 
 
 @router.post("/awards/vote", name="award_vote")
 async def award_vote(request: Request):
-    ident = auth.require_login(request)
+    ident = auth.approved_identity(request)
+    if not ident:
+        if auth.current_identity(request):
+            raise HTTPException(403, "Voting opens once staff approve your team.")
+        raise HTTPException(401, "Linked Discord login required")
     f = await request.form()
     aid = parse.as_int(f.get("award_id"))
     tid = parse.as_int(f.get("target_id"))
@@ -138,17 +143,18 @@ def gallery_page(request: Request):
         "ORDER BY ph.uploaded_at DESC, ph.id DESC"
     )
     ctx.update(photos=rows, can_upload=_may_post_photos(request),
+               awaiting_approval=ctx["ident"] is not None and not _may_post_photos(request),
                is_admin=auth.is_admin(request),
                max_mb=settings.photo_max_bytes // (1024 * 1024))
     return templates.TemplateResponse(request, "gallery.html", ctx)
 
 
 def _may_post_photos(request: Request) -> bool:
-    """Rostered players in this edition, and staff. The gallery is public the
-    moment a photo lands, so an account with no roster row cannot post."""
+    """Players on an approved team in this edition, and staff. The gallery is
+    public the moment a photo lands, so a roster row nobody reviewed cannot post."""
     if auth.session_user(request) is None:
         return False
-    return auth.is_admin(request) or auth.current_identity(request) is not None
+    return auth.is_admin(request) or auth.approved_identity(request) is not None
 
 
 def _check_photo_limits(discord_id) -> None:
@@ -169,7 +175,9 @@ async def gallery_upload(request: Request, file: UploadFile = File(...), caption
     if not su:
         raise HTTPException(403, "Sign in with Discord to post photos.")
     if not _may_post_photos(request):
-        raise HTTPException(403, "Photo uploads are open to rostered players and staff.")
+        if auth.current_identity(request):
+            raise HTTPException(403, "Photo uploads open once staff approve your team.")
+        raise HTTPException(403, "Photo uploads are open to players on approved teams and staff.")
     ext = (file.filename or "").rsplit(".", 1)[-1].lower()
     if ext not in _IMG_EXT:
         raise HTTPException(400, "Image must be jpg, png, webp, or gif.")
