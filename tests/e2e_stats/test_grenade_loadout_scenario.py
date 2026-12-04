@@ -6,8 +6,8 @@ LOADOUT_113 = "L 12/03 [KTPGrenadeLoadout.amxx] [KTPGrenadeLoadout] Player 5: cl
 
 def _a(loadout_line, ammo, since="0.041", tracked_first=True):
     lines = [
-        "[GD] BEGIN leg=a id=5 name=BOT_5 team=1 class=1 type=13 configured=2 ammo=2 window=0.5",
-        "[GD] THROWN leg=a id=5 ammo=2->1 ent=120",
+        "[GD] BEGIN leg=a configured=2 window=0.50",
+        "[GD] THROWN leg=a id=5 name=BOT_5 team=1 class=1 ent=120 ammo=1 since_spawn=-1.000",
         "[GD] SPAWN leg=a id=5",
         "[GD] RELEASED leg=a ent=120",
     ]
@@ -19,10 +19,10 @@ def _a(loadout_line, ammo, since="0.041", tracked_first=True):
 
 def _b(loadout_line, ammo, throw_first=True):
     lines = [
-        "[GD] BEGIN leg=b id=5 name=BOT_5 team=1 class=1 type=13 configured=2 ammo=2 window=4.0",
+        "[GD] BEGIN leg=b configured=2 window=10.00",
         "[GD] SPAWN leg=b id=5",
     ]
-    thrown = "[GD] THROWN leg=b id=5 ammo=2->1 ent=121"
+    thrown = "[GD] THROWN leg=b id=5 name=BOT_5 team=1 class=1 ent=121 ammo=1 since_spawn=1.300"
     lines += [thrown, loadout_line] if throw_first else [loadout_line, thrown]
     lines += ["[GD] RELEASED leg=b ent=121",
               f"[GD] RESULT leg=b id=5 ammo={ammo} expected=1 throws=1", "[GD] END leg=b"]
@@ -68,7 +68,7 @@ def test_abort_is_not_exercised_never_a_pass():
 
 
 def test_incomplete_drive_is_pipeline():
-    assert g.judge_leg("[GD] BEGIN leg=a id=5 configured=2", "a")["status"] == "pipeline"
+    assert g.judge_leg("[GD] BEGIN leg=a configured=2", "a")["status"] == "pipeline"
 
 
 def test_missing_loadout_line_is_not_exercised():

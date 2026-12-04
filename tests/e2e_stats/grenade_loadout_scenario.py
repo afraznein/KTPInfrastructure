@@ -5,17 +5,19 @@ subtract a grenade thrown inside that delay. Loadout 1.0.13 counted
 `dod_grenade_entity_tracked`, which fires at DETONATION, so a grenade from the
 previous life that went off just after respawn cost the player a grenade. A test on
 the dodx dispatch natives would have passed 1.0.13, because it encodes the same
-belief about when the forward fires. KTPGrenadeDrive therefore throws real grenades
-and lets the game's own Detonate path explode them; it only chooses WHEN.
+belief about when the forward fires. KTPGrenadeDrive therefore catches grenades the
+bots' own AI throws (no server-side weapon switch reaches a new_bot bot, so a throw
+cannot be forced) and lets the game's own Detonate path explode them; it only chooses
+WHEN.
 
 Two legs, each judged from the `[GD]` lines and Loadout's own debug line
 (`[KTPGrenadeLoadout] Player <id>: ... set=<n>`, on while the drive runs):
 
-  a  thrown, thrower killed, grenade held until he respawns, then detonated while
+  a  a bot throws, the drive kills it, holds the grenade until it respawns, then detonates it while
      he is still queued. Respawned count must equal the configured count.
      1.0.13 sets configured - 1.
-  b  (test-mode Loadout, window widened to 4 s) thrown inside the window, grenade
-     held until the task has run. Count must be configured - throws.
+  b  (test-mode Loadout, window widened to 10 s) a bot throws inside its window, the
+     grenade is held until the task has run. Count must be configured - throws.
      1.0.12 and 1.0.13 both refund it.
 
 Verdicts: `ok`; `regression` (the leg ran as designed and the count is wrong);
@@ -41,7 +43,7 @@ INI = (
         "marksman", "bren", "piat"))
 )
 WINDOW_A = 0.5
-LEG_TIMEOUT = 75.0
+LEG_TIMEOUT = 240.0
 
 _KV = re.compile(r"(\w+)=(-?[0-9.]+)")
 _LOADOUT = re.compile(r"\[KTPGrenadeLoadout\] Player (\d+): (.*)")
@@ -69,13 +71,12 @@ def judge_leg(body: str, leg: str) -> dict:
     end = first("[GD] END", max(begin, 0))
     if begin < 0 or end < 0:
         return _leg(leg, "pipeline", "the grenade drive did not log BEGIN..END")
-    kv = dict(_KV.findall(lines[begin]))
-    bot = kv.get("id")
     spawn = first("[GD] SPAWN", begin)
     thrown = first("[GD] THROWN", begin)
     result = first("[GD] RESULT", begin)
     if spawn < 0 or thrown < 0 or result < 0:
         return _leg(leg, "pipeline", "the drive ended without SPAWN, THROWN and RESULT")
+    bot = dict(_KV.findall(lines[thrown])).get("id")
 
     processed = -1
     loadout = {}

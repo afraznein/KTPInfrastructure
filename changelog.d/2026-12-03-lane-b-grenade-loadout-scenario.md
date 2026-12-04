@@ -6,16 +6,21 @@
   writes a `grenade_loadout.ini` that gives every class 2 grenades (the local profile's ini is
   empty, which leaves Loadout inert).
 - New diagnostic `KTPGrenadeDrive` (`ktp_gd_run <a|b> <configured>`). Every grenade is a real
-  one: the bot draws it, the attack button is pressed and released, the DLL throws it, and the
-  game's own Detonate path explodes it. The drive only decides when, by pushing the grenade's
-  `nextthink` forward while it is held and setting `dmgtime`/`nextthink` to now to release it.
-  - Leg `a`: throw, kill the thrower, hold the grenade until he respawns, detonate it while
-    Loadout still has him queued. His count must equal the configured count. Loadout 1.0.13
-    counted that detonation as a throw and fails here.
-  - Leg `b`: needs a test-mode Loadout (`ktp_grenade_loadout_test_delay`, set to 4 s for the
-    leg). Throw inside the window, hold the grenade until the task has run. The count must be
-    configured minus the throws. 1.0.12 refunds the throw, and 1.0.13 has no test cvar, so the
-    leg reports `not_exercised` on it.
+  one, thrown by a bot's own AI: no server-side weapon switch reaches a new_bot bot
+  (`weapon_*`, `use weapon_*`, through both `amxclient_cmd` and `engclient_cmd`, all tried on
+  Lane B and the bot kept its primary), so the drive scans for new `grenade`/`grenade2`
+  entities and catches one. It then decides only WHEN the grenade goes off, by pushing its
+  `nextthink` forward while holding it and setting `dmgtime`/`nextthink` to now to release
+  it; the game's own Detonate path explodes it.
+  - Leg `a`: catch any throw, kill the thrower, hold the grenade until he respawns, detonate
+    it while Loadout still has him queued. His count must equal the configured count.
+    Loadout 1.0.13 counted that detonation as a throw and fails here.
+  - Leg `b`: needs a test-mode Loadout (`ktp_grenade_loadout_test_delay`, set to 10 s for the
+    leg). Catch a throw made inside the thrower's window, freeze him, hold the grenade until
+    the task has run. The count must be configured minus the throws. 1.0.12 refunds the
+    throw, and 1.0.13 has no test cvar, so the leg reports `not_exercised` on it.
+- Entity scans use reapi `FClassnameIs` and `modelindex != 0`, never `is_entity()`: that one
+  makes a CS vtable call, and the first dispatch hung the DoD server on it.
 - Judged on the `[GD]` lines plus Loadout's own debug line, by log order: a detonation or a
   throw that lands after Loadout processed the player is `not_exercised`, never a pass.
   `regression` (wrong count) and `pipeline` (the drive broke) fail the run; `not_exercised`
