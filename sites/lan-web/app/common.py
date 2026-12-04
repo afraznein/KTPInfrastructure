@@ -69,6 +69,19 @@ def safe_next(raw: str | None) -> str | None:
     return v
 
 
+def outbound_url(request, name: str, **params) -> str:
+    """An absolute link for a Discord message. Built on LAN_WEB_BASE_URL when it
+    is set to a real host, so a forged Host header cannot choose the domain;
+    otherwise on the request, as before."""
+    from urllib.parse import urlsplit
+    path = request.url_for(name, **params).path
+    from . import config
+    base = (config.settings.base_url or "").rstrip("/")
+    if urlsplit(base).hostname not in (None, "", "127.0.0.1", "localhost"):
+        return base + path
+    return str(request.url_for(name, **params))
+
+
 def home_url(request) -> str:
     """Where "home" is, for a post-logout style redirect.
 

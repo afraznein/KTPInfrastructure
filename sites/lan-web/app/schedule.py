@@ -374,12 +374,12 @@ def matches_exist() -> bool:
     return len(get_matches()) > 0
 
 
-def materialize_matches():
+def materialize_matches(staff_request=None):
     """Insert lan_schedule rows from the active schedule, mapping seed->team.
     Requires a supported field with every seed assigned (byes create no row).
     A new draw takes public teams only, so regenerating is how staff drop a
     team that went back to pending after the last one."""
-    from . import db
+    from . import admin_audit, db
     n = team_count(scheduled=False)
     if not field_ok(n):
         raise ValueError(f"Saturday supports {MIN_TEAMS}–{MAX_TEAMS} teams — adjust the field first.")
@@ -396,15 +396,19 @@ def materialize_matches():
             "Matches already have reported results — regenerating would erase them. "
             "Clear the results first if you truly mean to rebuild the schedule.")
     schedule = active_schedule(n)
-    with db.get_conn() as conn, conn.cursor() as cur:
-        cur.execute("DELETE FROM lan_schedule")
-        for rnd_i, rnd in enumerate(schedule, 1):
-            for a, b in rnd:
-                cur.execute(
-                    "INSERT INTO lan_schedule (round, team_a_id, team_b_id, status) "
-                    "VALUES (%s, %s, %s, 'pending')",
-                    (rnd_i, smap[a]["id"], smap[b]["id"]),
-                )
+    stmts = [("DELETE FROM lan_schedule", ())]
+    for rnd_i, rnd in enumerate(schedule, 1):
+        for a, b in rnd:
+            stmts.append((
+                "INSERT INTO lan_schedule (round, team_a_id, team_b_id, status) "
+                "VALUES (%s, %s, %s, 'pending')",
+                (rnd_i, smap[a]["id"], smap[b]["id"]),
+            ))
+    if staff_request is not None:
+        draw = f", draw {active_draw_key()}" if n == 10 else ""
+        stmts.append(admin_audit.stmt_request(staff_request, "schedule_generate", "schedule",
+                                              None, f"{n} teams{draw}"))
+    db.execute_all(stmts)
 
 
 class ResultsLocked(ValueError):

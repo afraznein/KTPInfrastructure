@@ -250,7 +250,7 @@ async def audit_undo(request: Request):
     if aid is None:
         raise HTTPException(400, "An audit id is required.")
     try:
-        audit.undo(aid, int(me))
+        audit.undo(aid, int(me), request)
     except (KeyError, ValueError) as e:
         raise HTTPException(400, str(e))
     return RedirectResponse(request.url_for("audit_log"), status_code=303)
@@ -339,7 +339,7 @@ async def admin_grant(request: Request):
     if did in settings.admin_discord_ids:
         raise HTTPException(400, "Already staff from the server environment — "
                                  "there is nothing to grant here.")
-    label = (f.get("label") or "").strip() or None
+    label = common.clean_text(f.get("label"), 64) or None
     if not label:  # fall back to the roster alias, if this id is on a team
         rp = db.query_one("SELECT display_name FROM lan_players WHERE discord_id=%s LIMIT 1", (did,))
         label = rp["display_name"] if rp else None
@@ -414,10 +414,10 @@ async def admin_clear_stale_row(request: Request):
 async def team_add(request: Request):
     auth.require_admin(request)
     f = await request.form()
-    name = (f.get("name") or "").strip()
+    name = common.clean_text(f.get("name"), 64)
     if not name:
         raise HTTPException(400, "Team name required.")
-    tag = (f.get("tag") or "").strip() or None
+    tag = common.clean_text(f.get("tag"), 16) or None
     try:
         db.execute_all([
             ("INSERT INTO lan_teams (edition, name, tag) VALUES (%s, %s, %s)",
@@ -439,10 +439,10 @@ async def team_edit(request: Request):
     team_id = parse.as_int(f.get("team_id"))
     if team_id is None:
         raise HTTPException(400, "A team id is required.")
-    name = (f.get("name") or "").strip()
+    name = common.clean_text(f.get("name"), 64)
     if not name:
         raise HTTPException(400, "Team name required.")
-    tag = (f.get("tag") or "").strip() or None
+    tag = common.clean_text(f.get("tag"), 16) or None
     prior = db.query_one("SELECT name, tag FROM lan_teams WHERE id=%s AND edition=%s",
                          (team_id, settings.edition))
     if prior is None:  # gone, or another edition's: nothing to change and nothing to record
@@ -501,7 +501,7 @@ async def player_add(request: Request):
     team_id = parse.as_int(f.get("team_id"))
     if team_id is None:
         raise HTTPException(400, "A team id is required.")
-    display = (f.get("display_name") or "").strip()
+    display = common.clean_text(f.get("display_name"), 64)
     if not display:
         raise HTTPException(400, "Player alias required.")
     steam = _staff_steam(f.get("steam_id"))
@@ -509,6 +509,9 @@ async def player_add(request: Request):
     if owner:
         raise HTTPException(400, f"That SteamID is already {owner} in {settings.edition}.")
     discord = parse.snowflake(f.get("discord_id"))
+    if discord is None and (f.get("discord_id") or "").strip():
+        raise HTTPException(400, "That Discord ID is not a number. Leave it empty, or paste "
+                                 "only the digits.")
     is_cap = 1 if f.get("is_captain") else 0
     stmts = []
     if is_cap:  # one captain per team
@@ -546,7 +549,7 @@ async def player_edit(request: Request):
     if "steam_id" in f or "discord_id" in f:
         raise HTTPException(400, "SteamID and Discord are changed on the Player identity "
                                  "page, with a reason.")
-    display = (f.get("display_name") or "").strip()
+    display = common.clean_text(f.get("display_name"), 64)
     if not display:
         raise HTTPException(400, "Player alias required.")
     prior = db.query_one(
@@ -622,7 +625,11 @@ def captain_dms(request: Request):
     rep = captain_reach.report()
     rows = rep["rows"]
     ctx = common.base_ctx(request, "admin")
+    names = {str(r["discord_id"]): r for r in rows or [] if r.get("discord_id")}
+    failed = [dict(f, captain=names.get(str(f["discord_id"])))
+              for f in (notify.recent_failures() if rep["configured"] else [])]
     ctx.update(
+        failed=failed,
         configured=rep["configured"],
         roster_failed=rep["configured"] and rows is None,
         problems=[r for r in rows or [] if r["status"] != captain_reach.REACHABLE],

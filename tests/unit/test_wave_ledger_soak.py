@@ -276,3 +276,31 @@ def test_record_cli_records_a_soak(capsys):
     assert rc == 0
     (_p, e), = wl.load_waves()
     assert wl.is_soak(e)
+
+
+# -- a due wave that activated nowhere ---------------------------------------
+
+def test_a_due_fleet_wave_that_activated_nowhere_fails(tmp_path, monkeypatch, capsys):
+    """A uniformly old fleet matches its row, so only the wave itself can say the swap missed."""
+    _fleet_wave()
+    _serve(_read({i: OLD for i in DEN}, staged={i: NEW for i in DEN}), monkeypatch)
+    rc = _run(["--claude-md", _md(tmp_path, ROW_OLD), "reconcile"])
+    cap = capsys.readouterr()
+    assert rc == 1, cap.out
+    assert "NOT activated -- 0/5" in cap.out
+    assert "did not activate on every target" in cap.err
+    assert len(wl.load_waves()) == 1
+
+
+def test_a_due_soak_that_did_not_activate_fails(tmp_path, monkeypatch, capsys):
+    _soak()
+    _serve(_read({i: OLD for i in DEN}), monkeypatch)
+    assert _run(["--claude-md", _md(tmp_path, ROW_OLD), "reconcile"]) == 1
+    assert "did not activate on every target" in capsys.readouterr().err
+
+
+def test_control_a_wave_not_yet_due_is_not_judged(tmp_path, monkeypatch, capsys):
+    _fleet_wave(days_ago=-1.0)
+    _serve(_read({i: OLD for i in DEN}, staged={i: NEW for i in DEN}), monkeypatch)
+    assert _run(["--claude-md", _md(tmp_path, ROW_OLD), "reconcile"]) == 0
+    assert "did not activate" not in capsys.readouterr().err

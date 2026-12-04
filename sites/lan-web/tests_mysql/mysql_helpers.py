@@ -6,6 +6,17 @@ EDITION, OTHER_EDITION = "denver-2027", "philly-2026"
 STAFF = 100000000000000901
 
 
+def unsafe_database(db_name: str, env: str) -> str:
+    """Why this suite must not run against that database, or "" if it may.
+    Every test empties the roster tables, so only a database named as a
+    throwaway qualifies, and never under a production environment."""
+    if (env or "").strip().lower() == "prod":
+        return "LAN_WEB_ENV is prod"
+    if not (db_name or "").endswith("_test"):
+        return f"database {db_name!r} does not end in _test"
+    return ""
+
+
 def sign_in(client, discord_id, name="player"):
     """The cookie SessionMiddleware writes after OAuth, minted directly."""
     import itsdangerous

@@ -525,10 +525,20 @@ def _stored_rank_map() -> dict[int, int]:
     return {int(k): v for k, v in json.loads(raw).items()} if raw else {}
 
 
-def generate_bracket():
+_PLAYED = ("SELECT COUNT(*) AS c FROM lan_bracket WHERE status<>'pending' "
+           "OR score_a IS NOT NULL OR score_b IS NOT NULL OR winner_team_id IS NOT NULL")
+
+
+def generate_bracket(staff_request=None, action: str = "bracket_generate"):
     """Freeze the playoff seeding from final standings and lay out the bracket
-    for however many teams played Saturday."""
-    from . import db, seeding
+    for however many teams played Saturday. Generating wipes lan_bracket, so it
+    refuses once any series carries a reported result, whichever route asked."""
+    from . import admin_audit, db, seeding
+    played = db.query_one(_PLAYED)
+    if played and played["c"]:
+        raise ValueError(
+            "Playoff series already have reported results — regenerating would erase them. "
+            "Undo the series results first if you truly mean to rebuild the bracket.")
     rank_map, incomplete = _rank_map_from_standings()
     n = len(rank_map)
     if not MIN_TEAMS <= n <= MAX_TEAMS:
@@ -536,33 +546,28 @@ def generate_bracket():
     if incomplete:
         raise ValueError("Group stage isn't complete — every Saturday match must be final first.")
     layout = layout_for(n)
-    seeding.set_setting("playoff_seeds", json.dumps(rank_map))
-    seeding.set_setting("playoff_team_count", n)
     slots = resolve_slots(rank_map, {}, layout["matches"])
-    with db.get_conn() as conn, conn.cursor() as cur:
-        cur.execute("DELETE FROM lan_bracket")
-        for m in layout["matches"]:
-            a, b = slots[m["key"]]
-            cur.execute(
-                "INSERT INTO lan_bracket (bracket, mkey, stage, slot, source_a, source_b, "
-                "team_a_id, team_b_id, status) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,'pending')",
-                (m["bracket"], m["key"], m["stage"], m["slot"], m["a"], m["b"], a, b),
-            )
+    # A veto log belongs to the pairing it was made for, and every pairing is new.
+    stmts = [seeding.set_setting_stmt("playoff_seeds", json.dumps(rank_map)),
+             seeding.set_setting_stmt("playoff_team_count", n),
+             ("DELETE FROM lan_veto", ()),
+             ("DELETE FROM lan_bracket", ())]
+    for m in layout["matches"]:
+        a, b = slots[m["key"]]
+        stmts.append((
+            "INSERT INTO lan_bracket (bracket, mkey, stage, slot, source_a, source_b, "
+            "team_a_id, team_b_id, status) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,'pending')",
+            (m["bracket"], m["key"], m["stage"], m["slot"], m["a"], m["b"], a, b)))
+    if staff_request is not None:
+        stmts.append(admin_audit.stmt_request(staff_request, action, "bracket", None,
+                                              f"{n} teams"))
+    db.execute_all(stmts)
 
 
-def regenerate_bracket():
+def regenerate_bracket(staff_request=None):
     """Re-freeze seeding from current standings (e.g. after an audit-undo fixed a
-    Saturday score). Regenerating wipes lan_bracket, so refuse once any series
-    carries a reported result — mirrors materialize_matches' guard."""
-    from . import db
-    played = db.query_one(
-        "SELECT COUNT(*) AS c FROM lan_bracket WHERE status='final' "
-        "OR score_a IS NOT NULL OR score_b IS NOT NULL OR winner_team_id IS NOT NULL")
-    if played and played["c"]:
-        raise ValueError(
-            "Playoff series already have reported results — regenerating would erase them. "
-            "Undo the series results first if you truly mean to rebuild the bracket.")
-    generate_bracket()
+    Saturday score)."""
+    generate_bracket(staff_request, "bracket_regenerate")
 
 
 def get_bracket() -> list[dict]:
@@ -673,6 +678,9 @@ def report_series(mkey: str, sa: int, sb: int, actor=None, staff_request=None):
         before = "pending" if row["score_a"] is None else f"{row['score_a']}-{row['score_b']}"
         stmts.append(admin_audit.stmt_request(staff_request, "bracket_result_after_downstream",
                                               f"bracket:{mkey}", before, f"{sa}-{sb}"))
+    if staff_request is not None:
+        stmts += cascade_stmts(mkey, {"score_a": sa, "score_b": sb, "winner_team_id": winner,
+                                      "status": status}, actor, staff_request)
     db.execute_all(stmts)
     resolve_dependents()
 
@@ -703,6 +711,8 @@ def record_forfeit(mkey: str, winner_side: str, kind: str, staff_request):
                    {"a": None, "b": None, "winner": winner, "status": "final"}, actor),
         admin_audit.stmt_request(staff_request, "result_forfeit", f"bracket:{mkey}", before,
                                  f"{kind}: team {winner} wins"),
+        *cascade_stmts(mkey, {"score_a": None, "score_b": None, "winner_team_id": winner,
+                              "status": "final"}, actor, staff_request),
     ])
     resolve_dependents()
 
@@ -718,16 +728,82 @@ def _final_outcomes(rows: dict[str, dict]) -> dict[str, tuple]:
     return outcomes
 
 
-def resolve_dependents():
+def _has_result(r: dict) -> bool:
+    return ((r.get("status") or "pending") != "pending" or r.get("winner_team_id") is not None
+            or r.get("score_a") is not None or r.get("score_b") is not None)
+
+
+def plan_dependents(rows: dict[str, dict], rank_map: dict[int, int],
+                    matches: list[dict]) -> dict[str, dict]:
+    """What re-seating the W:/L: slots does to each series whose pairing moves:
+    {mkey: {a, b, reset, was_paired, before}}. A series whose teams change loses
+    its result, and that can move the series it fed in turn."""
+    rows = {k: dict(r) for k, r in rows.items()}
+    out: dict[str, dict] = {}
+    for _ in range(len(rows) + 1):
+        moved = False
+        for k, (a, b) in resolve_slots(rank_map, _final_outcomes(rows), matches).items():
+            r = rows.get(k)
+            if not r or (r["team_a_id"], r["team_b_id"]) == (a, b):
+                continue
+            p = out.setdefault(k, {"reset": False, "was_paired": False, "before": dict(r)})
+            p["was_paired"] |= r["team_a_id"] is not None and r["team_b_id"] is not None
+            if _has_result(r):
+                p["reset"] = True
+                r.update(score_a=None, score_b=None, winner_team_id=None, status="pending")
+            r["team_a_id"], r["team_b_id"] = a, b
+            p["a"], p["b"] = a, b
+            moved = True
+        if not moved:
+            break
+    return out
+
+
+def _plan_stmts(plan: dict[str, dict], actor, staff_request) -> list:
+    from . import admin_audit, audit
+    stmts = []
+    for k, p in plan.items():
+        sets = "team_a_id=%s, team_b_id=%s"
+        if p["reset"]:
+            sets += ", score_a=NULL, score_b=NULL, winner_team_id=NULL, status='pending'"
+        if p["was_paired"]:
+            sets += ", `map`=NULL"
+            stmts.append(("DELETE FROM lan_veto WHERE mkey=%s", (k,)))
+        stmts.append((f"UPDATE lan_bracket SET {sets} WHERE mkey=%s", (p["a"], p["b"], k)))
+        if p["reset"]:
+            r = p["before"]
+            stmts.append(audit.stmt(
+                "bracket", k, "reset",
+                {"a": r["score_a"], "b": r["score_b"], "winner": r["winner_team_id"],
+                 "status": r["status"]},
+                {"a": None, "b": None, "winner": None, "status": "pending"}, actor))
+            if staff_request is not None:
+                was = ("pending" if r["score_a"] is None and r["score_b"] is None
+                       else f"{r['score_a']}-{r['score_b']}")
+                stmts.append(admin_audit.stmt_request(
+                    staff_request, "bracket_reset_upstream", f"bracket:{k}", was, "pending"))
+    return stmts
+
+
+def cascade_stmts(mkey: str, new: dict, actor=None, staff_request=None) -> list:
+    """The dependents' writes for a change to `mkey` not yet made, so a staff
+    correction and everything it re-seats commit together."""
+    from . import db
+    rows = {r["mkey"]: r for r in db.query_all("SELECT * FROM lan_bracket")}
+    if mkey in rows:
+        rows[mkey] = dict(rows[mkey], **new)
+    return _plan_stmts(plan_dependents(rows, _stored_rank_map(), active_matches()),
+                       actor, staff_request)
+
+
+def resolve_dependents(actor=None, staff_request=None):
     """Re-fill W:/L: slots from current final outcomes. Idempotent."""
     from . import db
     rows = {r["mkey"]: r for r in db.query_all("SELECT * FROM lan_bracket")}
-    slots = resolve_slots(_stored_rank_map(), _final_outcomes(rows), active_matches())
-    with db.get_conn() as conn, conn.cursor() as cur:
-        for k, (a, b) in slots.items():
-            r = rows.get(k)
-            if r and (r["team_a_id"] != a or r["team_b_id"] != b):
-                cur.execute("UPDATE lan_bracket SET team_a_id=%s, team_b_id=%s WHERE mkey=%s", (a, b, k))
+    stmts = _plan_stmts(plan_dependents(rows, _stored_rank_map(), active_matches()),
+                        actor, staff_request)
+    if stmts:
+        db.execute_all(stmts)
 
 
 def placement_order() -> list[dict]:

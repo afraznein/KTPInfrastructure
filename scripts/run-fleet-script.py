@@ -103,6 +103,7 @@ RUNNABLE = (
     "ktp-verify-deploy.py",
     "ktp-wave-ledger.py",
     "sync-runner-stack.py",
+    "deploy-restart-script.py",
 )
 
 # Left out on purpose, with the reason the refusal prints. The unit tests check
@@ -125,7 +126,7 @@ NOT_RUNNABLE = {
 
 # Who gets the rcon credential: the one script that issues rcon, and nothing else.
 # A wrapper that holds a live value hands out as little of it as the job needs, and
-# the four others have no reference to it at all. Narrower than RUNNABLE on purpose.
+# the others have no reference to it at all. Narrower than RUNNABLE on purpose.
 NEEDS_RCON = ("ktp-verify-deploy.py",)
 
 # Children that read the fleet SSH credential under a DIFFERENT env name than the
