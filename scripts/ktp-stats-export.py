@@ -17,6 +17,9 @@ late Steam link be re-derived from staged rows instead of another trip here.
 
     ktp-stats-export.py [--hours 48] [--dry-run] [--match-id ID] [--quiet]
 
+A timer run with nothing new still POSTs an empty `matches` list: the site's
+ingest-health alert ages from the last clean run, so silence would page.
+
 Config: /etc/ktp/stats-export.conf (mode 600), or the environment.
     STATS_INGEST_URL     https://ktpleague.gg/api/internal/stats-ingest
     STATS_INGEST_SECRET  shared secret, matches Vercel's env of the same name
@@ -587,6 +590,26 @@ def skips_sent_state(args) -> bool:
     return bool(args.resend or args.dry_run or args.match_id or args.rederive)
 
 
+def sends_heartbeat(args) -> bool:
+    """Whether a run with nothing to send still POSTs an empty `matches` list.
+
+    The site's ingest-health alert ages from the last clean run it recorded, so
+    an idle exporter that posts nothing reads as a dead one. Only the timer's
+    shape heartbeats: a dry run posts nothing by definition, and a targeted
+    `--match-id` run that finds nothing is an operator's question, not a tick.
+    """
+    return not (args.dry_run or args.match_id)
+
+
+def heartbeat(args, conf: dict) -> int:
+    if not sends_heartbeat(args):
+        return 0
+    log("POST heartbeat (0 matches)", quiet=args.quiet)
+    ok = post(conf["STATS_INGEST_URL"], conf["STATS_INGEST_SECRET"],
+              build_payload([]), args.quiet)
+    return 0 if ok else 1
+
+
 def build_payload(chunk: list[dict], *, rederive: bool = False) -> dict:
     """The POST body. `rederive` is omitted unless asked for, so an ordinary
     export sends byte-identical bodies to the ones it sent before.
@@ -689,7 +712,7 @@ def main() -> int:
 
     if not built:
         log("nothing to export", quiet=args.quiet)
-        return 0
+        return heartbeat(args, conf)
 
     incomplete = sum(1 for b in built if not b["statsComplete"])
     log(f"built {len(built)} match(es), {incomplete} without a box score",
@@ -706,7 +729,7 @@ def main() -> int:
     if not fresh:
         log(f"nothing new to export ({len(built)} already sent unchanged)",
             quiet=args.quiet)
-        return 0
+        return heartbeat(args, conf)
     if len(fresh) != len(built):
         log(f"{len(fresh)} new or changed, {len(built) - len(fresh)} unchanged",
             quiet=args.quiet)

@@ -9,6 +9,7 @@
     </header>
     <div class="chapter-body">
       {% if not session_user %}
+        {% if signin_failed %}<p role="alert" style="color:var(--alert);">Discord sign-in did not complete. Try again when you are ready.</p>{% endif %}
         <p>Not signed in. <a href="{{ url_for('login') }}">Sign in with Discord</a>.</p>
       {% elif not ident %}
         <div class="pending-note">

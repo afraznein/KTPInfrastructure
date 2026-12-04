@@ -25,14 +25,20 @@ async def login(request: Request, next: str | None = None):
 
 @router.get("/auth/callback", name="auth_callback")
 async def auth_callback(request: Request):
+    failed = str(request.url_for("me_page")) + "?signin=failed"
     try:
         token = await auth.oauth.discord.authorize_access_token(request)
     except OAuthError:
-        # Cancelled at Discord, or a stale state cookie: offer the sign-in again.
-        return RedirectResponse(request.url_for("login"), status_code=303)
+        # Cancelled at Discord, or a stale state cookie. /login would send them
+        # straight back to Discord, so land on a page that says so.
+        return RedirectResponse(failed, status_code=303)
     resp = await auth.oauth.discord.get("users/@me", token=token)
-    profile = resp.json()
-    request.session[auth.SESSION_ID] = int(profile["id"])
+    try:
+        profile = resp.json()
+        discord_id = int(profile["id"])
+    except (ValueError, KeyError, TypeError):
+        return RedirectResponse(failed, status_code=303)
+    request.session[auth.SESSION_ID] = discord_id
     request.session[auth.SESSION_NAME] = profile.get("global_name") or profile.get("username")
     dest = common.safe_next(request.session.pop(SESSION_NEXT, "")) or str(request.url_for("me_page"))
     return RedirectResponse(url=dest)
@@ -56,6 +62,7 @@ def _me_page(request: Request, status_code: int = 200, **extra):
     lock = registration.rosters_lock_at()
     ctx.update(alias_locked=registration.rosters_locked(), alias_max=ALIAS_MAX, alias_error="",
                alias_saved=bool(request.query_params.get("alias")),
+               signin_failed=request.query_params.get("signin") == "failed",
                alias_until=lock.astimezone(common.event_tz()).strftime("%d %b %Y, %H:%M %Z")
                if lock else "")
     ctx.update(extra)

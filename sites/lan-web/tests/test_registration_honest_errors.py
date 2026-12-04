@@ -107,7 +107,7 @@ def test_an_invite_accept_racing_a_steam_id_names_the_steam_id(client, sdb, cfg,
 
 
 # ── a denied Discord sign-in ─────────────────────────────────────────────
-def test_a_denied_discord_sign_in_goes_back_to_login(client, monkeypatch):
+def test_a_denied_discord_sign_in_lands_on_a_page_that_says_so(client, monkeypatch):
     from authlib.integrations.base_client.errors import OAuthError
 
     async def denied(_request):
@@ -116,7 +116,27 @@ def test_a_denied_discord_sign_in_goes_back_to_login(client, monkeypatch):
     monkeypatch.setattr(auth_routes.auth.oauth.discord, "authorize_access_token", denied)
     r = client.get("/auth/callback?error=access_denied", follow_redirects=False)
     assert r.status_code == 303
-    assert r.headers["location"].endswith("/login")
+    assert r.headers["location"].endswith("/me?signin=failed")
+    page = client.get(r.headers["location"])
+    assert page.status_code == 200 and "Discord sign-in did not complete" in page.text
+
+
+def test_a_discord_error_body_is_not_a_500(client, monkeypatch):
+    async def token(_request):
+        return {"access_token": "t"}
+
+    class Refused:
+        def json(self):
+            return {"message": "401: Unauthorized", "code": 0}
+
+    async def get(path, token=None):
+        return Refused()
+
+    monkeypatch.setattr(auth_routes.auth.oauth.discord, "authorize_access_token", token)
+    monkeypatch.setattr(auth_routes.auth.oauth.discord, "get", get)
+    r = client.get("/auth/callback", follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"].endswith("/me?signin=failed")
+    assert "discord_id" not in r.headers.get("set-cookie", "")
 
 
 # ── form integers ────────────────────────────────────────────────────────
