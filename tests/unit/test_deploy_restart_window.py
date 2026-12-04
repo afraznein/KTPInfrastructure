@@ -19,10 +19,21 @@ ET = ZoneInfo("America/New_York")
 
 
 def _load():
-    sys.modules.setdefault("paramiko", types.ModuleType("paramiko"))
-    spec = importlib.util.spec_from_file_location("_deploy_restart_window", SCRIPT)
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
+    # A stub left in sys.modules would shadow paramiko for every later test module.
+    had = "paramiko" in sys.modules
+    if not had:
+        try:
+            import paramiko  # noqa: F401
+            had = True
+        except ImportError:
+            sys.modules["paramiko"] = types.ModuleType("paramiko")
+    try:
+        spec = importlib.util.spec_from_file_location("_deploy_restart_window", SCRIPT)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+    finally:
+        if not had:
+            sys.modules.pop("paramiko", None)
     return mod
 
 
