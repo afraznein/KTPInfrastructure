@@ -26,8 +26,9 @@ Safety model:
   - The live script is never written in place (cron executes it at 03:00 ET):
     upload goes to a .tmp sibling, ALL verification runs against the .tmp, and
     only a passing .tmp is atomically posix_rename()d over the target. A failed
-    post-swap re-check auto-restores the backup. Still: avoid running within
-    ~10 minutes of 03:00 ET.
+    post-swap re-check auto-restores the backup. A live run is refused between
+    02:50 and 03:15 ET (--allow-swap-window overrides), the window stage-wave.py
+    refuses for the same reason.
   - Verification: remote md5 == local md5, `bash -n` passes on the
     host, and the known tripwire greps (from root CLAUDE.md) still hit:
       'Checking for staged .new files'  == 1
@@ -39,7 +40,7 @@ Safety model:
 
 Usage:
     deploy-restart-script.py [--hosts atlanta,dallas] [--force] [--dry-run]
-                             [--override-example-guard REASON]
+                             [--override-example-guard REASON] [--allow-swap-window]
 
 Password: $KTP_FLEET_SSH_PASSWORD or ~/.ktp_fleet_ssh_password (never hardcoded).
 """
@@ -293,6 +294,26 @@ def gate_on_example(canonical_text, override_reason):
     print("!" * 72)
 
 
+# Matches stage-wave.py: cron runs this script at 03:00, and a swap mid-run can
+# leave a host on either side of it.
+SWAP_WINDOW_ET = ((2, 50), (3, 15))
+
+
+def in_swap_window(now=None):
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+    local = datetime.fromtimestamp(time.time() if now is None else now,
+                                   tz=ZoneInfo("America/New_York"))
+    return SWAP_WINDOW_ET[0] <= (local.hour, local.minute) < SWAP_WINDOW_ET[1]
+
+
+def refuse_in_swap_window(allowed):
+    if in_swap_window() and not allowed:
+        raise SystemExit("Refusing: inside the 02:50-03:15 ET window around the nightly "
+                         "restart, which runs the script this replaces. Wait, or pass "
+                         "--allow-swap-window. (Nothing written.)")
+
+
 def fleet_password():
     pw = os.environ.get('KTP_FLEET_SSH_PASSWORD')
     if not pw:
@@ -353,6 +374,8 @@ def main():
                     help='ship despite content-guard findings. REASON is printed and must say '
                          'why the tracked .example is deliberately out of step with the '
                          'canonical; deliberately not a bare --force')
+    ap.add_argument('--allow-swap-window', action='store_true',
+                    help='run a live deploy inside the 02:50-03:15 ET window anyway')
     args = ap.parse_args()
     require_current(__file__, also=["ktp_hostkeys.py", "ktp_fleet_topology.py"],
                     purpose="replace the nightly restart script on every game host")
@@ -419,6 +442,9 @@ def main():
     if args.dry_run:
         print("\ndry-run: stopping before deploy phase")
         return
+
+    # Checked here, after the reads, because phase 1 can run long enough to reach it.
+    refuse_in_swap_window(args.allow_swap_window)
 
     # Phase 2: deploy + verify
     ok = fail = skip = 0
