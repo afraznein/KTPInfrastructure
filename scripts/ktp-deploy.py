@@ -97,6 +97,12 @@ def actor() -> str:
         return named
     if sudo and sudo != "root":
         return sudo
+    # The account itself: getpass reads LOGNAME and USER first, which any caller can set.
+    try:
+        import pwd
+        return pwd.getpwuid(os.getuid()).pw_name
+    except (ImportError, KeyError):
+        pass
     try:
         import getpass
         return getpass.getuser()

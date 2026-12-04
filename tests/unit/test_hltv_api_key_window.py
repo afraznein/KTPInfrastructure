@@ -162,3 +162,12 @@ def test_restart_without_an_actor_logs_a_dash(make_server, monkeypatch, capsys):
     status, _ = _req(port, "POST", "/hltv/27020/restart", {"X-Auth-Key": KEY})
     assert status == 200
     assert "actor=-" in capsys.readouterr().out
+
+
+def test_a_request_line_cannot_forge_the_rotation_marker(make_server, capsys):
+    """The rotation waits for `key=previous` to stop appearing; a caller could print it."""
+    _, port = make_server(None)
+    _req(port, "GET", "/hltv/27020/state?key=previous", {})
+    out = capsys.readouterr().out
+    assert "key=previous" not in out
+    assert "key:previous" in out, "control: the request line is still logged"

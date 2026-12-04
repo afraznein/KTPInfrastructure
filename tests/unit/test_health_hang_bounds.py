@@ -198,9 +198,29 @@ def run_scorer(tmp_path, mysql_body, **env):
 
 @needs_bash
 def test_scorer_reports_rows_scored(tmp_path):
-    r = run_scorer(tmp_path, 'echo 3')
+    r = run_scorer(tmp_path, 'printf "3\\t1\\n"')
     assert r.returncode == 0, r.stderr
     assert "3 half(s) scored" in r.stdout
+
+
+@needs_bash
+def test_scorer_takes_a_server_lock_and_scores_nothing_without_it(tmp_path):
+    """A killed client leaves its INSERT running on the server; the next run must not stack."""
+    r = run_scorer(tmp_path, 'printf "0\\t0\\n"')
+    assert r.returncode == 2
+    assert "still holds the lock" in r.stderr
+    sql = text(SCORER)
+    assert "GET_LOCK('ktp_hitreg_score', 0) INTO @ktp_hitreg_lock" in sql
+    assert re.search(r"WHERE @ktp_hitreg_lock = 1\s", sql)
+
+
+@needs_bash
+def test_health_selects_carry_a_server_side_cap(tmp_path):
+    binp = fake_mysql(tmp_path, 'echo "$@" >&2')
+    body = block("ktp-health-mysql-bound") + 'mysql hlstatsx -N -B -e "select 1"\n'
+    r = run_bash(tmp_path, body, env={"PATH": "%s:%s" % (binp, os.environ["PATH"]),
+                                       "HEALTH_MYSQL_TIMEOUT": "7"})
+    assert "--init-command=SET SESSION max_execution_time=7000" in r.stderr
 
 
 @needs_bash
@@ -220,5 +240,40 @@ def test_scorer_hang_is_exit_2(tmp_path):
 
 @needs_bash
 def test_scorer_rejects_a_non_numeric_limit(tmp_path):
-    r = run_scorer(tmp_path, "echo 0", HITREG_SCORE_LIMIT="5; DROP TABLE x")
+    r = run_scorer(tmp_path, 'printf "0\\t1\\n"', HITREG_SCORE_LIMIT="5; DROP TABLE x")
     assert r.returncode == 2
+
+
+# ---- one deadline across every bounded call -------------------------------
+
+@needs_bash
+def test_calls_share_one_deadline(tmp_path):
+    """Per-call bounds alone summed past cron's 600s, so the run was killed before posting."""
+    binp = fake_mysql(tmp_path, "sleep 30")
+    body = block("ktp-health-mysql-bound") + (
+        'for i in 1 2 3 4 5; do mysql -e x; echo "rc=$?"; done\n'
+        'bounded 60 sleep 30; echo "rc=$?"\n')
+    t0 = time.monotonic()
+    r = run_bash(tmp_path, body, env={"PATH": "%s:%s" % (binp, os.environ["PATH"]),
+                                       "HEALTH_MYSQL_TIMEOUT": "60", "HEALTH_BUDGET_SEC": "3"})
+    assert time.monotonic() - t0 < 15, r.stdout
+    assert r.stdout.split().count("rc=124") == 6, r.stdout
+
+
+@needs_bash
+def test_control_a_fast_call_inside_the_budget_passes(tmp_path):
+    body = block("ktp-health-mysql-bound") + 'bounded 60 true; echo "rc=$?"\n'
+    r = run_bash(tmp_path, body, env={"HEALTH_BUDGET_SEC": "30"})
+    assert "rc=0" in r.stdout
+
+
+def test_the_budget_leaves_room_for_the_post_inside_the_cron_bound():
+    budget = int(re.search(r'HEALTH_BUDGET_SEC:-(\d+)', text(SCRIPT)).group(1))
+    outer = int(re.search(r"timeout --kill-after=\d+ (\d+) ", cron_line()).group(1))
+    post = int(re.search(r"curl -sS --connect-timeout \d+ --max-time (\d+)", text(SCRIPT)).group(1))
+    assert budget + 60 + post < outer
+
+
+def test_no_bare_timeout_bypasses_the_deadline():
+    code = [l for l in text(SCRIPT).splitlines() if not l.lstrip().startswith("#")]
+    assert [l for l in code if re.search(r"\$\(timeout \d+ ", l)] == []

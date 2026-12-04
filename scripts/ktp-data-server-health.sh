@@ -121,6 +121,10 @@ RENAMER_STALE_SEC=900
 # aborts, so the log cannot say it worked. Two days allows one missed run.
 AC_RETENTION_STAMP="${AC_RETENTION_STAMP:-/var/lib/ktp-ac-retention/last-success}"
 AC_RETENTION_STALE_SEC="${AC_RETENTION_STALE_SEC:-172800}"
+# The credential-carrier purge is a weekly cron.d job with the same blind spot. Its
+# stamp moves only when every directory was swept; eight days allows a late Sunday.
+CARRIER_PURGE_STAMP="${CARRIER_PURGE_STAMP:-/var/lib/ktp-credential-carrier-purge/last-success}"
+CARRIER_PURGE_STALE_SEC="${CARRIER_PURGE_STALE_SEC:-691200}"
 
 # The position-corpus integrity guard is also a cron.d job (06:35 daily), so it is
 # structurally invisible to CRITICAL_TIMERS for the same reason. Its only durable
@@ -205,7 +209,21 @@ ts() { date '+%Y-%m-%d %H:%M:%S'; }
 # >>> ktp-health-mysql-bound -- extracted verbatim by tests/unit/test_health_hang_bounds.py
 # A hung server must surface as that leg's query-failed item, not hold the Discord post behind it.
 HEALTH_MYSQL_TIMEOUT="${HEALTH_MYSQL_TIMEOUT:-60}"
-mysql() { timeout --kill-after=10 "$HEALTH_MYSQL_TIMEOUT" mysql "$@"; }
+# One deadline for every bounded call, kept well inside cron's 600s so the post still runs.
+HEALTH_BUDGET_SEC="${HEALTH_BUDGET_SEC:-480}"
+HEALTH_DEADLINE="${HEALTH_DEADLINE:-$(( $(date +%s) + HEALTH_BUDGET_SEC ))}"
+bounded() {
+    local cap=$1 left; shift
+    left=$(( HEALTH_DEADLINE - $(date +%s) ))
+    [ "$left" -lt "$cap" ] && cap=$left
+    [ "$cap" -ge 1 ] || return 124
+    timeout --kill-after=10 "$cap" "$@"
+}
+# The server-side cap matters as much: killing the client leaves a SELECT running there.
+mysql() {
+    bounded "$HEALTH_MYSQL_TIMEOUT" mysql \
+        --init-command="SET SESSION max_execution_time=$(( HEALTH_MYSQL_TIMEOUT * 1000 ))" "$@"
+}
 # <<< ktp-health-mysql-bound
 
 # Severity → glyph / colour / lane, decided in one place for every producer
@@ -607,6 +625,18 @@ else
 fi
 # <<< ktp-ac-retention-sweep
 
+# >>> ktp-credential-carrier-purge — extracted verbatim by tests/unit/test_credential_carrier_purge.py
+if [ ! -f "$CARRIER_PURGE_STAMP" ]; then
+    down+=("ktp-credential-carrier-purge-stamp=absent")
+else
+    carrier_purge_epoch=$(stat -c %Y "$CARRIER_PURGE_STAMP" 2>/dev/null || echo 0)
+    if [ "$carrier_purge_epoch" -eq 0 ] ||
+       [ $(( $(date +%s) - carrier_purge_epoch )) -gt "$CARRIER_PURGE_STALE_SEC" ]; then
+        down+=("ktp-credential-carrier-purge=stale")
+    fi
+fi
+# <<< ktp-credential-carrier-purge
+
 # >>> ktp-corpus-integrity-guard — extracted verbatim by tests/unit/test_health_corpus_integrity_guard.py
 # The position-corpus integrity guard. Same shape as the retention sweep above and
 # for the same reason: a cron.d job cannot be in CRITICAL_TIMERS. What makes this one
@@ -998,7 +1028,7 @@ done <<< "$disk_rows"
 # Largest entries directly under /var/log. -a so single runaway FILES are
 # caught (the incident was syslog itself, which no directory listing shows);
 # timeout so a slow walk can never wedge the service checks above.
-log_top=$(timeout 60 du -kax --max-depth=1 /var/log 2>/dev/null | sort -rn | head -6 || true)
+log_top=$(bounded 60 du -kax --max-depth=1 /var/log 2>/dev/null | sort -rn | head -6 || true)
 while read -r kb path; do
     if [ -z "${path:-}" ]; then continue; fi
     printf '%s|%s|LOG|%s|%s\n' "$now_ts" "$now_epoch" "$path" "$kb" >> "$DISK_HISTORY" || true
@@ -1791,14 +1821,14 @@ weapon_context_scan() {
         printf 'weapon-context-store=not-root-owned\t%s is owned by uid %s, which can change its mode\n' "$store" "${owner:-unreadable}"
     fi
 
-    stale_tmp=$(timeout 60 find "$store/tmp" -maxdepth 1 -type f \
+    stale_tmp=$(bounded 60 find "$store/tmp" -maxdepth 1 -type f \
         ! -newermt "@$(( now - WEAPON_CONTEXT_TMP_MAX_SEC ))" 2>/dev/null | wc -l || true)
     if [ "${stale_tmp:-0}" -gt 0 ]; then
         printf 'weapon-context-store=stale-tmp\t%s in-flight write(s) in %s/tmp older than %ss -- a sidecar write died before its rename\n' \
             "$stale_tmp" "$store" "$WEAPON_CONTEXT_TMP_MAX_SEC"
     fi
 
-    newest=$(timeout 60 find "$store" -path "$store/tmp" -prune -o -type f -name '*.weapons.json' \
+    newest=$(bounded 60 find "$store" -path "$store/tmp" -prune -o -type f -name '*.weapons.json' \
         -printf '%T@\n' 2>/dev/null | sort -n | tail -1 || true)
     newest=${newest%%.*}
     if [ -n "$newest" ]; then
@@ -1822,7 +1852,7 @@ weapon_context_scan() {
         printf 'weapon-context-store=unmeasurable\t%s is missing, so whether sidecars keep up with uploads is unknown -- not fine\n' "$uploads"
         return 0
     fi
-    bundles=$(timeout 60 find "$uploads" -type f -name '*.zip' -newermt "@$anchor" \
+    bundles=$(bounded 60 find "$uploads" -type f -name '*.zip' -newermt "@$anchor" \
         ! -newermt "@$(( now - WEAPON_CONTEXT_GRACE_SEC ))" 2>/dev/null | wc -l || true)
     if [ "${bundles:-0}" -ge "$WEAPON_CONTEXT_STALE_MIN_BUNDLES" ]; then
         printf 'weapon-context-store=%s\t%s session bundle(s) arrived after %s %sd ago and no sidecar followed them\n' \

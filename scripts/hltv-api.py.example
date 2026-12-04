@@ -319,7 +319,9 @@ class HLTVHandler(BaseHTTPRequestHandler):
 
     def log_message(self, format, *args):
         key = getattr(self, "auth_key_used", None)
-        print(f"[HLTV-API] {args[0]}" + (f" key={key}" if key else ""))
+        # The request line is the caller's text; defang it so only this marker can read key=.
+        request = str(args[0]).replace("key=", "key:") if args else ""
+        print(f"[HLTV-API] {request}" + (f" key={key}" if key else ""))
 
     def send_json(self, code, data):
         try:

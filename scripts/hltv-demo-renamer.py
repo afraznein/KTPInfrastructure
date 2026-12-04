@@ -390,8 +390,10 @@ class HostTailer:
         text = raw.decode("utf-8", errors="replace")
         state.log_offsets[key] = offset + last_nl + 1
 
-        # Only retain MATCH_WINDOW lines; everything else is noise.
-        for line in text.splitlines():
+        # Only retain MATCH_WINDOW lines; everything else is noise. Split on "\n"
+        # alone: splitlines() also breaks on characters a player name can carry,
+        # which would let a forged fragment pass the start-of-line anchor.
+        for line in text.split("\n"):
             if "MATCH_WINDOW_" in line:
                 out.append(line)
         return state.log_offsets[key] == stat.st_size

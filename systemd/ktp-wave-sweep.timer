@@ -1,3 +1,6 @@
+# RETIRED, not installed anywhere: the sweep runs from the workstation via scripts/ktp-wave-sweep.py,
+# because the rows and the ledger live there. Kept only for docs/runbooks/SHARED_STAGE_WAVE.md
+# step 3 (moving the sweep to the box); do not enable it before that step's inputs exist there.
 [Unit]
 Description=Sweep the fleet after the nightly 03:00 ET swap, and again before the next one
 

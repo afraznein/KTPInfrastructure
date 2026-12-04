@@ -344,6 +344,7 @@ def test_restart_severity(tmp_path, failed, succeeded, expected):
     ("info", "warn", True),
     ("warn", "info", True),
     ("page", "page", True),
+    ("info", "undelivered", True),
 ])
 def test_restart_should_post(tmp_path, severity, previous, posts):
     probe = tmp_path / "probe.sh"

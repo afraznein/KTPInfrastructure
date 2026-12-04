@@ -5,7 +5,8 @@
 # INSERT ... SELECT is the heaviest statement that script ran, and a slow one
 # held back every alert queued behind it.
 #
-# Exit: 0 scored (or nothing to score), 2 the query failed or timed out.
+# Exit: 0 scored (or nothing to score), 2 the query failed, timed out, or the
+# previous run's statement is still running on the server.
 # Run by ktp-hitreg-score.timer; a non-zero exit fires the OnFailure alert.
 
 set -Eeuo pipefail
@@ -21,7 +22,10 @@ fi
 
 # Capped per run so the first pass over a backlog is bounded; idx_damage_pair
 # makes each lookup a seek.
+# Killing the client does not stop the statement on the server, so the session
+# lock is what keeps a second run from stacking on one that is still going.
 if ! out=$(timeout --kill-after=10 "$HITREG_SCORE_TIMEOUT" "$MYSQL_BIN" hlstatsx -N -B -e "
+        SELECT GET_LOCK('ktp_hitreg_score', 0) INTO @ktp_hitreg_lock;
         INSERT INTO ktp_hitreg_quality
             (match_id, half, server_id, match_end, clean_hits, registered_300ms,
              registered_1s, dead_target_hits, teammate_hits)
@@ -44,7 +48,8 @@ if ! out=$(timeout --kill-after=10 "$HITREG_SCORE_TIMEOUT" "$MYSQL_BIN" hlstatsx
                SUM(s.tgt_dead = 0 AND s.tgt_team = s.shooter_team)
         FROM (SELECT m.match_id, m.half, m.server_id, m.end_time AS match_end
               FROM ktp_matches m
-              WHERE m.end_time IS NOT NULL
+              WHERE @ktp_hitreg_lock = 1
+                AND m.end_time IS NOT NULL
                 AND m.end_time >= NOW() - INTERVAL 14 DAY
                 AND m.end_time <= NOW() - INTERVAL 10 MINUTE
                 AND NOT EXISTS (SELECT 1 FROM ktp_hitreg_quality q
@@ -57,8 +62,15 @@ if ! out=$(timeout --kill-after=10 "$HITREG_SCORE_TIMEOUT" "$MYSQL_BIN" hlstatsx
         WHERE s.tgt_dead IS NOT NULL
         GROUP BY c.match_id, c.half, c.server_id, c.match_end
         ON DUPLICATE KEY UPDATE id = id;
-        SELECT ROW_COUNT();" 2>&1); then
+        SELECT ROW_COUNT(), COALESCE(@ktp_hitreg_lock, 0);" 2>&1); then
     echo "[$(date '+%Y-%m-%d %H:%M:%S')] hitreg scoring failed or timed out after ${HITREG_SCORE_TIMEOUT}s: $(printf '%s' "$out" | tail -c 300)" >&2
     exit 2
 fi
-echo "[$(date '+%Y-%m-%d %H:%M:%S')] hitreg scoring: $(printf '%s' "$out" | tail -1) half(s) scored (limit ${HITREG_SCORE_LIMIT})"
+last=$(printf '%s' "$out" | tail -1)
+scored=${last%%$'\t'*}
+locked=${last##*$'\t'}
+if [ "$locked" != "1" ]; then
+    echo "[$(date '+%Y-%m-%d %H:%M:%S')] hitreg scoring skipped: an earlier run's statement still holds the lock on the server" >&2
+    exit 2
+fi
+echo "[$(date '+%Y-%m-%d %H:%M:%S')] hitreg scoring: ${scored} half(s) scored (limit ${HITREG_SCORE_LIMIT})"

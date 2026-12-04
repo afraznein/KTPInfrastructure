@@ -55,6 +55,7 @@ def scan(tmp_path, store, uploads, owner=None):
         '  stat() { if [ "$1 $2" = "-c %a %u" ]; then echo "$KTP_TEST_MODE $(command stat -c %u "$3")";'
         ' else command stat "$@"; fi; }\n'
         'fi\n'
+        + block("ktp-health-mysql-bound")
         + block("ktp-weapon-context")
         + 'weapon_context_scan "$1" "$2" "$3"\n',
         encoding="utf-8", newline="\n")

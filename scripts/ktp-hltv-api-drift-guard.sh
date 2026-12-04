@@ -31,7 +31,7 @@
 # ALERTING, same rules as ktp-corpus-integrity-guard and ktp-review-integrity-guard,
 # because they are what keep a daily readable:
 #   - exit 0 posts NOTHING. A clean run re-posted every morning trains everyone to mute.
-#   - exit 1 posts once: drift found, go read the log.
+#   - exit 1 posts on every daily run until the live file matches again: drift found, go read the log.
 #   - exit 2 ALWAYS posts. "could not look" reading as "nothing there" is the whole defect
 #     this row exists to kill, and it is the state the box is in TODAY.
 #   - exit 3 posts as a page: redaction failed is a secrets-safety failure, not a drift

@@ -14,16 +14,21 @@ set -u
 
 log() { echo "[$(date '+%Y-%m-%d %H:%M:%S %Z')] publish: $*"; }
 
+ORGANIZER="${ORGANIZER:-/usr/local/bin/ktp-organize-hltv-demos.sh}"
+INDEXER="${INDEXER:-/usr/local/bin/ktp-fastdl-indexes.py}"
+
 log "start"
 
-if ! /usr/local/bin/ktp-organize-hltv-demos.sh; then
+organized=1
+if ! "$ORGANIZER"; then
+    organized=0
     log "ERROR: organizer exited non-zero; rebuilding pages anyway so the site is not left stale"
 fi
 
 # --apply is not optional. Without it the generator prints a full, plausible
 # list of pages, says "DRY RUN - nothing written", and exits 0 -- a silent no-op
 # that reads exactly like success.
-if /usr/bin/python3 /usr/local/bin/ktp-fastdl-indexes.py --apply; then
+if /usr/bin/python3 "$INDEXER" --apply; then
     log "done"
 else
     log "ERROR: index generation failed"
@@ -56,4 +61,11 @@ else
     [ -f "$INFRA_ROOT/scripts/import_demo_team_score.py" ] || missing="$missing $INFRA_ROOT/scripts/import_demo_team_score.py"
     [ -r "$TEAM_SCORE_CNF" ] || missing="$missing $TEAM_SCORE_CNF"
     log "ERROR: labels skipped, missing:$missing (archive pages are fine)"
+fi
+
+# Last, so the pages and labels still run: an unfiled demo has to fail the unit,
+# because a failed unit is what the health check's failed-unit sweep reports.
+if [ "$organized" -ne 1 ]; then
+    log "FAILED: the organizer did not file this run's demos"
+    exit 1
 fi

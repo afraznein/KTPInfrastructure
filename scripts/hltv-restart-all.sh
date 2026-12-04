@@ -142,14 +142,14 @@ hltv_restart_severity() {
 # Silence means healthy: an `info` run posts only when the run before it was
 # not, which is the all-clear a page owes. An empty previous (first run, lost
 # state file) stays quiet rather than manufacturing a recovery for a page
-# nobody saw.
+# nobody saw. `undelivered` means the last run owed a post that never landed.
 hltv_restart_should_post() {
     local severity="$1" previous="${2:-}"
     case "$severity" in
         page|warn) return 0 ;;
     esac
     case "$previous" in
-        page|warn) return 0 ;;
+        page|warn|undelivered) return 0 ;;
     esac
     return 1
 }
@@ -172,7 +172,7 @@ fi
 # A green run that follows a bad one is the recovery, not another routine post.
 POST_SEVERITY="$SEVERITY"
 case "$SEVERITY:$PREV_SEVERITY" in
-    info:page|info:warn) POST_SEVERITY=recovery ;;
+    info:page|info:warn|info:undelivered) POST_SEVERITY=recovery ;;
 esac
 
 ktp_alert_route "$POST_SEVERITY" || exit 1
@@ -227,7 +227,9 @@ if hltv_restart_should_post "$SEVERITY" "$PREV_SEVERITY" || [ -n "${KTP_ALERT_AL
     if [ "$delivered" -eq 1 ]; then
         save_severity
     else
-        echo "$LOG_PREFIX severity NOT saved, so the next run posts again" >&2
+        # Keeping the old severity is not enough: a green next run would read it as nothing owed.
+        mkdir -p "$(dirname "$STATE_FILE")" 2>/dev/null && printf 'undelivered\n' > "$STATE_FILE"
+        echo "$LOG_PREFIX post NOT delivered, so the next run posts again" >&2
     fi
 else
     save_severity

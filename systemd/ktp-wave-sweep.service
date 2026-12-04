@@ -1,3 +1,6 @@
+# RETIRED, not installed anywhere: the sweep runs from the workstation via scripts/ktp-wave-sweep.py,
+# because the rows and the ledger live there. Kept only for docs/runbooks/SHARED_STAGE_WAVE.md
+# step 3 (moving the sweep to the box); do not enable it before that step's inputs exist there.
 [Unit]
 Description=KTP wave sweep (live fleet md5s against CLAUDE.md version rows and the wave ledger)
 Documentation=https://github.com/afraznein/KTPInfrastructure/blob/main/docs/RELEASE_CHECKLISTS.md
