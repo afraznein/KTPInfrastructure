@@ -258,11 +258,11 @@ jobs:
           # The hourly health check's own state file: what is down and since
           # when. World-readable on this box; redacted by shape anyway before it
           # is published, because this repository is public. Absent or
-          # unreadable degrades to {} -- the gate treats that as nothing to say,
-          # never as a failure of this job.
+          # unreadable degrades to an empty file, never a failure of this job;
+          # the gate reports an empty or missing state as news on every run.
           set +e
           set -uo pipefail
-          python3 scripts/audit_redact.py < /var/lib/ktp-data-server-health.json > health-state.json             || echo '{}' > health-state.json
+          python3 scripts/audit_redact.py < /var/lib/ktp-data-server-health.json > health-state.json             || : > health-state.json
 
       - name: Decide whether a human needs to look
         id: gate

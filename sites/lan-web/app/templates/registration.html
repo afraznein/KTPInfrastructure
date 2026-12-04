@@ -38,7 +38,8 @@
         <ol class="roster">
           {% for p in t.players %}
           <li><span class="num">{{ loop.index }}</span>
-            <span class="nm">{{ p.display_name }}</span>
+            {% set league_url = profile_urls.get((t.id, p.display_name)) if profile_urls else none %}
+            <span class="nm">{% if league_url %}<a href="{{ league_url }}" rel="noopener" title="League profile on ktpleague.gg">{{ p.display_name }}</a>{% else %}{{ p.display_name }}{% endif %}</span>
             {% if p.is_captain %}<span class="cpt">CPT</span>{% elif p.is_sub %}<span class="sub">SUB</span>{% endif %}</li>
           {% else %}
           <li><span class="hint">No confirmed players yet.</span></li>

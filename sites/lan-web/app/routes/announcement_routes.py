@@ -1,0 +1,89 @@
+"""The public announcements list and the staff forms that keep it."""
+from fastapi import APIRouter, HTTPException, Request
+from fastapi.responses import RedirectResponse
+
+from .. import admin_audit, announcements, auth, common, db, parse
+from ..config import edition
+from ..templating import templates
+
+router = APIRouter()
+
+
+def _page(request: Request, status_code: int = 200, **extra):
+    ctx = common.base_ctx(request, "announcements")
+    ctx["posts"] = announcements.recent()
+    ctx.update(editing=None, error="", draft={"title": "", "body": ""},
+               title_max=announcements.TITLE_MAX, body_max=announcements.BODY_MAX)
+    ctx.update(extra)
+    return templates.TemplateResponse(request, "announcements.html", ctx, status_code=status_code)
+
+
+def _post_or_404(post_id: int) -> dict:
+    row = announcements.get(post_id)
+    if not row:
+        raise HTTPException(404, "No such announcement.")
+    return row
+
+
+@router.get("/announcements", name="announcements")
+def announcements_page(request: Request):
+    editing = None
+    raw = request.query_params.get("edit")
+    if raw and auth.is_admin(request):
+        post_id = parse.as_int(raw)
+        editing = announcements.get(post_id) if post_id else None
+    if editing:
+        return _page(request, editing=editing["id"],
+                     draft={"title": editing["title"], "body": editing["body"]})
+    return _page(request)
+
+
+@router.post("/admin/announcements/add", name="announcement_add")
+async def announcement_add(request: Request):
+    actor = auth.require_admin(request)
+    f = await request.form()
+    title, body, error = announcements.clean(f.get("title"), f.get("body"))
+    if error:
+        return _page(request, 400, error=error, draft={"title": title, "body": body})
+    db.execute_all([
+        ("INSERT INTO lan_announcements (edition, title, body, posted_at, posted_by) "
+         "VALUES (%s, %s, %s, %s, %s)",
+         (edition(), title, body, announcements.utc_now(), int(actor))),
+        admin_audit.stmt_request(request, "announcement_add", f"announcement:{title}",
+                                 None, announcements.as_logged(title, body)),
+    ])
+    return RedirectResponse(request.url_for("announcements"), status_code=303)
+
+
+@router.post("/admin/announcements/{post_id}/edit", name="announcement_edit")
+async def announcement_edit(request: Request, post_id: int):
+    auth.require_admin(request)
+    was = _post_or_404(post_id)
+    f = await request.form()
+    title, body, error = announcements.clean(f.get("title"), f.get("body"))
+    if error:
+        return _page(request, 400, error=error, editing=post_id,
+                     draft={"title": title, "body": body})
+    # A re-save of the same words is not an edit: no "edited" stamp, no log row.
+    if (title, body) != (was["title"], was["body"]):
+        db.execute_all([
+            ("UPDATE lan_announcements SET title=%s, body=%s, edited_at=%s "
+             "WHERE id=%s AND edition=%s",
+             (title, body, announcements.utc_now(), post_id, edition())),
+            admin_audit.stmt_request(request, "announcement_edit", f"announcement:{post_id}",
+                                     announcements.as_logged(was["title"], was["body"]),
+                                     announcements.as_logged(title, body)),
+        ])
+    return RedirectResponse(request.url_for("announcements"), status_code=303)
+
+
+@router.post("/admin/announcements/{post_id}/delete", name="announcement_delete")
+def announcement_delete(request: Request, post_id: int):
+    auth.require_admin(request)
+    was = _post_or_404(post_id)
+    db.execute_all([
+        ("DELETE FROM lan_announcements WHERE id=%s AND edition=%s", (post_id, edition())),
+        admin_audit.stmt_request(request, "announcement_delete", f"announcement:{post_id}",
+                                 announcements.as_logged(was["title"], was["body"]), None),
+    ])
+    return RedirectResponse(request.url_for("announcements"), status_code=303)

@@ -1,0 +1,67 @@
+{% extends "admin_base.html" %}
+{% block title %}WSDoD / Staff / Edition and terms{% endblock %}
+{% block content %}
+  <section class="chapter">
+    <header class="chapter-head">
+      <div class="chapter-num">&#9733;</div>
+      <h2 class="chapter-title">Edition and registration terms — {{ reg.edition_name }}</h2>
+      <span class="chapter-stamp">MASTER STAFF</span>
+    </header>
+    <div class="chapter-body">
+      <p><a href="{{ url_for('admin') }}">&larr; Event control</a> ·
+         <a href="{{ url_for('admin_registration') }}">team registration</a> ·
+         <a href="{{ url_for('admin_audit_log') }}">staff action log</a></p>
+      <p style="font-size:12px;color:var(--ink-faint);">Only master staff can open this page. Every value you change is written to the staff action log
+        with what it replaced. These settings apply to <strong>{{ edition_key }}</strong> only; a new edition starts from the defaults.</p>
+
+      {% if saved == 'same' %}<p role="status">Nothing was different, so nothing was saved.</p>
+      {% elif saved %}<p role="status" style="color:var(--olive);"><strong>Saved.</strong></p>{% endif %}
+      {% for e in errors %}<p role="alert" style="color:var(--alert);"><strong>Not saved.</strong> {{ e }}</p>{% endfor %}
+      {% if unreadable %}<p role="alert" style="color:var(--alert);">The saved terms could not be read just now, so registration counts as closed.</p>{% endif %}
+
+      <h3 style="margin-top:24px;">Registration terms</h3>
+      <p style="font-size:12px;color:var(--ink-faint);">Now in force: registration <strong>{{ 'OPEN' if reg.open else 'closed' }}</strong>{% if not reg.open %} ({{ reg.reason }}){% endif %},
+        roster max {{ reg.roster_max }}, team cap {{ reg.team_cap or 'none' }}, {{ reg.seats }} seats, fee {{ reg.entry_fee or 'TBA' }}.
+        Leave a box empty to use the default, which comes from the server's settings.</p>
+      <form method="post" action="{{ url_for('admin_terms_save') }}" style="display:grid;gap:10px;max-width:560px;">
+        <label>Registration
+          <select name="registration">
+            <option value=""{{ ' selected' if not term_form.registration }}>Default ({{ 'open' if defaults.registration_enabled else 'closed' }})</option>
+            <option value="1"{{ ' selected' if term_form.registration == '1' }}>Open</option>
+            <option value="0"{{ ' selected' if term_form.registration == '0' }}>Closed</option>
+          </select></label>
+        <label>Closes <span style="color:var(--ink-faint);">({{ zone }} time, like 2027-06-01 23:59; "none" for no close date; default: {{ defaults.registration_closes or 'none' }})</span>
+          <input name="closes" value="{{ term_form.closes or '' }}" maxlength="40"></label>
+        <label>Roster max <span style="color:var(--ink-faint);">(players per team, subs included; default {{ defaults.roster_max }})</span>
+          <input name="roster_max" value="{{ term_form.roster_max or '' }}" inputmode="numeric" maxlength="3"></label>
+        <label>Team cap <span style="color:var(--ink-faint);">(0 for no cap; default {{ defaults.team_cap or 'no cap' }})</span>
+          <input name="team_cap" value="{{ term_form.team_cap or '' }}" inputmode="numeric" maxlength="3"></label>
+        <label>Seats <span style="color:var(--ink-faint);">(every confirmed player takes one; default {{ defaults.seats }})</span>
+          <input name="seats" value="{{ term_form.seats or '' }}" inputmode="numeric" maxlength="4"></label>
+        <label>Entry fee <span style="color:var(--ink-faint);">(as players should read it, like "$40 per player"; default {{ defaults.entry_fee or 'TBA' }})</span>
+          <input name="entry_fee" value="{{ term_form.entry_fee or '' }}" maxlength="{{ limits.FEE_MAX }}"></label>
+        <div><button type="submit" data-confirm="Save these registration terms for {{ reg.edition_name }}? A change to open or closed takes effect at once.">Save registration terms</button></div>
+      </form>
+
+      <h3 style="margin-top:32px;">Edition record</h3>
+      <p style="font-size:12px;color:var(--ink-faint);">When and where the event is. Leave anything not decided yet empty.
+        The name and time zone here replace the server's defaults on every page.</p>
+      <form method="post" action="{{ url_for('admin_edition_save') }}" style="display:grid;gap:10px;max-width:560px;">
+        <label>Edition name <span style="color:var(--ink-faint);">(what people read, like "Denver 2027")</span>
+          <input name="name" value="{{ edition_form.name or '' }}" maxlength="{{ limits.NAME_MAX }}"></label>
+        <label>First day <input type="date" name="starts_on" value="{{ edition_form.starts_on or '' }}"></label>
+        <label>Last day <input type="date" name="ends_on" value="{{ edition_form.ends_on or '' }}"></label>
+        <label>Venue name <input name="venue_name" value="{{ edition_form.venue_name or '' }}" maxlength="{{ limits.VENUE_MAX }}"></label>
+        <label>Venue address <input name="venue_address" value="{{ edition_form.venue_address or '' }}" maxlength="{{ limits.ADDRESS_MAX }}"></label>
+        <label>Time zone <span style="color:var(--ink-faint);">(like America/Denver)</span>
+          <input name="timezone" value="{{ edition_form.timezone or '' }}" maxlength="64"></label>
+        <label>Map pool <span style="color:var(--ink-faint);">(one map per line, in pool order)</span>
+          <textarea name="map_pool" rows="6">{{ edition_form.map_pool or '' }}</textarea></label>
+        <label>Game servers <input name="server_count" value="{{ edition_form.server_count or '' }}" inputmode="numeric" maxlength="2"></label>
+        <label>Rosters lock <span style="color:var(--ink-faint);">(venue time, like 2027-06-01 23:59; empty for no date)</span>
+          <input name="rosters_lock_at" value="{{ edition_form.rosters_lock_at or '' }}" maxlength="40"></label>
+        <div><button type="submit">Save edition record</button></div>
+      </form>
+    </div>
+  </section>
+{% endblock %}

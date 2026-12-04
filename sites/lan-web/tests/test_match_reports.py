@@ -19,6 +19,8 @@ import build_lan_reports as batch  # noqa: E402
 
 DID = 218890328273321984
 KEY = "1900000000-KTP1"
+CRASHED = "1900000002-KTP3"
+SHOW = "1900000003-KTP4"
 DAY = dt.date(2027, 7, 31)
 EDITION = "denver-2027"
 GEN = report_build.load_generator()
@@ -162,16 +164,29 @@ def test_an_unfinished_half_is_refused():
 
 # ── the nightly batch ───────────────────────────────────────────────────
 class FakeStats:
-    def __init__(self, live=0, open_halves=0, rows=None):
-        self.live, self.open_halves = live, open_halves
+    """The day's matches. `types` maps a match to its match_type (None for a row
+    that never had one), `open` names matches with a half that never ended, and
+    `live` names matches still inside the live window."""
+
+    def __init__(self, live=(), open_halves=0, rows=None, types=None, open=()):
+        self.live, self.open_halves = list(live), open_halves
         self.rows = rows or {KEY: match_rows()}
+        self.types = types or {}
+        self.open = set(open)
         self.reads = []
 
-    def live_halves(self):
-        return self.live
+    def live_matches(self):
+        return list(self.live)
 
     def day_matches(self, day):
-        return [{"match_id": k, "open_halves": self.open_halves} for k in self.rows]
+        out = []
+        for k in self.rows:
+            t = self.types.get(k, 0)
+            out.append({"match_id": k,
+                        "open_halves": 1 if k in self.open else self.open_halves,
+                        "official_halves": None if t is None else int(t in batch.OFFICIAL_MATCH_TYPES) * 2,
+                        "match_types": None if t is None else str(t)})
+        return out
 
     def match_rows(self, match_id):
         self.reads.append(match_id)
@@ -187,21 +202,156 @@ def ktp_lan(fake_db):
         for n, (k, v) in enumerate(ROSTER.items(), start=1)])
     fake_db.add("FROM lan_player_aliases", [])
     fake_db.add("FROM lan_report_batches WHERE edition", lambda p: fake_db.batch)
+    fake_db.scope = []
+    fake_db.add("FROM lan_report_scope WHERE edition=%s AND by_staff=1", lambda p: fake_db.scope)
     return fake_db
 
 
+def scope_rows(fdb):
+    return [p for sql, p in fdb.writes if sql.startswith("INSERT INTO lan_report_scope")]
+
+
 def test_the_batch_refuses_while_a_match_is_live(ktp_lan):
-    stats = FakeStats(live=1)
+    stats = FakeStats(live=[KEY])
     with pytest.raises(batch.Refused, match="live"):
         batch.run_build(stats, DAY, EDITION, rerun=False, dry_run=False, generator=GEN)
     assert stats.reads == [] and ktp_lan.txns == []
 
 
-def test_the_batch_refuses_a_day_with_an_unfinished_match(ktp_lan):
-    with pytest.raises(batch.Refused, match="unfinished"):
-        batch.run_build(FakeStats(open_halves=1), DAY, EDITION, rerun=False,
-                        dry_run=False, generator=GEN)
+def test_an_unfinished_match_is_held_and_the_rest_of_the_night_builds(ktp_lan):
+    stats = FakeStats(rows={KEY: match_rows(), CRASHED: match_rows()}, open=[CRASHED])
+    built = batch.run_build(stats, DAY, EDITION, rerun=False, dry_run=False, generator=GEN)
+    assert [r["match_key"] for r in built["reports"]] == [KEY]
+    assert [(h["match_key"], h["reason"]) for h in built["held"]] == [(CRASHED, "unfinished")]
+    assert stats.reads == [KEY] and built["failed"] == []
+    assert scope_rows(ktp_lan) == [(EDITION, CRASHED, 0, DAY, "hold", "unfinished", "a half has no end time")]
+
+
+def test_a_crashed_half_that_still_looks_live_blocks_until_it_is_excluded(ktp_lan):
+    stats = FakeStats(rows={KEY: match_rows(), CRASHED: match_rows()}, open=[CRASHED],
+                      live=[CRASHED])
+    with pytest.raises(batch.Refused, match=f"still live: {CRASHED}.*--exclude"):
+        batch.run_build(stats, DAY, EDITION, rerun=False, dry_run=False, generator=GEN)
     assert ktp_lan.txns == []
+    built = batch.run_build(stats, DAY, EDITION, rerun=False, dry_run=False, generator=GEN,
+                            exclude=[CRASHED])
+    assert [r["match_key"] for r in built["reports"]] == [KEY]
+    assert [(h["match_key"], h["reason"]) for h in built["held"]] == [(CRASHED, "excluded")]
+    assert scope_rows(ktp_lan) == [(EDITION, CRASHED, 1, DAY, "hold", "excluded", "--exclude")]
+
+
+def test_excluding_one_match_does_not_unblock_another_live_one(ktp_lan):
+    stats = FakeStats(rows={KEY: match_rows(), CRASHED: match_rows()}, live=[KEY, CRASHED])
+    with pytest.raises(batch.Refused, match=f"still live: {KEY};"):
+        batch.run_build(stats, DAY, EDITION, rerun=False, dry_run=False, generator=GEN,
+                        exclude=[CRASHED])
+    assert ktp_lan.txns == []
+
+
+@pytest.mark.parametrize("match_type", [1, 2, 3, 4, 5, None])
+def test_only_an_official_ktp_match_gets_a_report(ktp_lan, match_type):
+    stats = FakeStats(rows={KEY: match_rows(), SHOW: match_rows()}, types={SHOW: match_type})
+    built = batch.run_build(stats, DAY, EDITION, rerun=False, dry_run=False, generator=GEN)
+    assert [r["match_key"] for r in built["reports"]] == [KEY]
+    [held] = built["held"]
+    assert (held["match_key"], held["reason"]) == (SHOW, "match_type") and "--include" in held["detail"]
+    assert stats.reads == [KEY]
+
+
+def test_a_non_official_match_builds_once_it_is_included_and_stays_included(ktp_lan):
+    stats = FakeStats(rows={KEY: match_rows(), SHOW: match_rows()}, types={SHOW: 1})
+    built = batch.run_build(stats, DAY, EDITION, rerun=False, dry_run=False, generator=GEN,
+                            include=[SHOW])
+    assert sorted(r["match_key"] for r in built["reports"]) == sorted([KEY, SHOW])
+    assert built["held"] == []
+    assert scope_rows(ktp_lan) == [(EDITION, SHOW, 1, DAY, "include", "included", "--include")]
+    # a later run without the flag reads the remembered decision
+    ktp_lan.scope = [{"match_key": SHOW, "decision": "include"}]
+    again = batch.run_build(stats, DAY, EDITION, rerun=True, dry_run=True, generator=GEN)
+    assert sorted(r["match_key"] for r in again["reports"]) == sorted([KEY, SHOW])
+
+
+def test_an_excluded_match_stays_held_on_later_runs_until_included(ktp_lan):
+    stats = FakeStats(rows={KEY: match_rows(), SHOW: match_rows()})
+    ktp_lan.scope = [{"match_key": SHOW, "decision": "hold"}]
+    built = batch.run_build(stats, DAY, EDITION, rerun=False, dry_run=True, generator=GEN)
+    assert [r["match_key"] for r in built["reports"]] == [KEY]
+    assert [(h["match_key"], h["reason"]) for h in built["held"]] == [(SHOW, "excluded")]
+    built = batch.run_build(stats, DAY, EDITION, rerun=False, dry_run=True, generator=GEN,
+                            include=[SHOW])
+    assert sorted(r["match_key"] for r in built["reports"]) == sorted([KEY, SHOW])
+
+
+def test_an_included_match_with_an_unfinished_half_is_still_held(ktp_lan):
+    stats = FakeStats(rows={KEY: match_rows(), SHOW: match_rows()}, types={SHOW: 1}, open=[SHOW])
+    built = batch.run_build(stats, DAY, EDITION, rerun=False, dry_run=True, generator=GEN,
+                            include=[SHOW])
+    assert [(h["match_key"], h["reason"]) for h in built["held"]] == [(SHOW, "unfinished")]
+
+
+def test_the_same_match_cannot_be_excluded_and_included_at_once(ktp_lan):
+    with pytest.raises(batch.Refused, match="both --exclude and --include"):
+        batch.run_build(FakeStats(), DAY, EDITION, rerun=False, dry_run=False, generator=GEN,
+                        exclude=[KEY], include=[KEY])
+    assert ktp_lan.txns == []
+
+
+def test_a_night_with_only_held_matches_is_recorded_not_refused(ktp_lan):
+    stats = FakeStats(rows={SHOW: match_rows()}, types={SHOW: 1})
+    built = batch.run_build(stats, DAY, EDITION, rerun=False, dry_run=False, generator=GEN)
+    assert built["reports"] == [] and len(built["held"]) == 1
+    assert len(ktp_lan.txns) == 1 and scope_rows(ktp_lan)[0][1] == SHOW
+
+
+def test_each_build_rewrites_the_days_own_holds_and_keeps_staff_decisions(ktp_lan):
+    stats = FakeStats(rows={KEY: match_rows(), CRASHED: match_rows()}, open=[CRASHED])
+    batch.run_build(stats, DAY, EDITION, rerun=False, dry_run=False, generator=GEN)
+    [delete] = [(s, p) for s, p in ktp_lan.writes if s.startswith("DELETE FROM lan_report_scope")]
+    assert delete == ("DELETE FROM lan_report_scope WHERE edition=%s AND day=%s AND by_staff=0",
+                      (EDITION, DAY))
+    order = [s.split(" (")[0].split(" WHERE")[0] for s in ktp_lan.txns[0]]
+    assert order.index("DELETE FROM lan_report_scope") < len(order) - 1
+    assert order[-1] == "INSERT INTO lan_report_scope"
+
+
+def test_the_day_query_allowlists_the_official_type_by_name():
+    seen = []
+
+    class Conn:
+        def cursor(self):
+            return self
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+        def execute(self, sql, params=()):
+            seen.append(" ".join(sql.split()))
+
+        def fetchall(self):
+            return []
+
+    batch.StatsSource(Conn()).day_matches(DAY)
+    assert "SUM(match_type IN (0)) AS official_halves" in seen[0]
+    assert "NOT IN" not in seen[0]
+
+
+def test_the_cli_takes_exclude_and_include(ktp_lan, monkeypatch, capsys):
+    stats = FakeStats(rows={KEY: match_rows(), CRASHED: match_rows(), SHOW: match_rows()},
+                      open=[CRASHED], live=[CRASHED], types={SHOW: 1})
+    monkeypatch.setattr(batch, "stats_connect", lambda: None)
+    monkeypatch.setattr(batch, "StatsSource", lambda conn: stats)
+    monkeypatch.setattr(batch.report_build, "load_generator", lambda: GEN)
+    assert batch.main(["build", "--day", str(DAY), "--edition", EDITION]) == 2
+    assert "refused: still live" in capsys.readouterr().out
+    code = batch.main(["build", "--day", str(DAY), "--edition", EDITION, "--dry-run",
+                       "--exclude", CRASHED])
+    out = capsys.readouterr().out
+    assert code == 0 and "would write 1 report(s)" in out
+    assert f"HELD {CRASHED}: held by staff" in out and f"HELD {SHOW}: not an official .ktp match" in out
+    assert ktp_lan.writes == []
 
 
 def test_the_batch_is_idempotent_and_replaces_the_whole_day(ktp_lan):
@@ -322,6 +472,43 @@ def test_staff_preview_unpublished_and_unreleased(client, pages):
     assert response.status_code == 200
     assert "Staff preview" in response.text and "Ash" in response.text
     assert "unreleased" in client.get("/reports/").text
+
+
+HELD_ROW = {"match_key": CRASHED, "day": DAY, "reason": "unfinished",
+            "detail": "a half has no end time", "by_staff": 0}
+
+
+def test_staff_see_the_held_list_and_the_public_never_do(client, pages):
+    arm_report_tables(pages)
+    pages.flags["stats_published"] = "1"
+    pages.released = "2027-07-31 23:00:00"
+    pages.add("FROM lan_report_scope WHERE edition=%s AND decision='hold'", [HELD_ROW])
+    public = client.get("/reports/").text
+    assert "Red Squad" in public                       # control: the page rendered
+    assert CRASHED not in public and "Held from the batch" not in public
+    pages.admins = [{"discord_id": DID}]
+    sign_in(client, DID)
+    staff = client.get("/reports/").text
+    assert "Held from the batch" in staff and CRASHED in staff and "unfinished half" in staff
+
+
+def test_the_public_page_does_not_even_read_the_held_list(client, pages):
+    arm_report_tables(pages)
+    pages.flags["stats_published"] = "1"
+    pages.released = "2027-07-31 23:00:00"
+
+    reads = []
+    # Recorded, not raised: the read swallows errors so a missing table cannot break the page.
+    pages.add("FROM lan_report_scope", lambda p: reads.append(p) or [HELD_ROW])
+    page = client.get("/reports/")
+    assert page.status_code == 200 and reads == [] and CRASHED not in page.text
+
+
+def test_status_lists_what_is_held(ktp_lan, capsys):
+    ktp_lan.rules.insert(0, ("FROM lan_report_batches WHERE edition=%s ORDER BY day", []))
+    ktp_lan.add("FROM lan_report_scope WHERE edition=%s AND decision='hold'", [HELD_ROW])
+    assert batch.main(["status", "--edition", EDITION]) == 0
+    assert f"HELD {DAY}  {CRASHED}  unfinished (batch): a half has no end time" in capsys.readouterr().out
 
 
 def test_unknown_report_is_404(client, pages):

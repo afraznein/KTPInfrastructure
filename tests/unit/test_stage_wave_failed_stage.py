@@ -151,6 +151,8 @@ def test_a_lost_reply_whose_removal_cannot_be_confirmed_is_recorded(harness):
 def test_an_unreachable_host_that_never_got_a_byte_is_not_counted(harness):
     """ssh_fail wrote nothing, so an unreadable removal there is not a pending activation."""
     harness.fleet.down.add("denver")
+    # The dropped-native read would refuse the down host too; this is about the push.
+    harness.mp.setattr(sw, "dropped_natives", lambda hks, arts, pf=None: ([], []))
     code = harness.main("--hosts", "denver,dallas", *harness.stage_args(),
                         "--allow-existing-new")
     # --allow-existing-new skips the attribution read that would refuse the down host.
@@ -164,6 +166,7 @@ def test_a_stage_that_reached_nothing_on_a_down_host_unwinds_cleanly(harness):
     harness.fleet.down.add("denver")
     harness.mp.setattr(sw, "preflight_attribution",
                        lambda hks, pf=None: {hk: {"found": [], "err": None} for hk in hks})
+    harness.mp.setattr(sw, "dropped_natives", lambda hks, arts, pf=None: ([], []))
     code = harness.main("--hosts", "denver,dallas", *harness.stage_args())
     assert "nothing will activate" in str(code)
     assert harness.staged() == []

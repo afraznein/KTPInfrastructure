@@ -62,6 +62,17 @@ def listing(staff: bool, published: bool) -> list[dict]:
         " ORDER BY r.day, r.match_key", params)
 
 
+def held(edition: str | None = None) -> list[dict]:
+    """Matches the batch left out, for staff. Empty if the table is not there yet."""
+    try:
+        return db.query_all(
+            "SELECT match_key, day, reason, detail, by_staff FROM lan_report_scope "
+            "WHERE edition=%s AND decision='hold' ORDER BY day, match_key",
+            (edition or config.edition(),)) or []
+    except Exception:
+        return []
+
+
 def _payload(row: dict) -> dict:
     raw = row["payload"]
     return json.loads(raw) if isinstance(raw, (str, bytes)) else raw

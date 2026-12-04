@@ -28,7 +28,7 @@
           <tr><td>Saturday matches</td><td>{{ 'generated' if matches_generated else 'not generated' }} — <a href="{{ url_for('schedule') }}">manage</a> · {{ pubtoggle('schedule_sat_published', schedule_sat_published) }}</td></tr>
           <tr><td>Playoff bracket</td><td>{{ 'generated' if bracket_generated else 'not generated' }} — <a href="{{ url_for('bracket') }}">manage</a> · {{ pubtoggle('schedule_sun_published', schedule_sun_published) }}</td></tr>
           <tr><td>Stats board · {{ stats_edition }}</td><td>post-event — {{ pubtoggle('stats_published', stats_published) }}</td></tr>
-          <tr><td>Awards board</td><td>post-event — {{ pubtoggle('awards_published', awards_published) }}</td></tr>
+          <tr><td>Awards board · {{ stats_edition }}</td><td>post-event — {{ pubtoggle('awards_published', awards_published) }}</td></tr>
           <tr><td>Station board</td><td><a href="{{ url_for('stations') }}">set "now playing" + connect info</a></td></tr>
           <tr><td>Final placements</td><td><a href="{{ url_for('placements') }}">publish final standing</a></td></tr>
         </tbody>
@@ -54,6 +54,7 @@
       {% endif %}
 
       <h3 style="margin-top:24px;">Site-wide announcement <span style="font-size:12px;color:var(--ink-faint);">(shows on every page)</span></h3>
+      <p style="font-size:13px;color:var(--ink-faint);margin:0 0 8px;">For news that has to stay readable — fee, close date, a rule change — post it on the <a href="{{ url_for('announcements') }}">Announcements</a> page, which keeps a dated list.</p>
       <form method="post" action="{{ url_for('admin_announce') }}" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;"
             data-disable-on-submit>
         <input name="announcement" value="{{ announcement }}" maxlength="240"

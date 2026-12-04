@@ -2,7 +2,10 @@
 
 Past LAN teams come from ktp_lan. League stints come from ktpleague.gg's
 internal route, never from its database, and a failed read degrades to a note
-so registration never waits on the league."""
+so registration never waits on the league.
+
+The same route says whether the league has the player suspended. That is shown
+to LAN staff only, as a flag: it blocks nothing here, and staff decide."""
 from __future__ import annotations
 
 import logging
@@ -78,6 +81,81 @@ def lan_history(id64s, current_edition: str) -> dict[str, list[dict]]:
     return out
 
 
+_DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
+
+
+def _clean_suspension(raw) -> dict | None:
+    """The league's suspension flag, or None for unknown. A league build that
+    predates the field, or any shape we did not ask for, is unknown: only an
+    explicit `active: false` may read as not suspended. The league sends no
+    reason and none is kept if one ever appears."""
+    if not isinstance(raw, dict) or not isinstance(raw.get("active"), bool):
+        return None
+    if not raw["active"]:
+        return {"active": False}
+    if raw.get("record") not in ("current", "historical"):
+        return None
+    ends = raw.get("endsAt")
+    if ends is not None:
+        m = _DATE.match(ends) if isinstance(ends, str) else None
+        if not m:
+            return None
+        ends = m.group(0)
+    return {"active": True, "record": raw["record"], "ends_on": ends}
+
+
+_PROFILE_PATH = re.compile(r"/player/[A-Za-z0-9._~%-]{1,128}")
+
+
+def _clean_profile_path(raw) -> str | None:
+    """The league's public profile path for this player, or None. Anything but a
+    plain /player/<alias> is dropped: this ends up in an href on a public page."""
+    return raw if isinstance(raw, str) and _PROFILE_PATH.fullmatch(raw) else None
+
+
+def league_origin() -> str | None:
+    """https://host of the league site, from the history route's own URL."""
+    from urllib.parse import urlsplit
+    parts = urlsplit(settings.league_history_url or "")
+    return f"https://{parts.netloc}" if parts.scheme == "https" and parts.netloc else None
+
+
+def profile_urls(team_ids, current_edition: str) -> dict[tuple, str]:
+    """{(team id, alias): league profile URL} for the players on these teams
+    whose SteamID was proven by a Steam sign-in and is one the league knows.
+
+    A typed SteamID gets no link: the link says in public that two aliases are
+    one person, and only a proven id supports that. Never raises; the link is a
+    convenience on a page that has to render without it."""
+    origin = league_origin()
+    team_ids = [int(t) for t in team_ids]
+    if not origin or not team_ids or not settings.league_history_secret:
+        return {}
+    try:
+        marks = ", ".join(["%s"] * len(team_ids))
+        rows = db.query_all(
+            "SELECT team_id, display_name, steam_id FROM lan_players WHERE edition=%s "
+            f"AND steam_verified_at IS NOT NULL AND steam_id IS NOT NULL AND team_id IN ({marks})",
+            (current_edition, *team_ids)) or []
+        ids = {(r["team_id"], r["display_name"]): id64_of(r["steam_id"]) for r in rows}
+        league = league_history([i for i in ids.values() if i])
+    except Exception as e:
+        log.warning("league profile links unavailable: %s", type(e).__name__)
+        return {}
+    out = {}
+    for key, id64 in ids.items():
+        path = (league.get(id64) or {}).get("profile_path") if id64 else None
+        if path:
+            out[key] = origin + path
+    return out
+
+
+def suspended(league: dict | None) -> bool:
+    """True only for a flag the league actually raised; unknown is not a yes."""
+    s = (league or {}).get("suspension")
+    return bool(s) and s["active"]
+
+
 def _clean_player(p) -> tuple[str, dict] | None:
     """One answer from the route, or None if it is not the shape we asked for."""
     if not isinstance(p, dict) or not isinstance(p.get("steamId64"), str):
@@ -93,7 +171,9 @@ def _clean_player(p) -> tuple[str, dict] | None:
             return None
         history.append({"season": season, "team": team,
                         "division": division if isinstance(division, str) else None})
-    return p["steamId64"], {"found": p["found"], "history": history}
+    return p["steamId64"], {"found": p["found"], "history": history,
+                            "suspension": _clean_suspension(p.get("leagueSuspension")),
+                            "profile_path": _clean_profile_path(p.get("profilePath"))}
 
 
 def _fetch(id64s: list[str]) -> dict[str, dict]:
