@@ -225,7 +225,7 @@ jobs:
           base="${{ github.event.pull_request.base.sha }}"
           head="${{ github.event.pull_request.head.sha }}"
           if git diff --name-only "$base" "$head" \
-              | grep -qE '^(tests/integration/|tests/smoke/|\.github/workflows/tier2-integration\.yml$)'; then
+              | grep -qE '^(tests/integration/|tests/smoke/|\.github/workflows/tier2-integration\.yml$|scripts/tier2_skip_baseline\.py$)'; then
             echo "run=1" >> "$GITHUB_OUTPUT"
             echo "Relevant files changed; will run pytest."
           else
@@ -467,12 +467,23 @@ jobs:
           # --alluredir: per-test JSON for the always-uploaded Allure
           #   results bundle. Run `allure serve <download>` locally to
           #   view the HTML report; no CLI install on the runner needed.
+          # The skip-baseline check runs in this step, not its own, so
+          # steps.pytest.outcome (the heartbeat marker) carries it: a skip
+          # nobody checked in must not reach the marker as a success.
           mkdir -p allure-results
+          rc=0
           pytest tests/integration/ \
             --reruns 2 --reruns-delay 1 \
             -v -ra \
             --tb=short \
-            --alluredir=./allure-results
+            --alluredir=./allure-results || rc=$?
+          skip_rc=0
+          python3 scripts/tier2_skip_baseline.py \
+            --report "$KTP_TIER2_REPORT_PATH" \
+            --baseline tests/integration/skip_baseline.json \
+            --annotate-report || skip_rc=$?
+          if [ "$rc" -ne 0 ]; then exit "$rc"; fi
+          exit "$skip_rc"
 
       - name: Upload Allure results (always)
         if: always() && steps.changes.outputs.run == '1'
