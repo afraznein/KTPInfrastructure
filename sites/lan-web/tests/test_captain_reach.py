@@ -87,7 +87,7 @@ def test_token_set_lists_the_unreachable_captain(client, monkeypatch):
     assert "data-dm-off" not in r.text
     assert 'data-reach="unreachable"' in r.text and "Baker" in r.text
     assert 'data-reach="no_id"' in r.text and "Charlie" in r.text
-    assert "Able" not in r.text and "1 captain reachable" in r.text  # control: the reachable one is counted, not listed
+    assert "Able" not in r.text and "1 captain in a server with the bot" in r.text  # control: the reachable one is counted, not listed
     assert calls                                                     # control: Discord was actually asked
 
 
@@ -148,3 +148,21 @@ def test_refresh_route_redirects_back(client, monkeypatch):
     sign_in(client, STAFF)
     r = client.post("/admin/captain-dms/refresh", follow_redirects=False)
     assert r.status_code == 303 and r.headers["location"].endswith("/admin/captain-dms")
+
+
+def test_a_refused_dm_is_listed_against_its_captain(client, monkeypatch):
+    _token(monkeypatch, "x")
+    _discord(monkeypatch)
+    real = db.query_all
+
+    def with_failure(sql, params=None):
+        if "FROM lan_dm_failures" in sql:
+            return [{"discord_id": int(IN_GUILD), "code": 50007, "detail": "Cannot send",
+                     "failed_at": "2027-07-31 14:00:00"}]
+        return real(sql, params)
+    monkeypatch.setattr(db, "query_all", with_failure)
+    sign_in(client, STAFF)
+    r = client.get("/admin/captain-dms")
+    assert r.status_code == 200
+    assert f'data-dm-failed="{IN_GUILD}"' in r.text and "DMs are closed to the bot" in r.text
+    assert "Able (Alpha)" in r.text

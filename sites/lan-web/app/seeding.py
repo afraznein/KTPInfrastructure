@@ -83,18 +83,21 @@ def get_team_ballot(voting_team_id: int) -> dict[int, int]:
     return {r["ranked_team_id"]: r["rank_pos"] for r in rows}
 
 
-def compute_and_store():
+def compute_and_store(staff_request=None):
     """Compute seeds from current ballots and write them onto lan_teams.seed.
     Only public teams are seeded; any other team in this edition loses a stale seed."""
-    from . import db
+    from . import admin_audit, db
     cond, params = event_field.where(scheduled=False)
     ids = [t["id"] for t in db.query_all(f"SELECT id FROM lan_teams WHERE {cond}", params)]
     ballots = get_all_ballots()
     standing, score, weight = compute_seeds(ballots, ids)
-    with db.get_conn() as conn, conn.cursor() as cur:
-        cur.execute("UPDATE lan_teams SET seed=NULL WHERE edition=%s", (edition(),))
-        for seed, tid in enumerate(standing, 1):
-            cur.execute("UPDATE lan_teams SET seed=%s WHERE id=%s", (seed, tid))
+    stmts = [("UPDATE lan_teams SET seed=NULL WHERE edition=%s", (edition(),))]
+    stmts += [("UPDATE lan_teams SET seed=%s WHERE id=%s", (seed, tid))
+              for seed, tid in enumerate(standing, 1)]
+    if staff_request is not None:
+        stmts.append(admin_audit.stmt_request(staff_request, "seeds_compute", "seeds", None,
+                                              ",".join(str(t) for t in standing)))
+    db.execute_all(stmts)
     return standing, score, weight
 
 

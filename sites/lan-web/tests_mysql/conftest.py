@@ -3,7 +3,8 @@
 The tests/ suite answers SQL with fakes, so the keys, foreign keys, generated
 columns and INSERT ... SELECT guards registration depends on are only ever
 exercised here. Run only when LAN_WEB_MYSQL_TESTS=1 and LAN_DB_* point at a
-throwaway database: every test empties the tables it uses."""
+throwaway database: every test empties the tables it uses. The name must end
+in _test and LAN_WEB_ENV must not be prod, or nothing runs."""
 import os
 import sys
 from dataclasses import replace
@@ -21,7 +22,14 @@ import app.main  # noqa: E402,F401  -- every route module loaded before settings
 if os.environ.get("LAN_WEB_MYSQL_TESTS") != "1":
     collect_ignore_glob = ["test_*.py"]
 
-from mysql_helpers import EDITION, STAFF  # noqa: E402
+from mysql_helpers import EDITION, STAFF, unsafe_database  # noqa: E402
+
+if os.environ.get("LAN_WEB_MYSQL_TESTS") == "1":
+    from app.config import settings as _settings
+    _why = unsafe_database(_settings.db_name, _settings.env)
+    if _why:
+        pytest.exit(f"Refusing to run the MySQL tests: {_why}. They delete every team, player "
+                    "and staff-log row in the database LAN_DB_* names.", returncode=2)
 
 # Children before parents, so the deletes never trip a foreign key.
 TABLES = ["lan_player_aliases", "lan_admin_audit", "lan_players", "lan_invites", "lan_teams",

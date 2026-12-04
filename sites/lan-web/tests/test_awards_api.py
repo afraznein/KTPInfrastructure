@@ -49,7 +49,7 @@ def award_db(fake_db):
     # be queried, which is a stronger claim than the field being absent.
     fake_db.add("FROM lan_award_votes v",
                 lambda p: (fake_db.tallied.append(p[0]), TALLY)[1])
-    fake_db.add("SELECT is_open FROM lan_awards WHERE id", OPEN_AWARD)
+    fake_db.add("SELECT is_open, kind FROM lan_awards WHERE id", OPEN_AWARD)
     return fake_db
 
 
@@ -104,7 +104,7 @@ def test_signed_out_vote_is_refused_and_writes_nothing(client, award_db):
 
 def test_voting_in_a_closed_category_is_refused(client, fake_db):
     fake_db.add("WHERE p.discord_id", IDENT)
-    fake_db.add("SELECT is_open FROM lan_awards WHERE id", SHUT_AWARD)
+    fake_db.add("SELECT is_open, kind FROM lan_awards WHERE id", SHUT_AWARD)
     sign_in(client, DID, "nein")
     r = client.post("/api/awards/vote", json={"award_id": 8, "target_id": 2})
     assert r.status_code == 409
