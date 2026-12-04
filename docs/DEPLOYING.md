@@ -159,10 +159,11 @@ When deploying to a new bare metal server, use the provisioning script to config
 # 1. SSH to new server as root
 ssh root@<NEW_SERVER_IP>
 
-# 2. Download and run provisioning script
-curl -O https://raw.githubusercontent.com/afraznein/KTPInfrastructure/main/provision/provision-gameserver.sh
-chmod +x provision-gameserver.sh
-sudo ./provision-gameserver.sh -y
+# 2. Clone the repo and run the provisioning script from it. It installs the
+#    CPU-pinning template and the fleet-health alerter from the rest of the
+#    tree, so a lone downloaded copy refuses to start.
+git clone https://github.com/afraznein/KTPInfrastructure.git
+sudo ./KTPInfrastructure/provision/provision-gameserver.sh -y
 
 # 3. Reboot to activate lowlatency kernel
 sudo reboot

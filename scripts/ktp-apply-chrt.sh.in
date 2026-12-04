@@ -13,6 +13,9 @@
 # governor must be re-asserted after boot (this runs at OnBootSec=60 + every 5m).
 # Done before the no-servers early-exit so it holds even with servers stopped.
 for g in /sys/devices/system/cpu/cpu*/cpufreq/scaling_governor; do
+    # A guest with no cpufreq leaves the glob literal, and a failed redirect reports
+    # before its own 2>/dev/null applies.
+    [ -w "$g" ] || continue
     [ "$(cat "$g" 2>/dev/null)" != performance ] && echo performance > "$g" 2>/dev/null
 done
 
