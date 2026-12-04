@@ -5,7 +5,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import RedirectResponse
 from starlette.concurrency import run_in_threadpool
 
-from .. import admin_audit, auth, bracket, common, db, notify, parse, seeding, stations
+from .. import admin_audit, auth, bracket, common, db, forfeits, notify, parse, result_flags, seeding, stations
 from .. import schedule as sched
 from ..config import edition
 from ..templating import templates
@@ -41,8 +41,10 @@ def bracket_page(request: Request):
             "station": r.get("station"), "map": r.get("map"),
         })
     locked = bracket.locked_series(slots)
+    known = forfeits.kinds("bracket") if any(forfeits.is_forfeit(s) for s in slots) else {}
     for s in slots:
         s["locked"] = s["mkey"] in locked
+        s["forfeit"] = forfeits.label(s, s["mkey"], known)
     by = {s["mkey"]: s for s in slots}
 
     # playoff seeds → seed chips + the bye/drop "round-1" boxes that make the
@@ -162,6 +164,9 @@ def bracket_page(request: Request):
         am_captain=bool(ident and ident["is_captain"]),
         preview=seeding.get_setting("preview_banner") == "1",
         auto_refresh=60,
+        result_notices=result_flags.notices("bracket", [
+            dict(r, ref=k, label=bracket.BY_KEY.get(k, {}).get("label", k))
+            for k, r in db_rows.items()], ident),
     )
     return templates.TemplateResponse(request, "bracket.html", ctx)
 
@@ -195,6 +200,23 @@ async def report(request: Request):
                               staff_request=request if staff else None)
     except bracket.SeriesLocked as e:
         raise HTTPException(403, str(e))
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    if not staff:
+        other = row["team_b_id"] if ident["team_id"] == row["team_a_id"] else row["team_a_id"]
+        await run_in_threadpool(result_flags.tell_other_captain, "bracket", mkey, other,
+                                sa, sb, str(request.url_for("bracket")))
+    return RedirectResponse(url=request.url_for("bracket"), status_code=303)
+
+
+@router.post("/admin/bracket/forfeit", name="bracket_forfeit")
+async def bracket_forfeit(request: Request):
+    """Staff: record a series as a forfeit or a no-show; the winner advances."""
+    auth.require_admin(request)
+    f = await request.form()
+    try:
+        bracket.record_forfeit((f.get("mkey") or "").strip(), (f.get("winner") or "").strip(),
+                               (f.get("kind") or "").strip(), request)
     except ValueError as e:
         raise HTTPException(400, str(e))
     return RedirectResponse(url=request.url_for("bracket"), status_code=303)

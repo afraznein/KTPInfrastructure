@@ -6,7 +6,7 @@ sees released batches; for the current edition, only once stats_published is
 on. A past edition's released reports stay public."""
 from fastapi import APIRouter, HTTPException, Request
 
-from .. import match_reports
+from .. import config, match_reports, report_stats
 from ..templating import templates
 
 router = APIRouter()
@@ -28,7 +28,32 @@ def reports_index(request: Request):
         days.setdefault(r["day"], []).append(r)
     return templates.TemplateResponse(
         request, "match_report_index.html",
-        {"days": days, "is_staff": staff, "published": published},
+        {"days": days, "is_staff": staff, "published": published,
+         "held": match_reports.held() if staff else []},
+        headers=_HEADERS)
+
+
+@router.get("/stats", name="lan_stats", include_in_schema=False)
+def stats_page(request: Request, edition: str = "", sort: str = "kills"):
+    """The player leaderboard, pooled from the reports this viewer may see."""
+    staff, published = match_reports.access(request)
+    ed = report_stats.edition_or_current(edition)
+    try:
+        report_rows = report_stats.rows(ed, staff, published)
+        board = report_stats.pool(report_rows)
+        failed = False
+    except Exception:
+        report_rows, board, failed = [], report_stats.pool([]), True
+    sort = sort if sort in report_stats.SORTS else "kills"
+    return templates.TemplateResponse(
+        request, "stats.html",
+        {"board": board, "players": report_stats.ordered(board["players"], sort), "sort": sort,
+         "edition": ed, "is_staff": staff,
+         "edition_label": (config.edition_name() if ed == config.edition()
+                           else config.edition_label(ed)),
+         "published": published, "failed": failed, "labels": report_stats.LABELS,
+         "preview": staff and any(not match_reports.publicly_visible(
+             {"released_at": r["released_at"], "edition": ed}, published) for r in report_rows)},
         headers=_HEADERS)
 
 

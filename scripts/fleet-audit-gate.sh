@@ -331,15 +331,25 @@ health_reason="$("$py" - "${KTP_GATE_LONG_OPEN_DAYS:-3}" "${KTP_GATE_HEALTH_STAL
 import json, sys, time
 from datetime import datetime
 days, stale_h = float(sys.argv[1]), float(sys.argv[2])
+# Every run, not once: this leg watches the watcher, and a watcher whose state
+# cannot be read is blind for as long as that lasts.
 try:
     doc = json.load(open("health-state.json", encoding="utf-8"))
+except FileNotFoundError:
+    print("Health state file is missing; the health check's state could not be read. ")
+    sys.exit(0)
 except Exception:
-    sys.exit(0)                      # absent or unreadable: nothing to say
+    print("Health state file is unreadable or empty; the health check's state could not be read. ")
+    sys.exit(0)
+if not isinstance(doc, dict) or not doc:
+    print("Health state file is empty; the health check's state could not be read. ")
+    sys.exit(0)
 fmt = "%Y-%m-%d %H:%M:%S"
 now = time.time()
 try:
-    updated = datetime.strptime(doc.get("updated_at", ""), fmt).timestamp()
+    updated = datetime.strptime(str(doc.get("updated_at", "")), fmt).timestamp()
 except ValueError:
+    print("Health state has no readable updated_at; cannot tell whether the health check is writing. ")
     sys.exit(0)
 if now - updated > stale_h * 3600:
     print("Health check has not written for %dh. " % ((now - updated) // 3600))

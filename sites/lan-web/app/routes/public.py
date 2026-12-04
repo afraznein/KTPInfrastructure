@@ -8,7 +8,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import JSONResponse, RedirectResponse, Response
 
 from .. import auth, bracket as bkt
-from .. import common, db, ics, registration, seeding
+from .. import common, db, ics, registration, roster_history, seeding
 from .. import schedule as sched
 from ..config import edition, settings
 from ..templating import templates
@@ -132,6 +132,8 @@ def team_detail(request: Request, team_id: int):
         team=team,
         pending=pending,
         players=players,
+        # A team nobody has approved is not public, so it gets no public links.
+        profile_urls={} if pending else roster_history.profile_urls([team_id], settings.edition),
         saturday=saturday,
         sunday=sunday,
         sat_hidden=sat_hidden,

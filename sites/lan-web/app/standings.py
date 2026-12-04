@@ -2,7 +2,11 @@
 
 Order: wins -> head-to-head (within the tied group) -> Buchholz (sum of
 opponents' wins) -> score differential -> seed. Pure function over team
-rows + final match rows; unit-tested."""
+rows + final match rows; unit-tested.
+
+A forfeit or no-show (final, a winner, no score) is a win and a loss like any
+other for the record, head-to-head and Buchholz, and adds nothing to either
+side's differential."""
 from __future__ import annotations
 
 from fractions import Fraction
@@ -13,18 +17,29 @@ def compute_standings(teams: list[dict], matches: list[dict]) -> list[dict]:
     by_id = {t["id"]: t for t in teams}
     stat = {
         t["id"]: {"team": t, "played": 0, "wins": 0, "losses": 0, "draws": 0,
-                  "pf": 0, "pa": 0, "opps": [], "results": {}}
+                  "pf": 0, "pa": 0, "opps": [], "results": {}, "forfeit_wins": 0}
         for t in teams
     }
 
     for m in matches:
-        if m.get("status") != "final" or m.get("score_a") is None or m.get("score_b") is None:
+        if m.get("status") != "final":
             continue
         a, b = m["team_a_id"], m["team_b_id"]
         if a not in stat or b not in stat:
             continue
-        sa, sb = m["score_a"], m["score_b"]
         sta, stb = stat[a], stat[b]
+        if m.get("score_a") is None or m.get("score_b") is None:
+            won = m.get("winner_team_id")
+            if won not in (a, b):
+                continue
+            lost = b if won == a else a
+            sta["played"] += 1; stb["played"] += 1
+            sta["opps"].append(b); stb["opps"].append(a)
+            stat[won]["wins"] += 1; stat[lost]["losses"] += 1
+            stat[won]["results"][lost] = "W"; stat[lost]["results"][won] = "L"
+            stat[won]["forfeit_wins"] += 1
+            continue
+        sa, sb = m["score_a"], m["score_b"]
         sta["played"] += 1; stb["played"] += 1
         sta["pf"] += sa; sta["pa"] += sb
         stb["pf"] += sb; stb["pa"] += sa

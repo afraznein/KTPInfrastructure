@@ -83,6 +83,14 @@ and nothing else about payment). Everything is scoped to `LAN_EDITION`.
 - `LAN_TIMEZONE` (an IANA name such as `America/Denver`) sets the zone for page
   footers and staff Discord posts, with its own abbreviation and daylight saving.
   Unset, or a name the system does not know, keeps the fixed UTC-4 "EDT" stamp.
+- Those environment values are the defaults. Master staff set the terms in force
+  (open or closed, close date, roster max, team cap, seats, fee) on `/admin/terms`,
+  stored per edition in `lan_settings` as `terms:<edition>:<name>`; an emptied
+  value falls back to the environment's. The same page keeps the edition record
+  (`lan_editions`: name, dates, venue, time zone, map pool, server count, roster
+  lock); its name and time zone override `LAN_EDITION_NAME` and `LAN_TIMEZONE`.
+  Every change is in the staff action log. If the stored terms cannot be read,
+  registration counts as closed.
 - A registered team is public only once staff approve it; renaming it sends it
   back. Teams staff add by hand are public as before.
 - Invite links are single-use, bound to one team, and dead once registration

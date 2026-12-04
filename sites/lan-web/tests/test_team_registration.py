@@ -47,6 +47,10 @@ CREATE TABLE lan_admin_audit (
   id INTEGER PRIMARY KEY AUTOINCREMENT, actor, actor_name, action, target, old_value, new_value,
   at TEXT DEFAULT CURRENT_TIMESTAMP);
 CREATE UNIQUE INDEX uq_lan_players_id_edition ON lan_players (id, edition);
+CREATE TABLE lan_settings (k TEXT PRIMARY KEY, v TEXT);
+CREATE TABLE lan_editions (
+  edition TEXT PRIMARY KEY, name TEXT, starts_on TEXT, ends_on TEXT, venue_name TEXT,
+  venue_address TEXT, timezone TEXT, map_pool TEXT, server_count INTEGER, rosters_lock_at TEXT);
 CREATE TABLE lan_player_aliases (
   id INTEGER PRIMARY KEY AUTOINCREMENT, edition TEXT NOT NULL, player_id INTEGER NOT NULL,
   steam_id TEXT NOT NULL, reason TEXT NOT NULL, created_by INTEGER NOT NULL, created_by_name TEXT,
@@ -291,7 +295,7 @@ def test_the_team_cap_refuses_one_more(client, sdb, cfg):
     assert sdb.count("lan_teams") == 1
 
 
-def test_an_unreadable_close_date_counts_as_closed():
+def test_an_unreadable_close_date_counts_as_closed(fake_db):
     s = replace(config.settings, registration_enabled=True, registration_closes="next friday")
     old = registration.settings
     registration.settings = s

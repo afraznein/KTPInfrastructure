@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
+<title>Player stats · {{ edition_label }} · WSDoD</title>
+<link rel="stylesheet" href="{{ url_for('static', path='report.css') }}">
+</head>
+<body>
+{%- macro pct(v) -%}{{ '—' if v is none else '%.1f%%'|format(v * 100) }}{%- endmacro -%}
+{%- macro num(v) -%}{{ '—' if v is none else '{:,}'.format(v) }}{%- endmacro -%}
+{%- macro col(key, text) -%}<th class="r"><a href="{{ url_for('lan_stats') }}?edition={{ edition }}&amp;sort={{ key }}"{% if sort == key %} aria-current="true"{% endif %}>{{ text }}{% if sort == key %} ▾{% endif %}</a></th>{%- endmacro -%}
+{% set show_a = 'assists' not in board.missing %}
+{% set show_b = 'cap_breaks' not in board.missing %}
+<div class="wrap">
+  <div class="brand"><span><b>WSDoD</b> · World Series of DoD</span>
+    <span><a class="pill" href="{{ url_for('match_reports_index') }}">Match reports</a>
+    <a class="pill" href="{{ url_for('schedule') }}">Event pages</a></span></div>
+  <div class="eyebrow">Player stats · {{ edition_label }}</div>
+  <h1>Leaderboard</h1>
+  <p class="facts">Every player's numbers added up across {{ board.matches }} released match report{{ '' if board.matches == 1 else 's' }}. Official matches only. Updated when staff release a night's reports.</p>
+
+  {% if preview %}<div class="preview">Staff preview. This includes reports the public cannot see yet.</div>{% endif %}
+  {% if failed %}<section class="panel"><p class="note">Stats are not available right now.</p></section>
+  {% elif not board.players %}
+  <section class="panel"><p class="note">No stats yet. They appear the night after the first day's matches, once staff release that day's reports.</p></section>
+  {% else %}
+  <section class="panel">
+    <h2>Players</h2>
+    <div class="scroll"><table>
+      <thead><tr><th>#</th><th>Player</th><th>Team</th>{{ col('matches', 'GP') }}{{ col('kills', 'K') }}{{ col('deaths', 'D') }}{{ col('plus_minus', '+/−') }}{{ col('kd', 'K/D') }}{% if show_a %}{{ col('assists', 'A') }}{% endif %}{{ col('headshots', 'HS') }}{{ col('hs_pct', 'HS%') }}{{ col('damage_dealt', 'Dmg') }}{{ col('damage_per_match', 'Dmg/GP') }}{{ col('accuracy', 'Acc') }}{{ col('capture_credits', 'Caps') }}{% if show_b %}{{ col('cap_breaks', 'Breaks') }}{% endif %}{{ col('team_kills', 'TK') }}</tr></thead>
+      <tbody>
+      {% for p in players %}
+        <tr><td>{{ loop.index }}</td><td>{{ p.name }}</td><td>{{ p.team }}</td>
+          <td class="r">{{ p.matches }}</td><td class="r">{{ num(p.kills) }}</td><td class="r">{{ num(p.deaths) }}</td>
+          <td class="r">{{ '%+d'|format(p.plus_minus) }}</td><td class="r">{{ '—' if p.kd is none else '%.2f'|format(p.kd) }}</td>
+          {% if show_a %}<td class="r">{{ num(p.assists) }}</td>{% endif %}
+          <td class="r">{{ num(p.headshots) }}</td><td class="r">{{ pct(p.hs_pct) }}</td>
+          <td class="r">{{ num(p.damage_dealt) }}</td><td class="r">{{ '—' if p.damage_per_match is none else '{:,.0f}'.format(p.damage_per_match) }}</td>
+          <td class="r">{{ pct(p.accuracy) }}</td><td class="r">{{ num(p.capture_credits) }}</td>
+          {% if show_b %}<td class="r">{{ num(p.cap_breaks) }}</td>{% endif %}
+          <td class="r">{{ num(p.team_kills) }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+    <p class="note">GP is matches played. Accuracy is all hits over all shots. No rating is shown here: KTPR is worked out after the event.</p>
+    {% if board.missing %}<p class="note missing">Not shown, because these reports do not carry it: {% for m in board.missing %}{{ labels[m] }}{{ ', ' if not loop.last }}{% endfor %}.</p>{% endif %}
+    {% if board.partial %}<p class="note partial">Incomplete, because some reports do not carry it: {% for m in board.partial %}{{ labels[m] }}{{ ', ' if not loop.last }}{% endfor %}.</p>{% endif %}
+  </section>
+
+  {% if board.weapons %}
+  <section class="panel">
+    <h2>Weapons</h2>
+    <div class="scroll"><table>
+      <thead><tr><th>Weapon</th><th class="r">Kills</th><th class="r">HS</th><th class="r">Dmg</th><th class="r">Acc</th><th>Most kills</th></tr></thead>
+      <tbody>
+      {% for w in board.weapons %}
+        <tr><td>{{ w.weapon }}</td><td class="r">{{ num(w.kills) }}</td><td class="r">{{ num(w.headshots) }}</td>
+          <td class="r">{{ num(w.damage_dealt) }}</td><td class="r">{{ pct(w.accuracy) }}</td>
+          <td>{% if w.top_name %}{{ w.top_name }} ({{ w.top_kills }}){% else %}—{% endif %}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+  </section>
+  {% endif %}
+  {% endif %}
+</div>
+</body>
+</html>

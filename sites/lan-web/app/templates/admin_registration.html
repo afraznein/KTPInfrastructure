@@ -1,4 +1,5 @@
 {% extends "admin_base.html" %}
+{% import "_roster_history.html" as rh %}
 {% block title %}WSDoD / Staff / Registration{% endblock %}
 {% block content %}
   <section class="chapter">
@@ -16,21 +17,28 @@
       <table>
         <tbody>
           <tr><td>Registration</td><td><strong>{{ 'OPEN' if reg.open else 'closed' }}</strong>{% if not reg.open %} — {{ reg.reason }}{% endif %}
-            {% if reg.bad_close %}<span style="color:var(--alert);"> LAN_REGISTRATION_CLOSES is set but unreadable, so registration counts as closed.</span>{% endif %}</td></tr>
-          <tr><td>Closes</td><td>{{ reg.closes_at or 'not set (open while LAN_REGISTRATION=1)' }}</td></tr>
+            {% if reg.bad_close %}<span style="color:var(--alert);"> The close date is set but unreadable, so registration counts as closed.</span>{% endif %}</td></tr>
+          <tr><td>Closes</td><td>{{ reg.closes_at or 'not set (no close date)' }}</td></tr>
           <tr><td>Roster max</td><td>{{ reg.roster_max }} (subs included)</td></tr>
           <tr><td>Team cap</td><td>{{ reg.team_cap or 'not set' }} · {{ teams|length }} teams in this edition</td></tr>
           <tr><td>Entry fee</td><td>{{ reg.entry_fee or 'TBA' }}</td></tr>
-          <tr><td>Seats</td><td><strong>{{ seats.taken }}</strong> confirmed players of {{ seats.total }} seats{% if seats.full %} <span style="color:var(--alert);">· full</span>{% endif %} (subs included; <code>LAN_SEATS</code>)</td></tr>
+          <tr><td>Seats</td><td><strong>{{ seats.taken }}</strong> confirmed players of {{ seats.total }} seats{% if seats.full %} <span style="color:var(--alert);">· full</span>{% endif %} (subs included)</td></tr>
           <tr><td>Players</td><td>{{ confirmed }} confirmed · {{ invited }} invites not yet accepted</td></tr>
           <tr><td>Entry fee paid</td><td><strong>{{ fee.paid }}</strong> paid · <strong{% if fee.unpaid %} style="color:var(--alert);"{% endif %}>{{ fee.unpaid }}</strong> unpaid · {{ fee.confirmed }} confirmed</td></tr>
         </tbody>
       </table>
-      <p style="font-size:12px;color:var(--ink-faint);">All of these are environment settings (<code>LAN_REGISTRATION</code>, <code>LAN_REGISTRATION_CLOSES</code>,
-        <code>LAN_ROSTER_MAX</code>, <code>LAN_TEAM_CAP</code>, <code>LAN_ENTRY_FEE</code>). A registered team is public only once approved.
+      <p style="font-size:12px;color:var(--ink-faint);">Master staff set these terms, and the event's dates and venue, on
+        {% if is_master %}<a href="{{ url_for('admin_terms') }}">Edition and registration terms</a>{% else %}the Edition and registration terms page{% endif %};
+        the server's environment settings are only the defaults. A registered team is public only once approved.
         A new link for an invite replaces the old one, which stops working. Approvals, new links, removals and paid marks go in the
         <a href="{{ url_for('admin_audit_log') }}">staff action log</a>.
         Paid is a flag staff set by hand once a fee is received off-site; no payment details are kept here.</p>
+
+      <p style="font-size:12px;color:var(--ink-faint);">Under each confirmed player: earlier LAN teams, league stints, and whether the league
+        has them suspended right now. A league suspension is shown for your decision and blocks nothing here; "unknown" means the league
+        could not say, not that the player is clear.
+        {% if league_flagged %}<strong style="color:var(--alert);">{{ league_flagged }} player{{ '' if league_flagged == 1 else 's' }} on these rosters {{ 'is' if league_flagged == 1 else 'are' }} suspended in the league.</strong>{% endif %}
+        {% if history.league_unavailable %}<span style="color:var(--alert);">The league could not be read for at least one player just now.</span>{% endif %}</p>
 
       {% if links %}
       <div style="border:2px dashed var(--olive);padding:10px 14px;margin:14px 0;">
@@ -66,7 +74,8 @@
         <thead><tr><th>Alias</th><th>Role</th><th>Status</th><th>Fee</th><th>Discord</th><th>SteamID</th><th></th></tr></thead>
         <tbody>
           {% for p in t.players %}
-          <tr id="player-{{ p.id }}"><td>{{ p.display_name }}</td>
+          {% set h = history.players.get(id64_of(p.steam_id)) if p.steam_id else none %}
+          <tr id="player-{{ p.id }}"><td>{{ p.display_name }}{{ rh.line(h) }}{{ rh.suspension(h) }}</td>
             <td>{{ 'captain' if p.is_captain else ('sub' if p.is_sub else 'player') }}</td>
             <td style="color:var(--olive);">confirmed</td>
             <td style="white-space:nowrap;">{% if p.confirmed %}

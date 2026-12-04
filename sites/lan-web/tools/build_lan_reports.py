@@ -2,6 +2,7 @@
 """Nightly match-report batch: one run per day, after that day's last match.
 
     python tools/build_lan_reports.py build   --day 2027-07-31 [--dry-run] [--rerun]
+                                              [--exclude MATCH] [--include MATCH]
     python tools/build_lan_reports.py release --day 2027-07-31 --by <staff name>
     python tools/build_lan_reports.py withdraw --day 2027-07-31
     python tools/build_lan_reports.py status
@@ -11,9 +12,16 @@ runs each through scripts/build_public_report_v1.py, and replaces that day's
 rows in ktp_lan. The new reports are visible to staff only. `release` is the
 staff sign-off that lets the public see them, once stats_published is on.
 
-It refuses to run while any match is live, or while one of the day's matches
-has an unfinished half, so generation never competes with play on the box.
-There is no per-match mode on purpose.
+Only official `.ktp` matches get a report. Any other match of the day is held
+and listed, and is built only once someone names it with --include. A match
+with a half that never ended is held the same way, and --exclude holds any
+match by hand, so one bad match never stops the night. Both flags are
+remembered for later runs. Held matches show under `status` and, to staff,
+on /reports/.
+
+It refuses to run while any match is live, so generation never competes with
+play on the box; a crashed half that still looks live is cleared by excluding
+its match. There is no per-match mode on purpose.
 
 Runbook: docs/runbooks/LAN_MATCH_REPORTS.md."""
 from __future__ import annotations
@@ -33,6 +41,14 @@ from app.config import settings  # noqa: E402
 
 # A half with no end time that started this recently is a game in progress.
 LIVE_WINDOW_HOURS = 6
+
+# KTPMatchHandler's type for a `.ktp` match. Named, never "not a scrim": the
+# column is nullable, and an exclusion list would let an untyped match through.
+OFFICIAL_MATCH_TYPES = (0,)
+
+HELD_EXCLUDED = "excluded"
+HELD_TYPE = "match_type"
+HELD_UNFINISHED = "unfinished"
 
 
 class Refused(RuntimeError):
@@ -67,16 +83,21 @@ class StatsSource:
             cur.execute(sql, params)
             return list(cur.fetchall())
 
-    def live_halves(self) -> int:
-        row = self._all(
-            "SELECT COUNT(*) AS n FROM ktp_matches WHERE end_time IS NULL "
-            "AND start_time >= NOW() - INTERVAL %s HOUR", (LIVE_WINDOW_HOURS,))
-        return int(row[0]["n"])
+    def live_matches(self) -> list[str]:
+        rows = self._all(
+            "SELECT DISTINCT match_id FROM ktp_matches WHERE end_time IS NULL "
+            "AND start_time >= NOW() - INTERVAL %s HOUR ORDER BY match_id",
+            (LIVE_WINDOW_HOURS,))
+        return [r["match_id"] for r in rows]
 
     def day_matches(self, day: dt.date) -> list[dict]:
+        official = ", ".join(str(int(t)) for t in OFFICIAL_MATCH_TYPES)
         return self._all(
             "SELECT match_id, MIN(start_time) AS started, "
-            "SUM(end_time IS NULL) AS open_halves FROM ktp_matches "
+            "SUM(end_time IS NULL) AS open_halves, "
+            f"SUM(match_type IN ({official})) AS official_halves, "
+            "GROUP_CONCAT(DISTINCT match_type ORDER BY match_type) AS match_types "
+            "FROM ktp_matches "
             "WHERE half > 0 AND start_time >= %s AND start_time < %s "
             "GROUP BY match_id ORDER BY started",
             (day, day + dt.timedelta(days=1)))
@@ -93,25 +114,61 @@ def roster(edition: str) -> dict[str, dict]:
             for k, v in identity.steam_map(edition).items()}
 
 
-def plan_batch(source, day: dt.date) -> list[str]:
-    """The day's match ids, or Refused. Read-only."""
-    live = source.live_halves()
+def roster_ids(edition: str) -> dict[tuple, int]:
+    """{(team, alias): roster row id}. An alias two players on one team share
+    names neither of them, so it is left out rather than guessed."""
+    seen: dict[tuple, set] = {}
+    for v in identity.steam_map(edition).values():
+        seen.setdefault((v["team"], v["name"]), set()).add(v["player_id"])
+    return {k: next(iter(ids)) for k, ids in seen.items() if len(ids) == 1}
+
+
+def staff_scope(edition: str) -> tuple[set, set]:
+    """(held, included): what staff decided on earlier runs."""
+    rows = db.query_all(
+        "SELECT match_key, decision FROM lan_report_scope WHERE edition=%s AND by_staff=1",
+        (edition,)) or []
+    return ({r["match_key"] for r in rows if r["decision"] == "hold"},
+            {r["match_key"] for r in rows if r["decision"] == "include"})
+
+
+def plan_batch(source, day: dt.date, held=frozenset(), included=frozenset()) -> tuple[list, list]:
+    """(match ids to build, held matches with why), or Refused. Read-only.
+    The ids are (match id, is official): an included match builds without being one."""
+    live = [m for m in source.live_matches() if m not in held]
     if live:
-        raise Refused(f"{live} half/halves still live; run after the last match ends")
+        raise Refused(f"still live: {', '.join(live)}; run after the last match ends. "
+                      "If one of these crashed and will never finish, hold it with --exclude")
     matches = source.day_matches(day)
     if not matches:
         raise Refused(f"no matches recorded on {day}")
-    unfinished = [m["match_id"] for m in matches if int(m["open_halves"] or 0)]
-    if unfinished:
-        raise Refused(f"unfinished on {day}: {', '.join(unfinished)}")
-    return [m["match_id"] for m in matches]
+    build, holds = [], []
+    for m in matches:
+        key = m["match_id"]
+        if key in held:
+            holds.append({"match_key": key, "reason": HELD_EXCLUDED,
+                          "detail": "held by staff; --include releases it"})
+        elif not int(m.get("official_halves") or 0) and key not in included:
+            types = m.get("match_types")
+            holds.append({"match_key": key, "reason": HELD_TYPE,
+                          "detail": f"not an official .ktp match (type {types if types is not None else 'unset'}); "
+                                    "--include builds it"})
+        elif int(m["open_halves"] or 0):
+            holds.append({"match_key": key, "reason": HELD_UNFINISHED,
+                          "detail": "a half has no end time"})
+        else:
+            build.append((key, bool(int(m.get("official_halves") or 0))))
+    return build, holds
 
 
-def build_day(source, day: dt.date, edition: str, generator, roster_map) -> dict:
+def build_day(source, day: dt.date, edition: str, generator, roster_map,
+              held=frozenset(), included=frozenset(), ids_by_name=None) -> dict:
     """Every report for the day, built in memory. A match that cannot be built
-    is listed under `failed` and the rest still build."""
+    is listed under `failed`, one left out on purpose under `held`, and the
+    rest still build."""
     reports, failed, summaries = [], [], []
-    for match_id in plan_batch(source, day):
+    ids, holds = plan_batch(source, day, held, included)
+    for match_id, official in ids:
         try:
             report, summary = report_build.build_report(
                 match_id, source.match_rows(match_id), roster_map, generator)
@@ -128,9 +185,15 @@ def build_day(source, day: dt.date, edition: str, generator, roster_map) -> dict
             "contract_version": report["contract_version"],
             "payload": payload,
             "payload_sha256": hashlib.sha256(payload.encode("utf-8")).hexdigest(),
+            "official": 1 if official else 0,
+            # Private, beside the report and never in it: the report is names only.
+            "player_ids": json.dumps({
+                p["name"]: (ids_by_name or {})[(teams[p["team_key"]], p["name"])]
+                for p in report["players"]
+                if (teams[p["team_key"]], p["name"]) in (ids_by_name or {})}, sort_keys=True),
         })
         summaries.append(summary)
-    return {"reports": reports, "failed": failed, "summaries": summaries}
+    return {"reports": reports, "failed": failed, "summaries": summaries, "held": holds}
 
 
 def existing_batch(edition: str, day: dt.date) -> dict | None:
@@ -139,7 +202,26 @@ def existing_batch(edition: str, day: dt.date) -> dict | None:
         "WHERE edition=%s AND day=%s", (edition, day))
 
 
-def write_day(edition: str, day: dt.date, built: dict) -> None:
+_SCOPE_UPSERT = (
+    "INSERT INTO lan_report_scope (edition, match_key, by_staff, day, decision, reason, detail) "
+    "VALUES (%s,%s,%s,%s,%s,%s,%s) ON DUPLICATE KEY UPDATE day=VALUES(day), "
+    "decision=VALUES(decision), reason=VALUES(reason), detail=VALUES(detail)")
+
+
+def scope_statements(edition: str, day: dt.date, built: dict, exclude=(), include=()) -> list:
+    """This run's staff decisions, then the day's own holds rewritten."""
+    out = [(_SCOPE_UPSERT, (edition, key, 1, day, "hold", HELD_EXCLUDED, "--exclude"))
+           for key in sorted(exclude)]
+    out += [(_SCOPE_UPSERT, (edition, key, 1, day, "include", "included", "--include"))
+            for key in sorted(include)]
+    out.append(("DELETE FROM lan_report_scope WHERE edition=%s AND day=%s AND by_staff=0",
+                (edition, day)))
+    out += [(_SCOPE_UPSERT, (edition, h["match_key"], 0, day, "hold", h["reason"], h["detail"]))
+            for h in built.get("held", []) if h["reason"] != HELD_EXCLUDED]
+    return out
+
+
+def write_day(edition: str, day: dt.date, built: dict, exclude=(), include=()) -> None:
     """Replace the day in one transaction. Rerunning a batch leaves it unreleased
     again, because staff have not looked at the new numbers."""
     statements = [
@@ -154,30 +236,47 @@ def write_day(edition: str, day: dt.date, built: dict) -> None:
     for r in built["reports"]:
         statements.append((
             "INSERT INTO lan_match_reports (match_key, edition, day, map_name, team_a, "
-            "team_b, contract_version, payload, payload_sha256) "
-            "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s) ON DUPLICATE KEY UPDATE "
+            "team_b, contract_version, payload, payload_sha256, official, player_ids) "
+            "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) ON DUPLICATE KEY UPDATE "
             "edition=VALUES(edition), day=VALUES(day), map_name=VALUES(map_name), "
             "team_a=VALUES(team_a), team_b=VALUES(team_b), "
             "contract_version=VALUES(contract_version), payload=VALUES(payload), "
-            "payload_sha256=VALUES(payload_sha256), built_at=CURRENT_TIMESTAMP",
+            "payload_sha256=VALUES(payload_sha256), official=VALUES(official), "
+            "player_ids=VALUES(player_ids), built_at=CURRENT_TIMESTAMP",
             (r["match_key"], r["edition"], r["day"], r["map_name"], r["team_a"],
-             r["team_b"], r["contract_version"], r["payload"], r["payload_sha256"])))
+             r["team_b"], r["contract_version"], r["payload"], r["payload_sha256"],
+             r["official"], r["player_ids"])))
+    statements += scope_statements(edition, day, built, exclude, include)
     db.execute_all(statements)
 
 
 def run_build(source, day: dt.date, edition: str, *, rerun: bool, dry_run: bool,
-              generator=None) -> dict:
+              generator=None, exclude=(), include=()) -> dict:
+    exclude, include = set(exclude), set(include)
+    if exclude & include:
+        raise Refused(f"both --exclude and --include name {', '.join(sorted(exclude & include))}")
     prior = existing_batch(edition, day)
     if prior and not rerun:
         raise Refused(f"{day} already has a batch; pass --rerun to rebuild it "
                       "(it goes back to staff preview until released again)")
     generator = generator or report_build.load_generator()
-    built = build_day(source, day, edition, generator, roster(edition))
-    if not built["reports"]:
+    was_held, was_included = staff_scope(edition)
+    # This run's flags win over what an earlier run remembered.
+    held = (was_held - include) | exclude
+    included = (was_included - exclude) | include
+    built = build_day(source, day, edition, generator, roster(edition), held, included,
+                      roster_ids(edition))
+    if not built["reports"] and not built["held"]:
         raise Refused(f"no report could be built for {day}: {built['failed']}")
     if not dry_run:
-        write_day(edition, day, built)
+        write_day(edition, day, built, exclude, include)
     return built
+
+
+def held_matches(edition: str) -> list[dict]:
+    return db.query_all(
+        "SELECT match_key, day, reason, detail, by_staff FROM lan_report_scope "
+        "WHERE edition=%s AND decision='hold' ORDER BY day, match_key", (edition,)) or []
 
 
 def release(edition: str, day: dt.date, by: str) -> None:
@@ -204,13 +303,19 @@ def main(argv=None) -> int:
     parser.add_argument("--by", default="")
     parser.add_argument("--rerun", action="store_true")
     parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--exclude", action="append", default=[], metavar="MATCH",
+                        help="hold this match out of the batch; remembered, repeatable")
+    parser.add_argument("--include", action="append", default=[], metavar="MATCH",
+                        help="build this match although it is not an official .ktp match, "
+                             "or release one held earlier; remembered, repeatable")
     args = parser.parse_args(argv)
     if args.action != "status" and not args.day:
         parser.error("--day is required")
     try:
         if args.action == "build":
             built = run_build(StatsSource(stats_connect()), args.day, args.edition,
-                              rerun=args.rerun, dry_run=args.dry_run)
+                              rerun=args.rerun, dry_run=args.dry_run,
+                              exclude=args.exclude, include=args.include)
             verb = "would write" if args.dry_run else "wrote"
             print(f"{verb} {len(built['reports'])} report(s) for {args.edition} {args.day}; "
                   "staff preview only until released")
@@ -221,6 +326,8 @@ def main(argv=None) -> int:
                       f"{s['teams']['team_b']}{note}")
             for f in built["failed"]:
                 print(f"  FAILED {f['match_key']}: {f['reason']}")
+            for h in built["held"]:
+                print(f"  HELD {h['match_key']}: {h['detail']}")
             return 1 if built["failed"] else 0
         if args.action == "release":
             release(args.edition, args.day, args.by)
@@ -235,6 +342,9 @@ def main(argv=None) -> int:
                     (args.edition,)):
                 state = f"released by {b['released_by']}" if b["released_at"] else "preview"
                 print(f"{b['day']}  {b['matches']} report(s)  {state}")
+            for h in held_matches(args.edition):
+                who = "staff" if h["by_staff"] else "batch"
+                print(f"HELD {h['day']}  {h['match_key']}  {h['reason']} ({who}): {h['detail']}")
     except Refused as exc:
         print(f"refused: {exc}")
         return 2

@@ -178,6 +178,26 @@ If neither `KTP_HLDS_HOST` nor `KTP_HLDS_SERVERFILES` is set, all tests
 skip cleanly with a message pointing at this README. Useful for `pytest`
 runs on a dev box without the hlds environment.
 
+## Skips must be in the skip baseline
+
+On the CI runner a skipped test looks exactly like a passing one, in the job
+result, the last-run marker and the heartbeat. So the Tier 2 job **fails on any
+skip that `skip_baseline.json` does not name**, checked by
+`scripts/tier2_skip_baseline.py` against the session report the conftest writes.
+
+- **Adding a test that can skip on the runner** (for example a case that skips
+  with `OWED: stage the ... build` until a test artifact is staged): add its
+  node id and a reason to `skip_baseline.json` **in the same PR**. Without it
+  that PR's own Tier 2 run goes red.
+- The node id is exactly what `pytest -v` prints, parameters included:
+  `tests/integration/test_x.py::test_name[param]`. The reason says why it may
+  skip and what ends it; an entry without one is refused.
+- **When a baselined test starts passing**, the job prints a
+  `Baselined skip now PASSES` notice and stays green. Remove the entry then
+  (for an `OWED` case, in the PR or follow-up that stages the build).
+- A skip that only fires off the runner (Mode 3, a missing optional tool)
+  does not need an entry; the check runs only in CI.
+
 ## Test surface (Session 2 — spine)
 
 | # | Name | Asserts |
@@ -203,6 +223,21 @@ contract `DoD-hud-observer/backend/src/handler/ingest.ts` reads from."
 Follow-up PRs (out of first-cut scope): DODX-forward consumption, alt
 match-type variants, half-2 transition + score carryover, flag events,
 roster dump, auth-rejection path.
+
+## Test surface — plugin state across map changes
+
+`test_map_change_plugin_state.py` drives real map changes against the
+KTPWitness 1.9.0 probe (see `witness/README.md`).
+
+| Test | Asserts |
+|------|---------|
+| `test_console_changelevel_control_fires_next_map_init_task` | Ungated control: a console `changelevel` reaches the next map's `plugin_init` and its task fires. |
+| `test_precache_state_survives_to_plugin_init_on_two_later_maps` | KTPAMXX#202: an Array, a task and an `RH_SV_Rcon` hook created in `plugin_precache` survive to `plugin_init` on map B and map C. |
+| `test_map_change_inside_task_keeps_next_map_init_task[map\|changelevel]` | KTPAMXX#203: a map change run from inside a task callback does not wipe the task the next map's `plugin_init` arms. |
+
+The last two SKIP until the runner core is build 6070 or later, and name the
+core they found. `KTP_MAPCHANGE_PROBE_FORCE=1` runs them on any core; on an
+older core they must fail.
 
 ## Future sessions
 
