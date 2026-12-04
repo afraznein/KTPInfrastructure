@@ -3,7 +3,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import RedirectResponse
 from starlette.concurrency import run_in_threadpool
 
-from .. import admin_audit, auth, bracket, common, db, event_field, notify, parse, result_flags, seeding, standings, stations
+from .. import admin_audit, auth, bracket, common, db, event_field, forfeits, notify, parse, result_flags, seeding, standings, stations
 from .. import schedule as sched
 from ..templating import templates
 
@@ -17,6 +17,9 @@ def schedule_page(request: Request):
     if held:
         return held
     matches = sched.get_matches()
+    known = forfeits.kinds("schedule") if any(forfeits.is_forfeit(m) for m in matches) else {}
+    for m in matches:
+        m["forfeit"] = forfeits.label(m, m["id"], known)
     cond, params = event_field.where()
     teams = db.query_all(f"SELECT id, name, tag, seed FROM lan_teams WHERE {cond}",
                          params) if matches else []
@@ -89,6 +92,22 @@ async def report(request: Request):
         other = m["team_b_id"] if ident["team_id"] == m["team_a_id"] else m["team_a_id"]
         await run_in_threadpool(result_flags.tell_other_captain, "schedule", match_id, other,
                                 sa, sb, str(request.url_for("schedule")))
+    return RedirectResponse(url=request.url_for("schedule"), status_code=303)
+
+
+@router.post("/admin/schedule/forfeit", name="schedule_forfeit")
+async def schedule_forfeit(request: Request):
+    """Staff: record a group match as a forfeit or a no-show."""
+    auth.require_admin(request)
+    f = await request.form()
+    match_id = parse.as_int(f.get("match_id"))
+    if match_id is None:
+        raise HTTPException(400, "match id required")
+    try:
+        sched.record_forfeit(match_id, (f.get("winner") or "").strip(),
+                             (f.get("kind") or "").strip(), request)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
     return RedirectResponse(url=request.url_for("schedule"), status_code=303)
 
 

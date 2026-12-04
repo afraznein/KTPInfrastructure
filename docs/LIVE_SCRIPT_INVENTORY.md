@@ -209,7 +209,7 @@ DRIFT 1, TEMPLATED 1, EXTERNAL 5, MATCH 138 (11 of them RETIRED).
 - `/opt/lan-web/app/audit.py` `829ac05c` = `KTPInfrastructure:sites/lan-web/app/audit.py` @ `3ecfc780f5` (read 2026-12-02)
 - `/opt/lan-web/app/auth.py` `9b1f81f6` = `KTPInfrastructure:sites/lan-web/app/auth.py` @ `a12be3e8f9` SUPERSEDED by #992's source change until the next install and host read
 - `/opt/lan-web/app/awards.py` `c74f11bc` = `KTPInfrastructure:sites/lan-web/app/awards.py` @ `a12be3e8f9` SUPERSEDED by #992's source change until the next install and host read
-- `/opt/lan-web/app/bracket.py` `eb6086a5` = `KTPInfrastructure:sites/lan-web/app/bracket.py` @ `3ecfc780f5` (read 2026-12-02)
+- `/opt/lan-web/app/bracket.py` `eb6086a5` = `KTPInfrastructure:sites/lan-web/app/bracket.py` @ `3ecfc780f5` (read 2026-12-02) SUPERSEDED by #1012's source change until the next install and host read
 - `/opt/lan-web/app/common.py` `398d527c` = `KTPInfrastructure:sites/lan-web/app/common.py` @ `f36b49e560` SUPERSEDED by #985's source change until the next install and host read
 - `/opt/lan-web/app/config.py` `bacb0a4f` = `KTPInfrastructure:sites/lan-web/app/config.py` @ `62c03e2cd8` SUPERSEDED by #985's source change until the next install and host read
 - `/opt/lan-web/app/db.py` `4886535f` = `KTPInfrastructure:sites/lan-web/app/db.py` @ `5cc14ecdc0`
@@ -223,10 +223,10 @@ DRIFT 1, TEMPLATED 1, EXTERNAL 5, MATCH 138 (11 of them RETIRED).
 - `/opt/lan-web/app/parse.py` `71f46795` = `KTPInfrastructure:sites/lan-web/app/parse.py` @ `a12be3e8f9`
 - `/opt/lan-web/app/photos.py` `94704e4a` = `KTPInfrastructure:sites/lan-web/app/photos.py` @ `99ed0a1353`
 - `/opt/lan-web/app/placements.py` `bd103845` = `KTPInfrastructure:sites/lan-web/app/placements.py` @ `a12be3e8f9`
-- `/opt/lan-web/app/schedule.py` `d6865e14` = `KTPInfrastructure:sites/lan-web/app/schedule.py` @ `d8ed5e7383`
+- `/opt/lan-web/app/schedule.py` `d6865e14` = `KTPInfrastructure:sites/lan-web/app/schedule.py` @ `d8ed5e7383` SUPERSEDED by #1012's source change until the next install and host read
 - `/opt/lan-web/app/seeding.py` `9ec7058f` = `KTPInfrastructure:sites/lan-web/app/seeding.py` @ `d8ed5e7383` SUPERSEDED by #989's source change until the next install and host read
 - `/opt/lan-web/app/site_gate.py` `bb2b4b00` = `KTPInfrastructure:sites/lan-web/app/site_gate.py` @ `d8ed5e7383`
-- `/opt/lan-web/app/standings.py` `c7760a21` = `KTPInfrastructure:sites/lan-web/app/standings.py` @ `a12be3e8f9`
+- `/opt/lan-web/app/standings.py` `c7760a21` = `KTPInfrastructure:sites/lan-web/app/standings.py` @ `a12be3e8f9` SUPERSEDED by #1012's source change until the next install and host read
 - `/opt/lan-web/app/stat_awards.py` `9f223b0f` = `KTPInfrastructure:sites/lan-web/app/stat_awards.py` @ `a12be3e8f9`
 - `/opt/lan-web/app/stations.py` `e09ec9e0` = `KTPInfrastructure:sites/lan-web/app/stations.py` @ `a12be3e8f9`
 - `/opt/lan-web/app/templating.py` `53131106` = `KTPInfrastructure:sites/lan-web/app/templating.py` @ `62c03e2cd8` SUPERSEDED by #985's source change until the next install and host read
