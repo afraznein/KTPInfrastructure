@@ -189,8 +189,9 @@ async def admin_free_agent_place(request: Request):
         return _back(request, f"{agent['display_name']} is already on a roster.")
     if reg.steam_taken(agent["steam_id"]):
         return _back(request, f"{agent['display_name']}'s SteamID is already on a roster.")
-    if reg.roster_used(tid) >= settings.roster_max:
-        return _back(request, f"{team['name']} has no free seat ({settings.roster_max} max, "
+    roster_max = reg.terms().roster_max
+    if reg.roster_used(tid) >= roster_max:
+        return _back(request, f"{team['name']} has no free seat ({roster_max} max, "
                               "pending invites included).")
     is_sub = 1 if f.get("is_sub") else 0
     seated = ("lan_players", "edition=%s AND team_id=%s AND discord_id=%s",
@@ -218,7 +219,7 @@ async def admin_free_agent_place(request: Request):
         return _back(request, f"{agent['display_name']} could not be placed. "
                               "They may have just joined a roster.")
     if not db.query_one(f"SELECT id FROM {seated[0]} WHERE {seated[1]}", seated[2]):
-        return _back(request, f"{team['name']} has no free seat ({settings.roster_max} max, "
+        return _back(request, f"{team['name']} has no free seat ({roster_max} max, "
                               "pending invites included).")
     role = " as a substitute" if is_sub else ""
     await run_in_threadpool(

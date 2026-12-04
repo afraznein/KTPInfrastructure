@@ -41,7 +41,10 @@ class FakeDB:
         # event pages as they were before the not-yet-drawn placeholder existed.
         self.defaults = [("FROM lan_schedule m JOIN lan_teams t ON t.id = m.team_a_id", {"drawn": 1}),
                          # An uploader under both demo limits, as every demo test predating them assumed.
-                         ("FROM lan_demos d JOIN lan_teams t", {"total": 0, "last_hour": 0})]
+                         ("FROM lan_demos d JOIN lan_teams t", {"total": 0, "last_hour": 0}),
+                         # No staff-set terms and no edition record: the environment's values apply.
+                         ("SELECT s.k, s.v FROM lan_settings s", []),
+                         ("FROM lan_editions WHERE edition=%s", None)]
         self.writes = []
         self.txns = []
 
