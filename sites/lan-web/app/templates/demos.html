@@ -12,7 +12,7 @@
     </header>
     <div class="chapter-body">
 
-      {% if ident %}
+      {% if may_upload %}
       <h3>Upload a demo</h3>
       <style>
         .dz { display:block; border:2px dashed var(--khaki); background:rgba(90,94,58,0.06);
@@ -30,7 +30,7 @@
         <label class="dz" id="dz" for="demofile">
           <input id="demofile" type="file" name="file" accept=".dem,.zip" required hidden>
           <div class="dz-stamp">&#9660; Drop demo here &#9660;</div>
-          <div class="dz-sub">or click to select &mdash; <strong>.dem</strong> (zipped for you) or an already-zipped file &middot; max {{ max_mb }} MB</div>
+          <div class="dz-sub">or click to select &mdash; <strong>.dem</strong> (zipped for you) or a zip holding only demos &middot; max {{ max_mb }} MB</div>
           <div class="dz-file" id="dzfile"></div>
         </label>
         <div class="demo-fields">
@@ -74,6 +74,8 @@
           inp.addEventListener('change', show);
         })();
       </script>
+      {% elif awaiting_approval %}
+      <div class="pending-note">Demo uploads open once staff approve your team. Anyone may still download.</div>
       {% elif session_user %}
       <div class="pending-note">Signed in as <strong>{{ session_user.discord_name }}</strong>, but your Discord isn't linked to a roster yet — ask staff to link you, then you can upload. Anyone may still download.</div>
       {% else %}

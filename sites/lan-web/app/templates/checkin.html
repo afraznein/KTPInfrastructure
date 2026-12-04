@@ -9,6 +9,9 @@
     </header>
     <div class="chapter-body">
 
+      {% if notice %}
+        <div class="pending-note" role="alert" style="border-style:solid;border-color:var(--alert);">{{ notice }}</div>
+      {% endif %}
       {% if not session_user %}
         <div class="pending-note">Sign in to check in. <a href="{{ url_for('login') }}">Sign in with Discord</a>.</div>
       {% elif not ident %}
@@ -16,12 +19,21 @@
       {% else %}
         <div class="pending-note" style="border-style:solid;border-color:var(--wsdod-blue);">
           You are <strong>{{ ident.display_name }}</strong> — {{ ident.team_name }}{% if ident.is_captain %} (captain){% endif %}.
+          {% if my_checkin %}
+          <div class="ci-receipt" style="margin-top:8px;color:var(--ink);">You checked in at <strong>{{ my_checkin }}</strong>. You are set for the whole event.</div>
+          {% endif %}
+          {% if not checkin_open %}
+          <div class="ci-closed" style="margin-top:8px;">Check-in is not open yet. Staff open it when the event starts.</div>
+          {% elif not my_checkin or (ident.is_captain and not my_team_in) %}
           <div style="margin-top:8px;">
+            {% if not my_checkin %}
             <form method="post" action="{{ url_for('checkin_me') }}" style="display:inline;"><button type="submit">Check me in</button></form>
-            {% if ident.is_captain %}
+            {% endif %}
+            {% if ident.is_captain and not my_team_in %}
             <form method="post" action="{{ url_for('checkin_team') }}" style="display:inline;"><button type="submit">Confirm team checked in</button></form>
             {% endif %}
           </div>
+          {% endif %}
         </div>
       {% endif %}
 
@@ -31,7 +43,7 @@
         .ci-names .cpt { font-family:var(--stencil); font-size:9.5px; letter-spacing:.16em; color:var(--alert); }
         .ci-names .sep { color:var(--ink-faint); padding:0 5px; }
       </style>
-      <table class="cells-wrap">
+      <table class="cells-wrap ci-board">
         <thead><tr><td>Team</td><td>Present</td><td>Team status</td></tr></thead>
         <tbody>
         {% for t in teams %}
@@ -45,8 +57,8 @@
                 {%- endfor -%}
               </div>
               {%- endif %}</td>
-            <td>{{ t.present }}/{{ t.total }}</td>
-            <td style="color:{{ 'var(--wsdod-blue)' if t.checked_in_at else 'var(--ink-faint)' }};">
+            <td class="ci-present">{{ t.present }}/{{ t.total }}</td>
+            <td class="ci-status" style="color:{{ 'var(--wsdod-blue)' if t.checked_in_at else 'var(--ink-faint)' }};">
               {{ 'CHECKED IN' if t.checked_in_at else 'not yet' }}</td>
           </tr>
         {% endfor %}
@@ -55,6 +67,18 @@
       <p style="font-size:13px;color:var(--ink-faint);">Each player checks themselves in from their own Discord login; captains confirm the team once the roster is present.</p>
 
       {% if is_admin %}
+      <div class="pending-note" style="margin-top:24px;">
+        <strong style="font-family:var(--stencil);letter-spacing:.14em;display:block;margin-bottom:4px;">STAFF — CHECK-IN IS {{ 'OPEN' if checkin_open else 'CLOSED' }}</strong>
+        {% if checkin_open %}
+        Players and captains can check in now. Close it to stop new check-ins; the board keeps everyone already on it.
+        <form method="post" action="{{ url_for('checkin_close') }}" style="margin-top:8px;"><button type="submit">Close check-in</button></form>
+        {% else %}
+        Nobody can check in until you open it. Open it when doors open at the event.
+        <form method="post" action="{{ url_for('checkin_open') }}" style="margin-top:8px;"
+              data-confirm="Open check-in for {{ edition_name() }}? Players can check in from this moment."><button type="submit">Open check-in</button></form>
+        {% endif %}
+      </div>
+
       <div class="pending-note" style="margin-top:24px;">
         <strong style="font-family:var(--stencil);letter-spacing:.14em;display:block;margin-bottom:4px;">STAFF — DRAFT POOL</strong>
         {% if draft_pool %}

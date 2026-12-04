@@ -15,7 +15,7 @@ import pytest
 
 from app import auth, config, db, registration
 from app.routes import public, registration_routes
-from conftest import as_mysql_errors, sign_in as _sign_in
+from conftest import as_mysql_errors, prove_steam, sign_in as _sign_in
 
 MIG = Path(__file__).resolve().parent.parent / "migrations"
 OLD, NEW = "philly-2026", "denver-2027"
@@ -38,7 +38,8 @@ CREATE TABLE lan_invites (
   FOREIGN KEY (team_id, edition) REFERENCES lan_teams (id, edition) ON DELETE CASCADE);
 CREATE TABLE lan_players (
   id INTEGER PRIMARY KEY AUTOINCREMENT, edition TEXT NOT NULL, team_id INTEGER NOT NULL,
-  discord_id INTEGER, discord_name TEXT, steam_id TEXT, display_name TEXT NOT NULL,
+  discord_id INTEGER, discord_name TEXT, steam_id TEXT, steam_verified_at TEXT,
+  display_name TEXT NOT NULL,
   is_captain INTEGER NOT NULL DEFAULT 0, is_sub INTEGER NOT NULL DEFAULT 0, invite_id INTEGER UNIQUE,
   checked_in_at TEXT, paid_at TEXT, paid_by INTEGER, accepted_rules_at TEXT, UNIQUE (edition, discord_id),
   FOREIGN KEY (team_id, edition) REFERENCES lan_teams (id, edition) ON DELETE CASCADE);
@@ -46,6 +47,10 @@ CREATE TABLE lan_admin_audit (
   id INTEGER PRIMARY KEY AUTOINCREMENT, actor, actor_name, action, target, old_value, new_value,
   at TEXT DEFAULT CURRENT_TIMESTAMP);
 CREATE UNIQUE INDEX uq_lan_players_id_edition ON lan_players (id, edition);
+CREATE TABLE lan_settings (k TEXT PRIMARY KEY, v TEXT);
+CREATE TABLE lan_editions (
+  edition TEXT PRIMARY KEY, name TEXT, starts_on TEXT, ends_on TEXT, venue_name TEXT,
+  venue_address TEXT, timezone TEXT, map_pool TEXT, server_count INTEGER, rosters_lock_at TEXT);
 CREATE TABLE lan_player_aliases (
   id INTEGER PRIMARY KEY AUTOINCREMENT, edition TEXT NOT NULL, player_id INTEGER NOT NULL,
   steam_id TEXT NOT NULL, reason TEXT NOT NULL, created_by INTEGER NOT NULL, created_by_name TEXT,
@@ -136,8 +141,11 @@ def post(c, path, **data):
 
 
 def register(c, name="Alpha", steam=STEAM_A, **extra):
+    """steam is the account the captain proved through Steam; None skips the sign-in."""
     extra.setdefault("accept_rules", "1")
-    return post(c, "/register", name=name, tag="ALP", display_name="cap", steam_id=steam, **extra)
+    if steam is not None:
+        prove_steam(c, steam)
+    return post(c, "/register", name=name, tag="ALP", display_name="cap", **extra)
 
 
 def make_invite(c, label="rifle", **extra):
@@ -149,7 +157,9 @@ def make_invite(c, label="rifle", **extra):
 
 def accept(c, token, steam=STEAM_B, alias="joiner", **extra):
     extra.setdefault("accept_rules", "1")
-    return post(c, f"/invite/{token}", display_name=alias, steam_id=steam, **extra)
+    if steam is not None:
+        prove_steam(c, steam)
+    return post(c, f"/invite/{token}", display_name=alias, **extra)
 
 
 @pytest.fixture
@@ -243,10 +253,10 @@ def test_a_captain_registers_a_team_and_is_its_first_player(client, sdb, cfg):
     assert "Alpha" in page and "awaiting approval" in page
 
 
-def test_a_malformed_steamid_is_refused_with_the_expected_form(client, sdb, cfg):
+def test_a_typed_steamid_without_a_steam_sign_in_registers_nothing(client, sdb, cfg):
     sign_in(client, CAPTAIN)
-    r = register(client, steam="STEAM_0:2:1")
-    assert r.status_code == 400 and "STEAM_X:Y:Z" in r.text
+    r = register(client, steam=None, steam_id=STEAM_A)
+    assert r.status_code == 400 and "Sign in through Steam" in r.text
     assert sdb.count("lan_teams") == 0
 
 
@@ -285,7 +295,7 @@ def test_the_team_cap_refuses_one_more(client, sdb, cfg):
     assert sdb.count("lan_teams") == 1
 
 
-def test_an_unreadable_close_date_counts_as_closed():
+def test_an_unreadable_close_date_counts_as_closed(fake_db):
     s = replace(config.settings, registration_enabled=True, registration_closes="next friday")
     old = registration.settings
     registration.settings = s

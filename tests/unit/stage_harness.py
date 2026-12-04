@@ -19,6 +19,9 @@ SCRIPTS = os.path.join(_ROOT, "scripts")
 ET = ZoneInfo("America/New_York")
 MODULES = "serverfiles/dod/addons/ktpamx/modules"
 MODULE = "dodx_ktp_i386.so"
+PLUGINS = "serverfiles/dod/addons/ktpamx/plugins"
+PLUGIN = "ktp_harness.amxx"
+PLUGIN_NATIVES = ["register_plugin", "get_user_name"]
 
 
 def at(y, m, d, hh, mm=0):
@@ -63,9 +66,12 @@ class Harness:
         self.md5 = md5(self.module.read_bytes())
         # Every instance runs an older build, so the fleet read has a live file to see.
         self.live = b"\x7fELF-live-dodx"
+        # And a plugin, so the dropped-native gate has something loading to read.
+        self.plugin = sw.natgate._synth_amxx(PLUGIN_NATIVES)
         for hk, info in sw.d2f.SERVERS.items():
             for p in info["ports"]:
                 self.fleet.write(hk, p, f"{MODULES}/{MODULE}", self.live)
+                self.fleet.write(hk, p, f"{PLUGINS}/{PLUGIN}", self.plugin)
 
     def main(self, *argv, now=TUESDAY_EVENING):
         self.mp.setattr(self.sw.time, "time", lambda: now)

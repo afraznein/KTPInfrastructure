@@ -67,6 +67,13 @@
     <div class="head">Your team</div>
     <div class="body">
       <span class="fb-id">Captain: <b>{{ session_user.discord_name }}</b></span>
+      {% if not steam_proof %}
+      {% if steam_error %}<div class="note-box"><b>Steam sign-in was not confirmed.</b> Nothing was saved. Try again.</div>{% endif %}
+      <p class="prose">First, sign in through Steam so we know the SteamID is yours. Match stats and awards are
+        credited by SteamID, so use the Steam account you will play on. Steam tells us your SteamID and nothing else;
+        we never see your Steam password.</p>
+      <p class="mt16"><a class="btn" href="{{ url_for('steam_start') }}?next={{ request.url.path|urlencode }}">Sign in through Steam</a></p>
+      {% else %}
       <form method="post" action="{{ url_for('register_create') }}">
         <div class="fields2">
           <div class="field"><label for="name">Team name</label>
@@ -77,13 +84,14 @@
         <div class="field"><label for="display_name">Your player alias</label>
           <input type="text" id="display_name" name="display_name" maxlength="64" required
                  value="{{ form.display_name or session_user.discord_name }}"></div>
-        <div class="field"><label for="steam_id">Your SteamID</label>
-          <input type="text" id="steam_id" name="steam_id" maxlength="40" required
-                 placeholder="STEAM_0:1:12345" value="{{ form.steam_id }}">
-          <p class="hint">{{ steam_help }}</p></div>
+        <div class="field"><label>Your SteamID</label>
+          <p><b>{{ steam_proof.legacy }}</b> <span class="soft">{{ steam_proof.steam_id64 }} · confirmed by Steam sign-in</span></p>
+          <p class="hint">Not your account? Sign out at steamcommunity.com, then
+            <a href="{{ url_for('steam_start') }}?next={{ request.url.path|urlencode }}">sign in through Steam again</a>.</p></div>
         {{ ack.checkbox() }}
         <button class="btn" type="submit">Register team</button>
       </form>
+      {% endif %}
     </div>
   </div>
   {% endif %}

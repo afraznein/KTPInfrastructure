@@ -15,12 +15,15 @@
 #
 # SHRINK FLOOR. A well-formed response with far fewer rows would unban players on
 # every instance within a minute. A drop to zero from a non-empty list, or a drop of
-# more than KTP_BANLIST_MAX_DROP_PCT percent, is refused until one run passes
-# --allow-shrink (or KTP_BANLIST_ALLOW_SHRINK=1).
+# more than KTP_BANLIST_SMALL_DROP rows (default 2) AND more than
+# KTP_BANLIST_MAX_DROP_PCT percent, is refused until one run passes --allow-shrink
+# (or KTP_BANLIST_ALLOW_SHRINK=1). The row allowance exists because on a short list
+# a single revoke or expiry is already over the percentage.
 set -uo pipefail
 
 ALLOW_SHRINK="${KTP_BANLIST_ALLOW_SHRINK:-0}"
 MAX_DROP_PCT="${KTP_BANLIST_MAX_DROP_PCT:-25}"
+SMALL_DROP="${KTP_BANLIST_SMALL_DROP:-2}"
 for arg in "$@"; do
     case "$arg" in
         --allow-shrink) ALLOW_SHRINK=1 ;;
@@ -29,6 +32,9 @@ for arg in "$@"; do
 done
 case "$MAX_DROP_PCT" in
     ''|*[!0-9]*) echo "KTP_BANLIST_MAX_DROP_PCT must be a whole number" >&2; exit 2 ;;
+esac
+case "$SMALL_DROP" in
+    ''|*[!0-9]*) echo "KTP_BANLIST_SMALL_DROP must be a whole number" >&2; exit 2 ;;
 esac
 
 API="${KTP_BANLIST_API:-http://127.0.0.1:8088/api/admin/bans/distribution}"
@@ -97,8 +103,9 @@ fi
 PREV=0
 [ -f "$DEST" ] && PREV=$(grep -c '^STEAM_' "$DEST")
 if [ "$ALLOW_SHRINK" != "1" ] && [ "$PREV" -gt 0 ]; then
-    if [ "$ACTUAL" -eq 0 ] || [ $(( (PREV - ACTUAL) * 100 )) -gt $(( PREV * MAX_DROP_PCT )) ]; then
-        log "REFUSED: list would shrink from $PREV to $ACTUAL rows (floor ${MAX_DROP_PCT}%) -- previous list kept; one run with --allow-shrink publishes it"
+    DROP=$(( PREV - ACTUAL ))
+    if [ "$ACTUAL" -eq 0 ] || { [ "$DROP" -gt "$SMALL_DROP" ] && [ $(( DROP * 100 )) -gt $(( PREV * MAX_DROP_PCT )) ]; }; then
+        log "REFUSED: list would shrink from $PREV to $ACTUAL rows (floor ${MAX_DROP_PCT}% beyond ${SMALL_DROP} rows) -- previous list kept; one run with --allow-shrink publishes it"
         echo "refused: ban list would shrink from $PREV to $ACTUAL rows; previous list kept" >&2
         exit 1
     fi

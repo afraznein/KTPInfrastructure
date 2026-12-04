@@ -155,11 +155,12 @@ RC_FILES = {"audit": "audit.rc", "restart": "restart-drift.rc",
 
 
 def _lay(work: Path, stdout=CLEAN_STDOUT, report=CLEAN_REPORT, drift=CLEAN_DRIFT,
-         health=None, distribute=CLEAN_DISTRIBUTE,
+         health="fresh", distribute=CLEAN_DISTRIBUTE,
          config_key=CLEAN_CONFIG_KEY, static=CLEAN_STATIC, audit_reached="5/5",
          rc=None) -> None:
     """`rc` overrides a check's recorded exit status: {"restart": 0}, or None as
-    the value for a status file that was never written."""
+    the value for a status file that was never written. `health` defaults to a
+    fresh document with nothing open; None leaves no health-state.json at all."""
     work.mkdir(parents=True, exist_ok=True)
     if audit_reached is not None:
         stdout += "hosts reached: %s\n" % audit_reached
@@ -195,6 +196,8 @@ def _lay(work: Path, stdout=CLEAN_STDOUT, report=CLEAN_REPORT, drift=CLEAN_DRIFT
     elif sp.exists():
         sp.unlink()
     hs = work / "health-state.json"
+    if health == "fresh":
+        health = _health({})
     if health is not None:
         hs.write_text(json.dumps(health), newline="\n")
     elif hs.exists():
@@ -358,14 +361,31 @@ def test_a_health_check_that_stopped_writing_is_news(tmp_path):
     assert out["needs_triage"] == "true" and "has not written for 9h" in out["reason"]
 
 
-def test_missing_or_pre_since_state_is_quiet(tmp_path):
+def test_pre_since_state_is_quiet(tmp_path):
     work, state = tmp_path / "w", tmp_path / "s"
-    _lay(work)                                     # no health-state.json at all
-    assert _run(work, state)["needs_triage"] == "false"
     _lay(work, health={"updated_at": _ts(timedelta(minutes=5)), "down": ["x"]})   # no since map
-    assert _run(work, state)["needs_triage"] == "false"
-    (work / "health-state.json").write_text("{}")   # the collect step's degrade value
-    assert _run(work, state)["needs_triage"] == "false"
+    assert _run(work, state) == {"needs_triage": "false", "reason": "Nothing new."}
+
+
+@pytest.mark.parametrize("body, said", [
+    (None, "missing"),                  # the source file was gone
+    ("", "unreadable or empty"),        # the collect step's degrade value
+    ("{}", "empty"),                    # what the collect step used to write
+    ("not json", "unreadable"),
+    ('{"down": []}', "no readable updated_at"),
+])
+def test_a_health_state_the_gate_cannot_read_is_news_every_run(tmp_path, body, said):
+    """The leg that watches the watcher used to read a lost state file as
+    "Nothing new" -- silent exactly when the health check lost its state. A
+    level, like the long-open leg: it fires on every run until fixed."""
+    work, state = tmp_path / "w", tmp_path / "s"
+    for _ in range(2):
+        _lay(work, health=None)
+        if body is not None:
+            (work / "health-state.json").write_text(body, newline="\n")
+        out = _run(work, state)
+        assert out["needs_triage"] == "true", out
+        assert said in out["reason"] and "Nothing new." not in out["reason"], out
 
 
 def test_threshold_is_tunable(tmp_path):

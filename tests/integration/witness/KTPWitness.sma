@@ -36,6 +36,7 @@
  *   - dodx module loaded (for controlpoints_init dispatch — the forward only
  *     fires when DODX is registered as a module, which is always true in the
  *     KTP fleet)
+ *   - reapi module loaded (the map-change probe hooks RH_SV_Rcon)
  *
  * See KTPInfrastructure/TEST_INFRASTRUCTURE_PLAN.md § Tier 2 and
  * tests/integration/DODX_FORWARD_FIRING_DESIGN.md.
@@ -43,9 +44,10 @@
 
 #include <amxmodx>
 #include <dodx>
+#include <reapi>
 
 #define PLUGIN_NAME    "KTP Witness (test-only)"
-#define PLUGIN_VERSION "1.8.0"
+#define PLUGIN_VERSION "1.9.0"
 #define PLUGIN_AUTHOR  "Nein_"
 
 // JSONL output path. The integration test harness tails this file.
@@ -63,8 +65,48 @@
 #define MT_KTP_OT      4
 #define MT_DRAFT_OT    5
 
+// Map-change probe: state created in plugin_precache must reach plugin_init, and a
+// task armed in plugin_init must fire even when the map change ran inside a task.
+#define PROBE_PRECACHE_TASK   7720301
+#define PROBE_INIT_TASK       7720302
+#define PROBE_MAPCHANGE_TASK  7720303
+#define PROBE_ARRAY_SENTINEL  4936784
+
+// AMX instances outlive map changes in extension mode, so these carry across maps.
+new g_probeSeq;
+new Array:g_probeArray = Invalid_Array;
+new g_probeRconFires;
+new bool:g_probeTaskAliveAtInit;
+new g_probeMapchangeKind[16];
+new g_probeMapchangeMap[32];
+
+public plugin_precache() {
+    g_probeSeq++;
+    g_probeRconFires = 0;
+    g_probeArray = ArrayCreate();
+    ArrayPushCell(g_probeArray, PROBE_ARRAY_SENTINEL);
+    set_task(86400.0, "probe_never", PROBE_PRECACHE_TASK);
+    // Last, so a hookchain that is not ready yet costs only the hook.
+    RegisterHookChain(RH_SV_Rcon, "probe_on_rcon", .post = false);
+}
+
+public probe_never() {}
+
+public probe_on_rcon(const command[], const from_ip[], bool:is_valid) {
+    g_probeRconFires++;
+    return HC_CONTINUE;
+}
+
 public plugin_init() {
     register_plugin(PLUGIN_NAME, PLUGIN_VERSION, PLUGIN_AUTHOR);
+
+    g_probeTaskAliveAtInit = bool:task_exists(PROBE_PRECACHE_TASK);
+    remove_task(PROBE_INIT_TASK);
+    set_task(1.0, "probe_init_task", PROBE_INIT_TASK);
+    register_concmd("amx_witness_probe_report", "cmd_witness_probe_report",
+        -1, "test-only: record what survived from this map's plugin_precache");
+    register_concmd("amx_witness_task_mapchange", "cmd_witness_task_mapchange",
+        -1, "<changelevel|map> <mapname> - test-only: change map from inside a task callback");
 
     // Phase 2b: kill-trigger rcon for the client_death test path. addbot
     // alone doesn't fire client_death (no attacker), and bot-vs-bot combat
@@ -484,6 +526,68 @@ public dod_control_point_captured(cp_index, new_owner, old_owner) {
         "{^"event^":^"dod_control_point_captured^",^"ts^":%d,^"args^":{^"cp_index^":%d,^"new_owner^":%d,^"old_owner^":%d}}",
         get_systime(), cp_index, new_owner, old_owner);
     write_jsonl(line);
+}
+
+// ---------------------------------------------------------------------------
+// Map-change probe
+// ---------------------------------------------------------------------------
+
+public probe_init_task() {
+    new mapname[32], line[160];
+    get_mapname(mapname, charsmax(mapname));
+    formatex(line, charsmax(line),
+        "{^"event^":^"probe_init_task_fired^",^"ts^":%d,^"seq^":%d,^"map^":^"%s^"}",
+        get_systime(), g_probeSeq, mapname);
+    write_jsonl(line);
+}
+
+public cmd_witness_probe_report() {
+    new mapname[32], core[32], line[320];
+    get_mapname(mapname, charsmax(mapname));
+    get_amxx_verstring(core, charsmax(core));
+
+    new bool:taskNow = bool:task_exists(PROBE_PRECACHE_TASK);
+    // -1 = not read. The precache task and the array die in the same clear, so a dead
+    // task means the handle is stale and touching it would raise a native error.
+    new arrayState = -1;
+    if (g_probeTaskAliveAtInit && taskNow) {
+        arrayState = (ArraySize(g_probeArray) == 1
+            && ArrayGetCell(g_probeArray, 0) == PROBE_ARRAY_SENTINEL) ? 1 : 0;
+    }
+
+    formatex(line, charsmax(line),
+        "{^"event^":^"probe_report^",^"ts^":%d,^"seq^":%d,^"map^":^"%s^",^"core^":^"%s^",^"precache_task_at_init^":%d,^"precache_task_now^":%d,^"precache_array^":%d,^"precache_rcon_hook_fires^":%d}",
+        get_systime(), g_probeSeq, mapname, core, g_probeTaskAliveAtInit ? 1 : 0,
+        taskNow ? 1 : 0, arrayState, g_probeRconFires);
+    write_jsonl(line);
+    return PLUGIN_HANDLED;
+}
+
+public cmd_witness_task_mapchange() {
+    new kind[16], target[32];
+    read_argv(1, kind, charsmax(kind));
+    read_argv(2, target, charsmax(target));
+    if ((!equal(kind, "changelevel") && !equal(kind, "map")) || !is_map_valid(target)) {
+        log_amx("[KTP-WITNESS] amx_witness_task_mapchange: refused '%s %s'", kind, target);
+        return PLUGIN_HANDLED;
+    }
+    copy(g_probeMapchangeKind, charsmax(g_probeMapchangeKind), kind);
+    copy(g_probeMapchangeMap, charsmax(g_probeMapchangeMap), target);
+    remove_task(PROBE_MAPCHANGE_TASK);
+    set_task(0.1, "probe_mapchange_task", PROBE_MAPCHANGE_TASK);
+    return PLUGIN_HANDLED;
+}
+
+// The watchdog shape: the map change runs synchronously inside this callback, so the
+// next map's plugin_init (and the task it arms) happens before this returns.
+public probe_mapchange_task() {
+    new line[160];
+    formatex(line, charsmax(line),
+        "{^"event^":^"probe_mapchange_from_task^",^"ts^":%d,^"seq^":%d,^"kind^":^"%s^",^"map^":^"%s^"}",
+        get_systime(), g_probeSeq, g_probeMapchangeKind, g_probeMapchangeMap);
+    write_jsonl(line);
+    server_cmd("%s %s", g_probeMapchangeKind, g_probeMapchangeMap);
+    server_exec();
 }
 
 // Append one JSONL line to the witness log. Best-effort: if the file can't

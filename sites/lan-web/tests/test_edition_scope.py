@@ -58,7 +58,8 @@ def _schema() -> str:
     return f"""
     CREATE TABLE lan_teams (
       id INTEGER PRIMARY KEY AUTOINCREMENT, edition TEXT NOT NULL,
-      name TEXT NOT NULL, tag TEXT, seed INTEGER, checked_in_at TEXT{uniq('lan_teams')});
+      name TEXT NOT NULL, tag TEXT, seed INTEGER, checked_in_at TEXT,
+      registered_by INTEGER, approved_at TEXT{uniq('lan_teams')});
     CREATE TABLE lan_players (
       id INTEGER PRIMARY KEY AUTOINCREMENT, edition TEXT NOT NULL, team_id INTEGER NOT NULL,
       discord_id INTEGER, discord_name TEXT, steam_id TEXT, display_name TEXT NOT NULL,
