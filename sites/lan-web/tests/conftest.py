@@ -99,6 +99,37 @@ def client():
     return TestClient(app)
 
 
+def _mint(client, session: dict) -> None:
+    data = base64.b64encode(json.dumps(session).encode())
+    client.cookies.set("session", itsdangerous.TimestampSigner(settings.secret_key).sign(data).decode())
+
+
+def session_of(client) -> dict:
+    """The session the client currently holds, decoded."""
+    # The app re-issues the cookie under its own domain; that copy is the live one.
+    held = sorted((c for c in client.cookies.jar if c.name == "session"),
+                  key=lambda c: bool(c.domain))
+    if not held:
+        return {}
+    raw = held[-1].value
+    return json.loads(base64.b64decode(
+        itsdangerous.TimestampSigner(settings.secret_key).unsign(raw)))
+
+
+def prove_steam(client, steam, age: int = 0) -> None:
+    """Leave the session as a verified Steam sign-in would: the signed-in
+    Discord account owns this SteamID. Call after sign_in."""
+    import time
+    from app import registration, steam_openid
+    s = session_of(client)
+    r = registration.normalize_steam_id(steam)
+    assert r.ok, steam
+    s[steam_openid.PROOF] = {"id64": r.steam_id64, "did": s["discord_id"],
+                             "at": int(time.time()) - age}
+    client.cookies.clear()
+    _mint(client, s)
+
+
 def sign_in(client, discord_id, discord_name="nein"):
     """Mint the cookie SessionMiddleware would have written after OAuth, so the
     id arrives as the int the session really stores."""
