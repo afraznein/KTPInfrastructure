@@ -10,7 +10,8 @@
     <div class="chapter-body">
       <p><a href="{{ url_for('admin') }}">&larr; Event control</a> ·
          <a href="{{ url_for('registration') }}">public list</a> ·
-         <a href="{{ url_for('admin_registration_csv') }}">export CSV</a></p>
+         <a href="{{ url_for('admin_registration_csv') }}">export CSV</a> ·
+         <a href="{{ url_for('admin_steam_check') }}">SteamID check</a></p>
 
       <table>
         <tbody>
@@ -75,7 +76,7 @@
                 <button type="submit" style="font-size:11px;" title="{% if p.paid_at %}marked {{ p.paid_at }} by discord {{ p.paid_by }} — click to mark unpaid{% else %}click to mark paid{% endif %}">{{ 'PAID' if p.paid_at else 'unpaid' }}</button>
               </form>{% endif %}</td>
             <td style="font-size:12px;">{{ p.discord_name or '' }} {% if p.discord_id %}<span style="color:var(--ink-faint);">{{ p.discord_id }}</span>{% endif %}</td>
-            <td style="font-size:12px;">{{ p.steam_id or '' }}</td><td></td></tr>
+            <td style="font-size:12px;">{{ p.steam_id or '' }}{% if p.steam_id and not p.steam_verified_at %} <span style="color:var(--ink-faint);" title="Typed by a person, not proven by a Steam sign-in">typed</span>{% endif %}</td><td></td></tr>
           {% endfor %}
           {% for i in t.invites %}
           <tr><td>{{ i.label }}</td>

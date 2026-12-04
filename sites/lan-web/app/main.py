@@ -14,7 +14,7 @@ from .config import secret_key_problem, settings
 from .routes import (admin_routes, api_routes, auth_routes, bracket_routes,
                      checkin_routes, demo_routes, extras_routes, free_agent_routes,
                      mappoll_routes, match_routes, placements_routes, poll_routes, public,
-                     registration_routes, schedule_routes, stations_routes,
+                     registration_routes, schedule_routes, stations_routes, steam_routes,
                      veto_routes)
 from .routes import identity_routes, paid_routes
 
@@ -72,6 +72,7 @@ app.include_router(extras_routes.router)
 app.include_router(api_routes.router)
 app.include_router(registration_routes.router)
 app.include_router(free_agent_routes.router)
+app.include_router(steam_routes.router)
 # Below site_gate.register, which owns the real /match/<slug>/ pages, and above
 # the Mount("/") that would otherwise answer a raw key with a 404 of its own.
 app.include_router(match_routes.router)

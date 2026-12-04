@@ -11,7 +11,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import RedirectResponse
 
-from .. import admin_audit, auth, common, db, notify, parse, roster_history
+from .. import admin_audit, auth, common, db, notify, parse, roster_history, steam_openid
 from .. import free_agents as fa
 from .. import registration as reg
 from .. import config
@@ -20,6 +20,9 @@ from ..templating import templates
 
 router = APIRouter()
 
+
+STEAM_PROOF_REQUIRED = ("Sign in through Steam first, so we know the SteamID is yours. "
+                        "A Steam sign-in lasts half an hour here; if yours ran out, do it again.")
 
 _me = common.signed_in_id
 _need_me = common.need_signed_in_id
@@ -31,9 +34,9 @@ def _ctx(request: Request, **extra) -> dict:
 
 
 def _sees_contact(request: Request, on_team: dict | None) -> bool:
-    """Staff, and captains with a team in this edition. my_player is edition-scoped,
-    so last year's captain reads as no team at all."""
-    if on_team and on_team["is_captain"]:
+    """Staff, and captains of an approved team in this edition. my_player is
+    edition-scoped, so last year's captain reads as no team at all."""
+    if on_team and on_team["is_captain"] and auth.team_is_approved(on_team):
         return True
     return auth.is_admin(request)
 
@@ -76,7 +79,6 @@ async def free_agent_save(request: Request):
     f = await request.form()
     form = {
         "display_name": _clean(f.get("display_name"), fa.ALIAS_MAX),
-        "steam_id": (f.get("steam_id") or "").strip(),
         "show_steam": 1 if f.get("show_steam") else 0,
         "role": _clean(f.get("role"), 64),
         "experience": _clean(f.get("experience"), fa.SHORT_MAX),
@@ -96,26 +98,36 @@ async def free_agent_save(request: Request):
         return await fail("Your player alias is required.")
     if form["role"] not in fa.ROLES:
         return await fail("Pick a preferred class or role.")
-    steam, err = reg.steam_or_error(form["steam_id"])
-    if err:
-        return await fail(err)
-    if reg.steam_taken(steam):
+    # The SteamID is the one Steam vouched for; anything typed into the form is ignored.
+    # An edit with no fresh sign-in keeps an id Steam already proved, and nothing else.
+    listing = fa.mine(me)
+    proven = steam_openid.proven(request, me)
+    if proven is None and not (listing and listing["steam_verified_at"]):
+        return await fail(STEAM_PROOF_REQUIRED)
+    if proven is not None and reg.steam_taken(proven.legacy):
         return await fail("That SteamID is already on a roster for this event.")
-    values = (form["display_name"], steam, form["show_steam"], form["role"],
-              form["experience"] or None, form["availability"] or None, form["notes"] or None)
-    if fa.mine(me):
+    rest = (form["show_steam"], form["role"], form["experience"] or None,
+            form["availability"] or None, form["notes"] or None)
+    if listing and proven is None:
         db.execute(
-            "UPDATE lan_free_agents SET display_name=%s, steam_id=%s, show_steam=%s, role=%s, "
+            "UPDATE lan_free_agents SET display_name=%s, show_steam=%s, role=%s, "
             "experience=%s, availability=%s, notes=%s, updated_at=NOW() "
-            "WHERE discord_id=%s AND edition=%s", (*values, me, settings.edition))
+            "WHERE discord_id=%s AND edition=%s", (form["display_name"], *rest, me, settings.edition))
+    elif listing:
+        db.execute(
+            "UPDATE lan_free_agents SET display_name=%s, steam_id=%s, steam_verified_at=NOW(), "
+            "show_steam=%s, role=%s, experience=%s, availability=%s, notes=%s, updated_at=NOW() "
+            "WHERE discord_id=%s AND edition=%s",
+            (form["display_name"], proven.legacy, *rest, me, settings.edition))
     else:
         u = auth.session_user(request)
         try:
             db.execute(
                 "INSERT INTO lan_free_agents (edition, discord_id, discord_name, display_name, "
-                "steam_id, show_steam, role, experience, availability, notes) "
-                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
-                (settings.edition, me, _clean(u.get("discord_name"), 64) or None, *values))
+                "steam_id, steam_verified_at, show_steam, role, experience, availability, notes) "
+                "VALUES (%s, %s, %s, %s, %s, NOW(), %s, %s, %s, %s, %s)",
+                (settings.edition, me, _clean(u.get("discord_name"), 64) or None,
+                 form["display_name"], proven.legacy, *rest))
         except db.IntegrityError as e:
             if db.integrity_cause(e) != "discord":
                 raise
@@ -124,6 +136,7 @@ async def free_agent_save(request: Request):
             notify.staff_alert,
             f"New free agent for {config.edition_name(settings)}: **{form['display_name']}** "
             f"({form['role']}). {request.url_for('admin_free_agents')}")
+    steam_openid.forget(request)
     return RedirectResponse(request.url_for("free_agent_me"), status_code=303)
 
 
@@ -185,9 +198,11 @@ async def admin_free_agent_place(request: Request):
     try:
         db.execute_all([
             reg.team_row_lock(tid),
+            # The listing's proof travels with its SteamID; a typed listing seats a typed id.
             ("INSERT INTO lan_players (edition, team_id, discord_id, discord_name, steam_id, "
-             "display_name, is_captain, is_sub) "
-             "SELECT edition, %s, discord_id, discord_name, steam_id, display_name, 0, %s "
+             "steam_verified_at, display_name, is_captain, is_sub) "
+             "SELECT edition, %s, discord_id, discord_name, steam_id, steam_verified_at, "
+             "display_name, 0, %s "
              f"FROM lan_free_agents WHERE id=%s AND edition=%s AND {reg.ROSTER_HAS_ROOM}",
              (tid, is_sub, aid, settings.edition, *reg.roster_room_params(tid))),
             # Only if the seat was taken: a full roster must not cost the listing.

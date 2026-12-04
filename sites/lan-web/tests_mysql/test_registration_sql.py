@@ -7,8 +7,8 @@ import pymysql
 import pytest
 
 from app import db, registration
-from mysql_helpers import (EDITION, OTHER_EDITION, STAFF, make_player, make_team, one, rows,
-                           sign_in)
+from mysql_helpers import (EDITION, OTHER_EDITION, STAFF, make_player, make_team, one,
+                           prove_steam, rows, sign_in)
 
 MIG = Path(__file__).resolve().parents[1] / "migrations"
 CAPTAIN, JOINER, LATE = 100000000000000911, 100000000000000912, 100000000000000913
@@ -20,8 +20,8 @@ def post(c, path, **data):
 
 
 def register(c, name="Alpha", steam=STEAM_A):
-    return post(c, "/register", name=name, tag="ALP", display_name="cap", steam_id=steam,
-                accept_rules="1")
+    prove_steam(c, steam)
+    return post(c, "/register", name=name, tag="ALP", display_name="cap", accept_rules="1")
 
 
 def make_invite(c, label="rifle"):
@@ -30,7 +30,8 @@ def make_invite(c, label="rifle"):
 
 
 def accept(c, token, steam=STEAM_B, alias="joiner"):
-    return post(c, f"/invite/{token}", display_name=alias, steam_id=steam, accept_rules="1")
+    prove_steam(c, steam)
+    return post(c, f"/invite/{token}", display_name=alias, accept_rules="1")
 
 
 # ── the schema itself ────────────────────────────────────────────────────
@@ -248,3 +249,33 @@ def test_confirming_a_name_taken_since_leaves_no_record(client):
     assert _decide(client, tid, True).status_code == 409
     assert one("SELECT pending_name FROM lan_teams WHERE id=%s", tid)["pending_name"] == "Bravo"
     assert one("SELECT COUNT(*) AS n FROM lan_admin_audit")["n"] == 0
+
+
+# ── Steam sign-in ────────────────────────────────────────────────────────
+def test_a_registered_row_records_that_steam_proved_its_id(client):
+    sign_in(client, CAPTAIN, "cap")
+    assert register(client).status_code == 303
+    p = one("SELECT steam_id, steam_verified_at FROM lan_players WHERE discord_id=%s", CAPTAIN)
+    assert p["steam_id"] == STEAM_A and p["steam_verified_at"] is not None
+
+
+def test_a_typed_steamid_without_a_steam_sign_in_registers_nothing(client):
+    sign_in(client, CAPTAIN, "cap")
+    r = post(client, "/register", name="Alpha", tag="ALP", display_name="cap", steam_id=STEAM_A,
+             accept_rules="1")
+    assert r.status_code == 400
+    assert rows("SELECT id FROM lan_teams") == []
+
+
+def test_the_nonce_key_refuses_a_second_use_and_tells_case_apart():
+    import time
+
+    from app import steam_openid
+    now = time.time()
+    n = "2027-03-01T12:00:00ZaBcD"
+    assert steam_openid.consume_nonce(n, now + 360, now) == "first_use"
+    assert steam_openid.consume_nonce(n, now + 360, now) == "replayed"
+    assert steam_openid.consume_nonce(n.lower(), now + 360, now) == "first_use"
+    # past its window a nonce is forgotten, and not before
+    assert steam_openid.consume_nonce("2027-03-01T12:00:01Zlater", now + 720, now + 400) == "first_use"
+    assert [r["nonce"] for r in rows("SELECT nonce FROM lan_steam_openid_nonces")] ==         ["2027-03-01T12:00:01Zlater"]
