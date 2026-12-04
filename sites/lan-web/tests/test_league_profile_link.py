@@ -125,7 +125,9 @@ def test_a_league_outage_means_no_links_not_an_error(roster, league):
 
 
 def test_a_database_error_means_no_links_not_an_error(roster, league, monkeypatch):
-    monkeypatch.setattr(db, "query_all", lambda *a, **k: 1 / 0)
+    def down(*a, **k):
+        raise RuntimeError("db down")
+    monkeypatch.setattr(db, "query_all", down)
     assert urls(roster) == {}
 
 
