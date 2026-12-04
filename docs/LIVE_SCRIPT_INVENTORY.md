@@ -235,7 +235,7 @@ DRIFT 1, TEMPLATED 1, EXTERNAL 5, MATCH 138 (11 of them RETIRED).
 - `/opt/lan-web/tools/backfill_thumbs.py` `79033be3` = `KTPInfrastructure:sites/lan-web/tools/backfill_thumbs.py` @ `a12be3e8f9`
 - `/opt/lan-web/tools/lan_admin.py` `a381527f` = `KTPInfrastructure:sites/lan-web/tools/lan_admin.py` @ `d8ed5e7383`
 - `/opt/lan-web/tools/load_match_scoreboard.py` `5e7f98c0` = `KTPInfrastructure:sites/lan-web/tools/load_match_scoreboard.py` @ `a12be3e8f9`
-- `/opt/lan-web/tools/reset_for_event.py` `36a75c66` = `KTPInfrastructure:sites/lan-web/tools/reset_for_event.py` @ `d8ed5e7383`
+- `/opt/lan-web/tools/reset_for_event.py` `36a75c66` = `KTPInfrastructure:sites/lan-web/tools/reset_for_event.py` @ `d8ed5e7383` SUPERSEDED by #1010's source change until the next install and host read
 - `/opt/lan-web/tools/seed_awards.py` `f50f1f3a` = `KTPInfrastructure:sites/lan-web/tools/seed_awards.py` @ `a12be3e8f9`
 - `/opt/support-web/app/a2s.py` `e5b7b5ab` = `KTPInfrastructure:services/support-poller/app/a2s.py` @ `be20af473a` (installed 2026-12-02)
 - `/opt/support-web/app/hostname.py` `82766609` = `KTPInfrastructure:services/support-poller/app/hostname.py` @ `3e9e398e5d`
