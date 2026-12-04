@@ -43,7 +43,7 @@ INI = (
         "marksman", "bren", "piat"))
 )
 WINDOW_A = 0.5
-LEG_TIMEOUT = 240.0
+LEG_TIMEOUT = 420.0
 
 _KV = re.compile(r"(\w+)=(-?[0-9.]+)")
 _LOADOUT = re.compile(r"\[KTPGrenadeLoadout\] Player (\d+): (.*)")

@@ -1586,8 +1586,12 @@ def main() -> int:
                         _stage_break_diagnostics()
                     if args.grenade_scenario:
                         print("staging grenade-loadout spawn-window scenario", flush=True)
+                        scenario_offset = len(
+                            args.log.read_text(errors="replace").splitlines())
                         report["grenade_loadout_scenario"] = (
                             grenade_loadout_scenario.run(handle, args.log))
+                        report["grenade_loadout_scenario"]["log_line_offset"] = (
+                            scenario_offset)
                         print("  grenade loadout: "
                               + report["grenade_loadout_scenario"]["detail"], flush=True)
                     if args.door_scenario:
@@ -1691,8 +1695,15 @@ def main() -> int:
                 **interval,
             }
 
+        # The grenade scenario watches live post-match play for minutes; its frags
+        # belong to no match context and are not evidence about the matches.
+        marker_log_text = log_text
+        nade_offset = (report.get("grenade_loadout_scenario") or {}).get(
+            "log_line_offset")
+        if nade_offset is not None:
+            marker_log_text = "\n".join(log_text.splitlines()[:nade_offset])
         frag_scope_evidence = log_invariants.producer_marker_scopes(
-            log_text, 'triggered "frag_context"', contexts=marker_contexts,
+            marker_log_text, 'triggered "frag_context"', contexts=marker_contexts,
         )
         frag_marker_scopes = frag_scope_evidence["scopes"]
         for scope in frag_marker_scopes.values():

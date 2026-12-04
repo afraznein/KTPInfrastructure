@@ -24,8 +24,10 @@
 - Judged on the `[GD]` lines plus Loadout's own debug line, by log order: a detonation or a
   throw that lands after Loadout processed the player is `not_exercised`, never a pass.
   `regression` (wrong count) and `pipeline` (the drive broke) fail the run; `not_exercised`
-  is printed only, like the door scenario. Post-match log counters in a run that asks for it
-  are not comparable with a normal run (the scenario kills two bots).
+  is printed only, like the door scenario. The scenario watches live post-match play for
+  up to six minutes (leg `b` waits for an in-window throw), so the frag-marker scope check
+  reads the log only up to the scenario's start, and other post-match counters in a run that
+  asks for it are not comparable with a normal run.
 - Why Lane B and not Tier 2: the Tier 2 server has no connected client, so nothing there can
   throw a grenade (`test_practice_mode_grenade_refill.py` says the same about the natural
   detonation chain). Lane B is the only lane with players.

@@ -36,7 +36,7 @@
 #define GD_TASK          77410
 #define GD_POLL          0.1
 #define GD_WATCH_A_POLLS 1200
-#define GD_WATCH_B_POLLS 1500
+#define GD_WATCH_B_POLLS 3600
 #define GD_SPAWN_POLLS   450
 #define GD_TEST_DELAY    10.0
 #define GD_MAX_ENT       2048
