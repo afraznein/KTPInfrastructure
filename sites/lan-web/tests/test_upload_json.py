@@ -14,6 +14,7 @@ IDENT = {"player_id": 1, "discord_id": DID, "discord_name": "nein", "display_nam
          "steam_id": "STEAM_0:0:1", "is_captain": 1, "team_id": 3,
          "team_name": "Price is Right", "team_tag": "PIR", "seed": 1}
 JSON = {"Accept": "application/json"}
+DEM = b"HLDEMO\x00\x00demo bytes"
 
 
 @pytest.fixture
@@ -31,18 +32,18 @@ def photo_dir(tmp_path, monkeypatch):
 def test_demo_upload_returns_json_when_asked(client, fake_db, demo_dir):
     fake_db.add("FROM lan_players p", IDENT)
     sign_in(client, DID)
-    r = client.post("/demos/upload", files={"file": ("m.dem", b"demo bytes")},
+    r = client.post("/demos/upload", files={"file": ("m.dem", DEM)},
                     data={"note": "R3"}, headers=JSON)
     assert r.status_code == 200
     assert r.json() == {"ok": True, "id": 1}
     stored = demo_dir / "000001.zip"
-    assert zipfile.ZipFile(stored).read("m.dem") == b"demo bytes"   # still zipped server-side
+    assert zipfile.ZipFile(stored).read("m.dem") == DEM   # still zipped server-side
 
 
 def test_demo_upload_still_redirects_a_form_post(client, fake_db, demo_dir):
     fake_db.add("FROM lan_players p", IDENT)
     sign_in(client, DID)
-    r = client.post("/demos/upload", files={"file": ("m.dem", b"demo bytes")},
+    r = client.post("/demos/upload", files={"file": ("m.dem", DEM)},
                     follow_redirects=False)
     assert r.status_code == 303
     assert r.headers["location"] == "http://testserver/demos"
@@ -51,7 +52,7 @@ def test_demo_upload_still_redirects_a_form_post(client, fake_db, demo_dir):
 def test_demo_upload_still_needs_roster_linkage(client, fake_db, demo_dir):
     fake_db.add("FROM lan_players p", None)
     sign_in(client, DID)
-    r = client.post("/demos/upload", files={"file": ("m.dem", b"x")}, headers=JSON)
+    r = client.post("/demos/upload", files={"file": ("m.dem", DEM)}, headers=JSON)
     assert r.status_code == 403
     assert "detail" in r.json()                                    # a JSON error, not an HTML page
 

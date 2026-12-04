@@ -24,7 +24,7 @@
     <div class="body">
       <div class="note-box public-warn"><b>Everything you enter here is shown publicly</b> on the free-agent
         list, except your SteamID unless you tick the box to include it. Your Discord handle is not public:
-        only staff and the captains of teams registered for {{ reg.edition_name }} can see it.</div>
+        only staff and the captains of teams staff have approved for {{ reg.edition_name }} can see it.</div>
       {% if not reg.open %}<div class="note-box">{{ reg.reason }} Your listing can no longer be edited, but you can still withdraw it.</div>{% endif %}
       <form method="post" action="{{ url_for('free_agent_save') }}">
         <div class="field"><label for="display_name">Player alias</label>

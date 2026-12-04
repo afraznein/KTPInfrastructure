@@ -39,7 +39,9 @@ class FakeDB:
         self.rules = []
         # Consulted after every test's own rules. A drawn schedule keeps the
         # event pages as they were before the not-yet-drawn placeholder existed.
-        self.defaults = [("FROM lan_schedule m JOIN lan_teams t ON t.id = m.team_a_id", {"drawn": 1})]
+        self.defaults = [("FROM lan_schedule m JOIN lan_teams t ON t.id = m.team_a_id", {"drawn": 1}),
+                         # An uploader under both demo limits, as every demo test predating them assumed.
+                         ("FROM lan_demos d JOIN lan_teams t", {"total": 0, "last_hour": 0})]
         self.writes = []
         self.txns = []
 
