@@ -15,6 +15,24 @@ def sign_in(client, discord_id, name="player"):
     client.cookies.set("session", itsdangerous.TimestampSigner(settings.secret_key).sign(data).decode())
 
 
+def prove_steam(client, steam):
+    """Leave the session as a verified Steam sign-in would. Call after sign_in."""
+    import time
+
+    import itsdangerous
+    from app import registration, steam_openid
+    from app.config import settings
+    signer = itsdangerous.TimestampSigner(settings.secret_key)
+    # The app re-issues the cookie under its own domain; that copy is the live one.
+    held = sorted((c for c in client.cookies.jar if c.name == "session"),
+                  key=lambda c: bool(c.domain))
+    s = json.loads(base64.b64decode(signer.unsign(held[-1].value)))
+    s[steam_openid.PROOF] = {"id64": registration.normalize_steam_id(steam).steam_id64,
+                             "did": s["discord_id"], "at": int(time.time())}
+    client.cookies.clear()
+    client.cookies.set("session", signer.sign(base64.b64encode(json.dumps(s).encode())).decode())
+
+
 def rows(sql, *params):
     from app import db
     return db.query_all(sql, params)

@@ -79,8 +79,10 @@
           inp.addEventListener('change', show);
         })();
       </script>
+      {% elif awaiting_approval %}
+      <div class="pending-note">Photo uploads open once staff approve your team. Anyone may view.</div>
       {% elif session_user %}
-      <div class="pending-note">Photo uploads are open to rostered players and staff. Anyone may view.</div>
+      <div class="pending-note">Photo uploads are open to players on approved teams and staff. Anyone may view.</div>
       {% else %}
       <div class="pending-note"><a href="{{ url_for('login') }}">Sign in via Discord</a> to post photos. Anyone may view.</div>
       {% endif %}

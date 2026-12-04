@@ -23,6 +23,8 @@
 
       {% if not logged_in %}
       <div class="pending-note"><a href="{{ url_for('login') }}">Sign in via Discord</a> to vote. Results post once a category closes.</div>
+      {% elif awaiting_approval %}
+      <div class="pending-note">Voting opens once staff approve your team.</div>
       {% elif not can_vote %}
       <div class="pending-note">Signed in, but your Discord isn't linked to a roster — ask staff to link you, then you can vote.</div>
       {% endif %}
