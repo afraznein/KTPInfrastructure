@@ -146,9 +146,17 @@ def test_stage_wave_checks_every_sibling_it_loaded():
     assert 'also=[*_LOADED, "ktp_hostkeys.py", "ktp_fleet_topology.py"]' in src
 
 
-def test_sync_runner_stack_checks_the_drift_module_it_loads():
-    src = (_SCRIPTS / "sync-runner-stack.py").read_text(encoding="utf-8")
-    assert 'require_current(__file__, also=["ktp-tier2-stack-drift.py", "ktp_hostkeys.py"]' in src
+def test_sync_runner_stack_checks_the_drift_module_and_what_it_loads():
+    import ast
+    import re as _re
+    tree = ast.parse((_SCRIPTS / "sync-runner-stack.py").read_text(encoding="utf-8"))
+    also = next(set(ast.literal_eval(kw.value)) for node in ast.walk(tree)
+                if isinstance(node, ast.Call) and getattr(node.func, "id", "") == "require_current"
+                for kw in node.keywords if kw.arg == "also")
+    drift = (_SCRIPTS / "ktp-tier2-stack-drift.py").read_text(encoding="utf-8")
+    loaded = set(_re.findall(r'os\.path\.join\(HERE, "([\w.-]+\.py)"\)', drift))
+    assert loaded, "the drift script's sibling loads were not found"
+    assert {"ktp-tier2-stack-drift.py", "ktp_hostkeys.py"} | loaded <= also
 
 
 def _git(cwd, *args):
