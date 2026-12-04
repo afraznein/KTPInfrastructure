@@ -76,7 +76,7 @@ def status_verdict(tmp_path, status_line, newline="\n"):
 
 
 @needs_bash
-@pytest.mark.parametrize("line", ["status: active", "status: paused", None])
+@pytest.mark.parametrize("line", ["status: active", "status: paused"])
 def test_open_statuses_pass(tmp_path, line):
     assert status_verdict(tmp_path, line)[0] == 0
 
@@ -87,6 +87,14 @@ def test_open_statuses_pass(tmp_path, line):
 def test_every_other_status_blocks(tmp_path, line):
     rc, out = status_verdict(tmp_path, line)
     assert rc != 0 and "::error::" in out
+    assert "secret-successor-name" not in out
+
+
+@needs_bash
+@pytest.mark.parametrize("line", [None, "status:", "status:   "])
+def test_a_missing_or_empty_status_blocks_with_its_own_message(tmp_path, line):
+    rc, out = status_verdict(tmp_path, line)
+    assert rc != 0 and "no readable status: line" in out
     assert "secret-successor-name" not in out
 
 
