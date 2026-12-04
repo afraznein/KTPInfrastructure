@@ -64,6 +64,7 @@ new Float:g_resultAt
 new g_known[GD_MAX_KNOWN]
 new g_knownNum
 new g_oldDebug
+new g_lastSwitch = -1
 new Float:g_oldDelay
 
 public plugin_init() {
@@ -265,11 +266,21 @@ gd_poll_throw() {
 			ammo, g_presses, get_entvar(g_bot, var_button), get_entvar(g_bot, var_flags))
 	}
 	if (held != DODW_HANDGRENADE && held != DODW_STICKGRENADE && held != DODW_MILLS_BOMB) {
+		// Which server-side switch the DLL honours for a bot is not known yet, so rotate
+		// through them and log which one lands.
 		new cmd[24]
 		gd_weapon_cmd(g_bot, cmd, charsmax(cmd))
-		amxclient_cmd(g_bot, cmd)
+		switch (g_polls % 4) {
+			case 0: amxclient_cmd(g_bot, cmd)
+			case 1: engclient_cmd(g_bot, cmd)
+			case 2: amxclient_cmd(g_bot, "use", cmd)
+			case 3: engclient_cmd(g_bot, "use", cmd)
+		}
+		g_lastSwitch = g_polls % 4
 		return
 	}
+	if (g_presses == 0)
+		log_amx("[GD] DRAWN leg=%c id=%d held=%d via=%d", g_leg, g_bot, held, g_lastSwitch)
 	if (g_presses < GD_PRESS_POLLS) {
 		g_presses++
 		set_entvar(g_bot, var_oldbuttons, get_entvar(g_bot, var_oldbuttons) & ~GD_IN_ATTACK)
