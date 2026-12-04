@@ -116,8 +116,7 @@ def load() -> Settings:
             str(Path(__file__).resolve().parents[2] / "wsdod-lan-2026" /
                 "lan-stats" / "match-slugs.json"),
         ),
-        # Deliberately one id, not the admin list: closing a vote ends it for
-        # everyone, so it does not widen when staff are added.
+        # Who the awards page offers its close button to. Any staff may close a vote.
         owner_discord_id=os.getenv("LAN_OWNER_DISCORD_ID", "218890328273321984"),
         # The edition registration reads and writes. Rosters are kept between
         # events, so the next one starts by changing this, not by clearing them.

@@ -134,17 +134,11 @@ def require_master_admin(request: Request) -> int:
 
 
 def is_owner(request: Request) -> bool:
-    """The single account allowed to end a vote. Not the admin list — closing a
-    category is final for everyone, so it must not widen as staff are added."""
+    """The event owner's account. The awards page shows its close button to
+    this account; any staff may close a vote."""
     did = request.session.get(SESSION_ID)
     owner = parse.snowflake(settings.owner_discord_id)
     return bool(did) and owner is not None and int(did) == owner
-
-
-def require_owner(request: Request) -> int:
-    if not is_owner(request):
-        raise HTTPException(status_code=403, detail="Only the event owner can do that.")
-    return request.session.get(SESSION_ID)
 
 
 def require_admin(request: Request) -> int:
