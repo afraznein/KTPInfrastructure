@@ -401,6 +401,15 @@ def test_release_needs_a_name(ktp_lan):
     assert ktp_lan.writes[-1][0].startswith("UPDATE lan_report_batches SET released_at=CURRENT_TIMESTAMP")
 
 
+def test_withdraw_refuses_a_day_with_no_batch(ktp_lan):
+    with pytest.raises(batch.Refused, match="no batch"):
+        batch.withdraw(EDITION, DAY)
+    assert ktp_lan.writes == []
+    ktp_lan.batch = {"edition": EDITION, "day": DAY, "released_at": "x"}
+    batch.withdraw(EDITION, DAY)
+    assert ktp_lan.writes[-1][0].startswith("UPDATE lan_report_batches SET released_at=NULL")
+
+
 # ── the pages and their gate ────────────────────────────────────────────
 URLS = ["/reports/", f"/reports/{KEY}/", f"/reports/{KEY}/weapons/", f"/reports/{KEY}/duels/"]
 
