@@ -8,7 +8,13 @@ from `scripts/build_public_report_v1.py` (report contract 1.3.0).
 
 - **One batch per day, after that day's last match.** Never per match, and
   never while a game is live: the tool refuses if any half is still open on
-  the stats box, or if one of the day's matches has an unfinished half.
+  the stats box.
+- **Official `.ktp` matches only.** A scrim, a 12-man, a draft, an overtime
+  started on its own match id, or a match with no type recorded is held, not
+  published. `--include <match>` builds one on purpose.
+- **One bad match does not stop the night.** A match with a half that never
+  ended is held and the rest build. `--exclude <match>` holds any match by
+  hand.
 - **Public nightly, after a staff look.** A new batch is visible to staff
   only. The public sees a day once `stats_published` is on **and** staff have
   released that day's batch.
@@ -18,7 +24,8 @@ from `scripts/build_public_report_v1.py` (report contract 1.3.0).
 
 ## Before the event
 
-1. Migration `0022_match_reports.sql` applied (`python migrate.py`).
+1. Migrations `0022_match_reports.sql` and `0033_report_scope.sql` applied
+   (`python migrate.py`).
 2. `LAN_EDITION` set to the event's edition (for 2027, `denver-2027` or
    whatever the roster rows carry). The site gate follows it, so the event's
    stats board is withheld until `stats_published` is on.
@@ -41,6 +48,9 @@ Run from `sites/lan-web` in the checkout, once the day's last match has ended.
 1. **Dry run.** `python tools/build_lan_reports.py build --day 2027-07-31 --dry-run`
    lists every match it would write, the team names, and any fallback names.
    A `FAILED` line names a match it could not build; the others still build.
+   A `HELD` line names a match left out and why. If the run is refused with
+   `still live: <match>` and that match crashed and will never finish, run
+   again with `--exclude <match>`.
 2. **Build.** The same command without `--dry-run`. The day is now in staff
    preview.
 3. **Staff preview.** Signed in as staff, open `/reports/` and check every
@@ -59,7 +69,20 @@ Run from `sites/lan-web` in the checkout, once the day's last match has ended.
    appear as soon as their batch is released.
 
 `python tools/build_lan_reports.py status` lists each day's batch and whether
-it is released. `withdraw --day …` pulls a released day back to preview.
+it is released, then every held match. `withdraw --day …` pulls a released
+day back to preview.
+
+## Held matches
+
+`--exclude <match>` and `--include <match>` take a match id as the `HELD` and
+build lines print it, may be given more than once, and are remembered: a later
+`--rerun` needs neither flag again. `--include` reverses an earlier
+`--exclude`, and the other way round. A dry run remembers nothing.
+
+Staff see the held list on `/reports/` under "Held from the batch"; the
+public does not. A match held for an unfinished half stays held even when
+included, because its numbers are not complete. Fixing the half in the stats
+database is the only way to publish it.
 
 ## What a report does not carry
 

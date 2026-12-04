@@ -187,9 +187,9 @@ def api_awards(request: Request):
 
 @router.post("/api/awards/{award_id}/close", name="api_award_close")
 def api_award_close(request: Request, award_id: int):
-    """End voting in one category. Owner only, and one-way from here — results
+    """End voting in one category. Any staff, and one-way from here — results
     publish the moment it closes, so reopening is a staff-page decision."""
-    auth.require_owner(request)
+    auth.require_admin(request)
     aw = db.query_one("SELECT id, slug, is_open FROM lan_awards WHERE id=%s", (award_id,))
     if not aw:
         raise HTTPException(404, "No such award.")

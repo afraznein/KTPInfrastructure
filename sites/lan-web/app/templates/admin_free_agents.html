@@ -29,7 +29,7 @@
             <td style="font-size:12px;">{{ a.experience or '' }}{% if a.availability %}<br>{{ a.availability }}{% endif %}
               {% if a.notes %}<div style="white-space:pre-line;color:var(--ink-faint);margin-top:4px;">{{ a.notes }}</div>{% endif %}</td>
             <td style="font-size:12px;">{{ a.discord_name or '' }} <span style="color:var(--ink-faint);">{{ a.discord_id }}</span></td>
-            <td style="font-size:12px;">{{ a.steam_id }}{% if not a.steam_verified_at %} <span style="color:var(--alert);" title="Typed by the player, not proven by a Steam sign-in">typed</span>{% endif %}{% if a.show_steam %} <span style="color:var(--ink-faint);">(public)</span>{% endif %}{{ rh.line(history.players.get(id64_of(a.steam_id))) }}</td>
+            <td style="font-size:12px;">{{ a.steam_id }}{% if not a.steam_verified_at %} <span style="color:var(--alert);" title="Typed by the player, not proven by a Steam sign-in">typed</span>{% endif %}{% if a.show_steam %} <span style="color:var(--ink-faint);">(public)</span>{% endif %}{{ rh.line(history.players.get(id64_of(a.steam_id))) }}{{ rh.suspension(history.players.get(id64_of(a.steam_id))) }}</td>
             <td style="white-space:nowrap;">
               <form method="post" action="{{ url_for('admin_free_agent_place') }}" style="display:inline;">
                 <input type="hidden" name="agent_id" value="{{ a.id }}">

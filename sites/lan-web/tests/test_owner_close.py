@@ -1,4 +1,4 @@
-"""Closing a vote is the owner's alone, and it publishes the tally."""
+"""Any staff may close a vote; it is logged, and it publishes the tally."""
 from dataclasses import replace
 
 import pytest
@@ -17,12 +17,15 @@ def owner_db(fake_db, monkeypatch):
     monkeypatch.setattr(config, "settings",
                         replace(config.settings, owner_discord_id=str(OWNER)))
     monkeypatch.setattr(auth, "settings", config.settings)
+    fake_db.add("FROM lan_admins ORDER BY added_at",
+                [{"discord_id": OWNER, "label": "nein"}, {"discord_id": STAFF, "label": "desk"}])
     fake_db.add("FROM lan_awards ORDER BY", [OPEN_A, SHUT_A])
     fake_db.add("SELECT id, slug, is_open FROM lan_awards WHERE id", OPEN_A)
     fake_db.add("CONCAT(p.display_name", [])
     fake_db.add("WHERE p.discord_id", None)
     fake_db.add("FROM lan_award_votes WHERE voter", [])
     fake_db.add("COUNT(*) AS n FROM lan_award_votes", {"n": 4})
+    fake_db.add("SELECT COUNT(*) AS n FROM lan_players WHERE discord_id IS NOT NULL", {"n": 9})
     fake_db.add("FROM lan_award_votes v", [{"label": "baiko", "votes": 3}])
     return fake_db
 
@@ -34,10 +37,17 @@ def test_the_owner_can_close(client, owner_db):
     assert owner_db.writes[0][0].startswith("UPDATE lan_awards SET is_open=0")
 
 
-def test_another_admin_cannot_close(client, owner_db, monkeypatch):
-    """Control: is_admin is not enough — closing ends it for everyone."""
-    monkeypatch.setattr(auth, "is_admin", lambda r: True)
+def test_staff_who_are_not_the_owner_can_close_and_it_is_logged_to_them(client, owner_db):
     sign_in(client, STAFF, "someone")
+    assert client.post("/api/awards/7/close").json() == {
+        "ok": True, "slug": "rookies", "already_closed": False}
+    rows = [p for sql, p in owner_db.writes if sql.startswith("INSERT INTO lan_admin_audit")]
+    assert len(rows) == 1 and (rows[0][0], rows[0][2], rows[0][3]) == (STAFF, "award_close", "rookies")
+    assert len(owner_db.txns) == 1 and len(owner_db.txns[0]) == 2
+
+
+def test_a_signed_in_player_who_is_not_staff_cannot_close(client, owner_db):
+    sign_in(client, 222222222222222222, "player")
     assert client.post("/api/awards/7/close").status_code == 403
     assert owner_db.writes == []
 

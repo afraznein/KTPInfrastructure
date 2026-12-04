@@ -13,7 +13,7 @@ import re
 import secrets
 from typing import NamedTuple
 
-from . import config, db
+from . import config, db, terms as terms_mod
 from .config import settings
 from .paid import CONFIRMED
 from .sheet import safe_cell
@@ -91,11 +91,28 @@ def steam_or_error(raw) -> tuple[str | None, str | None]:
     return None, "That SteamID is not in a form we recognise. " + STEAM_ID_HELP
 
 
+def terms() -> terms_mod.Terms:
+    """The terms in force: what staff set, over the environment's defaults."""
+    return terms_mod.of(settings)
+
+
+def rosters_lock_at() -> datetime.datetime | None:
+    """When rosters lock, from the edition record; None while staff have set no time."""
+    return terms_mod.edition_record(settings.edition).rosters_lock_at
+
+
+def rosters_locked(now: datetime.datetime | None = None) -> bool:
+    """Whether the roster-lock time has passed. With no time set, nothing is
+    locked: staff lock rosters by setting one."""
+    lock = rosters_lock_at()
+    return lock is not None and (now or datetime.datetime.now(datetime.timezone.utc)) >= lock
+
+
 # ── open / closed ────────────────────────────────────────────────────────
-def closes_at() -> datetime.datetime | None:
+def closes_at(t: terms_mod.Terms | None = None) -> datetime.datetime | None:
     """The configured close, or None when unset. Raises ValueError when set but
     unreadable, or when it carries no offset (a bare time is ambiguous)."""
-    raw = settings.registration_closes
+    raw = (t or terms()).registration_closes
     if not raw:
         return None
     dt = datetime.datetime.fromisoformat(raw.replace("Z", "+00:00"))
@@ -107,18 +124,24 @@ def closes_at() -> datetime.datetime | None:
 def status(now: datetime.datetime | None = None) -> dict:
     """Whether sign-ups and invite links work right now, and why not."""
     now = now or datetime.datetime.now(datetime.timezone.utc)
+    t = terms()
     out = {"open": False, "reason": "", "closes_at": None, "bad_close": False,
-           "roster_max": settings.roster_max, "team_cap": settings.team_cap,
-           "entry_fee": settings.entry_fee, "edition": settings.edition,
-           "edition_name": config.edition_name(settings)}
+           "roster_max": t.roster_max, "team_cap": t.team_cap,
+           "entry_fee": t.entry_fee, "edition": settings.edition,
+           "edition_name": config.edition_name(settings),
+           "seats": t.seats, "enabled": t.registration_enabled, "staff_set": t.staff_set}
+    if not t.readable:
+        # Unreadable is closed, for the same reason an unreadable close date is.
+        out["reason"] = "Registration is unavailable right now."
+        return out
     try:
-        out["closes_at"] = closes_at()
+        out["closes_at"] = closes_at(t)
     except ValueError:
         # Unreadable is closed: an open-ended window nobody chose is the worse failure.
         out["bad_close"] = True
         out["reason"] = "Registration is closed."
         return out
-    if not settings.registration_enabled:
+    if not t.registration_enabled:
         out["reason"] = "Registration is not open yet."
     elif out["closes_at"] is not None and now >= out["closes_at"]:
         out["reason"] = "Registration has closed."
@@ -198,7 +221,7 @@ ROSTER_HAS_ROOM = (
 
 def roster_room_params(team_id) -> tuple:
     e = settings.edition
-    return (team_id, e, team_id, e, settings.roster_max)
+    return (team_id, e, team_id, e, terms().roster_max)
 
 
 def team_row_lock(team_id):
@@ -208,26 +231,28 @@ def team_row_lock(team_id):
 
 
 def team_cap_reached() -> bool:
-    return bool(settings.team_cap) and team_count() >= settings.team_cap
+    cap = terms().team_cap
+    return bool(cap) and team_count() >= cap
 
 
 def team_cap_lock() -> list:
     """Locks this edition's team range, so the cap count below cannot be raced.
     Nothing to lock when there is no cap."""
-    if not settings.team_cap:
+    if not terms().team_cap:
         return []
     return [("SELECT id FROM lan_teams WHERE edition=%s FOR UPDATE", (settings.edition,))]
 
 
 def team_insert_within_cap(name, tag, registered_by):
     """The team INSERT, as a no-op once the cap is reached."""
-    if not settings.team_cap:
+    cap = terms().team_cap
+    if not cap:
         return ("INSERT INTO lan_teams (edition, name, tag, registered_by, registered_at) "
                 "VALUES (%s, %s, %s, %s, NOW())", (settings.edition, name, tag, registered_by))
     return ("INSERT INTO lan_teams (edition, name, tag, registered_by, registered_at) "
             "SELECT %s, %s, %s, %s, NOW() FROM (SELECT 1) AS one "
             "WHERE (SELECT COUNT(*) FROM lan_teams WHERE edition=%s) < %s",
-            (settings.edition, name, tag, registered_by, settings.edition, settings.team_cap))
+            (settings.edition, name, tag, registered_by, settings.edition, cap))
 
 
 def seats() -> dict:
@@ -237,7 +262,8 @@ def seats() -> dict:
         "SELECT COUNT(*) AS n FROM lan_players p LEFT JOIN lan_invites i ON i.id = p.invite_id "
         f"WHERE p.edition=%s AND {CONFIRMED}", (settings.edition,))
     taken = int(r["n"]) if r else 0
-    return {"taken": taken, "total": settings.seats, "full": taken >= settings.seats}
+    total = terms().seats
+    return {"taken": taken, "total": total, "full": taken >= total}
 
 
 def accept_rules(player_id) -> None:
