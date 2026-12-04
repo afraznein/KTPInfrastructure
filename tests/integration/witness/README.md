@@ -107,6 +107,23 @@ DODX row fields:
 |---|---|---|
 | `args` | object | Forward-specific arg map. `{}` for `controlpoints_init`; populated for forwards with args (Phase 2+). |
 
+## Map-change probe (1.9.0)
+
+Backs `test_map_change_plugin_state.py`. It needs the `reapi` module loaded,
+which the runner stack already has.
+
+- `plugin_precache` creates an Array holding a sentinel, sets a long task and
+  registers an `RH_SV_Rcon` hook. `plugin_init` records whether that task is
+  still alive and arms a one-second task that writes `probe_init_task_fired`
+  (`seq` counts `plugin_precache` runs, `map` is the current map).
+- `amx_witness_probe_report` writes `probe_report`: `seq`, `map`, `core` (the
+  `get_amxx_verstring` value the test gates on), `precache_task_at_init`,
+  `precache_task_now`, `precache_array` (`1` intact, `0` changed, `-1` not
+  read because the task died with it) and `precache_rcon_hook_fires`.
+- `amx_witness_task_mapchange <changelevel|map> <map>` writes
+  `probe_mapchange_from_task`, then runs that command plus `server_exec()`
+  from inside a task callback.
+
 ## Compile
 
 ```bash
