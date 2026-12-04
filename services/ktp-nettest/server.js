@@ -12,6 +12,9 @@ const MAX_MB = 25;
 // Bytes one ticket may move: a full download, a full upload, and one retry of either.
 const TICKET_BUDGET = 3 * MAX_MB * 1024 * 1024;
 const STALL_MAX_S = 90;          // a stall session is torn down after this, whatever the browser does
+// Stall sessions one ticket may open: one run and one retry. Uncounted, one ticket could hold
+// every slot for its whole life by replaying the offer.
+const STALLS_PER_TICKET = 2;
 const GATHER_MAX_MS = 5000;      // host candidates only, so gathering is near-instant when it works
 const CHUNK = crypto.randomBytes(64 * 1024);  // incompressible; reused for every download
 // The stall test's pacing clock; client.js says why it runs in a worker.
@@ -70,13 +73,13 @@ function dropMdnsCandidates(sdp) {
 
 function createServer(cfg, { isBusy = makeBusy(cfg.logDirs), RTCPeerConnection = null } = {}) {
   const spent = new Map();
-  const moved = new Map();  // ticket -> {bytes, exp}
+  const moved = new Map();  // ticket -> {bytes, stalls, exp}
   let stalls = 0, transfers = 0;
 
-  function ticketBytes(t, now = Date.now() / 1000) {
+  function ticketRecord(t, now = Date.now() / 1000) {
     for (const [k, m] of moved) if (m.exp <= now) moved.delete(k);
     const key = `${t.pid}:${t.jti}`;
-    if (!moved.has(key)) moved.set(key, { bytes: 0, exp: t.exp });
+    if (!moved.has(key)) moved.set(key, { bytes: 0, stalls: 0, exp: t.exp });
     return moved.get(key);
   }
 
@@ -155,13 +158,16 @@ function createServer(cfg, { isBusy = makeBusy(cfg.logDirs), RTCPeerConnection =
     if (route === 'GET /ping') { res.writeHead(204, { 'cache-control': 'no-store' }); return res.end(); }
 
     if (route === 'POST /stall/offer') {
+      const used = ticketRecord(v.t);
+      if (used.stalls >= STALLS_PER_TICKET) return send(res, 429, { error: 'this ticket has run its stall tests' });
       if (stalls >= cfg.maxStalls) return send(res, 503, { error: 'node is full, retry shortly' });
+      used.stalls++;
       let sdp = '';
       for await (const c of req) { sdp += c; if (sdp.length > 16384) return send(res, 413, { error: 'offer too large' }); }
       try { return send(res, 200, { sdp: await stallOffer(sdp) }); } catch { return send(res, 400, { error: 'bad offer' }); }
     }
 
-    const budget = ticketBytes(v.t);
+    const budget = ticketRecord(v.t);
     if (budget.bytes >= TICKET_BUDGET) return send(res, 429, { error: 'this ticket has moved all it may' });
     if (transfers >= cfg.maxTransfers) return send(res, 503, { error: 'node is full, retry shortly' });
     transfers++;
