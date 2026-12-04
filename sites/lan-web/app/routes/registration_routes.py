@@ -73,7 +73,7 @@ def _captain_page(request: Request, me: int, error: str = "", form: dict | None 
         ctx["id64_of"] = roster_history.id64_of
         ctx["rules_owed"] = not mine["accepted_rules_at"]
     else:
-        ctx["cap_reached"] = bool(settings.team_cap) and reg.team_count() >= settings.team_cap
+        ctx["cap_reached"] = reg.team_cap_reached()
     return templates.TemplateResponse(request, "register_team.html", ctx, status_code=code)
 
 
@@ -226,9 +226,10 @@ async def register_invite_add(request: Request):
         hint, err = reg.steam_or_error(f.get("steam_hint"))
         if err:
             return await _captain_page_off_loop(request, me, err, code=400)
-    full = (f"Your roster is full ({settings.roster_max} players, substitutes "
+    roster_max = reg.terms().roster_max
+    full = (f"Your roster is full ({roster_max} players, substitutes "
             "included). Cancel an invite or remove a player first.")
-    if reg.roster_used(mine["team_id"]) >= settings.roster_max:
+    if reg.roster_used(mine["team_id"]) >= roster_max:
         return await _captain_page_off_loop(request, me, full, code=400)
     raw, digest = reg.new_token()
     db.execute_all([
@@ -452,6 +453,7 @@ def admin_registration(request: Request):
     teams = reg.admin_teams()
     ctx = common.base_ctx(request, "admin")
     ctx.update(reg=reg.status(), teams=teams, fee=paid.annotate(teams), seats=reg.seats(),
+               is_master=auth.is_master_admin(request),
                links=request.session.pop(FLASH, None) or [],
                confirmed=sum(len(t["players"]) for t in teams),
                invited=sum(len(t["invites"]) for t in teams))

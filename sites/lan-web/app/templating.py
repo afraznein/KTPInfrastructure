@@ -3,7 +3,7 @@ from pathlib import Path
 
 from fastapi.templating import Jinja2Templates
 
-from . import config, security
+from . import config, security, terms
 
 templates = Jinja2Templates(directory=str(Path(__file__).resolve().parent / "templates"))
 
@@ -23,13 +23,13 @@ templates.env.globals["csp_nonce"] = security.nonce
 
 def team_cap():
     """The configured team cap, or None for no cap (also before the setting exists)."""
-    return getattr(config.settings, "team_cap", None)
+    return terms.of(config.settings).team_cap
 
 
 def registration_enabled() -> bool:
     """Whether the registration pages belong in the event nav. The same switch
     that opens sign-ups, so they appear only once staff have turned it on."""
-    return bool(getattr(config.settings, "registration_enabled", False))
+    return terms.of(config.settings).registration_enabled
 
 
 def dm_bot_configured() -> bool:
