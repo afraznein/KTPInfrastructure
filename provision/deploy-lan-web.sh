@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# deploy-lan-web — push sites/lan-web/app to /opt/lan-web/app, deliberately.
+# deploy-lan-web — push sites/lan-web to /opt/lan-web, deliberately: app/,
+# tools/, migrations/ and migrate.py.
 #
 # /opt/lan-web was hand-managed from June to August 2026: no deploy script, no
 # drift check, 19 .deploy-bak-* directories (85 MB) as the fossil record. Two
@@ -12,8 +13,13 @@
 # (stage-wave.py, deploy-to-fleet.py, the .new + nightly-swap path) rather than
 # a git pull that changes live code the moment someone commits.
 #
-#   ./deploy-lan-web.sh              # dry run, shows what would change
-#   ./deploy-lan-web.sh --apply      # do it
+#   ./deploy-lan-web.sh                              # dry run, shows what would change
+#   ./deploy-lan-web.sh --migrations-only --apply    # ship migrations/ + migrate.py, no restart
+#   ./deploy-lan-web.sh --apply                      # ship everything and restart
+#
+# tools/ goes with app/ because the tools import it: a reset tool one release
+# behind the app turns off the wrong switches. migrations/ and migrate.py go so
+# the box applies the files this checkout was reviewed with.
 #
 # Needs rsync, ssh and python3, so run it from WSL or the data server — not
 # from Git Bash on Windows, which has none of the three.
@@ -35,19 +41,27 @@
 # --force-unreviewed-source, or point LAN_WEB_BASE_REF somewhere else.
 #
 # And it refuses --apply while any file in sites/lan-web/migrations is not
-# recorded in the box's lan_schema_migrations: this syncs app/ only, so code
-# would otherwise go live ahead of its schema and the first sign would be a 500
-# on the route that needs the new column. A check that could not run refuses
-# too. Apply the migration first, or pass --allow-pending-migrations if you mean it.
+# recorded in the box's lan_schema_migrations: shipping a migration file does
+# not apply it, so code would otherwise go live ahead of its schema and the
+# first sign would be a 500 on the route that needs the new column. A check that
+# could not run refuses too. So a release with a new migration is three steps:
+# --migrations-only --apply, then migrate.py on the box, then --apply. Or pass
+# --allow-pending-migrations if you mean it.
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-SRC="$REPO_ROOT/sites/lan-web/app/"
-SRC_REL="sites/lan-web/app"
+SRC_HOME="$REPO_ROOT/sites/lan-web"
+# >>> lan-web-sync-targets
+# What a deploy ships. The drift check carries the same list as TARGETS, and a
+# test holds the two equal: a path synced here and not checked there is the
+# blind spot this script exists to close.
+SYNC_DIRS=(app tools migrations)
+SYNC_FILES=(migrate.py)
+# <<< lan-web-sync-targets
 BASE_REF="${LAN_WEB_BASE_REF:-origin/main}"
 HOST="${DATA_SSH_HOST:-74.91.112.242}"
 USER="${DATA_SSH_USER:-root}"
-DST="/opt/lan-web/app/"
+DST_HOME="/opt/lan-web"
 UNIT="lan-web"
 STAMP="$(date +%Y%m%d-%H%M%S)"
 
@@ -55,17 +69,31 @@ APPLY=0
 FORCE=0
 FORCE_SRC=0
 ALLOW_PENDING=0
+MIG_ONLY=0
 for arg in "$@"; do
   case "$arg" in
     --apply)                     APPLY=1 ;;
     --force-delete-box-only)     FORCE=1 ;;
     --force-unreviewed-source)   FORCE_SRC=1 ;;
     --allow-pending-migrations)  ALLOW_PENDING=1 ;;
+    --migrations-only)           MIG_ONLY=1 ;;
     *) echo "unknown argument: $arg" >&2; exit 2 ;;
   esac
 done
 
-[ -d "$SRC" ] || { echo "source tree missing: $SRC" >&2; exit 2; }
+if [ "$MIG_ONLY" -eq 1 ]; then
+  SYNC_DIRS=(migrations)
+fi
+SRC_RELS=()
+for d in "${SYNC_DIRS[@]}"; do
+  [ -d "$SRC_HOME/$d" ] || { echo "source tree missing: $SRC_HOME/$d" >&2; exit 2; }
+  SRC_RELS+=("sites/lan-web/$d")
+done
+for f in "${SYNC_FILES[@]}"; do
+  [ -f "$SRC_HOME/$f" ] || { echo "source file missing: $SRC_HOME/$f" >&2; exit 2; }
+  SRC_RELS+=("sites/lan-web/$f")
+done
+SRC_REL="${SRC_RELS[*]}"
 
 # The one exclude list, read by rsync here and by the drift check when it
 # decides what to look at. Two copies of this list is how the guard goes blind
@@ -125,21 +153,21 @@ if [ "$APPLY" -eq 1 ] && [ "$FORCE_SRC" -ne 1 ]; then
     echo "— refusing to deploy a tree of unknown provenance." >&2
     exit 2
   fi
-  if git -C "$REPO_ROOT" diff --quiet "$BASE_REF" -- "$SRC_REL"; then
+  if git -C "$REPO_ROOT" diff --quiet "$BASE_REF" -- "${SRC_RELS[@]}"; then
     echo "$SRC_REL matches $BASE_REF"
   else
     echo >&2
     echo "REFUSING: $SRC_REL differs from $BASE_REF — this would deploy an" >&2
     echo "unreviewed tree, and the post-deploy drift check would then call it" >&2
     echo "\"in sync\". Merge it first, or re-run with --force-unreviewed-source." >&2
-    git -C "$REPO_ROOT" diff --stat "$BASE_REF" -- "$SRC_REL" >&2
+    git -C "$REPO_ROOT" diff --stat "$BASE_REF" -- "${SRC_RELS[@]}" >&2
     exit 1
   fi
   # >>> lan-web-untracked-gate
   # git diff cannot see untracked files, but rsync ships them, gitignored ones
   # (.env) included. Read with the sync exclude list, so this is what rsync sends.
   set +e
-  UNTRACKED="$(git -C "$REPO_ROOT" ls-files --others --exclude-from="$EXCLUDES" -- "$SRC_REL")"
+  UNTRACKED="$(git -C "$REPO_ROOT" ls-files --others --exclude-from="$EXCLUDES" -- "${SRC_RELS[@]}")"
   UNTRACKED_RC=$?
   set -e
   if [ "$UNTRACKED_RC" -ne 0 ]; then
@@ -164,8 +192,9 @@ set +e
 python3 "$REPO_ROOT/scripts/ktp-lan-web-migrations.py"; MIG_RC=$?
 set -e
 # 0 all recorded, 1 pending, anything else could not look. Only --apply is
-# stopped; a dry run reports and carries on.
-if [ "$MIG_RC" -ne 0 ] && [ "$APPLY" -eq 1 ] && [ "$ALLOW_PENDING" -ne 1 ]; then
+# stopped; a dry run reports and carries on. --migrations-only changes no
+# running code, and is how a pending file reaches the box to be applied.
+if [ "$MIG_RC" -ne 0 ] && [ "$APPLY" -eq 1 ] && [ "$ALLOW_PENDING" -ne 1 ] && [ "$MIG_ONLY" -ne 1 ]; then
   echo >&2
   if [ "$MIG_RC" -eq 1 ]; then
     echo "REFUSING: the box has not recorded the migrations listed above, so this" >&2
@@ -177,32 +206,56 @@ if [ "$MIG_RC" -ne 0 ] && [ "$APPLY" -eq 1 ] && [ "$ALLOW_PENDING" -ne 1 ]; then
   echo "Re-run with --allow-pending-migrations to deploy without it." >&2
   exit 2
 fi
-if [ "$MIG_RC" -ne 0 ] && [ "$APPLY" -eq 1 ]; then
+if [ "$MIG_RC" -ne 0 ] && [ "$APPLY" -eq 1 ] && [ "$MIG_ONLY" -ne 1 ]; then
   echo "WARNING: deploying with migration check exit $MIG_RC (--allow-pending-migrations)" >&2
 fi
 
+# >>> lan-web-sync-all
 RSYNC_ARGS=(-rlpt --delete --itemize-changes --exclude-from "$EXCLUDES")
+
+# One rsync per shipped path. --delete is per directory, so it never reaches
+# data/, venv/ or anything else that sits beside them in /opt/lan-web.
+sync_all() {
+  local d f
+  for d in "${SYNC_DIRS[@]}"; do
+    rsync "${RSYNC_ARGS[@]}" "$@" "$SRC_HOME/$d/" "$USER@$HOST:$DST_HOME/$d/"
+  done
+  for f in "${SYNC_FILES[@]}"; do
+    rsync -lpt --itemize-changes "$@" "$SRC_HOME/$f" "$USER@$HOST:$DST_HOME/$f"
+  done
+}
+# <<< lan-web-sync-all
 
 if [ "$APPLY" -ne 1 ]; then
   echo
   echo "== DRY RUN — what would change =="
-  rsync "${RSYNC_ARGS[@]}" --dry-run "$SRC" "$USER@$HOST:$DST"
+  sync_all --dry-run
   echo
   echo "(nothing was changed; re-run with --apply)"
   exit 0
 fi
 
+SHIPPED="${SYNC_DIRS[*]} ${SYNC_FILES[*]}"
+
 echo
 echo "== backup (a tarball, not another .deploy-bak- directory) =="
-ssh "$USER@$HOST" "tar czf /root/lan-web-app-$STAMP.tgz -C /opt/lan-web app \
-  && ls -l /root/lan-web-app-$STAMP.tgz"
+# Only what is already there: tools/ and migrations/ may never have been shipped.
+ssh "$USER@$HOST" "cd $DST_HOME && have= && for p in $SHIPPED; do [ -e \"\$p\" ] && have=\"\$have \$p\"; done; \
+  tar czf /root/lan-web-app-$STAMP.tgz \$have && ls -l /root/lan-web-app-$STAMP.tgz"
 
 echo
 echo "== deploy =="
-rsync "${RSYNC_ARGS[@]}" "$SRC" "$USER@$HOST:$DST"
-ssh "$USER@$HOST" "chown -R lanweb:lanweb /opt/lan-web/app && \
-  find /opt/lan-web/app -type f -exec chmod 644 {} + && \
-  find /opt/lan-web/app -type d -exec chmod 755 {} +"
+sync_all
+ssh "$USER@$HOST" "cd $DST_HOME && chown -R lanweb:lanweb $SHIPPED && \
+  find $SHIPPED -type f -exec chmod 644 {} + && \
+  find $SHIPPED -type d -exec chmod 755 {} +"
+
+if [ "$MIG_ONLY" -eq 1 ]; then
+  echo
+  echo "migrations shipped; the service was not restarted and nothing was applied."
+  echo "Next, on the box: apply them with migrate.py, then re-run this with --apply."
+  exit 0
+fi
 
 echo
 echo "== restart =="

@@ -207,6 +207,29 @@ python tools/lan_admin.py add-player  --team "Test Team" --display you \
 5. Install `deploy/lan-web.service`; add `deploy/nginx-lan.conf.example` to the
    TLS server block; reload nginx.
 
+### Updating a running box
+
+`provision/deploy-lan-web.sh` (run from WSL or the data server; it needs rsync, ssh and python3).
+It ships `app/`, `tools/`, `migrations/` and `migrate.py` to `/opt/lan-web`, each directory into
+its own directory there with `--delete`, so `data/` (uploads), `venv/` and the env file beside
+them are never touched. With no flag it is a dry run.
+
+Before it changes anything it runs `scripts/ktp-lan-web-drift.py` over the same four paths and
+refuses if any of them holds a file that exists only on the box (a `--delete` would destroy it),
+refuses a source tree that is not the reviewed one, and refuses while a migration in this
+checkout is not recorded on the box. Shipping a migration file does not apply it, so a release
+that carries a new migration is three steps:
+
+1. `./provision/deploy-lan-web.sh --migrations-only --apply` ships `migrations/` and `migrate.py`
+   only. Nothing is restarted and nothing is applied.
+2. On the box, apply them: `python migrate.py` from `/opt/lan-web` with the service's environment.
+3. `./provision/deploy-lan-web.sh --apply` ships everything, restarts the service and re-checks.
+
+The first run after this change will report every file under `tools/` and `migrations/` as
+never deployed or as differing, and any file someone left there by hand as box-only. Read that
+list before forcing anything: a box-only file is either something to commit or something to
+remove on purpose.
+
 Deploy from a Linux checkout or with CR stripped. A Windows-side copy lands as CRLF and every file then
 looks behind `main` when it is not; `docs/LIVE_SCRIPT_INVENTORY.md` has the comparison that tells the two apart.
 

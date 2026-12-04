@@ -49,7 +49,9 @@ def repo(tmp_path):
 
 def run(repo):
     script = ("set -euo pipefail\n"
-              'REPO_ROOT="$T_REPO"; SRC_REL=sites/lan-web/app; BASE_REF=HEAD\n'
+              'REPO_ROOT="$T_REPO"; BASE_REF=HEAD\n'
+              'SRC_RELS=(sites/lan-web/app sites/lan-web/tools sites/lan-web/migrations '
+              'sites/lan-web/migrate.py); SRC_REL="${SRC_RELS[*]}"\n'
               'EXCLUDES="$T_EXCLUDES"\n'
               + block("lan-web-untracked-gate"))
     env = dict(os.environ, T_REPO=repo.as_posix(), T_EXCLUDES=EXCLUDES.as_posix())
@@ -85,6 +87,17 @@ def test_what_rsync_excludes_does_not_refuse(repo):
     (cache / "main.cpython-312.pyc").write_bytes(b"\0")
     p = run(repo)
     assert p.returncode == 0, p.stderr
+
+
+@pytest.mark.parametrize("where", ["tools/scratch.py", "migrations/9999_scratch.sql"])
+def test_an_untracked_file_beside_the_app_refuses_too(repo, where):
+    """tools/ and migrations/ are shipped, so a stray file there reaches the box as well."""
+    path = repo / "sites" / "lan-web" / where
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("y\n", encoding="utf-8")
+    p = run(repo)
+    assert p.returncode == 1
+    assert "REFUSING" in p.stderr and where in p.stderr
 
 
 def test_a_file_outside_the_source_tree_does_not_refuse(repo):

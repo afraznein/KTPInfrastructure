@@ -5,7 +5,8 @@ does not tell you and a wrong guess becomes a write in the wrong place.
 
 ## Nothing here deploys itself
 
-Only `lan-web` has deploy tooling (`provision/deploy-lan-web.sh`). Every other
+Only `lan-web` has deploy tooling (`provision/deploy-lan-web.sh`, which ships its
+`app/`, `tools/`, `migrations/` and `migrate.py`; see `sites/lan-web/README.md`). Every other
 page in this directory reaches production by a manual copy to the data server.
 Merging a change to `sites/` does not publish it, and no workflow or script in
 this repo will. Judge a page by fetching its public URL — not by the PR merging,
