@@ -206,7 +206,7 @@ DRIFT 1, TEMPLATED 1, EXTERNAL 5, MATCH 138 (11 of them RETIRED).
 - `/home/hltvserver/hltv-wrapper.sh` `26f31b0a` = `KTPInfrastructure:scripts/hltv-wrapper.sh` @ `5df1d26d2a`
 - `/opt/hlstatsx/scripts/hlstats.pl` `747a8d10` = `KTPHLStatsX:scripts/hlstats.pl` @ `81f7790b4e`
 - `/opt/lan-web/app/admin_audit.py` `18ccbfb7` = `KTPInfrastructure:sites/lan-web/app/admin_audit.py` @ `2091ed89eb`
-- `/opt/lan-web/app/audit.py` `829ac05c` = `KTPInfrastructure:sites/lan-web/app/audit.py` @ `3ecfc780f5` (read 2026-12-02)
+- `/opt/lan-web/app/audit.py` `829ac05c` = `KTPInfrastructure:sites/lan-web/app/audit.py` @ `3ecfc780f5` (read 2026-12-02) SUPERSEDED by #1015's source change until the next install and host read
 - `/opt/lan-web/app/auth.py` `9b1f81f6` = `KTPInfrastructure:sites/lan-web/app/auth.py` @ `a12be3e8f9` SUPERSEDED by #992's source change until the next install and host read
 - `/opt/lan-web/app/awards.py` `c74f11bc` = `KTPInfrastructure:sites/lan-web/app/awards.py` @ `a12be3e8f9` SUPERSEDED by #992's source change until the next install and host read
 - `/opt/lan-web/app/bracket.py` `eb6086a5` = `KTPInfrastructure:sites/lan-web/app/bracket.py` @ `3ecfc780f5` (read 2026-12-02) SUPERSEDED by #1012's source change until the next install and host read
@@ -230,7 +230,7 @@ DRIFT 1, TEMPLATED 1, EXTERNAL 5, MATCH 138 (11 of them RETIRED).
 - `/opt/lan-web/app/stat_awards.py` `9f223b0f` = `KTPInfrastructure:sites/lan-web/app/stat_awards.py` @ `a12be3e8f9`
 - `/opt/lan-web/app/stations.py` `e09ec9e0` = `KTPInfrastructure:sites/lan-web/app/stations.py` @ `a12be3e8f9`
 - `/opt/lan-web/app/templating.py` `53131106` = `KTPInfrastructure:sites/lan-web/app/templating.py` @ `62c03e2cd8` SUPERSEDED by #985's source change until the next install and host read
-- `/opt/lan-web/app/veto.py` `7b5b43b2` = `KTPInfrastructure:sites/lan-web/app/veto.py` @ `a12be3e8f9`
+- `/opt/lan-web/app/veto.py` `7b5b43b2` = `KTPInfrastructure:sites/lan-web/app/veto.py` @ `a12be3e8f9` SUPERSEDED by #1015's source change until the next install and host read
 - `/opt/lan-web/migrate.py` `b35332b7` = `KTPInfrastructure:sites/lan-web/migrate.py` @ `a12be3e8f9`
 - `/opt/lan-web/tools/backfill_thumbs.py` `79033be3` = `KTPInfrastructure:sites/lan-web/tools/backfill_thumbs.py` @ `a12be3e8f9`
 - `/opt/lan-web/tools/lan_admin.py` `a381527f` = `KTPInfrastructure:sites/lan-web/tools/lan_admin.py` @ `d8ed5e7383`
