@@ -156,4 +156,13 @@ def _run_leg(handle, log_path: Path, leg: str) -> dict:
 
 
 def run(handle, log_path: Path) -> dict:
-    return judge([_run_leg(handle, log_path, "a"), _run_leg(handle, log_path, "b")])
+    legs = []
+    for leg in ("a", "b"):
+        try:
+            legs.append(_run_leg(handle, log_path, leg))
+        except Exception as exc:  # noqa: BLE001
+            # A server that stops answering mid-leg is the drive's fault until shown otherwise;
+            # report it and keep the rest of the run's evidence.
+            legs.append(_leg(leg, "pipeline", f"server stopped answering: {exc}"))
+            break
+    return judge(legs)

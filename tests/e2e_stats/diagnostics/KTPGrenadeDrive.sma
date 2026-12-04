@@ -112,7 +112,7 @@ public cmd_run() {
 
 	new name[32]
 	get_user_name(g_bot, name, charsmax(name))
-	log_amx("[GD] BEGIN leg=%c id=%d name=%s team=%d class=%d type=%d configured=%d ammo=%d window=%.1f",
+	log_amx("[GD] BEGIN leg=%c id=%d name=%s team=%d class=%d type=%d configured=%d ammo=%d window=%.2f",
 		g_leg, g_bot, name, get_user_team(g_bot), dod_get_user_class(g_bot), g_type,
 		g_configured, dodx_get_grenade_ammo(g_bot, g_type), g_leg == 'b' ? GD_TEST_DELAY : 0.5)
 
@@ -327,14 +327,14 @@ bool:gd_ent_alive() {
 	return g_ent > 0 && gd_is_own_grenade(g_ent)
 }
 
+// Not is_entity(): it makes a CS vtable call and crashes the DoD server. FClassnameIs is
+// bounds-checked, and a freed edict keeps its classname but has modelindex 0.
 bool:gd_is_own_grenade(e) {
-	if (!is_entity(e))
+	if (!FClassnameIs(e, "grenade") && !FClassnameIs(e, "grenade2"))
 		return false
-	if (get_entvar(e, var_owner) != g_bot)
+	if (get_entvar(e, var_modelindex) == 0)
 		return false
-	new cls[16]
-	get_entvar(e, var_classname, cls, charsmax(cls))
-	return equal(cls, "grenade") || equal(cls, "grenade2")
+	return get_entvar(e, var_owner) == g_bot
 }
 
 gd_find_new_grenade() {
