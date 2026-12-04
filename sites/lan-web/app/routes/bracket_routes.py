@@ -226,10 +226,9 @@ async def bracket_forfeit(request: Request):
 def generate(request: Request):
     auth.require_admin(request)
     try:
-        bracket.generate_bracket()
+        bracket.generate_bracket(request)
     except ValueError as e:
         raise HTTPException(400, str(e))
-    admin_audit.log_request(request, "bracket_generate", "bracket")
     return RedirectResponse(url=request.url_for("bracket"), status_code=303)
 
 
@@ -239,10 +238,9 @@ def regenerate(request: Request):
     series has a reported result (regenerating wipes lan_bracket)."""
     auth.require_admin(request)
     try:
-        bracket.regenerate_bracket()
+        bracket.regenerate_bracket(request)
     except ValueError as e:
         raise HTTPException(400, str(e))
-    admin_audit.log_request(request, "bracket_regenerate", "bracket")
     return RedirectResponse(url=request.url_for("bracket"), status_code=303)
 
 

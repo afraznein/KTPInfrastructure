@@ -250,7 +250,7 @@ async def audit_undo(request: Request):
     if aid is None:
         raise HTTPException(400, "An audit id is required.")
     try:
-        audit.undo(aid, int(me))
+        audit.undo(aid, int(me), request)
     except (KeyError, ValueError) as e:
         raise HTTPException(400, str(e))
     return RedirectResponse(request.url_for("audit_log"), status_code=303)

@@ -173,10 +173,9 @@ async def result_flag_resolve(request: Request):
 def generate(request: Request):
     auth.require_admin(request)
     try:
-        sched.materialize_matches()
+        sched.materialize_matches(request)
     except ValueError as e:
         raise HTTPException(400, str(e))
-    admin_audit.log_request(request, "schedule_generate", "schedule")
     return RedirectResponse(url=request.url_for("schedule"), status_code=303)
 
 

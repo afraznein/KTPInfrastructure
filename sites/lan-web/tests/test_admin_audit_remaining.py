@@ -1,11 +1,18 @@
 """The weekend's largest staff decisions each leave an admin_audit row."""
 import pytest
 
-from app import bracket, mapskip, seeding, veto
+from app import admin_audit, bracket, db, mapskip, seeding, veto
 from app import schedule as sched
 from conftest import sign_in
 
 ME = 218890328273321984
+
+
+def _writes_own_row(action):
+    def stub(*args, **kwargs):
+        req = next(a for a in (*args, *kwargs.values()) if hasattr(a, "session"))
+        db.execute(*admin_audit.stmt_request(req, action, "x"))
+    return stub
 
 
 @pytest.fixture
@@ -20,11 +27,17 @@ def staff(client, fake_db, monkeypatch):
     fake_db.add("SELECT label, connect, status FROM lan_stations", {"label": "S1", "connect": "c",
                                                                     "status": "idle"})
     fake_db.add("SELECT COUNT(*) AS n FROM lan_teams", {"n": 2})
-    for mod, fn in ((seeding, "compute_and_store"), (mapskip, "compute_and_store"),
-                    (sched, "materialize_matches"), (bracket, "generate_bracket"),
-                    (bracket, "regenerate_bracket"), (sched, "set_station"),
-                    (sched, "set_round_map"), (bracket, "set_station"), (veto, "reset")):
+    for mod, fn in ((sched, "set_station"), (sched, "set_round_map"), (bracket, "set_station")):
         monkeypatch.setattr(mod, fn, lambda *a, **k: None)
+    # These write their own row in the transaction that makes the change
+    # (test_staff_acts_log_in_their_transaction.py); here only the route's half.
+    for mod, fn, action in ((seeding, "compute_and_store", "seeds_compute"),
+                            (mapskip, "compute_and_store", "mappoll_compute"),
+                            (sched, "materialize_matches", "schedule_generate"),
+                            (bracket, "generate_bracket", "bracket_generate"),
+                            (bracket, "regenerate_bracket", "bracket_regenerate"),
+                            (veto, "reset", "veto_reset")):
+        monkeypatch.setattr(mod, fn, _writes_own_row(action))
     sign_in(client, ME)
     return client
 
