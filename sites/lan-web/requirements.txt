@@ -1,4 +1,7 @@
 fastapi>=0.110
+# FastAPI's telemetry calls the OpenTelemetry logs API; 1.46.0 changed get_logger and
+# every request raises TypeError. Lift this once FastAPI supports 1.46.
+opentelemetry-api<1.46
 uvicorn[standard]>=0.27
 authlib>=1.3
 httpx>=0.27
