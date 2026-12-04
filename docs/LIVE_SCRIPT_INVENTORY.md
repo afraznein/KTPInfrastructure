@@ -331,7 +331,7 @@ GENERATED 1, TEMPLATED 1, MATCH 4, THIRD-PARTY 10.
 
 - `/home/dodserver/ktp-fleet-health.sh` `4c578405` = `KTPInfrastructure:monitoring/fleet-health/ktp-fleet-health.sh` @ `762610601f`
 - `/home/dodserver/ktp-log-rotation.sh` `ebf50b31` = `KTPInfrastructure:scripts/ktp-log-rotation.sh` @ `95849ab107`
-- `/usr/local/bin/ktp-report-core` `30f78040` = `KTPInfrastructure:monitoring/crashreporter/report_core.py` @ `762610601f`
+- `/usr/local/bin/ktp-report-core` `30f78040` = `KTPInfrastructure:monitoring/crashreporter/report_core.py` @ `762610601f` SUPERSEDED by the relay-budget change to report_core.py until the next install and host read
 
 </details>
 
@@ -351,7 +351,7 @@ GENERATED 1, TEMPLATED 1, MATCH 4, THIRD-PARTY 10.
 
 - `/home/dodserver/ktp-fleet-health.sh` `4c578405` = `KTPInfrastructure:monitoring/fleet-health/ktp-fleet-health.sh` @ `762610601f`
 - `/home/dodserver/ktp-log-rotation.sh` `ebf50b31` = `KTPInfrastructure:scripts/ktp-log-rotation.sh` @ `95849ab107`
-- `/usr/local/bin/ktp-report-core` `30f78040` = `KTPInfrastructure:monitoring/crashreporter/report_core.py` @ `762610601f`
+- `/usr/local/bin/ktp-report-core` `30f78040` = `KTPInfrastructure:monitoring/crashreporter/report_core.py` @ `762610601f` SUPERSEDED by the relay-budget change to report_core.py until the next install and host read
 
 </details>
 
@@ -371,7 +371,7 @@ GENERATED 1, TEMPLATED 1, MATCH 4, THIRD-PARTY 10.
 
 - `/home/dodserver/ktp-fleet-health.sh` `4c578405` = `KTPInfrastructure:monitoring/fleet-health/ktp-fleet-health.sh` @ `762610601f`
 - `/home/dodserver/ktp-log-rotation.sh` `ebf50b31` = `KTPInfrastructure:scripts/ktp-log-rotation.sh` @ `95849ab107`
-- `/usr/local/bin/ktp-report-core` `30f78040` = `KTPInfrastructure:monitoring/crashreporter/report_core.py` @ `762610601f`
+- `/usr/local/bin/ktp-report-core` `30f78040` = `KTPInfrastructure:monitoring/crashreporter/report_core.py` @ `762610601f` SUPERSEDED by the relay-budget change to report_core.py until the next install and host read
 
 </details>
 
@@ -391,7 +391,7 @@ GENERATED 1, TEMPLATED 1, MATCH 4, THIRD-PARTY 10.
 
 - `/home/dodserver/ktp-fleet-health.sh` `4c578405` = `KTPInfrastructure:monitoring/fleet-health/ktp-fleet-health.sh` @ `762610601f`
 - `/home/dodserver/ktp-log-rotation.sh` `ebf50b31` = `KTPInfrastructure:scripts/ktp-log-rotation.sh` @ `95849ab107`
-- `/usr/local/bin/ktp-report-core` `30f78040` = `KTPInfrastructure:monitoring/crashreporter/report_core.py` @ `762610601f`
+- `/usr/local/bin/ktp-report-core` `30f78040` = `KTPInfrastructure:monitoring/crashreporter/report_core.py` @ `762610601f` SUPERSEDED by the relay-budget change to report_core.py until the next install and host read
 
 </details>
 
@@ -411,7 +411,7 @@ GENERATED 1, TEMPLATED 1, MATCH 4, THIRD-PARTY 8.
 
 - `/home/dodserver/ktp-fleet-health.sh` `4c578405` = `KTPInfrastructure:monitoring/fleet-health/ktp-fleet-health.sh` @ `762610601f`
 - `/home/dodserver/ktp-log-rotation.sh` `ebf50b31` = `KTPInfrastructure:scripts/ktp-log-rotation.sh` @ `95849ab107`
-- `/usr/local/bin/ktp-report-core` `30f78040` = `KTPInfrastructure:monitoring/crashreporter/report_core.py` @ `762610601f`
+- `/usr/local/bin/ktp-report-core` `30f78040` = `KTPInfrastructure:monitoring/crashreporter/report_core.py` @ `762610601f` SUPERSEDED by the relay-budget change to report_core.py until the next install and host read
 
 </details>
 
