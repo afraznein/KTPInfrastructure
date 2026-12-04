@@ -677,6 +677,36 @@ def report_series(mkey: str, sa: int, sb: int, actor=None, staff_request=None):
     resolve_dependents()
 
 
+def record_forfeit(mkey: str, winner_side: str, kind: str, staff_request):
+    """Staff: this series was not played and `winner_side` ('a' or 'b') advances.
+    A final result with a winner and no score; logged in both logs."""
+    from . import admin_audit, audit, db, forfeits
+    if kind not in forfeits.KINDS:
+        raise ValueError("Forfeit or no-show?")
+    row = db.query_one(
+        "SELECT team_a_id, team_b_id, score_a, score_b, winner_team_id, status "
+        "FROM lan_bracket WHERE mkey=%s", (mkey,))
+    if not row:
+        raise ValueError("No such bracket match.")
+    if row["team_a_id"] is None or row["team_b_id"] is None:
+        raise ValueError("Both teams for this match aren't determined yet.")
+    winner = forfeits.winner_of(row, winner_side)
+    actor = staff_request.session.get("discord_id")
+    before = ("pending" if row["status"] != "final" else
+              "forfeit" if row["score_a"] is None else f"{row['score_a']}-{row['score_b']}")
+    db.execute_all([
+        ("UPDATE lan_bracket SET score_a=NULL, score_b=NULL, winner_team_id=%s, status='final' "
+         "WHERE mkey=%s", (winner, mkey)),
+        audit.stmt("bracket", mkey, kind,
+                   {"a": row["score_a"], "b": row["score_b"], "winner": row["winner_team_id"],
+                    "status": row["status"]},
+                   {"a": None, "b": None, "winner": winner, "status": "final"}, actor),
+        admin_audit.stmt_request(staff_request, "result_forfeit", f"bracket:{mkey}", before,
+                                 f"{kind}: team {winner} wins"),
+    ])
+    resolve_dependents()
+
+
 def _final_outcomes(rows: dict[str, dict]) -> dict[str, tuple]:
     """{mkey: (winner_id, loser_id)} for matches decided so far."""
     outcomes = {}
@@ -748,6 +778,7 @@ def team_bracket(team_id: int) -> list[dict]:
             "opp_score": r["score_b"] if us_a else r["score_a"],
             "result": result, "station": r["station"], "map": r.get("map"),
             "time": match_time(r["mkey"]), "status": r["status"],
+            "forfeit": result is not None and r["score_a"] is None and r["score_b"] is None,
         })
     return out
 

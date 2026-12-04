@@ -18,6 +18,7 @@
   {% if m.slot %}
     {% set s = m.slot %}
     {% set need = ((m.best_of or 3) // 2 + 1) %}
+    {% if s.forfeit %}<div class="bkt-srv bkt-ff" style="color:var(--alert);letter-spacing:.08em;"><strong>{{ s.forfeit|upper }}</strong></div>{% endif %}
     {% if s.station %}<div class="bkt-srv">Server {{ s.station }}</div>{% endif %}
     {% if m.map %}<div class="bkt-srv">{{ m.map }}</div>{% endif %}
     {% if s.team_a_id and s.team_b_id %}<div class="bkt-srv"><a href="{{ url_for('veto', mkey=s.mkey) }}" style="color:var(--wsdod-blue);">{% if m.map %}map veto{% else %}run map veto{% endif %} &rsaquo;</a></div>{% endif %}
@@ -29,6 +30,15 @@
       <input type="number" name="score_a" min="0" max="{{ need }}" value="{{ s.score_a if s.score_a is not none else '' }}" required>
       <input type="number" name="score_b" min="0" max="{{ need }}" value="{{ s.score_b if s.score_b is not none else '' }}" required>
       <button type="submit">{{ 'Edit' if s.status == 'final' else 'Report' }}</button>
+    </form>
+    {% endif %}
+    {% if is_admin and ready %}
+    <form class="bkt-srv-set" method="post" action="{{ url_for('bracket_forfeit') }}"
+          data-confirm="Record this series as not played? The team you pick advances, with no score.">
+      <input type="hidden" name="mkey" value="{{ s.mkey }}">
+      <select name="kind" aria-label="Forfeit or no-show"><option value="forfeit">Forfeit</option><option value="noshow">No-show</option></select>
+      <select name="winner" aria-label="Winner" required><option value="">winner…</option><option value="a">{{ m.top.name }}</option><option value="b">{{ m.bottom.name }}</option></select>
+      <button type="submit">Record</button>
     </form>
     {% endif %}
     {% if is_admin %}

@@ -59,7 +59,7 @@
             <td>{% if m.opponent %}{{ m.opponent }}{% if m.opp_tag %} <span class="tm-tag">[{{ m.opp_tag }}]</span>{% endif %}{% else %}<span class="tm-p">TBD</span>{% endif %}</td>
             <td class="tm-srv">{% if m.station %}Server {{ m.station }}{% else %}—{% endif %}</td>
             <td class="tm-srv">{{ m.map or '—' }}</td>
-            <td class="tm-score">{% if m.status == 'final' or (m.our_score is not none and m.opp_score is not none) %}{{ m.our_score }}–{{ m.opp_score }}{% else %}—{% endif %}</td>
+            <td class="tm-score">{% if m.forfeit %}forfeit{% elif m.status == 'final' or (m.our_score is not none and m.opp_score is not none) %}{{ m.our_score }}–{{ m.opp_score }}{% else %}—{% endif %}</td>
             <td>{% if m.result == 'W' %}<span class="tm-w">WIN</span>{% elif m.result == 'L' %}<span class="tm-l">LOSS</span>{% elif m.status == 'live' %}<span class="tm-p">live</span>{% else %}<span class="tm-p">—</span>{% endif %}</td>
           </tr>
           {% endfor %}

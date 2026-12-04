@@ -461,6 +461,34 @@ def report_result(match_id: int, score_a: int, score_b: int, reporter_discord_id
     db.execute_all(stmts)
 
 
+def record_forfeit(match_id: int, winner_side: str, kind: str, staff_request):
+    """Staff: this match was not played and `winner_side` ('a' or 'b') takes it.
+    A win with no score, so no differential moves. Allowed after the bracket is
+    drawn, like any staff correction, and logged in both logs."""
+    from . import admin_audit, audit, db, forfeits
+    if kind not in forfeits.KINDS:
+        raise ValueError("Forfeit or no-show?")
+    m = db.query_one(
+        "SELECT team_a_id, team_b_id, score_a, score_b, winner_team_id, status "
+        "FROM lan_schedule WHERE id=%s", (match_id,))
+    if not m:
+        raise ValueError("No such match.")
+    winner = forfeits.winner_of(m, winner_side)
+    actor = staff_request.session.get("discord_id")
+    before = ("pending" if m["status"] != "final" else
+              "forfeit" if m["score_a"] is None else f"{m['score_a']}-{m['score_b']}")
+    db.execute_all([
+        ("UPDATE lan_schedule SET score_a=NULL, score_b=NULL, winner_team_id=%s, status='final', "
+         "reported_by=%s, reported_at=NOW() WHERE id=%s", (winner, actor, match_id)),
+        audit.stmt("schedule", match_id, kind,
+                   {"a": m["score_a"], "b": m["score_b"], "winner": m["winner_team_id"],
+                    "status": m["status"]},
+                   {"a": None, "b": None, "winner": winner, "status": "final"}, actor),
+        admin_audit.stmt_request(staff_request, "result_forfeit", f"match:{match_id}", before,
+                                 f"{kind}: team {winner} wins"),
+    ])
+
+
 def match_slots(rounds, capacity: int) -> dict[tuple[int, int, int], int]:
     """(round, seed_a, seed_b) -> time slot. A round bigger than the venue spills
     into the next slot, and no team plays a later round before an earlier one."""
@@ -581,6 +609,7 @@ def team_schedule(team_id: int) -> list[dict]:
             "our_score": m["score_a"] if us_a else m["score_b"],
             "opp_score": m["score_b"] if us_a else m["score_a"],
             "result": result, "station": m["station"], "map": m["map"], "status": m["status"],
+            "forfeit": result is not None and m["score_a"] is None and m["score_b"] is None,
         })
     out.sort(key=lambda r: r["round"])
     return out
