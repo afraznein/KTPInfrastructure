@@ -29,7 +29,7 @@ needs_bash = pytest.mark.skipif(shutil.which(BASH) is None, reason="needs bash")
 REGIONS = ["ATL", "CHI", "DAL", "DEN", "NY"]
 
 
-def _cleanup(tmp_path, stamps, expected=None, extra_env=None):
+def _cleanup(tmp_path, stamps, expected=None, extra_env=None, extra_state=None):
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir(exist_ok=True)
     (bin_dir / "systemctl").write_text("#!/bin/sh\necho active\n", encoding="utf-8",
@@ -45,6 +45,7 @@ def _cleanup(tmp_path, stamps, expected=None, extra_env=None):
     state = {"last_read_ok": stamps, "log_offsets": {}, "open_windows": []}
     if expected is not None:
         state["expected_regions"] = expected
+    state.update(extra_state or {})
     (tmp_path / "state.json").write_text(json.dumps(state), encoding="utf-8")
 
     env = dict(os.environ, PATH=f"{bin_dir}{os.pathsep}{os.environ['PATH']}",
@@ -86,6 +87,24 @@ def test_a_stale_stamp_still_blocks(tmp_path):
     p, old = _cleanup(tmp_path, stamps)
     assert old.exists()
     assert "STALE NY" in p.stderr
+
+
+@needs_linux_bash
+def test_a_day_the_renamer_has_not_caught_up_on_blocks(tmp_path):
+    now = int(time.time())
+    p, old = _cleanup(tmp_path, {r: now for r in REGIONS},
+                      extra_state={"oldest_unread_log": "20260908"})
+    assert old.exists(), "fresh stamps after an outage purged demos from the unread days"
+    assert "UNREAD 20260908" in p.stderr
+
+
+@needs_linux_bash
+def test_a_null_unread_marker_still_sweeps(tmp_path):
+    now = int(time.time())
+    p, old = _cleanup(tmp_path, {r: now for r in REGIONS},
+                      extra_state={"oldest_unread_log": None})
+    assert p.returncode == 0, p.stderr
+    assert not old.exists()
 
 
 # -- the organizer's exit status --
