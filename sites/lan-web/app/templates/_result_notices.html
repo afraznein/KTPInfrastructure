@@ -1,0 +1,17 @@
+{# Scores someone else reported for this captain's team, with a way to tell staff one is wrong. #}
+{% for n in result_notices or [] %}
+      <div class="pending-note result-notice" style="border-style:solid;border-color:var(--wsdod-blue);margin-bottom:10px;">
+        <strong>{{ n.label }}:</strong> {{ n.a_name }} <strong>{{ n.score_a }}–{{ n.score_b }}</strong> {{ n.b_name }} was reported by the other side and stands as final.
+        {% if n.flagged %}
+        <span style="color:var(--alert);">You flagged this to staff. They will find you.</span>
+        {% else %}
+        <form method="post" action="{{ url_for('result_flag') }}" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px;"
+              data-confirm="Tell staff this result is wrong? The score stays as it is until staff change it.">
+          <input type="hidden" name="scope" value="{{ n.scope }}">
+          <input type="hidden" name="ref" value="{{ n.ref }}">
+          <input name="note" maxlength="240" placeholder="What should it be? (optional)" aria-label="What should the score be" style="flex:1;min-width:12rem;">
+          <button type="submit">Flag to staff</button>
+        </form>
+        {% endif %}
+      </div>
+{% endfor %}
