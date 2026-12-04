@@ -6,11 +6,11 @@ ratings branch just stopped moving.
 
 `openskill` importorskips -- run_weekly imports ladder, which needs it.
 """
+import re
 import sys
 from pathlib import Path
 
 import pytest
-import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOW = ROOT / ".github" / "workflows" / "mmr-weekly.yml"
@@ -18,8 +18,21 @@ sys.path.insert(0, str(ROOT / "scripts" / "mmr"))
 
 
 def _steps():
-    wf = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))
-    return wf["jobs"]["update"]["steps"]
+    """The job's steps as dicts of their top-level keys plus the whole text as `run`.
+
+    Read as text: the Tier 1 job has no YAML library.
+    """
+    body = WORKFLOW.read_text(encoding="utf-8").split("\n    steps:\n", 1)[1]
+    steps = []
+    for chunk in re.split(r"\n      - ", "\n" + body)[1:]:
+        text = "        " + chunk
+        step = {"run": text}
+        for key in ("name", "id", "if", "uses"):
+            m = re.search(r"^        %s: (.+)$" % key, text, re.M)
+            if m:
+                step[key] = m.group(1).strip()
+        steps.append(step)
+    return steps
 
 
 def test_a_failed_run_reports_on_the_mmr_issue():
