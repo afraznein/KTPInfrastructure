@@ -244,7 +244,7 @@ DRIFT 1, TEMPLATED 1, EXTERNAL 5, MATCH 138 (11 of them RETIRED).
 - `/usr/local/bin/amxx_version.py` `14ab2761` = `KTPInfrastructure:scripts/amxx_version.py` @ `fb5615d5a4`
 - `/usr/local/bin/check-hltv-api-drift.py` `7e4840af` = `KTPInfrastructure:scripts/check-hltv-api-drift.py` @ `229b3c339f`
 - `/usr/local/bin/hlstatsx-ingest-monitor.py` `4227fc71` = `KTPInfrastructure:scripts/hlstatsx-ingest-monitor.py` @ `5839a4c8f6`
-- `/usr/local/bin/hltv-demo-renamer.py` `011d5321` = `KTPInfrastructure:scripts/hltv-demo-renamer.py` @ `be20af473a` (installed 2026-12-02)
+- `/usr/local/bin/hltv-demo-renamer.py` `011d5321` = `KTPInfrastructure:scripts/hltv-demo-renamer.py` @ `be20af473a` (installed 2026-12-02) SUPERSEDED by the catch-up walk (oldest_unread_log) until the next install and host read
 - `/usr/local/bin/hltv-restart-all.sh` `52be014d` = `KTPInfrastructure:scripts/hltv-restart-all.sh` @ `17d086b926` (installed 2026-12-02)
 - `/usr/local/bin/ktp-ac-retention.sh` `60fcce03` = `KTPInfrastructure:scripts/ktp-ac-retention.sh` @ `a5c4e80988`
 - `/usr/local/bin/ktp-alert-routing.sh` `b0a0dd5b` = `KTPInfrastructure:scripts/ktp-alert-routing.sh` @ `90bbe10713`
@@ -254,7 +254,7 @@ DRIFT 1, TEMPLATED 1, EXTERNAL 5, MATCH 138 (11 of them RETIRED).
 - `/usr/local/bin/ktp-credential-carrier-purge.sh` `11bcd4a9` = `KTPInfrastructure:scripts/ktp-credential-carrier-purge.sh` @ `ebd41aa29a` — SUPERSEDED by the CTIME_DAYS copy-age fix (INF-B-B17) until reinstalled and re-read on the host
 - `/usr/local/bin/ktp-data-server-health.sh` `c136a8aa` = `KTPInfrastructure:scripts/ktp-data-server-health.sh` @ `b62a0af26e` (installed 2026-12-02) — SUPERSEDED by the per-endpoint aggregator staleness leg (PA-M04) until reinstalled and re-read on the host
 - `/usr/local/bin/ktp-db-offsite.sh` `b17911a5` = `KTPInfrastructure:scripts/ktp-db-offsite.sh` @ `4a1fa4be92`
-- `/usr/local/bin/ktp-demo-cleanup-auto.sh` `f8de2a81` = `KTPInfrastructure:scripts/ktp-demo-cleanup-auto.sh` @ `930c5434a0`
+- `/usr/local/bin/ktp-demo-cleanup-auto.sh` `f8de2a81` = `KTPInfrastructure:scripts/ktp-demo-cleanup-auto.sh` @ `930c5434a0` SUPERSEDED by the oldest_unread_log hold until the next install and host read
 - `/usr/local/bin/ktp-demo-offsite.sh` `7bfe04b2` = `KTPInfrastructure:scripts/ktp-demo-offsite.sh` @ `465c4e32dd`
 - `/usr/local/bin/ktp-demo-publish.sh` `becb73ea` = `KTPInfrastructure:scripts/ktp-demo-publish.sh` @ `90308cfe6d`
 - `/usr/local/bin/ktp-demo-retention.sh` `84286a2e` = `KTPInfrastructure:scripts/ktp-demo-retention.sh` @ `3488de1acc`
