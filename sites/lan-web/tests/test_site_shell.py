@@ -69,14 +69,14 @@ def test_every_shell_has_the_three_part_footer(pages, path):
     for part in ("What this is", "Elsewhere", "Support KTP"):
         assert part in foot, (path, part)
     for href in ("https://ktpleague.gg/", "https://discord.gg/", "http://testserver/#feedback",
-                 "https://github.com/sponsors/afraznein"):
+                 "https://support.ktpdod.com/", "https://github.com/sponsors/afraznein"):
         assert href in foot, (path, href)
 
 
 @pytest.mark.parametrize("path", SHELLS)
 def test_sign_in_returns_to_the_page_it_was_clicked_on(pages, path):
     nav = _nav(pages(path))
-    href = re.search(r'<a class="who" href="([^"]+)">Sign in with <b>Discord</b>', nav).group(1)
+    href = re.search(r'<a class="who" href="([^"]+)">Sign in<span class="who-long"> with <b>Discord</b></span></a>', nav).group(1)
     url = urlsplit(href.replace("&amp;", "&"))
     assert url.path == "/login"
     assert parse_qs(url.query)["next"] == [path]
@@ -101,7 +101,7 @@ def test_signed_in_shows_sign_out_carrying_next(client, fake_db, cfg):
     fake_db.add("FROM lan_admins ORDER BY added_at", [])
     sign_in(client, 7, "someone")
     nav = _nav(client.get("/rules").text)
-    assert "<b>someone</b>" in nav and "Sign in with" not in nav
+    assert '<b class="who-name">someone</b>' in nav and "Sign in" not in nav
     assert 'action="http://testserver/logout?next=/rules"' in nav
     assert ">Staff</a>" not in nav
 
@@ -129,7 +129,14 @@ def test_the_brand_is_not_flush_against_a_phone_edge():
 def test_phone_link_rows_scroll_instead_of_stacking():
     """Five rows of wrapped pills put the first heading below the fold on a phone."""
     chrome = (STATIC / "chrome.css").read_text(encoding="utf-8")
-    phone = chrome.split("@media (max-width: 640px)", 1)[1]
+    phone = chrome.split("@media (max-width: 860px)", 1)[1]
     for sel in (r"\.site-links", r"\.site-scroll"):
         rule = re.search(sel + r" \{([^}]*)\}", phone).group(1)
         assert "flex-wrap: nowrap" in rule and "overflow-x: auto" in rule, sel
+
+
+def test_on_a_phone_sign_in_shortens_so_it_shares_the_brand_line():
+    """Brand plus "Sign in with Discord" does not fit one 390px line."""
+    chrome = (STATIC / "chrome.css").read_text(encoding="utf-8")
+    phone = chrome.split("/* Phones: brand and sign-in", 1)[1]
+    assert re.search(r"\.who-long, \.site-nav \.who \.who-name \{ display: none; \}", phone)

@@ -24,11 +24,11 @@
       {% if _admin %}<a href="{{ url_for('admin') }}" class="staff{{ ' on' if _primary == 'admin' }}"{% if _primary == 'admin' %} aria-current="page"{% endif %}>Staff</a>{% endif %}
     </div>
     {% if session_user is defined and session_user %}
-    <span class="who"><b>{{ session_user.discord_name }}</b>{% if ident is defined and ident %} ·
+    <span class="who"><b class="who-name">{{ session_user.discord_name }}</b>{% if ident is defined and ident %} ·
       <a href="{{ url_for('team', team_id=ident.team_id) }}" title="Your team: roster, schedule and bracket">{{ ident.team_name }}{% if ident.is_captain %} (CPT){% endif %}</a>{% endif %}
       <form class="signout" method="post" action="{{ url_for('logout') }}?next={{ _here|urlencode }}"><button type="submit">sign out</button></form></span>
     {% else %}
-    <a class="who" href="{{ url_for('login') }}?next={{ _here|urlencode }}">Sign in with <b>Discord</b></a>
+    <a class="who" href="{{ url_for('login') }}?next={{ _here|urlencode }}">Sign in<span class="who-long"> with <b>Discord</b></span></a>
     {% endif %}
   </div>
 </nav>
