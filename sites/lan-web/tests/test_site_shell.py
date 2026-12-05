@@ -140,3 +140,45 @@ def test_on_a_phone_sign_in_shortens_so_it_shares_the_brand_line():
     chrome = (STATIC / "chrome.css").read_text(encoding="utf-8")
     phone = chrome.split("/* Phones: brand and sign-in", 1)[1]
     assert re.search(r"\.who-long, \.site-nav \.who \.who-name \{ display: none; \}", phone)
+
+# ── the event-weekend row ────────────────────────────────────────────────
+EVENT = ["/schedule", "/bracket", "/seeds", "/mapskip", "/stations", "/watch", "/checkin",
+         "/placements", "/demos", "/awards", "/gallery", "/reports/", "/stats"]
+
+
+@pytest.fixture
+def undrawn(fake_db):
+    fake_db.add("FROM lan_schedule m JOIN lan_teams t ON t.id = m.team_a_id", None)
+    return fake_db
+
+
+@pytest.mark.parametrize("path", SHELLS)
+def test_before_the_draw_the_public_gets_no_event_row(pages, undrawn, path):
+    html = pages(path)
+    assert '<nav class="site-event"' not in html, path
+    header = re.split(r'<main|<div class="wrap">', html.split('<nav class="site-nav"', 1)[1])[0]
+    for href in ("/schedule", "/mapskip", "/stations", "/watch", "/checkin"):
+        assert f'href="http://testserver{href}"' not in header, (path, href)
+
+
+@pytest.mark.parametrize("path", SHELLS)
+def test_once_drawn_every_shell_shows_the_event_row(pages, path):
+    row = _nav(pages(path), "site-event")
+    for href in EVENT:
+        assert f'href="http://testserver{href}"' in row, (path, href)
+
+
+def test_staff_get_the_event_row_before_the_draw(client, undrawn, cfg):
+    cfg(registration_enabled=False)
+    undrawn.add("FROM lan_settings", None)
+    undrawn.add("FROM lan_players p", None)
+    undrawn.add("FROM lan_admins ORDER BY added_at", [{"discord_id": 7, "label": "x"}])
+    sign_in(client, 7, "someone")
+    row = _nav(client.get("/rules").text, "site-event")
+    assert 'href="http://testserver/schedule"' in row and 'href="http://testserver/stats"' in row
+
+
+def test_report_pages_lead_home_and_not_to_an_undrawn_schedule(pages, undrawn):
+    html = pages("/stats")
+    assert 'href="http://testserver/">Home</a>' in html
+    assert 'href="http://testserver/schedule"' not in html

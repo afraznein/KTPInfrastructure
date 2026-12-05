@@ -53,13 +53,13 @@ def test_no_schedule_shows_a_placeholder_and_no_old_results(client, sdb, field, 
     assert "Old pending" not in text
 
 
-def test_no_schedule_drops_the_held_sections_from_the_nav(client, sdb, field):
+def test_no_schedule_drops_the_event_weekend_row_for_the_public(client, sdb, field):
     _old_event(sdb)
-    nav = _nav(client.get("/teams"))
-    for path in HELD:
-        assert f'href="http://testserver{path}"' not in nav
-    for path in ("/seeds", "/checkin"):
-        assert f'href="http://testserver{path}"' in nav
+    page = client.get("/teams").text
+    assert '<nav class="site-event"' not in page
+    for path in HELD + ["/seeds", "/checkin", "/mapskip", "/stations", "/watch"]:
+        assert f'href="http://testserver{path}"' not in page
+    assert 'href="http://testserver/teams"' in page  # control: the header rendered
 
 
 def test_a_drawn_schedule_brings_the_pages_and_the_nav_back(client, sdb, field, monkeypatch):
