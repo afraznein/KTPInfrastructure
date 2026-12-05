@@ -8,7 +8,7 @@ from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.sessions import SessionMiddleware
 
-from . import security, site_gate, uploads
+from . import errors, security, site_gate, uploads
 from .routes import report_routes, terms_routes
 from .config import secret_key_problem, settings
 from .routes import (admin_routes, api_routes, auth_routes, bracket_routes,
@@ -31,6 +31,7 @@ for _spool_dir in (settings.photo_dir, settings.demo_dir):
         pass
 
 app = FastAPI(title="WSDoD LAN 2026", root_path=settings.root_path)
+errors.install(app)
 app.add_middleware(security.NoSniffMiddleware)
 
 # Session cookie carries the Discord identity + OAuth state. Secure-only in prod

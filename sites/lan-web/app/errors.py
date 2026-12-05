@@ -1,0 +1,83 @@
+"""Error responses a browser can read: the site shell for people, JSON for scripts."""
+from __future__ import annotations
+
+import logging
+from urllib.parse import quote
+
+from fastapi import Request
+from fastapi.exception_handlers import http_exception_handler
+from fastapi.responses import JSONResponse, PlainTextResponse, RedirectResponse
+from starlette.exceptions import HTTPException as StarletteHTTPException
+
+from . import auth, common
+
+log = logging.getLogger(__name__)
+
+_PAGES = {
+    401: ("Sign in needed", "This page is for signed-in players. Sign in with Discord and you come straight back here."),
+    403: ("Not allowed", "Your account cannot open this page."),
+    404: ("Page not found", "There is nothing at this address. It may have moved, or the link may be wrong."),
+    500: ("Something went wrong", "The page failed on our side. Try again in a minute; if it keeps happening, tell staff in the WSDoD Discord."),
+}
+STAFF_ONLY = "LAN staff only"
+
+
+def _rel_path(request: Request) -> str:
+    path, root = request.url.path, request.scope.get("root_path", "")
+    return path[len(root):] if root and path.startswith(root) else path
+
+
+def wants_html(request: Request) -> bool:
+    """Only a browser asks for text/html; fetch(), curl and the API keep their JSON."""
+    if _rel_path(request).startswith("/api/") or common.wants_json(request):
+        return False
+    return "text/html" in (request.headers.get("accept") or "")
+
+
+def _signed_out(request: Request) -> bool:
+    try:
+        return not request.session.get(auth.SESSION_ID)
+    except AssertionError:
+        return True
+
+
+def _page(request: Request, status: int, heading: str, message: str, headers=None):
+    from .templating import templates
+    ctx = common.nav_ctx(request)
+    ctx.update(status=status, heading=heading, message=message,
+               here=request.url.path + (f"?{request.url.query}" if request.url.query else ""))
+    return templates.TemplateResponse(request, "error.html", ctx, status_code=status, headers=headers)
+
+
+async def http_error(request: Request, exc: StarletteHTTPException):
+    if not wants_html(request):
+        return await http_exception_handler(request, exc)
+    status = exc.status_code
+    if status in (401, 403) and request.method in ("GET", "HEAD") and _signed_out(request):
+        here = request.url.path + (f"?{request.url.query}" if request.url.query else "")
+        return RedirectResponse(f"{request.url_for('login')}?next={quote(here, safe='')}", status_code=303)
+    heading, message = _PAGES.get(status, ("Request not completed", ""))
+    if status == 403 and exc.detail == STAFF_ONLY:
+        heading, message = "Staff only", "This page is for WSDoD staff. You are signed in, but not as staff."
+    elif status == 401:
+        heading, message = "Not on a roster", "You are signed in, but your Discord account is not on a team for this event yet."
+    elif status not in _PAGES and isinstance(exc.detail, str):
+        message = exc.detail
+    elif status == 403 and isinstance(exc.detail, str):
+        message = exc.detail
+    return _page(request, status, heading, message, headers=getattr(exc, "headers", None))
+
+
+async def server_error(request: Request, exc: Exception):
+    if wants_html(request):
+        try:
+            return _page(request, 500, *_PAGES[500])
+        except Exception:
+            log.exception("error page failed to render")
+            return PlainTextResponse("Internal Server Error", status_code=500)
+    return JSONResponse({"detail": "Internal Server Error"}, status_code=500)
+
+
+def install(app) -> None:
+    app.add_exception_handler(StarletteHTTPException, http_error)
+    app.add_exception_handler(Exception, server_error)
