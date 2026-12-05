@@ -29,7 +29,7 @@
 # 14. Network budget tuning (netdev_budget=1200)
 # 15. File descriptor limits (65535)
 # 16. Installs fail2ban for SSH protection
-# 17. CPU pinning + SCHED_FIFO scheduling (auto-applied every 30s)
+# 17. CPU pinning + SCHED_FIFO scheduling (re-applied every 5 minutes)
 # 18. CPU isolation: isolcpus + nohz_full + rcu_nocbs (baremetals with 8+ CPUs only)
 # 19. Deploys ktp-fleet-health.sh + cron (Discord alerter on instance shortfall)
 # 20. (Optional) Co-located HLTV: proxies, control script, API, systemd service
@@ -123,6 +123,20 @@ if [[ $EUID -ne 0 ]]; then
     log_error "This script must be run as root"
     exit 1
 fi
+
+# Later steps install files from the rest of the repo. Checked before anything is
+# changed, so a lone downloaded copy stops here rather than half-way through.
+PROVISION_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+CHRT_TEMPLATE="$PROVISION_DIR/../scripts/ktp-apply-chrt.sh.in"
+FLEET_HEALTH_SRC="$PROVISION_DIR/../monitoring/fleet-health/ktp-fleet-health.sh"
+FLEET_HEALTH_CONF_TEMPLATE="$PROVISION_DIR/../monitoring/fleet-health/fleet-health.conf.example"
+for f in "$CHRT_TEMPLATE" "$FLEET_HEALTH_SRC"; do
+    if [ ! -f "$f" ]; then
+        log_error "Cannot find $f"
+        log_error "Run this script from a KTPInfrastructure clone (docs/DEPLOYING.md), not a lone copy."
+        exit 1
+    fi
+done
 
 # Check for supported Ubuntu versions (22.04, 24.04, 26.04)
 if grep -q "Ubuntu 22.04\|Ubuntu 24.04\|Ubuntu 26.04" /etc/os-release 2>/dev/null; then
@@ -892,11 +906,6 @@ CPU_MAP_LINE="declare -A PORT_CPU_MAP=($CPU_MAP_ENTRIES)"
 log_info "Detected $NUM_CPUS CPUs — pinning $NUM_SERVERS servers to CPUs ${DEDICATED[*]}"
 
 # Render the pinning script from the one template both generators share
-CHRT_TEMPLATE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/../scripts/ktp-apply-chrt.sh.in"
-if [ ! -f "$CHRT_TEMPLATE" ]; then
-    log_error "Cannot find $CHRT_TEMPLATE -- run this from a KTPInfrastructure checkout"
-    exit 1
-fi
 tpl=$(cat "$CHRT_TEMPLATE")
 tpl=${tpl//@CPU_COMMENT@/"$CPU_COMMENT"}
 tpl=${tpl//@CPU_MAP_LINE@/"$CPU_MAP_LINE"}
@@ -946,19 +955,7 @@ log_info "chrt auto-apply timer enabled (runs every 5 minutes, early-exit when a
 # local-only monitoring (state file still updated, no network call).
 log_info "Deploying ktp-fleet-health.sh alerter..."
 
-# Resolve the canonical script location relative to this provision script.
-# The repo layout is KTPInfrastructure/provision/<this>.sh and
-# KTPInfrastructure/monitoring/fleet-health/ktp-fleet-health.sh — siblings.
-PROVISION_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-FLEET_HEALTH_SRC="$PROVISION_DIR/../monitoring/fleet-health/ktp-fleet-health.sh"
-FLEET_HEALTH_CONF_TEMPLATE="$PROVISION_DIR/../monitoring/fleet-health/fleet-health.conf.example"
-
-if [ ! -f "$FLEET_HEALTH_SRC" ]; then
-    log_error "Cannot find canonical ktp-fleet-health.sh at: $FLEET_HEALTH_SRC"
-    log_error "Run this script from a KTPInfrastructure checkout."
-    exit 1
-fi
-
+# $FLEET_HEALTH_SRC and its conf template were resolved and checked in pre-flight.
 DODSERVER_HOME="/home/$DODSERVER_USER"
 install -o "$DODSERVER_USER" -g "$DODSERVER_USER" -m 755 \
     "$FLEET_HEALTH_SRC" "$DODSERVER_HOME/ktp-fleet-health.sh"
@@ -1301,7 +1298,7 @@ echo "  - Mitigations: off (Spectre/Meltdown disabled for performance)"
 echo "  - Conntrack bypass: game ports $GAME_PORT_RANGE"
 echo "  - File descriptors: 65535"
 echo "  - CPU pinning: game servers pinned to dedicated CPUs"
-echo "  - Real-time scheduling: SCHED_FIFO priority 50 (auto-applied every 30s)"
+echo "  - Real-time scheduling: SCHED_FIFO priority 50 (re-applied every 5 minutes)"
 echo "  - CPU isolation: isolcpus + nohz_full + rcu_nocbs (baremetals only)"
 echo "  - IRQ affinity: steered to housekeeping CPUs (baremetals only)"
 echo "  - fail2ban: enabled"

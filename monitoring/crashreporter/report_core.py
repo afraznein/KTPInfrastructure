@@ -402,10 +402,25 @@ def write_sidecar(path: Path, text: str) -> None:
         tmp.unlink(missing_ok=True)
 
 
+# The last delivery state per core in this process, so a `.reported` that could not be
+# written (a full /tmp) neither re-posts the crash every scan nor loses the retry count.
+_LAST_STATE: dict[str, dict] = {}
+
+
+def _write_sidecar_or_warn(path: Path, text: str) -> bool:
+    try:
+        write_sidecar(path, text)
+        return True
+    except OSError as e:
+        sys.stderr.write(f"could not write {path.name}: {type(e).__name__}: {e}\n")
+        return False
+
+
 def process_core(cfg: dict, core: Path, pid_port_cache: dict[int, int],
                  deduper: HerePingDeduper, host_ip: str) -> None:
     sidecar_reported = core.with_suffix(core.suffix + ".reported")
     prior_attempts = 0
+    prior = None
     if sidecar_reported.exists():
         # Bounded retry for failed Discord delivery: the relay has no queue,
         # so a single hiccup at crash time used to permanently lose the alert
@@ -417,6 +432,9 @@ def process_core(cfg: dict, core: Path, pid_port_cache: dict[int, int],
             prior = json.loads(sidecar_reported.read_text(encoding="utf-8"))
         except Exception:
             return  # unreadable sidecar — treat as handled (old behavior)
+    elif str(core) in _LAST_STATE:
+        prior = _LAST_STATE[str(core)]
+    if prior is not None:
         if prior.get("delivery") == UNKNOWN:
             return  # may have posted; a resend could duplicate the alert
         if prior.get("discord_posted", True):
@@ -458,10 +476,6 @@ def process_core(cfg: dict, core: Path, pid_port_cache: dict[int, int],
     info = parse_gdb_output(stdout)
     alias = friendly_alias(cfg["KTP_REGION"], port) if port else f"{cfg['KTP_REGION']}?"
 
-    # Sidecars: full gdb output for human review, JSON state for sweeps
-    bt_sidecar = core.with_suffix(core.suffix + ".bt")
-    write_sidecar(bt_sidecar, stdout or "(empty)\n")
-
     state = {
         "core": str(core),
         "exe": exe, "pid": pid, "core_ts": core_ts,
@@ -487,8 +501,12 @@ def process_core(cfg: dict, core: Path, pid_port_cache: dict[int, int],
         sys.stderr.write(
             f"discord post FAILED for {core.name} (attempt {prior_attempts + 1}/{MAX_POST_ATTEMPTS}) — "
             "will retry on the next safety scan\n")
+    _LAST_STATE[str(core)] = state
 
-    write_sidecar(sidecar_reported, json.dumps(state, indent=2))
+    # Sidecars after the post: full gdb output for human review, JSON state for sweeps.
+    # Neither may cost the alert, so a failed write is logged and the state kept in memory.
+    _write_sidecar_or_warn(core.with_suffix(core.suffix + ".bt"), stdout or "(empty)\n")
+    _write_sidecar_or_warn(sidecar_reported, json.dumps(state, indent=2))
 
 
 # --------------------------------------------------------------------------
