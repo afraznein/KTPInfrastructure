@@ -52,10 +52,11 @@ RUN mkdir -p /output/ktpamx/dlls /output/ktpamx/modules /output/ktpamx/scripting
     cp obj-linux/packages/base/addons/ktpamx/dlls/ktpamx_i386.so /output/ktpamx/dlls/ && \
     # DODX module (required for KTP)
     cp obj-linux/packages/dod/addons/ktpamx/modules/dodx_ktp_i386.so /output/ktpamx/modules/ && \
-    # Optional modules (copy if they exist)
-    cp obj-linux/packages/base/addons/ktpamx/modules/fun_ktp_i386.so /output/ktpamx/modules/ 2>/dev/null || true && \
-    cp obj-linux/packages/base/addons/ktpamx/modules/engine_ktp_i386.so /output/ktpamx/modules/ 2>/dev/null || true && \
-    cp obj-linux/packages/base/addons/ktpamx/modules/fakemeta_ktp_i386.so /output/ktpamx/modules/ 2>/dev/null || true && \
+    # Optional modules (copy if they exist). Each `|| true` is grouped: bare, it
+    # would also swallow a failed copy of everything before it in this chain.
+    { cp obj-linux/packages/base/addons/ktpamx/modules/fun_ktp_i386.so /output/ktpamx/modules/ 2>/dev/null || true; } && \
+    { cp obj-linux/packages/base/addons/ktpamx/modules/engine_ktp_i386.so /output/ktpamx/modules/ 2>/dev/null || true; } && \
+    { cp obj-linux/packages/base/addons/ktpamx/modules/fakemeta_ktp_i386.so /output/ktpamx/modules/ 2>/dev/null || true; } && \
     # Compiler (required)
     cp obj-linux/packages/base/addons/ktpamx/scripting/amxxpc /output/ktpamx/scripting/ && \
     cp obj-linux/packages/base/addons/ktpamx/scripting/amxxpc32.so /output/ktpamx/scripting/ && \
