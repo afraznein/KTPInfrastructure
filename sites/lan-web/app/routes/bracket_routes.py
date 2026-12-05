@@ -22,7 +22,7 @@ def _champ(row):
 @router.get("/bracket", name="bracket")
 def bracket_page(request: Request):
     ctx = common.base_ctx(request, "bracket")
-    held = common.held_page(request, ctx, "Sunday Playoffs", "The playoff bracket")
+    held = common.held_page(request, ctx, "Playoffs", "The playoff bracket")
     if held:
         return held
     db_rows = {r["mkey"]: r for r in bracket.get_bracket()}
