@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}{{ heading }} · WSDoD{% endblock %}
+{% block description %}{{ heading }}.{% endblock %}
+{% block content %}
+  <section class="chapter">
+    <header class="chapter-head">
+      <h1 class="chapter-title">{{ heading }}</h1>
+    </header>
+    <div class="chapter-body">
+      {% if message %}<p>{{ message }}</p>{% endif %}
+      <p class="mt16">
+        <a href="{{ home or request.base_url }}">Back to the home page</a>
+        {% if status in (401, 403) and not session_user %} · <a href="{{ url_for('login') }}?next={{ here|urlencode }}">Sign in with Discord</a>{% endif %}
+        · <a href="{{ wsdod_discord }}">Ask in the WSDoD Discord</a>
+      </p>
+      <p style="color:var(--ink-faint);font-size:12px;">Error {{ status }}</p>
+    </div>
+  </section>
+{% endblock %}
