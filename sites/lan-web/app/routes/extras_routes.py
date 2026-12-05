@@ -131,7 +131,7 @@ async def award_delete(request: Request):
 @router.get("/gallery", name="gallery")
 def gallery_page(request: Request):
     ctx = common.base_ctx(request, "gallery")
-    held = common.held_page(request, ctx, "Photo Gallery", "Photos")
+    held = common.held_page(request, ctx, "Photos", "Photos")
     if held:
         return held
     # Admins see the upload audit (who + IP); the roster name resolves it where

@@ -15,7 +15,7 @@ SCORE_MAX = 9999
 @router.get("/schedule", name="schedule")
 def schedule_page(request: Request):
     ctx = common.base_ctx(request, "schedule")
-    held = common.held_page(request, ctx, "Saturday Group Stage", "The group stage")
+    held = common.held_page(request, ctx, "Group stage", "The group stage")
     if held:
         return held
     matches = sched.get_matches()

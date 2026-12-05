@@ -28,7 +28,7 @@
             <form method="post" action="{{ url_for('checkin_me') }}" style="display:inline;"><button type="submit">Check me in</button></form>
             {% endif %}
             {% if ident.is_captain and not my_team_in %}
-            <form method="post" action="{{ url_for('checkin_team') }}" style="display:inline;"><button type="submit">Confirm team checked in</button></form>
+            <form method="post" action="{{ url_for('checkin_team') }}" style="display:inline;" data-confirm="Confirm your whole team is here and checked in? Only staff can undo this."><button type="submit">Confirm team checked in</button></form>
             {% endif %}
           </div>
           {% endif %}
