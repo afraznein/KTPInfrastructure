@@ -15,6 +15,15 @@ import pytest
 SITE = Path(__file__).resolve().parents[1]
 
 
+def copy_lan_web_header(root):
+    """The header is lan-web's template and sheet, read from the sibling app."""
+    app = SITE.parent / "lan-web" / "app"
+    dst = root.parent / "lan-web" / "app"
+    shutil.copytree(app / "templates", dst / "templates", dirs_exist_ok=True)
+    (dst / "static").mkdir(parents=True, exist_ok=True)
+    shutil.copy2(app / "static" / "chrome.css", dst / "static" / "chrome.css")
+
+
 @pytest.fixture(scope="module")
 def dist(tmp_path_factory):
     """A real build into a copy, so the checkout's dist/ is untouched."""
@@ -24,6 +33,7 @@ def dist(tmp_path_factory):
         if src.is_dir():
             shutil.copytree(src, root / name)
     shutil.copy2(SITE / "build_site.py", root / "build_site.py")
+    copy_lan_web_header(root)
     subprocess.run([sys.executable, "-I", str(root / "build_site.py")], check=True,
                    capture_output=True, cwd=root)
     return root / "dist"
