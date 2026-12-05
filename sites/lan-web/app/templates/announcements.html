@@ -1,11 +1,10 @@
 {% extends "base.html" %}
-{% block title %}WSDoD / {{ edition_name() }} / Announcements{% endblock %}
+{% block title %}News · {{ edition_name() }} · WSDoD{% endblock %}
+{% block description %}News from WSDoD staff for {{ edition_name() }}: dates, format and rule changes.{% endblock %}
 {% block content %}
   <section class="chapter">
     <header class="chapter-head">
-      <div class="chapter-num">00</div>
-      <h2 class="chapter-title">Announcements</h2>
-      <span class="chapter-stamp">{{ edition_name() }}</span>
+      <h1 class="chapter-title">Announcements</h1>
     </header>
     <div class="chapter-body">
       <p>News from staff for {{ edition_name() }}, newest first. Rule changes are posted here.</p>
@@ -47,7 +46,7 @@
         {% endif %}
       </article>
       {% else %}
-      <div class="pending-note">Nothing has been announced yet.</div>
+      <div class="pending-note neutral">Nothing has been announced yet. The <a href="{{ wsdod_discord }}">WSDoD Discord</a> hears every announcement first.</div>
       {% endfor %}
     </div>
   </section>

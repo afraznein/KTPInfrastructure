@@ -264,7 +264,7 @@ def test_a_pending_teams_own_players_see_its_page(client, sdb, team):
         sign_in(client, who)
         r = client.get(f"/team/{team['id']}")
         assert r.status_code == 200, who
-        assert "AWAITING APPROVAL" in r.text and "joiner" in r.text
+        assert "Awaiting staff approval" in r.text and "joiner" in r.text
 
 
 def test_the_nav_link_on_an_event_page_opens(client, sdb, team):
@@ -288,7 +288,7 @@ def test_an_approved_team_is_public_and_not_marked_pending(client, sdb, team):
     sdb.execute("UPDATE lan_teams SET approved_at='2027-01-03' WHERE id=%s", (team["id"],))
     client.cookies.clear()
     r = client.get(f"/team/{team['id']}")
-    assert r.status_code == 200 and "AWAITING APPROVAL" not in r.text
+    assert r.status_code == 200 and "Awaiting staff approval" not in r.text
 
 
 def test_a_past_editions_team_page_is_not_reopened(client, sdb, team):

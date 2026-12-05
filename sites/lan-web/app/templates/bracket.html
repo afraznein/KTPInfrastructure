@@ -1,5 +1,6 @@
 {% extends "base.html" %}
-{% block title %}WSDoD / {{ edition_name() }} / Sunday Playoffs{% endblock %}
+{% block title %}Playoffs · {{ edition_name() }} · WSDoD{% endblock %}
+{% block description %}Playoff bracket for {{ edition_name() }}.{% endblock %}
 
 {% macro competitor(c) %}
   <div class="bkt-c {{ 'win' if c.win }} {{ 'tbd' if c.tbd }}">
@@ -78,9 +79,7 @@
 {% block content %}
   <section id="bracket" class="chapter">
     <header class="chapter-head">
-      <div class="chapter-num">06</div>
-      <h2 class="chapter-title">Sunday Playoffs</h2>
-      <span class="chapter-stamp">ROAD TO THE VERDICT / BO3</span>
+      <h1 class="chapter-title">Sunday Playoffs</h1>
     </header>
     <div class="chapter-body">
       {% include "_result_notices.html" %}

@@ -4,7 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="robots" content="noindex">
-<title>Match reports · WSDoD</title>
+<title>{% block title %}Match reports · {{ edition_name() }} · WSDoD{% endblock %}</title>
+{% set _title = self.title() %}{% set _desc %}Box scores, weapons and duels for every released WSDoD match.{% endset %}
+{% include "_site_head.html" %}
 <link rel="stylesheet" href="{{ url_for('static', path='report.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', path='chrome.css') }}">
 </head>

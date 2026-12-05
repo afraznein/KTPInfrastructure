@@ -1,8 +1,8 @@
 {% extends "admin_base.html" %}
-{% block title %}WSDoD / Staff / Player identity{% endblock %}
+{% block title %}Player identity · Staff · WSDoD{% endblock %}
 {% block content %}
   <section>
-    <h2 class="chapter-title">{{ p.display_name }} — {{ p.team }}</h2>
+    <h1 class="chapter-title">{{ p.display_name }} — {{ p.team }}</h1>
     <div>
       <p><a href="{{ url_for('admin_identity') }}">&larr; Player identity</a></p>
       {% if error %}<p role="alert"><strong>Not done.</strong> {{ error }}</p>{% endif %}

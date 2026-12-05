@@ -1,11 +1,11 @@
 {% extends "base.html" %}
-{% block title %}WSDoD / {{ edition_name() }} / {{ team.name }}{% endblock %}
+{% block title %}{{ team.name }} · {{ edition_name() }} · WSDoD{% endblock %}
+{% block description %}{{ team.name }}: roster, schedule and results at {{ edition_name() }}.{% endblock %}
 {% block content %}
   <section class="chapter">
     <header class="chapter-head">
-      <div class="chapter-num">02</div>
-      <h2 class="chapter-title">{{ team.name }}{% if team.tag %} <span style="color:var(--ink-soft);font-size:.7em;">[{{ team.tag }}]</span>{% endif %}</h2>
-      <span class="chapter-stamp">{% if pending %}AWAITING APPROVAL{% elif team.seed %}SEED {{ team.seed }}{% else %}SEED PENDING{% endif %}{% if wins or losses %} · {{ wins }}–{{ losses }} GROUP{% endif %}</span>
+      <h1 class="chapter-title">{{ team.name }}{% if team.tag %} <span style="color:var(--ink-soft);font-size:.7em;">[{{ team.tag }}]</span>{% endif %}</h1>
+      <span class="chapter-stamp">{% if pending %}Awaiting staff approval{% elif team.seed %}Seed {{ team.seed }}{% else %}Not seeded yet{% endif %}{% if wins or losses %} · {{ wins }}–{{ losses }} in the group stage{% endif %}</span>
     </header>
 
     <div class="chapter-body">

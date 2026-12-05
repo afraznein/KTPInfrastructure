@@ -1,5 +1,6 @@
 {% extends "base.html" %}
-{% block title %}WSDoD / {{ edition_name() }} / Watch{% endblock %}
+{% block title %}Watch · {{ edition_name() }} · WSDoD{% endblock %}
+{% block description %}Watch {{ edition_name() }} live: the broadcast and the five server feeds.{% endblock %}
 {% block content %}
 
 <style>
@@ -180,9 +181,7 @@
 
   <section class="chapter">
     <header class="chapter-head">
-      <div class="chapter-num">14</div>
-      <h2 class="chapter-title">Broadcast — Live Transmission</h2>
-      <span class="chapter-stamp">SIGNAL CORPS / MAIN FEED</span>
+      <h1 class="chapter-title">Broadcast — Live Transmission</h1>
     </header>
     <div class="chapter-body">
 
@@ -200,8 +199,8 @@
           <div id="twitch-embed"></div>
           {% else %}
           <div class="bcast-standby">
-            <span class="standby-stamp">BROADCAST OFFLINE — STANDBY</span>
-            <span class="standby-note">This frequency goes live at match time. Hold position.</span>
+            <span class="standby-stamp">Broadcast offline</span>
+            <span class="standby-note">The stream goes live at match time.</span>
           </div>
           {% endif %}
         </div>
@@ -218,9 +217,7 @@
 
   <section class="chapter">
     <header class="chapter-head">
-      <div class="chapter-num">15</div>
       <h2 class="chapter-title">Field Feeds — Observer Channels</h2>
-      <span class="chapter-stamp">HLTV / FIVE STATIONS</span>
     </header>
     <div class="chapter-body">
 
@@ -241,7 +238,7 @@
         <div class="feed-card" data-name="{{ name }}" data-connect="{{ connect }}">
           <div class="feed-top">
             <span class="feed-name">{{ name }}</span>
-            <span class="feed-badge"><span class="lamp" aria-hidden="true"></span><span class="feed-badge-text">NO SIGNAL</span></span>
+            <span class="feed-badge"><span class="lamp" aria-hidden="true"></span><span class="feed-badge-text">Offline</span></span>
           </div>
           <div class="feed-observers"><span class="lbl">Observers</span> <span class="feed-count">&mdash;</span></div>
           <div class="feed-connect">connect {{ connect }}</div>
@@ -290,7 +287,7 @@
     var badge = card.querySelector(".feed-badge-text");
     var count = card.querySelector(".feed-count");
     card.classList.toggle("on-air", !!online);
-    badge.textContent = online ? "ON AIR" : "OFF AIR";
+    badge.textContent = online ? "Live" : "Offline";
     count.textContent = (typeof players === "number") ? String(players) : "—";
   }
 
@@ -319,7 +316,7 @@
         var hh = String(now.getHours()).padStart(2, "0");
         var mm = String(now.getMinutes()).padStart(2, "0");
         var ss = String(now.getSeconds()).padStart(2, "0");
-        updatedEl.textContent = "STATION BOARD — status confirmed " + hh + ":" + mm + ":" + ss + " local";
+        updatedEl.textContent = "Status checked at " + hh + ":" + mm + ":" + ss + " local";
       })
       .catch(function () {
         errorEl.hidden = false;

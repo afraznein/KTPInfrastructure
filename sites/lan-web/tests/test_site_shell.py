@@ -28,6 +28,7 @@ def pages(client, fake_db, monkeypatch, cfg):
     from app import registration as reg
     cfg(registration_enabled=True)
     fake_db.add("FROM lan_settings", None)
+    fake_db.add("FROM lan_announcements", [])
     monkeypatch.setattr(reg, "public_teams", lambda: [])
     monkeypatch.setattr(reg, "pending_count", lambda: 0)
     monkeypatch.setattr(reg, "team_count", lambda: 0)
@@ -216,3 +217,69 @@ def test_registration_is_for_signing_up_and_points_at_teams(pages):
     assert "<h1>Team <span" in html and "Registered teams" not in html
     assert 'class="teamgrid' not in html
     assert 'href="http://testserver/teams"><b>0</b> approved teams</a>' in html
+
+
+# ── plain copy, headings, titles and heads ───────────────────────────────
+TEMPLATES = STATIC.parent / "templates"
+HEADS = ['<link rel="icon" href="/favicon.ico" sizes="any">',
+         '<link rel="icon" href="/assets/icon.svg" type="image/svg+xml">',
+         '<link rel="apple-touch-icon" href="/assets/icon-180.png">',
+         '<meta property="og:image" content="https://dodworldseries.com/assets/share.png">',
+         '<meta name="twitter:card" content="summary_large_image">',
+         '<meta name="theme-color" content="#171c0a">']
+
+
+@pytest.mark.parametrize("path", SHELLS)
+def test_every_shell_links_the_icons_and_share_card(pages, path):
+    head = pages(path).split("</head>", 1)[0]
+    for tag in HEADS:
+        assert head.count(tag) == 1, (path, tag)
+
+
+@pytest.mark.parametrize("path,title", [
+    ("/rules", "Rules · Philly 2026 · WSDoD"),
+    ("/registration", "Team registration · Philly 2026 · WSDoD"),
+    ("/reports/", "Match reports · Philly 2026 · WSDoD"),
+])
+def test_titles_follow_one_pattern_and_feed_the_share_card(pages, cfg, path, title):
+    cfg(edition="philly-2026", edition_name="")
+    head = pages(path).split("</head>", 1)[0]
+    assert f"<title>{title}</title>" in head
+    assert f'<meta property="og:title" content="{title}">' in head
+
+
+@pytest.mark.parametrize("path", ["/rules", "/registration", "/teams", "/announcements"])
+def test_public_pages_have_their_own_description(pages, monkeypatch, path):
+    from app.routes import public
+    monkeypatch.setattr(public, "get_rosters", lambda: [])
+    head = pages(path).split("</head>", 1)[0]
+    desc = re.search(r'<meta name="description" content="([^"]+)">', head).group(1)
+    assert "event pages, results and staff tools" not in desc and len(desc) > 30, (path, desc)
+
+
+@pytest.mark.parametrize("path", SHELLS + ["/teams", "/announcements"])
+def test_every_page_has_exactly_one_h1(pages, monkeypatch, path):
+    from app.routes import public
+    monkeypatch.setattr(public, "get_rosters", lambda: [])
+    html = pages(path)
+    assert len(re.findall(r"<h1[ >]", html)) == 1, path
+
+
+def test_the_registration_page_is_findable_and_personal_pages_are_not(pages):
+    assert 'name="robots"' not in pages("/registration").split("</head>", 1)[0]
+    assert '<meta name="robots" content="noindex">' in (TEMPLATES / "reg_base.html").read_text(encoding="utf-8")
+
+
+def test_no_template_carries_chapter_numbers_or_mock_military_stamps():
+    for p in TEMPLATES.glob("*.html"):
+        src = p.read_text(encoding="utf-8")
+        assert 'class="chapter-num"' not in src, p.name
+        for stamp in ("EYES ONLY", "REPORT FOR DUTY", "BINDING ON ALL UNITS", "SIGNAL CORPS",
+                      "Hold position", "UNLINKED", "ROSTERS PENDING", "command archive", "NO SIGNAL"):
+            assert stamp not in src, (p.name, stamp)
+
+
+def test_an_empty_announcements_page_points_at_discord(pages):
+    html = pages("/announcements")
+    assert "Nothing has been announced yet." in html
+    assert 'pending-note neutral' in html and 'href="https://discord.gg/' in html.split("<main", 1)[1].split("</main>", 1)[0]

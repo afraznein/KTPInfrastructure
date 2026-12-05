@@ -1,11 +1,9 @@
 {% extends "base.html" %}
-{% block title %}WSDoD / {{ edition_name() }} / Map Veto{% endblock %}
+{% block title %}Map veto · {{ edition_name() }} · WSDoD{% endblock %}
 {% block content %}
   <section class="chapter">
     <header class="chapter-head">
-      <div class="chapter-num">05</div>
-      <h2 class="chapter-title">Map Veto — {{ st.label }}</h2>
-      <span class="chapter-stamp">PICK / BAN</span>
+      <h1 class="chapter-title">Map Veto — {{ st.label }}</h1>
     </header>
     <div class="chapter-body">
       <p style="font-size:12px;"><a href="{{ url_for('bracket') }}">&larr; Bracket</a></p>

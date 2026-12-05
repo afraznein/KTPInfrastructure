@@ -1,6 +1,6 @@
 {% extends "reg_base.html" %}
 {% set nav = 'fa' %}
-{% block title %}My free-agent listing{% endblock %}
+{% block title %}My free-agent listing · {{ edition_name() }} · WSDoD{% endblock %}
 {% import "_roster_history.html" as rh %}
 {% import "_reg_ack.html" as ack with context %}
 {% block content %}

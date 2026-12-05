@@ -1,6 +1,6 @@
 {% extends "reg_base.html" %}
 {% set nav = 'mine' %}
-{% block title %}My team{% endblock %}
+{% block title %}My team · {{ edition_name() }} · WSDoD{% endblock %}
 {% import "_roster_history.html" as rh %}
 {% import "_reg_ack.html" as ack with context %}
 {% macro hist(raw) %}{{ rh.line(history.players.get(id64_of(raw)) if raw else none) }}{% endmacro %}

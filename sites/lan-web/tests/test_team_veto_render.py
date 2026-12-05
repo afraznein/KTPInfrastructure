@@ -87,7 +87,7 @@ def test_team_page_renders_its_roster_and_matches_on_the_property_base(client, t
     assert 'class="chapter-title"' in r.text and TEAM["name"] in r.text
     assert "fixture_cpt" in r.text and "fixture_rifle" in r.text
     assert OPPONENT["name"] in r.text and "Server 3" in r.text and "WIN" in r.text
-    assert "SEED 2" in r.text and "1–0 GROUP" in r.text
+    assert "Seed 2" in r.text and "1–0 in the group stage" in r.text
     assert "Quarterfinal 1" in r.text
 
 

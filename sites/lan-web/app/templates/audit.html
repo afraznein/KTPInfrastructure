@@ -1,12 +1,10 @@
 {% extends "admin_base.html" %}
-{% block title %}WSDoD / {{ edition_name() }} / Result Audit{% endblock %}
+{% block title %}Result audit · {{ edition_name() }} · WSDoD{% endblock %}
 {% macro sc(a, b) -%}{% if a is not none or b is not none %}{{ a if a is not none else '–' }}–{{ b if b is not none else '–' }}{% else %}<span style="color:var(--ink-faint);">none</span>{% endif %}{%- endmacro %}
 {% block content %}
   <section class="chapter">
     <header class="chapter-head">
-      <div class="chapter-num">&#9733;</div>
-      <h2 class="chapter-title">Result Audit &amp; Undo</h2>
-      <span class="chapter-stamp">RESTRICTED / CHANGE LOG</span>
+      <h1 class="chapter-title">Result Audit &amp; Undo</h1>
     </header>
     <div class="chapter-body">
       <p style="font-size:13px;color:var(--ink-faint);"><a href="{{ url_for('admin') }}">&larr; Staff</a> — every result report, edit and undo, newest first.

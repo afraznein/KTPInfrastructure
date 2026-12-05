@@ -256,18 +256,22 @@ def test_the_seat_counter_counts_accepted_players_and_subs_but_not_waiting_invit
     assert sdb.count("lan_players", edition=NEW, is_sub=1) == 1
     assert registration.seats() == {"taken": 2, "total": 108, "full": False}
     client.cookies.clear()
-    assert "2 confirmed players of 108 seats" in text(client.get("/registration").text)
+    public = text(client.get("/registration").text)
+    assert "2 confirmed players so far" in public and "The venue has 108 seats" in public
     sign_in(client, ADMIN, "staff")
     assert "2 confirmed players of 108 seats" in text(client.get("/admin/registration").text)
 
 
-def test_the_counter_says_when_every_seat_is_taken(client, sdb, cfg, relay):
+def test_the_public_counter_never_says_the_seats_are_gone(client, sdb, cfg, relay):
+    """Seats are display-only: a team that brings subs rotates them through its six seats."""
     cfg(seats=1)
     sign_in(client, CAPTAIN, "cap")
     assert register(client).status_code == 303
     client.cookies.clear()
     page = text(client.get("/registration").text)
-    assert "1 confirmed player of 1 seats" in page and "all seats are taken" in page
+    assert "1 confirmed player so far" in page
+    assert "substitutes share their team's seats" in page
+    assert "all seats are taken" not in page
 
 
 def test_the_seat_total_is_config_and_defaults_to_the_venue(monkeypatch):

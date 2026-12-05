@@ -4,7 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="robots" content="noindex">
-<title>Player stats · {{ edition_label }} · WSDoD</title>
+<title>{% block title %}Player stats · {{ edition_label }} · WSDoD{% endblock %}</title>
+{% set _title = self.title() %}{% set _desc %}Player leaderboard for {{ edition_label }} at the World Series of Day of Defeat.{% endset %}
+{% include "_site_head.html" %}
 <link rel="stylesheet" href="{{ url_for('static', path='report.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', path='chrome.css') }}">
 </head>

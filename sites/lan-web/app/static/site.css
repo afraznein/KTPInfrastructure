@@ -83,7 +83,7 @@ section.chapter { padding: 40px 0 0; position: relative; scroll-margin-top: 16px
   font-size: 0.72rem; letter-spacing: 2.4px; color: var(--dim);
 }
 .chapter-num::before { content: ""; width: 26px; height: 2px; background: var(--blue); flex: none; }
-.chapter-title { font-size: clamp(1.4rem, 3.4vw, 2rem); font-weight: 800; letter-spacing: -0.6px; line-height: 1.1; color: var(--text); }
+.chapter-title { margin: 0; font-size: clamp(1.4rem, 3.4vw, 2rem); font-weight: 800; letter-spacing: -0.6px; line-height: 1.1; color: var(--text); }
 .chapter-stamp {
   margin-left: auto; font-size: 0.68rem; letter-spacing: 0.6px; color: var(--dim);
   border: 1px solid var(--border); border-radius: 999px; padding: 3px 12px; white-space: nowrap;
@@ -111,6 +111,7 @@ section.chapter { padding: 40px 0 0; position: relative; scroll-margin-top: 16px
   border-left: 3px solid var(--red); background: var(--inset); color: var(--dim);
   padding: 14px 16px; border-radius: 0 var(--radius) var(--radius) 0; font-size: 0.86rem;
 }
+.pending-note.neutral { border-left-color: var(--border); }
 .preview-banner {
   background: var(--inset); border: 1px solid var(--red); color: var(--red-soft); border-radius: 10px;
   text-align: center; letter-spacing: 2px; text-transform: uppercase; font-size: 0.72rem;
@@ -131,6 +132,7 @@ input[type="email"], input[type="date"], input[type="time"], input[type="datetim
   background: var(--inset); border: 1px solid var(--border); border-radius: 8px; padding: 5px 9px;
 }
 input:focus, select:focus, textarea:focus { outline: none; border-color: var(--blue); }
+input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--blue-soft); outline-offset: 1px; }
 input::placeholder, textarea::placeholder { color: var(--faint); }
 input[type="checkbox"], input[type="radio"] { accent-color: var(--blue); }
 input[type="file"] { font-family: var(--mono); font-size: 0.78rem; color: var(--dim); }

@@ -1,11 +1,9 @@
 {% extends "admin_base.html" %}
-{% block title %}WSDoD / {{ edition_name() }} / Photo Removal Requests{% endblock %}
+{% block title %}Photo removal requests · {{ edition_name() }} · WSDoD{% endblock %}
 {% block content %}
   <section class="chapter">
     <header class="chapter-head">
-      <div class="chapter-num">&#9733;</div>
-      <h2 class="chapter-title">Photo Removal Requests</h2>
-      <span class="chapter-stamp">RESTRICTED / MODERATION</span>
+      <h1 class="chapter-title">Photo Removal Requests</h1>
     </header>
     <div class="chapter-body">
       <p style="font-size:13px;color:var(--ink-faint);"><a href="{{ url_for('admin') }}">&larr; Staff</a> —
