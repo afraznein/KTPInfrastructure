@@ -9,9 +9,12 @@ KTP TS-advantage model, for both series lengths:
   the side of the single remaining map.
 
 State is the replayed action log in lan_veto; when complete the maps are written
-to lan_bracket.map.
+to lan_bracket.map. Both are the running edition's: every edition reuses the
+same bracket keys.
 """
 from __future__ import annotations
+
+from .config import edition
 
 SIDES = ["Allies", "Axis"]
 
@@ -79,7 +82,8 @@ def get_state(mkey: str):
     row = db.query_one(
         "SELECT b.team_a_id, b.team_b_id, ta.name AS a_name, tb.name AS b_name "
         "FROM lan_bracket b LEFT JOIN lan_teams ta ON ta.id=b.team_a_id "
-        "LEFT JOIN lan_teams tb ON tb.id=b.team_b_id WHERE b.mkey=%s", (mkey,)
+        "LEFT JOIN lan_teams tb ON tb.id=b.team_b_id WHERE b.mkey=%s AND b.edition=%s",
+        (mkey, edition())
     )
     base = {"mkey": mkey, "label": meta["label"], "best_of": meta["best_of"],
             "supported": True, "ready": False}
@@ -89,7 +93,8 @@ def get_state(mkey: str):
     names = {row["team_a_id"]: row["a_name"], row["team_b_id"]: row["b_name"]}
     pool = pool_maps()
     seq = sequence(len(pool), meta["best_of"])
-    actions = db.query_all("SELECT * FROM lan_veto WHERE mkey=%s ORDER BY step_no", (mkey,))
+    actions = db.query_all("SELECT * FROM lan_veto WHERE mkey=%s AND edition=%s ORDER BY step_no",
+                           (mkey, edition()))
     used = {a["map"] for a in actions if a["map"]}
     remaining = [m for m in pool if m not in used]
     step_no = len(actions)
@@ -149,12 +154,12 @@ def act(mkey: str, by_discord, mapname, side):
             raise ValueError("Pick a side for your map.")
     try:
         db.execute(
-            "INSERT INTO lan_veto (mkey, step_no, actor, action, map, side, by_discord) "
-            "VALUES (%s,%s,%s,%s,%s,%s,%s)",
-            (mkey, st["step_no"], cur["actor"], action, mapname, side, by_discord),
+            "INSERT INTO lan_veto (edition, mkey, step_no, actor, action, map, side, by_discord) "
+            "VALUES (%s,%s,%s,%s,%s,%s,%s,%s)",
+            (edition(), mkey, st["step_no"], cur["actor"], action, mapname, side, by_discord),
         )
     except db.IntegrityError:
-        # Another submit took this step first; uq_mkey_step is what decides it.
+        # Another submit took this step first; the unique (edition, mkey, step) decides it.
         raise ValueError("That step was already recorded — reload to see the veto.")
     after = get_state(mkey)
     if after["complete"]:
@@ -165,8 +170,9 @@ def act(mkey: str, by_discord, mapname, side):
 def reset(mkey: str, staff_request=None):
     """Admin: wipe a veto so it can be re-run. The maps it chose go with it."""
     from . import admin_audit, db
-    stmts = [("DELETE FROM lan_veto WHERE mkey=%s", (mkey,)),
-             ("UPDATE lan_bracket SET `map`=NULL WHERE mkey=%s", (mkey,))]
+    ed = edition()
+    stmts = [("DELETE FROM lan_veto WHERE mkey=%s AND edition=%s", (mkey, ed)),
+             ("UPDATE lan_bracket SET `map`=NULL WHERE mkey=%s AND edition=%s", (mkey, ed))]
     if staff_request is not None:
         stmts.append(admin_audit.stmt_request(staff_request, "veto_reset", f"bracket:{mkey}"))
     db.execute_all(stmts)

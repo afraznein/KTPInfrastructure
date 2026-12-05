@@ -24,8 +24,8 @@ def staff_db(fake_db, monkeypatch):
                 lambda p: {"v": fake_db.settings[p[0]]} if p[0] in fake_db.settings else None)
     fake_db.add("FROM lan_settings", None)
     fake_db.add("FROM lan_players p", [])
-    monkeypatch.setattr(sched, "get_matches", lambda: [])
-    monkeypatch.setattr(bracket, "get_bracket", lambda: [])
+    monkeypatch.setattr(sched, "get_matches", lambda *a: [])
+    monkeypatch.setattr(bracket, "get_bracket", lambda *a: [])
     return fake_db
 
 

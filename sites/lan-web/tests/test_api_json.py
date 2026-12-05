@@ -22,11 +22,11 @@ SIGNED_OUT = {"logged_in": False, "discord_id": None, "discord_name": None, "lin
 @pytest.fixture
 def rostered(fake_db, monkeypatch):
     fake_db.add("FROM lan_players p", IDENT)
-    monkeypatch.setattr(sched, "get_matches", lambda: [
+    monkeypatch.setattr(sched, "get_matches", lambda *a: [
         {"id": 12, "round": 3, "team_a_id": 3, "team_b_id": 4, "a_name": "Price is Right", "b_name": "dicE"},
         {"id": 13, "round": 4, "team_a_id": 8, "team_b_id": 9, "a_name": "x", "b_name": "y"},
     ])
-    monkeypatch.setattr(bracket, "get_bracket", lambda: [
+    monkeypatch.setattr(bracket, "get_bracket", lambda *a: [
         {"mkey": "QF1", "team_a_id": 5, "team_b_id": 3, "a_name": "icyHOT", "b_name": "Price is Right"},
     ])
     return fake_db
@@ -111,9 +111,9 @@ def test_demos_shape_and_no_uploader_leak(client, fake_db, monkeypatch):
         "uploaded_by": DID, "uploaded_ip": "203.0.113.7",
         "uploaded_at": datetime.datetime(2026, 8, 10, 18, 30),
     }])
-    monkeypatch.setattr(sched, "get_matches", lambda: [
+    monkeypatch.setattr(sched, "get_matches", lambda *a: [
         {"id": 12, "round": 3, "team_a_id": 3, "team_b_id": 4, "a_name": "A", "b_name": "B"}])
-    monkeypatch.setattr(bracket, "get_bracket", lambda: [])
+    monkeypatch.setattr(bracket, "get_bracket", lambda *a: [])
     r = client.get("/api/demos")
     assert r.status_code == 200
     item = r.json()[0]

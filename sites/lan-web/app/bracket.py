@@ -11,13 +11,15 @@ complete 1..N final ranking and never feeds back into the championship.
 Slot sources: 'seed:N' = group rank N, 'W:KEY' = winner of KEY, 'L:KEY' = loser.
 The active team count is frozen into lan_settings ('playoff_team_count') when the
 bracket is generated; before that the page previews the shape for the current
-team count (defaulting to 10)."""
+team count (defaulting to 10). Every read and write here is the running
+edition's; earlier editions' brackets stay in the table untouched."""
 from __future__ import annotations
 
 import json
 from functools import lru_cache
 
 from . import event_field
+from .config import edition
 from .schedule import MAX_TEAMS, MIN_TEAMS
 
 BEST_OF = 3                       # default series length
@@ -525,16 +527,18 @@ def _stored_rank_map() -> dict[int, int]:
     return {int(k): v for k, v in json.loads(raw).items()} if raw else {}
 
 
-_PLAYED = ("SELECT COUNT(*) AS c FROM lan_bracket WHERE status<>'pending' "
-           "OR score_a IS NOT NULL OR score_b IS NOT NULL OR winner_team_id IS NOT NULL")
+_PLAYED = ("SELECT COUNT(*) AS c FROM lan_bracket WHERE edition=%s AND (status<>'pending' "
+           "OR score_a IS NOT NULL OR score_b IS NOT NULL OR winner_team_id IS NOT NULL)")
 
 
 def generate_bracket(staff_request=None, action: str = "bracket_generate"):
     """Freeze the playoff seeding from final standings and lay out the bracket
-    for however many teams played Saturday. Generating wipes lan_bracket, so it
-    refuses once any series carries a reported result, whichever route asked."""
+    for however many teams played Saturday. Generating replaces this edition's
+    bracket, so it refuses once any of its series carries a reported result,
+    whichever route asked."""
     from . import admin_audit, db, seeding
-    played = db.query_one(_PLAYED)
+    ed = edition()
+    played = db.query_one(_PLAYED, (ed,))
     if played and played["c"]:
         raise ValueError(
             "Playoff series already have reported results — regenerating would erase them. "
@@ -550,14 +554,14 @@ def generate_bracket(staff_request=None, action: str = "bracket_generate"):
     # A veto log belongs to the pairing it was made for, and every pairing is new.
     stmts = [seeding.set_setting_stmt("playoff_seeds", json.dumps(rank_map)),
              seeding.set_setting_stmt("playoff_team_count", n),
-             ("DELETE FROM lan_veto", ()),
-             ("DELETE FROM lan_bracket", ())]
+             ("DELETE FROM lan_veto WHERE edition=%s", (ed,)),
+             ("DELETE FROM lan_bracket WHERE edition=%s", (ed,))]
     for m in layout["matches"]:
         a, b = slots[m["key"]]
         stmts.append((
-            "INSERT INTO lan_bracket (bracket, mkey, stage, slot, source_a, source_b, "
-            "team_a_id, team_b_id, status) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,'pending')",
-            (m["bracket"], m["key"], m["stage"], m["slot"], m["a"], m["b"], a, b)))
+            "INSERT INTO lan_bracket (edition, bracket, mkey, stage, slot, source_a, source_b, "
+            "team_a_id, team_b_id, status) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,'pending')",
+            (ed, m["bracket"], m["key"], m["stage"], m["slot"], m["a"], m["b"], a, b)))
     if staff_request is not None:
         stmts.append(admin_audit.stmt_request(staff_request, action, "bracket", None,
                                               f"{n} teams"))
@@ -570,7 +574,8 @@ def regenerate_bracket(staff_request=None):
     generate_bracket(staff_request, "bracket_regenerate")
 
 
-def get_bracket() -> list[dict]:
+def get_bracket(ed: str | None = None) -> list[dict]:
+    """One edition's bracket rows, the running one unless named."""
     from . import db
     field = ",".join("'%s'" % s for s in stage_order())
     try:
@@ -580,9 +585,10 @@ def get_bracket() -> list[dict]:
             FROM lan_bracket b
             LEFT JOIN lan_teams ta ON ta.id = b.team_a_id
             LEFT JOIN lan_teams tb ON tb.id = b.team_b_id
+            WHERE b.edition = %s
             ORDER BY FIELD(b.bracket,'upper','placement'),
                      FIELD(b.stage,{field}), b.slot
-            """
+            """, (ed or edition(),)
         )
     except Exception:
         return []
@@ -601,12 +607,12 @@ SERIES_LOCKED = ("This series is locked: a series it feeds already has a result.
 # MySQL refuses an UPDATE that reads its own table in a subquery (error 1093)
 # unless the read is a derived table it must materialize; the COUNT forces that.
 _FED_PLAYED = ("SELECT COUNT(*) AS n FROM lan_bracket d "
-               "WHERE (d.source_a IN (%s,%s) OR d.source_b IN (%s,%s)) "
+               "WHERE d.edition=%s AND (d.source_a IN (%s,%s) OR d.source_b IN (%s,%s)) "
                "AND d.status <> 'pending'")
 
 
 def _fed_by(mkey: str) -> tuple:
-    return (f"W:{mkey}", f"L:{mkey}", f"W:{mkey}", f"L:{mkey}")
+    return (edition(), f"W:{mkey}", f"L:{mkey}", f"W:{mkey}", f"L:{mkey}")
 
 
 def unlocked(mkey: str) -> tuple[str, tuple]:
@@ -630,7 +636,8 @@ def locked_series(slots) -> set[str]:
 def series_locked(mkey: str) -> bool:
     from . import db
     return db.query_one(
-        "SELECT 1 AS x FROM lan_bracket WHERE (source_a IN (%s,%s) OR source_b IN (%s,%s)) "
+        "SELECT 1 AS x FROM lan_bracket WHERE edition=%s "
+        "AND (source_a IN (%s,%s) OR source_b IN (%s,%s)) "
         "AND status <> 'pending' LIMIT 1", _fed_by(mkey)) is not None
 
 
@@ -639,9 +646,10 @@ def report_series(mkey: str, sa: int, sb: int, actor=None, staff_request=None):
     staff request. Once a series it feeds has a result only staff may change
     it, and that change is also logged as a staff action."""
     from . import admin_audit, audit, db
+    ed = edition()
     row = db.query_one(
         "SELECT team_a_id, team_b_id, score_a, score_b, winner_team_id, status "
-        "FROM lan_bracket WHERE mkey=%s", (mkey,)
+        "FROM lan_bracket WHERE mkey=%s AND edition=%s", (mkey, ed)
     )
     if not row:
         raise ValueError("No such bracket match.")
@@ -665,9 +673,9 @@ def report_series(mkey: str, sa: int, sb: int, actor=None, staff_request=None):
         raise SeriesLocked(SERIES_LOCKED)
     guard, guard_params = ("", ()) if staff_request is not None else unlocked(mkey)
     stmts = [
-        ("UPDATE lan_bracket SET score_a=%s, score_b=%s, winner_team_id=%s, status=%s WHERE mkey=%s"
-         + (f" AND {guard}" if guard else ""),
-         (sa, sb, winner, status, mkey, *guard_params)),
+        ("UPDATE lan_bracket SET score_a=%s, score_b=%s, winner_team_id=%s, status=%s "
+         "WHERE mkey=%s AND edition=%s" + (f" AND {guard}" if guard else ""),
+         (sa, sb, winner, status, mkey, ed, *guard_params)),
         audit.stmt("bracket", mkey, "edit" if row["status"] == "final" else "report",
                    {"a": row["score_a"], "b": row["score_b"], "winner": row["winner_team_id"],
                     "status": row["status"]},
@@ -691,9 +699,10 @@ def record_forfeit(mkey: str, winner_side: str, kind: str, staff_request):
     from . import admin_audit, audit, db, forfeits
     if kind not in forfeits.KINDS:
         raise ValueError("Forfeit or no-show?")
+    ed = edition()
     row = db.query_one(
         "SELECT team_a_id, team_b_id, score_a, score_b, winner_team_id, status "
-        "FROM lan_bracket WHERE mkey=%s", (mkey,))
+        "FROM lan_bracket WHERE mkey=%s AND edition=%s", (mkey, ed))
     if not row:
         raise ValueError("No such bracket match.")
     if row["team_a_id"] is None or row["team_b_id"] is None:
@@ -704,7 +713,7 @@ def record_forfeit(mkey: str, winner_side: str, kind: str, staff_request):
               "forfeit" if row["score_a"] is None else f"{row['score_a']}-{row['score_b']}")
     db.execute_all([
         ("UPDATE lan_bracket SET score_a=NULL, score_b=NULL, winner_team_id=%s, status='final' "
-         "WHERE mkey=%s", (winner, mkey)),
+         "WHERE mkey=%s AND edition=%s", (winner, mkey, ed)),
         audit.stmt("bracket", mkey, kind,
                    {"a": row["score_a"], "b": row["score_b"], "winner": row["winner_team_id"],
                     "status": row["status"]},
@@ -761,6 +770,7 @@ def plan_dependents(rows: dict[str, dict], rank_map: dict[int, int],
 
 def _plan_stmts(plan: dict[str, dict], actor, staff_request) -> list:
     from . import admin_audit, audit
+    ed = edition()
     stmts = []
     for k, p in plan.items():
         sets = "team_a_id=%s, team_b_id=%s"
@@ -768,8 +778,9 @@ def _plan_stmts(plan: dict[str, dict], actor, staff_request) -> list:
             sets += ", score_a=NULL, score_b=NULL, winner_team_id=NULL, status='pending'"
         if p["was_paired"]:
             sets += ", `map`=NULL"
-            stmts.append(("DELETE FROM lan_veto WHERE mkey=%s", (k,)))
-        stmts.append((f"UPDATE lan_bracket SET {sets} WHERE mkey=%s", (p["a"], p["b"], k)))
+            stmts.append(("DELETE FROM lan_veto WHERE mkey=%s AND edition=%s", (k, ed)))
+        stmts.append((f"UPDATE lan_bracket SET {sets} WHERE mkey=%s AND edition=%s",
+                      (p["a"], p["b"], k, ed)))
         if p["reset"]:
             r = p["before"]
             stmts.append(audit.stmt(
@@ -789,7 +800,8 @@ def cascade_stmts(mkey: str, new: dict, actor=None, staff_request=None) -> list:
     """The dependents' writes for a change to `mkey` not yet made, so a staff
     correction and everything it re-seats commit together."""
     from . import db
-    rows = {r["mkey"]: r for r in db.query_all("SELECT * FROM lan_bracket")}
+    rows = {r["mkey"]: r for r in db.query_all("SELECT * FROM lan_bracket WHERE edition=%s",
+                                                (edition(),))}
     if mkey in rows:
         rows[mkey] = dict(rows[mkey], **new)
     return _plan_stmts(plan_dependents(rows, _stored_rank_map(), active_matches()),
@@ -799,7 +811,8 @@ def cascade_stmts(mkey: str, new: dict, actor=None, staff_request=None) -> list:
 def resolve_dependents(actor=None, staff_request=None):
     """Re-fill W:/L: slots from current final outcomes. Idempotent."""
     from . import db
-    rows = {r["mkey"]: r for r in db.query_all("SELECT * FROM lan_bracket")}
+    rows = {r["mkey"]: r for r in db.query_all("SELECT * FROM lan_bracket WHERE edition=%s",
+                                                (edition(),))}
     stmts = _plan_stmts(plan_dependents(rows, _stored_rank_map(), active_matches()),
                         actor, staff_request)
     if stmts:
@@ -862,11 +875,13 @@ def team_bracket(team_id: int) -> list[dict]:
 def set_station(mkey: str, station):
     """Admin: assign (or clear) the server/station number for a bracket match."""
     from . import db
-    db.execute("UPDATE lan_bracket SET station=%s WHERE mkey=%s", (station, mkey))
+    db.execute("UPDATE lan_bracket SET station=%s WHERE mkey=%s AND edition=%s",
+               (station, mkey, edition()))
 
 
 def set_map(mkey: str, mapname):
     """Set (or clear) the map(s) for a bracket series — written by the veto on
     completion."""
     from . import db
-    db.execute("UPDATE lan_bracket SET `map`=%s WHERE mkey=%s", (mapname, mkey))
+    db.execute("UPDATE lan_bracket SET `map`=%s WHERE mkey=%s AND edition=%s",
+               (mapname, mkey, edition()))

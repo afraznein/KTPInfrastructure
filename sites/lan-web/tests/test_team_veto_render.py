@@ -51,7 +51,11 @@ def seeded(monkeypatch):
 
 
 def _setting(values):
-    return lambda params: ({"v": values[params[0]]} if params and params[0] in values else None)
+    """Keyed by the bare name, so a per-edition row ('name:<edition>') answers too."""
+    def lookup(params):
+        name = params[0].split(":")[0] if params else None
+        return {"v": values[name]} if name in values else None
+    return lookup
 
 
 @pytest.fixture
