@@ -272,6 +272,17 @@ through real map changes.
 The ReAPI version comes from `amx modules`. `KTP_REAPI_PROBE_FORCE=1` runs the
 two ReAPI-gated cases on any module; on an older one they must fail.
 
+## Test surface — KTPAdminAudit ban on reconnect
+
+`test_admin_ban_reconnect.py` asserts that an id banned in-game is refused when
+it joins again, still after a map change, and let in after `.unban`
+(KTPAdminAudit 2.10.0+ enforces admin bans in the plugin). Tier 2 has no client
+with a SteamID, so the case drives three test-mode hooks the plugin does not
+have yet (`amx_ktp_audit_test_ban`, `_join`, `_unban`; contract in the file's
+docstring). It SKIPS until a test-mode KTPAdminAudit build with them is loaded on
+the runner. `tests/unit/test_tier2_admin_ban_reconnect.py` runs it offline
+against an emulated plugin, including one whose join check ignores admin bans.
+
 ## Future sessions
 
 - **Session 3 (~8h)** — Phase B/C/D fill-out: DODX context propagation,

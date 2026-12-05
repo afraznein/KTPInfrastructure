@@ -35,6 +35,10 @@
     {
       "nodeid": "tests/integration/test_reapi_hookchain_lifetime.py::test_restart_after_set_mapname_reloads_the_real_map",
       "reason": "Gated on the runner ReAPI: needs 5.29.0.369-ktp+ (post-loop skip and the extension-mode rh_set_mapname restore). Skips with the version it found while the runner holds an older module. Remove when the runner stack carries .369."
+    },
+    {
+      "nodeid": "tests/integration/test_admin_ban_reconnect.py::test_in_game_ban_is_refused_on_reconnect",
+      "reason": "OWED: Tier 2 has no client with a SteamID (bots skip the join check), so the reconnect needs KTPAdminAudit test-mode hooks amx_ktp_audit_test_ban/_join/_unban that no build has yet, plus a 2.10.0+ build of it loaded on the runner. Skips at whichever gate it reaches first. Remove when that build is staged."
     }
   ]
 }
