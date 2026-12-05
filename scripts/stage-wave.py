@@ -859,6 +859,13 @@ def _dep_matches(dep, basename):
 
 def _dep_applies(dep, artifact):
     """(applies, error): whether this build is bound by `dep`, or why that cannot be decided."""
+    try:
+        return _dep_applies_unguarded(dep, artifact)
+    except OSError as e:
+        return False, f"local artifact not readable ({e.strerror or e}), so whether it needs {dep.module} cannot be decided"
+
+
+def _dep_applies_unguarded(dep, artifact):
     if dep.min_version is not None:
         got = version_tuple(amxxver.extract_for_basename(artifact.local_path, artifact.basename))
         if got is None:

@@ -206,6 +206,8 @@ def _gate(monkeypatch, argv, artifacts):
     """
     monkeypatch.setattr(sw.ledger, "gate", lambda *a, **k: sw.ledger.GateResult("clear", []))
     monkeypatch.setattr(sw.d2f, "build_artifacts", lambda files, override_remote: artifacts)
+    # The fake artifacts have no file behind them for the module-dependency gate to read.
+    monkeypatch.setattr(sw, "module_dependencies", lambda *a, **k: ([], []))
     monkeypatch.setattr(sys, "argv", ["stage-wave.py", "--allow-existing-new",
                                       "--allow-unresolved-natives", "--dry-run"] + argv)
     return sw.main()

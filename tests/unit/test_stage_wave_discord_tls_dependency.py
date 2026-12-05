@@ -221,3 +221,12 @@ def test_matchhandler_reports_each_instance_once(dep, capsys):
     assert err.count("needs an approved") == len(every_instance()) - 1
     assert "KTPMatchHandler.amxx 0.10.192+ needs" in err
     assert f"a plugin built with {MARKER} needs" in err
+
+
+def test_a_missing_local_artifact_is_an_error_not_a_crash(tmp_path):
+    class Art:
+        basename = "ktp_file.amxx"
+        local_path = str(tmp_path / "gone.amxx")
+    dep, = [d for d in sw.MODULE_DEPENDENCIES if d.debug_symbol]
+    applies, why = sw._dep_applies(dep, Art())
+    assert applies is False and "not readable" in why
