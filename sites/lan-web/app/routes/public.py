@@ -9,6 +9,7 @@ from fastapi.responses import JSONResponse, RedirectResponse, Response
 
 from .. import auth, bracket as bkt
 from .. import common, db, ics, registration, roster_history, seeding
+from .. import terms as terms_mod
 from .. import schedule as sched
 from ..config import edition, settings
 from ..templating import templates
@@ -100,6 +101,7 @@ def teams(request: Request):
     rosters = get_rosters()
     ctx = common.base_ctx(request, "teams")
     ctx["teams"] = rosters
+    ctx["profile_urls"] = roster_history.profile_urls([t["id"] for t in rosters], settings.edition)
     ctx["team_count"] = len(rosters)
     ctx["total_players"] = sum(len(t["players"]) for t in rosters)
     return templates.TemplateResponse(request, "teams.html", ctx)
@@ -148,6 +150,16 @@ def team_detail(request: Request, team_id: int):
 def rules(request: Request):
     ctx = common.base_ctx(request, "rules")
     ctx["fmt"] = bkt.format_facts()
+    # The format follows from the field, so until the schedule is drawn the
+    # public sees only what is settled.
+    from .. import config
+    t = terms_mod.of(config.settings)
+    try:
+        ed = terms_mod.edition_record(config.settings.edition)
+    except Exception:
+        ed = terms_mod.Edition(key=config.settings.edition)
+    ctx["known"] = {"team_cap": t.team_cap, "roster_max": t.roster_max,
+                    "starts_on": ed.starts_on, "ends_on": ed.ends_on, "venue": ed.venue_name}
     return templates.TemplateResponse(request, "rules.html", ctx)
 
 

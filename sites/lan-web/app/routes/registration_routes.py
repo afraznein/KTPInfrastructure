@@ -49,11 +49,10 @@ _ctx = common.registration_ctx
 # ── public ───────────────────────────────────────────────────────────────
 @router.get("/registration", name="registration")
 def registration_page(request: Request):
-    teams = reg.public_teams()
+    # Signing up only: the public list of teams is /teams.
     me = _me(request)
     return templates.TemplateResponse(request, "registration.html", _ctx(
-        request, teams=teams, pending=reg.pending_count(), team_total=reg.team_count(),
-        profile_urls=roster_history.profile_urls([t["id"] for t in teams], settings.edition),
+        request, approved=len(reg.public_teams()), pending=reg.pending_count(),
         seats=reg.seats(), mine=reg.my_player(me) if me is not None else None))
 
 

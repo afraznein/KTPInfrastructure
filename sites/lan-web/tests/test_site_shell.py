@@ -182,3 +182,37 @@ def test_report_pages_lead_home_and_not_to_an_undrawn_schedule(pages, undrawn):
     html = pages("/stats")
     assert 'href="http://testserver/">Home</a>' in html
     assert 'href="http://testserver/schedule"' not in html
+
+
+# ── /rules before the field is known ─────────────────────────────────────
+def test_rules_before_the_draw_state_no_format_or_clock_times(pages, undrawn, cfg):
+    cfg(registration_enabled=True, team_cap=12)
+    html = pages("/rules")
+    assert "The format is set once the field is" in html
+    assert "Up to 12 teams" in html
+    for stale in ("10 teams", "Play-in", "11:00", "8:30", "food break", "Quarterfinals"):
+        assert stale not in html, stale
+    assert "Tournament Rules" in html and "Code of Conduct" in html  # control: the rules stay
+
+
+def test_rules_once_drawn_show_the_format(pages):
+    html = pages("/rules")
+    assert "The format is set once the field is" not in html
+    assert "Shape of the weekend" in html
+
+
+def test_staff_see_the_format_before_the_draw_with_a_note(client, undrawn, cfg):
+    cfg(registration_enabled=False)
+    undrawn.add("FROM lan_settings", None)
+    undrawn.add("FROM lan_players p", None)
+    undrawn.add("FROM lan_admins ORDER BY added_at", [{"discord_id": 7, "label": "x"}])
+    sign_in(client, 7, "someone")
+    html = client.get("/rules").text
+    assert "Shape of the weekend" in html and "the public sees only the settled facts" in html
+
+
+def test_registration_is_for_signing_up_and_points_at_teams(pages):
+    html = pages("/registration")
+    assert "<h1>Team <span" in html and "Registered teams" not in html
+    assert 'class="teamgrid' not in html
+    assert 'href="http://testserver/teams"><b>0</b> approved teams</a>' in html

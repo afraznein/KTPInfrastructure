@@ -430,10 +430,13 @@ def test_the_public_list_shows_only_this_editions_approved_teams(client, sdb, cf
     sign_in(client, CAPTAIN)
     assert register(client, name="Pending").status_code == 303
     client.cookies.clear()
-    for path in ("/registration", "/teams"):
-        page = client.get(path).text
-        assert "StaffAdded" in page
-        assert "LastYear" not in page and "Pending" not in page
+    page = client.get("/teams").text
+    assert "StaffAdded" in page
+    assert "LastYear" not in page and "Pending" not in page
+    # /registration is for signing up; it counts the field and links the list.
+    page = client.get("/registration").text
+    assert "StaffAdded" not in page and 'href="http://testserver/teams"' in page
+    assert "<b>1</b> approved team</a>" in page
     pid = sdb.one("SELECT id FROM lan_teams WHERE name='Pending'")["id"]
     assert client.get(f"/team/{pid}").status_code == 404
 
@@ -449,7 +452,7 @@ def test_staff_approve_and_the_team_goes_public(client, sdb, cfg, team_with_invi
     assert t["approved_at"] and t["approved_by"] == ADMIN
     a = sdb.one("SELECT * FROM lan_admin_audit")
     assert (a["action"], a["target"], a["actor"]) == ("team_approve", f"team:{tid}", ADMIN)
-    assert "Alpha" in client.get("/registration").text
+    assert "Alpha" in client.get("/teams").text
     # a repeated approve is not a second decision
     post(client, "/admin/registration/approve", team_id=str(tid), approve="1")
     assert sdb.count("lan_admin_audit") == 1
@@ -475,7 +478,7 @@ def test_an_approved_teams_rename_is_held_and_it_stays_listed(client, sdb, cfg, 
     assert rename(client).status_code == 303
     assert sdb.one(TEAM_COLS) == {"name": "Alpha", "tag": "ALP", "approved_at": "x",
                                   "pending_name": "Bravo", "pending_tag": "BRV"}
-    public_page = client.get("/registration").text
+    public_page = client.get("/teams").text
     assert "Alpha" in public_page and "Bravo" not in public_page
     assert "Waiting for staff" in client.get("/register").text
 
@@ -487,7 +490,7 @@ def test_a_staff_added_teams_rename_is_held_too(client, sdb, cfg):
     sign_in(client, CAPTAIN, "cap")
     assert rename(client).status_code == 303
     assert sdb.one(TEAM_COLS)["name"] == "Alpha"
-    public_page = client.get("/registration").text
+    public_page = client.get("/teams").text
     assert "Alpha" in public_page and "Bravo" not in public_page
 
 
@@ -503,7 +506,7 @@ def test_staff_confirm_a_rename_and_it_is_recorded(client, sdb, cfg, team_with_i
     a = sdb.one("SELECT actor, action, target, old_value, new_value FROM lan_admin_audit")
     assert a == {"actor": ADMIN, "action": "team_rename_confirm", "target": f"team:{tid}",
                  "old_value": "Alpha [ALP]", "new_value": "Bravo [BRV]"}
-    assert "Bravo" in client.get("/registration").text
+    assert "Bravo" in client.get("/teams").text
     # a second click finds nothing waiting and records nothing
     decide(client, tid, True)
     assert sdb.count("lan_admin_audit") == 1
