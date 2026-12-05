@@ -130,10 +130,10 @@ def test_me_still_shows_a_rostered_player_their_team(client, sdb, denver):
 
 
 # ── the event nav ─────────────────────────────────────────────────────────
-def test_the_event_nav_brand_and_event_info_go_home(client, sdb, denver):
+def test_the_event_nav_brand_and_home_go_home(client, sdb, denver):
     page = client.get("/teams").text
-    assert '<a class="brand" href="http://testserver/">' in page
-    assert 'href="http://testserver/" class="">Event info</a>' in page
+    assert '<a class="site-brand" href="http://testserver/">' in page
+    assert 'href="http://testserver/">Home</a>' in page
 
 
 # ── the 2026 draft copy ───────────────────────────────────────────────────

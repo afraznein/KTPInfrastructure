@@ -32,7 +32,7 @@ def _text(resp):
 
 
 def _nav(resp):
-    return re.search(r'<nav class="secnav".*?</nav>', resp.text, re.S).group(0)
+    return re.search(r'<nav class="site-event".*?</nav>', resp.text, re.S).group(0)
 
 
 def test_only_the_running_editions_schedule_counts_as_drawn(sdb, field):
@@ -58,7 +58,7 @@ def test_no_schedule_drops_the_held_sections_from_the_nav(client, sdb, field):
     nav = _nav(client.get("/teams"))
     for path in HELD:
         assert f'href="http://testserver{path}"' not in nav
-    for path in ("/teams", "/seeds", "/checkin", "/rules"):
+    for path in ("/seeds", "/checkin"):
         assert f'href="http://testserver{path}"' in nav
 
 

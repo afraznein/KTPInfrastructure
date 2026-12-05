@@ -1,0 +1,62 @@
+{#- The one header on every lan-web page. The static front page carries the same
+    labels in the same order, so keep the two in step. -#}
+{%- set _home = home or request.base_url -%}
+{%- set _here = request.url.path ~ ('?' ~ request.url.query if request.url.query else '') -%}
+{%- set _primary = primary_nav if primary_nav is defined else (active_page if active_page is defined else '') -%}
+{%- set _admin = is_admin is defined and is_admin -%}
+{%- if _primary == 'briefing' %}{% set _primary = 'home' %}{% endif -%}
+{%- if request.url.path.startswith('/admin') %}{% set _primary = 'admin' %}{% endif -%}
+{%- macro top(href, label, key) -%}
+  <a href="{{ href }}"{% if _primary == key %} class="on" aria-current="page"{% endif %}>{{ label }}</a>
+{%- endmacro -%}
+<nav class="site-nav" aria-label="Site">
+  <div class="site-wrap site-row">
+    <a class="site-brand" href="{{ _home }}"><span class="k">WSDoD</span> — World Series of DoD</a>
+    <div class="site-links">
+      {{ top(_home, 'Home', 'home') }}
+      {% if registration_enabled() %}
+      {{ top(url_for('registration'), 'Register', 'register') }}
+      {{ top(url_for('free_agents'), 'Free agents', 'fa') }}
+      {% endif %}
+      {{ top(url_for('teams'), 'Teams', 'teams') }}
+      {{ top(url_for('announcements'), 'News', 'announcements') }}
+      {{ top(url_for('rules'), 'Rules', 'rules') }}
+      {% if _admin %}<a href="{{ url_for('admin') }}" class="staff{{ ' on' if _primary == 'admin' }}"{% if _primary == 'admin' %} aria-current="page"{% endif %}>Staff</a>{% endif %}
+    </div>
+    {% if session_user is defined and session_user %}
+    <span class="who"><b class="who-name">{{ session_user.discord_name }}</b>{% if ident is defined and ident %} ·
+      <a href="{{ url_for('team', team_id=ident.team_id) }}" title="Your team: roster, schedule and bracket">{{ ident.team_name }}{% if ident.is_captain %} (CPT){% endif %}</a>{% endif %}
+      <form class="signout" method="post" action="{{ url_for('logout') }}?next={{ _here|urlencode }}"><button type="submit">sign out</button></form></span>
+    {% else %}
+    <a class="who" href="{{ url_for('login') }}?next={{ _here|urlencode }}">Sign in<span class="who-long"> with <b>Discord</b></span></a>
+    {% endif %}
+  </div>
+</nav>
+{#- Until this edition's schedule is drawn, these sections hold only an earlier event's results. -#}
+{%- set held = schedule_drawn is defined and not schedule_drawn and not _admin -%}
+{%- macro sec(name, label, key) -%}
+  <a href="{{ url_for(name) }}"{% if _primary == key %} class="on" aria-current="page"{% endif %}>{{ label }}</a>
+{%- endmacro %}
+{% if event_row is not defined or event_row %}
+<nav class="site-event" aria-label="Event weekend">
+  <div class="site-wrap site-scroll">
+    {{ sec('mapskip', 'Map-skip vote', 'mapskip') }}
+    {{ sec('seeds', 'Seeding', 'seeds') }}
+    {% if not held %}
+    {{ sec('schedule', 'Group stage', 'schedule') }}
+    {{ sec('bracket', 'Playoffs', 'bracket') }}
+    {% endif %}
+    {{ sec('stations', 'Servers', 'stations') }}
+    {{ sec('watch', 'Watch', 'watch') }}
+    {% if not held %}{{ sec('placements', 'Placements', 'placements') }}{% endif %}
+    {{ sec('checkin', 'Check-in', 'checkin') }}
+    {% if not held %}{{ sec('demos', 'Demos', 'demos') }}{% endif %}
+    {% if not held %}
+    {{ sec('awards', 'Awards', 'awards') }}
+    {{ sec('gallery', 'Photos', 'gallery') }}
+    {% endif %}
+    {{ sec('match_reports_index', 'Reports', 'reports') }}
+    {{ sec('lan_stats', 'Stats', 'stats') }}
+  </div>
+</nav>
+{% endif %}

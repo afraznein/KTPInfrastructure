@@ -59,7 +59,7 @@ nav .navlink:hover, nav .navlink.on { color: var(--text); }
   white-space: nowrap;
 }
 .who b { color: var(--text); font-weight: 700; }
-@media (max-width: 640px) { nav .row { padding: 10px 0; gap: 8px 14px; } }
+@media (max-width: 640px) { nav .row { padding-block: 10px; gap: 8px 14px; } }
 
 .eyebrow {
   font-size: 0.72rem; letter-spacing: 2.4px; text-transform: uppercase;

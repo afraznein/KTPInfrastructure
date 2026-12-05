@@ -6,12 +6,14 @@
 <meta name="robots" content="noindex">
 <title>Match reports · WSDoD</title>
 <link rel="stylesheet" href="{{ url_for('static', path='report.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', path='chrome.css') }}">
 </head>
 <body>
+{% set primary_nav = 'reports' %}
+{% include "_site_header.html" %}
 <div class="wrap">
-  <div class="brand"><span><b>WSDoD</b> · World Series of DoD</span>
-    <span><a class="pill" href="{{ url_for('lan_stats') }}">Player stats</a>
-    <a class="pill" href="{{ url_for('schedule') }}">Event pages</a></span></div>
+  <p class="crumbs"><a class="pill" href="{{ url_for('lan_stats') }}">Player stats</a></p>
+
   <div class="eyebrow">Match reports</div>
   <h1>Box scores, weapons and duels</h1>
   {% if is_staff and not published %}<div class="preview">Staff preview. Stats are not published, so the public cannot see this edition's reports.</div>{% endif %}
@@ -40,5 +42,6 @@
   </section>
   {% endfor %}
 </div>
+{% include "_site_footer.html" %}
 </body>
 </html>

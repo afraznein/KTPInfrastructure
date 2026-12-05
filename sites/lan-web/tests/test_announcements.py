@@ -93,10 +93,13 @@ def test_the_public_get_no_staff_controls(client, site):
     assert "/admin/announcements" not in page and "EDIT ANNOUNCEMENT" not in page
 
 
+def test_the_shared_header_links_the_list():
+    assert "url_for('announcements')" in (APP / "templates" / "_site_header.html").read_text(encoding="utf-8")
+
+
 @pytest.mark.parametrize("tpl", ["base.html", "reg_base.html"])
-def test_both_navs_link_the_list(tpl):
-    assert "url_for('announcements')" in (APP / "templates" / tpl).read_text(encoding="utf-8") \
-        or "sec('announcements'" in (APP / "templates" / tpl).read_text(encoding="utf-8")
+def test_both_shells_carry_the_shared_header(tpl):
+    assert '{% include "_site_header.html" %}' in (APP / "templates" / tpl).read_text(encoding="utf-8")
 
 
 def test_the_event_nav_renders_the_link(client, site):

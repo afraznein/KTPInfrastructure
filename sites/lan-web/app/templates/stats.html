@@ -6,6 +6,7 @@
 <meta name="robots" content="noindex">
 <title>Player stats · {{ edition_label }} · WSDoD</title>
 <link rel="stylesheet" href="{{ url_for('static', path='report.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', path='chrome.css') }}">
 </head>
 <body>
 {%- macro pct(v) -%}{{ '—' if v is none else '%.1f%%'|format(v * 100) }}{%- endmacro -%}
@@ -13,10 +14,11 @@
 {%- macro col(key, text) -%}<th class="r"><a href="{{ url_for('lan_stats') }}?edition={{ edition }}&amp;sort={{ key }}"{% if sort == key %} aria-current="true"{% endif %}>{{ text }}{% if sort == key %} ▾{% endif %}</a></th>{%- endmacro -%}
 {% set show_a = 'assists' not in board.missing %}
 {% set show_b = 'cap_breaks' not in board.missing %}
+{% set primary_nav = 'stats' %}
+{% include "_site_header.html" %}
 <div class="wrap">
-  <div class="brand"><span><b>WSDoD</b> · World Series of DoD</span>
-    <span><a class="pill" href="{{ url_for('match_reports_index') }}">Match reports</a>
-    <a class="pill" href="{{ url_for('schedule') }}">Event pages</a></span></div>
+  <p class="crumbs"><a class="pill" href="{{ url_for('match_reports_index') }}">Match reports</a></p>
+
   <div class="eyebrow">Player stats · {{ edition_label }}</div>
   <h1>Leaderboard</h1>
   <p class="facts">Every player's numbers added up across {{ board.matches }} released match report{{ '' if board.matches == 1 else 's' }}. Official matches only. Updated when staff release a night's reports.</p>
@@ -66,5 +68,6 @@
   {% endif %}
   {% endif %}
 </div>
+{% include "_site_footer.html" %}
 </body>
 </html>
