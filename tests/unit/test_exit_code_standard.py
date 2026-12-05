@@ -205,7 +205,7 @@ def _audit_main(audit, monkeypatch, tmp_path, snapshots, drift, hltv_unchecked=(
     monkeypatch.setattr(audit, "run_snapshot", fake_snapshot)
     monkeypatch.setattr(audit, "render_report", fake_report)
     monkeypatch.setattr(audit, "compute_hltv_pairing",
-                        lambda hosts, snaps: ([], list(hltv_unchecked)))
+                        lambda hosts, snaps, **kw: ([], list(hltv_unchecked)))
     state = tmp_path / "state.json"
     monkeypatch.setattr(sys, "argv", ["audit", "--out", str(tmp_path / "r.md"),
                                       "--state", str(state)])
@@ -405,7 +405,7 @@ def test_audit_keeps_a_host_whose_snapshot_also_wrote_stderr(audit, monkeypatch,
 
     monkeypatch.setattr(audit, "run_snapshot", fake_snapshot)
     monkeypatch.setattr(audit, "render_report", fake_report)
-    monkeypatch.setattr(audit, "compute_hltv_pairing", lambda hosts, snaps: ([], []))
+    monkeypatch.setattr(audit, "compute_hltv_pairing", lambda hosts, snaps, **kw: ([], []))
     monkeypatch.setattr(sys, "argv", ["audit", "--out", str(tmp_path / "r.md")])
     with pytest.raises(SystemExit) as caught:
         audit.main()

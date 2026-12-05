@@ -6,6 +6,7 @@ hour off for half the year, and handed a UTC wall time to `find` as local time.
 """
 import importlib.util
 import json
+import os
 import pathlib
 import re
 import sys
@@ -47,7 +48,7 @@ def test_every_window_uses_the_same_absolute_anchor(soak, monkeypatch):
 
     def sh(cmd, timeout=30, env=None):
         seen.append(cmd)
-        return 0, "0", ""
+        return 0, "0\n" + soak._FIRST_STAGE + "0", ""
 
     monkeypatch.setattr(soak, "sh", sh)
     soak.suite_post_matchday()
@@ -106,3 +107,23 @@ def test_the_verify_report_file_is_removed(soak, monkeypatch, tmp_path):
     _post_restart(soak, monkeypatch, tmp_path, {"ATL1": {"status": "green",
                                                          "runtime_count": 3}})
     assert list(tmp_path.glob("verify_deploy_*.json")) == []
+
+
+# -- a count whose first stage failed is not a zero -------------------------------
+
+needs_posix_shell = pytest.mark.skipif(os.name == "nt", reason="sh() runs /bin/sh")
+
+
+@needs_posix_shell
+def test_a_failed_find_is_not_counted_as_zero(soak, tmp_path):
+    missing = tmp_path / "no-such-dir"
+    assert soak.count_of(f"find {missing} -name '*.dem' 2>/dev/null | wc -l") is None
+
+
+@needs_posix_shell
+def test_control_a_real_count_and_an_empty_grep_still_count(soak, tmp_path):
+    (tmp_path / "a.dem").write_text("x")
+    (tmp_path / "b.dem").write_text("x")
+    assert soak.count_of(f"find {tmp_path} -name '*.dem' 2>/dev/null | wc -l") == 2
+    assert soak.count_of("printf 'ok\n' | grep -c nothing-here | wc -l") == 1
+    assert soak.count_of("printf 'ok\n' | grep nothing-here | wc -l") == 0

@@ -115,14 +115,49 @@ def test_no_workstation_path_is_a_default():
 
 # --- connect timeouts and temp paths -----------------------------------------
 
-@pytest.mark.parametrize("name", ["install-game-files-manifest.py",
-                                  "build-game-files-manifest.py"])
-def test_every_ssh_connect_is_bounded(name):
-    src = (SCRIPTS / name).read_text(encoding="utf-8")
-    calls = re.findall(r"ssh\.connect\((.*?)\)", src, re.S)
-    assert calls, "no ssh.connect found in %s" % name
+def test_the_install_connect_is_bounded(monkeypatch):
+    import types
+    seen = {}
+
+    class FakeSSH:
+        def load_system_host_keys(self):
+            pass
+
+        def set_missing_host_key_policy(self, policy):
+            pass
+
+        def connect(self, host, **kw):
+            seen.update(kw)
+
+    try:
+        import paramiko  # noqa: F401
+    except ImportError:
+        # Scoped to this test, so no later module sees a paramiko with no SSHClient.
+        monkeypatch.setitem(sys.modules, "paramiko", types.ModuleType("paramiko"))
+    spec = importlib.util.spec_from_file_location(
+        "_igfm_connect", SCRIPTS / "install-game-files-manifest.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    monkeypatch.setattr(mod, "paramiko", types.SimpleNamespace(SSHClient=FakeSSH))
+    monkeypatch.setattr(mod, "pinned_host_key_policy", lambda: None)
+    mod.connect("h", "u", "k")
+    for key in ("timeout", "banner_timeout", "auth_timeout"):
+        assert 0 < seen[key] <= 60, seen
+
+
+def test_the_build_connect_is_bounded():
+    """Inline in main(), so read as a parsed call rather than run."""
+    import ast
+    tree = ast.parse((SCRIPTS / "build-game-files-manifest.py").read_text(encoding="utf-8"))
+    calls = [n for n in ast.walk(tree) if isinstance(n, ast.Call)
+             and getattr(n.func, "attr", "") == "connect"
+             and getattr(getattr(n.func, "value", None), "id", "") == "ssh"]
+    assert calls
     for call in calls:
-        assert "timeout=" in call and "banner_timeout=" in call, call
+        kws = {k.arg: ast.literal_eval(k.value) for k in call.keywords
+               if k.arg in ("timeout", "banner_timeout", "auth_timeout")}
+        assert set(kws) == {"timeout", "banner_timeout", "auth_timeout"}, kws
+        assert all(0 < v <= 60 for v in kws.values())
 
 
 def test_install_freshness_writes_no_fixed_tmp_path():
@@ -156,26 +191,69 @@ def test_fstab_edit_converges_on_a_second_run(tmp_path):
     assert lines[2].split()[3] == "sw"
 
 
-def test_limits_block_is_appended_only_once():
+def _provision_block(start, end):
     src = PROVISION.read_text(encoding="utf-8")
-    guard = src.index("grep -q '^# KTP Game Server - increased limits' /etc/security/limits.conf")
-    append = src.index("cat >> /etc/security/limits.conf")
-    assert guard < append
+    i = src.index(start)
+    return src[i:src.index(end, i) + len(end)]
 
 
-def test_a_foreign_rc_local_is_kept_aside():
-    src = PROVISION.read_text(encoding="utf-8")
-    backup = src.index("cp -p /etc/rc.local")
-    overwrite = src.index("cat > /etc/rc.local")
-    assert backup < overwrite
+def _bash_or_skip():
+    bash = shutil.which("bash")
+    if bash is None or os.name == "nt":
+        pytest.skip("needs a POSIX bash")
+    return bash
+
+
+def _run_block(block, *, env=None, stdin=None, check=True):
+    script = "\n".join(["set -e", 'log_info() { echo "$1"; }', 'log_warn() { echo "$1"; }',
+                        'log_error() { echo "$1" >&2; }', block])
+    return subprocess.run([_bash_or_skip(), "-c", script], capture_output=True, text=True,
+                          timeout=30, input=stdin, env=dict(os.environ, **(env or {})),
+                          check=check)
+
+
+def test_limits_block_is_appended_only_once(tmp_path):
+    limits = tmp_path / "limits.conf"
+    limits.write_text("* soft core 0\n", newline="\n")
+    block = _provision_block("if grep -q '^# KTP Game Server - increased limits'", "\nfi\n")
+    block = block.replace("/etc/security/limits.conf", limits.as_posix())
+    for _ in range(2):
+        _run_block(block)
+    text = limits.read_text()
+    assert text.startswith("* soft core 0\n")
+    assert text.count("# KTP Game Server - increased limits") == 1
+    assert "dodserver hard nofile 65535" in text
+
+
+def test_a_foreign_rc_local_is_kept_aside(tmp_path):
+    rc = tmp_path / "rc.local"
+    foreign = "#!/bin/sh\necho someone else's\n"
+    rc.write_text(foreign, newline="\n")
+    block = _provision_block("if [ -f /etc/rc.local ] && ! grep -q", "\nRCEOF\n")
+    block = block.replace("/etc/rc.local", rc.as_posix())
+    _run_block(block)
+    backups = sorted(tmp_path.glob("rc.local.bak.provision-*"))
+    assert [b.read_text() for b in backups] == [foreign]
+    assert "# KTP Game Server Performance" in rc.read_text()
+    # Control: a re-run over the KTP file keeps no second copy.
+    _run_block(block)
+    assert len(list(tmp_path.glob("rc.local.bak.provision-*"))) == 1
 
 
 def test_the_summary_never_prints_the_password():
-    src = PROVISION.read_text(encoding="utf-8")
-    assert not re.search(r'^echo .*\$DODSERVER_PASSWORD', src, re.M)
+    secret = "Pw-" + "x7" * 10
+    block = _provision_block('echo "Provisioning Complete!"', 'echo "IMPORTANT: Reboot required')
+    out = _run_block(block + ' to activate lowlatency kernel!"',
+                     env={"DODSERVER_PASSWORD": secret, "DODSERVER_USER": "dodserver"}).stdout
+    assert "User created: dodserver" in out
+    assert secret not in out
 
 
-def test_the_oversubscription_prompt_honours_yes():
-    src = PROVISION.read_text(encoding="utf-8")
-    assert "${YES" not in src
-    assert 'if [ "$NON_INTERACTIVE" != true ]; then' in src
+@pytest.mark.parametrize("non_interactive,prompts", [("true", False), ("false", True)])
+def test_the_oversubscription_prompt_honours_yes(non_interactive, prompts):
+    block = _provision_block(
+        'if [ "$NUM_CPUS" -gt 4 ] && [ "$AVAIL_GAME_CPUS" -lt "$NUM_SERVERS" ]', "\nfi\n")
+    r = _run_block(block + "\necho PASSED", stdin="n", check=False,
+                   env={"NUM_CPUS": "8", "AVAIL_GAME_CPUS": "3", "NUM_SERVERS": "5",
+                        "RESERVED_CPUS": "2", "NON_INTERACTIVE": non_interactive})
+    assert ("PASSED" in r.stdout) is not prompts, r.stdout + r.stderr

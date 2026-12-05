@@ -206,6 +206,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import zlib
 from datetime import datetime, timedelta, timezone
@@ -1126,11 +1127,17 @@ def stage(host_keys, artifacts, parallel, port_filter=None):
     """Reuse deploy-to-fleet's push + coverage backstop. Returns (outcomes, missing)."""
     targets = _target_instances(host_keys, port_filter)
     outcomes = []
+    stop = threading.Event()
 
     def host_worker(hk):
         info = d2f.SERVERS[hk]
         res = []
         for p in [pp for h, pp in targets if h == hk]:
+            if stop.is_set():
+                for a in artifacts:
+                    res.append(d2f.Outcome(hk, p, a.basename, "interrupted",
+                                           "stopped by Ctrl-C before this instance"))
+                continue
             try:
                 res.extend(d2f.deploy_to_instance(hk, info, p, artifacts, dry_run=False))
             except Exception as e:
@@ -1138,17 +1145,29 @@ def stage(host_keys, artifacts, parallel, port_filter=None):
                     res.append(d2f.Outcome(hk, p, a.basename, "deploy_error", str(e)[:80]))
         return res
 
+    # A pool's exit waits for every worker, so Ctrl-C alone would let the whole stage finish
+    # and then skip the unwind; the flag stops each host after the instance in progress.
     with ThreadPoolExecutor(max_workers=parallel) as pool:
         futs = {pool.submit(host_worker, hk): hk for hk in host_keys}
-        for fut in as_completed(futs):
-            hk = futs[fut]
+        pending = set(futs)
+        while pending:
             try:
-                outcomes.extend(fut.result())
-            except Exception as e:
-                for _hk, p in targets:
-                    if _hk == hk:
-                        for a in artifacts:
-                            outcomes.append(d2f.Outcome(hk, p, a.basename, "worker_crash", str(e)[:80]))
+                for fut in as_completed(pending):
+                    pending.discard(fut)
+                    hk = futs[fut]
+                    try:
+                        outcomes.extend(fut.result())
+                    except Exception as e:
+                        for _hk, p in targets:
+                            if _hk == hk:
+                                for a in artifacts:
+                                    outcomes.append(d2f.Outcome(hk, p, a.basename, "worker_crash",
+                                                                str(e)[:80]))
+            except KeyboardInterrupt:
+                if not stop.is_set():
+                    print("\nInterrupted: finishing the instance in progress on each host, then "
+                          "taking back what this wave landed...", file=sys.stderr)
+                stop.set()
 
     missing = d2f.print_summary(outcomes, artifacts, dry_run=False, expected_instances=targets)
     return outcomes, missing
@@ -1226,7 +1245,12 @@ def unstage(wave_id, reason):
         print(f"wave {wave_id} was reconciled -- it shipped, so there is nothing to unstage.",
               file=sys.stderr)
         return 1
-    arts = [(a["basename"], a.get("remote_dir") or "", a["md5"]) for a in entry["artifacts"]]
+    if entry.get("soak_verified_at"):
+        print(f"wave {wave_id} was soak verified -- it activated on its targets, so there is "
+              "nothing of it to unstage. A staged .new of the same md5 belongs to its promotion "
+              "wave; unstage that one by its own id.", file=sys.stderr)
+        return 1
+    arts =[(a["basename"], a.get("remote_dir") or "", a["md5"]) for a in entry["artifacts"]]
     unrouted = [b for b, d, _ in arts if not d]
     if unrouted:
         print(f"wave {wave_id} records no remote dir for {', '.join(unrouted)}, so its "
@@ -1239,7 +1263,23 @@ def unstage(wave_id, reason):
               file=sys.stderr)
         return 2
     hosts = list(entry["hosts"])
-    plan = {hk: {p: list(arts) for p in _ports_for(hk)} for hk in hosts}
+    plan = {hk: {p: list(arts) for p in _ports_for(hk)
+                 if ledger.in_scope(entry, f"{hk}:{p}")} for hk in hosts}
+
+    # Before anything is removed: a wave that already swapped is not ours to unpick, and
+    # the same md5 staged by a later wave would otherwise be deleted on the way to refusing.
+    read = ledger.fleet_read(ledger.sweep_basenames([(path, entry)]), hosts=hosts)
+    if read.errors:
+        ledger._print_read_errors(read)
+        print("The fleet could not be read, so nothing is removed or recorded.", file=sys.stderr)
+        return 2
+    pre = ledger.cancel_check(entry, ledger.FleetRead(live=read.live))
+    if not pre.ok:
+        for ln in pre.lines:
+            print(ln, file=sys.stderr)
+        print("Nothing removed.", file=sys.stderr)
+        return 1
+
     print(f"Unstaging wave {wave_id} from {sum(len(v) for v in plan.values())} instance(s):")
     for b, _d, m in arts:
         print(f"  {b}  {m}")
@@ -1293,6 +1333,18 @@ def success_banner(unpinned, attribution_skipped, mode_failed, manifest_missing)
     if manifest_missing:
         parts.append("staged manifest INCOMPLETE")
     return ", ".join(parts) + "."
+
+
+def hand_record_command(artifacts, bases, host_keys, targets, narrowed) -> str:
+    """The `record` line to run when the ledger write failed; a narrowed stage keeps its targets,
+    or reconcile would judge it across every instance of its hosts."""
+    pairs = " ".join(f"-a {a.basename}={a.md5}:{a.remote_dir}" for a in artifacts)
+    base_args = " ".join(f"--base {n}={b}" for n, b in sorted(bases.items()))
+    cmd = (f"ktp-wave-ledger.py record {pairs} {base_args} --hosts {','.join(host_keys)} "
+           f"--targets {len(targets)}")
+    if narrowed:
+        cmd += f" --instances {','.join(f'{hk}:{p}' for hk, p in targets)}"
+    return cmd
 
 
 def morning_after_commands() -> list:
@@ -1854,10 +1906,8 @@ def main():
         # The base rides into the fallback command too. This branch is the one
         # moment the base exists only in this process's memory, and a hand-record
         # line that drops it loses the field permanently.
-        pairs = " ".join(f"-a {a.basename}={a.md5}:{a.remote_dir}" for a in artifacts)
-        base_args = " ".join(f"--base {n}={b}" for n, b in sorted(bases.items()))
-        print(f"  ktp-wave-ledger.py record {pairs} {base_args} --hosts {','.join(host_keys)} "
-              f"--targets {len(targets)}", file=sys.stderr)
+        print("  " + hand_record_command(artifacts, bases, host_keys, targets,
+                                         port_filter is not None), file=sys.stderr)
 
     # ---- Next-step hint ----
     is_module = any(a.remote_dir.endswith(("dlls", "modules")) for a in artifacts)

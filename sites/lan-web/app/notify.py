@@ -8,6 +8,8 @@ or API failures are swallowed: a notification must never break a staff action.""
 from __future__ import annotations
 
 import json
+import re
+import urllib.error
 import urllib.request
 
 from . import parse
@@ -15,6 +17,15 @@ from .config import settings
 
 _API = "https://discord.com/api/v10"
 _UA = "KTP-LAN/1.0 (+https://wsdod)"
+
+
+_MARKDOWN = re.compile(r"([\\*_~`|>\[\]()#<:-])")
+
+
+def md(text) -> str:
+    """Typed text with Discord's markdown escaped, so a team name cannot become
+    a masked link or a heading inside the bot's own message."""
+    return _MARKDOWN.sub(r"\\\1", str(text or ""))
 
 
 def _post(path: str, token: str, payload: dict) -> dict:
@@ -117,15 +128,49 @@ def staff_alert(content: str) -> bool:
     return post_relay(settings.registration_alert_channel_id, content)
 
 
+def _refusal(exc) -> tuple:
+    """(Discord's error code, its message) from a refused call, where it says."""
+    if isinstance(exc, urllib.error.HTTPError):
+        try:
+            body = json.loads(exc.read().decode() or "{}")
+            return body.get("code"), str(body.get("message") or exc.code)[:160]
+        except Exception:
+            return None, f"HTTP {exc.code}"
+    return None, type(exc).__name__[:160]
+
+
+def _record_failure(discord_id, exc) -> None:
+    code, detail = _refusal(exc)
+    try:
+        from . import db
+        db.execute("INSERT INTO lan_dm_failures (discord_id, code, detail) VALUES (%s,%s,%s)",
+                   (int(discord_id), code if isinstance(code, int) else None, detail))
+    except Exception:
+        pass
+
+
+def recent_failures(hours: int = 48) -> list[dict]:
+    """DMs Discord refused lately, newest first. Empty if the table cannot be read."""
+    try:
+        from . import db
+        return db.query_all(
+            "SELECT discord_id, code, detail, failed_at FROM lan_dm_failures "
+            "WHERE failed_at > NOW() - INTERVAL %s HOUR ORDER BY id DESC LIMIT 100", (int(hours),))
+    except Exception:
+        return []
+
+
 def notify_user(discord_id, content: str) -> bool:
-    """DM one person. False when no bot token is set or the DM failed. Never raises."""
+    """DM one person. False when no bot token is set or the DM failed; a failed
+    send is recorded for the staff page. Never raises."""
     token = settings.discord_bot_token
     if not token or not discord_id:
         return False
     try:
         _dm(discord_id, content, token)
         return True
-    except Exception:
+    except Exception as e:
+        _record_failure(discord_id, e)
         return False
 
 

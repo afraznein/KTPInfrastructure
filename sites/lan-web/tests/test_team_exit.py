@@ -296,3 +296,14 @@ def test_a_past_editions_team_page_is_not_reopened(client, sdb, team):
                 (OLD, CAPTAIN))
     old = sdb.one("SELECT id FROM lan_teams WHERE edition=%s", OLD)["id"]
     assert client.get(f"/team/{old}").status_code == 404
+
+
+def test_a_hand_over_racing_the_new_captains_exit_leaves_the_old_captain(client, sdb, team):
+    """The route checked the incoming player, then they left before the write."""
+    incoming = sdb.one("SELECT id, display_name FROM lan_players WHERE id=%s", team["player"])
+    outgoing = sdb.one("SELECT id, display_name FROM lan_players WHERE discord_id=%s", CAPTAIN)
+    sdb.execute("DELETE FROM lan_players WHERE id=%s", (team["player"],))
+    req = type("R", (), {"session": {"discord_id": CAPTAIN, "discord_name": "cap"}})()
+    team_exit.hand_over(req, team["id"], outgoing, incoming)
+    assert _captains(sdb, team["id"]) == [CAPTAIN]
+    assert not _audit(sdb, "captain_hand_over")

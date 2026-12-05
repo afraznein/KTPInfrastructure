@@ -131,7 +131,7 @@ send_discord_embed() {
 EOF
 )
 
-    local response=$(curl -s -X POST "$RELAY_URL" \
+    local response=$(curl -s --max-time 15 -X POST "$RELAY_URL" \
         -H "X-Relay-Auth: $AUTH_SECRET" \
         -H "Content-Type: application/json" \
         -d "$payload")
@@ -168,7 +168,7 @@ edit_discord_embed() {
 EOF
 )
 
-    curl -s -X POST "$EDIT_URL" \
+    curl -s --max-time 15 -X POST "$EDIT_URL" \
         -H "X-Relay-Auth: $AUTH_SECRET" \
         -H "Content-Type: application/json" \
         -d "$payload" >/dev/null

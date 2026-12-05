@@ -947,3 +947,14 @@ def test_a_missing_static_page_report_is_news_not_silence(tmp_path):
     out = _run(work, state)
     assert out["needs_triage"] == "true"
     assert "Static-page check did not complete" in out["reason"]
+
+
+def test_a_repo_side_regression_in_the_restart_generator_is_news(tmp_path):
+    """restart-drift exits 1 every week, so its exit code cannot carry a REPO: line."""
+    work, state = tmp_path / "w", tmp_path / "s"
+    _lay(work, drift=KNOWN_DRIFT)
+    _run(work, state)
+    _lay(work, drift="REPO: provision/install-linuxgsm.sh fails: no set -e\n" + KNOWN_DRIFT)
+    out = _run(work, state)
+    assert out["needs_triage"] == "true", out
+    assert "changed since last run" in out["reason"]

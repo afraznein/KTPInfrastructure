@@ -19,8 +19,7 @@ def _page(request, player_id: int, error: str | None = None, status: int = 200):
         raise HTTPException(404, "No such player in this edition.")
     ctx = common.base_ctx(request, "admin")
     ctx.update(p=p, edition=settings.edition, error=error,
-               history=[r for r in admin_audit.recent(limit=200, target=f"player:{player_id}")
-                        if r["target"] == f"player:{player_id}"])
+               history=admin_audit.recent(limit=200, target=f"player:{player_id}", exact=True))
     return templates.TemplateResponse(request, "admin_identity_player.html", ctx,
                                       status_code=status)
 

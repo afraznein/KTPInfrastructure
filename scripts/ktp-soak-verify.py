@@ -36,6 +36,7 @@ import argparse
 import json
 import os
 import re
+import shlex
 import subprocess
 import sys
 import urllib.request
@@ -92,12 +93,21 @@ def sh(cmd: str, timeout: int = 30, env: Optional[dict] = None) -> tuple[int, st
         return -1, "", f"timeout after {timeout}s"
 
 
+_FIRST_STAGE = "@@first-stage-rc="
+
+
 def count_of(cmd: str, timeout: int = 30) -> Optional[int]:
-    """The number a `... | wc -l` pipeline printed, or None if it did not finish."""
-    rc, out, _ = sh(cmd, timeout=timeout)
-    if rc != 0 or not out.isdigit():
+    """The number a `... | wc -l` pipeline printed, or None if it did not finish.
+
+    The pipeline's own status is wc's, so a find or journalctl that failed still
+    counts zero; its first stage's status is read separately and must be 0.
+    """
+    wrapped = "bash -c " + shlex.quote(f'{cmd}; echo "{_FIRST_STAGE}${{PIPESTATUS[0]}}"')
+    rc, out, _ = sh(wrapped, timeout=timeout)
+    lines = [ln.strip() for ln in out.splitlines()]
+    if rc != 0 or len(lines) != 2 or lines[1] != f"{_FIRST_STAGE}0" or not lines[0].isdigit():
         return None
-    return int(out)
+    return int(lines[0])
 
 
 def uncounted(name: str, what: str) -> CheckResult:
@@ -808,7 +818,9 @@ def runtime_coverage(report: dict) -> CheckResult:
     summary = f"runtime checked {len(answered)}/{total} instances"
     if total and len(answered) == total:
         return CheckResult(name, Status.GREEN, summary)
-    return CheckResult(name, Status.YELLOW if answered else Status.RED, summary,
+    # RED even when most answered: an instance that did not answer had its loaded
+    # build compared to nothing, and --quiet-yellow would hide a YELLOW.
+    return CheckResult(name, Status.RED, summary,
                        detail=("rcon failed: " + ", ".join(failed)) if failed else None)
 
 

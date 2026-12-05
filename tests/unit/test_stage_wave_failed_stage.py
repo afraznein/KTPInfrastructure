@@ -205,3 +205,32 @@ def test_a_wrong_md5_file_that_could_not_be_discarded_is_counted(harness):
     assert "PARTIAL: 1 instance(s) WILL ACTIVATE" in str(code)
     (wave,) = harness.waves()
     assert wave["partial"]["will_activate"] == ["denver:27017"]
+
+
+# -- Ctrl-C during the stage ----------------------------------------------------------
+
+def test_ctrl_c_stops_the_stage_and_takes_back_what_landed(harness, monkeypatch):
+    """The interrupt lands while the first instance is uploading; nothing may be left to swap."""
+    import threading
+    real_deploy, real_as_completed = d2f.deploy_to_instance, sw.as_completed
+    interrupted, calls = threading.Event(), []
+
+    def slow_deploy(hk, info, port, arts, dry_run):
+        calls.append((hk, port))
+        if len(calls) == 1:
+            interrupted.wait(10)
+        return real_deploy(hk, info, port, arts, dry_run=dry_run)
+
+    def ctrl_c_once(fs):
+        if not interrupted.is_set():
+            interrupted.set()
+            raise KeyboardInterrupt
+        return real_as_completed(fs)
+
+    monkeypatch.setattr(d2f, "deploy_to_instance", slow_deploy)
+    monkeypatch.setattr(sw, "as_completed", ctrl_c_once)
+    code = harness.main("--hosts", "denver", "--parallel", "1", *harness.stage_args())
+    assert "nothing will activate" in str(code)
+    assert calls == [("denver", 27015)]
+    assert harness.staged() == []
+    assert harness.waves() == []

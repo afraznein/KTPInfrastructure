@@ -9,7 +9,7 @@
 # This ensures pinning is reapplied when LinuxGSM restarts crashed servers.
 #
 # Options:
-#   --chicago   Use 4-vCPU layout (3 dedicated + 2 shared on vCPU 0)
+#   --chicago   Use 4-vCPU layout (3 dedicated, 27018 shares vCPU 0 with the system)
 #               Default is 8-CPU baremetal layout (5 dedicated CPUs)
 
 set -e
@@ -32,8 +32,8 @@ echo "Deploying ktp-chrt service..."
 
 if [ "$CHICAGO" = true ]; then
     echo "  Using Chicago 4-vCPU layout"
-    CPU_MAP='declare -A PORT_CPU_MAP=([27015]=1 [27016]=2 [27017]=3 [27018]=0 [27019]=0)'
-    COMMENT='# vCPU layout: 0=sys+27018+27019, 1=27015, 2=27016, 3=27017'
+    CPU_MAP='declare -A PORT_CPU_MAP=([27015]=1 [27016]=2 [27017]=3 [27018]=0)'
+    COMMENT='# vCPU layout: 0=sys+27018, 1=27015, 2=27016, 3=27017'
 else
     echo "  Using baremetal 8-CPU layout"
     CPU_MAP='declare -A PORT_CPU_MAP=([27015]=2 [27016]=5 [27017]=4 [27018]=3 [27019]=7)'

@@ -62,6 +62,21 @@ for db in $DATABASES; do
     fi
 done
 
+# --- 2b. the config archive, which the backup now fails on rather than half-writes ---
+newest=$(ls -t "$BACKUP_DIR"/configs_[0-9]*.tar.gz 2>/dev/null | head -1)
+if [ -z "$newest" ]; then
+    problems+=("No config archive (\`configs_*.tar.gz\`) of any age exists.")
+else
+    c_age_h=$(( ( $(date +%s) - $(stat -c %Y "$newest") ) / 3600 ))
+    if [ "$c_age_h" -gt "$MAX_AGE_HOURS" ]; then
+        problems+=("Newest config archive is ${c_age_h}h old ($(basename "$newest")).")
+    fi
+    sz=$(stat -c %s "$newest")
+    if [ "$sz" -lt 1024 ]; then
+        problems+=("Newest config archive is only ${sz} bytes -- almost certainly empty.")
+    fi
+fi
+
 # --- 3. did the offsite copy actually land? ---
 # This replaced a standing note that said nothing leaves the host. That stopped
 # being true on 2026-08-22, and a note describing a fixed gap is worse than no
@@ -74,6 +89,9 @@ if [ ! -f "$OFFSITE_CONF" ]; then
 else
     # shellcheck source=/dev/null
     . "$OFFSITE_CONF"
+    if [ -z "$(printf '%s' "${KTP_OFFSITE_HOSTS:-}${KTP_OFFSITE_RSYNC_HOSTS:-}" | tr -d '[:space:]')" ]; then
+        problems+=("Offsite config \`$OFFSITE_CONF\` names no targets -- no offsite copy is being checked.")
+    fi
     for H in ${KTP_OFFSITE_HOSTS:-}; do
         if ! ssh -o BatchMode=yes -o ConnectTimeout=8 "$H" true 2>/dev/null; then
             # Unreachable is its own finding. A target we cannot reach is not a
