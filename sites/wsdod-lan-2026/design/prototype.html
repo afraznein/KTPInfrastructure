@@ -134,6 +134,7 @@ nav .spacer { flex: 1; }
 
 nav .navlink { color: var(--dim); font-size: 0.82rem; letter-spacing: 0.6px; }
 nav .navlink:hover { color: var(--text); }
+body:not(.is-staff) .staff-only { display: none !important; }
 .who {
   display: inline-flex; align-items: center; gap: 8px;
   font-size: 0.72rem; color: var(--dim); letter-spacing: 0.4px;
@@ -920,7 +921,7 @@ body[data-stats="off"] [data-stats-link] { display: none; }
     <a class="navlink hidesm" href="#ed-results" data-ed="philly-2025">Results</a>
     <a class="navlink hidesm" href="#ed-bracket" data-ed="philly-2025">Bracket</a>
     <a class="navlink hidesm" href="#stats-25" data-stats-link data-ed="philly-2025">Stats</a>
-    <a class="navlink hidesm" href="#staff-admin" data-ed="denver-2027">Staff</a>
+    <a class="navlink hidesm staff-only" href="/admin" data-ed="denver-2027">Staff</a>
     <a class="navlink hidesm" href="#rules" data-ed="philly-2026">Rules</a>
     <a class="navlink hidesm" href="#archive" data-ed="philly-2026">Archive</a>
     <a class="navlink hidesm" href="#feedback">Feedback</a>
@@ -5606,6 +5607,7 @@ if (el25) {
     // Staff is the one place is_admin decides. An account that isn't on the
     // list is told so — showing it a door the backend would slam is worse.
     var admin = s.logged_in && s.is_admin;
+    document.body.classList.toggle("is-staff", !!admin);
     if (sOut) sOut.hidden = admin;
     if (sIn) sIn.hidden = !admin;
     if (sWrap) sWrap.hidden = s.logged_in;
