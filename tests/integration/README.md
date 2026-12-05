@@ -257,6 +257,21 @@ marker on the reported version and still rejects a different base.
 `tests/unit/test_tier2_practice_mode_cases.py` runs both cases offline against an
 emulated server, including the 1.4.11 exit they must fail on.
 
+## Test surface — ReAPI hookchain lifetime
+
+`test_reapi_hookchain_lifetime.py` drives the KTPWitness 1.10.0 hookchain probe
+through real map changes.
+
+| Test | Asserts |
+|------|---------|
+| `test_init_hook_fires_once_per_rcon_after_two_map_changes` | Ungated. On map B and map C one rcon reaches the `plugin_init` `RH_SV_Rcon` handler exactly once. |
+| `test_precache_hook_fires_once_per_rcon_after_two_map_changes` | The same for the `plugin_precache` handler. Needs core build 6070+. |
+| `test_changelevel_post_handler_does_not_fire` | A changelevel that goes through runs the `RH_Host_Changelevel_f` pre handler once and the post handler never. Needs ReAPI `.369`+. |
+| `test_restart_after_set_mapname_reloads_the_real_map` | `rh_set_mapname` then `restart` reloads the real map and clears the override. Needs ReAPI `.369`+. |
+
+The ReAPI version comes from `amx modules`. `KTP_REAPI_PROBE_FORCE=1` runs the
+two ReAPI-gated cases on any module; on an older one they must fail.
+
 ## Future sessions
 
 - **Session 3 (~8h)** — Phase B/C/D fill-out: DODX context propagation,

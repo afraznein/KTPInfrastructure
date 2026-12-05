@@ -36,7 +36,8 @@
  *   - dodx module loaded (for controlpoints_init dispatch — the forward only
  *     fires when DODX is registered as a module, which is always true in the
  *     KTP fleet)
- *   - reapi module loaded (the map-change probe hooks RH_SV_Rcon)
+ *   - reapi module loaded (the map-change probe hooks RH_SV_Rcon; the hookchain
+ *     probe hooks RH_SV_Rcon and RH_Host_Changelevel_f and calls rh_*_mapname)
  *
  * See KTPInfrastructure/TEST_INFRASTRUCTURE_PLAN.md § Tier 2 and
  * tests/integration/DODX_FORWARD_FIRING_DESIGN.md.
@@ -47,7 +48,7 @@
 #include <reapi>
 
 #define PLUGIN_NAME    "KTP Witness (test-only)"
-#define PLUGIN_VERSION "1.9.0"
+#define PLUGIN_VERSION "1.10.0"
 #define PLUGIN_AUTHOR  "Nein_"
 
 // JSONL output path. The integration test harness tails this file.
@@ -80,6 +81,12 @@ new bool:g_probeTaskAliveAtInit;
 new g_probeMapchangeKind[16];
 new g_probeMapchangeMap[32];
 
+// Hookchain lifetime probe: a handler re-registered on every map must still run
+// once per event, so only rcons carrying the marker are counted.
+#define HOOK_ONCE_MARKER "ktp_hook_once"
+new g_hookPrecacheHits;
+new g_hookInitHits;
+
 public plugin_precache() {
     g_probeSeq++;
     g_probeRconFires = 0;
@@ -88,6 +95,7 @@ public plugin_precache() {
     set_task(86400.0, "probe_never", PROBE_PRECACHE_TASK);
     // Last, so a hookchain that is not ready yet costs only the hook.
     RegisterHookChain(RH_SV_Rcon, "probe_on_rcon", .post = false);
+    RegisterHookChain(RH_SV_Rcon, "hook_once_precache", .post = false);
 }
 
 public probe_never() {}
@@ -107,6 +115,23 @@ public plugin_init() {
         -1, "test-only: record what survived from this map's plugin_precache");
     register_concmd("amx_witness_task_mapchange", "cmd_witness_task_mapchange",
         -1, "<changelevel|map> <mapname> - test-only: change map from inside a task callback");
+
+    // A post handler here must never run when the changelevel goes through:
+    // the hook lists are cleared inside the original, and the next map's
+    // plugin_init registers this one again before the post loop would start.
+    RegisterHookChain(RH_SV_Rcon, "hook_once_init", .post = false);
+    RegisterHookChain(RH_Host_Changelevel_f, "hook_changelevel_pre", .post = false);
+    RegisterHookChain(RH_Host_Changelevel_f, "hook_changelevel_post", .post = true);
+    register_concmd("amx_witness_hook_reset", "cmd_witness_hook_reset",
+        -1, "test-only: zero the hookchain probe counters");
+    register_concmd("amx_witness_hook_report", "cmd_witness_hook_report",
+        -1, "test-only: record the hookchain probe counters and both map names");
+    register_concmd("amx_witness_set_mapname", "cmd_witness_set_mapname",
+        -1, "<name> - test-only: rh_set_mapname");
+    register_concmd("amx_witness_reset_mapname", "cmd_witness_reset_mapname",
+        -1, "test-only: rh_reset_mapname");
+    register_concmd("amx_witness_restart", "cmd_witness_restart",
+        -1, "test-only: queue a console restart (the engine refuses restart over rcon)");
 
     // Phase 2b: kill-trigger rcon for the client_death test path. addbot
     // alone doesn't fire client_death (no attacker), and bot-vs-bot combat
@@ -588,6 +613,78 @@ public probe_mapchange_task() {
     write_jsonl(line);
     server_cmd("%s %s", g_probeMapchangeKind, g_probeMapchangeMap);
     server_exec();
+}
+
+// ---------------------------------------------------------------------------
+// Hookchain lifetime probe
+// ---------------------------------------------------------------------------
+
+public hook_once_precache(const command[], const from_ip[], bool:is_valid) {
+    if (contain(command, HOOK_ONCE_MARKER) != -1)
+        g_hookPrecacheHits++;
+    return HC_CONTINUE;
+}
+
+public hook_once_init(const command[], const from_ip[], bool:is_valid) {
+    if (contain(command, HOOK_ONCE_MARKER) != -1)
+        g_hookInitHits++;
+    return HC_CONTINUE;
+}
+
+public hook_changelevel_pre(const map[], const startspot[]) {
+    write_changelevel_row("pre", map);
+    return HC_CONTINUE;
+}
+
+public hook_changelevel_post(const map[], const startspot[]) {
+    write_changelevel_row("post", map);
+    return HC_CONTINUE;
+}
+
+write_changelevel_row(const phase[], const target[]) {
+    new line[192];
+    formatex(line, charsmax(line),
+        "{^"event^":^"hook_changelevel^",^"ts^":%d,^"seq^":%d,^"phase^":^"%s^",^"target^":^"%s^"}",
+        get_systime(), g_probeSeq, phase, target);
+    write_jsonl(line);
+}
+
+public cmd_witness_hook_reset() {
+    g_hookPrecacheHits = 0;
+    g_hookInitHits = 0;
+    return PLUGIN_HANDLED;
+}
+
+public cmd_witness_hook_report() {
+    new mapname[32], setName[64], trueName[64], line[320];
+    get_mapname(mapname, charsmax(mapname));
+    rh_get_mapname(setName, charsmax(setName), MNT_SET);
+    rh_get_mapname(trueName, charsmax(trueName), MNT_TRUE);
+    formatex(line, charsmax(line),
+        "{^"event^":^"hook_report^",^"ts^":%d,^"seq^":%d,^"map^":^"%s^",^"precache_hits^":%d,^"init_hits^":%d,^"mapname_set^":^"%s^",^"mapname_true^":^"%s^"}",
+        get_systime(), g_probeSeq, mapname, g_hookPrecacheHits, g_hookInitHits, setName, trueName);
+    write_jsonl(line);
+    return PLUGIN_HANDLED;
+}
+
+public cmd_witness_set_mapname() {
+    new name[32];
+    read_argv(1, name, charsmax(name));
+    if (!name[0])
+        return PLUGIN_HANDLED;
+    rh_set_mapname(name);
+    return PLUGIN_HANDLED;
+}
+
+public cmd_witness_reset_mapname() {
+    rh_reset_mapname();
+    return PLUGIN_HANDLED;
+}
+
+// server_cmd runs from the command buffer after SV_Rcon has cleared its flag.
+public cmd_witness_restart() {
+    server_cmd("restart");
+    return PLUGIN_HANDLED;
 }
 
 // Append one JSONL line to the witness log. Best-effort: if the file can't
