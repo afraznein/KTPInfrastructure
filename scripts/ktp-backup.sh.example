@@ -24,12 +24,16 @@
 # gzip a truncated dump successfully, pass the size sanity, and reach the
 # retention prune with a corrupt backup.
 set -uo pipefail
+# The dumps and the config archive carry credentials; nothing here is for other users.
+umask 077
 
 BACKUP_DIR="${KTP_BACKUP_DIR:-/opt/backups}"
 HEARTBEAT="${KTP_BACKUP_HEARTBEAT:-/var/lib/ktp-backup-lastrun}"
 MYSQL_CNF="${KTP_BACKUP_MYSQL_CNF:-/root/.ktp-backup.my.cnf}"
 # Must match DATABASES in ktp-backup-watchdog.sh, which checks each one.
 DATABASES="hlstatsx hlstatsx_lan ktp_lan"
+# Globbed. A source that is missing fails the run: ktp-backup-watchdog.sh checks the archive.
+CONFIG_SOURCES="${KTP_BACKUP_CONFIG_SOURCES:-/opt/ktp-file-distributor/*.json /opt/hlstatsx/scripts/*.conf /home/dod/distribute/addons/ktpamx/configs/ /etc/systemd/system/ktp-*.service /etc/systemd/system/hlstatsx.service}"
 TIMESTAMP=$(date +%Y%m%d_%H%M%S)
 
 [ -f "$MYSQL_CNF" ] || { echo "ERROR: $MYSQL_CNF missing (see header) — aborting"; exit 2; }
@@ -67,7 +71,13 @@ for db in $DATABASES; do
     fi
 done
 
-tar -czf "$BACKUP_DIR/configs_$TIMESTAMP.tar.gz" /opt/ktp-file-distributor/*.json /opt/hlstatsx/scripts/*.conf /home/dod/distribute/addons/ktpamx/configs/ /etc/systemd/system/ktp-*.service /etc/systemd/system/hlstatsx.service 2>/dev/null
+configs="$BACKUP_DIR/configs_$TIMESTAMP.tar.gz"
+# shellcheck disable=SC2086 # CONFIG_SOURCES is a list of globs on purpose
+if ! tar -czf "$configs" $CONFIG_SOURCES; then
+    echo "ERROR: config archive FAILED — the dumps are kept, skipping retention prune"
+    rm -f "$configs"
+    exit 2
+fi
 
 # Retention prune — only reached after every dump verified good.
 find "$BACKUP_DIR" -name "*.sql" -mtime +28 -delete

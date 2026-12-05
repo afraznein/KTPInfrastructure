@@ -48,7 +48,7 @@ def api_photos(request: Request):
         "       COALESCE((SELECT p.display_name FROM lan_players p "
         "                 WHERE p.discord_id = ph.uploaded_by ORDER BY p.id DESC LIMIT 1), "
         "                ph.uploaded_name) AS credit "
-        "FROM lan_photos ph "
+        "FROM lan_photos ph WHERE ph.stored_name <> 'pending' "
         "ORDER BY ph.uploaded_at DESC, ph.id DESC"
     )
     out = []
@@ -91,21 +91,26 @@ async def _reason(request: Request) -> str:
     return (body.get("reason") or "").strip() if isinstance(body, dict) else ""
 
 
+# Each request pings the operator; one hour's worth from one account is plenty.
+REMOVALS_PER_HOUR = 5
+
+
 def _removal_message(request: Request, photo: dict, su: dict, reason: str) -> str:
     """Everything staff need to act without opening the database."""
     ping = (settings.photo_report_ping_user_id or "").strip()
     head = f"<@{ping}> " if parse.is_snowflake(ping) else ""
     lines = [
         f"{head}\U0001f5bc\ufe0f **Photo removal request**",
-        f"Photo #{photo['id']} — {request.url_for('gallery_img', photo_id=photo['id'])}",
+        f"Photo #{photo['id']} — "
+        f"{common.outbound_url(request, 'gallery_img', photo_id=photo['id'])}",
     ]
     if photo["caption"]:
-        lines.append(f"Caption: {photo['caption']}")
+        lines.append(f"Caption: {notify.md(photo['caption'])}")
     lines += [
-        f"From: {su['discord_name'] or 'unknown'} (discord {su['discord_id']})",
-        f"Reason: {reason or '(none given)'}",
+        f"From: {notify.md(su['discord_name'] or 'unknown')} (discord {su['discord_id']})",
+        f"Reason: {notify.md(reason) or '(none given)'}",
         f"When: {common.now_local()}",
-        f"Queue: {request.url_for('photo_requests')}",
+        f"Queue: {common.outbound_url(request, 'photo_requests')}",
     ]
     return "\n".join(lines)
 
@@ -130,6 +135,12 @@ async def photo_removal_request(request: Request, photo_id: int):
         (photo_id, su["discord_id"]),
     ):
         raise HTTPException(429, "You've already asked us to take this photo down — staff have it.")
+    asked = db.query_one(
+        "SELECT COUNT(*) AS n FROM lan_photo_removal_requests "
+        "WHERE requested_by=%s AND created_at > NOW() - INTERVAL 1 HOUR", (su["discord_id"],))
+    if asked and asked["n"] >= REMOVALS_PER_HOUR:
+        raise HTTPException(429, "That's a lot of removal requests for one hour — staff have "
+                                 "the ones you sent. Try again later, or message staff.")
     reason = (await _reason(request))[:500]
     db.execute(
         "INSERT INTO lan_photo_removal_requests "
@@ -398,10 +409,10 @@ def _feedback_message(su: dict, category: str, body: str) -> str:
     """No operator ping — feedback is read, not paged."""
     return "\n".join([
         f"\U0001f4dd **Feedback — {_CATEGORIES[category]}**",
-        f"From: {su['discord_name'] or 'unknown'} (discord {su['discord_id']})",
+        f"From: {notify.md(su['discord_name'] or 'unknown')} (discord {su['discord_id']})",
         f"When: {common.now_local()}",
         "",
-        body,
+        notify.md(body),
     ])
 
 

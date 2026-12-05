@@ -118,3 +118,41 @@ def test_unstaging_a_reconciled_wave_is_a_finding(harness):
     path.write_text(json.dumps(entry), encoding="utf-8")
     assert harness.main("--unstage", wave_id, "--reason", "r") == 1
     assert len(harness.staged()) == 5
+
+
+def _soak(h):
+    assert h.main("--hosts", "denver", "--ports", "27018", *h.stage_args()) == 0
+    (wave,) = h.waves()
+    return wave["wave_id"]
+
+
+def test_unstaging_a_soak_touches_only_its_targets(harness):
+    """The same md5 staged elsewhere on the host is another wave's, so it stays."""
+    wave_id = _soak(harness)
+    other = harness.fleet.instance("denver", 27016) / MODULES / f"{MODULE}.new"
+    other.write_bytes(harness.module.read_bytes())
+    assert harness.main("--unstage", wave_id, "--reason", "r") == 0
+    assert harness.staged() == [f"denver:27016:{MODULES}/{MODULE}.new"]
+
+
+def test_unstaging_a_soak_verified_wave_is_refused_and_removes_nothing(harness):
+    import json
+    wave_id = _soak(harness)
+    path = next(harness.ledger_dir.glob("wave-*.json"))
+    entry = json.loads(path.read_text(encoding="utf-8"))
+    entry["soak_verified_at"], entry["soak_verified_by"] = 1, "reconcile"
+    path.write_text(json.dumps(entry), encoding="utf-8")
+    assert harness.main("--unstage", wave_id, "--reason", "r") == 1
+    assert harness.staged() == [f"denver:27018:{MODULES}/{MODULE}.new"]
+
+
+def test_a_wave_already_live_is_refused_before_anything_is_removed(harness):
+    """Its md5 staged again by a later wave must survive the refusal."""
+    wave_id = _stage(harness)
+    for p in range(27015, 27020):
+        d = harness.fleet.instance("denver", p) / MODULES
+        os.replace(d / f"{MODULE}.new", d / MODULE)
+    again = harness.fleet.instance("denver", 27017) / MODULES / f"{MODULE}.new"
+    again.write_bytes(harness.module.read_bytes())
+    assert harness.main("--unstage", wave_id, "--reason", "r") == 1
+    assert harness.staged() == [f"denver:27017:{MODULES}/{MODULE}.new"]

@@ -172,7 +172,7 @@ def _guarded(request, action, player_id, column, old, new, old_note, new_note) -
               (new, player_id, settings.edition, *same_params))
     try:
         db.execute_all([audit, change])
-    except Exception as e:
+    except db.IntegrityError as e:
         raise Refused("Not saved: the database refused it, most likely because another "
                       "player took that value at the same moment.") from e
 
@@ -202,7 +202,7 @@ def add_alias(request, actor: int, player_id: int, raw, reason) -> None:
         where_params=(player_id, settings.edition))
     try:
         db.execute_all([insert, audit])
-    except Exception as e:
+    except db.IntegrityError as e:
         raise Refused("Not saved: that SteamID became an alternate for someone else "
                       "at the same moment.") from e
 

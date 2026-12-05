@@ -739,6 +739,7 @@ _DONE = "__KTP_SWEEP_DONE__"
 class FleetRead:
     live: dict[str, dict[str, str | None]] = field(default_factory=dict)   # basename -> {inst: md5|None}
     staged: dict[str, dict[str, str]] = field(default_factory=dict)        # basename -> {inst: md5 of .new}
+    partials: dict[str, list[str]] = field(default_factory=dict)          # basename -> [inst] with a .new.partial
     errors: dict[str, str] = field(default_factory=dict)                   # host or inst -> why unread
 
 
@@ -770,7 +771,7 @@ def sweep_basenames(waves: list[tuple[str, dict]]) -> dict[str, str]:
 def host_command(ports: list[int], basenames: dict[str, str], user: str = "dodserver") -> str:
     """One shell line per host: md5 every pinned file and every staged .new, per instance."""
     files = " ".join(f"{d}/{b}" for b, d in sorted(basenames.items()))
-    news = " ".join(f"{d}/*.new" for d in SWAP_DIRS)
+    news = " ".join(f"{d}/*.new {d}/*.new.partial" for d in SWAP_DIRS)
     parts = []
     for p in ports:
         parts.append(f"echo '@@ {p}'; ( cd /home/{user}/dod-{p} 2>/dev/null || {{ echo '@@NODIR'; exit 0; }}; "
@@ -814,7 +815,9 @@ def parse_host_output(hk: str, ports: list[int], text: str, basenames: dict[str,
             if len(parts) != 2 or not MD5_RE.match(parts[0]):
                 continue
             base = os.path.basename(parts[1].strip())
-            if base.endswith(".new"):
+            if base.endswith(".new.partial"):
+                read.partials.setdefault(base[:-len(".new.partial")], []).append(inst)
+            elif base.endswith(".new"):
                 read.staged.setdefault(base[:-4], {})[inst] = parts[0].lower()
             else:
                 seen[base] = parts[0].lower()
@@ -940,11 +943,18 @@ def sweep(read: FleetRead, text: str, waves: list[tuple[str, dict]] | None) -> l
                     out.append(SweepFinding("STAGED_UNLEDGERED", base, md5, insts,
                                             f"{base}.new staged on {len(insts)} instance(s) and in no pending "
                                             "wave -- the next 03:00 swap activates it with nothing to reconcile"))
+    # No swap glob matches these, so they never activate; they only take disk until removed.
+    partials = getattr(read, "partials", {})
+    for base in sorted(partials):
+        insts = sorted(partials[base])
+        out.append(SweepFinding("PARTIAL_LEFTOVER", base, None, insts,
+                                f"{base}.new.partial left by a failed upload on "
+                                f"{_short(insts, len(insts))}; it never swaps, remove it by hand"))
     return out
 
 
 # Reported, never a failure.
-INFO_KINDS = frozenset({"SOAK"})
+INFO_KINDS = frozenset({"SOAK", "PARTIAL_LEFTOVER"})
 
 
 def failing(findings: list[SweepFinding]) -> list[SweepFinding]:
@@ -1166,6 +1176,7 @@ def _cmd_reconcile(args) -> int:
     rc = 0
     pin_stale: list[PinFinding] = []
     ready, soak_ready = [], []
+    overdue: list[str] = []
     for p, entry in waves:
         soak = is_soak(entry)
         print(f"\nwave {entry['wave_id']} ({entry['targets']} instance(s))"
@@ -1211,7 +1222,11 @@ def _cmd_reconcile(args) -> int:
         if stale:
             rc = 1
         elif unactivated:
-            print(f"  left open: {', '.join(unactivated)} has not activated on every target yet.")
+            # Every wave here is past activates_after, so a target still on the old build is a
+            # swap that did not happen; a uniformly old fleet hides it from the sweep below.
+            print(f"  left open: {', '.join(unactivated)} has not activated on every target, "
+                  "and its activation time has passed.")
+            overdue.append(f"{entry['wave_id']} ({', '.join(unactivated)})")
         elif soak:
             soak_ready.append((p, entry))
         else:
@@ -1252,6 +1267,11 @@ def _cmd_reconcile(args) -> int:
         print(f"\nFAILED: CLAUDE.md ({path}) disagrees with what the fleet is running.",
               file=sys.stderr)
         print("The fleet md5 is the truth. Flip the row, then re-run.", file=sys.stderr)
+    if overdue:
+        print(f"\nFAILED: wave(s) past their activation time did not activate on every target: "
+              f"{'; '.join(overdue)}. The swap did not run there, or the stage landed after it.",
+              file=sys.stderr)
+        rc = 1
     if pin_stale:
         print(f"\nFAILED: provision/expected-binaries.conf pins {len(pin_stale)} md5(s) the fleet no "
               "longer runs, so Monday's audit reports them as new drift. Re-pin it in a PR "

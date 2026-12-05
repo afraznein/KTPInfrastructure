@@ -43,6 +43,8 @@ SCAN_DIRS="${SCAN_DIRS:-/home /opt /root /etc /usr/local/bin /srv}"
 # Every <name>-backups directory under here holds rollback pins: the only copy of
 # what was live before a deploy, since the fleet keeps no other.
 ROLLBACK_PIN_PARENT="${ROLLBACK_PIN_PARENT:-/root}"
+# Touched only after a complete, real run; ktp-data-server-health.sh pages on its age.
+STAMP_FILE="${STAMP_FILE:-/var/lib/ktp-credential-carrier-purge/last-complete}"
 
 # Backup-shaped suffixes only. Deliberately excludes *.tmp (FastDL serves live
 # .ztmp assets) and bare *.gz / *.zip / *.tar.gz (those are overwhelmingly real
@@ -112,6 +114,10 @@ is_protected() {
 
 total=0
 bytes=0
+failed=0
+incomplete=0
+list=$(mktemp)
+trap 'rm -f "$list"' EXIT
 
 for dir in $SCAN_DIRS; do
     [ -d "$dir" ] || { echo "[$(ts)] skip $dir (absent)"; continue; }
@@ -124,23 +130,43 @@ for dir in $SCAN_DIRS; do
     age_args=( -mtime "+${RETENTION_DAYS}" )
     [ "$CTIME_DAYS" = "off" ] || age_args+=( -ctime "+${CTIME_DAYS}" )
 
-    # Per-directory, never one whole-box sweep: a whole-box find can be killed
-    # partway and its partial output is indistinguishable from a clean zero.
+    # Per-directory, never one whole-box sweep, and find's own status decides whether
+    # the directory was swept: a find killed partway leaves output that looks complete.
+    find_rc=0
+    find "$dir" -xdev -type f "${age_args[@]}" \( "${find_args[@]}" \) -print0 > "$list" || find_rc=$?
     while IFS= read -r -d '' f; do
         is_protected "$f" && continue
         sz=$(stat -c %s "$f" 2>/dev/null || echo 0)
         if [ "$DRY_RUN" = "1" ]; then
             echo "[$(ts)] DRY_RUN: would delete $f (${sz} bytes, $(( ( $(date +%s) - $(stat -c %Y "$f") ) / 86400 ))d since modified, $(( ( $(date +%s) - $(stat -c %Z "$f") ) / 86400 ))d since copied)"
         else
-            rm -f -- "$f" && echo "[$(ts)] deleted $f (${sz} bytes)"
+            if ! rm -f -- "$f"; then
+                echo "[$(ts)] FAILED to delete $f (${sz} bytes) -- it is still there"
+                failed=$((failed + 1))
+                continue
+            fi
+            echo "[$(ts)] deleted $f (${sz} bytes)"
         fi
         total=$((total + 1))
         bytes=$((bytes + sz))
-    done < <(find "$dir" -xdev -type f "${age_args[@]}" \( "${find_args[@]}" \) -print0 2>/dev/null)
+    done < "$list"
 
+    if [ "$find_rc" -ne 0 ]; then
+        echo "[$(ts)] SWEEP_INCOMPLETE ${dir} (find exit ${find_rc})"
+        incomplete=1
+        continue
+    fi
     echo "[$(ts)] SWEEP_COMPLETE ${dir}"
 done
 
-echo "[$(ts)] carrier purge finished: ${total} file(s), ${bytes} bytes (dry_run=${DRY_RUN})"
+echo "[$(ts)] carrier purge finished: ${total} file(s), ${bytes} bytes, ${failed} failed (dry_run=${DRY_RUN})"
+if [ "$incomplete" -ne 0 ] || [ "$failed" -ne 0 ]; then
+    echo "PURGE_INCOMPLETE"
+    exit 1
+fi
 # Gate automation on this sentinel. A killed run otherwise reads as a clean zero.
 echo "PURGE_COMPLETE"
+if [ "$DRY_RUN" != "1" ]; then
+    mkdir -p "$(dirname "$STAMP_FILE")"
+    touch "$STAMP_FILE"
+fi

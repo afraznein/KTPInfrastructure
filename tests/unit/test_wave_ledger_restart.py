@@ -267,3 +267,23 @@ def test_truncated_host_output_is_an_error_not_an_absence():
     r = wl.FleetRead()
     wl.parse_host_output("denver", [27015], f"@@ 27015\n{ENGINE}  serverfiles/engine_i486.so\n", BASES, r)
     assert "denver" in r.errors and r.live == {}
+
+
+def test_a_leftover_partial_is_reported_and_never_fails():
+    cmd = wl.host_command([27015], BASES)
+    for d in wl.SWAP_DIRS:
+        assert f"{d}/*.new.partial" in cmd
+    text = "\n".join([
+        "@@ 27015",
+        f"{ENGINE}  serverfiles/engine_i486.so",
+        f"{CVAR_738}  serverfiles/engine_i486.so.new.partial",
+        wl._DONE,
+    ])
+    r = wl.FleetRead()
+    wl.parse_host_output("dallas", [27015], text, BASES, r)
+    assert r.partials == {"engine_i486.so": ["dallas:27015"]}
+    assert r.staged == {} and "engine_i486.so.new.partial" not in r.live
+    found = [f for f in wl.sweep(r, "", []) if f.kind == "PARTIAL_LEFTOVER"]
+    assert [f.instances for f in found] == [["dallas:27015"]]
+    assert not wl.failing(found)
+    assert any("PARTIAL_LEFTOVER: engine_i486.so" in ln for ln in wl.format_sweep(r, found, "read"))

@@ -60,8 +60,12 @@ def box(tmp_path):
     cnf.write_text("[client]\n", encoding="utf-8")
     backups = tmp_path / "backups"
     backups.mkdir()
+    conf = tmp_path / "conf"
+    conf.mkdir()
+    (conf / "a.conf").write_text("x\n", encoding="utf-8")
     env = dict(os.environ)
     env.update({
+        "KTP_BACKUP_CONFIG_SOURCES": str(conf / "*.conf"),
         "PATH": "%s%s%s" % (bindir, os.pathsep, os.environ["PATH"]),
         "FAKE_DIR": str(tmp_path),
         "KTP_BACKUP_DIR": str(backups),
@@ -108,6 +112,28 @@ def test_a_failed_dump_prunes_nothing_and_leaves_the_heartbeat(box):
     assert old.exists()
     assert not (box["dir"] / "state" / "lastrun").exists()
     assert [p.name for p in box["backups"].glob("*.sql.gz")] == [old.name]
+
+
+def test_backup_archives_configs_and_writes_owner_only_files(box):
+    r = run(box, BACKUP)
+    assert r.returncode == 0, r.stdout + r.stderr
+    archives = list(box["backups"].glob("configs_[0-9]*.tar.gz"))
+    assert len(archives) == 1
+    for f in list(box["backups"].iterdir()):
+        assert f.stat().st_mode & 0o077 == 0, "%s is readable beyond its owner" % f.name
+
+
+def test_a_failed_config_archive_fails_the_run(box):
+    old = box["backups"] / "hlstatsx_20200101_030000.sql.gz"
+    old.write_bytes(b"x" * 2048)
+    os.utime(old, (0, 0))
+    r = run(box, BACKUP, KTP_BACKUP_CONFIG_SOURCES=str(box["dir"] / "conf" / "missing.conf"))
+    assert r.returncode == 2, r.stdout + r.stderr
+    assert "config archive FAILED" in r.stdout
+    assert old.exists(), "a failed archive must not reach the prune"
+    assert not (box["dir"] / "state" / "lastrun").exists()
+    assert not list(box["backups"].glob("configs_*.tar.gz"))
+    assert len(list(box["backups"].glob("*_[0-9]*.sql.gz"))) == 4, "the good dumps are kept"
 
 
 def write_dump(box, text):
