@@ -36,7 +36,7 @@ def award_db(fake_db):
 
     # Needles must be unambiguous: targets() and current_identity() both read
     # "FROM lan_players p JOIN lan_teams", so match on what differs.
-    fake_db.add("FROM lan_awards ORDER BY", [OPEN_AWARD, SHUT_AWARD])
+    fake_db.add("FROM lan_awards WHERE edition=%s ORDER BY", [OPEN_AWARD, SHUT_AWARD])
     fake_db.add("FROM lan_admins ORDER BY added_at", lambda p: fake_db.admins)
     fake_db.add("CONCAT(p.display_name", ROSTER)
     fake_db.add("WHERE p.discord_id", IDENT)

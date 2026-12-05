@@ -95,7 +95,8 @@ def test_the_flag_is_stored_under_the_running_edition(monkeypatch):
     assert seeding.flag_key("stats_published", PAST) == f"stats_published:{PAST}"
     assert seeding.flag_key("awards_published") == f"awards_published:{CURRENT}"
     assert seeding.flag_key("awards_published", PAST) == f"awards_published:{PAST}"
-    assert seeding.flag_key("schedule_sat_published") == "schedule_sat_published"
+    assert seeding.flag_key("schedule_sat_published") == f"schedule_sat_published:{CURRENT}"
+    assert seeding.flag_key("schedule_sat_published", PAST) == f"schedule_sat_published:{PAST}"
 
 
 def test_the_old_global_row_publishes_nothing(flags, monkeypatch):

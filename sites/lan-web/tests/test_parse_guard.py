@@ -201,4 +201,4 @@ def test_a_junk_placement_is_skipped_and_the_real_ones_publish(staff, staff_db, 
                    data={"place_1": "7", "place_2": bad, "place_3": "9"},
                    follow_redirects=False)
     assert r.status_code == 303
-    assert staff_db.writes[0][1] == ("final_placements", "[7, 9]")
+    assert staff_db.writes[0][1] == (f"final_placements:{config.edition()}", "[7, 9]")

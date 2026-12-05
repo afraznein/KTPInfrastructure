@@ -67,14 +67,14 @@ def test_the_public_lists_skip_an_upload_that_never_landed(fake_db, client, monk
     seen = []
     fake_db.add("FROM lan_photos ph", lambda p: seen.append("photos") or [])
     fake_db.add("FROM lan_demos d", lambda p: seen.append("demos") or [])
-    monkeypatch.setattr(demos, "label_maps", lambda: ({}, {}))
+    monkeypatch.setattr(demos, "label_maps", lambda *a: ({}, {}))
     assert client.get("/api/photos").json() == []
     assert demos.listing() == []
     assert seen == ["photos", "demos"]
     sqls = [" ".join(q.split()) for q in fake_db.queries] if hasattr(fake_db, "queries") else []
     import inspect
     assert "ph.stored_name <> 'pending'" in inspect.getsource(api_routes.api_photos)
-    assert '"WHERE d.stored_name IS NOT NULL"' in inspect.getsource(demos.listing)
+    assert '"WHERE d.edition=%s AND d.stored_name IS NOT NULL"' in inspect.getsource(demos.listing)
 
 
 def test_a_photo_that_could_not_be_placed_loses_its_row(client, fake_db, tmp_path, monkeypatch):

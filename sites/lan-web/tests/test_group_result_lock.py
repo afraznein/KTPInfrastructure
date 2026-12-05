@@ -27,7 +27,7 @@ def board(fake_db):
                            "team_id": TEAM_A, "team_name": "A", "team_tag": "A", "seed": 1}
                 if p[0] == CAPTAIN else None)
     fake_db.add("FROM lan_schedule WHERE id=%s", lambda p: dict(fake_db.match))
-    fake_db.add("FROM lan_bracket LIMIT 1", lambda p: {"x": 1} if fake_db.locked else None)
+    fake_db.add("FROM lan_bracket WHERE edition=%s LIMIT 1", lambda p: {"x": 1} if fake_db.locked else None)
     return fake_db
 
 
@@ -89,8 +89,8 @@ def test_the_lock_is_also_held_in_the_write(board):
     write's own guard is what refuses them, and the result log shares it."""
     sched.report_result(7, 3, 1, CAPTAIN)
     (sql, _), (audit_sql, _) = board.writes
-    assert "NOT EXISTS (SELECT 1 FROM lan_bracket)" in sql
-    assert "NOT EXISTS (SELECT 1 FROM lan_bracket)" in audit_sql
+    assert "NOT EXISTS (SELECT 1 FROM lan_bracket WHERE edition=%s)" in sql
+    assert "NOT EXISTS (SELECT 1 FROM lan_bracket WHERE edition=%s)" in audit_sql
 
 
 def test_the_page_hides_the_captains_form_once_locked():
@@ -123,7 +123,7 @@ def series(fake_db, monkeypatch):
     row = {"team_a_id": TEAM_A, "team_b_id": TEAM_B, "score_a": None, "score_b": None,
            "winner_team_id": None, "status": "pending"}
     fake_db.add("FROM lan_bracket WHERE mkey=%s", lambda p: dict(row))
-    fake_db.add("FROM lan_bracket WHERE (source_a IN", None)
+    fake_db.add("FROM lan_bracket WHERE edition=%s AND (source_a IN", None)
     monkeypatch.setattr(bracket, "active_by_key", lambda: {"QF1": {"best_of": 3}})
     monkeypatch.setattr(bracket, "resolve_dependents", lambda: None)
     return fake_db

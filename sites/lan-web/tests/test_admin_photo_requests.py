@@ -23,8 +23,8 @@ REQUEST = {"id": 4, "photo_id": 7, "requested_by": DID, "requested_name": "nein"
 def page_db(fake_db, monkeypatch):
     fake_db.add("FROM lan_settings", None)
     fake_db.add("FROM lan_players p", IDENT)
-    monkeypatch.setattr(sched, "get_matches", lambda: [])
-    monkeypatch.setattr(bracket, "get_bracket", lambda: [])
+    monkeypatch.setattr(sched, "get_matches", lambda *a: [])
+    monkeypatch.setattr(bracket, "get_bracket", lambda *a: [])
     return fake_db
 
 
@@ -76,7 +76,7 @@ def test_demos_page_still_renders(client, page_db, monkeypatch):
         "uploaded_at": datetime.datetime(2026, 8, 10, 18, 30),
     }])
     page_db.add("SELECT id, name FROM lan_teams", [{"id": 3, "name": "Price is Right"}])
-    monkeypatch.setattr(sched, "get_matches", lambda: [
+    monkeypatch.setattr(sched, "get_matches", lambda *a: [
         {"id": 12, "round": 3, "team_a_id": 3, "team_b_id": 4, "a_name": "A", "b_name": "dicE"}])
     sign_in(client, DID)
     r = client.get("/demos")

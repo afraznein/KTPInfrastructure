@@ -161,7 +161,7 @@ def test_audit_undo_prompt_carries_team_names_as_data(client, fake, monkeypatch,
 
 @pytest.mark.parametrize("name", HOSTILE)
 def test_award_delete_prompt_carries_the_title_as_data(client, fake, monkeypatch, name):
-    monkeypatch.setattr(awards, "all_awards", lambda: [
+    monkeypatch.setattr(awards, "all_awards", lambda *a: [
         {"id": 3, "slug": "mvp", "title": name, "kind": "player", "is_open": 1}])
     monkeypatch.setattr(awards, "targets", lambda kind: [])
     monkeypatch.setattr(awards, "total_votes", lambda award_id: 0)

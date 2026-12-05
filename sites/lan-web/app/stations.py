@@ -11,8 +11,11 @@ def match_capacity(pcs: int = VENUE_PCS, per_side: int = PLAYERS_PER_SIDE) -> in
 
 
 def get_stations() -> list[dict]:
+    """The running edition's stations."""
     from . import db
+    from .config import edition
     try:
-        return db.query_all("SELECT * FROM lan_stations ORDER BY sort_order, id")
+        return db.query_all("SELECT * FROM lan_stations WHERE edition=%s ORDER BY sort_order, id",
+                            (edition(),))
     except Exception:
         return []
