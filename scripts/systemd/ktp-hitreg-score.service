@@ -1,5 +1,5 @@
 [Unit]
-Description=Score finished 12-man halves into ktp_hitreg_quality for the hourly hit-registration check
+Description=Score finished halves that carry shot detail into ktp_hitreg_quality for the hourly hit-registration check
 Documentation=https://github.com/afraznein/KTPInfrastructure
 After=mysql.service
 
