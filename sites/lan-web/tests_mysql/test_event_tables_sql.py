@@ -69,7 +69,8 @@ def _run_as(monkeypatch, ed):
 
 
 def _statements():
-    return split_statements(MIGRATION.read_text(encoding="utf-8"))
+    """One line each, so a statement can be matched by how it starts."""
+    return [" ".join(s.split()) for s in split_statements(MIGRATION.read_text(encoding="utf-8"))]
 
 
 def _insert(table, cols):
@@ -91,6 +92,11 @@ def _field(ed, n):
     for s, tid in enumerate(ids, 1):
         db.execute("UPDATE lan_teams SET seed=%s WHERE id=%s", (s, tid))
     return ids
+
+
+def _a_win(mkey):
+    """A valid winning score for this series, whatever its best-of."""
+    return bracket.wins_for(bracket.active_by_key()[mkey]["best_of"]), 0
 
 
 def _play_group(ed):
@@ -205,7 +211,7 @@ def test_drawing_reporting_and_bracketing_2027_leaves_2026_untouched(monkeypatch
     bracket.generate_bracket()
     first = rows("SELECT mkey FROM lan_bracket WHERE edition=%s AND team_a_id IS NOT NULL "
                  "AND team_b_id IS NOT NULL ORDER BY id LIMIT 1", OTHER_EDITION)[0]["mkey"]
-    bracket.report_series(first, 2, 0, actor=1)
+    bracket.report_series(first, *_a_win(first), actor=1)
     seeding.set_setting(seeding.flag_key("schedule_sat_published"), "1")
     seeding.set_setting("final_placements", "[1]")
     _insert("lan_photos", {"edition": OTHER_EDITION, "stored_name": "000001.jpg"})
@@ -230,7 +236,7 @@ def test_drawing_reporting_and_bracketing_2027_leaves_2026_untouched(monkeypatch
     bracket.generate_bracket()
     mkey = rows("SELECT mkey FROM lan_bracket WHERE edition=%s AND team_a_id IS NOT NULL "
                 "AND team_b_id IS NOT NULL ORDER BY id LIMIT 1", EDITION)[0]["mkey"]
-    bracket.report_series(mkey, 2, 1, actor=1)
+    bracket.report_series(mkey, *_a_win(mkey), actor=1)
     bracket.set_station(mkey, 2)
 
     assert _snapshot(OTHER_EDITION) == before
