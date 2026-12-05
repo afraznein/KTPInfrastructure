@@ -181,17 +181,17 @@
 
   <section class="chapter">
     <header class="chapter-head">
-      <h1 class="chapter-title">Broadcast — Live Transmission</h1>
+      <h1 class="chapter-title">Broadcast</h1>
     </header>
     <div class="chapter-body">
 
       <div class="bcast-frame">
         <div class="bcast-head">
-          <span>MAIN FEED — TRANSMISSION 1</span>
+          <span>Main stream</span>
           {% if twitch_channel %}
-          <span class="freq">FREQ: twitch.tv/{{ twitch_channel }}</span>
+          <span class="freq">twitch.tv/{{ twitch_channel }}</span>
           {% else %}
-          <span class="freq">FREQ: unassigned</span>
+          <span class="freq">No channel set yet</span>
           {% endif %}
         </div>
         <div class="bcast-screen">
@@ -217,13 +217,13 @@
 
   <section class="chapter">
     <header class="chapter-head">
-      <h2 class="chapter-title">Field Feeds — Observer Channels</h2>
+      <h2 class="chapter-title">Server feeds</h2>
     </header>
     <div class="chapter-body">
 
       <div class="feed-status-line">
-        <span id="feed-updated">STATION BOARD — awaiting first status check&hellip;</span>
-        <span id="feed-error" class="warn" hidden>STATUS UNAVAILABLE — showing last known board</span>
+        <span id="feed-updated">Checking the servers&hellip;</span>
+        <span id="feed-error" class="warn" hidden>Server status unavailable; showing the last known status</span>
       </div>
 
       {% set field_feeds = [

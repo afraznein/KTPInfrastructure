@@ -3,14 +3,14 @@
 {% block content %}
   <section class="chapter">
     <header class="chapter-head">
-      <h1 class="chapter-title">My Profile</h1>
+      <h1 class="chapter-title">My profile</h1>
     </header>
     <div class="chapter-body">
       {% if not session_user %}
         {% if signin_failed %}<p role="alert" style="color:var(--alert);">Discord sign-in did not complete. Try again when you are ready.</p>{% endif %}
         <p>Not signed in. <a href="{{ url_for('login') }}">Sign in with Discord</a>.</p>
       {% elif not ident %}
-        <div class="pending-note">
+        <div class="pending-note neutral">
           <strong style="display:block; margin-bottom:4px; color: var(--ink);">Not on a team yet</strong>
           Signed in as <strong>{{ session_user.discord_name }}</strong> (Discord ID {{ session_user.discord_id }}),
           and not on a {{ reg.edition_name }} roster.
