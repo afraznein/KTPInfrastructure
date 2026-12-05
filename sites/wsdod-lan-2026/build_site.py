@@ -16,6 +16,7 @@ bar as real links. Sections are flat in the source (verified: max nesting depth
   dist/2025/index.html     Philly 2025
   dist/assets/site.css     shared, cached across editions
   dist/assets/site.js
+  dist/favicon.ico         copied from static/, with the icon and the share card
 
 Philly 2026 used to sit at the root while the site was also mounted at /2026, so
 its pages were shared under both. Redirect stubs keep every old address
@@ -81,6 +82,66 @@ PAGE = {                       # slug, title, description
                     "DoD LAN 2025, Philadelphia: twelve teams, the Sunday bracket, "
                     "and the player stats Jane compiled by hand."),
 }
+
+
+# What each edition page is, for its title.
+PAGE_NAME = {
+    "denver-2027": "World Series of Day of Defeat",
+    "philly-2026": "Results and stats",
+    "philly-2025": "Results",
+}
+
+
+def page_title(eid):
+    """"Page · Edition · WSDoD", the pattern lan-web's pages use too."""
+    return "%s · %s · WSDoD" % (PAGE_NAME[eid], PAGE[eid][1])
+
+
+SITE_URL = "https://dodworldseries.com/"
+# Files copied into dist/ as they are: the icon and the share card. Drawn by
+# design/make_share_assets.py; build_site.py itself needs no image library.
+STATIC_DIR = os.path.join(HERE, "static")
+SHARE_IMAGE = ("assets/share.png", 1200, 630, "WSDoD · Philly 2027, the World Series of Day of Defeat")
+
+
+def head_tags(base, title, desc, url=None):
+    """Icon links and the share card. base is the page's relative way back to
+    the site root, so the tags also resolve under the /2026 mount."""
+    img, w, hgt, alt = SHARE_IMAGE
+    tags = [
+        '<link rel="icon" href="%sfavicon.ico" sizes="48x48">' % base,
+        '<link rel="icon" href="%sassets/icon.svg" type="image/svg+xml">' % base,
+        '<link rel="apple-touch-icon" href="%sassets/icon-180.png">' % base,
+        '<meta name="theme-color" content="#171c0a">',
+        '<meta property="og:site_name" content="WSDoD · World Series of Day of Defeat">',
+        '<meta property="og:type" content="website">',
+        '<meta property="og:title" content="%s">' % _esc(title),
+        '<meta property="og:description" content="%s">' % _esc(desc),
+        '<meta property="og:image" content="%s%s">' % (SITE_URL, img),
+        '<meta property="og:image:width" content="%d">' % w,
+        '<meta property="og:image:height" content="%d">' % hgt,
+        '<meta property="og:image:alt" content="%s">' % _esc(alt),
+        '<meta name="twitter:card" content="summary_large_image">',
+        '<meta name="twitter:title" content="%s">' % _esc(title),
+        '<meta name="twitter:description" content="%s">' % _esc(desc),
+        '<meta name="twitter:image" content="%s%s">' % (SITE_URL, img),
+    ]
+    if url:
+        tags.insert(6, '<meta property="og:url" content="%s">' % url)
+        tags.append('<link rel="canonical" href="%s">' % url)
+    return "\n".join(tags) + "\n"
+
+
+def copy_static(dist):
+    """The icon and share card into dist/, refusing to overwrite a built file."""
+    for root, _dirs, files in os.walk(STATIC_DIR):
+        for name in files:
+            src = os.path.join(root, name)
+            dst = os.path.join(dist, os.path.relpath(src, STATIC_DIR))
+            if os.path.exists(dst):
+                sys.exit("static: %s would overwrite a built file" % os.path.relpath(dst, dist))
+            os.makedirs(os.path.dirname(dst), exist_ok=True)
+            shutil.copyfile(src, dst)
 
 # Old edition address -> where it lives now, both relative to dist/. The 2026/
 # keys exist because the old site was served at /2026 as well as at the root.
@@ -193,6 +254,64 @@ def backed_by_section(sponsors):
             '<ul class="backers">%s</ul></section>\n  ' % "".join(items))
 
 
+ED_TAG = re.compile(r'<([a-z][a-z0-9]*)\b[^>]*\sdata-ed="([^"]+)"[^>]*>')
+VOID_TAGS = frozenset({"img", "br", "hr", "input", "meta", "link", "source"})
+
+
+def strip_other_editions(page_html, eid):
+    """Drops every element marked for other editions, so a page carries one
+    edition's header and masthead even before the script runs. Sections are
+    routed separately; this is for the shell around them."""
+    out, pos = [], 0
+    while True:
+        m = ED_TAG.search(page_html, pos)
+        if not m:
+            out.append(page_html[pos:])
+            return "".join(out)
+        tag, eds = m.group(1), m.group(2).split()
+        if eid in eds:
+            out.append(page_html[pos:m.end()])
+            pos = m.end()
+            continue
+        # the indent the element sat on goes with it, and so does its newline
+        before = page_html[pos:m.start()]
+        trimmed = before.rstrip(" ")
+        own_line = trimmed.endswith("\n") or (not trimmed and out and out[-1].endswith("\n"))
+        if own_line and trimmed:
+            out.append(trimmed)
+        elif not own_line:
+            out.append(before)
+        if tag in VOID_TAGS:
+            end = m.end()
+        else:
+            depth, end = 1, m.end()
+            tok = re.compile(r"<(/?)%s\b[^>]*>" % tag)
+            while depth:
+                t = tok.search(page_html, end)
+                if not t:
+                    sys.exit("build: <%s data-ed=...> at %d is never closed" % (tag, m.start()))
+                depth += -1 if t.group(1) else 1
+                end = t.end()
+        if own_line and page_html.startswith("\n", end):
+            end += 1
+        pos = end
+
+
+ED_HERO = '<div id="ed-hero" hidden></div>'
+
+
+def bake_hero_heading(page_html, ed):
+    """A data-rendered edition's name as the page's <h1>, in the markup. The
+    edition script rebuilds the masthead around it; a reader without the
+    script still gets a heading."""
+    if ed.get("markup"):
+        return page_html
+    if page_html.count(ED_HERO) != 1:
+        sys.exit("build: expected exactly one empty #ed-hero to bake the heading into")
+    return page_html.replace(ED_HERO, '<div id="ed-hero"><h1>%s</h1></div>'
+                             % _esc(ed.get("name") or ed.get("label")), 1)
+
+
 ED_LINE = re.compile(r'<span class="ed-line" data-ed="([^"]+)">(.*?)</span>', re.S)
 
 
@@ -257,12 +376,9 @@ def write_redirect(dist, from_path, to_path, title, desc="", canonical=None):
         "<meta charset=\"utf-8\">\n"
         "<meta http-equiv=\"refresh\" content=\"0; url=%s\">\n"
         "<title>%s</title>\n"
-        "<meta property=\"og:title\" content=\"%s\">\n"
-        "<meta property=\"og:description\" content=\"%s\">\n"
         "%s"
         "</head>\n<body><p><a href=\"%s\">%s</a></p></body>\n</html>\n"
-        % (href, _esc(title), _esc(title), _esc(desc),
-           ("<link rel=\"canonical\" href=\"%s\">\n" % canonical) if canonical else "",
+        % (href, _esc(title), head_tags("../" * depth, title, desc, canonical),
            href, _esc(title)))
     path = os.path.join(dist, *from_path.split("/"), "index.html")
     if os.path.exists(path):
@@ -415,7 +531,7 @@ def build_match_pages(dist, data, editions, sponsors=()):
         teams = match_teams[mid]
         ex = extras[mid]
         day = DAY_NAME.get(slug.split("-", 1)[0], slug.split("-", 1)[0])
-        title = "%s vs %s · %s · WSDoD Philly 2026" % (teams[0], teams[1], ex["map"][4:])
+        title = "%s vs %s · %s · Philly 2026 · WSDoD" % (teams[0], teams[1], ex["map"][4:])
         desc = ("%s vs %s, %s (%s) — %s. WSDoD Philly 2026 match record."
                 % (teams[0], teams[1], ex["map"][4:], day, ex["round"]))
 
@@ -462,14 +578,14 @@ def build_match_pages(dist, data, editions, sponsors=()):
             "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n"
             "<title>%s</title>\n"
             "<meta name=\"description\" content=\"%s\">\n"
-            "<meta property=\"og:title\" content=\"%s\">\n"
-            "<meta property=\"og:description\" content=\"%s\">\n"
-            "<link rel=\"canonical\" href=\"https://dodworldseries.com/%s/%s/\">\n"
+            "%s"
             "<link rel=\"stylesheet\" href=\"../../../assets/site.css\">\n"
             "</head>\n<body data-match-key=\"%s\">\n"
             "%s\n"
             "<script src=\"../../../assets/site.js\"></script>\n</body>\n</html>\n"
-            % (_esc(title), _esc(desc), _esc(title), _esc(desc), MATCH_DIR, slug, mid, body)
+            % (_esc(title), _esc(desc),
+               head_tags("../../../", title, desc, "%s%s/%s/" % (SITE_URL, MATCH_DIR, slug)),
+               mid, body)
         )
 
         page = add_sponsors(page, sponsors, home=False)
@@ -526,6 +642,7 @@ def main():
     if os.path.isdir(DIST):
         shutil.rmtree(DIST)
     os.makedirs(os.path.join(DIST, "assets"))
+    copy_static(DIST)
     open(os.path.join(DIST, "assets", "site.css"), "w", encoding="utf-8").write(css)
     open(os.path.join(DIST, "assets", "site.js"), "w", encoding="utf-8").write(js)
     open(os.path.join(DIST, "assets", "stats-blocks.json"), "w", encoding="utf-8",
@@ -542,7 +659,7 @@ def main():
 
     built = []
     for eid, (slug, title, desc) in PAGE.items():
-        out = shell
+        out = strip_other_editions(shell, eid)
         for s in sections.values():
             keep = s["eds"] is None or eid in s["eds"]
             out = out.replace("\x00%s\x00" % id(s), s["html"] if keep else "")
@@ -550,6 +667,9 @@ def main():
             out = linkify_match_log(out, match_slugs)
         out = add_sponsors(out, sponsors[eid])
         out = resolve_ed_lines(out, eid)
+        out = bake_hero_heading(out, editions["editions"][eid])
+        # The header's sign-in comes back to this page; the script adds the hash.
+        out = out.replace('?next=%2F"', '?next=%2F' + (slug + '%2F"' if slug else '"'))
 
         # Only this edition's payload. Other editions keep just what the bar
         # needs -- label, status and where to go -- so 2025's rosters and
@@ -581,25 +701,26 @@ def main():
             "<!doctype html>\n<html lang=\"en\">\n<head>\n"
             "<meta charset=\"utf-8\">\n"
             "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n"
-            "<title>%s — WSDoD · World Series of Day of Defeat</title>\n"
+            "<title>%s</title>\n"
             "<meta name=\"description\" content=\"%s\">\n"
-            "<meta property=\"og:title\" content=\"WSDoD — %s\">\n"
-            "<meta property=\"og:description\" content=\"%s\">\n"
+            "%s"
             "<link rel=\"stylesheet\" href=\"%sassets/site.css\">\n"
             "</head>\n<body data-stats=\"on\" data-edition=\"%s\">\n"
             "%s\n%s\n<script src=\"%sassets/site.js\"></script>\n</body>\n</html>\n"
-            % (title, desc, title, desc, base, eid, out,
-               "\n".join(blocks), base))
+            % (_esc(page_title(eid)), _esc(desc),
+               head_tags(base, page_title(eid), desc, SITE_URL + (slug + "/" if slug else "")),
+               base, eid, out, "\n".join(blocks), base))
 
         path = os.path.join(DIST, slug, "index.html") if slug else os.path.join(DIST, "index.html")
         os.makedirs(os.path.dirname(path), exist_ok=True)
         open(path, "w", encoding="utf-8", newline="").write(page)
         built.append((eid, path, len(page)))
 
-    by_slug = {slug: (title, desc) for slug, title, desc in PAGE.values()}
+    by_slug = {v[0]: eid for eid, v in PAGE.items()}
     for old, new in LEGACY_REDIRECTS.items():
-        title, desc = by_slug[new]
-        write_redirect(DIST, old, new, "%s — WSDoD · World Series of Day of Defeat" % title, desc)
+        eid = by_slug[new]
+        write_redirect(DIST, old, new, page_title(eid), PAGE[eid][2],
+                       SITE_URL + (new + "/" if new else ""))
 
     print("assets: site.css %.0f KB   site.js %.0f KB" % (len(css) / 1024, len(js) / 1024))
     for eid, path, n in built:
