@@ -10,7 +10,7 @@ This emits a page per edition, each carrying only its own data, with the edition
 bar as real links. Sections are flat in the source (verified: max nesting depth
 1), so they can be routed by their data-ed attribute without an HTML parser.
 
-  dist/index.html          LAN 2027      (the upcoming edition lives at the root)
+  dist/index.html          Philly 2027   (the upcoming edition lives at the root)
   dist/2026/index.html     Philly 2026
   dist/2026/match/<slug>/  Philly 2026 match pages
   dist/2025/index.html     Philly 2025
@@ -70,9 +70,10 @@ TRIM_KEYS = {
     "awards-data": ["vote", "ballots"],
 }
 PAGE = {                       # slug, title, description
-    "denver-2027": ("", "LAN 2027",
-                    "The World Series of Day of Defeat returns in 2027. Venue, "
-                    "dates and registration: more info to come."),
+    "denver-2027": ("", "Philly 2027",
+                    "The World Series of Day of Defeat returns to Philadelphia in 2027, "
+                    "at TAP Esports Center (Chinatown or University City, to be "
+                    "confirmed). Team registration is open, for up to 12 teams."),
     "philly-2026": ("2026", "Philly 2026",
                     "The World Series of Day of Defeat, Philadelphia 2026: "
                     "ten companies, 100 matches, full player stats, brackets and demos."),
