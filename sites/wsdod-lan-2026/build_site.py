@@ -193,6 +193,64 @@ def backed_by_section(sponsors):
             '<ul class="backers">%s</ul></section>\n  ' % "".join(items))
 
 
+ED_TAG = re.compile(r'<([a-z][a-z0-9]*)\b[^>]*\sdata-ed="([^"]+)"[^>]*>')
+VOID_TAGS = frozenset({"img", "br", "hr", "input", "meta", "link", "source"})
+
+
+def strip_other_editions(page_html, eid):
+    """Drops every element marked for other editions, so a page carries one
+    edition's header and masthead even before the script runs. Sections are
+    routed separately; this is for the shell around them."""
+    out, pos = [], 0
+    while True:
+        m = ED_TAG.search(page_html, pos)
+        if not m:
+            out.append(page_html[pos:])
+            return "".join(out)
+        tag, eds = m.group(1), m.group(2).split()
+        if eid in eds:
+            out.append(page_html[pos:m.end()])
+            pos = m.end()
+            continue
+        # the indent the element sat on goes with it, and so does its newline
+        before = page_html[pos:m.start()]
+        trimmed = before.rstrip(" ")
+        own_line = trimmed.endswith("\n") or (not trimmed and out and out[-1].endswith("\n"))
+        if own_line and trimmed:
+            out.append(trimmed)
+        elif not own_line:
+            out.append(before)
+        if tag in VOID_TAGS:
+            end = m.end()
+        else:
+            depth, end = 1, m.end()
+            tok = re.compile(r"<(/?)%s\b[^>]*>" % tag)
+            while depth:
+                t = tok.search(page_html, end)
+                if not t:
+                    sys.exit("build: <%s data-ed=...> at %d is never closed" % (tag, m.start()))
+                depth += -1 if t.group(1) else 1
+                end = t.end()
+        if own_line and page_html.startswith("\n", end):
+            end += 1
+        pos = end
+
+
+ED_HERO = '<div id="ed-hero" hidden></div>'
+
+
+def bake_hero_heading(page_html, ed):
+    """A data-rendered edition's name as the page's <h1>, in the markup. The
+    edition script rebuilds the masthead around it; a reader without the
+    script still gets a heading."""
+    if ed.get("markup"):
+        return page_html
+    if page_html.count(ED_HERO) != 1:
+        sys.exit("build: expected exactly one empty #ed-hero to bake the heading into")
+    return page_html.replace(ED_HERO, '<div id="ed-hero"><h1>%s</h1></div>'
+                             % _esc(ed.get("name") or ed.get("label")), 1)
+
+
 ED_LINE = re.compile(r'<span class="ed-line" data-ed="([^"]+)">(.*?)</span>', re.S)
 
 
@@ -542,7 +600,7 @@ def main():
 
     built = []
     for eid, (slug, title, desc) in PAGE.items():
-        out = shell
+        out = strip_other_editions(shell, eid)
         for s in sections.values():
             keep = s["eds"] is None or eid in s["eds"]
             out = out.replace("\x00%s\x00" % id(s), s["html"] if keep else "")
@@ -550,6 +608,9 @@ def main():
             out = linkify_match_log(out, match_slugs)
         out = add_sponsors(out, sponsors[eid])
         out = resolve_ed_lines(out, eid)
+        out = bake_hero_heading(out, editions["editions"][eid])
+        # The header's sign-in comes back to this page; the script adds the hash.
+        out = out.replace('?next=%2F"', '?next=%2F' + (slug + '%2F"' if slug else '"'))
 
         # Only this edition's payload. Other editions keep just what the bar
         # needs -- label, status and where to go -- so 2025's rosters and
