@@ -237,3 +237,12 @@ def test_actor_override_is_ignored_for_a_non_root_caller(setup):
         pytest.skip("running as root, where the override is the point")
     _, child = run("ledger", "status", KTP_DEPLOY_ACTOR="someone-i-am-not")
     assert child["env"]["KTP_DEPLOY_ACTOR"] != "someone-i-am-not"
+
+
+def test_a_login_name_from_the_environment_is_not_the_actor(setup):
+    _, _, _, run = setup
+    if not hasattr(os, "getuid") or os.geteuid() == 0:
+        pytest.skip("needs a non-root POSIX caller")
+    import pwd
+    _, child = run("ledger", "status", LOGNAME="someone-i-am-not", USER="someone-i-am-not")
+    assert child["env"]["KTP_DEPLOY_ACTOR"] == pwd.getpwuid(os.getuid()).pw_name

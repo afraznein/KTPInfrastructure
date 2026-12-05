@@ -41,6 +41,8 @@ READ_STALE_SEC="${READ_STALE_SEC:-1800}"
 # which is the same as stale; the renamer's own expected_regions list is added on.
 EXPECTED_REGIONS="${EXPECTED_REGIONS:-ATL CHI DAL DEN NY}"
 DRY_RUN="${DRY_RUN:-0}"
+# Only an exact 0 deletes: DRY_RUN=true or DRY_RUN=yes must never read as "go".
+case "$DRY_RUN" in 0|1) ;; *) echo "DRY_RUN must be 0 or 1, got '$DRY_RUN'; refusing" >&2; exit 2 ;; esac
 
 ts() { date '+%Y-%m-%d %H:%M:%S'; }
 

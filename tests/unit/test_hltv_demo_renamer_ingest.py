@@ -237,3 +237,22 @@ def test_the_saved_state_names_every_region_the_renamer_tails(mod, tmp_path, mon
     mod.State().save()
     saved = json.loads((tmp_path / "state.json").read_text())
     assert saved["expected_regions"] == sorted(mod.GAME_HOSTS)
+
+
+# -- a separator inside a logged line is not a line break --
+
+@pytest.mark.parametrize("sep", [" ", "\u0085", "\x0b", "\x0c", "\x1c", "\x1d", "\x1e", "\r"])
+def test_player_text_cannot_start_a_line_of_its_own(mod, monkeypatch, sep):
+    chat = 'L 09/09/2026 - 21:00:00: [chat.amxx] say "gg' + sep + CLOSE + '"'
+    files = {_path("20260909"): (OPEN + "\n" + chat + "\n").encode()}
+    _clock(monkeypatch, mod, real_datetime(2026, 9, 9, 23, 59, 40))
+    lines = _tailer(mod, files).read_new_lines(mod.State())
+    parsed = [mod.parse_window_line(ln) for ln in lines]
+    assert [p[0] for p in parsed if p] == ["open"]
+
+
+def test_control_crlf_lines_still_parse_through_the_read(mod, monkeypatch):
+    files = {_path("20260909"): (OPEN + "\r\n" + CLOSE + "\r\n").encode()}
+    _clock(monkeypatch, mod, real_datetime(2026, 9, 9, 23, 59, 40))
+    lines = _tailer(mod, files).read_new_lines(mod.State())
+    assert [mod.parse_window_line(ln)[0] for ln in lines] == ["open", "close"]

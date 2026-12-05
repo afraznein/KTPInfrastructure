@@ -678,7 +678,7 @@ def test_an_undelivered_restart_page_is_not_recorded_as_sent(box):
     box["env"]["FAKE_CURL_HTTP"] = "500"
     r = run(box, RESTART)
     assert "NOT delivered" in r.stderr
-    assert not box["restart_state"].exists(), "state was written for a page nobody received"
+    assert box["restart_state"].read_text().strip() == "undelivered",         "state was written for a page nobody received"
 
     box["env"].pop("FAKE_CURL_HTTP")
     run(box, RESTART)
@@ -692,4 +692,19 @@ def test_a_hung_relay_is_bounded_on_restart(box):
     start = time.monotonic()
     run(box, RESTART)
     assert time.monotonic() - start < 50, "the relay post was not bounded"
-    assert not box["restart_state"].exists()
+    assert box["restart_state"].read_text().strip() == "undelivered"
+
+
+def test_a_lost_page_is_still_owed_when_the_next_run_is_green(box):
+    """Keeping the previous severity left `info`, so a green next run posted nothing
+    and the page that never arrived was never followed by anything."""
+    box["restart_state"].write_text("info\n", newline="\n")
+    restart_journal(box, not_connected={"27020"})
+    box["env"]["FAKE_CURL_HTTP"] = "500"
+    run(box, RESTART)
+    box["env"].pop("FAKE_CURL_HTTP")
+    restart_journal(box)
+    run(box, RESTART)
+    (embed,) = [p["embeds"][0] for p in payloads(box)]
+    assert embed["title"].endswith("HLTV Restart Complete")
+    assert box["restart_state"].read_text().strip() == "info"

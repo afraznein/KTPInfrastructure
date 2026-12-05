@@ -28,13 +28,17 @@
 # explicitly told otherwise, because the first real run deletes everything back
 # to the retention horizon in one pass.
 #
-# Cron: /etc/cron.d/ktp-credential-carrier-purge (staged disabled on install).
+# Cron: /etc/cron.d/ktp-credential-carrier-purge (enabled, DRY_RUN=0, Sundays).
+# Watched by ktp-data-server-health through STAMP_FILE, touched only by a real run
+# whose every directory was swept and every delete succeeded.
 # Canonical copy: KTPInfrastructure/scripts/.
 
 set -euo pipefail
 
 RETENTION_DAYS="${RETENTION_DAYS:-90}"
 DRY_RUN="${DRY_RUN:-1}"
+# Only an exact 0 deletes: DRY_RUN=true or DRY_RUN=yes must never read as "go".
+case "$DRY_RUN" in 0|1) ;; *) echo "DRY_RUN must be 0 or 1, got '$DRY_RUN'; refusing" >&2; exit 2 ;; esac
 # The COPY must be old too: cp -a/-p keeps the original's mtime, but a copy always gets a fresh ctime.
 # "off" exists only so tests can fake age with utime; production must never set it.
 CTIME_DAYS="${CTIME_DAYS:-$RETENTION_DAYS}"

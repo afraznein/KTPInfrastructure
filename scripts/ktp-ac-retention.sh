@@ -63,6 +63,8 @@ BATCH_SIZE="${BATCH_SIZE:-10000}"
 # aborts too, so it cannot say the sweep succeeded.
 AC_RETENTION_STAMP="${AC_RETENTION_STAMP:-/var/lib/ktp-ac-retention/last-success}"
 DRY_RUN="${DRY_RUN:-0}"
+# Only an exact 0 deletes: DRY_RUN=true or DRY_RUN=yes must never read as "go".
+case "$DRY_RUN" in 0|1) ;; *) echo "DRY_RUN must be 0 or 1, got '$DRY_RUN'; refusing" >&2; exit 2 ;; esac
 
 ts() { date '+%Y-%m-%d %H:%M:%S'; }
 

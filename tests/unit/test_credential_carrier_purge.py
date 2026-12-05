@@ -30,16 +30,20 @@ def _old(path: Path, days: int = 200) -> Path:
     return path
 
 
-def _run(tmp: Path, scan: list[Path], ctime: str = "off") -> subprocess.CompletedProcess:
+def _run(tmp: Path, scan: list[Path], ctime: str = "off", dry_run: str = "1",
+         path_prefix: Path | None = None) -> subprocess.CompletedProcess:
     protected = tmp / "protected"
     protected.mkdir(exist_ok=True)
     env = dict(
         os.environ,
-        DRY_RUN="1",
+        DRY_RUN=dry_run,
         PROTECTED_DIR=str(protected),
         SCAN_DIRS=" ".join(str(s) for s in scan),
         ROLLBACK_PIN_PARENT=str(tmp / "root"),
+        STAMP_FILE=str(tmp / "stamp" / "last-complete"),
     )
+    if path_prefix is not None:
+        env["PATH"] = "%s:%s" % (path_prefix, os.environ["PATH"])
     if ctime is not None:
         env["CTIME_DAYS"] = ctime   # utime cannot age ctime, so most tests switch that clock off
     else:
@@ -106,3 +110,37 @@ def test_cron_never_disables_the_copy_clock():
     job = [l for l in cron.splitlines() if l.strip() and not l.lstrip().startswith("#") and "purge.sh" in l]
     assert job, "job line not found"
     assert all("CTIME_DAYS" not in l for l in job)
+
+
+
+# -- the armed delete branch ---------------------------------------------------
+
+def test_a_real_run_deletes_old_carriers_and_spares_the_rest(tmp_path: Path):
+    scan = tmp_path / "opt"
+    carrier = _old(scan / "app" / "settings.json.bak-20260101")
+    young = _old(scan / "app" / "settings.json.bak-20261201", days=5)
+    live = _old(scan / "app" / "settings.json")
+    pin = _old(tmp_path / "root" / "deploy-backups" / "x.amxx.bak-20260101")
+    r = _run(tmp_path, [scan, tmp_path / "root"], dry_run="0")
+    assert r.returncode == 0, r.stderr
+    assert not carrier.exists()
+    assert young.exists() and live.exists() and pin.exists()
+    assert "deleted %s" % carrier in r.stdout
+    assert (tmp_path / "stamp" / "last-complete").exists()
+
+
+def test_a_find_that_fails_is_not_a_complete_sweep(tmp_path: Path):
+    """The listing came from a process substitution, so a find that died printed
+    SWEEP_COMPLETE over a partial listing and the run still reported success."""
+    scan = tmp_path / "opt"
+    _old(scan / "x.bak")
+    bindir = tmp_path / "bin"
+    bindir.mkdir()
+    stub = bindir / "find"
+    stub.write_text("#!/bin/sh\nexit 1\n", newline="\n")
+    stub.chmod(0o755)
+    r = _run(tmp_path, [scan], path_prefix=bindir)
+    assert r.returncode == 1
+    assert "SWEEP_COMPLETE" not in r.stdout and "SWEEP_INCOMPLETE" in r.stdout
+    assert "PURGE_COMPLETE" not in r.stdout
+    assert not (tmp_path / "stamp" / "last-complete").exists()

@@ -421,6 +421,14 @@ FAKE_LOWER = "lowerfakevaluenotreal"
     "curl https://discord.com/api/webhooks/123456789012345678/%s" % FAKE_LOWER,
     '{"secret": "%s"}' % FAKE_LOWER,
     '{"password":"%s"}' % FAKE_LOWER,
+    'rcon_password "%s"' % FAKE_LOWER,
+    "sv_password %s" % FAKE_LOWER,
+    "MYSQL_PWD=%s mysqldump hlstatsx" % FAKE_LOWER,
+    "curl -usomeone:%s https://x.invalid" % FAKE_LOWER,
+    "curl --user=someone:%s https://x.invalid" % FAKE_LOWER,
+    "CREATE USER 'x'@'localhost' IDENTIFIED BY '%s';" % FAKE_LOWER,
+    "ALTER USER x IDENTIFIED WITH mysql_native_password BY '%s';" % FAKE_LOWER,
+    "lftp -u someone,%s ftp://x.invalid" % FAKE_LOWER,
 ])
 def test_lower_case_credential_shapes_are_redacted(ar, line):
     assert FAKE_LOWER in line
@@ -434,6 +442,9 @@ def test_lower_case_credential_shapes_are_redacted(ar, line):
     'mysql --password "$PW" hlstatsx',
     'mysql -p"$PW" hlstatsx',
     "sort -u /tmp/list",
+    'rcon_password "$RCON"',
+    "echo password changed for the box",
+    "sort -u a,b",
 ])
 def test_argument_rules_leave_flags_and_variable_references_alone(ar, line):
     assert ar.redact_line(line, RC_LOCAL) == line

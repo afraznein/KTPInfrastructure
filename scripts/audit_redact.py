@@ -65,7 +65,7 @@ _URL_USERINFO_RE = re.compile(r"(?i)\b([a-z][a-z0-9+.-]*://)[^\s/?#@]*@")
 # name is bounded by the separator rather than by a word boundary.
 _CREDENTIAL_WORDS = (
     r"passw(?:or)?d|passwd|secret|token|api[_-]?key|auth|bearer|credential"
-    r"|rcon|priv(?:ate)?[_-]?key|access[_-]?key|webhook|cookie"
+    r"|rcon|priv(?:ate)?[_-]?key|access[_-]?key|webhook|cookie|mysql_pwd"
 )
 _QUOTED_OR_BARE = r"\"[^\"]*\"|'[^']*'|[^\s\"';|&]+"
 
@@ -91,7 +91,17 @@ _FLAG_SPACE_RE = re.compile(
     r"(?P<sep>\s+)(?P<value>\"[^\"]*\"|'[^']*'|(?!-)[^\s\"';|&]+)"
 )
 _USERPASS_FLAG_RE = re.compile(
-    r"(?<!\S)(?P<name>(?:-u|--user)\s+[^\s:\"']+)(?P<sep>:)(?P<value>[^\s\"';|&]+)")
+    r"(?<!\S)(?P<name>(?:-u\s*|--user(?:\s+|=))[^\s:\"']+)(?P<sep>:)(?P<value>[^\s\"';|&]+)")
+# lftp separates user and password with a comma rather than a colon.
+_LFTP_USER_RE = re.compile(
+    r"(?<!\S)(?P<name>(?:-u\s*|--user(?:\s+|=))[^\s,\"']+)(?P<sep>,)(?P<value>[^\s\"';|&]+)")
+_LFTP_CMD_RE = re.compile(r"\blftp\b")
+# A GoldSrc cfg line separates the cvar from its value with a space, not `=`.
+_CVAR_SPACE_RE = re.compile(
+    r"(?i)^(?P<name>\s*[A-Za-z0-9_]*(?:passw(?:or)?d|secret|token|api[_-]?key)[A-Za-z0-9_]*)"
+    r"(?P<sep>[ \t]+)(?P<value>\"[^\"]*\"|[^\s\"';|&=:]+)")
+_IDENTIFIED_BY_RE = re.compile(
+    r"(?i)(?P<name>\bIDENTIFIED\s+(?:WITH\s+\S+\s+)?BY\s+)(?P<sep>)(?P<value>'[^']*'|\"[^\"]*\")")
 _MYSQL_CMD_RE = re.compile(r"\b(?:mysql\w*|mariadb\w*|sshpass)\b")
 _ATTACHED_P_RE = re.compile(r"(?<!\S)(?P<name>-p)(?P<sep>)(?P<value>[^\s\"';|&]+)")
 _SPACED_P_RE = re.compile(r"(?<!\S)(?P<name>sshpass\s+-p)(?P<sep>\s+)(?P<value>[^\s\"';|&]+)")
@@ -140,6 +150,10 @@ def redact_line(line: str, section: str | None = None) -> str:
     out = _AUTH_SCHEME_RE.sub(_replace_assignment, out)
     out = _FLAG_SPACE_RE.sub(_replace_assignment, out)
     out = _USERPASS_FLAG_RE.sub(_replace_assignment, out)
+    if _LFTP_CMD_RE.search(out):
+        out = _LFTP_USER_RE.sub(_replace_assignment, out)
+    out = _CVAR_SPACE_RE.sub(_replace_assignment, out)
+    out = _IDENTIFIED_BY_RE.sub(_replace_assignment, out)
     if _MYSQL_CMD_RE.search(out):
         out = _SPACED_P_RE.sub(_replace_assignment, out)
         out = _ATTACHED_P_RE.sub(_replace_assignment, out)
