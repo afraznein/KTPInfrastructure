@@ -32,29 +32,25 @@
     {% endif %}
   </div>
 </nav>
-{#- Until this edition's schedule is drawn, these sections hold only an earlier event's results. -#}
-{%- set held = schedule_drawn is defined and not schedule_drawn and not _admin -%}
+{#- The event-weekend sections hold only an earlier event's results until this
+    edition's schedule is drawn, so the public sees them from then on; staff always. -#}
 {%- macro sec(name, label, key) -%}
   <a href="{{ url_for(name) }}"{% if _primary == key %} class="on" aria-current="page"{% endif %}>{{ label }}</a>
 {%- endmacro %}
-{% if event_row is not defined or event_row %}
+{% if _admin or (schedule_drawn is defined and schedule_drawn) %}
 <nav class="site-event" aria-label="Event weekend">
   <div class="site-wrap site-scroll">
-    {{ sec('mapskip', 'Map-skip vote', 'mapskip') }}
-    {{ sec('seeds', 'Seeding', 'seeds') }}
-    {% if not held %}
     {{ sec('schedule', 'Group stage', 'schedule') }}
     {{ sec('bracket', 'Playoffs', 'bracket') }}
-    {% endif %}
+    {{ sec('seeds', 'Seeding', 'seeds') }}
+    {{ sec('mapskip', 'Map-skip vote', 'mapskip') }}
     {{ sec('stations', 'Servers', 'stations') }}
     {{ sec('watch', 'Watch', 'watch') }}
-    {% if not held %}{{ sec('placements', 'Placements', 'placements') }}{% endif %}
     {{ sec('checkin', 'Check-in', 'checkin') }}
-    {% if not held %}{{ sec('demos', 'Demos', 'demos') }}{% endif %}
-    {% if not held %}
+    {{ sec('placements', 'Placements', 'placements') }}
+    {{ sec('demos', 'Demos', 'demos') }}
     {{ sec('awards', 'Awards', 'awards') }}
     {{ sec('gallery', 'Photos', 'gallery') }}
-    {% endif %}
     {{ sec('match_reports_index', 'Reports', 'reports') }}
     {{ sec('lan_stats', 'Stats', 'stats') }}
   </div>
