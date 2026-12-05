@@ -65,7 +65,7 @@ def log_request(request, action: str, target=None, old=None, new=None) -> None:
     db.execute(*stmt_request(request, action, target, old, new))
 
 
-def _filter(action: str = "", target: str = "") -> tuple[str, list]:
+def _filter(action: str = "", target: str = "", exact: bool = False) -> tuple[str, list]:
     """(WHERE clause, params) for the two questions this log gets asked: what
     happened to one thing, and every instance of one kind of decision.
 
@@ -75,15 +75,20 @@ def _filter(action: str = "", target: str = "") -> tuple[str, list]:
     if action:
         clauses.append("action=%s")
         params.append(action[:48])
-    if target:
+    if target and exact:
+        clauses.append("target=%s")
+        params.append(target[:160])
+    elif target:
         esc = target[:160].replace("\\", "\\\\").replace("%", r"\%").replace("_", r"\_")
         clauses.append("target LIKE %s")
         params.append(esc + "%")
     return (" WHERE " + " AND ".join(clauses)) if clauses else "", params
 
 
-def recent(limit: int = 50, offset: int = 0, action: str = "", target: str = "") -> list[dict]:
-    where, params = _filter(action, target)
+def recent(limit: int = 50, offset: int = 0, action: str = "", target: str = "",
+           exact: bool = False) -> list[dict]:
+    """exact matches the whole target: as a prefix, player:12 also finds player:120."""
+    where, params = _filter(action, target, exact)
     return db.query_all(
         "SELECT id, actor, actor_name, action, target, old_value, new_value, at "
         f"FROM lan_admin_audit{where} ORDER BY id DESC LIMIT %s OFFSET %s",

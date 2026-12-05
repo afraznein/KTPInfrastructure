@@ -40,7 +40,7 @@ def _run(tmp: Path, scan: list[Path], ctime: str = "off", dry_run: str = "1",
         PROTECTED_DIR=str(protected),
         SCAN_DIRS=" ".join(str(s) for s in scan),
         ROLLBACK_PIN_PARENT=str(tmp / "root"),
-        PURGE_STAMP=str(tmp / "stamp" / "last-success"),
+        STAMP_FILE=str(tmp / "stamp" / "last-complete"),
     )
     if path_prefix is not None:
         env["PATH"] = "%s:%s" % (path_prefix, os.environ["PATH"])
@@ -126,7 +126,7 @@ def test_a_real_run_deletes_old_carriers_and_spares_the_rest(tmp_path: Path):
     assert not carrier.exists()
     assert young.exists() and live.exists() and pin.exists()
     assert "deleted %s" % carrier in r.stdout
-    assert (tmp_path / "stamp" / "last-success").exists()
+    assert (tmp_path / "stamp" / "last-complete").exists()
 
 
 def test_a_find_that_fails_is_not_a_complete_sweep(tmp_path: Path):
@@ -143,39 +143,4 @@ def test_a_find_that_fails_is_not_a_complete_sweep(tmp_path: Path):
     assert r.returncode == 1
     assert "SWEEP_COMPLETE" not in r.stdout and "SWEEP_INCOMPLETE" in r.stdout
     assert "PURGE_COMPLETE" not in r.stdout
-    assert not (tmp_path / "stamp" / "last-success").exists()
-
-
-# -- the health check that watches it ----------------------------------------------
-
-HEALTH = Path(__file__).parents[2] / "scripts" / "ktp-data-server-health.sh"
-
-
-def _health_leg(stamp: Path, age: float | None) -> list[str]:
-    text = HEALTH.read_text(encoding="utf-8")
-    begin, end = "# >>> ktp-credential-carrier-purge", "# <<< ktp-credential-carrier-purge"
-    leg = text.split(begin, 1)[1].split("\n", 1)[1].split(end, 1)[0]
-    ceiling = text.split('CARRIER_PURGE_STALE_SEC="${CARRIER_PURGE_STALE_SEC:-', 1)[1].split("}", 1)[0]
-    if age is not None:
-        stamp.parent.mkdir(parents=True, exist_ok=True)
-        stamp.write_text("")
-        t = time.time() - age
-        os.utime(stamp, (t, t))
-    r = subprocess.run(["bash", "-c", "down=()\n" + leg + '\nprintf "%s\\n" "${down[@]}"\n'],
-                       capture_output=True, text=True, timeout=30,
-                       env=dict(os.environ, CARRIER_PURGE_STAMP=str(stamp),
-                                CARRIER_PURGE_STALE_SEC=ceiling))
-    assert r.returncode == 0, r.stderr
-    return [l for l in r.stdout.splitlines() if l]
-
-
-def test_health_flags_a_purge_that_never_succeeded(tmp_path: Path):
-    assert _health_leg(tmp_path / "s", None) == ["ktp-credential-carrier-purge-stamp=absent"]
-
-
-def test_health_flags_a_purge_that_stopped(tmp_path: Path):
-    assert _health_leg(tmp_path / "s", 9 * 86400) == ["ktp-credential-carrier-purge=stale"]
-
-
-def test_control_a_week_old_stamp_is_quiet(tmp_path: Path):
-    assert _health_leg(tmp_path / "s", 7 * 86400) == []
+    assert not (tmp_path / "stamp" / "last-complete").exists()

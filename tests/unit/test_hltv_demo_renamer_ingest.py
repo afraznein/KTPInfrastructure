@@ -153,6 +153,83 @@ def test_offsets_older_than_yesterday_are_pruned(mod, monkeypatch):
     assert "NY" in state.last_read_ok
 
 
+OPEN2 = OPEN.replace("1.3-6704-NY1", "1.3-6705-NY1")
+CLOSE2 = CLOSE.replace("1.3-6704-NY1", "1.3-6705-NY1")
+
+
+class FailingSFTP(FakeSFTP):
+    def __init__(self, files, fail_path):
+        super().__init__(files)
+        self.fail_path = fail_path
+
+    def stat(self, path):
+        if path == self.fail_path:
+            raise EOFError("torn transport")
+        return super().stat(path)
+
+
+def _outage_files():
+    # Read up to OPEN on 09-08, then down until 09-10 09:00.
+    return {_path("20260908"): (OPEN + "\n" + CLOSE + "\n").encode(),
+            _path("20260909"): (OPEN2 + "\n" + CLOSE2 + "\n").encode()}
+
+
+def test_an_outage_of_two_days_reads_every_missed_day(mod, monkeypatch):
+    files = _outage_files()
+    state = mod.State()
+    state.log_offsets = {"NY/27015/20260908": len(OPEN) + 1}
+    _clock(monkeypatch, mod, real_datetime(2026, 9, 10, 9, 0, 0))
+    assert _tailer(mod, files).read_new_lines(state) == [CLOSE, OPEN2, CLOSE2]
+    assert not [k for k in state.log_offsets if k < "NY/27015/20260910"]
+    assert state.oldest_unread_log() is None
+
+
+def test_a_failed_read_mid_catch_up_holds_the_day(mod, monkeypatch):
+    files = _outage_files()
+    state = mod.State()
+    state.log_offsets = {"NY/27015/20260908": len(OPEN) + 1}
+    _clock(monkeypatch, mod, real_datetime(2026, 9, 10, 9, 0, 0))
+    t = _tailer(mod, files)
+    t._sftp = FailingSFTP(files, _path("20260909"))
+    t._disconnect = lambda: None
+    assert t.read_new_lines(state) == [CLOSE]
+    assert "NY" not in state.last_read_ok
+    assert state.oldest_unread_log() == "20260909", "the sweep must hold"
+
+    t._sftp = FakeSFTP(files)
+    assert t.read_new_lines(state) == [OPEN2, CLOSE2]
+    assert state.oldest_unread_log() is None
+
+
+def test_a_finished_day_with_a_torn_last_line_still_drains(mod, monkeypatch):
+    files = {_path("20260908"): (OPEN + "\n" + CLOSE).encode()}
+    state = mod.State()
+    state.log_offsets = {"NY/27015/20260908": 0}
+    _clock(monkeypatch, mod, real_datetime(2026, 9, 10, 9, 0, 0))
+    assert _tailer(mod, files).read_new_lines(state) == [OPEN, CLOSE]
+    assert state.oldest_unread_log() is None
+
+
+def test_offsets_past_the_catch_up_floor_or_for_a_dropped_port_are_let_go(mod, monkeypatch):
+    state = mod.State()
+    state.log_offsets = {"NY/27015/20250101": 5, "NY/27099/20260909": 5}
+    _clock(monkeypatch, mod, real_datetime(2026, 9, 10, 9, 0, 0))
+    _tailer(mod, {}).read_new_lines(state)
+    assert state.oldest_unread_log() is None
+    assert set(state.log_offsets) == {"NY/27015/20260910"}
+
+
+def test_the_saved_state_carries_the_oldest_unread_day(mod, tmp_path, monkeypatch):
+    import json
+    monkeypatch.setattr(mod, "STATE_DIR", tmp_path)
+    monkeypatch.setattr(mod, "STATE_FILE", tmp_path / "state.json")
+    _clock(monkeypatch, mod, real_datetime(2026, 9, 10, 9, 0, 0))
+    state = mod.State()
+    state.log_offsets = {"NY/27015/20260908": 3, "NY/27015/20260909": 3}
+    state.save()
+    assert json.loads((tmp_path / "state.json").read_text())["oldest_unread_log"] == "20260908"
+
+
 def test_the_saved_state_names_every_region_the_renamer_tails(mod, tmp_path, monkeypatch):
     import json
     monkeypatch.setattr(mod, "STATE_DIR", tmp_path)

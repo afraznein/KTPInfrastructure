@@ -85,14 +85,21 @@ def remove(request, team_id, player_id) -> None:
 
 def hand_over(request, team_id, outgoing: dict, incoming: dict) -> None:
     """One statement over the whole roster, so the team ends with exactly one
-    captain even if two hand-overs race. MySQL will not let an UPDATE read its
-    own table in a subquery, so the caller checks the incoming player first."""
+    captain even if two hand-overs race. The update only lands if the incoming
+    player is still on the team when it runs, so a leave that raced it cannot
+    leave the team with no captain."""
     ed = settings.edition
+    seated = ("id=%s AND team_id=%s AND edition=%s AND discord_id IS NOT NULL",
+              (incoming["id"], team_id, ed))
+    # MySQL refuses an UPDATE that reads its own table unless the read is a
+    # derived table it must materialize; the COUNT forces that.
+    still_here = ("EXISTS (SELECT 1 FROM (SELECT COUNT(*) AS n FROM lan_players "
+                  f"WHERE {seated[0]}) inc WHERE inc.n > 0)")
     db.execute_all([
         _logged_if(request, "captain_hand_over", f"team:{team_id}",
                    outgoing["display_name"], incoming["display_name"], "lan_players",
-                   "id=%s AND team_id=%s AND edition=%s AND is_captain=0 "
-                   "AND discord_id IS NOT NULL", (incoming["id"], team_id, ed)),
+                   f"{seated[0]} AND is_captain=0", seated[1]),
         ("UPDATE lan_players SET is_captain = CASE WHEN id=%s THEN 1 ELSE 0 END "
-         "WHERE team_id=%s AND edition=%s", (incoming["id"], team_id, ed)),
+         f"WHERE team_id=%s AND edition=%s AND {still_here}",
+         (incoming["id"], team_id, ed, *seated[1])),
     ])

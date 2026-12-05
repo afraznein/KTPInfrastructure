@@ -110,10 +110,14 @@ async def demos_upload(
         )
         stored = f"{demo_id:06d}.zip"
         zpath = Path(settings.demo_dir) / stored
-        if already_zip:
-            await run_in_threadpool(uploads.place, tmp, zpath)  # no double-zip
-        else:
-            await run_in_threadpool(uploads.zip_into, tmp, zpath, orig)
+        try:
+            if already_zip:
+                await run_in_threadpool(uploads.place, tmp, zpath)  # no double-zip
+            else:
+                await run_in_threadpool(uploads.zip_into, tmp, zpath, orig)
+        except BaseException:
+            db.execute("DELETE FROM lan_demos WHERE id=%s", (demo_id,))
+            raise
     finally:
         await run_in_threadpool(uploads.discard, tmp)
     db.execute(

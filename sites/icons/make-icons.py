@@ -8,7 +8,7 @@ PNG sizes browsers actually ask for, from the same artwork.
     python3 make-icons.py [master.png]
 
 Deploy the three outputs to each docroot (/var/www/{fastdl,netcode,ktp-profiles,
-ktp-bundles,anticheat,anticheat-admin,support.ktpdod.com}).
+ktp-bundles,anticheat,anticheat-admin}).
 
 ⚠️ Do NOT replace `ktp-logo.png` with a downscaled version. /var/www/anticheat/index.html
 renders it as an <img>, so it is a visible asset, not just an icon source.

@@ -66,6 +66,9 @@ POLL_INTERVAL_SEC = 30
 # CPU, which is how 2026-08-25/26 lost every demo while the unit read active.
 SSH_KEEPALIVE_SEC = 30
 SFTP_OP_TIMEOUT_SEC = 60
+# How far back a retained offset is still walked after an outage. Past that the
+# day is let go, loudly, rather than walked for ever.
+CATCHUP_MAX_DAYS = 31
 
 # systemd kills and restarts us if a heartbeat is missed; the loop must beat
 # faster than WatchdogSec or a slow-but-healthy poll gets killed.
@@ -220,6 +223,12 @@ class State:
             logging.error("State load failed (%s) — starting clean", e)
             return cls()
 
+    def oldest_unread_log(self) -> Optional[str]:
+        today = datetime.now().strftime("%Y%m%d")
+        old = [k.rsplit("/", 1)[-1] for k in self.log_offsets]
+        old = [d for d in old if d < today]
+        return min(old) if old else None
+
     def save(self) -> None:
         STATE_DIR.mkdir(parents=True, exist_ok=True)
         tmp = STATE_FILE.with_suffix(".tmp")
@@ -229,6 +238,9 @@ class State:
             # The cleanup interlock checks every region here, so a region that has
             # never been read counts as stale rather than as absent from the check.
             "expected_regions": sorted(GAME_HOSTS),
+            # A past day not drained yet: its unrenamed demos may still be on
+            # disk, so the cleanup sweep holds while this is set.
+            "oldest_unread_log": self.oldest_unread_log(),
             "open_windows": [asdict(w) for w in self.open_windows],
         }, indent=2))
         tmp.replace(STATE_FILE)
@@ -313,12 +325,13 @@ class HostTailer:
         return f"{self.region}/{port}/{date}"
 
     def _read_file(self, port: int, path: str, key: str, state: State,
-                   out: List[str]) -> Optional[bool]:
+                   out: List[str], final: bool = False) -> Optional[bool]:
         """Append new MATCH_WINDOW lines from one log file to `out`.
 
         Returns True when the file was read to its last complete line (or is
         absent), False when there was nothing new, None when the session failed
-        and has been dropped.
+        and has been dropped. A `final` file is no longer written to, so a
+        trailing partial line is consumed instead of waited on.
         """
         try:
             stat = self._sftp.stat(path)  # type: ignore[union-attr]
@@ -383,12 +396,15 @@ class HostTailer:
         # window's rename. The remainder re-reads next poll. Byte math on
         # the raw chunk — the persisted offset is a byte offset.
         raw = chunk if isinstance(chunk, bytes) else chunk.encode("utf-8")
-        last_nl = raw.rfind(b"\n")
-        if last_nl == -1:
-            return False  # no complete line yet — don't advance the offset
-        raw = raw[: last_nl + 1]
-        text = raw.decode("utf-8", errors="replace")
-        state.log_offsets[key] = offset + last_nl + 1
+        if final:
+            consumed = len(raw)
+        else:
+            last_nl = raw.rfind(b"\n")
+            if last_nl == -1:
+                return False  # no complete line yet — don't advance the offset
+            consumed = last_nl + 1
+        text = raw[:consumed].decode("utf-8", errors="replace")
+        state.log_offsets[key] = offset + consumed
 
         # Only retain MATCH_WINDOW lines; everything else is noise. Split on "\n"
         # alone: splitlines() also breaks on characters a player name can carry,
@@ -397,6 +413,35 @@ class HostTailer:
             if "MATCH_WINDOW_" in line:
                 out.append(line)
         return state.log_offsets[key] == stat.st_size
+
+    def _dates_to_read(self, state: State, port: int, now: datetime,
+                       floor: str) -> List[str]:
+        today = now.strftime("%Y%m%d")
+        prefix = f"{self.region}/{port}/"
+        held = [k[len(prefix):] for k in state.log_offsets if k.startswith(prefix)]
+        day = datetime.strptime(max(min(held + [today]), floor), "%Y%m%d")
+        dates = []
+        while day.strftime("%Y%m%d") <= today:
+            dates.append(day.strftime("%Y%m%d"))
+            day += timedelta(days=1)
+        return dates
+
+    def _prune_offsets(self, state: State, floor: str) -> None:
+        """Let go of offsets nothing will read again: past the catch-up floor,
+        malformed, or for a port this host no longer tails."""
+        prefix = f"{self.region}/"
+        ports = {str(p) for p in self.ports}
+        for key in [k for k in state.log_offsets if k.startswith(prefix)]:
+            parts = key.split("/")
+            date = parts[-1]
+            dated = len(date) == 8 and date.isdigit()
+            if len(parts) == 3 and parts[1] in ports and dated and date >= floor:
+                continue
+            if dated and date < floor:
+                logging.error("[%s] %s was never read and is past the %d-day catch-up; "
+                              "its unrenamed demos are no longer held", self.region, key,
+                              CATCHUP_MAX_DAYS)
+            del state.log_offsets[key]
 
     def read_new_lines(self, state: State) -> List[str]:
         """Returns concatenated new lines from all this host's instance logs."""
@@ -410,31 +455,24 @@ class HostTailer:
         now = datetime.now()
         today = now.strftime("%Y%m%d")
         yesterday = (now - timedelta(days=1)).strftime("%Y%m%d")
+        floor = (now - timedelta(days=CATCHUP_MAX_DAYS)).strftime("%Y%m%d")
+        self._prune_offsets(state, floor)
 
         all_lines: List[str] = []
         for port in self.ports:
-            # Lines written to yesterday's file after the last poll before
-            # midnight are only reachable here; a CLOSE among them would
-            # otherwise leave the window open until the abandon timeout.
-            prev_key = self._offset_key(port, yesterday)
-            if prev_key in state.log_offsets:
-                drained = self._read_file(port, self._log_path(port, yesterday),
-                                          prev_key, state, all_lines)
+            # Walk every day from the oldest one not yet drained up to today. After
+            # an outage that is several files, and a day with no offset yet is read
+            # from its start; dropping days by age is how a recovery loses them.
+            for date in self._dates_to_read(state, port, now, floor):
+                key = self._offset_key(port, date)
+                # Held before the read, so a failed read is retried next pass, not skipped.
+                state.log_offsets.setdefault(key, 0)
+                drained =self._read_file(port, self._log_path(port, date), key,
+                                          state, all_lines, final=date < yesterday)
                 if drained is None:
                     return all_lines
-                if drained:
-                    del state.log_offsets[prev_key]
-
-            done = self._read_file(port, self._log_path(port, today),
-                                   self._offset_key(port, today), state, all_lines)
-            if done is None:
-                return all_lines
-
-        # Keys older than yesterday can never be read again.
-        prefix = f"{self.region}/"
-        for key in [k for k in state.log_offsets if k.startswith(prefix)]:
-            if key.rsplit("/", 1)[-1] < yesterday:
-                del state.log_offsets[key]
+                if drained and date != today:
+                    state.log_offsets.pop(key, None)
 
         # Reached only on a clean pass: every failure path above returns early.
         state.last_read_ok[self.region] = int(time.time())

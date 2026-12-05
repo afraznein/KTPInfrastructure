@@ -3,6 +3,11 @@
 #
 # Usage: extract-artifact.sh <container-name> <image> <path-in-image> <dest-dir>
 #
+# The copy lands in an empty staging directory first. Only the files this image
+# delivered last time are removed from <dest-dir> before the new set moves in, so a
+# file dropped from the image does not stay published, and a directory two images
+# share (ktpamx/modules: reapi and curl) keeps the other image's files.
+#
 # A leftover container from an interrupted run is removed first: with it in
 # place, `docker create` fails on the name and `docker cp` would copy from the
 # OLD container. Any failed create or copy exits non-zero, so make stops before
@@ -23,8 +28,20 @@ if ! docker create --name "$name" "$image" >/dev/null; then
     exit 1
 fi
 mkdir -p "$dest"
-if ! docker cp "$name:$src" "$dest/"; then
+stage=$(mktemp -d "${dest%/}/.extract-${name}.XXXXXX")
+trap 'rm -rf "$stage"; docker rm -f "$name" >/dev/null 2>&1 || true' EXIT
+if ! docker cp "$name:$src" "$stage/"; then
     echo "ERROR: could not copy $src out of $image into $dest" >&2
     exit 1
 fi
+
+manifest="${dest%/}/.extracted-by-${name}"
+if [ -f "$manifest" ]; then
+    while IFS= read -r rel; do
+        [ -n "$rel" ] && rm -f -- "${dest%/}/$rel"
+    done < "$manifest"
+fi
+(cd "$stage" && find . -type f ! -name '.extracted-by-*' | sed 's|^\./||' | sort) > "$manifest.new"
+(cd "$stage" && tar -cf - .) | (cd "$dest" && tar -xf -)
+mv -f "$manifest.new" "$manifest"
 echo "  extracted $image:$src -> $dest"

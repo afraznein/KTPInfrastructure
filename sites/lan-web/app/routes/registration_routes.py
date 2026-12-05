@@ -150,8 +150,9 @@ async def register_create(request: Request):
     shown = f"{name} [{tag}]" if tag else name
     await run_in_threadpool(
         notify.staff_alert,
-        f"New team registered for {config.edition_name(settings)}: **{shown}**, captain "
-        f"{alias}. Awaiting approval: {request.url_for('admin_registration')}")
+        f"New team registered for {config.edition_name(settings)}: **{notify.md(shown)}**, "
+        f"captain {notify.md(alias)}. Awaiting approval: "
+        f"{common.outbound_url(request, 'admin_registration')}")
     return RedirectResponse(request.url_for("register_team"), status_code=303)
 
 
@@ -206,9 +207,9 @@ async def register_edit(request: Request):
                "WHERE id=%s AND edition=%s", (name, tag, tid, settings.edition))
     await run_in_threadpool(
         notify.staff_alert,
-        f"**{reg.shown_name(t['name'], t['tag'])}** asks to be renamed "
-        f"**{reg.shown_name(name, tag)}** for {config.edition_name(settings)}. "
-        f"Confirm or reject: {request.url_for('admin_registration')}")
+        f"**{notify.md(reg.shown_name(t['name'], t['tag']))}** asks to be renamed "
+        f"**{notify.md(reg.shown_name(name, tag))}** for {config.edition_name(settings)}. "
+        f"Confirm or reject: {common.outbound_url(request, 'admin_registration')}")
     return done
 
 

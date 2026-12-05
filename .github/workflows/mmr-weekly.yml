@@ -33,13 +33,14 @@ jobs:
   update:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
 
       - name: Install dependencies
+        id: deps
         run: pip install --quiet openskill==6.2.0
 
       # The methodology document carries a week-by-week accuracy history, and
@@ -48,6 +49,7 @@ jobs:
       # the run; run_weekly.py reads its version_history and appends this week.
       # Absent on the first ever run, which is why this never fails the job.
       - name: Restore the previous methodology payload (accuracy history)
+        id: restore
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -67,12 +69,14 @@ jobs:
           fi
 
       - name: Run weekly MMR update
+        id: run
         env:
           NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.KTP_SUPABASE_PUBLISHABLE_KEY }}
         working-directory: scripts/mmr
         run: python run_weekly.py --use-performance --holdout "${{ github.event.inputs.holdout || '10' }}"
 
       - name: Upload digest and summary
+        id: upload
         uses: actions/upload-artifact@v4
         with:
           name: mmr-weekly-${{ github.run_number }}
@@ -86,6 +90,7 @@ jobs:
       # week piles up unclosed copies. The public body is weekly_issue.md, which
       # carries no per-player lines; those stay in the run artifact above.
       - name: Open or update the findings issue
+        id: issue
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
@@ -121,6 +126,7 @@ jobs:
       # checkout still holds the run's outputs, and a branch switch underneath
       # them is how you lose a week's work to a stale index.
       - name: Publish ratings to the data branch
+        id: publish
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -173,3 +179,42 @@ jobs:
           git -c user.name="ktp-mmr-bot" -c user.email="noreply@github.com"               commit -q -m "MMR ratings $(date -u +%Y-%m-%d)"
           git push --quiet origin mmr-ratings
           echo "published to the mmr-ratings branch"
+
+      # Without this a failed Monday reports only to whoever last edited this
+      # file, and mmr-ratings simply stops moving.
+      - name: Report a failed run on the findings issue
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          failed=""
+          for pair in \
+            "Install dependencies=${{ steps.deps.outcome }}" \
+            "Restore the previous methodology payload=${{ steps.restore.outcome }}" \
+            "Run weekly MMR update=${{ steps.run.outcome }}" \
+            "Upload digest and summary=${{ steps.upload.outcome }}" \
+            "Open or update the findings issue=${{ steps.issue.outcome }}" \
+            "Publish ratings to the data branch=${{ steps.publish.outcome }}"; do
+            if [ "${pair##*=}" = "failure" ]; then
+              failed="${failed:+$failed, }${pair%=*}"
+            fi
+          done
+          body="$RUNNER_TEMP/mmr-failure.md"
+          {
+            echo "The weekly MMR run failed at: ${failed:-a step before the run started}."
+            echo
+            echo "Ratings on \`mmr-ratings\` were not updated by this run. Log: $RUN_URL"
+          } > "$body"
+          existing="$(gh issue list --repo "$REPO" --label mmr --state open \
+                        --json number --jq '.[0].number // empty')"
+          if [ -n "$existing" ]; then
+            gh issue comment "$existing" --repo "$REPO" --body-file "$body"
+          else
+            gh issue create --repo "$REPO" \
+              --title "MMR weekly: run failed $(date -u +%Y-%m-%d)" \
+              --body-file "$body" \
+              --label "mmr,automated"
+          fi

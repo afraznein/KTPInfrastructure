@@ -219,11 +219,12 @@ def test_coverage_none_answered_is_red(soak):
     assert c.detail == "rcon failed: I0, I1"
 
 
-def test_coverage_partial_is_yellow_and_names_the_gaps(soak):
+def test_coverage_partial_is_red_and_names_the_gaps(soak):
+    """--quiet-yellow silences YELLOW, and an instance that did not answer was compared to nothing."""
     inst = {f"I{i}": _ok() for i in range(23)}
     inst["I23"] = {"runtime_count": 0, "runtime_error": "RconError: timeout"}
     c = soak.runtime_coverage(_report(instances=inst))
-    assert c.status == soak.Status.YELLOW
+    assert c.status == soak.Status.RED
     assert c.summary == "runtime checked 23/24 instances"
     assert c.detail == "rcon failed: I23"
 

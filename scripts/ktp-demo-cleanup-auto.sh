@@ -78,6 +78,9 @@ try:
     expected = set(sys.argv[3].split()) | set(state.get("expected_regions") or [])
 except Exception as e:
     print("ERROR %s" % type(e).__name__); raise SystemExit
+if state.get("oldest_unread_log"):
+    # A fresh stamp says the renamer is reading now, not that it caught up.
+    print("UNREAD %s" % state["oldest_unread_log"]); raise SystemExit
 if not stamps:
     # Pre-upgrade renamer, or one that has never completed a clean pass.
     print("ERROR no-last_read_ok"); raise SystemExit

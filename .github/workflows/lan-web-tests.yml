@@ -109,7 +109,7 @@ jobs:
         image: mysql:8.0
         env:
           MYSQL_ROOT_PASSWORD: ci-only-root
-          MYSQL_DATABASE: ktp_lan
+          MYSQL_DATABASE: ktp_lan_test
           MYSQL_USER: ktp_lan
           MYSQL_PASSWORD: ci-only
         ports:
@@ -123,7 +123,7 @@ jobs:
       LAN_DB_PORT: "3306"
       LAN_DB_USER: ktp_lan
       LAN_DB_PASSWORD: ci-only
-      LAN_DB_NAME: ktp_lan
+      LAN_DB_NAME: ktp_lan_test
       LAN_WEB_MYSQL_TESTS: "1"
 
     steps:

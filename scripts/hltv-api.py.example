@@ -32,6 +32,10 @@ from datetime import datetime, timezone
 from http.server import HTTPServer, BaseHTTPRequestHandler
 from socketserver import ThreadingMixIn
 
+# journald gets a pipe, which Python block-buffers; key=previous lines must not sit
+# unwritten for hours or vanish on a restart.
+sys.stdout.reconfigure(line_buffering=True)
+
 API_PORT = 8087
 # Resolution order: env var (preferred; set via systemd Environment=) then the
 # inline value. Empty = refuse to start.
@@ -48,7 +52,8 @@ if PREVIOUS_AUTH_KEY and hmac.compare_digest(PREVIOUS_AUTH_KEY.encode("utf-8"),
     print("[HLTV-API] previous key equals the current key; ignoring it")
     PREVIOUS_AUTH_KEY = ""
 PIPE_DIR = "/home/hltvserver/cmdpipes"
-VALID_PORTS = range(27020, 27045)
+# 27044 is stopped on purpose; a /restart must not start it again.
+VALID_PORTS = range(27020, 27044)
 
 PIPE_WRITE_TIMEOUT = 5
 
@@ -223,7 +228,6 @@ def _scan_journal(port):
             ],
             capture_output=True, text=True, timeout=STATE_JOURNALCTL_TIMEOUT,
         )
-        lines = result.stdout.splitlines()
     except subprocess.TimeoutExpired:
         return {"recording": False, "basename": None, "process_running": True,
                 "last_event": None, "already_recording_warning": False,
@@ -232,6 +236,11 @@ def _scan_journal(port):
         return {"recording": False, "basename": None, "process_running": True,
                 "last_event": None, "already_recording_warning": False,
                 "error": str(e)}
+    if result.returncode != 0:
+        return {"recording": False, "basename": None, "process_running": True,
+                "last_event": None, "already_recording_warning": False,
+                "error": f"journalctl exit {result.returncode}"}
+    lines = result.stdout.splitlines()
 
     now = datetime.now(timezone.utc)
     for raw in reversed(lines):
@@ -355,7 +364,7 @@ class HLTVHandler(BaseHTTPRequestHandler):
             self.send_json(400, {"error": "Invalid port number"})
             return None, None
         if port not in VALID_PORTS:
-            self.send_json(400, {"error": "Port must be 27020-27044"})
+            self.send_json(400, {"error": "Port must be 27020-27043"})
             return None, None
         return port, parts[2]
 

@@ -23,9 +23,9 @@ def label_maps() -> tuple[dict, dict]:
 
 def listing(team: int | None = None) -> list[dict]:
     """Uploaded demos, newest first, each with its team name and match label."""
-    where, params = "", []
+    where, params = "WHERE d.stored_name IS NOT NULL", []
     if team:
-        where, params = "WHERE d.team_id=%s", [team]
+        where, params = where + " AND d.team_id=%s", [team]
     rows = db.query_all(
         "SELECT d.*, t.name AS team_name FROM lan_demos d "
         f"LEFT JOIN lan_teams t ON t.id = d.team_id {where} ORDER BY d.uploaded_at DESC",
