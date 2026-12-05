@@ -1,11 +1,20 @@
-{#- The one header on every lan-web page. The static front page carries the same
-    labels in the same order, so keep the two in step. -#}
+{#- The one header on every page, lan-web's and the static build's (static_site,
+    where the script fills in the session). test_header_parity.py holds them equal. -#}
+{%- set _static = static_site is defined and static_site -%}
 {%- set _home = home or request.base_url -%}
 {%- set _here = request.url.path ~ ('?' ~ request.url.query if request.url.query else '') -%}
 {%- set _primary = primary_nav if primary_nav is defined else (active_page if active_page is defined else '') -%}
 {%- set _admin = is_admin is defined and is_admin -%}
+{%- set _in = session_user is defined and session_user -%}
+{%- set _ident = ident if (ident is defined and ident) else none -%}
 {%- if _primary == 'briefing' %}{% set _primary = 'home' %}{% endif -%}
 {%- if request.url.path.startswith('/admin') %}{% set _primary = 'admin' %}{% endif -%}
+{#- Every edition, newest first; the first is the one lan-web's pages belong to. -#}
+{%- set _editions = editions if editions is defined else [
+      ('', 'Philly 2027', 'denver-2027'),
+      ('2026/', 'Philly 2026', 'philly-2026'),
+      ('2025/', 'Philly 2025', 'philly-2025')] -%}
+{%- set _edition_here = edition_page if edition_page is defined else _editions[0][2] -%}
 {%- macro top(href, label, key) -%}
   <a href="{{ href }}"{% if _primary == key %} class="on" aria-current="page"{% endif %}>{{ label }}</a>
 {%- endmacro -%}
@@ -21,23 +30,41 @@
       {{ top(url_for('teams'), 'Teams', 'teams') }}
       {{ top(url_for('announcements'), 'News', 'announcements') }}
       {{ top(url_for('rules'), 'Rules', 'rules') }}
-      {% if _admin %}<a href="{{ url_for('admin') }}" class="staff{{ ' on' if _primary == 'admin' }}"{% if _primary == 'admin' %} aria-current="page"{% endif %}>Staff</a>{% endif %}
+      {% if _admin or _static %}<a id="nav-staff" href="{{ url_for('admin') }}" class="staff{{ ' on' if _primary == 'admin' }}"{% if _primary == 'admin' %} aria-current="page"{% endif %}{% if _static %} hidden{% endif %}>Staff</a>{% endif %}
     </div>
-    {% if session_user is defined and session_user %}
-    <span class="who"><b class="who-name">{{ session_user.discord_name }}</b>{% if ident is defined and ident %} ·
-      <a href="{{ url_for('team', team_id=ident.team_id) }}" title="Your team: roster, schedule and bracket">{{ ident.team_name }}{% if ident.is_captain %} (CPT){% endif %}</a>{% endif %}
-      <form class="signout" method="post" action="{{ url_for('logout') }}?next={{ _here|urlencode }}"><button type="submit">sign out</button></form></span>
-    {% else %}
-    <a class="who" href="{{ url_for('login') }}?next={{ _here|urlencode }}">Sign in<span class="who-long"> with <b>Discord</b></span></a>
+    {% if _static or not _in %}
+    <a class="who" id="nav-signin" href="{{ url_for('login') }}?next={{ _here|urlencode }}">Sign in<span class="who-long"> with <b>Discord</b></span></a>
+    {% endif %}
+    {% if _static or _in %}
+    <span class="who" id="nav-signedin"{% if _static %} hidden{% endif %}><b class="who-name" id="nav-who">{{ session_user.discord_name if _in }}</b>
+      {%- if _static or _ident %}<span class="who-team" id="nav-team"{% if _static %} hidden{% endif %}>· <a id="nav-team-link" href="{{ url_for('team', team_id=_ident.team_id) if _ident }}" title="Your team: roster, schedule and bracket">{% if _ident %}{{ _ident.team_name }}{% if _ident.is_captain %} (CPT){% endif %}{% endif %}</a></span>{% endif %}
+      <form class="signout" id="nav-signout" method="post" action="{{ url_for('logout') }}?next={{ _here|urlencode }}"><button type="submit">sign out</button></form></span>
     {% endif %}
   </div>
 </nav>
+<nav class="site-editions" aria-label="Editions">
+  <div class="site-wrap site-edrow">
+    <span class="site-edlabel">Editions</span>
+    {% for slug, label, key in _editions %}
+    <a class="site-chip{{ ' on' if key == _edition_here }}" href="{{ _home ~ slug }}"{% if key == _edition_here %} aria-current="page"{% endif %}>{{ label }}</a>
+    {% endfor %}
+  </div>
+</nav>
+{%- if not _static %}
+{#- The static pages paint from this before their own session check returns. #}
+<script nonce="{{ csp_nonce(request) }}">try{sessionStorage.setItem("wsdod-nav",JSON.stringify({{ {
+  'logged_in': true if _in else false, 'discord_name': session_user.discord_name if _in else none,
+  'team_id': _ident.team_id if _ident else none, 'team_name': _ident.team_name if _ident else none,
+  'is_captain': true if (_ident and _ident.is_captain) else false,
+  'is_admin': true if _admin else false}|tojson }}))}catch(e){}</script>
+{%- endif %}
 {#- The event-weekend sections hold only an earlier event's results until this
-    edition's schedule is drawn, so the public sees them from then on; staff always. -#}
+    edition's schedule is drawn, so nobody sees them before then, staff included;
+    staff reach those pages from /admin. -#}
 {%- macro sec(name, label, key) -%}
   <a href="{{ url_for(name) }}"{% if _primary == key %} class="on" aria-current="page"{% endif %}>{{ label }}</a>
 {%- endmacro %}
-{% if _admin or (schedule_drawn is defined and schedule_drawn) %}
+{% if not _static and schedule_drawn is defined and schedule_drawn %}
 <nav class="site-event" aria-label="Event weekend">
   <div class="site-wrap site-scroll">
     {{ sec('schedule', 'Group stage', 'schedule') }}

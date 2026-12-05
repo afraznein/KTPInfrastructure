@@ -21,7 +21,7 @@
    - .dayboard     : the per-day stats board (the structural answer to
                      "KTPR is not comparable across days")
    - .rolepill     : the four league positions (neutral — not status)
-   - .edbar        : the edition switcher (multi-year archive spine)
+   - .onpage-row   : an archive's in-page landmarks (the edition chips are in the header)
    - .bkt-maps     : maps-played footer row on bracket cards (veto.json)
    - .field/.fb-id : the feedback form (treatment from support-web)
 
@@ -110,44 +110,8 @@ a:focus-visible, button:focus-visible, summary:focus-visible { outline: 2px soli
 .mt8  { margin-top: 8px; }
 .mt16 { margin-top: 16px; }
 
-/* ---- top bar — STATIC by property requirement ---- */
-nav {
-  border-bottom: 1px solid var(--border);
-  background: rgba(16,20,7,0.72);
-  position: static;
-}
-/* The bar needs more than the 1180 content column, so on a nowrap row it spilled
-   past the viewport and scrolled the whole page on any window under ~2020px. It
-   gets its own width to stay on one line, and wraps rather than overflowing when
-   even that isn't enough. */
-nav .wrap { max-width: 1560px; }
-/* The upcoming edition's bar matches lan-web's column, so the brand does not jump
-   sideways when a visitor crosses to /teams or /registration. */
-body[data-edition="denver-2027"] nav .wrap { max-width: 1180px; }
-nav .row { display:flex; align-items:center; gap: 14px; min-height: 58px; flex-wrap: wrap; row-gap: 4px; }
-.brand { font-weight: 800; letter-spacing: 1px; font-size: 1.05rem; color: var(--text); white-space: nowrap; }
-a.brand:hover { color: var(--text); }
-.brand .k { color: var(--red); }
-nav .navlinks { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; row-gap: 4px; }
-nav .navlink[aria-current="page"] { color: var(--text); }
-nav .navauth { display: inline-flex; }
-nav .navauth[hidden] { display: none; }
-nav .navauth form { display: inline; margin: 0; }
-nav .navauth button {
-  background: none; border: 0; padding: 0; font: inherit; color: var(--blue); cursor: pointer;
-}
-nav .navauth button:hover { color: var(--blue-soft); }
-nav .spacer { flex: 1; }
-.sponsor-slot {
-  font-size: 0.72rem; font-weight: 700; letter-spacing: 0.4px;
-  color: var(--red-soft); border: 1px solid var(--red); border-radius: 999px;
-  padding: 4px 13px; white-space: nowrap; text-transform: none;
-}
-.sponsor-slot:hover { background: var(--red); color: #150b04; }
-
-nav .navlink { color: var(--dim); font-size: 0.82rem; letter-spacing: 0.6px; }
-nav .navlink:hover { color: var(--text); }
-body:not(.is-staff) .staff-only { display: none !important; }
+/* ---- top bar: lan-web's chrome.css, which build_site.py links on every page.
+   .who stays here because the award cards' names lean on it too. ---- */
 .who {
   display: inline-flex; align-items: center; gap: 8px;
   font-size: 0.72rem; color: var(--dim); letter-spacing: 0.4px;
@@ -155,31 +119,6 @@ body:not(.is-staff) .staff-only { display: none !important; }
   white-space: nowrap;
 }
 .who b { color: var(--text); font-weight: 700; }
-@media (max-width: 1200px) { nav .row { gap: 10px; } }
-/* Phones keep every link: they move to their own row and scroll sideways rather
-   than being hidden. The Support KTP pill gives way instead; the footer repeats it. */
-@media (max-width: 860px) {
-  nav .hidesm { display: none; }
-  nav .navlinks {
-    order: 10; flex: 1 0 100%; flex-wrap: nowrap; gap: 4px; overflow-x: auto;
-    margin: 0 -22px; padding: 2px 22px 6px; scrollbar-width: none;
-    -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain;
-  }
-  nav .navlinks::-webkit-scrollbar { display: none; }
-  nav .spacer { display: none; }
-  nav .navauth { margin-left: auto; }
-  nav .navlinks .navlink { white-space: nowrap; padding: 8px 10px; }
-  nav .navlinks .navlink:first-child { padding-left: 0; }
-}
-/* padding-block, not padding: .row shares its element with .wrap, whose side
-   padding keeps the brand off the screen edge. */
-@media (max-width: 640px) { nav .row { padding-block: 10px; gap: 8px 14px; } }
-/* brand and sign-in share the first row on a phone */
-@media (max-width: 480px) {
-  nav .row { column-gap: 10px; }
-  nav .brand { font-size: 0.9rem; letter-spacing: 0.4px; }
-  nav .navauth .wide, nav #nav-who { display: none; }
-}
 
 /* ---- shared bits (verbatim from the property) ---- */
 .eyebrow {
@@ -271,7 +210,6 @@ section.folded > .sec-head { margin-bottom: 0; }
 section.folded > .sec-body { display: none; }
 .panel.folded > .head { border-bottom: none; }
 .panel.folded > .body { display: none; }
-/* order keeps it right of the chips even though the switcher re-renders them */
 .foldall { margin-left: auto; order: 99; background: none; border: 1px solid var(--border); border-radius: 999px;
   color: var(--faint); font: inherit; font-size: 0.66rem; letter-spacing: 1.4px; text-transform: uppercase;
   padding: 4px 12px; cursor: pointer; }
@@ -855,13 +793,14 @@ input[type="file"] { font-size: 0.78rem; }
 .btn[disabled]:hover { background: var(--blue); border-color: var(--blue); }
 .btn.ghost[disabled]:hover { background: var(--inset); border-color: var(--border); }
 
-/* ---- edition switcher — the archive's spine. One row, static like the nav;
-   chips reuse the board-filter chip treatment. Rendered from #editions by JS
-   (adding an edition is a data change, not a markup change). ---- */
-.edbar { border-bottom: 1px solid var(--border); background: rgba(16,20,7,0.45); }
-.edbar .edrow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-top: 9px; padding-bottom: 9px; }
-.edlabel { font-size: 0.68rem; letter-spacing: 1.8px; text-transform: uppercase; color: var(--faint); margin-right: 4px; }
-.edchip-note { font-size: 0.68rem; color: var(--faint); letter-spacing: 0.4px; }
+/* ---- "On this page": an archive's own landmarks, the edition's status and the
+   fold control, at the top of its content. The edition chips are in the header. ---- */
+.onpage-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding-top: 12px; padding-bottom: 4px; }
+nav.onpage { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; }
+.onpage-label { font-size: 0.68rem; letter-spacing: 1.8px; text-transform: uppercase; color: var(--faint); }
+nav.onpage a { color: var(--dim); font-size: 0.82rem; letter-spacing: 0.4px; white-space: nowrap; }
+nav.onpage a:hover { color: var(--text); }
+.onpage-note { font-size: 0.68rem; color: var(--faint); letter-spacing: 0.4px; }
 
 /* ---- footer ---- */
 footer { border-top: 1px solid var(--border); padding: 32px 0 72px; color: var(--dim); font-size: 0.82rem; margin-top: 48px; }
@@ -930,55 +869,30 @@ body[data-stats="off"] [data-stats-link] { display: none; }
 </head>
 <body data-stats="on">
 
-<!-- Static header: property treatment, position:static. The upcoming edition's
-     links are the same labels, in the same order, as lan-web's header. -->
-<nav aria-label="Site">
-  <div class="wrap row">
-    <a class="brand" href="/"><span class="k">WSDoD</span> — World Series of DoD</a>
-    <span class="spacer"></span>
-    <div class="navlinks">
-      <a class="navlink" href="/" aria-current="page" data-ed="denver-2027">Home</a>
-      <a class="navlink" href="/registration" data-ed="denver-2027">Register</a>
-      <a class="navlink" href="/free-agents" data-ed="denver-2027">Free agents</a>
-      <a class="navlink" href="/teams" data-ed="denver-2027">Teams</a>
-      <a class="navlink" href="/announcements" data-ed="denver-2027">News</a>
-      <a class="navlink" href="/rules" data-ed="denver-2027">Rules</a>
-      <a class="navlink" href="#event" data-ed="philly-2026">Event</a>
-      <a class="navlink" href="#teams" data-ed="philly-2026">Teams</a>
-      <a class="navlink" href="#results" data-ed="philly-2026">Results</a>
-      <!-- Neither Stats nor Awards is data-stats-link any more -- both sections
-           now render something (a heading + placeholder, at minimum) whether
-           their gate is on or off, so there is never a case where the link
-           should vanish. data-stats-link still exists for #stats-25, below. -->
-      <a class="navlink" href="#stats" data-ed="philly-2026">Stats</a>
-      <a class="navlink" href="#awards" data-ed="philly-2026">Awards</a>
-      <a class="navlink" href="#rules" data-ed="philly-2026">Rules</a>
-      <a class="navlink" href="#archive" data-ed="philly-2026">Archive</a>
-      <!-- 2025's landmarks live inside the JS-rendered edition section, so these
-           point at ids that module sets rather than at sections of their own -->
-      <a class="navlink" href="#ed-record" data-ed="philly-2025">Event</a>
-      <a class="navlink" href="#ed-teams" data-ed="philly-2025">Teams</a>
-      <a class="navlink" href="#ed-results" data-ed="philly-2025">Results</a>
-      <a class="navlink" href="#ed-bracket" data-ed="philly-2025">Bracket</a>
-      <a class="navlink" href="#stats-25" data-stats-link data-ed="philly-2025">Stats</a>
-      <a class="navlink" href="#feedback" data-ed="philly-2026 philly-2025">Feedback</a>
-      <a class="navlink staff-only" href="/admin">Staff</a>
-    </div>
-    <span class="navauth" id="nav-signin"><a class="who" href="/login?next=%2F">Sign in<span class="wide"> with <b>Discord</b></span></a></span>
-    <span class="navauth who" id="nav-signedin" hidden><b id="nav-who"></b>
-      <form method="post" action="/logout?next=%2F" id="nav-signout"><button type="submit">sign out</button></form></span>
-    <a class="sponsor-slot hidesm" href="https://github.com/sponsors/afraznein">❤ Support KTP</a>
-  </div>
-</nav>
+<!-- The site header: lan-web's _site_header.html, rendered here by build_site.py. -->
+<!--site-header-->
 
-<!-- Edition switcher — the site carries every WSDoD edition; 2026 is the
-     default. Chips render from the #editions data block, so adding 2027 is a
-     data change. In production each edition is its own server-rendered route;
-     this client-side switch is the prototype's stand-in. -->
-<div class="edbar">
-  <div class="wrap edrow" role="group" aria-label="Choose an edition" id="edchips">
-    <span class="edlabel">Editions</span>
-  </div>
+<!-- An archive's own landmarks, under the header. The fold module wires up
+     everything an in-page nav link points at, and adds its control here. -->
+<div class="wrap onpage-row" data-ed="philly-2026 philly-2025">
+  <nav class="onpage" aria-label="On this page">
+    <span class="onpage-label">On this page</span>
+    <a href="#event" data-ed="philly-2026">Event</a>
+    <a href="#teams" data-ed="philly-2026">Teams</a>
+    <a href="#results" data-ed="philly-2026">Results</a>
+    <a href="#stats" data-ed="philly-2026">Stats</a>
+    <a href="#awards" data-ed="philly-2026">Awards</a>
+    <a href="#rules" data-ed="philly-2026">Rules</a>
+    <a href="#archive" data-ed="philly-2026">Archive</a>
+    <!-- 2025's landmarks are ids the edition module sets inside its rendered section -->
+    <a href="#ed-record" data-ed="philly-2025">Event</a>
+    <a href="#ed-teams" data-ed="philly-2025">Teams</a>
+    <a href="#ed-results" data-ed="philly-2025">Results</a>
+    <a href="#ed-bracket" data-ed="philly-2025">Bracket</a>
+    <a href="#stats-25" data-stats-link data-ed="philly-2025">Stats</a>
+    <a href="#feedback">Feedback</a>
+  </nav>
+  <span class="onpage-note"><!--edition-status--></span>
 </div>
 
 <div class="wrap">
@@ -3010,7 +2924,7 @@ field counts as pushing rather than failing:</span>
       <p><a href="https://ktpleague.gg/">KTP league</a> ·
         <a href="https://discord.gg/bDw2NmEFj2">WSDoD Discord</a> ·
         <a href="#feedback">Feedback</a></p>
-      <p><a href="https://support.ktpdod.com/">KTP — Keep the Practice</a></p>
+      <p><a href="https://ktpleague.gg/">KTP — Keep the Practice</a></p>
       <p class="mt8"><span class="accent">See you at the next one.</span></p>
     </div>
     <div class="col">
@@ -5035,7 +4949,6 @@ if (el25) {
   if (!edEl) return;
   var ED = JSON.parse(edEl.textContent);
   var current = ED.default;
-  var chipsWrap = document.getElementById("edchips");
   var edSection = document.getElementById("edition");
   var edHero = document.getElementById("ed-hero");
   var mockOn = document.getElementById("mock-on"), mockOff = document.getElementById("mock-off");
@@ -5439,36 +5352,6 @@ if (el25) {
       buildEdition(ed);
     }
     applyGate(ed);
-    renderChips();
-  }
-
-  function renderChips() {
-    chipsWrap.querySelectorAll(".chip, .edchip-note").forEach(function (n) { n.remove(); });
-    // An edition with an href lives on its own page, so the chip is a real
-    // link — that is what makes an edition shareable at all. Without one
-    // (the single-file prototype) it switches in place as before. One code
-    // path, so the preview and the built site behave the same.
-    ED.order.forEach(function (id) {
-      var ed = ED.editions[id];
-      if (!ed) return;
-      var here = id === current;
-      var b = el(!here && ed.href ? "a" : "button", "chip", ed.label);
-      if (!here && ed.href) {
-        b.href = ed.href;
-      } else {
-        b.setAttribute("aria-pressed", String(here));
-      }
-      if (here) b.setAttribute("aria-current", "page");
-      if (ed.status) b.title = ed.status;
-      if (!ed.href) {
-        b.addEventListener("click", function () {
-          if (id !== current) { setEdition(id); window.scrollTo(0, 0); }
-        });
-      }
-      chipsWrap.appendChild(b);
-    });
-    var st = ED.editions[current].status;
-    if (st) chipsWrap.appendChild(el("span", "edchip-note", st));
   }
 
   // Gate mock operates on the ACTIVE edition's flag. Absent in the built site —
@@ -5586,9 +5469,8 @@ if (el25) {
   window.addEventListener("hashchange", unfoldHash);
   unfoldHash();
 
-  // One control for the lot. Lives in the edition bar because that is the
-  // page's only other row of page-wide switches.
-  var bar = document.querySelector(".edbar .edrow");
+  // One control for the lot, beside the landmarks it folds.
+  var bar = document.querySelector(".onpage-row");
   if (bar) {
     var all = document.createElement("button");
     all.type = "button";
@@ -5635,11 +5517,9 @@ if (el25) {
 
   // The header's sign-in returns to this page, wherever on it the visitor was.
   var navIn = document.getElementById("nav-signin");
-  var navAs = document.getElementById("nav-signedin");
   var navOut = document.getElementById("nav-signout");
   function navLinks() {
-    var a = navIn && navIn.querySelector("a");
-    if (a) a.href = WS.loginHref(location.hash);
+    if (navIn) navIn.href = WS.loginHref(location.hash);
     if (navOut) navOut.action = WS.logoutHref(location.hash);
   }
   navLinks();
@@ -5651,10 +5531,8 @@ if (el25) {
 
   function render(v) {
     var s = v.s;
-    if (navIn) navIn.hidden = s.logged_in;
-    if (navAs) navAs.hidden = !s.logged_in;
-    var nwho = document.getElementById("nav-who");
-    if (nwho) nwho.textContent = s.display_name || s.discord_name || "";
+    // Only a real answer repaints the header; it keeps the last known state meanwhile.
+    if (window.WSHeader && !v.loading && !v.error) window.WSHeader.settle(s);
     if (fbOut) fbOut.hidden = s.logged_in;
     if (fbIn) fbIn.hidden = !s.logged_in;
     WS.identity(document.getElementById("fb-id"), "#feedback", "Sending as", false);
