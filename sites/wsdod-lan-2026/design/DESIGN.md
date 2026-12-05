@@ -71,9 +71,15 @@ its palette *from* WSDoD, so WSDoD adopting the property style is mostly a homec
 dodworldseries.com
 │
 ├── Header (STATIC — property requirement)
-│     brand "WSDoD — World Series of DoD" · Event · Teams · Results · Stats* · Rules ·
-│     Archive · Feedback · "part of KTP" pill → ktpdod.com
-│     (*absent when stats unpublished; all but Feedback are 2026-edition links)
+│     brand "WSDoD — World Series of DoD", a link to / · edition links · Staff* ·
+│     "Sign in with Discord" (back to this page) · Support KTP pill
+│     Philly 2027: Home · Register · Free agents · Teams · News · Rules, the same
+│       labels and order as lan-web's header
+│     Philly 2026: Event · Teams · Results · Stats · Awards · Rules · Archive · Feedback
+│     Philly 2025: Event · Teams · Results · Bracket · Stats · Feedback
+│     (*staff accounts only, from /api/session is_admin.) The build drops other
+│     editions' links. Under 860px the links scroll sideways on their own row and
+│     the Support KTP pill hides; the footer carries it.
 ├── Edition bar (§11)    — Philly 2026 (default) · Philly 2025 · Coming soon;
 │                          chips render from the #editions data block
 │
@@ -97,7 +103,8 @@ dodworldseries.com
 ├── § Archive            — Demos panel (242 HLTV + POV filing) · Broadcast panel (casters)
 ├── § Feedback           — Discord-attributed feedback form (§11); site-level,
 │                          shown for every edition
-└── Footer               — what this is · Discord · KTP link
+└── Footer               — what this is · elsewhere (KTP league, Discord, Feedback) ·
+                           Support KTP; the same three parts as lan-web's footer
 ```
 
 No JS is required for anything except the stats boards (render, day/map switch, row
