@@ -1,5 +1,6 @@
 {% extends "base.html" %}
-{% block title %}WSDoD / {{ edition_name() }} / Saturday Group Stage{% endblock %}
+{% block title %}Group stage · {{ edition_name() }} · WSDoD{% endblock %}
+{% block description %}Group-stage schedule and results for {{ edition_name() }}.{% endblock %}
 {% macro slot(seed, team) -%}
   {%- if team -%}<strong>{{ team.name }}</strong> <span style="color:var(--ink-faint);">#{{ seed }}</span>
   {%- else -%}<span style="color:var(--ink-faint);">Seed {{ seed }}</span>{%- endif -%}
@@ -7,9 +8,7 @@
 {% block content %}
   <section id="communique" class="chapter">
     <header class="chapter-head">
-      <div class="chapter-num">04</div>
-      <h2 class="chapter-title">Saturday Group Stage</h2>
-      <span class="chapter-stamp">GROUP STAGE / BO1</span>
+      <h1 class="chapter-title">Saturday Group Stage</h1>
     </header>
 
     <div class="chapter-body">

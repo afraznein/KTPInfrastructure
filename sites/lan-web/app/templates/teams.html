@@ -1,12 +1,11 @@
 {% extends "base.html" %}
-{% block title %}WSDoD / {{ edition_name() }} / Teams{% endblock %}
+{% block title %}Teams · {{ edition_name() }} · WSDoD{% endblock %}
+{% block description %}The teams registered for {{ edition_name() }} at the World Series of Day of Defeat, with their rosters.{% endblock %}
 {% block content %}
 
   <section id="order-of-battle" class="chapter">
     <header class="chapter-head">
-      <div class="chapter-num">02</div>
-      <h2 class="chapter-title">Teams</h2>
-      <span class="chapter-stamp">REGISTERED TEAMS</span>
+      <h1 class="chapter-title">Teams</h1>
     </header>
 
     <div class="chapter-body">
@@ -22,8 +21,8 @@
       {% endif %}
 
       {% if team_count == 0 %}
-      <div class="pending-note">
-        <strong style="font-family: var(--stencil); letter-spacing: 0.16em; color: var(--alert); display:block; margin-bottom:4px;">ROSTERS PENDING</strong>
+      <div class="pending-note neutral">
+        <strong style="display:block; margin-bottom:4px; color: var(--ink);">No teams yet</strong>
         Captains register their teams and invite their players. A team is listed here
         once staff approve its registration. <a href="{{ url_for('registration') }}">Team registration</a>.
       </div>
@@ -46,7 +45,7 @@
             </li>
             {% endfor %}
           </ol>
-          <div class="registered">{% if team.seed %}SEED {{ team.seed }}{% else %}SEED PENDING{% endif %}</div>
+          <div class="registered">{% if team.seed %}Seed {{ team.seed }}{% else %}Not seeded yet{% endif %}</div>
         </article>
         {% endfor %}
       </div>

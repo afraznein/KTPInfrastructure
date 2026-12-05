@@ -4,9 +4,10 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="color-scheme" content="dark">
-<meta name="theme-color" content="#171c0a">
-<meta name="robots" content="noindex">
-<title>{% block title %}Team registration{% endblock %} · WSDoD</title>
+{% block robots %}<meta name="robots" content="noindex">{% endblock %}
+<title>{% block title %}Team registration · {{ edition_name() }} · WSDoD{% endblock %}</title>
+{% set _title = self.title() %}{% set _desc %}{% block description %}Register a team or list yourself as a free agent for {{ edition_name() }} at the World Series of Day of Defeat.{% endblock %}{% endset %}
+{% include "_site_head.html" %}
 <link rel="stylesheet" href="{{ url_for('static', path='property.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', path='chrome.css') }}">
 <script src="{{ url_for('static', path='confirm.js') }}" defer></script>

@@ -1,13 +1,12 @@
 {% extends "base.html" %}
-{% block title %}WSDoD / {{ edition_name() }} / Rules &amp; Format{% endblock %}
+{% block title %}Rules · {{ edition_name() }} · WSDoD{% endblock %}
+{% block description %}Rules, format and code of conduct for {{ edition_name() }} at the World Series of Day of Defeat.{% endblock %}
 {% block content %}
 
   {% if schedule_drawn or is_admin %}
   <section class="chapter">
     <header class="chapter-head">
-      <div class="chapter-num">10</div>
-      <h2 class="chapter-title">Tournament Format</h2>
-      <span class="chapter-stamp">HOW THE WEEKEND IS WON</span>
+      <h1 class="chapter-title">Tournament Format</h1>
     </header>
     <div class="chapter-body regs">
       {% if not schedule_drawn %}<p class="pending-note">Staff view. Until the schedule is drawn the public sees only the settled facts below, not this format.</p>{% endif %}
@@ -40,7 +39,7 @@
   {% else %}
   <section class="chapter">
     <header class="chapter-head">
-      <h2 class="chapter-title">Tournament Format</h2>
+      <h1 class="chapter-title">Tournament Format</h1>
     </header>
     <div class="chapter-body regs">
       <div class="reg-section">
@@ -56,9 +55,7 @@
 
   <section class="chapter">
     <header class="chapter-head">
-      <div class="chapter-num">11</div>
       <h2 class="chapter-title">Tournament Rules</h2>
-      <span class="chapter-stamp">BINDING ON ALL UNITS</span>
     </header>
     <div class="chapter-body regs">
       <div class="reg-section">
@@ -110,9 +107,7 @@
 
   <section class="chapter">
     <header class="chapter-head">
-      <div class="chapter-num">12</div>
       <h2 class="chapter-title">Code of Conduct</h2>
-      <span class="chapter-stamp">ADULT COMPETITORS — IN GOOD FAITH</span>
     </header>
     <div class="chapter-body regs">
       <div class="reg-section">
@@ -154,7 +149,7 @@
         <div class="reg"><div class="reg-no">7.1</div><div class="reg-body">Staff may issue warnings, match/round forfeiture, temporary or permanent removal, or a ban from future events, based on severity and frequency.</div></div>
         <div class="reg"><div class="reg-no">8.1</div><div class="reg-body">By participating you agree to abide by this Code of Conduct. <em>Ignorance of the rules is not a valid defense.</em></div></div>
       </div>
-      <div class="regs-foot">Published from the WSDoD command archive; amendments reflected here on the next document refresh.</div>
+      <div class="regs-foot">Staff may update these rules before the event; any change is posted in <a href="{{ url_for('announcements') }}">News</a>.</div>
     </div>
   </section>
 

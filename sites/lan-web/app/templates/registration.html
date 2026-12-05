@@ -1,6 +1,8 @@
 {% extends "reg_base.html" %}
 {% set nav = 'teams' %}
-{% block title %}Team registration{% endblock %}
+{% block title %}Team registration · {{ edition_name() }} · WSDoD{% endblock %}
+{% block robots %}{% endblock %}
+{% block description %}Register a team for {{ edition_name() }} at the World Series of Day of Defeat.{% endblock %}
 {% block content %}
 <header class="hero">
   <div class="eyebrow">Team registration · {{ reg.edition_name }}</div>
@@ -18,8 +20,8 @@
     <h2>Sign up</h2>
   </div>
   <p class="prose mt8" id="field"><a href="{{ url_for('teams') }}"><b>{{ approved }}</b> approved team{{ '' if approved == 1 else 's' }}</a> on the Teams page{% if pending %} · {{ pending }} more awaiting staff approval{% endif %}.</p>
-  <p class="prose mt8" id="seats"><b>{{ seats.taken }}</b> confirmed player{{ '' if seats.taken == 1 else 's' }} of <b>{{ seats.total }}</b> seats{% if seats.full %} · <b>all seats are taken</b>{% endif %}.
-    <span class="hint">Every confirmed player takes a seat, substitutes included.</span></p>
+  <p class="prose mt8" id="seats"><b>{{ seats.taken }}</b> confirmed player{{ '' if seats.taken == 1 else 's' }} so far.
+    <span class="hint">The venue has {{ seats.total }} seats. Each team plays six at a time; substitutes share their team's seats.</span></p>
   {% if mine %}
   <p class="prose mt8">You are on <b>{{ mine.team_name }}</b>. <a href="{{ url_for('register_team') }}">Manage your registration</a>.</p>
   {% elif reg.open %}

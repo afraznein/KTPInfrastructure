@@ -48,7 +48,7 @@ def test_only_the_running_editions_schedule_counts_as_drawn(sdb, field):
 def test_no_schedule_shows_a_placeholder_and_no_old_results(client, sdb, field, path):
     _old_event(sdb)
     text = _text(client.get(path))
-    assert "will appear here once the schedule is drawn" in text
+    assert "will appear here once the event schedule is set" in text
     assert "Old approved" not in text
     assert "Old pending" not in text
 
@@ -67,11 +67,11 @@ def test_a_drawn_schedule_brings_the_pages_and_the_nav_back(client, sdb, field, 
     sched.materialize_matches()
     r = client.get("/schedule")
     text = _text(r)
-    assert "once the schedule is drawn" not in text
+    assert "once the event schedule is set" not in text
     assert "Staff 1" in text
     for path in HELD:
         assert f'href="http://testserver{path}"' in _nav(r)
-    assert "once the schedule is drawn" not in _text(client.get("/bracket"))
+    assert "once the event schedule is set" not in _text(client.get("/bracket"))
 
 
 def test_staff_still_get_the_working_page(client, sdb, field, monkeypatch):
@@ -79,7 +79,7 @@ def test_staff_still_get_the_working_page(client, sdb, field, monkeypatch):
     monkeypatch.setattr(auth, "is_admin", lambda request: True)
     r = client.get("/schedule")
     text = _text(r)
-    assert "once the schedule is drawn" not in text
+    assert "once the event schedule is set" not in text
     assert "the public sees a placeholder here" in text
     for path in HELD:
         assert f'href="http://testserver{path}"' in _nav(r)

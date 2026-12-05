@@ -1,6 +1,8 @@
 {% extends "reg_base.html" %}
 {% set nav = 'fa' %}
-{% block title %}Free agents{% endblock %}
+{% block title %}Free agents · {{ edition_name() }} · WSDoD{% endblock %}
+{% block robots %}{% endblock %}
+{% block description %}Players without a team for {{ edition_name() }}, and how to list yourself.{% endblock %}
 {% block content %}
 <header class="hero">
   <div class="eyebrow">Free agents · {{ reg.edition_name }}</div>

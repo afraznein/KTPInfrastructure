@@ -93,14 +93,16 @@ def test_every_title_is_found():
 def test_no_rendered_title_says_lan_2026_under_denver(denver):
     edition_titles = 0
     for name, src in _titles():
-        out = templates.env.from_string(src).render(team={"name": "Alpha"})
+        out = templates.env.from_string(src).render(
+            team={"name": "Alpha"}, teams=[{"display_name": "A"}, {"display_name": "B"}],
+            map="dod_anzio", edition_label="Denver 2027", held_title="Demos")
         assert "LAN 2026" not in out, (name, out)
         edition_titles += "Denver 2027" in out
     assert edition_titles >= 23, edition_titles
 
 
 def test_the_page_title_carries_the_edition(client, sdb, denver):
-    assert "<title>WSDoD / Denver 2027 / Teams</title>" in client.get("/teams").text
+    assert "<title>Teams · Denver 2027 · WSDoD</title>" in client.get("/teams").text
 
 
 # ── /me ───────────────────────────────────────────────────────────────────
