@@ -131,6 +131,7 @@ def test_repeat_from_the_same_person_is_refused_and_not_announced(client, fake_d
 
 def test_a_different_person_may_still_ask(client, fake_db, relay):
     fake_db.add("FROM lan_photos WHERE id", PHOTO)
+    fake_db.add("COUNT(*) AS n FROM lan_photo_removal_requests", {"n": 0})
     fake_db.add("FROM lan_photo_removal_requests",
                 lambda p: {"id": 1} if p[1] == DID else None)
     sign_in(client, OTHER, "someone")

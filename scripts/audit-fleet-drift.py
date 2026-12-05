@@ -73,6 +73,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from ktp_hostkeys import pinned_host_key_policy  # noqa: E402
 from audit_redact import redact_diagnostic, redact_snapshot  # noqa: E402
 import ktp_exit_codes  # noqa: E402
+import ktp_fleet_topology as _fleet_topology  # noqa: E402
 
 # The report is UTF-8 whatever the console's codepage is. reconfigure() in
 # preference to a fresh TextIOWrapper: wrapping .buffer leaves the old wrapper
@@ -574,15 +575,31 @@ def _host_prefix(h, per_port, ports):
     return None
 
 
-def compute_hltv_pairing(hosts, host_snapshots, base_port=HLTV_BASE_PORT):
+def _topology_ports(h):
+    """The host's instance ports from ktp_fleet_topology, matched by address; None if unknown.
+
+    Ports taken from the directories a snapshot found shift every later host's
+    mapping when one instance is missing, and nothing names the missing one.
+    """
+    if _fleet_topology is None:
+        return None
+    for g in _fleet_topology.GAME_HOSTS:
+        if h.get('host') and h.get('host') == g.ip:
+            return list(g.ports)
+    return None
+
+
+def compute_hltv_pairing(hosts, host_snapshots, base_port=HLTV_BASE_PORT, judged=None):
     """Check every instance's hltv_port/hltv_friendly against the fleet's order.
 
     The mapping is derived, never tabled: instance k (0-based; hosts in
     inventory order, ports ascending) pairs with base_port + k and is
-    friendly <host prefix><n>, n its 1-based position on its host.
+    friendly <host prefix><n>, n its 1-based position on its host. Ports come
+    from the inventory, else the fleet topology, else the snapshot's directories.
 
     Returns (findings, unchecked): findings are (host, key, expected, actual);
-    unchecked says why some instances could not be judged.
+    unchecked says why some instances could not be judged. If `judged` is a set,
+    the names of the hosts whose instances were judged are added to it.
     """
     findings, unchecked, plans = [], [], []
     index = 0
@@ -595,6 +612,8 @@ def compute_hltv_pairing(hosts, host_snapshots, base_port=HLTV_BASE_PORT):
         per_port, dirs = parse_hltv_pairing(snap.get(HLTV_SECTION, []) if looked else [])
         if h.get('ports'):
             ports = sorted(int(p) for p in h['ports'])
+        elif _topology_ports(h):
+            ports = sorted(_topology_ports(h))
         elif looked:
             ports = sorted(int(d) for d in dirs if d.isdigit())
         else:
@@ -614,6 +633,8 @@ def compute_hltv_pairing(hosts, host_snapshots, base_port=HLTV_BASE_PORT):
         if not looked:
             continue
         name = h['name']
+        if judged is not None:
+            judged.add(name)
         prefix = prefixes[name]
         own = prefix is not None and taken.count(prefix) == 1
         for pos, port in enumerate(ports):
@@ -936,16 +957,20 @@ def save_state(path, repo_drift_keys):
         print(f'WARN: could not save state file {path}: {e}', file=sys.stderr)
 
 
-def carry_forward(previous_keys, failed_hosts):
-    """Previous drift keys belonging to hosts this run could not snapshot.
+def carry_forward(previous_keys, failed_hosts, hltv_unjudged=()):
+    """Previous drift keys belonging to hosts this run could not look at.
 
     A host that failed SSH reports nothing, so without these its standing items
-    read as resolved, and return next week as new.
+    read as resolved, and return next week as new. The HLTV pairing can also skip
+    a reachable host (a missing section, or an unmappable host before it), so its
+    keys are kept for every host that check did not judge.
     """
     kept = set()
     for key in previous_keys:
         parsed = parse_drift_key(key)
-        if parsed and parsed[1] in failed_hosts:
+        if not parsed:
+            continue
+        if parsed[1] in failed_hosts or (parsed[0] == 'hltv' and parsed[1] in hltv_unjudged):
             kept.add(key)
     return kept
 
@@ -1024,7 +1049,8 @@ def main():
         print('ERROR: no successful snapshots', file=sys.stderr)
         sys.exit(ktp_exit_codes.COULD_NOT_LOOK)
 
-    hltv = compute_hltv_pairing(HOSTS, host_snapshots)
+    hltv_judged = set()
+    hltv = compute_hltv_pairing(HOSTS, host_snapshots, judged=hltv_judged)
     report, bm_items, fleet_items, repo_by_category = render_report(
         host_snapshots, errors, include_ignored=args.include_ignored, hltv=hltv
     )
@@ -1050,7 +1076,8 @@ def main():
         for item in items:
             current_keys.add(drift_item_key(item, cat))
     previous_keys = load_state(args.state) if args.state else set()
-    current_keys |= carry_forward(previous_keys, set(errors))
+    current_keys |= carry_forward(previous_keys, set(errors),
+                                  {h['name'] for h in HOSTS} - hltv_judged)
     new_keys = current_keys - previous_keys
     resolved_keys = previous_keys - current_keys
 

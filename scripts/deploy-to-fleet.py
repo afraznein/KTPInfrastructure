@@ -291,7 +291,7 @@ def deploy_to_instance(host_key: str, host_info: dict, port: int, artifacts: lis
 
 
 FAIL_STATUSES = ('md5_mismatch', 'ssh_fail', 'sftp_fail', 'rename_fail', 'deploy_error',
-                 'worker_crash')
+                 'worker_crash', 'interrupted')
 
 
 def print_summary(outcomes: list[Outcome], artifacts: list[Artifact], dry_run: bool,
@@ -429,8 +429,8 @@ def main():
     outcomes: list[Outcome] = []
     t0 = time.time()
 
-    # One connection per HOST, deploy all that host's ports sequentially through
-    # the same SSH session. Hosts run in parallel.
+    # One worker per HOST deploys that host's ports in turn, each port on its own
+    # SSH session. Hosts run in parallel.
     def host_worker(host_key: str) -> list[Outcome]:
         host_info = SERVERS[host_key]
         host_ports = [p for hk, p in target_instances if hk == host_key]

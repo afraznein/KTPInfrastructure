@@ -223,3 +223,47 @@ def test_the_snapshot_emits_the_pair_and_never_the_api_key(audit):
     assert dirs == ["27015", "27016"]
     assert per_port == {"27015": {"hltv_port": "27020", "hltv_friendly": "ATL1"},
                         "27016": None}
+
+
+# -- hosts the pairing check did not judge keep their standing items ----------
+
+def test_the_judged_set_names_only_hosts_whose_instances_were_checked(audit):
+    hosts = [{k: v for k, v in h.items() if k != "ports"} for h in HOSTS]
+    snaps = _fleet(audit)
+    del snaps["Dallas"]
+    judged = set()
+    audit.compute_hltv_pairing(hosts, snaps, judged=judged)
+    assert judged == {"Atlanta"}
+
+    judged = set()
+    audit.compute_hltv_pairing(HOSTS, _fleet(audit), judged=judged)
+    assert judged == {"Atlanta", "Dallas", "Chicago"}
+
+
+def test_an_unjudged_reachable_hosts_hltv_items_are_carried_not_resolved(audit):
+    """Dallas failed SSH and, with no ports, Chicago behind it could not be mapped."""
+    hltv_key = "hltv|Chicago|dod-27015 hltv_port|27025|27020"
+    sysctl_key = "sysctl|Chicago|vm.swappiness|10|60"
+    dallas_key = "sysctl|Dallas|vm.swappiness|10|60"
+    kept = audit.carry_forward({hltv_key, sysctl_key, dallas_key}, {"Dallas"},
+                               hltv_unjudged={"Dallas", "Chicago"})
+    assert kept == {hltv_key, dallas_key}
+    # Control: once Chicago is judged, its HLTV item can resolve.
+    assert audit.carry_forward({hltv_key}, {"Dallas"}, hltv_unjudged={"Dallas"}) == set()
+
+
+# -- ports from the fleet topology ----------------------------------------------
+
+def test_without_inventory_ports_the_topology_ports_name_a_missing_instance(audit):
+    """A host short one directory used to shift every later host's mapping."""
+    import ktp_fleet_topology as topo
+    a, d = topo.host("atlanta"), topo.host("dallas")
+    hosts = [{"name": "Atlanta", "group": "baremetal", "host": a.ip},
+             {"name": "Dallas", "group": "baremetal", "host": d.ip}]
+    base = audit.HLTV_BASE_PORT
+    atl = [(p, str(base + i), f"ATL{i + 1}") for i, p in enumerate(a.ports) if p != 27017]
+    dal = [(p, str(base + len(a.ports) + i), f"DAL{i + 1}") for i, p in enumerate(d.ports)]
+    snaps = {"Atlanta": _snapshot(audit, atl), "Dallas": _snapshot(audit, dal)}
+    findings, unchecked = audit.compute_hltv_pairing(hosts, snaps)
+    assert findings == [("Atlanta", "dod-27017 instance", "<present>", "<absent>")]
+    assert unchecked == []

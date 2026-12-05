@@ -121,6 +121,5 @@ def poll_close(request: Request):
 @router.post("/admin/poll/compute")
 def poll_compute(request: Request):
     auth.require_admin(request)
-    seeding.compute_and_store()
-    admin_audit.log_request(request, "seeds_compute", "seeds")
+    seeding.compute_and_store(request)
     return RedirectResponse(url=request.url_for("seeds"), status_code=303)

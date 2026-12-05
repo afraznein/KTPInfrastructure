@@ -144,6 +144,9 @@ MIGRATIONS_CHECK_STALE_SEC="${MIGRATIONS_CHECK_STALE_SEC:-172800}"
 # cleared long before the failed-unit sweep looks; the stamp it writes after each good
 # push is the work-done signal. Gated on the poller's state dir, which exists only where
 # the poller is installed.
+CARRIER_PURGE_CRON="${CARRIER_PURGE_CRON:-/etc/cron.d/ktp-credential-carrier-purge}"
+CARRIER_PURGE_STAMP="${CARRIER_PURGE_STAMP:-/var/lib/ktp-credential-carrier-purge/last-complete}"
+CARRIER_PURGE_STALE_SEC="${CARRIER_PURGE_STALE_SEC:-691200}"
 SUPPORT_PUSH_DIR="${SUPPORT_PUSH_DIR:-/var/lib/support-web}"
 SUPPORT_PUSH_STAMP="${SUPPORT_PUSH_STAMP:-/var/lib/support-web/last-push}"
 SUPPORT_PUSH_STALE_SEC="${SUPPORT_PUSH_STALE_SEC:-900}"
@@ -669,6 +672,27 @@ if [ -f "$MIGRATIONS_CHECK_TIMER_FILE" ]; then
     fi
 fi
 # <<< ktp-migrations-applied-check
+
+# >>> ktp-carrier-purge-work-done -- extracted verbatim by tests/unit/test_health_carrier_purge.py
+# The weekly purge stamps only after a complete real run, so a killed sweep, a failed
+# delete and a cron line that stopped firing all age the stamp. Gated on an enabled job;
+# a job enabled less than one window ago has not had its first Sunday yet.
+if [ -f "$CARRIER_PURGE_CRON" ] &&
+   grep -qE '^[^#]*ktp-credential-carrier-purge' "$CARRIER_PURGE_CRON" 2>/dev/null; then
+    carrier_now=$(date +%s)
+    if [ -f "$CARRIER_PURGE_STAMP" ]; then
+        carrier_epoch=$(stat -c %Y "$CARRIER_PURGE_STAMP" 2>/dev/null || echo 0)
+        if [ $(( carrier_now - carrier_epoch )) -gt "$CARRIER_PURGE_STALE_SEC" ]; then
+            down+=("ktp-carrier-purge=stale")
+        fi
+    else
+        carrier_cron_epoch=$(stat -c %Y "$CARRIER_PURGE_CRON" 2>/dev/null || echo 0)
+        if [ $(( carrier_now - carrier_cron_epoch )) -gt "$CARRIER_PURGE_STALE_SEC" ]; then
+            down+=("ktp-carrier-purge-stamp=absent")
+        fi
+    fi
+fi
+# <<< ktp-carrier-purge-work-done
 
 # >>> support-poller-push — extracted verbatim by tests/unit/test_health_support_poller_push.py
 if [ -d "$SUPPORT_PUSH_DIR" ]; then
@@ -1274,6 +1298,9 @@ HITREG_CLEAR_PERMILLE="${HITREG_CLEAR_PERMILLE:-5}"
 HITREG_MIN_CLEAN="${HITREG_MIN_CLEAN:-300}"
 HITREG_WINDOW_HOURS="${HITREG_WINDOW_HOURS:-48}"
 HITREG_STALE_DAYS="${HITREG_STALE_DAYS:-7}"
+# ktp_shot_detail_types on the fleet: a bitmask of (1 << match_type). Keep it equal
+# to the distributed dodserver.cfg, or the stale leg watches the wrong halves.
+HITREG_SHOT_DETAIL_TYPES="${HITREG_SHOT_DETAIL_TYPES:-23}"
 # stdin:  clean<TAB>registered<TAB>halves, one row (mysql -N -B). Empty/NULL
 #         sums (no scorable half in the window) read as zeros.
 # stdout: missed_permille<TAB>clean<TAB>registered<TAB>halves, only once
@@ -1285,9 +1312,9 @@ hitreg_reg_rows() {
 }
 # <<< ktp-hitreg-reg
 
-# The trailing window, and staleness against the matches that should
-# have been scorable. match_type 2 is KTPMatchHandler's 12-man -- the type the
-# fleet runs shot detail on (bitmask 4 = 1 << 2).
+# The trailing window, and staleness against the halves that should have been
+# scorable: every match type HITREG_SHOT_DETAIL_TYPES turns shot detail on for.
+case "$HITREG_SHOT_DETAIL_TYPES" in ''|*[!0-9]*) HITREG_SHOT_DETAIL_TYPES=23 ;; esac
 if hitreg_row=$(mysql hlstatsx -N -B -e "
         SELECT SUM(clean_hits), SUM(registered_300ms), COUNT(*)
         FROM ktp_hitreg_quality
@@ -1302,12 +1329,13 @@ if hitreg_row=$(mysql hlstatsx -N -B -e "
     done <<< "$(printf '%s\n' "$hitreg_row" | hitreg_reg_rows)"
     if stale=$(mysql hlstatsx -N -B -e "
             SELECT (SELECT COUNT(*) FROM ktp_matches
-                    WHERE match_type = 2 AND end_time >= NOW() - INTERVAL ${HITREG_STALE_DAYS} DAY),
+                    WHERE ((${HITREG_SHOT_DETAIL_TYPES} >> match_type) & 1) = 1
+                      AND end_time >= NOW() - INTERVAL ${HITREG_STALE_DAYS} DAY),
                    (SELECT COUNT(*) FROM ktp_hitreg_quality
                     WHERE clean_hits > 0 AND match_end >= NOW() - INTERVAL ${HITREG_STALE_DAYS} DAY)" 2>/dev/null); then
-        IFS=$'\t' read -r twelve_mans scorable <<< "$stale"
-        if [ "${twelve_mans:-0}" -gt 0 ] && [ "${scorable:-0}" -eq 0 ]; then
-            down+=("hitreg-reg=stale"); detail["hitreg-reg=stale"]="${twelve_mans} 12-man half(s) finished in the last ${HITREG_STALE_DAYS}d and none carried scorable shot detail -- the emitter, the flag, or the daemon stopped, and registration is unmeasured"
+        IFS=$'\t' read -r expected_halves scorable <<< "$stale"
+        if [ "${expected_halves:-0}" -gt 0 ] && [ "${scorable:-0}" -eq 0 ]; then
+            down+=("hitreg-reg=stale"); detail["hitreg-reg=stale"]="${expected_halves} half(s) with shot detail on finished in the last ${HITREG_STALE_DAYS}d and none carried scorable shot detail -- the emitter, the flag, or the daemon stopped, and registration is unmeasured"
         fi
     fi
 else
