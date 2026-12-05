@@ -1,13 +1,13 @@
 {% extends "reg_base.html" %}
 {% set nav = 'teams' %}
-{% block title %}Registered teams{% endblock %}
+{% block title %}Team registration{% endblock %}
 {% block content %}
 <header class="hero">
   <div class="eyebrow">Team registration · {{ reg.edition_name }}</div>
-  <h1>Registered <span class="accent">teams</span></h1>
+  <h1>Team <span class="accent">registration</span></h1>
   <p class="lede">A captain signs in with Discord and registers the team, then sends each player
     an invite link. A player is <b>confirmed</b> once they open their link, sign in and confirm
-    their SteamID. Teams appear here once staff approve them.</p>
+    their SteamID. Approved teams are listed on the <a href="{{ url_for('teams') }}">Teams page</a>.</p>
   {% include "_reg_terms.html" %}
 </header>
 
@@ -15,9 +15,9 @@
 
 <section>
   <div class="sec-head">
-    <h2>{{ teams|length }} team{{ '' if teams|length == 1 else 's' }}</h2>
-    {% if pending %}<span class="meta">{{ pending }} more awaiting staff approval</span>{% endif %}
+    <h2>Sign up</h2>
   </div>
+  <p class="prose mt8" id="field"><a href="{{ url_for('teams') }}"><b>{{ approved }}</b> approved team{{ '' if approved == 1 else 's' }}</a> on the Teams page{% if pending %} · {{ pending }} more awaiting staff approval{% endif %}.</p>
   <p class="prose mt8" id="seats"><b>{{ seats.taken }}</b> confirmed player{{ '' if seats.taken == 1 else 's' }} of <b>{{ seats.total }}</b> seats{% if seats.full %} · <b>all seats are taken</b>{% endif %}.
     <span class="hint">Every confirmed player takes a seat, substitutes included.</span></p>
   {% if mine %}
@@ -27,30 +27,6 @@
   <p class="hint mt8">No team? <a href="{{ url_for('free_agents') }}">List yourself as a free agent</a>.</p>
   {% else %}
   <div class="note-box">{{ reg.reason }}</div>
-  {% endif %}
-
-  {% if teams %}
-  <div class="teamgrid mt16">
-    {% for t in teams %}
-    <article class="panel teamcard">
-      <div class="head"><b>{{ t.name }}</b><span class="n">{{ t.tag or '' }}</span></div>
-      <div class="body">
-        <ol class="roster">
-          {% for p in t.players %}
-          <li><span class="num">{{ loop.index }}</span>
-            {% set league_url = profile_urls.get((t.id, p.display_name)) if profile_urls else none %}
-            <span class="nm">{% if league_url %}<a href="{{ league_url }}" rel="noopener" title="League profile on ktpleague.gg">{{ p.display_name }}</a>{% else %}{{ p.display_name }}{% endif %}</span>
-            {% if p.is_captain %}<span class="cpt">CPT</span>{% elif p.is_sub %}<span class="sub">SUB</span>{% endif %}</li>
-          {% else %}
-          <li><span class="hint">No confirmed players yet.</span></li>
-          {% endfor %}
-        </ol>
-      </div>
-    </article>
-    {% endfor %}
-  </div>
-  {% else %}
-  <p class="hint mt16">No teams yet.</p>
   {% endif %}
 </section>
 {% endblock %}

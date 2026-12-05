@@ -2,6 +2,7 @@
 {% block title %}WSDoD / {{ edition_name() }} / Rules &amp; Format{% endblock %}
 {% block content %}
 
+  {% if schedule_drawn or is_admin %}
   <section class="chapter">
     <header class="chapter-head">
       <div class="chapter-num">10</div>
@@ -9,6 +10,7 @@
       <span class="chapter-stamp">HOW THE WEEKEND IS WON</span>
     </header>
     <div class="chapter-body regs">
+      {% if not schedule_drawn %}<p class="pending-note">Staff view. Until the schedule is drawn the public sees only the settled facts below, not this format.</p>{% endif %}
       <div class="reg-section">
         <h3>Shape of the weekend</h3>
         <div class="reg"><div class="reg-no">FRI</div><div class="reg-body"><strong>Draft event</strong> — a standalone pickup tournament, open at the door. Independent of the weekend team competition.</div></div>
@@ -34,6 +36,23 @@
       </div>
     </div>
   </section>
+
+  {% else %}
+  <section class="chapter">
+    <header class="chapter-head">
+      <h2 class="chapter-title">Tournament Format</h2>
+    </header>
+    <div class="chapter-body regs">
+      <div class="reg-section">
+        <h3>What is settled so far</h3>
+        <div class="reg"><div class="reg-no">Dates</div><div class="reg-body">{% if known.starts_on %}{{ known.starts_on.strftime('%d %b %Y') }}{% if known.ends_on and known.ends_on != known.starts_on %} to {{ known.ends_on.strftime('%d %b %Y') }}{% endif %}{% else %}To be announced{% endif %}</div></div>
+        {% if known.venue %}<div class="reg"><div class="reg-no">Venue</div><div class="reg-body">{{ known.venue }}</div></div>{% endif %}
+        <div class="reg"><div class="reg-no">Teams</div><div class="reg-body">{% if known.team_cap %}Up to {{ known.team_cap }} teams{% else %}Team cap to be announced{% endif %}, up to {{ known.roster_max }} players each, substitutes included.</div></div>
+        <div class="reg"><div class="reg-no">Format</div><div class="reg-body">The format is set once the field is: how many groups, rounds and playoff places depends on how many teams register. It is posted here and in <a href="{{ url_for('announcements') }}">News</a> when the schedule is drawn. Last year's format is in the <a href="/2026/">2026 archive</a>.</div></div>
+      </div>
+    </div>
+  </section>
+  {% endif %}
 
   <section class="chapter">
     <header class="chapter-head">

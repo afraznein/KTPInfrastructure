@@ -160,15 +160,15 @@ def test_the_team_page_links_the_proven_player_and_not_the_typed_one(client, ros
     assert ">typed<" in page                      # still on the roster, as plain text
 
 
-def test_the_registered_teams_list_links_the_same_way(client, roster, league):
+def test_the_public_teams_list_links_the_same_way(client, roster, league):
     league.paths = {ID64_A: "/player/ace", ID64_B: "/player/typed"}
-    page = client.get("/registration").text
+    page = client.get("/teams").text
     assert LINK in page and "/player/typed" not in page
 
 
 def test_the_pages_render_plain_names_when_the_league_is_down(client, roster, league):
     league.fault = httpx.ConnectError("down")
-    for path in (f"/team/{roster}", "/registration"):
+    for path in (f"/team/{roster}", "/teams"):
         r = client.get(path)
         assert r.status_code == 200 and "ace" in r.text and "league.invalid" not in r.text
 
@@ -183,6 +183,6 @@ def test_a_pending_teams_page_asks_the_league_nothing(client, roster, league, sd
 
 def test_no_steamid_reaches_either_public_page(client, roster, league):
     league.paths[ID64_A] = "/player/ace"
-    for path in (f"/team/{roster}", "/registration"):
+    for path in (f"/team/{roster}", "/teams", "/registration"):
         page = client.get(path).text
         assert STEAM_A not in page and ID64_A not in page
