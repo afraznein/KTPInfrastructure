@@ -1,0 +1,82 @@
+"""The static build's <head>: icons and the share card ship in dist/ and every
+page links them by a path that resolves from where it sits.
+
+Run: python -m pytest sites/wsdod-lan-2026/tests -q
+"""
+import posixpath
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+SITE = Path(__file__).resolve().parents[1]
+
+
+@pytest.fixture(scope="module")
+def dist(tmp_path_factory):
+    """A real build into a copy, so the checkout's dist/ is untouched."""
+    root = tmp_path_factory.mktemp("site")
+    for name in ("build_site.py", "design", "sponsors", "lan-stats", "static"):
+        src = SITE / name
+        if src.is_dir():
+            shutil.copytree(src, root / name)
+    shutil.copy2(SITE / "build_site.py", root / "build_site.py")
+    subprocess.run([sys.executable, "-I", str(root / "build_site.py")], check=True,
+                   capture_output=True, cwd=root)
+    return root / "dist"
+
+
+def test_the_icon_and_share_card_ship(dist):
+    assert (dist / "favicon.ico").read_bytes()[:4] == b"\x00\x00\x01\x00"
+    png = (dist / "assets" / "share.png").read_bytes()
+    assert png[:8] == b"\x89PNG\r\n\x1a\n"
+    assert int.from_bytes(png[16:20], "big") == 1200 and int.from_bytes(png[20:24], "big") == 630
+    assert (dist / "assets" / "icon.svg").read_text(encoding="utf-8").startswith("<svg")
+
+
+def _pages(dist):
+    return [p for p in dist.rglob("index.html")]
+
+
+def test_every_page_links_icons_that_exist(dist):
+    pages = _pages(dist)
+    assert len(pages) > 3, "control: the build wrote the edition and match pages"
+    for page in pages:
+        html = page.read_text(encoding="utf-8")
+        head = html[:html.index("</head>")]
+        hrefs = re.findall(r'<link rel="(?:icon|apple-touch-icon)" href="([^"]+)"', head)
+        assert len(hrefs) == 3, page
+        here = page.parent.relative_to(dist).as_posix()
+        for href in hrefs:
+            target = posixpath.normpath(posixpath.join(here, href))
+            assert (dist / target).is_file(), (page, href)
+        assert 'property="og:image" content="https://dodworldseries.com/assets/share.png"' in head
+        assert 'name="twitter:card" content="summary_large_image"' in head
+
+
+@pytest.mark.parametrize("rel,title", [
+    ("index.html", "World Series of Day of Defeat · Philly 2027 · WSDoD"),
+    ("2026/index.html", "Results and stats · Philly 2026 · WSDoD"),
+    ("2025/index.html", "Results · Philly 2025 · WSDoD"),
+])
+def test_edition_titles_follow_the_shared_pattern(dist, rel, title):
+    html = (dist / rel).read_text(encoding="utf-8")
+    assert "<title>%s</title>" % title in html
+    assert re.search(r'<meta name="description" content="[^"]{40,}">', html)
+
+
+def test_a_static_file_may_not_replace_a_built_one(tmp_path):
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("build_site", SITE / "build_site.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    (tmp_path / "static" / "assets").mkdir(parents=True)
+    (tmp_path / "static" / "assets" / "site.css").write_text("x")
+    (tmp_path / "dist" / "assets").mkdir(parents=True)
+    (tmp_path / "dist" / "assets" / "site.css").write_text("built")
+    mod.STATIC_DIR = str(tmp_path / "static")
+    with pytest.raises(SystemExit):
+        mod.copy_static(str(tmp_path / "dist"))
