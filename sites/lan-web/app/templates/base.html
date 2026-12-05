@@ -10,58 +10,11 @@
 <title>{% block title %}WSDoD / {{ edition_name() }}{% endblock %}</title>
 <link rel="stylesheet" href="{{ url_for('static', path='property.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', path='site.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', path='chrome.css') }}">
 <script src="{{ url_for('static', path='confirm.js') }}" defer></script>
 </head>
 <body class="lan-site page-{{ active_page or 'home' }}" data-base="property" data-surface="{% block surface %}public{% endblock %}">
-{% macro sec(name, label, key) -%}
-  <a href="{{ url_for(name) }}" class="{{ 'on' if active_page == key }}"{% if active_page == key %} aria-current="page"{% endif %}>{{ label }}</a>
-{%- endmacro %}
-
-<nav aria-label="Site">
-  <div class="wrap row">
-    <a class="brand" href="{{ home or request.base_url }}"><span class="k">WSDoD</span> — LAN</a>
-    <span class="spacer"></span>
-    {% if session_user %}
-    <span class="who"><b>{{ session_user.discord_name }}</b>{% if ident %} ·
-      <a href="{{ url_for('team', team_id=ident.team_id) }}" title="Your team — roster, schedule &amp; bracket">{{ ident.team_name }}{% if ident.is_captain %} (CPT){% endif %}</a>{% endif %}
-      <form class="signout" method="post" action="{{ url_for('logout') }}"><button type="submit">sign out</button></form></span>
-    {% else %}
-    <a class="who" href="{{ url_for('login') }}">Sign in with <b>Discord</b></a>
-    {% endif %}
-  </div>
-</nav>
-{# Until this edition's schedule is drawn, these sections hold only an earlier event's results. #}
-{% set held = schedule_drawn is defined and not schedule_drawn and not is_admin %}
-<nav class="secnav" aria-label="Sections">
-  <div class="wrap row">
-    <a href="{{ home or request.base_url }}" class="{{ 'on' if active_page == 'briefing' }}"{% if active_page == 'briefing' %} aria-current="page"{% endif %}>Event info</a>
-    {{ sec('announcements', 'Announcements', 'announcements') }}
-    {{ sec('teams', 'Teams', 'teams') }}
-    {{ sec('mapskip', 'Map-skip vote', 'mapskip') }}
-    {{ sec('seeds', 'Seeding', 'seeds') }}
-    {% if not held %}
-    {{ sec('schedule', 'Group stage', 'schedule') }}
-    {{ sec('bracket', 'Playoffs', 'bracket') }}
-    {% endif %}
-    {{ sec('stations', 'Servers', 'stations') }}
-    {{ sec('watch', 'Watch', 'watch') }}
-    {% if not held %}{{ sec('placements', 'Placements', 'placements') }}{% endif %}
-    {{ sec('checkin', 'Check-in', 'checkin') }}
-    {% if not held %}{{ sec('demos', 'Demos', 'demos') }}{% endif %}
-    {{ sec('rules', 'Rules', 'rules') }}
-    {% if not held %}
-    {{ sec('awards', 'Awards', 'awards') }}
-    {{ sec('gallery', 'Photos', 'gallery') }}
-    {% endif %}
-    <a href="{{ url_for('match_reports_index') }}">Reports</a>
-    <a href="{{ url_for('lan_stats') }}">Stats</a>
-    {% if registration_enabled() %}
-    <a href="{{ url_for('registration') }}">Registration</a>
-    <a href="{{ url_for('free_agents') }}">Free agents</a>
-    {% endif %}
-    {% if is_admin %}<a href="{{ url_for('admin') }}" class="staff{{ ' on' if active_page == 'admin' }}">Staff</a>{% endif %}
-  </div>
-</nav>
+{% include "_site_header.html" %}
 {% block subnav %}{% endblock %}
 
 <main class="wrap lan-main">
@@ -82,11 +35,6 @@
   {% block content %}{% endblock %}
 </main>
 
-<div class="wrap">
-  <footer class="lan-foot">
-    WSDoD — World Series of Day of Defeat · on the KTP stack · updated {{ last_updated }}
-    {% include "_sponsor_strip.html" %}
-  </footer>
-</div>
+{% include "_site_footer.html" %}
 </body>
 </html>

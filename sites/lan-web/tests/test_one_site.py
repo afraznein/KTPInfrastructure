@@ -23,27 +23,31 @@ def quiet(fake_db):
     return fake_db
 
 
-def _secnav(html):
-    start = html.index('<nav class="secnav"')
+def _nav(html, cls="site-nav"):
+    start = html.index(f'<nav class="{cls}"')
     return html[start:html.index("</nav>", start)]
+
+
+def _secnav(html):
+    return _nav(html, "site-event")
 
 
 # ── G14: the two navigations know each other ─────────────────────────────
 def test_event_nav_offers_registration_once_it_is_switched_on(client, quiet, cfg):
     cfg(registration_enabled=True)
-    nav = _secnav(client.get("/rules").text)
+    nav = _nav(client.get("/rules").text)
     assert 'href="http://testserver/registration"' in nav
     assert 'href="http://testserver/free-agents"' in nav
 
 
 def test_event_nav_hides_registration_while_it_is_off(client, quiet, cfg):
     cfg(registration_enabled=False)
-    nav = _secnav(client.get("/rules").text)
+    nav = _nav(client.get("/rules").text)
     assert "/registration" not in nav and "/free-agents" not in nav
     assert "/teams" in nav  # control: the nav itself rendered
 
 
-def test_registration_nav_leads_to_the_event_pages(client, monkeypatch, fake_db):
+def test_registration_pages_carry_the_same_header(client, monkeypatch, fake_db):
     from app import registration as reg
     monkeypatch.setattr(reg, "public_teams", lambda: [])
     monkeypatch.setattr(reg, "pending_count", lambda: 0)
@@ -51,8 +55,10 @@ def test_registration_nav_leads_to_the_event_pages(client, monkeypatch, fake_db)
     monkeypatch.setattr(reg, "seats", lambda: {"taken": 0, "total": 108, "full": False})
     fake_db.add("FROM lan_settings", None)
     html = client.get("/registration").text
-    nav = html[html.index("<nav>"):html.index("</nav>")]
-    assert 'href="http://testserver/teams">Event pages' in nav
+    nav = _nav(html)
+    assert 'href="http://testserver/teams">Teams</a>' in nav
+    assert 'href="http://testserver/announcements">News</a>' in nav
+    assert "Event pages" not in html and "Registered teams" not in nav
 
 
 # ── G15: match reports are linked ────────────────────────────────────────
@@ -66,7 +72,9 @@ def test_reports_index_links_back_to_the_event(client, monkeypatch):
     monkeypatch.setattr(match_reports, "listing", lambda staff, published: [])
     html = client.get("/reports/").text
     assert "No reports yet" in html
-    assert 'href="http://testserver/schedule"' in html
+    assert '<a class="site-brand" href="http://testserver/">' in html
+    assert 'href="http://testserver/">Home</a>' in _nav(html)
+    assert "Event pages" not in html
 
 
 @pytest.mark.parametrize("name", ["schedule.html", "bracket.html"])
@@ -99,11 +107,12 @@ def test_an_unknown_zone_falls_back_rather_than_failing(cfg):
     assert common.now_local(NOON_UTC) == "17 JUL 2027 / 14:00 EDT"
 
 
-def test_the_page_footer_uses_the_configured_zone(client, quiet, cfg):
+def test_the_footer_carries_no_request_time(client, quiet, cfg):
+    """A per-request "updated" time read like a content date."""
     cfg(timezone="America/Denver", registration_enabled=False)
-    foot = client.get("/rules").text.split('class="lan-foot"', 1)[1]
-    assert " MDT" in foot or " MST" in foot
-    assert "EDT" not in foot
+    foot = client.get("/rules").text.split('class="site-foot"', 1)[1]
+    assert "What this is" in foot  # control: the footer rendered
+    assert " MDT" not in foot and " MST" not in foot and "updated" not in foot
 
 
 def test_the_timezone_setting_reads_lan_timezone(monkeypatch):

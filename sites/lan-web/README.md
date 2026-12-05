@@ -36,7 +36,10 @@ app/
   admin_audit.py lan_admin_audit writer + reader
   match_stats.py per-match scoreboard, gated on stats_published
   templates/     base.html (property look: static/property.css + site.css), admin_base.html
-                 (adds the staff bar; every /admin page extends it) + per-feature pages
+                 (adds the staff bar; every /admin page extends it) + per-feature pages.
+                 _site_header.html / _site_footer.html (+ static/chrome.css) are the one
+                 header and footer on every shell: base, reg_base and the report pages.
+                 The static front page carries the same labels; keep the two in step.
   registration.py  team registration rules: SteamID normalising, open/closed, invite tokens
   roster_history.py  past LAN teams + league history shown beside a registration
   free_agents.py   free-agent list reads; the public one never selects an unticked SteamID

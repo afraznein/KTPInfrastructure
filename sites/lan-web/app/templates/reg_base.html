@@ -8,42 +8,16 @@
 <meta name="robots" content="noindex">
 <title>{% block title %}Team registration{% endblock %} · WSDoD</title>
 <link rel="stylesheet" href="{{ url_for('static', path='property.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', path='chrome.css') }}">
 <script src="{{ url_for('static', path='confirm.js') }}" defer></script>
 </head>
 <body>
-<nav>
-  <div class="wrap row">
-    <a class="brand" href="{{ home }}"><span class="k">WSDoD</span> — World Series of DoD</a>
-    <span class="spacer"></span>
-    <a class="navlink" href="{{ home }}">Event</a>
-    <a class="navlink" href="{{ url_for('announcements') }}">Announcements</a>
-    <a class="navlink" href="{{ url_for('teams') }}">Event pages</a>
-    <a class="navlink{{ ' on' if nav == 'teams' }}" href="{{ url_for('registration') }}">Registered teams</a>
-    <a class="navlink{{ ' on' if nav == 'mine' }}" href="{{ url_for('register_team') }}">My team</a>
-    <a class="navlink{{ ' on' if nav == 'fa' }}" href="{{ url_for('free_agents') }}">Free agents</a>
-    {% if is_admin %}<a class="navlink" href="{{ url_for('admin_registration') }}">Staff</a>{% endif %}
-    {% if session_user %}
-    <span class="who"><b>{{ session_user.discord_name }}</b> <form class="signout" method="post" action="{{ url_for('logout') }}?next={{ request.url.path|urlencode }}"><button type="submit">sign out</button></form></span>
-    {% else %}
-    <a class="who" href="{{ url_for('login') }}?next={{ request.url.path|urlencode }}">Sign in with <b>Discord</b></a>
-    {% endif %}
-  </div>
-</nav>
+{% set primary_nav = 'fa' if nav == 'fa' else 'register' %}
+{% set event_row = false %}
+{% include "_site_header.html" %}
 <main class="wrap">
 {% block content %}{% endblock %}
 </main>
-<div class="wrap">
-  <footer class="split">
-    <div class="col">
-      <h4>What this is</h4>
-      <p>The World Series of Day of Defeat, a LAN for competitive DoD 1.3, on the KTP stack.</p>
-    </div>
-    <div class="col">
-      <h4>Elsewhere</h4>
-      <p><a href="{{ wsdod_discord }}">WSDoD Discord</a> ·
-        <a href="https://support.ktpdod.com/">KTP — Keep the Practice</a></p>
-    </div>
-  </footer>
-</div>
+{% include "_site_footer.html" %}
 </body>
 </html>

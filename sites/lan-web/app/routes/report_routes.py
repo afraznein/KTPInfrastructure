@@ -6,7 +6,7 @@ sees released batches; for the current edition, only once stats_published is
 on. A past edition's released reports stay public."""
 from fastapi import APIRouter, HTTPException, Request
 
-from .. import config, match_reports, report_stats
+from .. import common, config, match_reports, report_stats
 from ..templating import templates
 
 router = APIRouter()
@@ -28,7 +28,7 @@ def reports_index(request: Request):
         days.setdefault(r["day"], []).append(r)
     return templates.TemplateResponse(
         request, "match_report_index.html",
-        {"days": days, "is_staff": staff, "published": published,
+        {**common.nav_ctx(request), "days": days, "is_staff": staff, "published": published,
          "held": match_reports.held() if staff else []},
         headers=_HEADERS)
 
@@ -47,7 +47,7 @@ def stats_page(request: Request, edition: str = "", sort: str = "kills"):
     sort = sort if sort in report_stats.SORTS else "kills"
     return templates.TemplateResponse(
         request, "stats.html",
-        {"board": board, "players": report_stats.ordered(board["players"], sort), "sort": sort,
+        {**common.nav_ctx(request), "board": board, "players": report_stats.ordered(board["players"], sort), "sort": sort,
          "edition": ed, "is_staff": staff,
          "edition_label": (config.edition_name() if ed == config.edition()
                            else config.edition_label(ed)),
@@ -62,7 +62,7 @@ def _render(request: Request, match_key: str, section: str):
     row = match_reports.report_row(match_key.strip(), staff, published)
     if not row:
         raise HTTPException(404, _HIDDEN)
-    ctx = match_reports.page(row)
+    ctx = {**common.nav_ctx(request), **match_reports.page(row)}
     ctx.update(section=section, is_staff=staff, published=published,
                preview=not match_reports.publicly_visible(row, published))
     return templates.TemplateResponse(request, "match_report.html", ctx,

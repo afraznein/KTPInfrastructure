@@ -1,0 +1,69 @@
+/* The shared header and footer (_site_header.html, _site_footer.html). Loaded by
+   every shell, including the report pages, which do not load property.css, so it
+   carries its own tokens and does not lean on .wrap or .brand from either sheet. */
+:root {
+  --c-bg: #171c0a; --c-inset: #101407; --c-border: #3d432b;
+  --c-text: #eae7d4; --c-dim: #b6b299; --c-faint: #98947c;
+  --c-red: #d0513b; --c-red-soft: #e07a63; --c-blue: #819746; --c-blue-soft: #9fb45c;
+  --c-mono: "JetBrains Mono", ui-monospace, "Cascadia Code", Consolas, Menlo, monospace;
+}
+.site-wrap { max-width: 1180px; margin: 0 auto; padding-inline: 22px; width: 100%; box-sizing: border-box; }
+@media (max-width: 480px) { .site-wrap { padding-inline: 16px; } }
+
+nav.site-nav { border-bottom: 1px solid var(--c-border); background: rgba(16,20,7,0.72); font-family: var(--c-mono); }
+.site-row { display: flex; align-items: center; gap: 6px 18px; min-height: 58px; flex-wrap: wrap; padding-block: 8px; }
+.site-brand { font-weight: 800; letter-spacing: 1px; font-size: 1.05rem; color: var(--c-text); white-space: nowrap; text-decoration: none; }
+.site-brand .k { color: var(--c-red-soft); }
+.site-brand:hover { color: var(--c-text); text-decoration: none; }
+.site-links { display: flex; align-items: center; gap: 4px 16px; flex: 1; justify-content: flex-end; flex-wrap: wrap; }
+.site-links a { color: var(--c-dim); font-size: 0.82rem; letter-spacing: 0.4px; white-space: nowrap; text-decoration: none; padding: 4px 0; border-bottom: 2px solid transparent; }
+.site-links a:hover { color: var(--c-text); text-decoration: none; }
+.site-links a.on { color: var(--c-text); border-bottom-color: var(--c-blue); }
+.site-links a.staff { color: var(--c-red-soft); }
+.site-nav .who {
+  display: inline-flex; align-items: center; gap: 8px;
+  font-size: 0.72rem; color: var(--c-dim); letter-spacing: 0.4px;
+  border: 1px solid var(--c-border); border-radius: 999px; padding: 6px 13px;
+  white-space: nowrap; text-decoration: none;
+}
+.site-nav .who b { color: var(--c-text); font-weight: 700; }
+.site-nav .who a { color: var(--c-blue-soft); }
+.site-nav .signout { display: inline; margin: 0; }
+.site-nav .signout button { background: none; border: 0; padding: 0; margin: 0; font: inherit; min-height: 0;
+  color: inherit; text-decoration: underline; cursor: pointer; }
+
+nav.site-event { border-bottom: 1px solid var(--c-border); background: transparent; font-family: var(--c-mono); }
+.site-scroll { display: flex; align-items: center; gap: 4px 6px; flex-wrap: wrap; padding-block: 8px; }
+.site-scroll a {
+  font-size: 0.8rem; letter-spacing: 0.3px; color: var(--c-dim); text-decoration: none;
+  border: 1px solid transparent; border-radius: 999px; padding: 3px 11px; white-space: nowrap;
+}
+.site-scroll a:hover { color: var(--c-text); border-color: var(--c-border); }
+.site-scroll a.on { color: var(--c-text); border-color: var(--c-blue); }
+
+.site-nav a:focus-visible, .site-event a:focus-visible, .site-foot a:focus-visible,
+.site-nav button:focus-visible { outline: 2px solid var(--c-blue-soft); outline-offset: 2px; }
+
+/* Phones: brand and sign-in share the first line, and each link row is one
+   line that scrolls sideways, so the nav never takes the first screen. */
+@media (max-width: 640px) {
+  .site-row { gap: 6px 10px; min-height: 0; }
+  .site-brand { font-size: 0.95rem; letter-spacing: 0.4px; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .site-nav .who { white-space: normal; flex-wrap: wrap; max-width: 100%; overflow-wrap: anywhere; padding: 5px 11px; }
+  .site-links { order: 3; flex: 0 0 100%; justify-content: flex-start; flex-wrap: nowrap; overflow-x: auto;
+    -webkit-overflow-scrolling: touch; scrollbar-width: none; gap: 0 18px; }
+  .site-links::-webkit-scrollbar, .site-scroll::-webkit-scrollbar { display: none; }
+  .site-links a { padding: 8px 0; }
+  .site-scroll { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; padding-block: 6px; }
+  .site-scroll a { padding: 6px 11px; }
+}
+
+footer.site-foot { border-top: 1px solid var(--c-border); padding: 32px 0 72px; margin-top: 48px;
+  color: var(--c-dim); font-size: 0.82rem; font-family: var(--c-mono); text-align: left; }
+.site-foot-cols { display: flex; flex-wrap: wrap; gap: 24px; justify-content: space-between; }
+.site-foot .col { max-width: 46ch; }
+.site-foot p { margin: 0; }
+.site-foot a { color: var(--c-blue-soft); }
+.site-foot-h { color: var(--c-text); font-size: 0.72rem; font-weight: 700; letter-spacing: 1.6px;
+  text-transform: uppercase; margin: 0 0 8px; }
+.site-foot .sponsor-strip { justify-content: flex-start; }

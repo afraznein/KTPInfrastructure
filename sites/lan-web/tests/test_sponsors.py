@@ -148,8 +148,8 @@ def test_lan_web_drops_a_link_that_is_not_https(tmp_path, monkeypatch):
     assert [s["name"] for s in got] == ["X"] and got[0]["link"] is None
 
 
-def test_base_template_carries_the_strip():
-    src = Path(templates.env.loader.get_source(templates.env, "base.html")[1]).read_text(
+def test_the_shared_footer_carries_the_strip():
+    src = Path(templates.env.loader.get_source(templates.env, "_site_footer.html")[1]).read_text(
         encoding="utf-8")
     footer = src[src.index("<footer"):src.index("</footer>")]
     assert '{% include "_sponsor_strip.html" %}' in footer

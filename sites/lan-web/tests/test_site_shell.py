@@ -1,0 +1,135 @@
+"""Every lan-web shell (event pages, registration pages, report pages) carries the
+same header and footer: one brand, one label set in one order, and a sign-in
+link that comes back to the page it was clicked on."""
+import dataclasses
+import re
+from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
+
+import pytest
+
+from app import config, match_reports, report_stats
+from conftest import sign_in
+
+STATIC = Path(__file__).resolve().parents[1] / "app" / "static"
+LABELS = ["Home", "Register", "Free agents", "Teams", "News", "Rules"]
+
+
+@pytest.fixture
+def cfg(monkeypatch):
+    def set_(**kw):
+        monkeypatch.setattr(config, "settings", dataclasses.replace(config.settings, **kw))
+    return set_
+
+
+@pytest.fixture
+def pages(client, fake_db, monkeypatch, cfg):
+    """One page per shell, rendered against stand-ins."""
+    from app import registration as reg
+    cfg(registration_enabled=True)
+    fake_db.add("FROM lan_settings", None)
+    monkeypatch.setattr(reg, "public_teams", lambda: [])
+    monkeypatch.setattr(reg, "pending_count", lambda: 0)
+    monkeypatch.setattr(reg, "team_count", lambda: 0)
+    monkeypatch.setattr(reg, "seats", lambda: {"taken": 0, "total": 72, "full": False})
+    monkeypatch.setattr(match_reports, "access", lambda request: (False, False))
+    monkeypatch.setattr(match_reports, "listing", lambda staff, published: [])
+    monkeypatch.setattr(report_stats, "rows", lambda *a: [])
+
+    def get(path):
+        r = client.get(path)
+        assert r.status_code == 200, (path, r.text[:300])
+        return r.text
+    return get
+
+
+SHELLS = ["/rules", "/registration", "/reports/", "/stats?edition=x"]
+
+
+def _nav(html, cls="site-nav"):
+    start = html.index(f'<nav class="{cls}"')
+    return html[start:html.index("</nav>", start)]
+
+
+def _labels(nav):
+    links = nav.split('class="site-links"', 1)[1]
+    return re.findall(r">([^<>]+)</a>", links)
+
+
+@pytest.mark.parametrize("path", SHELLS)
+def test_every_shell_has_the_same_brand_and_labels_in_order(pages, path):
+    nav = _nav(pages(path))
+    assert '<a class="site-brand" href="http://testserver/"><span class="k">WSDoD</span> — World Series of DoD</a>' in nav
+    assert _labels(nav) == LABELS, path
+
+
+@pytest.mark.parametrize("path", SHELLS)
+def test_every_shell_has_the_three_part_footer(pages, path):
+    foot = pages(path).split('class="site-foot"', 1)[1]
+    for part in ("What this is", "Elsewhere", "Support KTP"):
+        assert part in foot, (path, part)
+    for href in ("https://ktpleague.gg/", "https://discord.gg/", "http://testserver/#feedback",
+                 "https://github.com/sponsors/afraznein"):
+        assert href in foot, (path, href)
+
+
+@pytest.mark.parametrize("path", SHELLS)
+def test_sign_in_returns_to_the_page_it_was_clicked_on(pages, path):
+    nav = _nav(pages(path))
+    href = re.search(r'<a class="who" href="([^"]+)">Sign in with <b>Discord</b>', nav).group(1)
+    url = urlsplit(href.replace("&amp;", "&"))
+    assert url.path == "/login"
+    assert parse_qs(url.query)["next"] == [path]
+
+
+def test_registration_links_leave_the_nav_while_registration_is_off(pages, cfg):
+    cfg(registration_enabled=False)
+    labels = _labels(_nav(pages("/rules")))
+    assert labels == ["Home", "Teams", "News", "Rules"]
+
+
+def test_the_current_page_is_marked(pages):
+    nav = _nav(pages("/rules"))
+    assert 'href="http://testserver/rules" class="on" aria-current="page">Rules</a>' in nav
+    assert nav.count('aria-current="page"') == 1
+
+
+def test_signed_in_shows_sign_out_carrying_next(client, fake_db, cfg):
+    cfg(registration_enabled=False)
+    fake_db.add("FROM lan_settings", None)
+    fake_db.add("FROM lan_players p", None)
+    fake_db.add("FROM lan_admins ORDER BY added_at", [])
+    sign_in(client, 7, "someone")
+    nav = _nav(client.get("/rules").text)
+    assert "<b>someone</b>" in nav and "Sign in with" not in nav
+    assert 'action="http://testserver/logout?next=/rules"' in nav
+    assert ">Staff</a>" not in nav
+
+
+def test_staff_get_the_staff_link_last(client, fake_db, cfg):
+    cfg(registration_enabled=False)
+    fake_db.add("FROM lan_settings", None)
+    fake_db.add("FROM lan_players p", None)
+    fake_db.add("FROM lan_admins ORDER BY added_at", [{"discord_id": 7, "label": "x"}])
+    sign_in(client, 7, "someone")
+    labels = _labels(_nav(client.get("/rules").text))
+    assert labels == ["Home", "Teams", "News", "Rules", "Staff"]
+
+
+def test_the_brand_is_not_flush_against_a_phone_edge():
+    """`nav .row { padding: 10px 0 }` under 640px wiped .wrap's side padding."""
+    prop = (STATIC / "property.css").read_text(encoding="utf-8")
+    assert "nav .row { padding-block: 10px;" in prop
+    assert not re.search(r"nav \.row\s*\{\s*padding:\s*10px 0", prop)
+    chrome = (STATIC / "chrome.css").read_text(encoding="utf-8")
+    assert re.search(r"\.site-wrap \{[^}]*padding-inline: 22px", chrome)
+    assert re.search(r"\.site-wrap \{ padding-inline: 16px; \}", chrome)
+
+
+def test_phone_link_rows_scroll_instead_of_stacking():
+    """Five rows of wrapped pills put the first heading below the fold on a phone."""
+    chrome = (STATIC / "chrome.css").read_text(encoding="utf-8")
+    phone = chrome.split("@media (max-width: 640px)", 1)[1]
+    for sel in (r"\.site-links", r"\.site-scroll"):
+        rule = re.search(sel + r" \{([^}]*)\}", phone).group(1)
+        assert "flex-wrap: nowrap" in rule and "overflow-x: auto" in rule, sel
