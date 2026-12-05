@@ -103,6 +103,17 @@ test('tick.js: the stall pacing worker is served', () => withServer({ isBusy: ()
   assert.match(await r.text(), /setInterval\(\(\) => postMessage\(0\), 10\)/);
 }));
 
+test('stall: one ticket may open two stall sessions, then 429, and other tickets still get a slot', () => withServer({ isBusy: () => false }, async (base) => {
+  const offer = (t) => fetch(`${base}/stall/offer?t=${t}`, { method: 'POST', body: 'not an sdp' });
+  const t = ticket(7, 'st');
+  assert.strictEqual((await offer(t)).status, 400);
+  assert.strictEqual((await offer(t)).status, 400);
+  const third = await offer(t);
+  assert.strictEqual(third.status, 429);
+  assert.deepStrictEqual(await third.json(), { error: 'this ticket has run its stall tests' });
+  assert.strictEqual((await offer(ticket(8, 'su'))).status, 400, 'another ticket is not refused');
+}));
+
 let busy = false;
 test('gates: no ticket 401, busy 409, second run inside 10 min 429, busy route open', () => withServer({ isBusy: () => busy }, async (base) => {
   assert.strictEqual((await fetch(`${base}/ping`)).status, 401);
