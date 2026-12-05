@@ -14,9 +14,7 @@ body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--
 a { color: var(--blue-soft); text-decoration: none; }
 a:hover { text-decoration: underline; }
 .wrap { max-width: 1120px; margin: 0 auto; padding: 24px 16px 48px; }
-.brand { display: flex; justify-content: space-between; align-items: center; gap: 12px;
-  border-bottom: 1px solid var(--border); padding-bottom: 12px; margin-bottom: 24px; }
-.brand b { color: var(--red); letter-spacing: .08em; }
+.crumbs { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 20px; }
 .pill { border: 1px solid var(--border); border-radius: 999px; padding: 2px 10px;
   font-size: .78rem; color: var(--dim); }
 .eyebrow { color: var(--blue-soft); font-size: .78rem; letter-spacing: .14em;

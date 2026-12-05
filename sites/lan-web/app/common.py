@@ -148,6 +148,27 @@ def base_ctx(request: Request, active: str = "") -> dict:
     }
 
 
+def nav_ctx(request: Request, active: str = "") -> dict:
+    """What the shared header needs, for pages that do not build base_ctx. Each
+    read is guarded on its own: the header must never be why a page fails."""
+    from . import event_field
+
+    def safe(read, fallback):
+        try:
+            return read()
+        except Exception:
+            return fallback
+
+    return {
+        "active_page": active,
+        "home": home_url(request),
+        "session_user": safe(lambda: auth.session_user(request), None),
+        "ident": safe(lambda: auth.current_identity(request), None),
+        "is_admin": safe(lambda: auth.is_admin(request), False),
+        "schedule_drawn": safe(event_field.schedule_drawn, False),
+    }
+
+
 def held_page(request: Request, ctx: dict, title: str, what: str):
     """The placeholder an event-weekend page shows the public while the running
     edition has no schedule, or None to render the page as usual.

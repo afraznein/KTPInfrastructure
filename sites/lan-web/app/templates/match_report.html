@@ -6,14 +6,17 @@
 <meta name="robots" content="noindex">
 <title>{{ teams[0].display_name }} vs {{ teams[1].display_name }} · {{ map }} · WSDoD match report</title>
 <link rel="stylesheet" href="{{ url_for('static', path='report.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', path='chrome.css') }}">
 </head>
 <body>
 {%- macro pct(v) -%}{{ '—' if v is none else '%.1f%%'|format(v * 100) }}{%- endmacro -%}
 {%- macro num(v) -%}{{ '—' if v is none else '{:,}'.format(v) }}{%- endmacro -%}
 {%- macro signed(v) -%}{{ '—' if v is none else '%+d'|format(v) }}{%- endmacro -%}
+{% set primary_nav = 'reports' %}
+{% include "_site_header.html" %}
 <div class="wrap">
-  <div class="brand"><span><b>WSDoD</b> · World Series of DoD</span>
-    <a class="pill" href="{{ url_for('match_reports_index') }}">All reports</a></div>
+  <p class="crumbs"><a class="pill" href="{{ url_for('match_reports_index') }}">All reports</a>
+    <a class="pill" href="{{ url_for('lan_stats') }}">Player stats</a></p>
 
   <div class="eyebrow">Match report{% if day %} · {{ day }}{% endif %}</div>
   <h1>{{ teams[0].display_name }}<span class="vs">vs</span>{{ teams[1].display_name }}</h1>
@@ -88,5 +91,6 @@
   {% endif %}
   {% endif %}
 </div>
+{% include "_site_footer.html" %}
 </body>
 </html>

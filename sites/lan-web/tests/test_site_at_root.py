@@ -38,7 +38,7 @@ PROBE = textwrap.dedent(
                 "is_site": r.text.strip() == "WSDOD-SITE",
                 "location": r.headers.get("location", ""),
                 "links_lan": 'href="/lan"' in r.text or 'href="http://testserver/lan"' in r.text,
-                "event_info_home": 'href="http://testserver/" class="">Event info' in r.text,
+                "event_info_home": 'href="http://testserver/">Home</a>' in r.text,
             }
         except Exception as exc:
             # The handler ran and hit the absent DB: that is "route reached",

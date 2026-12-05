@@ -109,7 +109,12 @@ def test_both_page_shells_load_the_behaviour_script(base):
     assert "confirm.js" in (TEMPLATES / base).read_text(encoding="utf-8")
 
 
-@pytest.mark.parametrize("base", ["base.html", "reg_base.html", "invite.html"])
+@pytest.mark.parametrize("base", ["base.html", "reg_base.html"])
+def test_both_page_shells_use_the_shared_header(base):
+    assert '{% include "_site_header.html" %}' in (TEMPLATES / base).read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("base", ["_site_header.html", "invite.html"])
 def test_sign_out_is_a_post_form(base):
     src = (TEMPLATES / base).read_text(encoding="utf-8")
     assert re.search(r"""<form[^>]*method="post"[^>]*url_for\('logout'\)""", src)
