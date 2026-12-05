@@ -264,8 +264,13 @@ ssh "$USER@$HOST" "systemctl restart $UNIT && sleep 3 && systemctl is-active $UN
 echo
 echo "== verify: serving, and in sync =="
 ssh "$USER@$HOST" "curl -sS -o /dev/null -w 'lan-web http %{http_code}\n' http://127.0.0.1:8099/"
-ssh "$USER@$HOST" "curl -sS -w '\n' http://127.0.0.1:8099/health" || true
 set +e
+HEALTH="$(ssh "$USER@$HOST" "curl -sS -m 10 -w '\n%{http_code}' http://127.0.0.1:8099/health")"
+echo "$HEALTH"
+HEALTH_ARGS=()
+[ "$ALLOW_PENDING" -eq 1 ] && HEALTH_ARGS=(--allow-behind)
+printf '%s\n' "$HEALTH" | python3 "$REPO_ROOT/scripts/ktp-lan-web-health.py" "${HEALTH_ARGS[@]}"
+HEALTH_RC=$?
 python3 "$REPO_ROOT/scripts/ktp-lan-web-drift.py"; VERIFY_RC=$?
 set -e
 # The deploy already happened; a nonzero here is a report, not a reason to die
@@ -276,4 +281,8 @@ case "$VERIFY_RC" in
   3) echo "post-deploy: BOX-ONLY files remain — see above" >&2 ;;
   *) echo "post-deploy: drift check did not run (exit $VERIFY_RC)" >&2 ;;
 esac
+if [ "$HEALTH_RC" -ne 0 ]; then
+  echo "post-deploy: the service is NOT healthy — see the health line above" >&2
+  exit 4
+fi
 exit "$VERIFY_RC"

@@ -168,7 +168,7 @@ if grep -qE 'parse=BROKEN|parse=MISSING|oldtype=armed' audit-report.md 2>/dev/nu
 fi
 
 # 3 and 4. Restart-drift, as a transition. Reduce the report to its stable
-#    lines: DRIFT findings verbatim, UNREACHABLE trimmed to host and exception
+#    lines: DRIFT and REPO findings verbatim, UNREACHABLE trimmed to host and exception
 #    class -- the redacted detail after it can differ between two identical
 #    outages and must not read as a change.
 before="$reasons"
@@ -177,7 +177,7 @@ if [ "$looked" != none ]; then
     if [ "$looked" = partial ] && [ "$reasons" = "$before" ]; then
         partial_reason "Restart-drift check" host "$(coverage_of '^hosts reached:' restart-drift.txt)"
     fi
-    cur="$(grep -E 'DRIFT:|UNREACHABLE' restart-drift.txt \
+    cur="$(grep -E '^REPO:|DRIFT:|UNREACHABLE' restart-drift.txt \
            | sed -E 's/(UNREACHABLE \([^)]*\)).*/\1/' | sort || true)"
     if [ -f "$prev" ]; then
         if [ "$cur" != "$(cat "$prev")" ]; then

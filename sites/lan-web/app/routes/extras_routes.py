@@ -139,7 +139,7 @@ def gallery_page(request: Request):
     rows = db.query_all(
         "SELECT ph.*, (SELECT p.display_name FROM lan_players p "
         "              WHERE p.discord_id = ph.uploaded_by ORDER BY p.id DESC LIMIT 1) "
-        "       AS roster_name FROM lan_photos ph "
+        "       AS roster_name FROM lan_photos ph WHERE ph.stored_name <> 'pending' "
         "ORDER BY ph.uploaded_at DESC, ph.id DESC"
     )
     ctx.update(photos=rows, can_upload=_may_post_photos(request),
@@ -204,7 +204,11 @@ async def gallery_upload(request: Request, file: UploadFile = File(...), caption
              su["discord_id"], common.client_ip(request), (su.get("discord_name") or "")[:64] or None),
         )
         stored = f"{pid:06d}.{ext}"
-        await run_in_threadpool(uploads.place, tmp, Path(settings.photo_dir) / stored)
+        try:
+            await run_in_threadpool(uploads.place, tmp, Path(settings.photo_dir) / stored)
+        except BaseException:
+            db.execute("DELETE FROM lan_photos WHERE id=%s", (pid,))
+            raise
     finally:
         await run_in_threadpool(uploads.discard, tmp)
     db.execute("UPDATE lan_photos SET stored_name=%s WHERE id=%s", (stored, pid))

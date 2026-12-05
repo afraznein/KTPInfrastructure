@@ -31,6 +31,9 @@ CREATE TABLE lan_bracket (
 CREATE TABLE lan_seed_ballots (
   voting_team_id INTEGER, ranked_team_id INTEGER, rank_pos INTEGER, submitted_by INTEGER);
 CREATE TABLE lan_settings (k TEXT PRIMARY KEY, v TEXT);
+CREATE TABLE lan_veto (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, mkey TEXT, step_no INTEGER, actor TEXT, action TEXT,
+  map TEXT, side TEXT, by_discord INTEGER, UNIQUE (mkey, step_no));
 """
 
 
@@ -85,6 +88,19 @@ class SqliteDB:
     def execute(self, sql, params=None):
         return self._run(sql, params).lastrowid
 
+    def execute_all(self, statements):
+        first = None
+        self.conn.execute("BEGIN")
+        try:
+            for sql, params in statements:
+                n = self._run(sql, params).lastrowid
+                first = n if first is None else first
+        except Exception:
+            self.conn.execute("ROLLBACK")
+            raise
+        self.conn.execute("COMMIT")
+        return first
+
     @contextmanager
     def get_conn(self):
         yield Conn(self.conn)
@@ -101,7 +117,7 @@ class SqliteDB:
 @pytest.fixture
 def sdb(monkeypatch):
     s = SqliteDB()
-    for fn in ("query_one", "query_all", "execute", "get_conn"):
+    for fn in ("query_one", "query_all", "execute", "execute_all", "get_conn"):
         monkeypatch.setattr(db, fn, getattr(s, fn))
     return s
 

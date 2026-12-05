@@ -1,7 +1,11 @@
 #!/usr/bin/env python3
 """Load per-match scoreboards into ktp_lan, from a JSON the stats build emits.
 
-    python tools/load_match_scoreboard.py match-scoreboard.json [--dry-run]
+    python tools/load_match_scoreboard.py match-scoreboard.json [--dry-run] [--edition NAME]
+
+The file's edition decides who may see its scoreboards, so a file for any
+edition but the running one (LAN_EDITION) is refused unless --edition names
+it again to confirm.
 
 Why a file rather than a query: the stats live in hlstatsx_lan on the data
 server and lan-web connects as ktp_lan with no privilege there, so the endpoint
@@ -44,6 +48,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from app import db  # noqa: E402
+from app.config import settings  # noqa: E402
 
 COUNTERS = ("kills", "deaths", "headshots", "damage", "flags", "assists",
             "best_streak")
@@ -75,10 +80,13 @@ def rows_of(m: dict) -> list[tuple]:
     return out
 
 
-def load(data: dict, dry_run: bool = False) -> tuple[int, int]:
+def load(data: dict, dry_run: bool = False, confirm_edition: str = "") -> tuple[int, int]:
     edition = data.get("edition") or ""
     if not edition:
         raise ValueError("no edition in that file")
+    if edition != settings.edition and confirm_edition != edition:
+        raise ValueError(f"that file is for {edition!r} and the running edition is "
+                         f"{settings.edition!r}; pass --edition {edition} to load it anyway")
     matches = data.get("matches") or []
     if not matches:
         raise ValueError("no matches in that file")
@@ -112,14 +120,24 @@ def load(data: dict, dry_run: bool = False) -> tuple[int, int]:
     return len(prepared), written
 
 
-def main() -> int:
-    args = [a for a in sys.argv[1:] if not a.startswith("--")]
+def main(argv=None) -> int:
+    argv = list(sys.argv[1:] if argv is None else argv)
+    confirm, args, i = "", [], 0
+    while i < len(argv):
+        a = argv[i]
+        if a == "--edition" and i + 1 < len(argv):
+            confirm, i = argv[i + 1], i + 1
+        elif a.startswith("--edition="):
+            confirm = a.split("=", 1)[1]
+        elif not a.startswith("--"):
+            args.append(a)
+        i += 1
     if not args:
         return print(__doc__) or 2
-    dry = "--dry-run" in sys.argv
+    dry = "--dry-run" in argv
     data = json.loads(Path(args[0]).read_text(encoding="utf-8"))
     try:
-        matches, rows = load(data, dry)
+        matches, rows = load(data, dry, confirm)
     except (KeyError, ValueError) as e:
         return print(f"refused: {e}") or 1
     print(f"{'would load' if dry else 'loaded'} {matches} matches, {rows} player-half rows")
