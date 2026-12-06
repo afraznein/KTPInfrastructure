@@ -15,6 +15,14 @@
     {
       "nodeid": "tests/integration/test_map_change_plugin_state.py::test_precache_state_survives_to_plugin_init_on_two_later_maps",
       "reason": "Gated on the runner core: needs KTPAMXX build 6070+ (#202 + #203) and the runner runs 6062. Remove when the runner stack is re-synced after the fleet activates that core."
+    },
+    {
+      "nodeid": "tests/integration/test_practice_mode_enter_exit.py::test_enter_and_exit_restore_hostname_timelimit_and_cheats",
+      "reason": "OWED: needs the KTP_TEST_MODE KTPPracticeMode build 1.4.12+ (amx_ktp_prac_test_enter/_exit, afraznein/KTPPracticeMode#13) staged on the runner with scripts/stage-runner.py. Skips until then; once the manifest records 1.4.12+ a missing command fails instead. Remove when that build is staged."
+    },
+    {
+      "nodeid": "tests/integration/test_practice_mode_enter_exit.py::test_exit_leaves_a_match_hostname_alone",
+      "reason": "OWED: needs the KTP_TEST_MODE KTPPracticeMode build 1.4.12+ (amx_ktp_prac_test_enter/_exit, afraznein/KTPPracticeMode#13) staged on the runner with scripts/stage-runner.py. Skips until then; once the manifest records 1.4.12+ a missing command fails instead. Remove when that build is staged."
     }
   ]
 }

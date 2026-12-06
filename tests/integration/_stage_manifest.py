@@ -39,6 +39,7 @@ from __future__ import annotations
 import json
 import os
 import posixpath
+import re
 from pathlib import Path
 
 _TREE = os.environ.get("KTP_TIER2_TREE", "/opt/ktp-tier2-runner/serverfiles")
@@ -84,14 +85,31 @@ def as_tuple(version: str) -> tuple[int, ...]:
     the runner mirrors the LIVE fleet, so a suite can legitimately be newer than
     the build it runs against. String comparison would rank "0.10.9" above
     "0.10.10", which is exactly the range this project lives in.
+
+    Each part counts by its leading digits, so a test-build marker
+    ("1.1.9-test", "1.4.12+test") compares as its base version instead of
+    reading as stale.
     """
     parts = []
     for part in (version or "").split("."):
-        try:
-            parts.append(int(part))
-        except ValueError:
-            parts.append(0)
+        m = re.match(r"\d+", part)
+        parts.append(int(m.group()) if m else 0)
     return tuple(parts)
+
+
+_TEST_MARKER = re.compile(r"[+-]test$", re.IGNORECASE)
+
+
+def same_build_version(reported: str, expected: str) -> bool:
+    """True when `reported` is `expected`, allowing a test-build marker on either.
+
+    A KTP_TEST_MODE build may report "1.4.12+test" while the pin comes from a
+    literal floor or a dispatch input that names only "1.4.12". The base must
+    still match exactly: "1.4.13+test" against "1.4.12" is drift.
+    """
+    def base(v: str) -> str:
+        return _TEST_MARKER.sub("", (v or "").strip())
+    return bool(base(reported)) and base(reported) == base(expected)
 
 
 def source() -> str:

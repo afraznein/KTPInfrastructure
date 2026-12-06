@@ -81,10 +81,11 @@ def test_practice_mode_loaded_and_version_pin(hlds):
         f"KTPPracticeMode not in `amx_ktp_versions` output. Either the plugin "
         f"didn't load or its register_plugin name changed:\n{output}"
     )
-    assert m.group(1) == EXPECTED_KTPPRACTICEMODE_VERSION, (
+    # A test-mode build may carry a marker ("1.4.12+test"); the base must match.
+    assert _stage_manifest.same_build_version(m.group(1), EXPECTED_KTPPRACTICEMODE_VERSION), (
         f"KTPPracticeMode version drift: expected "
-        f"{EXPECTED_KTPPRACTICEMODE_VERSION}, got {m.group(1)}. Restage the "
-        f"test-mode build on the runner or update this pin."
+        f"{EXPECTED_KTPPRACTICEMODE_VERSION} (from {_stage_manifest.source()}), "
+        f"got {m.group(1)}. Restage the test-mode build on the runner or update this pin."
     )
 
 
