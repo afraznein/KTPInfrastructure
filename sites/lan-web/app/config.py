@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+import re
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -181,6 +182,21 @@ def secret_key_problem(s: Settings) -> str | None:
 def edition() -> str:
     """The edition team and player reads scope to, looked up at call time."""
     return settings.edition
+
+
+# An edition key as the site writes them: 'philly-2026', 'denver-2027'.
+_EDITION_KEY = re.compile(r"[a-z0-9][a-z0-9-]{0,31}")
+
+
+def asked_edition(raw: str | None) -> str:
+    """The edition a reader asked for, or the running one when none was named.
+    ValueError for anything that is not an edition key."""
+    raw = (raw or "").strip()
+    if not raw:
+        return edition()
+    if not _EDITION_KEY.fullmatch(raw):
+        raise ValueError("Not an edition.")
+    return raw
 
 
 def edition_label(key: str) -> str:

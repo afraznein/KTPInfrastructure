@@ -11,11 +11,13 @@ mistake the shared word invites."""
 from __future__ import annotations
 
 from . import db, event_field
-from .config import settings
+from .config import edition, settings
 
 
-def all_awards() -> list[dict]:
-    return db.query_all("SELECT * FROM lan_awards ORDER BY sort_order, id")
+def all_awards(ed: str | None = None) -> list[dict]:
+    """One edition's categories, the running one unless named."""
+    return db.query_all("SELECT * FROM lan_awards WHERE edition=%s ORDER BY sort_order, id",
+                        (ed or edition(),))
 
 
 def targets(kind: str) -> list[dict]:
@@ -41,7 +43,9 @@ def my_votes(voter) -> dict[int, int]:
 
 
 def cast_vote(award_id: int, voter, target_id: int) -> None:
-    aw = db.query_one("SELECT is_open, kind FROM lan_awards WHERE id=%s", (award_id,))
+    # Only the running edition's ballot takes votes; an archived one is a record.
+    aw = db.query_one("SELECT is_open, kind FROM lan_awards WHERE id=%s AND edition=%s",
+                      (award_id, edition()))
     if not aw:
         raise ValueError("No such award.")
     if not aw["is_open"]:

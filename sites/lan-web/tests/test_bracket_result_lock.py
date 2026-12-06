@@ -7,13 +7,17 @@ from pathlib import Path
 
 import pytest
 
-from app import bracket
+from app import bracket, config
 from conftest import sign_in
 
 STAFF = 218890328273321984
 CAPTAIN = 486227681885683721
 TEAM_A, TEAM_B = 10, 20
 FED_BY_QF1 = ("W:QF1", "L:QF1", "W:QF1", "L:QF1")
+
+
+def fed():
+    return (config.edition(), *FED_BY_QF1)
 
 
 @pytest.fixture
@@ -31,9 +35,9 @@ def board(fake_db, monkeypatch):
     fake_db.add("FROM lan_bracket WHERE mkey=%s", lambda p: dict(fake_db.series))
 
     def downstream(p):
-        assert p == FED_BY_QF1
+        assert p == fed()
         return {"x": 1} if fake_db.downstream_played else None
-    fake_db.add("FROM lan_bracket WHERE (source_a IN", downstream)
+    fake_db.add("FROM lan_bracket WHERE edition=%s AND (source_a IN", downstream)
     monkeypatch.setattr(bracket, "active_by_key", lambda: {"QF1": {"best_of": 3}})
     monkeypatch.setattr(bracket, "resolve_dependents", lambda: None)
     monkeypatch.setattr(bracket, "cascade_stmts", lambda *a, **k: [])
@@ -59,10 +63,10 @@ def test_a_captain_can_change_a_series_before_anything_it_feeds_is_played(client
     assert post(client, 1, 2).status_code == 303
     (sql, params), = writes(board, "UPDATE lan_bracket")
     assert params[:4] == (1, 2, TEAM_B, "final")
-    assert params[5:] == FED_BY_QF1
+    assert params[4:] == ("QF1", config.edition(), *fed())
     assert "NOT EXISTS" in sql
     (audit_sql, audit_params), = writes(board, "INSERT INTO lan_result_audit")
-    assert "NOT EXISTS" in audit_sql and audit_params[-4:] == FED_BY_QF1
+    assert "NOT EXISTS" in audit_sql and audit_params[-5:] == fed()
     assert not writes(board, "INSERT INTO lan_admin_audit")
     assert len(board.txns) == 1 and len(board.txns[0]) == 2
 
@@ -80,7 +84,8 @@ def test_staff_can_correct_a_locked_series_and_it_is_audited(client, board):
     as_staff(board, client)
     assert post(client, 0, 2).status_code == 303
     (sql, params), = writes(board, "UPDATE lan_bracket")
-    assert "NOT EXISTS" not in sql and params == (0, 2, TEAM_B, "final", "QF1")
+    assert "NOT EXISTS" not in sql and params == (0, 2, TEAM_B, "final", "QF1",
+                                                    config.edition())
     (_, audit_params), = writes(board, "INSERT INTO lan_result_audit")
     assert audit_params[-1] == STAFF
     staff_rows = [p for _, p in writes(board, "INSERT INTO lan_admin_audit")]
@@ -102,8 +107,9 @@ def test_the_lock_is_also_held_in_the_write(board):
     bracket.report_series("QF1", 1, 2, actor=CAPTAIN)
     (sql, params), (audit_sql, audit_params) = board.writes
     guard, guard_params = bracket.unlocked("QF1")
-    assert sql.endswith(f"AND {guard}") and params[-4:] == guard_params
-    assert audit_sql.endswith(f"WHERE {guard}") and audit_params[-4:] == guard_params
+    assert guard_params == fed()
+    assert sql.endswith(f"AND {guard}") and params[-5:] == guard_params
+    assert audit_sql.endswith(f"WHERE {guard}") and audit_params[-5:] == guard_params
     assert "d.status <> 'pending'" in guard
     assert "FROM (SELECT COUNT(*)" in guard
 

@@ -25,8 +25,8 @@ def where(scheduled: bool = True) -> tuple[str, tuple]:
     return f"({PUBLIC_TEAMS})", (edition(),)
 
 
-# A schedule row belongs to an edition through its teams; lan_schedule has no
-# edition of its own, and an earlier edition's rows stay in the table.
+# A schedule row's teams are its edition's, so joining them answers the same as
+# lan_schedule.edition; an earlier edition's rows stay in the table either way.
 _DRAWN = ("SELECT 1 AS drawn FROM lan_schedule m JOIN lan_teams t ON t.id = m.team_a_id "
           "WHERE t.edition=%s LIMIT 1")
 

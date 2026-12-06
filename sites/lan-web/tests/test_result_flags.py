@@ -42,12 +42,12 @@ def board(fake_db, monkeypatch):
                 lambda p: dict(fake_db.match) if p[0] == "QF1" else None)
     fake_db.add("FROM lan_schedule WHERE id=%s", lambda p: dict(fake_db.match))
     fake_db.add("FROM lan_bracket WHERE mkey=%s", lambda p: dict(fake_db.match))
-    fake_db.add("FROM lan_bracket LIMIT 1", None)
+    fake_db.add("FROM lan_bracket WHERE edition=%s LIMIT 1", None)
     fake_db.add("SELECT v FROM lan_settings", None)
-    fake_db.add("SELECT actor FROM lan_result_audit WHERE scope=%s AND ref=%s",
+    fake_db.add("SELECT actor FROM lan_result_audit WHERE edition=%s AND scope=%s AND ref=%s",
                 lambda p: {"actor": fake_db.reporter})
     fake_db.add("FROM lan_result_audit a JOIN",
-                lambda p: [{"ref": "7" if p[0] == "schedule" else "QF1", "actor": fake_db.reporter,
+                lambda p: [{"ref": "7" if p[1] == "schedule" else "QF1", "actor": fake_db.reporter,
                             "new_a": 100, "new_b": 90, "created_at": None}])
     fake_db.add("FROM lan_result_flags WHERE edition=%s AND resolved_at IS NULL", lambda p: fake_db.flags)
     monkeypatch.setattr(notify, "notify_captains",

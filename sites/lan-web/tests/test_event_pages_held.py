@@ -81,8 +81,8 @@ def test_staff_still_get_the_working_page(client, sdb, field, monkeypatch):
     text = _text(r)
     assert "once the event schedule is set" not in text
     assert "the public sees a placeholder here" in text
-    for path in HELD:
-        assert f'href="http://testserver{path}"' in _nav(r)
+    # No event row before the draw, for staff too; /admin reaches these pages.
+    assert 'class="site-event"' not in r.text
 
 
 def test_staff_pages_render_with_no_schedule(client, fake_db):
@@ -95,7 +95,7 @@ def test_staff_pages_render_with_no_schedule(client, fake_db):
     sign_in(client, 1)
     r = client.get("/admin/audit-log")
     assert r.status_code == 200, r.text[:400]
-    assert 'href="http://testserver/schedule"' in _nav(r)
+    assert 'class="site-event"' not in r.text and 'class="site-nav"' in r.text
 
 
 def test_seed_ballots_are_read_for_the_running_edition_only(sdb, field):

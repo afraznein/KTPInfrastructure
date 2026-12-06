@@ -4,7 +4,7 @@ and a fake db cannot tell the difference."""
 import pytest
 
 from app import bracket, db
-from mysql_helpers import STAFF, make_team, one, rows
+from mysql_helpers import EDITION, STAFF, make_team, one, rows
 
 CAPTAIN = 100000000000000931
 REAL_CASCADE, REAL_RESOLVE = bracket.cascade_stmts, bracket.resolve_dependents
@@ -18,11 +18,11 @@ def series(monkeypatch):
     db.execute("DELETE FROM lan_bracket")
     db.execute("DELETE FROM lan_result_audit WHERE scope='bracket'")
     a, b, c = make_team("Alpha"), make_team("Bravo"), make_team("Charlie")
-    insert = ("INSERT INTO lan_bracket (bracket, mkey, stage, slot, source_a, source_b, team_a_id, "
-              "team_b_id, score_a, score_b, winner_team_id, status) "
-              "VALUES ('upper',%s,%s,1,%s,%s,%s,%s,%s,%s,%s,%s)")
-    db.execute(insert, ("QF1", "QF", "seed:1", "W:PI2", a, b, 2, 0, a, "final"))
-    db.execute(insert, ("SF1", "SF", "W:QF1", "W:QF2", a, c, None, None, None, "pending"))
+    insert = ("INSERT INTO lan_bracket (edition, bracket, mkey, stage, slot, source_a, source_b, "
+              "team_a_id, team_b_id, score_a, score_b, winner_team_id, status) "
+              "VALUES (%s,'upper',%s,%s,1,%s,%s,%s,%s,%s,%s,%s,%s)")
+    db.execute(insert, (EDITION, "QF1", "QF", "seed:1", "W:PI2", a, b, 2, 0, a, "final"))
+    db.execute(insert, (EDITION, "SF1", "SF", "W:QF1", "W:QF2", a, c, None, None, None, "pending"))
     yield a, b
     db.execute("DELETE FROM lan_bracket")
     db.execute("DELETE FROM lan_result_audit WHERE scope='bracket'")
@@ -81,8 +81,8 @@ def test_a_staff_correction_resets_the_series_it_fed(series, staff_request, monk
     db.execute("UPDATE lan_bracket SET source_b='seed:2' WHERE mkey='QF1'")
     db.execute("UPDATE lan_bracket SET source_b='seed:3', `map`='dod_anzio' WHERE mkey='SF1'")
     db.execute("DELETE FROM lan_veto WHERE mkey='SF1'")
-    db.execute("INSERT INTO lan_veto (mkey, step_no, actor, action, map) "
-               "VALUES ('SF1', 0, 'TS', 'ban', 'dod_avalanche')")
+    db.execute("INSERT INTO lan_veto (edition, mkey, step_no, actor, action, map) "
+               "VALUES (%s, 'SF1', 0, 'TS', 'ban', 'dod_avalanche')", (EDITION,))
     play_sf1()
     bracket.report_series("QF1", 0, 2, actor=STAFF, staff_request=staff_request)
     assert one("SELECT team_a_id, team_b_id, score_a, score_b, winner_team_id, status, `map` "

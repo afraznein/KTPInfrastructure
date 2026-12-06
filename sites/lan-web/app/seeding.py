@@ -102,16 +102,34 @@ def compute_and_store(staff_request=None):
 
 
 # ── poll state (lan_settings) ─────────────────────────────────────────────
-def get_setting(key: str, default=None):
+# Event state that belongs to one edition. Each is stored as '<name>:<edition>',
+# so opening the next event starts with every poll closed, nothing drawn and
+# nothing published, and the last event's values stay with it.
+EDITION_SETTINGS = frozenset({
+    "poll_open", "map_skip_poll_open", "skip_map", "active_draw",
+    "playoff_seeds", "playoff_team_count", "final_placements",
+})
+
+
+def setting_key(key: str, ed: str | None = None) -> str:
+    """The lan_settings row a setting lives in: the edition's own for event
+    state, the bare name for site-wide settings. Publish flags go through
+    flag_key, which every reader of one already calls."""
+    if key in EDITION_SETTINGS:
+        return f"{key}:{ed or edition()}"
+    return key
+
+
+def get_setting(key: str, default=None, ed: str | None = None):
     from . import db
-    row = db.query_one("SELECT v FROM lan_settings WHERE k=%s", (key,))
+    row = db.query_one("SELECT v FROM lan_settings WHERE k=%s", (setting_key(key, ed),))
     return row["v"] if row else default
 
 
-def set_setting_stmt(key: str, value):
+def set_setting_stmt(key: str, value, ed: str | None = None):
     """Unexecuted, for callers pairing this with an audit row in one transaction."""
     return ("INSERT INTO lan_settings (k, v) VALUES (%s, %s) ON DUPLICATE KEY UPDATE v=VALUES(v)",
-            (key, str(value)))
+            (setting_key(key, ed), str(value)))
 
 
 def set_setting(key: str, value):
@@ -141,16 +159,11 @@ PUBLISH_FLAGS = frozenset({
 })
 
 
-# Stored per edition, so opening a new event never inherits the last one's reveal.
-PER_EDITION_FLAGS = frozenset({"stats_published", "awards_published"})
-
 
 def flag_key(flag: str, ed: str | None = None) -> str:
-    """The lan_settings key a publish flag lives under: the running edition's
-    own row for a per-edition flag, the bare name for the rest."""
-    if flag in PER_EDITION_FLAGS:
-        return f"{flag}:{ed or edition()}"
-    return flag
+    """The lan_settings key a publish flag lives under: the edition's own row,
+    so opening a new event never inherits the last one's reveal."""
+    return f"{flag}:{ed or edition()}"
 
 
 def is_published(flag: str, ed: str | None = None) -> bool:

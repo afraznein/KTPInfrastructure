@@ -3,7 +3,7 @@
 {% block content %}
   <section class="chapter">
     <header class="chapter-head">
-      <h1 class="chapter-title">Saturday Map Skip</h1>
+      <h1 class="chapter-title">Map-skip vote</h1>
     </header>
     <div class="chapter-body">
 
@@ -15,7 +15,6 @@
       <div class="units-meta">
         <span>Poll: <strong>{{ 'OPEN' if poll_open else 'CLOSED' }}</strong></span>
         <span>Ballots in: <strong>{{ submitted_count }}/{{ teams|length }}</strong></span>
-        <span>Pulled: {{ last_updated }}</span>
       </div>
 
       {% if ident and ident.is_captain and poll_open %}

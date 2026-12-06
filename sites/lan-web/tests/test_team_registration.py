@@ -253,6 +253,13 @@ def test_a_captain_registers_a_team_and_is_its_first_player(client, sdb, cfg):
     assert "Alpha" in page and "awaiting approval" in page
 
 
+def test_the_register_page_is_named_for_what_the_visitor_can_do(client, sdb, cfg):
+    sign_in(client, CAPTAIN, "cap")
+    assert "<title>Register a team · " in client.get("/register").text
+    assert register(client).status_code == 303
+    assert "<title>My team · " in client.get("/register").text
+
+
 def test_a_typed_steamid_without_a_steam_sign_in_registers_nothing(client, sdb, cfg):
     sign_in(client, CAPTAIN)
     r = register(client, steam=None, steam_id=STEAM_A)
@@ -365,6 +372,14 @@ def test_a_new_link_kills_the_old_one(client, sdb, cfg, team_with_invite):
     sign_in(client, PLAYER)
     assert accept(client, team_with_invite).status_code == 404
     assert accept(client, fresh).status_code == 303
+
+
+def test_a_new_link_asks_first_and_roster_places_are_not_called_seats(client, sdb, cfg, team_with_invite):
+    page = client.get("/register").text
+    form = re.search(r'<form method="post" action="[^"]*/register/invite/resend"[^>]*>', page).group(0)
+    assert "data-confirm=" in form and "old link stops working" in form
+    assert "roster places used" in page and " seats used" not in page
+    assert "Pre-fills their form" not in page
 
 
 def test_a_cancelled_invite_frees_its_seat_and_its_link_dies(client, sdb, cfg, team_with_invite):

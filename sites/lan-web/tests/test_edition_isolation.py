@@ -21,19 +21,19 @@ CREATE TABLE lan_teams (
   tag TEXT, seed INTEGER, checked_in_at TEXT, registered_by INTEGER, approved_at TEXT,
   UNIQUE (edition, name));
 CREATE TABLE lan_schedule (
-  id INTEGER PRIMARY KEY AUTOINCREMENT, round INTEGER, station INTEGER, map TEXT,
+  id INTEGER PRIMARY KEY AUTOINCREMENT, edition TEXT NOT NULL DEFAULT 'philly-2026', round INTEGER, station INTEGER, map TEXT,
   status TEXT, team_a_id INTEGER, team_b_id INTEGER, score_a INTEGER, score_b INTEGER,
   winner_team_id INTEGER);
 CREATE TABLE lan_bracket (
-  id INTEGER PRIMARY KEY AUTOINCREMENT, bracket TEXT, mkey TEXT, stage TEXT, slot INTEGER,
+  id INTEGER PRIMARY KEY AUTOINCREMENT, edition TEXT NOT NULL DEFAULT 'philly-2026', bracket TEXT, mkey TEXT, stage TEXT, slot INTEGER,
   source_a TEXT, source_b TEXT, team_a_id INTEGER, team_b_id INTEGER, status TEXT,
   score_a INTEGER, score_b INTEGER, winner_team_id INTEGER, station INTEGER, map TEXT);
 CREATE TABLE lan_seed_ballots (
   voting_team_id INTEGER, ranked_team_id INTEGER, rank_pos INTEGER, submitted_by INTEGER);
 CREATE TABLE lan_settings (k TEXT PRIMARY KEY, v TEXT);
 CREATE TABLE lan_veto (
-  id INTEGER PRIMARY KEY AUTOINCREMENT, mkey TEXT, step_no INTEGER, actor TEXT, action TEXT,
-  map TEXT, side TEXT, by_discord INTEGER, UNIQUE (mkey, step_no));
+  id INTEGER PRIMARY KEY AUTOINCREMENT, edition TEXT NOT NULL DEFAULT 'philly-2026', mkey TEXT, step_no INTEGER, actor TEXT,
+  action TEXT, map TEXT, side TEXT, by_discord INTEGER, UNIQUE (edition, mkey, step_no));
 """
 
 
