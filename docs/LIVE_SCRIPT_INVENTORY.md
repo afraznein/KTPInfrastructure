@@ -301,7 +301,7 @@ DRIFT 1, TEMPLATED 1, EXTERNAL 5, MATCH 138 (11 of them RETIRED).
 - `/usr/local/bin/ktp-organize-hltv-demos.sh` `18050bf4` = `KTPInfrastructure:scripts/ktp-organize-hltv-demos.sh` @ `930c5434a0`
 - `/usr/local/bin/ktp-perf-rollup` `01eced80` = `KTPInfrastructure:scripts/ktp-perf-rollup.py` @ `be20af473a` (installed 2026-12-02)
 - `/usr/local/bin/ktp-precache-audit` `0ec4859f` = `KTPInfrastructure:scripts/precache_audit.py` @ `be20af473a` (installed 2026-12-02)
-- `/usr/local/bin/ktp-render-banlist.sh` `ee15a778` = `KTPInfrastructure:scripts/ktp-render-banlist.sh` @ `9be28f370f` (installed 2026-12-04, read 2026-12-06)
+- `/usr/local/bin/ktp-render-banlist.sh` `ee15a778` = `KTPInfrastructure:scripts/ktp-render-banlist.sh` @ `9be28f370f` (installed 2026-12-04, read 2026-12-06) SUPERSEDED by the 1024-row cap refusal until reinstalled and re-read on the host
 - `/usr/local/bin/ktp-restore-test.sh` `5da906c6` = `KTPInfrastructure:scripts/ktp-restore-test.sh` @ `e6646c7fa0`
 - `/usr/local/bin/ktp-soak-verify` `41b4fdac` = `KTPInfrastructure:scripts/ktp-soak-verify.py` @ `c99b8c3924` (installed 2026-12-05, read 2026-12-06)
 - `/usr/local/bin/ktp-spike-digest` `1a053588` = `KTPInfrastructure:scripts/ktp-spike-digest.py` @ `34ad51644c`
