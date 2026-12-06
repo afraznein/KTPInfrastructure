@@ -19,18 +19,18 @@
         <a href="{{ url_for('admin_steam_check') }}">SteamID check</a> will show it as typed.</p>
       <form method="post" action="{{ url_for('admin_identity_rebind') }}">
         <input type="hidden" name="player_id" value="{{ p.id }}">
-        <select name="field" required>
+        <select name="field" required aria-label="Which identity to change">
           <option value="steam">SteamID</option>
           <option value="discord">Discord account id</option>
         </select>
-        <input name="value" required placeholder="new value">
-        <input name="reason" required maxlength="255" placeholder="reason (required)">
+        <input name="value" required placeholder="new value" aria-label="New value">
+        <input name="reason" required maxlength="255" placeholder="reason (required)" aria-label="Reason (required)">
         <button type="submit">Re-bind</button>
       </form>
 
       <h3>Alternate SteamIDs for {{ edition }}</h3>
       <table>
-        <thead><tr><th>Alternate</th><th>Reason</th><th>Added</th><th></th></tr></thead>
+        <thead><tr><th scope="col">Alternate</th><th scope="col">Reason</th><th scope="col">Added</th><th scope="col"><span class="sr-only">Action</span></th></tr></thead>
         <tbody>
           {% for a in p.aliases %}
           <tr><td>{{ a.steam_id }}</td><td>{{ a.reason }}</td>
@@ -39,7 +39,7 @@
               <form method="post" action="{{ url_for('admin_identity_alias_revoke') }}">
                 <input type="hidden" name="alias_id" value="{{ a.id }}">
                 <input type="hidden" name="player_id" value="{{ p.id }}">
-                <input name="reason" required maxlength="255" placeholder="reason">
+                <input name="reason" required maxlength="255" placeholder="reason" aria-label="Reason">
                 <button type="submit">Revoke</button></form>{% endif %}</td></tr>
           {% else %}
           <tr><td colspan="4">None.</td></tr>
@@ -48,14 +48,14 @@
       </table>
       <form method="post" action="{{ url_for('admin_identity_alias_add') }}">
         <input type="hidden" name="player_id" value="{{ p.id }}">
-        <input name="steam_id" required placeholder="alternate SteamID">
-        <input name="reason" required maxlength="255" placeholder="reason (required)">
+        <input name="steam_id" required placeholder="alternate SteamID" aria-label="Alternate SteamID">
+        <input name="reason" required maxlength="255" placeholder="reason (required)" aria-label="Reason (required)">
         <button type="submit">Add alternate</button>
       </form>
 
       <h3>Changes to this player</h3>
       <table>
-        <thead><tr><th>When</th><th>Who</th><th>Action</th><th>Was</th><th>Now</th></tr></thead>
+        <thead><tr><th scope="col">When</th><th scope="col">Who</th><th scope="col">Action</th><th scope="col">Was</th><th scope="col">Now</th></tr></thead>
         <tbody>
           {% for r in history %}
           <tr><td>{{ r.at }}</td><td>{{ r.actor_name or r.actor }}</td>
