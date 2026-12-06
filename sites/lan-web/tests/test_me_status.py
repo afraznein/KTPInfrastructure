@@ -137,3 +137,11 @@ def test_the_roster_carries_the_payment_note(client, sdb, cfg, team):
     assert "Payment details to come." in client.get("/register").text
     cfg(payment_info="Pay at the desk on Friday.")
     assert "Pay at the desk on Friday." in client.get("/register").text
+
+
+def test_a_failed_status_read_leaves_the_profile_page_up(client, sdb, cfg, team, monkeypatch):
+    def broken(_ident):
+        raise RuntimeError("db away")
+    monkeypatch.setattr(auth_routes, "_status", broken)
+    page = _me(client)
+    assert "Your alias" in page and "Entry fee" not in page and "Not paid yet" not in page

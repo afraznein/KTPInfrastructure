@@ -67,11 +67,19 @@ def _me_page(request: Request, status_code: int = 200, **extra):
                signin_failed=request.query_params.get("signin") == "failed",
                alias_until=lock.astimezone(common.event_tz()).strftime("%d %b %Y, %H:%M %Z")
                if lock else "")
-    ctx["status"] = _status(ctx["ident"]) if ctx["ident"] else None
+    ctx["status"] = _extra(lambda: _status(ctx["ident"])) if ctx["ident"] else None
     me = common.signed_in_id(request)
-    ctx["fa_listing"] = free_agents.mine(me) if me is not None and not ctx["ident"] else None
+    ctx["fa_listing"] = _extra(lambda: free_agents.mine(me)) if me is not None and not ctx["ident"] else None
     ctx.update(extra)
     return templates.TemplateResponse(request, "me.html", ctx, status_code=status_code)
+
+
+def _extra(read):
+    """The status panel is a convenience; a failed read of it must not take the profile page down."""
+    try:
+        return read()
+    except Exception:
+        return None
 
 
 def _status(ident: dict) -> dict:

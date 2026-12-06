@@ -44,12 +44,15 @@
           <dt>Player name</dt> <dd>{{ ident.display_name }}</dd>
           <dt>Discord</dt>    <dd>{{ ident.discord_name }}</dd>
           <dt>Team</dt>       <dd><a href="{{ url_for('team', team_id=ident.team_id) }}">{{ ident.team_name }}{% if ident.team_tag %} · {{ ident.team_tag }}{% endif %}</a></dd>
+          {% if status %}
           <dt>Registration</dt>
           <dd>{% if status.team_state == 'approved' %}<span class="me-ok">Approved</span>: the team is listed on the <a href="{{ url_for('teams') }}">teams page</a>.
               {% elif status.team_state == 'pending' %}<span class="me-wait">Awaiting staff approval</span>: the team is not public yet.
               {% else %}Added by staff.{% endif %}</dd>
+          {% endif %}
           <dt>Role</dt>       <dd>{% if ident.is_captain %}Captain: submits the seeding ballot and reports results{% elif status.is_sub %}Substitute{% else %}Player{% endif %}</dd>
           <dt>SteamID</dt>    <dd><code>{{ ident.steam_id or "none on file" }}</code>{% if ident.steam_id %} <span class="me-faint">{{ "confirmed by Steam sign-in" if status.steam_proven else "entered by staff" }}</span>{% endif %}</dd>
+          {% if status %}
           <dt>Entry fee</dt>
           <dd>{% if status.paid %}<span class="me-ok">Paid</span>{% else %}<span class="me-wait">Not paid yet</span>{% endif %}
               <span class="me-faint">{{ status.payment_info or "Payment details to come." }}</span></dd>
@@ -57,6 +60,7 @@
           <dd>{% if status.checked_in %}<span class="me-ok">Checked in</span> at {{ status.checked_in }}
               {% elif status.checkin_open %}<span class="me-wait">Not checked in yet</span>: <a href="{{ url_for('checkin') }}">check in</a>
               {% else %}Opens at the event.{% endif %}</dd>
+          {% endif %}
           <dt>Group seed</dt> <dd>{{ ident.seed if ident.seed is not none else "TBD" }}</dd>
         </dl>
         <p style="margin-top:12px;"><a class="btn" href="{{ url_for('register_team') }}">Manage registration</a>
