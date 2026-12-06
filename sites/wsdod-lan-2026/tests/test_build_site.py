@@ -4,6 +4,7 @@ links that come back to the page they were on.
 Run: python -m pytest sites/wsdod-lan-2026/tests -q
 """
 import importlib.util
+import json
 import os
 import re
 import shutil
@@ -114,3 +115,28 @@ def test_an_archive_lists_its_landmarks_under_the_header(dist, rel):
     row = row[:row.index("</nav>")]
     assert re.findall(r'href="(#[^"]+)"', row)[0] in ("#event", "#ed-record")
     assert "<!--edition-status-->" not in page
+
+
+def _edition_data(page, eid):
+    block = re.search(r'<script id="editions" type="application/json">(.*?)</script>', page, re.S)
+    return json.loads(block.group(1))["editions"][eid]
+
+
+def test_home_leads_with_the_discord_and_points_at_last_year(dist):
+    page = (dist / "index.html").read_text(encoding="utf-8")
+    ed = _edition_data(page, "denver-2027")
+    invites = set(re.findall(r'href="(https://discord\.gg/[^"]+)"', page))
+    assert invites == {ed["discord"]}, "the button uses the invite the rest of the page links"
+    assert ed["discord_cta"] == "Join the WSDoD Discord for announcements"
+    assert ed["links"], "control: the hero still carries its other links"
+    assert all(link.get("ghost") for link in ed["links"]), "the Discord button is the only primary one"
+    assert ed["record"] == {"label": "See Philly 2026: results, stats, photos", "href": "/2026/"}
+    assert (dist / "2026" / "index.html").exists()
+    js = (dist / "assets" / "site.js").read_text(encoding="utf-8")
+    assert "links.unshift({ label: ed.discord_cta, href: ed.discord })" in js
+    assert 'el("p", "hero-record")' in js
+
+
+def test_home_keeps_the_public_staff_block(dist):
+    page = (dist / "index.html").read_text(encoding="utf-8")
+    assert '<section id="staff-admin"' in page
