@@ -71,7 +71,12 @@ def health():
     return {"status": "ok", "db": "ok", "migration": (row or {}).get("newest")}
 
 
-def _ics(text: str, filename: str) -> Response:
+NO_DATES = "The event's dates are not set yet, so there is no calendar to add."
+
+
+def _ics(text: str | None, filename: str) -> Response:
+    if text is None:
+        raise HTTPException(404, NO_DATES)
     return Response(
         content=text, media_type="text/calendar; charset=utf-8",
         headers={"Content-Disposition": f'inline; filename="{filename}"'},
@@ -80,7 +85,7 @@ def _ics(text: str, filename: str) -> Response:
 
 @router.get("/schedule.ics", name="schedule_ics")
 def schedule_ics():
-    return _ics(ics.schedule_feed(), "wsdod-lan-2026.ics")
+    return _ics(ics.schedule_feed(), f"wsdod-{edition()}.ics")
 
 
 def _visible_team(request: Request, team_id: int) -> tuple[dict, bool]:
@@ -102,7 +107,7 @@ def _visible_team(request: Request, team_id: int) -> tuple[dict, bool]:
 @router.get("/team/{team_id}.ics", name="team_ics")
 def team_ics(request: Request, team_id: int):
     team, _ = _visible_team(request, team_id)
-    return _ics(ics.team_feed(team_id, team["name"]), f"wsdod-lan-{team_id}.ics")
+    return _ics(ics.team_feed(team_id, team["name"]), f"wsdod-{edition()}-{team_id}.ics")
 
 
 def get_rosters() -> list[dict]:

@@ -18,7 +18,7 @@ from __future__ import annotations
 def pool_maps() -> list[str]:
     """The maps a captain may vote to skip — the configured LAN pool."""
     from . import schedule as sched
-    return list(sched.COMP_MAPS)
+    return sched.map_pool()
 
 
 # ── pure tally (no DB; unit-tested) ───────────────────────────────────────

@@ -87,7 +87,7 @@ def compute_and_store(staff_request=None):
     """Compute seeds from current ballots and write them onto lan_teams.seed.
     Only public teams are seeded; any other team in this edition loses a stale seed."""
     from . import admin_audit, db
-    cond, params = event_field.where(scheduled=False)
+    cond, params = event_field.seedable()
     ids = [t["id"] for t in db.query_all(f"SELECT id FROM lan_teams WHERE {cond}", params)]
     ballots = get_all_ballots()
     standing, score, weight = compute_seeds(ballots, ids)
