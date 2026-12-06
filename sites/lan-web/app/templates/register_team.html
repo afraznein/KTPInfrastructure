@@ -107,12 +107,15 @@
       <div class="head">Players <span class="n">{{ players|length }} confirmed · {{ invites|length }} invited</span></div>
       <div class="body">
         {{ rh.unavailable_note(history) }}
+        <p class="hint">Entry fee: {{ 'staff mark each player paid when they receive it' if mine.is_captain else 'staff mark you paid when they receive it' }}.
+          {{ payment_info or 'Payment details to come.' }}</p>
         <ol class="roster">
           {% for p in players %}
           <li><span class="num">{{ loop.index }}</span>
             <span class="nm">{{ p.display_name }}</span>
             {% if p.is_captain %}<span class="cpt">CPT</span>{% elif p.is_sub %}<span class="sub">SUB</span>{% endif %}
             <span class="end"><span class="pill ok">confirmed</span>
+            {% if mine.is_captain or p.id == mine.id %}<span class="pill {{ 'ok' if p.paid_at else 'warn' }}">{{ 'paid' if p.paid_at else 'unpaid' }}</span>{% endif %}
             {% if mine.is_captain and not p.is_captain and reg.open %}
               <form method="post" action="{{ url_for('register_player_remove') }}"
                     data-confirm="Remove this player from the roster? Anything staff marked against them on it, such as the entry fee, is cleared with them.">

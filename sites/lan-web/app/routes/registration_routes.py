@@ -72,6 +72,9 @@ def _captain_page(request: Request, me: int, error: str = "", form: dict | None 
             settings.edition)
         ctx["id64_of"] = roster_history.id64_of
         ctx["rules_owed"] = not mine["accepted_rules_at"]
+        # Paid marks: the captain sees the whole roster's, a player only their own.
+        paid.annotate([{"players": ctx["players"]}])
+        ctx["payment_info"] = settings.payment_info
     else:
         ctx["cap_reached"] = reg.team_cap_reached()
     return templates.TemplateResponse(request, "register_team.html", ctx, status_code=code)
