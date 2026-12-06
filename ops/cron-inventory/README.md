@@ -19,7 +19,7 @@ construction:
 
 | Host | Captured | Note |
 |---|---|---|
-| `data` | 2026-08-25 | |
+| `data` | 2026-08-25 | `cron.d/ktp-data-server-health` re-captured 2026-12-06 (md5 `054c19f5`, byte-identical to `scripts/ktp-data-server-health.cron`, installed 2026-12-02) |
 | `atlanta` | 2026-08-25 | |
 | `dallas` | 2026-08-25 | |
 | `denver` | 2026-08-25 | |
@@ -53,8 +53,6 @@ These captures are left as captured; the box is what has to change, then a re-ca
 - `data/cron.d/ktp-demo-retention`: the header says `ktp/draft=180d, 12man/scrim=90d`. The script
   it runs keeps `ktp/` permanently, `draft/` 180 days and `12man/` and `scrim/` 30 days
   (`scripts/ktp-demo-retention.sh`). The script is right; the header is stale.
-- `data/cron.d/ktp-data-server-health`: captured at `0 * * * *`; the repo's
-  `scripts/ktp-data-server-health.cron` runs it at minute 17. Read the box before assuming either.
 
 ## Secret scan
 
