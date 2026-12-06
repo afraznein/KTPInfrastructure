@@ -24,7 +24,7 @@
         <span style="font-size:12px;color:var(--ink-faint);">At most once every {{ min_refresh }}s.</span>
       </form>
       <table>
-        <thead><tr><th>Team</th><th>Captain</th><th>Discord</th><th>Status</th></tr></thead>
+        <thead><tr><th scope="col">Team</th><th scope="col">Captain</th><th scope="col">Discord</th><th scope="col">Status</th></tr></thead>
         <tbody>
           {% for r in problems %}
           <tr data-reach="{{ r.status }}"><td>{{ r.team }}</td><td>{{ r.display_name }}</td><td>{{ r.discord_id or '—' }}</td>
@@ -38,7 +38,7 @@
       </table>
       <h3>Refused DMs (last 48 hours)</h3>
       <table>
-        <thead><tr><th>When</th><th>Captain</th><th>Discord</th><th>Discord said</th></tr></thead>
+        <thead><tr><th scope="col">When</th><th scope="col">Captain</th><th scope="col">Discord</th><th scope="col">Discord said</th></tr></thead>
         <tbody>
           {% for f in failed %}
           <tr data-dm-failed="{{ f.discord_id }}"><td>{{ f.failed_at }}</td>
