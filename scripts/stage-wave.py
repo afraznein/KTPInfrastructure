@@ -715,6 +715,10 @@ def native_resolution(host_keys, artifacts, port_filter=None):
     plugins = [a for a in artifacts if a.basename.endswith(".amxx")]
     if not plugins:
         return [], []
+    broken = [(a.basename, amxx_unreadable(a.local_path)) for a in plugins]
+    broken = [(b, why) for b, why in broken if why]
+    if broken:
+        return [], [(None, None, b, f"local artifact not readable ({why})") for b, why in broken]
     need = {a.basename: set(natgate.required_natives(a.local_path)) for a in plugins}
     unreadable = [b for b, n in need.items() if not n]
     if unreadable:
@@ -853,6 +857,23 @@ def debug_symbols(path):
     return names
 
 
+def amxx_unreadable(path):
+    """Why a compiled plugin cannot be read whole, or None when every section its header declares inflates.
+
+    `amxxver.inflate` skips a section that will not decompress and returns [] for a
+    file that is not a container at all, so a gate reading its output sees a broken
+    build as one with no symbols and no natives -- which every gate here passes.
+    """
+    with open(path, "rb") as fh:
+        head = fh.read(7)
+    if len(head) < 7 or struct.unpack_from("<I", head, 0)[0] != amxxver.AMXX_MAGIC:
+        return "not an AMXX container"
+    declared, got = head[6], len(amxxver.inflate(path))
+    if declared == 0 or got < declared:
+        return f"{got} of {declared} declared sections decompress"
+    return None
+
+
 def _dep_matches(dep, basename):
     return fnmatch.fnmatchcase(basename, dep.plugin)
 
@@ -866,6 +887,10 @@ def _dep_applies(dep, artifact):
 
 
 def _dep_applies_unguarded(dep, artifact):
+    broken = amxx_unreadable(artifact.local_path)
+    if broken:
+        return False, (f"local artifact not readable ({broken}), so whether it needs "
+                       f"{dep.module} cannot be decided")
     if dep.min_version is not None:
         got = version_tuple(amxxver.extract_for_basename(artifact.local_path, artifact.basename))
         if got is None:
@@ -1037,6 +1062,10 @@ def dropped_natives(host_keys, artifacts, port_filter=None):
     incoming_plugins = {}
     for a in artifacts:
         if a.basename.endswith(".amxx"):
+            broken = amxx_unreadable(a.local_path)
+            if broken:
+                errors.append((None, None, a.basename, f"local artifact not readable ({broken})"))
+                continue
             incoming_plugins[a.basename] = set(natgate.required_natives(a.local_path))
             if not incoming_plugins[a.basename]:
                 errors.append((None, None, a.basename, "no natives table read out of the local artifact"))

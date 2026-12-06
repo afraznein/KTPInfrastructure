@@ -11,6 +11,8 @@ block layout and run the gate against `fake_fleet.FakeFleet`; nothing touches a 
 
 from __future__ import annotations
 
+import os
+import pathlib
 import struct
 import zlib
 
@@ -230,3 +232,108 @@ def test_a_missing_local_artifact_is_an_error_not_a_crash(tmp_path):
     dep, = [d for d in sw.MODULE_DEPENDENCIES if d.debug_symbol]
     applies, why = sw._dep_applies(dep, Art())
     assert applies is False and "not readable" in why
+
+
+class Art:
+    def __init__(self, path, basename=None):
+        self.local_path = str(path)
+        self.basename = basename or path.name
+        self.remote_dir = "serverfiles/dod/addons/ktpamx/plugins"
+        self.md5 = md5(path.read_bytes())
+
+
+def _no_host(*_a, **_k):
+    raise AssertionError("a gate contacted a host")
+
+
+def no_header(image):
+    return zlib.compress(image)
+
+
+def corrupt_section(image):
+    blob = bytearray(amxx(image))
+    blob[7 + 17 + 2:7 + 17 + 12] = b"\xff" * 10
+    return bytes(blob)
+
+
+def second_section_corrupt(image):
+    """Two sections declared; the first inflates, the second does not."""
+    packed = zlib.compress(image)
+    header = struct.pack("<IHB", 0x414D5858, 0x0300, 2)
+    body_at = 7 + 2 * 17
+    first = struct.pack("<BIIII", 4, len(packed), len(image), 4096, body_at)
+    second = struct.pack("<BIIII", 8, 16, len(image), 4096, body_at + len(packed))
+    return header + first + second + packed + b"\xff" * 16
+
+
+BROKEN = [no_header, corrupt_section, second_section_corrupt]
+
+
+@pytest.mark.parametrize("breaker", BROKEN, ids=lambda f: f.__name__)
+def test_a_plugin_the_gate_cannot_read_is_refused_not_passed(tmp_path, monkeypatch, breaker):
+    """The include's consumers are exactly the plugins a broken read would wave through."""
+    path = tmp_path / "KTPHLTVRecorder.amxx"
+    path.write_bytes(breaker(amx_image(*CONSUMERS[0][1:], NEW_INCLUDE, natives=CURL_NATIVES)))
+    monkeypatch.setattr(sw, "_run_per_host", _no_host)
+    d, = [d for d in sw.MODULE_DEPENDENCIES if d.debug_symbol]
+    applies, why = sw._dep_applies(d, Art(path))
+    assert applies is False and why and "not readable" in why
+    findings, errors = sw.module_dependencies(["newyork"], [Art(path)])
+    assert findings == [] and len(errors) == 1 and "not readable" in errors[0][3]
+
+
+@pytest.mark.parametrize("breaker", BROKEN, ids=lambda f: f.__name__)
+def test_staging_a_plugin_the_gate_cannot_read_stages_nothing(dep, capsys, breaker):
+    path = dep.module.parent / "KTPHLTVRecorder.amxx"
+    path.write_bytes(breaker(amx_image(*CONSUMERS[0][1:], NEW_INCLUDE, natives=CURL_NATIVES)))
+    all_on_new_curl(dep)
+    code = stage(dep, path)
+    assert "could not establish every target's module build" in str(code)
+    assert "local artifact not readable" in capsys.readouterr().err
+    assert dep.staged() == [] and dep.waves() == []
+
+
+@pytest.mark.parametrize("breaker", BROKEN, ids=lambda f: f.__name__)
+def test_the_native_gates_refuse_a_plugin_they_cannot_read(tmp_path, monkeypatch, breaker):
+    path = tmp_path / "ktp_file.amxx"
+    path.write_bytes(breaker(amx_image("KTP File Checker", "2.4", OLD_INCLUDE, natives=CURL_NATIVES)))
+    monkeypatch.setattr(sw, "_connect", _no_host)
+    monkeypatch.setattr(sw, "_run_per_host", _no_host)
+    findings, errors = sw.native_resolution(["newyork"], [Art(path)])
+    assert findings == [] and [e[2] for e in errors] == ["ktp_file.amxx"]
+    assert "not readable" in errors[0][3]
+    curl = tmp_path / CURL
+    curl.write_bytes(NEW_CURL + b" curl_easy_init curl_easy_setopt curl_easy_perform")
+    so = Art(curl)
+    so.remote_dir = MODULES
+    findings, errors = sw.dropped_natives(["newyork"], [Art(path), so])
+    assert findings == [] and "ktp_file.amxx" in [e[2] for e in errors]
+    assert any("not readable" in e[3] for e in errors)
+
+
+@pytest.mark.parametrize("symbols", [OLD_INCLUDE, None], ids=["old-include", "no-debug"])
+def test_a_readable_plugin_without_the_helper_passes_with_no_host_contact(
+        tmp_path, monkeypatch, symbols):
+    path = tmp_path / "KTPScoreTracker.amxx"
+    path.write_bytes(amxx(amx_image("KTP Score Tracker", "1.0", symbols,
+                                    natives=["register_plugin", "log_amx"])))
+    monkeypatch.setattr(sw, "_run_per_host", _no_host)
+    monkeypatch.setattr(sw, "_connect", _no_host)
+    assert sw.amxx_unreadable(str(path)) is None
+    assert sw.module_dependencies(["newyork"], [Art(path)]) == ([], [])
+
+
+_REAL = os.environ.get("KTP_REAL_AMXX_DIR")
+
+
+@pytest.mark.skipif(not _REAL, reason="set KTP_REAL_AMXX_DIR to a directory of compiled plugins")
+def test_real_compiled_plugins_read_whole(monkeypatch):
+    """Compiled builds are not checked in; point this at a plugin directory to run it."""
+    monkeypatch.setattr(sw, "_run_per_host", _no_host)
+    paths = sorted(pathlib.Path(_REAL).glob("*.amxx"))
+    assert paths
+    d, = [d for d in sw.MODULE_DEPENDENCIES if d.debug_symbol]
+    for p in paths:
+        assert sw.amxx_unreadable(str(p)) is None, p.name
+        applies, why = sw._dep_applies(d, Art(p))
+        assert why is None, (p.name, why)
