@@ -10,7 +10,7 @@ from fastapi.responses import RedirectResponse
 from starlette.concurrency import run_in_threadpool
 
 from .. import (admin_audit, admin_runsheet, audit, auth, bracket, captain_reach, common, db,
-                event_field, mapskip, notify, paid, parse, placements, seeding)
+                mapskip, notify, paid, parse, placements, seeding)
 from .. import registration as reg
 from .. import schedule as sched
 from ..config import edition_name, settings
@@ -118,11 +118,11 @@ def _open_result_flags() -> list[dict]:
         return []
 
 
-def field_not_checked_in() -> int:
-    """Teams the check-in board lists that have not checked in; a pending team is never on it."""
-    cond, params = event_field.where()
-    return sum(1 for t in db.query_all(f"SELECT checked_in_at FROM lan_teams WHERE {cond}", params)
-               if not t["checked_in_at"])
+def field_not_checked_in(teams: list[dict], drawn: bool) -> int:
+    """Teams the check-in board lists (event_field.where(): the drawn teams once a schedule
+    exists, else every non-pending one) that have not checked in."""
+    field = [t for t in teams if t["scheduled"]] if drawn else [t for t in teams if not t["pending"]]
+    return sum(1 for t in field if not t.get("checked_in_at"))
 
 
 @router.get("/admin", name="admin")
@@ -150,7 +150,7 @@ def admin_home(request: Request):
     run_sheet = admin_runsheet.build(
         reg=reg.status(), teams=len(teams), pending=sum(1 for t in teams if t["pending"]),
         unpaid=fee["unpaid"], checkin_open=checkin_routes.is_open(),
-        not_checked_in=field_not_checked_in(),
+        not_checked_in=field_not_checked_in(teams, drawn=bool(matches)),
         skip_poll_open=mapskip.poll_is_open(), skip_map=skip_map,
         seed_poll_open=seeding.poll_is_open(), seeds_locked=sched.seeds_locked(),
         matches=matches, bracket_rows=bracket.get_bracket(),
