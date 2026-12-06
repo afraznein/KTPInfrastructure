@@ -17,19 +17,32 @@ to the policy and the pin is checked on every connect.
 
 PINS are SHA256 fingerprints of each host's ed25519 key, confirmed by the
 operator out of band. A fingerprint is enough because the policy is given the
-presented key and hashes it; a full public key would only be needed to seed an
-OpenSSH known_hosts file, which is what ``--check-known-hosts`` is for.
+presented key and hashes it. ``config/known_hosts.fleet`` carries the same keys
+in full, for ssh/scp/rsync callers (``-o StrictHostKeyChecking=yes -o
+UserKnownHostsFile=...``); a unit test fails if the two disagree. The table stays
+here because installed copies in /usr/local/bin have no config/ beside them.
 
-MODES
+POLICY
 
-  warn    (the default in this release) a mismatch or an unpinned host prints a
-          greppable line to stderr and the connection proceeds.
-  reject  the same line, then the connection is refused with HostKeyRejected.
+A mismatch, a wrong key type, or an unpinned host is refused: the policy prints
+one line to stderr and raises HostKeyRejected from inside SSHClient.connect, so
+no password or key is offered to that host.
 
-``KTP_HOSTKEY_MODE`` overrides the default. Any value other than ``warn`` or
-``reject`` is treated as ``reject``: a typo must not quietly mean "accept".
+EMERGENCY OVERRIDE
 
-Every line starts with ``KTP_HOSTKEY_MISMATCH`` or ``KTP_HOSTKEY_UNKNOWN`` and
+  KTP_HOSTKEY_OVERRIDE="<reason>"   connect anyway. The refusal line is printed
+                                    in full, followed by a KTP_HOSTKEY_OVERRIDDEN
+                                    line carrying the reason. An empty or
+                                    whitespace-only reason does not override.
+
+Use it only after reading the presented fingerprint against the host's own
+console; a re-keyed or rebuilt host is fixed by updating PINS and
+config/known_hosts.fleet, not by leaving the override set.
+
+``KTP_HOSTKEY_MODE`` (the warn/reject switch of the warn-first release) is
+retired: ``warn`` no longer lets anything through, and a refusal says so.
+
+Every refusal starts with ``KTP_HOSTKEY_MISMATCH`` or ``KTP_HOSTKEY_UNKNOWN`` and
 names the host, the address, the pinned fingerprint and the presented one.
 
 CLI
@@ -66,21 +79,24 @@ PINS = {
     "74.91.112.242": ("data", "SHA256:dk12albYomBonWf6w+JcP3tNV4ArMB5wi2ZyX2i8OYA"),
 }
 
-DEFAULT_MODE = "warn"
-MODE_ENV = "KTP_HOSTKEY_MODE"
+OVERRIDE_ENV = "KTP_HOSTKEY_OVERRIDE"
+RETIRED_MODE_ENV = "KTP_HOSTKEY_MODE"
 TOKEN_MISMATCH = "KTP_HOSTKEY_MISMATCH"
 TOKEN_UNKNOWN = "KTP_HOSTKEY_UNKNOWN"
+TOKEN_OVERRIDDEN = "KTP_HOSTKEY_OVERRIDDEN"
 
 
 class HostKeyRejected(_RejectBase):
     """Raised from inside SSHClient.connect when reject mode refuses a host key."""
 
 
+def override_reason() -> str:
+    """The emergency override's reason, or "" when there is none."""
+    return " ".join(os.environ.get(OVERRIDE_ENV, "").split())
+
+
 def mode() -> str:
-    raw = os.environ.get(MODE_ENV, "").strip().lower()
-    if not raw:
-        return DEFAULT_MODE
-    return raw if raw in ("warn", "reject") else "reject"
+    return "override" if override_reason() else "reject"
 
 
 def fingerprint(key_bytes: bytes) -> str:
@@ -129,7 +145,9 @@ class PinnedHostKeyPolicy:
     """
 
     def __init__(self, mode_override: str | None = None, stream=None):
-        self._mode = mode_override or mode()
+        # Only "override" can let a bad key through; anything else, typos included, rejects.
+        self._mode = "override" if mode_override == "override" else (
+            "reject" if mode_override else mode())
         self._stream = stream
 
     def missing_host_key(self, client, hostname, key):
@@ -137,12 +155,22 @@ class PinnedHostKeyPolicy:
         problem = check(address, key.get_name(), key.asbytes(), hostname)
         if problem is None:
             return
-        action = "refused" if self._mode == "reject" else "connected-anyway"
-        line = "%s mode=%s action=%s" % (problem, self._mode, action)
         stream = self._stream or sys.stderr
+        reason = override_reason() or "(none given)"
+        if self._mode == "override":
+            print("%s mode=reject action=refused" % problem, file=stream, flush=True)
+            print('%s addr=%s reason="%s" action=connected-anyway: the refusal above is '
+                  "still true and this host is NOT verified; unset %s once the pin is fixed"
+                  % (TOKEN_OVERRIDDEN, address, reason, OVERRIDE_ENV),
+                  file=stream, flush=True)
+            return
+        line = "%s mode=reject action=refused" % problem
+        if os.environ.get(RETIRED_MODE_ENV, "").strip().lower() == "warn":
+            line += " note=%s=warn-is-retired" % RETIRED_MODE_ENV
         print(line, file=stream, flush=True)
-        if self._mode == "reject":
-            raise HostKeyRejected(line)
+        print("  to connect anyway in an emergency: %s=\"<reason>\" (see ktp_hostkeys.py)"
+              % OVERRIDE_ENV, file=stream, flush=True)
+        raise HostKeyRejected(line)
 
 
 def pinned_host_key_policy(mode_override: str | None = None) -> PinnedHostKeyPolicy:

@@ -60,6 +60,13 @@ detail, including the day-of runbook and TeamSpeak/HLTV setup: [`../provision/LA
      `/usr/local/bin/ktp_hostkeys.py` with `ktp-install` (see
      [`runbooks/INSTALL_FRESHNESS.md`](runbooks/INSTALL_FRESHNESS.md)).
      `ktp_hostkeys.py --check-known-hosts` compares a keyscan against the pins.
+     Since INF-A-B10 an unpinned or changed key is **refused**, so this step comes before the first
+     script that reaches the host. `KTP_HOSTKEY_OVERRIDE="<reason>"` connects anyway in an emergency;
+     it prints the full refusal plus a `KTP_HOSTKEY_OVERRIDDEN` line, and is not a substitute for
+     updating the pin.
+   - `config/known_hosts.fleet` (this repo): the same keys in full, which the ssh/scp/rsync callers
+     read with `StrictHostKeyChecking=yes`. A unit test fails if it and `PINS` disagree, so update
+     both in the same PR. `ktp_hostkeys.py --check-known-hosts config/known_hosts.fleet` checks it.
    - `PINS` in the admin bot's `hostkeys.py` (KTPAdminBot repo), then redeploy and restart the bot.
    - `hostKeySha256` for each of the host's targets in `/opt/ktp-file-distributor/servers.json`, then
      restart `ktp-file-distributor.service`.

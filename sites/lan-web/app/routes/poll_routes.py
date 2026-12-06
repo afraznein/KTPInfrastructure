@@ -4,6 +4,7 @@ from fastapi.responses import RedirectResponse
 
 from .. import admin_audit, auth, common, db, event_field, parse, seeding
 from .. import schedule as sched
+from ..registration import min_roster
 from ..templating import templates
 
 router = APIRouter()
@@ -11,14 +12,15 @@ router = APIRouter()
 
 def _teams_by_id() -> dict[int, dict]:
     """The teams being seeded: public ones only, as a pending registration gets no seed."""
-    cond, params = event_field.where(scheduled=False)
+    cond, params = event_field.seedable()
     return {t["id"]: t for t in db.query_all(
         f"SELECT id, name, tag, seed FROM lan_teams WHERE {cond} ORDER BY name", params)}
 
 
 def _require_seeded_team(teams: dict, ident: dict):
     if ident["team_id"] not in teams:
-        raise HTTPException(403, "Your team is awaiting staff approval, so it is not in the seeding poll yet.")
+        raise HTTPException(403, "Your team is not in the seeding poll yet: it needs staff approval "
+                                 f"and at least {min_roster()} players.")
 
 
 @router.get("/poll", name="poll")

@@ -41,6 +41,8 @@ class Settings:
     registration_enabled: bool
     registration_closes: str
     roster_max: int
+    roster_lock_at: str
+    min_roster: int
     team_cap: int | None
     seats: int
     entry_fee: str
@@ -135,6 +137,11 @@ def load() -> Settings:
         # ISO 8601 with an offset, e.g. 2027-06-30T23:59:00-06:00. Unset = open.
         registration_closes=(os.getenv("LAN_REGISTRATION_CLOSES") or "").strip(),
         roster_max=as_int(os.getenv("LAN_ROSTER_MAX"), 10) or 10,
+        # ISO 8601 with an offset. The edition record's lock wins; with neither
+        # set, rosters lock when the event starts.
+        roster_lock_at=(os.getenv("LAN_ROSTER_LOCK_AT") or "").strip(),
+        # Players a team needs before it is seeded or drawn; approval takes any size. 0 is off.
+        min_roster=max(0, as_int(os.getenv("LAN_MIN_ROSTER"), 6)),
         team_cap=as_int(os.getenv("LAN_TEAM_CAP")) or None,
         # Every confirmed player takes a seat, subs included.
         seats=as_int(os.getenv("LAN_SEATS"), VENUE_PCS) or VENUE_PCS,

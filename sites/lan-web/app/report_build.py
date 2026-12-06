@@ -20,6 +20,11 @@ HIT_GROUPS = ("head", "chest", "stomach", "arms", "legs")
 # HLStatsX's codes, not its ids: ids are assigned per database, so a fresh
 # hlstatsx_lan numbers them differently.
 CAPTURE_CODES = ("dod_control_point", "dod_capture_area")
+ASSIST_CODE = "assist"
+BREAK_CODE = "cap_break"
+# Assists and breaks are counted only where hlstats_Actions knows the code: the
+# daemon discards an action it has no row for, so a missing code is not zero.
+SPARSE = {"assists": ASSIST_CODE, "cap_breaks": BREAK_CODE}
 
 ALLIED = frozenset({
     "garand", "thompson", "spring", "bar", "30cal", "m1carbine", "greasegun",
@@ -65,17 +70,14 @@ QUERIES = {
                 f"FROM hlstats_Events_PlayerActions a JOIN hlstats_Actions c ON c.id = a.actionId "
                 f"WHERE a.match_id {C} = %s AND c.code IN "
                 f"('{CAPTURE_CODES[0]}', '{CAPTURE_CODES[1]}') GROUP BY a.playerId",
-    # The per-kill feed, not hud_player_stats: its is_final snapshot is missing
-    # for some player-halves and those read as zero assists.
-    "assists": f"SELECT mp.player_id, COUNT(*) AS n FROM hud_kill_assists a "
-               f"JOIN hud_kills k ON k.id = a.kill_id "
-               f"JOIN ktp_match_players mp ON mp.match_id {C} = k.match_id {C} "
-               f"AND {_steam_join('a.steam_id')} "
-               f"WHERE k.match_id {C} = %s GROUP BY mp.player_id",
-    "breaks": f"SELECT mp.player_id, COUNT(*) AS n FROM hud_flag_events f "
-              f"JOIN ktp_match_players mp ON mp.match_id {C} = f.match_id {C} "
-              f"AND {_steam_join('f.steam_id')} "
-              f"WHERE f.match_id {C} = %s AND f.event = 'cap_break' GROUP BY mp.player_id",
+    # The match record, not the HUD tables: those count warmup too, and nothing
+    # fills them while an event is played.
+    "assists": f"SELECT a.playerId AS player_id, COUNT(*) AS n "
+               f"FROM hlstats_Events_PlayerPlayerActions a JOIN hlstats_Actions c ON c.id = a.actionId "
+               f"WHERE a.match_id {C} = %s AND c.code = '{ASSIST_CODE}' GROUP BY a.playerId",
+    "breaks": f"SELECT a.playerId AS player_id, COUNT(*) AS n "
+              f"FROM hlstats_Events_PlayerActions a JOIN hlstats_Actions c ON c.id = a.actionId "
+              f"WHERE a.match_id {C} = %s AND c.code = '{BREAK_CODE}' GROUP BY a.playerId",
     "frags": f"SELECT killerId AS killer_id, victimId AS victim_id, COUNT(*) AS n, "
              f"SUM(headshot) AS hs FROM hlstats_Events_Frags WHERE match_id {C} = %s "
              f"GROUP BY killerId, victimId",
@@ -83,6 +85,11 @@ QUERIES = {
                  f"FROM hlstats_Events_Teamkills WHERE match_id {C} = %s "
                  f"GROUP BY killerId, victimId",
 }
+
+
+# Once per batch, not per match: which of the sparse actions this database records.
+RECORDED_ACTIONS = (f"SELECT code FROM hlstats_Actions "
+                    f"WHERE code IN ('{ASSIST_CODE}', '{BREAK_CODE}')")
 
 
 class MatchShapeError(ValueError):
@@ -248,6 +255,9 @@ def build_analytics(match_id: str, rows: dict[str, list[dict]],
         key = (_n(r["player_id"]), str(r["weapon"]))
         if key in weapons:
             groups[key] = {g: _n(r[g]) for g in HIT_GROUPS}
+    # No "recorded" rows at all reads as neither recorded, never as zero of each.
+    recorded = {str(r.get("code")) for r in rows.get("recorded", [])}
+    unrecorded = [m for m, code in SPARSE.items() if code not in recorded]
     for name, metric in (("captures", "capture_credits"), ("assists", "assists"),
                          ("breaks", "cap_breaks")):
         for r in rows.get(name, []):
@@ -294,6 +304,7 @@ def build_analytics(match_id: str, rows: dict[str, list[dict]],
              **{m: box[pid][m] for m in (
                  "kills", "deaths", "assists", "headshots", "team_kills", "suicides",
                  "damage_dealt", "capture_credits", "cap_breaks", "shots", "hits")},
+             **{m: None for m in unrecorded},
              "damage_taken": None}
             for pid in order
         ],
@@ -310,7 +321,8 @@ def build_analytics(match_id: str, rows: dict[str, list[dict]],
         ],
     }
     summary = {"match_id": match_id, "map": map_name, "teams": team_names,
-               "players": len(players), "fallback_names": fallbacks}
+               "players": len(players), "fallback_names": fallbacks,
+               "unrecorded": unrecorded}
     return analytics, summary
 
 
