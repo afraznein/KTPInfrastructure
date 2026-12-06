@@ -1,5 +1,6 @@
 """LAN-day check-in. Players self-check-in via Discord login; captains confirm
-the team. Public board shows who's present.
+the team; staff check in, or take off, a player who cannot do it themselves.
+Public board shows who's present.
 
 Closed until staff open it, per edition, so nobody can check in before the
 event. A player's first check-in stands: a second press never moves the time.
@@ -12,7 +13,7 @@ from datetime import date
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import RedirectResponse, Response
 
-from .. import admin_audit, auth, common, db, event_field, seeding
+from .. import admin_audit, auth, common, db, event_field, parse, seeding
 from ..config import edition
 from ..sheet import safe_cell
 from ..templating import templates
@@ -97,7 +98,7 @@ def checkin_page(request: Request):
                          params)
     for t in teams:
         roster = db.query_all(
-            "SELECT display_name, is_captain, checked_in_at FROM lan_players "
+            "SELECT id, display_name, is_captain, checked_in_at FROM lan_players "
             "WHERE team_id=%s ORDER BY is_captain DESC, display_name",
             (t["id"],),
         )
@@ -180,6 +181,32 @@ def checkin_team(request: Request):
         (now, ident["player_id"]),
     )
     return RedirectResponse(request.url_for("checkin"), status_code=303)
+
+
+@router.post("/admin/checkin/player", name="checkin_staff")
+async def checkin_staff(request: Request):
+    """Staff: check a player in for them, or take them back off. Works whether or
+    not the desk is open, and the first check-in time still stands."""
+    auth.require_admin(request)
+    f = await request.form()
+    pid = parse.as_int(f.get("player_id"))
+    p = db.query_one("SELECT id, display_name, checked_in_at FROM lan_players WHERE id=%s AND edition=%s",
+                     (pid, edition())) if pid is not None else None
+    if p is None:
+        raise HTTPException(400, "No such player in this edition.")
+    undo = bool(f.get("undo"))
+    back = RedirectResponse(request.url_for("checkin"), status_code=303)
+    if undo != bool(p["checked_in_at"]):
+        return back
+    if undo:
+        stmt = ("UPDATE lan_players SET checked_in_at=NULL WHERE id=%s AND edition=%s", (pid, edition()))
+    else:
+        stmt = ("UPDATE lan_players SET checked_in_at=%s WHERE id=%s AND edition=%s "
+                "AND checked_in_at IS NULL", (_utc_now(), pid, edition()))
+    db.execute_all([stmt, admin_audit.stmt_request(
+        request, "checkin_staff_undo" if undo else "checkin_staff", f"player:{pid}",
+        "in" if undo else "out", "out" if undo else "in")])
+    return back
 
 
 @router.post("/admin/checkin/open", name="checkin_open")
