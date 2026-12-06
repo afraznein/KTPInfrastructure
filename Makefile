@@ -79,12 +79,20 @@ seed-from-latest:
 		cp -rn $(ARTIFACTS_LATEST)/. $(ARTIFACTS_DIR)/ 2>/dev/null || true; \
 	fi
 
-# Publish the dated artifact dir to artifacts/latest/. Overlays only — does not
-# delete files in latest that aren't in the dated dir, so latest remains the
-# rolling assembly of the most recent build of each component.
+# Publish the dated artifact dir to artifacts/latest/, the rolling assembly of the
+# most recent build of each component. A file an image stopped delivering (in
+# latest's old extraction manifest, not in the new one) is removed from latest.
 publish-latest:
 	@if [ -d "$(ARTIFACTS_DIR)" ] && [ "$(ARTIFACTS_DIR)" != "$(ARTIFACTS_LATEST)" ]; then \
 		mkdir -p $(ARTIFACTS_LATEST); \
+		(cd "$(ARTIFACTS_DIR)" && find . -type f -name '.extracted-by-*') | while IFS= read -r m; do \
+			[ -f "$(ARTIFACTS_LATEST)/$$m" ] || continue; \
+			dir=$${m%/*}; \
+			grep -vxF -f "$(ARTIFACTS_DIR)/$$m" "$(ARTIFACTS_LATEST)/$$m" | while IFS= read -r rel; do \
+				case "$$rel" in ''|/*|../*|*/../*) continue ;; esac; \
+				rm -f -- "$(ARTIFACTS_LATEST)/$$dir/$$rel"; \
+			done; \
+		done; \
 		cp -rf $(ARTIFACTS_DIR)/. $(ARTIFACTS_LATEST)/; \
 		echo "Published $(ARTIFACTS_DIR) -> $(ARTIFACTS_LATEST)"; \
 	fi

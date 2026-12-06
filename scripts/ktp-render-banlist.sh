@@ -10,8 +10,8 @@
 # one finished file in, atomically.
 #
 # Exit codes (scripts/README.md): 0 published or unchanged; 1 refused a list that
-# failed validation or crossed the shrink floor, previous file kept; 2 could not
-# fetch or publish; 3 could not read the admin key.
+# failed validation, crossed the shrink floor or exceeds the plugin's row cap,
+# previous file kept; 2 could not fetch or publish; 3 could not read the admin key.
 #
 # SHRINK FLOOR. A well-formed response with far fewer rows would unban players on
 # every instance within a minute. A drop to zero from a non-empty list, or a drop of
@@ -83,6 +83,16 @@ DECLARED=$(printf '%s' "$END_LINE" | sed -n 's/^; END rows=\([0-9]*\).*/\1/p')
 ACTUAL=$(grep -c '^STEAM_' "$TMP")
 if [ "$DECLARED" != "$ACTUAL" ]; then
     log "ABORT: terminator says $DECLARED rows, file has $ACTUAL -- not publishing"
+    exit 1
+fi
+
+# KTPAdminAudit holds at most this many rows (MAX_AC_BANS) and keeps its previous list
+# when a file is longer, so every instance would freeze with nothing upstream saying why.
+# Checked before the unchanged test so an over-cap list already in place keeps failing.
+MAX_ROWS=1024
+if [ "$ACTUAL" -gt "$MAX_ROWS" ]; then
+    log "REFUSED: list has $ACTUAL rows, over the $MAX_ROWS the plugin holds -- previous list kept"
+    echo "refused: ban list has $ACTUAL rows, over the plugin's cap of $MAX_ROWS; previous list kept" >&2
     exit 1
 fi
 

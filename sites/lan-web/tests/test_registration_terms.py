@@ -35,6 +35,8 @@ def store(fake_db, monkeypatch):
     fake_db.add("FROM lan_admins ORDER BY added_at",
                 [{"discord_id": STAFF, "label": "desk"}, {"discord_id": MASTER, "label": "nein"}])
     fake_db.add("FROM lan_players p JOIN lan_teams t ON t.id = p.team_id", None)
+    fake_db.vetoed = None
+    fake_db.add("FROM lan_veto WHERE edition=%s", lambda p: fake_db.vetoed)
     return fake_db
 
 
@@ -383,6 +385,26 @@ def test_resaving_the_record_unchanged_writes_nothing(client, store):
     sign_in(client, MASTER)
     r = client.post("/admin/terms/edition", data=EDITION_FORM, follow_redirects=False)
     assert r.headers["location"].endswith("saved=same") and store.writes == []
+
+
+def test_the_pool_is_refused_once_a_veto_has_started(client, store):
+    store.editions[ED] = row(map_pool="dod_anzio,dod_flash")
+    store.vetoed = {"v": 1}
+    sign_in(client, MASTER)
+    r = client.post("/admin/terms/edition", data=EDITION_FORM, follow_redirects=False)
+    assert r.status_code == 400 and "cannot change once a veto has started" in r.text
+    assert store.writes == []
+    store.vetoed = None                                              # control: no veto, same form saves
+    r = client.post("/admin/terms/edition", data=EDITION_FORM, follow_redirects=False)
+    assert r.status_code == 303 and store.writes
+
+
+def test_other_fields_still_save_while_a_veto_runs(client, store):
+    store.editions[ED] = row(map_pool="dod_anzio,dod_harrington")
+    store.vetoed = {"v": 1}
+    sign_in(client, MASTER)
+    r = client.post("/admin/terms/edition", data=EDITION_FORM, follow_redirects=False)
+    assert r.status_code == 303 and store.writes
 
 
 def test_the_roster_lock_is_stored_in_utc(client, store):

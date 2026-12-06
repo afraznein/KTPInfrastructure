@@ -628,6 +628,7 @@ RUNNER_TESTMODE_PLUGINS = {
     "KTPMatchHandler.amxx",
     "KTPPracticeMode.amxx",
     "KTPScoreTracker.amxx",
+    "KTPAdminAudit.amxx",
 }
 
 # Runner location. No default host: this tool deliberately holds no IPs, and a
