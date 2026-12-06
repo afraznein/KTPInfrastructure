@@ -1,5 +1,5 @@
 {% extends "admin_base.html" %}
-{% block title %}Edition and terms · Staff · WSDoD{% endblock %}
+{% block title %}Edition and terms · Staff · {{ edition_name() }} · WSDoD{% endblock %}
 {% block content %}
   <section class="chapter">
     <header class="chapter-head">
@@ -10,7 +10,7 @@
          <a href="{{ url_for('admin_registration') }}">team registration</a> ·
          <a href="{{ url_for('admin_audit_log') }}">staff action log</a></p>
       <p style="font-size:12px;color:var(--ink-faint);">Only master staff can open this page. Every value you change is written to the staff action log
-        with what it replaced. These settings apply to <strong>{{ edition_key }}</strong> only; a new edition starts from the defaults.</p>
+        with what it replaced. These settings apply to <strong>{{ edition_name() }}</strong> only; a new edition starts from the defaults.</p>
 
       {% if saved == 'same' %}<p role="status">Nothing was different, so nothing was saved.</p>
       {% elif saved %}<p role="status" style="color:var(--olive);"><strong>Saved.</strong></p>{% endif %}
@@ -45,13 +45,13 @@
       <p style="font-size:12px;color:var(--ink-faint);">When and where the event is. Leave anything not decided yet empty.
         The name and time zone here replace the server's defaults on every page.</p>
       <form method="post" action="{{ url_for('admin_edition_save') }}" style="display:grid;gap:10px;max-width:560px;">
-        <label>Edition name <span style="color:var(--ink-faint);">(what people read, like "Denver 2027")</span>
+        <label>Edition name <span style="color:var(--ink-faint);">(what people read, like "Philly 2027")</span>
           <input name="name" value="{{ edition_form.name or '' }}" maxlength="{{ limits.NAME_MAX }}"></label>
         <label>First day <input type="date" name="starts_on" value="{{ edition_form.starts_on or '' }}"></label>
         <label>Last day <input type="date" name="ends_on" value="{{ edition_form.ends_on or '' }}"></label>
         <label>Venue name <input name="venue_name" value="{{ edition_form.venue_name or '' }}" maxlength="{{ limits.VENUE_MAX }}"></label>
         <label>Venue address <input name="venue_address" value="{{ edition_form.venue_address or '' }}" maxlength="{{ limits.ADDRESS_MAX }}"></label>
-        <label>Time zone <span style="color:var(--ink-faint);">(like America/Denver)</span>
+        <label>Time zone <span style="color:var(--ink-faint);">(like America/New_York)</span>
           <input name="timezone" value="{{ edition_form.timezone or '' }}" maxlength="64"></label>
         <label>Map pool <span style="color:var(--ink-faint);">(one map per line, in pool order)</span>
           <textarea name="map_pool" rows="6">{{ edition_form.map_pool or '' }}</textarea></label>
