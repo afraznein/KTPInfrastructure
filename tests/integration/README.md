@@ -257,6 +257,31 @@ marker on the reported version and still rejects a different base.
 `tests/unit/test_tier2_practice_mode_cases.py` runs both cases offline against an
 emulated server, including the 1.4.11 exit they must fail on.
 
+`test_practice_mode_match_cancel.py` covers a match started from practice and
+cancelled before it goes live, using the same build and the same skip and fail gate:
+
+| Test | Asserts |
+|------|---------|
+| `test_match_cancelled_before_live_restores_the_timelimit` | With practice on, `amx_ktp_test_setup_match` puts KTPMatchHandler in pre-start. Practice's own 5 s poll hands off (`amx_ktp_prac_test_state` reads practice=0 awaiting_match_live=1) and leaves `mp_timelimit` at 99. After `amx_ktp_test_reset` clears the match with no `ktp_match_start`, the handoff watch puts `mp_timelimit` back to its starting value. |
+
+## Test surface — KTPFileChecker sound entries
+
+`test_file_checker_sound_entries.py` proves the server half of how sound entries in
+`ktp_file.ini` are matched. It writes the runner's list twice, each time with one player
+model as a control and the same five player sounds: first with a `sound/` prefix, then
+bare. After each `changelevel` it reads FileChecker's `Coverage on <map>: N listed, M
+enforced` line (2.11+).
+
+| Test | Asserts |
+|------|---------|
+| `test_bare_sound_entries_are_enforced_and_prefixed_ones_are_not` | Prefixed: only the model is enforced (M = 1). Bare: at least one sound is enforced too (M >= 2). The runner's own list is restored byte for byte. |
+
+It SKIPS while the runner's FileChecker is older than 2.11 (it mirrors the fleet's build),
+and when the coverage line has no count (no `RH_SV_AddResource` in the runner's ReAPI).
+The client half, where a modified sound produces one `inconsistent_file` and one audit
+embed, needs a real client sending file hashes. Tier 2 has none, so that half is a
+manual check on a test instance.
+
 ## Test surface — ReAPI hookchain lifetime
 
 `test_reapi_hookchain_lifetime.py` drives the KTPWitness 1.10.0 hookchain probe
