@@ -46,7 +46,7 @@ nav.secnav a.staff { color: var(--red-soft); }
 nav.secnav a.staff.on { border-color: var(--red); }
 
 nav.staffnav { background: var(--inset); }
-nav.staffnav .row { min-height: 0; padding: 8px 0; gap: 4px 6px; }
+nav.staffnav .row { min-height: 0; padding-block: 8px; gap: 4px 6px; }
 nav.staffnav .tag {
   font-size: 0.62rem; letter-spacing: 1.8px; text-transform: uppercase; color: var(--red-soft);
   border: 1px solid var(--red); border-radius: 4px; padding: 1px 7px; margin-right: 6px;
