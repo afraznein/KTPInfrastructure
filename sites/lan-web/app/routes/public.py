@@ -16,15 +16,48 @@ from ..templating import templates
 
 router = APIRouter()
 
-# Public HLTV relay targets (frp tunnel on the data server) — order = LAN 1..5.
-# The names must match the hostnames the HUD overlay reports.
-_WATCH_SERVERS = [
-    ("KTP LAN 1", "74.91.112.242:28020"),
-    ("KTP LAN 2", "74.91.112.242:28021"),
-    ("KTP LAN 3", "74.91.112.242:28022"),
-    ("KTP LAN 4", "74.91.112.242:28023"),
-    ("KTP LAN 5", "74.91.112.242:28024"),
-]
+# Public HLTV relays (frp tunnel on the data server): server N relays on
+# WATCH_BASE_PORT + N - 1. The names must match the hostnames the HUD overlay reports.
+WATCH_HOST = "74.91.112.242"
+WATCH_BASE_PORT = 28020
+# The LAN box's servers, for an edition that has not recorded its own count.
+DEFAULT_FEEDS = 5
+
+
+def watch_feeds() -> list[dict]:
+    """One field feed per game server of the running edition."""
+    n = terms_mod.edition_record(settings.edition).server_count or DEFAULT_FEEDS
+    return [{"server": i, "name": f"KTP LAN {i}", "connect": f"{WATCH_HOST}:{WATCH_BASE_PORT + i - 1}"}
+            for i in range(1, n + 1)]
+
+
+def _side(request: Request, team_id, name, score) -> dict:
+    # A path, not a URL: the feed is cached across viewers, so no request's Host may ride in it.
+    return {"name": name, "score": score,
+            "url": request.url_for("team", team_id=team_id).path if team_id else None}
+
+
+def live_matches(request: Request, is_admin: bool) -> dict[int, dict]:
+    """Server number -> the match live on it, from the group schedule and the
+    bracket, each only once staff have published it (staff see it before)."""
+    out: dict[int, dict] = {}
+    if seeding.reveal_schedule(is_admin, seeding.is_published("schedule_sat_published")):
+        for m in sched.get_matches():
+            if m["status"] == "live" and m["station"]:
+                out[m["station"]] = {
+                    "label": f"Round {m['round']}", "map": m.get("map"),
+                    "a": _side(request, m["team_a_id"], m["a_name"], m["score_a"]),
+                    "b": _side(request, m["team_b_id"], m["b_name"], m["score_b"])}
+    if seeding.reveal_schedule(is_admin, seeding.is_published("schedule_sun_published")):
+        live = [r for r in bkt.get_bracket()
+                if r["status"] == "live" and r["station"] and r["team_a_id"] and r["team_b_id"]]
+        by = bkt.active_by_key() if live else {}
+        for r in live:
+            out[r["station"]] = {
+                "label": by.get(r["mkey"], {}).get("label", r["mkey"]), "map": r.get("map"),
+                "a": _side(request, r["team_a_id"], r["a_name"], r["score_a"]),
+                "b": _side(request, r["team_b_id"], r["b_name"], r["score_b"])}
+    return out
 
 
 @router.get("/health")
@@ -170,6 +203,8 @@ def watch(request: Request):
         ctx["twitch_channel"] = (seeding.get_setting("twitch_channel") or "").strip()
     except Exception:
         ctx["twitch_channel"] = ""
+    live = live_matches(request, auth.is_admin(request))
+    ctx["feeds"] = [{**f, "match": live.get(f["server"])} for f in watch_feeds()]
     return templates.TemplateResponse(request, "watch.html", ctx)
 
 
@@ -177,7 +212,7 @@ HUD_SERVERS_URL = "http://127.0.0.1:28080/api/servers"
 HUD_TIMEOUT = 1.0
 HUD_CACHE_SECONDS = 5.0
 _hud_lock = threading.Lock()
-_hud_cache: dict = {"until": 0.0, "live": {}}
+_hud_cache: dict = {"until": 0.0, "live": {}, "feeds": [], "matches": {}}
 
 
 def _fetch_hud_servers() -> dict[str, dict]:
@@ -192,30 +227,39 @@ def _fetch_hud_servers() -> dict[str, dict]:
     return live
 
 
-def _hud_servers() -> dict[str, dict]:
-    """One backend call per few seconds, whoever is watching. The lock makes a
-    stalled backend cost one thread, not one per open watch page."""
+def _board(request: Request) -> dict:
+    """The HUD status, the feed list and the live matches, read once per few
+    seconds whoever is watching. The lock makes a stalled backend or database
+    cost one thread, not one per open watch page. Public view only: staff
+    preview unpublished matches on the page itself."""
     with _hud_lock:
         now = time.monotonic()
         if now >= _hud_cache["until"]:
             _hud_cache["live"] = _fetch_hud_servers()
+            _hud_cache["feeds"] = watch_feeds()
+            try:
+                _hud_cache["matches"] = live_matches(request, False)
+            except Exception:
+                _hud_cache["matches"] = {}
             _hud_cache["until"] = time.monotonic() + HUD_CACHE_SECONDS
-        return _hud_cache["live"]
+        return dict(_hud_cache)
 
 
 @router.get("/watch/servers.json", name="watch_servers")
-def watch_servers():
-    """Live field-feed status for the watch page. Reads the HUD overlay backend
-    through the local frp tunnel; falls back to offline-per-server so the board
-    never breaks."""
-    live = _hud_servers()
+def watch_servers(request: Request):
+    """Live field-feed status for the watch page: the HUD overlay backend through
+    the local frp tunnel, offline-per-server when it does not answer, and the
+    match live on each server from the schedule and bracket."""
+    board = _board(request)
+    live, matches = board["live"], board["matches"]
     servers = []
-    for name, connect in _WATCH_SERVERS:
-        s = live.get(name)
+    for f in board["feeds"]:
+        s = live.get(f["name"])
         servers.append({
-            "name": name,
-            "connect": connect,
+            "name": f["name"],
+            "connect": f["connect"],
             "online": bool(s.get("online")) if s else False,
             "players": int(s.get("players") or 0) if s else 0,
+            "match": matches.get(f["server"]),
         })
     return {"servers": servers, "ok": bool(live)}

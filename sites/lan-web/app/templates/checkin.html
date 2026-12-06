@@ -40,6 +40,10 @@
         .ci-names { font-size:12.5px; color:var(--ink-soft); margin-top:5px; line-height:1.7; font-weight:normal; }
         .ci-names .cpt { font-family:var(--stencil); font-size:9.5px; letter-spacing:.16em; color:var(--alert); }
         .ci-names .sep { color:var(--ink-faint); padding:0 5px; }
+        .ci-staff { display:flex; flex-wrap:wrap; gap:6px; margin-top:6px; }
+        .ci-staff form { margin:0; }
+        .ci-staff button { font-size:11px; padding:3px 8px; }
+        .ci-staff button.ci-in { border-color:var(--wsdod-blue); color:var(--wsdod-blue); }
       </style>
       <table class="cells-wrap ci-board">
         <thead><tr><td>Team</td><td>Present</td><td>Team status</td></tr></thead>
@@ -47,6 +51,20 @@
         {% for t in teams %}
           <tr>
             <td style="width:auto;color:var(--ink);">{{ t.name }}{% if t.tag %} · {{ t.tag }}{% endif %}
+              {%- if is_admin %}
+              <div class="ci-staff">
+                {%- for p in t.roster %}
+                <form method="post" action="{{ url_for('checkin_staff') }}"
+                      {% if p.checked_in_at %}data-confirm="Take {{ p.display_name }} off the check-in board?"{% endif %}>
+                  <input type="hidden" name="player_id" value="{{ p.id }}">
+                  {% if p.checked_in_at %}<input type="hidden" name="undo" value="1">{% endif %}
+                  <button type="submit" class="{{ 'ci-in' if p.checked_in_at else '' }}"
+                          aria-label="{{ ('Undo check-in for ' if p.checked_in_at else 'Check in ') ~ p.display_name }}">
+                    {{ '✓ ' if p.checked_in_at else '' }}{{ p.display_name }}</button>
+                </form>
+                {%- endfor %}
+              </div>
+              {%- endif %}
               {%- if t.checked_in %}
               <div class="ci-names">
                 {%- for p in t.checked_in -%}
@@ -62,7 +80,8 @@
         {% endfor %}
         </tbody>
       </table>
-      <p style="font-size:13px;color:var(--ink-faint);">Each player checks themselves in from their own Discord login; captains confirm the team once the roster is present.</p>
+      <p style="font-size:13px;color:var(--ink-faint);">Each player checks themselves in from their own Discord login; captains confirm the team once the roster is present. A player who cannot can ask staff at the desk.</p>
+      {% if is_admin %}<p style="font-size:13px;color:var(--ink-faint);">Staff: press a name to check that player in; press a ticked name to take them off. Each one is logged.</p>{% endif %}
 
       {% if is_admin %}
       <div class="pending-note" style="margin-top:24px;">
