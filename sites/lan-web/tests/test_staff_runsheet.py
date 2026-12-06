@@ -6,6 +6,7 @@ from app import admin_runsheet as rs
 from app import schedule as sched
 from conftest import sign_in
 from test_staff_a11y_confirms import STAFF, Seeded
+from test_team_registration import NEW, sdb  # noqa: F401  (fixture)
 
 REG_OPEN = {"open": True}
 
@@ -86,3 +87,18 @@ def test_admin_opens_with_the_run_sheet(admin_page):
                                   "/bracket", "/placements", "/stations", "/watch", "/admin/captain-dms"])
 def test_every_event_step_is_linked_from_admin(admin_page, path):
     assert f'href="http://testserver{path}"' in admin_page or f'href="{path}"' in admin_page
+
+
+
+def test_check_in_counts_only_the_teams_the_board_lists(sdb, monkeypatch):
+    from app import event_field
+    from app.routes import admin_routes
+    monkeypatch.setattr(event_field, "edition", lambda: NEW)
+    sdb.conn.execute("CREATE TABLE lan_schedule (id INTEGER PRIMARY KEY, team_a_id INT, team_b_id INT)")
+    for name, approved, checked in (("In", 1, 1), ("Late", 1, 0), ("Pending", 0, 0)):
+        sdb.execute("INSERT INTO lan_teams (edition, name, registered_by, approved_at, checked_in_at) "
+                    "VALUES (?, ?, 1, ?, ?)", (NEW, name, "2027-01-01" if approved else None,
+                                               "2027-01-02" if checked else None))
+    unchecked = sdb.query_all("SELECT id FROM lan_teams WHERE checked_in_at IS NULL")
+    assert len(unchecked) == 2                                       # control: the pending team is unchecked too
+    assert admin_routes.field_not_checked_in() == 1

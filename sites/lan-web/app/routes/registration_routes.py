@@ -513,10 +513,11 @@ async def admin_registration_approve(request: Request):
         "approved" if not approve else "pending", "approved" if approve else f"pending: {why}")])
     edition = config.edition_name(settings)
     if approve:
-        msg = (f"**{t['name']}** is approved for {edition} and now listed on the public teams page.")
+        msg = (f"**{notify.md(t['name'])}** is approved for {edition} and now listed on the public "
+               "teams page.")
     else:
-        msg = (f"**{t['name']}** is back to awaiting approval for {edition}. "
-               f"Staff gave this reason: {why}")
+        msg = (f"**{notify.md(t['name'])}** is back to awaiting approval for {edition}. "
+               f"Staff gave this reason: {notify.md(why)}")
     await run_in_threadpool(notify.notify_captains, [tid], msg)
     return _back(request)
 

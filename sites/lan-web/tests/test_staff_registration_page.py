@@ -52,6 +52,14 @@ def test_unapprove_records_the_reason_and_tells_the_captain(client, sdb, team, d
     assert "roster is short a rifle" in dms[-1][1]
 
 
+def test_the_reason_cannot_shape_the_captains_dm(client, sdb, team, dms):
+    post(client, "/admin/registration/approve", team_id=str(team), approve="1")
+    post(client, "/admin/registration/approve", team_id=str(team), reason="see [rules](https://x.invalid) **now**")
+    text = dms[-1][1]
+    assert "Staff gave this reason:" in text                        # control: the unapprove DM was sent
+    assert "[rules](" not in text and "**now**" not in text
+
+
 def test_the_page_asks_for_the_reason_and_confirms(client, sdb, team):
     post(client, "/admin/registration/approve", team_id=str(team), approve="1")
     page = client.get("/admin/registration").text
