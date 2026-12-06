@@ -239,6 +239,50 @@ The last two SKIP until the runner core is build 6070 or later, and name the
 core they found. `KTP_MAPCHANGE_PROBE_FORCE=1` runs them on any core; on an
 older core they must fail.
 
+## Test surface — KTPPracticeMode enter and exit
+
+`test_practice_mode_enter_exit.py` drives the test-mode build's
+`amx_ktp_prac_test_enter` and `amx_ktp_prac_test_exit [0|1|2]` (KTPPracticeMode
+1.4.12+), which run the real `.practice` and exit paths.
+
+| Test | Asserts |
+|------|---------|
+| `test_enter_and_exit_restore_hostname_timelimit_and_cheats` | Entering sets the hostname to `<base> - PRACTICE`, `mp_timelimit` to 99 and `sv_cheats` to 1; exiting puts all three back to their starting values. |
+| `test_exit_leaves_a_match_hostname_alone` | A ` - KTP - PENDING` hostname written during practice survives the exit (before 1.4.12 the exit wrote the cached base name over it). |
+
+Both SKIP until that build is staged with `scripts/stage-runner.py`; once the
+manifest records 1.4.12 or later, a build without the commands FAILS. The
+version pin in `test_practice_mode_grenade_refill.py` accepts a `+test`/`-test`
+marker on the reported version and still rejects a different base.
+`tests/unit/test_tier2_practice_mode_cases.py` runs both cases offline against an
+emulated server, including the 1.4.11 exit they must fail on.
+
+## Test surface — ReAPI hookchain lifetime
+
+`test_reapi_hookchain_lifetime.py` drives the KTPWitness 1.10.0 hookchain probe
+through real map changes.
+
+| Test | Asserts |
+|------|---------|
+| `test_init_hook_fires_once_per_rcon_after_two_map_changes` | Ungated. On map B and map C one rcon reaches the `plugin_init` `RH_SV_Rcon` handler exactly once. |
+| `test_precache_hook_fires_once_per_rcon_after_two_map_changes` | The same for the `plugin_precache` handler. Needs core build 6070+. |
+| `test_changelevel_post_handler_does_not_fire` | A changelevel that goes through runs the `RH_Host_Changelevel_f` pre handler once and the post handler never. Needs ReAPI `.369`+. |
+| `test_restart_after_set_mapname_reloads_the_real_map` | `rh_set_mapname` then `restart` reloads the real map and clears the override. Needs ReAPI `.369`+. |
+
+The ReAPI version comes from `amx modules`. `KTP_REAPI_PROBE_FORCE=1` runs the
+two ReAPI-gated cases on any module; on an older one they must fail.
+
+## Test surface — KTPAdminAudit ban on reconnect
+
+`test_admin_ban_reconnect.py` asserts that an id banned in-game is refused when
+it joins again, still after a map change, and let in after `.unban`
+(KTPAdminAudit 2.10.0+ enforces admin bans in the plugin). Tier 2 has no client
+with a SteamID, so the case drives three test-mode hooks the plugin does not
+have yet (`amx_ktp_audit_test_ban`, `_join`, `_unban`; contract in the file's
+docstring). It SKIPS until a test-mode KTPAdminAudit build with them is loaded on
+the runner. `tests/unit/test_tier2_admin_ban_reconnect.py` runs it offline
+against an emulated plugin, including one whose join check ignores admin bans.
+
 ## Future sessions
 
 - **Session 3 (~8h)** — Phase B/C/D fill-out: DODX context propagation,

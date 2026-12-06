@@ -16,7 +16,7 @@
     </header>
     <div class="chapter-body">
 
-      <h3>Event control</h3>
+      <h3>Event control · {{ stats_edition }}</h3>
       <table>
         <tbody>
           <tr><td>Teams / players</td><td>{{ teams|length }} teams · {{ total_players }} players</td></tr>
@@ -52,7 +52,7 @@
       {% endif %}
 
       <h3 style="margin-top:24px;">Site-wide announcement <span style="font-size:12px;color:var(--ink-faint);">(shows on every page)</span></h3>
-      <p style="font-size:13px;color:var(--ink-faint);margin:0 0 8px;">For news that has to stay readable — fee, close date, a rule change — post it on the <a href="{{ url_for('announcements') }}">Announcements</a> page, which keeps a dated list.</p>
+      <p style="font-size:13px;color:var(--ink-faint);margin:0 0 8px;">For news that has to stay readable — fee, close date, a rule change — post it on the <a href="{{ url_for('announcements') }}">News</a> page, which keeps a dated list.</p>
       <form method="post" action="{{ url_for('admin_announce') }}" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;"
             data-disable-on-submit>
         <input name="announcement" value="{{ announcement }}" maxlength="240"

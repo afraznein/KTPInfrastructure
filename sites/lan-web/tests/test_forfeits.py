@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from app import bracket, forfeits
+from app import bracket, config, forfeits
 from app import schedule as sched
 from app.standings import compute_standings
 from conftest import sign_in
@@ -134,10 +134,10 @@ def test_staff_record_a_group_no_show_in_one_transaction_with_both_logs(client, 
     [txn] = desk.txns
     assert txn[0].startswith("UPDATE lan_schedule SET score_a=NULL, score_b=NULL, winner_team_id=%s, status='final'")
     assert txn[1].startswith("INSERT INTO lan_result_audit") and txn[2].startswith("INSERT INTO lan_admin_audit")
-    assert desk.writes[0][1] == (TEAM_B, STAFF, 7)
+    assert desk.writes[0][1] == (TEAM_B, STAFF, 7, config.edition())
     audit = desk.writes[1][1]
-    assert audit[:3] == ("schedule", "7", "noshow")
-    assert audit[7:11] == (None, None, TEAM_B, "final")       # new: no score, a winner, final
+    assert audit[:4] == (config.edition(), "schedule", "7", "noshow")
+    assert audit[8:12] == (None, None, TEAM_B, "final")       # new: no score, a winner, final
     staff_log = desk.writes[2][1]
     assert (staff_log[0], staff_log[2], staff_log[3], staff_log[4]) == (STAFF, "result_forfeit", "match:7", "pending")
     assert staff_log[5] == f"noshow: team {TEAM_B} wins"
@@ -147,7 +147,8 @@ def test_a_forfeit_over_a_reported_score_logs_the_score_it_replaced(client, desk
     desk.match.update(score_a=120, score_b=80, winner_team_id=TEAM_A, status="final")
     sign_in(client, STAFF)
     group(client, kind="forfeit", winner="a")
-    assert desk.writes[1][1][:7] == ("schedule", "7", "forfeit", 120, 80, TEAM_A, "final")
+    assert desk.writes[1][1][:8] == (config.edition(), "schedule", "7", "forfeit", 120, 80, TEAM_A,
+                                     "final")
     assert desk.writes[2][1][4] == "120-80"
 
 
@@ -156,8 +157,8 @@ def test_staff_record_a_series_forfeit_and_the_winner_advances(client, desk):
     assert series(client).status_code == 303
     [txn] = desk.txns
     assert txn[0].startswith("UPDATE lan_bracket SET score_a=NULL, score_b=NULL, winner_team_id=%s, status='final' WHERE mkey=%s")
-    assert desk.writes[0][1] == (TEAM_A, "QF1")
-    assert desk.writes[1][1][:3] == ("bracket", "QF1", "forfeit")
+    assert desk.writes[0][1] == (TEAM_A, "QF1", config.edition())
+    assert desk.writes[1][1][:4] == (config.edition(), "bracket", "QF1", "forfeit")
     assert desk.writes[2][1][2:4] == ("result_forfeit", "bracket:QF1")
     assert desk.resolved == [1]
 
@@ -191,7 +192,7 @@ def test_an_unknown_match_records_nothing(client, desk):
 
 
 def test_a_captain_still_cannot_report_a_scoreless_result(client, desk):
-    desk.add("FROM lan_bracket LIMIT 1", None)
+    desk.add("FROM lan_bracket WHERE edition=%s LIMIT 1", None)
     sign_in(client, CAPTAIN)
     r = client.post("/schedule/report", data={"match_id": "7", "score_a": "", "score_b": ""},
                     follow_redirects=False)
@@ -222,7 +223,7 @@ def test_the_label_falls_back_to_forfeit_when_the_log_cannot_say(fake_db):
 def test_a_teams_own_match_list_marks_the_forfeit(monkeypatch):
     row = dict(forfeited(TEAM_A, TEAM_B, TEAM_A), id=7, round=1, station=None, map=None,
                a_name="A", b_name="B", a_tag="A", b_tag="B", a_seed=1, b_seed=2)
-    monkeypatch.setattr(sched, "get_matches", lambda: [row])
+    monkeypatch.setattr(sched, "get_matches", lambda *a: [row])
     monkeypatch.setattr(sched, "slot_plan", lambda *a, **k: {})
     monkeypatch.setattr(sched, "saturday_timetable", lambda *a, **k: [])
     monkeypatch.setattr(sched, "round_times", lambda *a, **k: {})

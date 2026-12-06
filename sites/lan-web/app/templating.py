@@ -3,7 +3,7 @@ from pathlib import Path
 
 from fastapi.templating import Jinja2Templates
 
-from . import config, security, terms
+from . import auth, config, security, terms
 
 templates = Jinja2Templates(directory=str(Path(__file__).resolve().parent / "templates"))
 
@@ -41,5 +41,6 @@ templates.env.globals["team_cap"] = team_cap
 templates.env.globals["dm_bot_configured"] = dm_bot_configured
 templates.env.globals["registration_enabled"] = registration_enabled
 templates.env.globals["edition_name"] = lambda: config.edition_name()
+templates.env.globals["is_master_admin"] = auth.is_master_admin
 # The invite the static home page links, so both halves of the site send people to one server.
 templates.env.globals["wsdod_discord"] = "https://discord.gg/bDw2NmEFj2"

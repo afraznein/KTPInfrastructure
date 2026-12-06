@@ -1,9 +1,11 @@
 """'Now Playing' station board — public view (connect gated to logged-in,
-password to admins) + inline admin CRUD on the same page."""
+password to admins) + inline admin CRUD on the same page. Stations and streams
+are the running edition's; an id from another edition matches nothing."""
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import RedirectResponse
 
 from .. import admin_audit, auth, common, db, parse, seeding, stations
+from ..config import edition
 from ..templating import templates
 
 router = APIRouter()
@@ -17,7 +19,8 @@ def stations_page(request: Request):
     ctx.update(
         stations=stations.get_stations(),
         statuses=STATUSES,
-        streams=db.query_all("SELECT * FROM lan_streams ORDER BY live DESC, sort_order, id"),
+        streams=db.query_all("SELECT * FROM lan_streams WHERE edition=%s "
+                             "ORDER BY live DESC, sort_order, id", (edition(),)),
         logged_in=ctx["session_user"] is not None,
         is_admin=auth.is_admin(request),
         preview=seeding.get_setting("preview_banner") == "1",
@@ -45,9 +48,9 @@ async def station_add(request: Request):
     if not label:
         raise HTTPException(400, "Station label required.")
     db.execute_all([
-        ("INSERT INTO lan_stations (label, connect, password, now_playing, status, sort_order) "
-         "VALUES (%s,%s,%s,%s,%s,%s)",
-         (label, connect, password, now_playing, status, sort_order)),
+        ("INSERT INTO lan_stations (edition, label, connect, password, now_playing, status, "
+         "sort_order) VALUES (%s,%s,%s,%s,%s,%s,%s)",
+         (edition(), label, connect, password, now_playing, status, sort_order)),
         admin_audit.stmt_request(request, "station_add", f"station:{label}", None,
                                  f"{label} / {connect or '-'}"),
     ])
@@ -64,14 +67,15 @@ async def station_edit(request: Request):
     label, connect, password, now_playing, status, sort_order = _fields(f)
     if not label:
         raise HTTPException(400, "Station label required.")
-    prior = db.query_one("SELECT label, connect, status FROM lan_stations WHERE id=%s", (sid,))
+    prior = db.query_one("SELECT label, connect, status FROM lan_stations WHERE id=%s AND edition=%s",
+                         (sid, edition()))
     if prior is None:  # nothing to edit; a row would assert a change that never happened
         return RedirectResponse(request.url_for("stations"), status_code=303)
     # The password is left out of both notes: the audit log is wider than the station page.
     db.execute_all([
         ("UPDATE lan_stations SET label=%s, connect=%s, password=%s, now_playing=%s, status=%s, "
-         "sort_order=%s WHERE id=%s",
-         (label, connect, password, now_playing, status, sort_order, sid)),
+         "sort_order=%s WHERE id=%s AND edition=%s",
+         (label, connect, password, now_playing, status, sort_order, sid, edition())),
         admin_audit.stmt_request(
             request, "station_edit", f"station:{sid}",
             f"{prior['label'] or '?'} / {prior['connect'] or '-'} / {prior['status']}",
@@ -87,11 +91,12 @@ async def station_delete(request: Request):
     sid = parse.as_int(f.get("station_id"))
     if sid is None:
         raise HTTPException(400, "A station id is required.")
-    prior = db.query_one("SELECT label, connect FROM lan_stations WHERE id=%s", (sid,))
+    prior = db.query_one("SELECT label, connect FROM lan_stations WHERE id=%s AND edition=%s",
+                         (sid, edition()))
     if prior is None:  # already gone; a row would assert a delete that never ran
         return RedirectResponse(request.url_for("stations"), status_code=303)
     db.execute_all([
-        ("DELETE FROM lan_stations WHERE id=%s", (sid,)),
+        ("DELETE FROM lan_stations WHERE id=%s AND edition=%s", (sid, edition())),
         admin_audit.stmt_request(request, "station_delete", f"station:{sid}",
                                  f"{prior['label'] or '?'} / {prior['connect'] or '-'}", None),
     ])
@@ -116,8 +121,9 @@ async def stream_add(request: Request):
     if not label or not url:
         raise HTTPException(400, "Stream label and URL required.")
     db.execute(
-        "INSERT INTO lan_streams (label, url, caster, live, sort_order) VALUES (%s,%s,%s,%s,%s)",
-        (label, url, caster, live, order),
+        "INSERT INTO lan_streams (edition, label, url, caster, live, sort_order) "
+        "VALUES (%s,%s,%s,%s,%s,%s)",
+        (edition(), label, url, caster, live, order),
     )
     return RedirectResponse(request.url_for("stations"), status_code=303)
 
@@ -133,8 +139,9 @@ async def stream_edit(request: Request):
     if not label or not url:
         raise HTTPException(400, "Stream label and URL required.")
     db.execute(
-        "UPDATE lan_streams SET label=%s, url=%s, caster=%s, live=%s, sort_order=%s WHERE id=%s",
-        (label, url, caster, live, order, stream_id),
+        "UPDATE lan_streams SET label=%s, url=%s, caster=%s, live=%s, sort_order=%s "
+        "WHERE id=%s AND edition=%s",
+        (label, url, caster, live, order, stream_id, edition()),
     )
     return RedirectResponse(request.url_for("stations"), status_code=303)
 
@@ -146,11 +153,12 @@ async def stream_delete(request: Request):
     stream_id = parse.as_int(f.get("stream_id"))
     if stream_id is None:
         raise HTTPException(400, "A stream id is required.")
-    prior = db.query_one("SELECT label, url FROM lan_streams WHERE id=%s", (stream_id,))
+    prior = db.query_one("SELECT label, url FROM lan_streams WHERE id=%s AND edition=%s",
+                         (stream_id, edition()))
     if prior is None:  # already gone; a row would assert a delete that never ran
         return RedirectResponse(request.url_for("stations"), status_code=303)
     db.execute_all([
-        ("DELETE FROM lan_streams WHERE id=%s", (stream_id,)),
+        ("DELETE FROM lan_streams WHERE id=%s AND edition=%s", (stream_id, edition())),
         admin_audit.stmt_request(request, "stream_delete", f"stream:{stream_id}",
                                  f"{prior['label'] or '?'} / {prior['url'] or '-'}", None),
     ])

@@ -21,7 +21,7 @@ CREATE TABLE lan_players (
   discord_id INTEGER, steam_id TEXT, is_captain INTEGER DEFAULT 0, is_sub INTEGER DEFAULT 0,
   checked_in_at TEXT);
 CREATE TABLE lan_demos (
-  id INTEGER PRIMARY KEY AUTOINCREMENT, team_id INTEGER, schedule_id INTEGER,
+  id INTEGER PRIMARY KEY AUTOINCREMENT, edition TEXT NOT NULL DEFAULT 'philly-2026', team_id INTEGER, schedule_id INTEGER,
   bracket_mkey TEXT, category TEXT, uploaded_at TEXT, stored_name TEXT);
 """
 
@@ -179,7 +179,7 @@ def test_the_admin_home_marks_a_pending_registration(client, board_db, monkeypat
     from test_award_board import as_staff
     monkeypatch.setattr(sched, "seeds_locked", lambda: False)
     monkeypatch.setattr(sched, "matches_exist", lambda: True)
-    monkeypatch.setattr(sched, "get_matches", lambda: [{"team_a_id": 2, "team_b_id": 3}])
+    monkeypatch.setattr(sched, "get_matches", lambda *a: [{"team_a_id": 2, "team_b_id": 3}])
     monkeypatch.setattr(bracket, "bracket_exists", lambda: False)
     board_db.add("FROM lan_teams WHERE edition=%s ORDER BY", [
         {"id": 1, "name": "Staff team", "tag": None, "seed": 1, "registered_by": None, "approved_at": None},

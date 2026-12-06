@@ -124,6 +124,23 @@ which the runner stack already has.
   `probe_mapchange_from_task`, then runs that command plus `server_exec()`
   from inside a task callback.
 
+## Hookchain lifetime probe (1.10.0)
+
+Backs `test_reapi_hookchain_lifetime.py`.
+
+- `plugin_precache` and `plugin_init` each register an `RH_SV_Rcon` handler that
+  counts only rcons containing `ktp_hook_once`; `amx_witness_hook_reset` zeroes
+  both counts and `amx_witness_hook_report` writes `hook_report` (`seq`, `map`,
+  `precache_hits`, `init_hits`, and `mapname_set` / `mapname_true` from
+  `rh_get_mapname`).
+- `plugin_init` registers a pre and a post handler on `RH_Host_Changelevel_f`;
+  each call writes `hook_changelevel` with `phase` (`pre`/`post`), `seq` and
+  `target`.
+- `amx_witness_set_mapname <name>` calls `rh_set_mapname`,
+  `amx_witness_reset_mapname` calls `rh_reset_mapname`, and
+  `amx_witness_restart` queues `restart` through `server_cmd` (the engine refuses
+  `restart` over rcon).
+
 ## Compile
 
 ```bash

@@ -22,7 +22,7 @@ def _champ(row):
 @router.get("/bracket", name="bracket")
 def bracket_page(request: Request):
     ctx = common.base_ctx(request, "bracket")
-    held = common.held_page(request, ctx, "Sunday Playoffs", "The playoff bracket")
+    held = common.held_page(request, ctx, "Playoffs", "The playoff bracket")
     if held:
         return held
     db_rows = {r["mkey"]: r for r in bracket.get_bracket()}
@@ -186,7 +186,8 @@ async def report(request: Request):
     sb = parse.bounded(form.get("score_b"), 0, 99)
     if sa is None or sb is None:
         raise HTTPException(400, "Both series scores required, as whole numbers.")
-    row = db.query_one("SELECT team_a_id, team_b_id FROM lan_bracket WHERE mkey=%s", (mkey,))
+    row = db.query_one("SELECT team_a_id, team_b_id FROM lan_bracket WHERE mkey=%s AND edition=%s",
+                       (mkey, edition()))
     if not row:
         raise HTTPException(404, "No such bracket match.")
     can = staff or (
@@ -235,7 +236,7 @@ def generate(request: Request):
 @router.post("/admin/bracket/regenerate", name="bracket_regenerate")
 def regenerate(request: Request):
     """Re-run generation after a Saturday result correction — refuses once any
-    series has a reported result (regenerating wipes lan_bracket)."""
+    series has a reported result (regenerating replaces this edition's bracket)."""
     auth.require_admin(request)
     try:
         bracket.regenerate_bracket(request)
@@ -249,7 +250,8 @@ async def set_station(request: Request):
     auth.require_admin(request)
     f = await request.form()
     mkey = f.get("mkey", "")
-    if not db.query_one("SELECT 1 FROM lan_bracket WHERE mkey=%s", (mkey,)):
+    if not db.query_one("SELECT 1 FROM lan_bracket WHERE mkey=%s AND edition=%s",
+                        (mkey, edition())):
         raise HTTPException(404, "No such bracket match.")
     station = parse.bounded(f.get("station"), 1, stations.match_capacity())
     bracket.set_station(mkey, station)
@@ -257,8 +259,9 @@ async def set_station(request: Request):
     if station:
         row = db.query_one(
             "SELECT b.team_a_id, b.team_b_id, ta.name a, tb.name b FROM lan_bracket b "
-            "LEFT JOIN lan_teams ta ON ta.id=b.team_a_id LEFT JOIN lan_teams tb ON tb.id=b.team_b_id WHERE b.mkey=%s",
-            (mkey,),
+            "LEFT JOIN lan_teams ta ON ta.id=b.team_a_id LEFT JOIN lan_teams tb ON tb.id=b.team_b_id "
+            "WHERE b.mkey=%s AND b.edition=%s",
+            (mkey, edition()),
         )
         if row and row["team_a_id"] and row["team_b_id"]:
             label = bracket.BY_KEY.get(mkey, {}).get("label", mkey)

@@ -541,10 +541,9 @@ def build_match(db: Db, m: dict, quiet: bool) -> dict | None:
         # `.get`: a future edit that drops it from the SQL must fail the export
         # rather than silently restore a gate that binds scrims to fixtures.
         "matchType": m["matchType"],
-        # KTP_MATCH_END is the only writer of ktp_match_stats, so a crashed or
-        # .forcereset match leaves a roster and no box score. Saying so lets the
-        # site stage it and refuse to derive -- twelve 0/0/0 rows would render
-        # identically to a match nobody scored in.
+        # Only KTP_MATCH_END's aggregation writes the half = 0 total, so a match
+        # whose end never arrived has a roster and no box score. Flagged, because
+        # twelve 0/0/0 rows would render like a match nobody scored in.
         "statsComplete": bool(box),
         "players": players,
     }

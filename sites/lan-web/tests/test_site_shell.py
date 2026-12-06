@@ -70,14 +70,14 @@ def test_every_shell_has_the_three_part_footer(pages, path):
     for part in ("What this is", "Elsewhere", "Support KTP"):
         assert part in foot, (path, part)
     for href in ("https://ktpleague.gg/", "https://discord.gg/", "http://testserver/#feedback",
-                 "https://support.ktpdod.com/", "https://github.com/sponsors/afraznein"):
+                 "https://github.com/sponsors/afraznein"):
         assert href in foot, (path, href)
 
 
 @pytest.mark.parametrize("path", SHELLS)
 def test_sign_in_returns_to_the_page_it_was_clicked_on(pages, path):
     nav = _nav(pages(path))
-    href = re.search(r'<a class="who" href="([^"]+)">Sign in<span class="who-long"> with <b>Discord</b></span></a>', nav).group(1)
+    href = re.search(r'<a class="who" id="nav-signin" href="([^"]+)">Sign in<span class="who-long"> with <b>Discord</b></span></a>', nav).group(1)
     url = urlsplit(href.replace("&amp;", "&"))
     assert url.path == "/login"
     assert parse_qs(url.query)["next"] == [path]
@@ -102,7 +102,7 @@ def test_signed_in_shows_sign_out_carrying_next(client, fake_db, cfg):
     fake_db.add("FROM lan_admins ORDER BY added_at", [])
     sign_in(client, 7, "someone")
     nav = _nav(client.get("/rules").text)
-    assert '<b class="who-name">someone</b>' in nav and "Sign in" not in nav
+    assert '<b class="who-name" id="nav-who">someone</b>' in nav and "Sign in" not in nav
     assert 'action="http://testserver/logout?next=/rules"' in nav
     assert ">Staff</a>" not in nav
 
@@ -131,8 +131,11 @@ def test_phone_link_rows_scroll_instead_of_stacking():
     """Five rows of wrapped pills put the first heading below the fold on a phone."""
     chrome = (STATIC / "chrome.css").read_text(encoding="utf-8")
     phone = chrome.split("@media (max-width: 860px)", 1)[1]
-    for sel in (r"\.site-links", r"\.site-scroll"):
-        rule = re.search(sel + r" \{([^}]*)\}", phone).group(1)
+    rule = re.search(r"\.site-links \{([^}]*)\}", phone).group(1)
+    assert "flex-wrap: nowrap" in rule and "overflow-x: auto" in rule
+    # The event row and the edition chips are one scrolling line at every width.
+    for sel in (r"\.site-scroll", r"\.site-edrow"):
+        rule = re.search("\n" + sel + r" \{([^}]*)\}", chrome).group(1)
         assert "flex-wrap: nowrap" in rule and "overflow-x: auto" in rule, sel
 
 
@@ -169,14 +172,16 @@ def test_once_drawn_every_shell_shows_the_event_row(pages, path):
         assert f'href="http://testserver{href}"' in row, (path, href)
 
 
-def test_staff_get_the_event_row_before_the_draw(client, undrawn, cfg):
+def test_staff_get_no_event_row_before_the_draw(client, undrawn, cfg):
+    """Staff see the header everyone sees until the draw; /admin reaches those pages."""
     cfg(registration_enabled=False)
     undrawn.add("FROM lan_settings", None)
     undrawn.add("FROM lan_players p", None)
     undrawn.add("FROM lan_admins ORDER BY added_at", [{"discord_id": 7, "label": "x"}])
     sign_in(client, 7, "someone")
-    row = _nav(client.get("/rules").text, "site-event")
-    assert 'href="http://testserver/schedule"' in row and 'href="http://testserver/stats"' in row
+    html = client.get("/rules").text
+    assert ">Staff</a>" in _nav(html)
+    assert 'class="site-event"' not in html
 
 
 def test_report_pages_lead_home_and_not_to_an_undrawn_schedule(pages, undrawn):
