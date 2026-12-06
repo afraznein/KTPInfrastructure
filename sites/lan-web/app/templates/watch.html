@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block title %}Watch · {{ edition_name() }} · WSDoD{% endblock %}
-{% block description %}Watch {{ edition_name() }} live: the broadcast and the five server feeds.{% endblock %}
+{% block description %}Watch {{ edition_name() }} live: the broadcast, every server feed and what is on it.{% endblock %}
 {% block content %}
 
 <style>
@@ -107,6 +107,12 @@
   .feed-observers { font-family: var(--mono); font-size: 12.5px; color: var(--ink-soft); margin-bottom: 4px; }
   .feed-observers .lbl { color: var(--ink-faint); text-transform: uppercase; letter-spacing: 0.1em; font-size: 11px; }
   .feed-connect { font-family: var(--mono); font-size: 12px; color: var(--ink-faint); margin-bottom: 12px; }
+  .feed-match { margin: 0 0 10px; padding: 6px 0; border-bottom: 1px dashed var(--ink-margin); }
+  .feed-match .fm-label { font-family: var(--stencil); font-size: 10.5px; letter-spacing: 0.14em;
+    color: var(--ink-faint); text-transform: uppercase; }
+  .feed-match .fm-line { font-family: var(--typed); font-size: 13.5px; color: var(--ink); }
+  .feed-match .fm-score { font-family: var(--mono); padding: 0 6px; }
+  .feed-match a { color: inherit; text-decoration: none; border-bottom: 1px dotted var(--ink-margin); }
 
   .feed-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
   .feed-actions .tune-in {
@@ -226,19 +232,18 @@
         <span id="feed-error" class="warn" hidden>Server status unavailable; showing the last known status</span>
       </div>
 
-      {% set field_feeds = [
-        ("KTP LAN 1", "74.91.112.242:28020"),
-        ("KTP LAN 2", "74.91.112.242:28021"),
-        ("KTP LAN 3", "74.91.112.242:28022"),
-        ("KTP LAN 4", "74.91.112.242:28023"),
-        ("KTP LAN 5", "74.91.112.242:28024"),
-      ] %}
+      {% macro side(s) %}{% if s.url %}<a href="{{ s.url }}">{{ s.name }}</a>{% else %}{{ s.name }}{% endif %}{% endmacro %}
       <div class="feed-grid" id="feed-grid" aria-live="polite">
-        {% for name, connect in field_feeds %}
+        {% for f in feeds %}
+        {% set name, connect, m = f.name, f.connect, f.match %}
         <div class="feed-card" data-name="{{ name }}" data-connect="{{ connect }}">
           <div class="feed-top">
             <span class="feed-name">{{ name }}</span>
             <span class="feed-badge"><span class="lamp" aria-hidden="true"></span><span class="feed-badge-text">Offline</span></span>
+          </div>
+          <div class="feed-match"{% if not m %} hidden{% endif %}>
+            <div class="fm-label">{% if m %}Now · {{ m.label }}{% if m.map %} · {{ m.map }}{% endif %}{% endif %}</div>
+            <div class="fm-line">{% if m %}{{ side(m.a) }}<span class="fm-score">{{ m.a.score if m.a.score is not none else '–' }} : {{ m.b.score if m.b.score is not none else '–' }}</span>{{ side(m.b) }}{% endif %}</div>
           </div>
           <div class="feed-observers"><span class="lbl">Observers</span> <span class="feed-count">&mdash;</span></div>
           <div class="feed-connect">connect {{ connect }}</div>
@@ -291,6 +296,28 @@
     count.textContent = (typeof players === "number") ? String(players) : "—";
   }
 
+  function team(side) {
+    var el = document.createElement(side.url ? "a" : "span");
+    if (side.url) el.href = side.url;
+    el.textContent = side.name || "TBD";
+    return el;
+  }
+
+  function score(v) { return (typeof v === "number") ? String(v) : "–"; }
+
+  function setMatch(card, m) {
+    var box = card.querySelector(".feed-match");
+    if (!box) return;
+    box.hidden = !m;
+    if (!m) return;
+    box.querySelector(".fm-label").textContent = "Now · " + m.label + (m.map ? " · " + m.map : "");
+    var line = box.querySelector(".fm-line");
+    var mid = document.createElement("span");
+    mid.className = "fm-score";
+    mid.textContent = score(m.a.score) + " : " + score(m.b.score);
+    line.replaceChildren(team(m.a), mid, team(m.b));
+  }
+
   function findCard(server, index) {
     for (var i = 0; i < cards.length; i++) {
       if (cards[i].getAttribute("data-connect") === server.connect ||
@@ -309,7 +336,7 @@
         var servers = (data && data.servers) || [];
         servers.forEach(function (s, i) {
           var card = findCard(s, i);
-          if (card) setCard(card, s.online, s.players);
+          if (card) { setCard(card, s.online, s.players); setMatch(card, s.match); }
         });
         errorEl.hidden = true;
         var now = new Date();

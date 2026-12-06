@@ -18,6 +18,13 @@ import subprocess
 from pathlib import Path
 
 HOST = "krodssh@api.ktpdod.com"
+# Only the host keys pinned in config/known_hosts.fleet are accepted. ssh splits the
+# option's value on spaces, so a path with one is quoted; Git-for-Windows ssh rejects
+# quotes around a path without one.
+KNOWN_HOSTS_FLEET = Path(__file__).resolve().parents[2] / "config" / "known_hosts.fleet"
+_KH = KNOWN_HOSTS_FLEET.as_posix()
+SSH_PIN_OPTS = ["-o", "StrictHostKeyChecking=yes",
+                "-o", "UserKnownHostsFile=" + (f'"{_KH}"' if " " in _KH else _KH)]
 OUT = Path(__file__).resolve().parent / "data" / "events"
 
 # Matches in scope: the ledger needs flag state, so a match without it is
@@ -48,7 +55,7 @@ def fetch(name, sql):
     # -N drops the header; we prepend our own so the TSV is self-describing.
     cols = sql.split("SELECT ", 1)[1].split(" FROM ", 1)[0]
     header = "\t".join(c.strip() for c in cols.split(","))
-    out = subprocess.run(["ssh", "-o", "BatchMode=yes", HOST, f"mysql hlstatsx -N -e \"{sql}\""],
+    out = subprocess.run(["ssh", "-o", "BatchMode=yes", *SSH_PIN_OPTS, HOST, f"mysql hlstatsx -N -e \"{sql}\""],
                          capture_output=True, text=True, check=True, timeout=600).stdout
     (OUT / f"{name}.tsv").write_text(header + "\n" + out, encoding="utf-8")
     return out.count("\n")

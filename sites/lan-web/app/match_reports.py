@@ -73,6 +73,54 @@ def held(edition: str | None = None) -> list[dict]:
         return []
 
 
+def _json(raw):
+    if raw is None:
+        return None
+    try:
+        return json.loads(raw) if isinstance(raw, (str, bytes)) else raw
+    except ValueError:
+        return None
+
+
+def failed_list(raw) -> list[dict]:
+    """A batch's failed matches as [{match_key, reason}]. Older batches stored
+    bare match keys, which read here with no reason."""
+    out = []
+    for item in _json(raw) or []:
+        if isinstance(item, dict) and item.get("match_key"):
+            out.append({"match_key": str(item["match_key"]), "reason": item.get("reason")})
+        elif isinstance(item, str) and item:
+            out.append({"match_key": item, "reason": None})
+    return out
+
+
+def batches(edition: str | None = None) -> list[dict]:
+    """Each day's batch of an edition, for staff. Empty if it cannot be read."""
+    try:
+        rows = db.query_all(
+            "SELECT day, matches, failed, built_at, released_at, released_by "
+            "FROM lan_report_batches WHERE edition=%s ORDER BY day",
+            (edition or config.edition(),)) or []
+    except Exception:
+        return []
+    return [dict(r, failed=failed_list(r.get("failed"))) for r in rows]
+
+
+def report_notes(edition: str | None = None) -> dict[str, dict]:
+    """{match key: {fallback_names, linked}} for staff. Empty if the columns are
+    not there yet, so the page still renders before the migration."""
+    try:
+        rows = db.query_all(
+            "SELECT match_key, fallback_names, schedule_id, bracket_id FROM lan_match_reports "
+            "WHERE edition=%s", (edition or config.edition(),)) or []
+    except Exception:
+        return {}
+    return {r["match_key"]: {
+        "fallback_names": [str(n) for n in _json(r.get("fallback_names")) or []],
+        "linked": r.get("schedule_id") is not None or r.get("bracket_id") is not None,
+    } for r in rows}
+
+
 def _payload(row: dict) -> dict:
     raw = row["payload"]
     return json.loads(raw) if isinstance(raw, (str, bytes)) else raw

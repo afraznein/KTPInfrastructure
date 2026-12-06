@@ -21,6 +21,13 @@ from app import schedule as sched
 from app.main import app
 from conftest import sign_in
 
+
+@pytest.fixture(autouse=True)
+def _no_roster_minimum(monkeypatch):
+    """These fields are teams without players; the seeding minimum is held in test_roster_window."""
+    from app import registration
+    monkeypatch.setattr(registration, "min_roster", lambda: 0)
+
 STAFF = 100000000000000901
 
 OLD, NEW = "philly-2026", "denver-2027"
@@ -442,8 +449,9 @@ def _migration():
 
 def test_the_migration_is_the_next_number():
     names = sorted(p.name for p in (ROOT / "migrations").glob("*.sql"))
-    assert names[-1] == "0038_event_tables_per_edition.sql"
-    assert names[-2].startswith("0037_")
+    at = names.index("0038_event_tables_per_edition.sql")
+    assert names[at - 1].startswith("0037_")
+    assert all(not n.startswith("0038_") for n in names[at + 1:])
 
 
 @pytest.mark.parametrize("table", EVENT_TABLES)

@@ -83,9 +83,16 @@ and nothing else about payment). Everything is scoped to `LAN_EDITION`.
   edition. `LAN_REGISTRATION_CLOSES` (ISO 8601 with an offset) closes it; unset
   is open, and an unreadable value counts as closed. `LAN_ROSTER_MAX` (default
   10, subs included), `LAN_TEAM_CAP` and `LAN_ENTRY_FEE` are the other terms.
+- Rosters lock on their own time, not at close: the edition record's roster lock,
+  else `LAN_ROSTER_LOCK_AT`, else the event's first day. New teams stop at the first
+  day. `LAN_MIN_ROSTER` (default 6) is what a team needs to be seeded and drawn;
+  `/teams` marks a smaller one "short (k of N)".
 - `LAN_TIMEZONE` (an IANA name such as `America/Denver`) sets the zone for page
   footers and staff Discord posts, with its own abbreviation and daylight saving.
   Unset, or a name the system does not know, keeps the fixed UTC-4 "EDT" stamp.
+- `LAN_PAYMENT_INFO` is how to pay, shown beside each player's own paid mark on
+  `/me` and the roster. Unset reads "Payment details to come." A captain sees every
+  player's paid mark on their roster; a player sees only their own.
 - Those environment values are the defaults. Master staff set the terms in force
   (open or closed, close date, roster max, team cap, seats, fee) on `/admin/terms`,
   stored per edition in `lan_settings` as `terms:<edition>:<name>`; an emptied

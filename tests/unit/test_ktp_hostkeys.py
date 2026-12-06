@@ -5,7 +5,9 @@ import io
 import os
 import pathlib
 import re
+import shutil
 import socket
+import subprocess
 import sys
 import threading
 
@@ -25,6 +27,7 @@ def _load(name="ktp_hostkeys_under_test"):
 @pytest.fixture
 def hk(monkeypatch):
     monkeypatch.delenv("KTP_HOSTKEY_MODE", raising=False)
+    monkeypatch.delenv("KTP_HOSTKEY_OVERRIDE", raising=False)
     return _load()
 
 
@@ -90,58 +93,99 @@ def test_fingerprint_matches_openssh_format(hk):
     assert hk.fingerprint(blob) == expected
 
 
-def test_default_mode_is_warn(hk):
-    assert hk.mode() == "warn"
+def _refused(hk, client, hostname, key, mode=None):
+    out = io.StringIO()
+    with pytest.raises(hk.HostKeyRejected) as exc:
+        hk.PinnedHostKeyPolicy(mode, stream=out).missing_host_key(client, hostname, key)
+    return out.getvalue(), str(exc.value)
 
 
-@pytest.mark.parametrize("raw,want", [("warn", "warn"), ("REJECT", "reject"),
-                                      ("wran", "reject"), ("off", "reject")])
-def test_mode_env_fails_closed_on_unknown_values(hk, monkeypatch, raw, want):
+def test_default_is_reject(hk):
+    assert hk.mode() == "reject"
+
+
+@pytest.mark.parametrize("raw", ["warn", "WARN", "off", "accept"])
+def test_the_retired_mode_switch_cannot_downgrade(pinned, monkeypatch, raw):
     monkeypatch.setenv("KTP_HOSTKEY_MODE", raw)
-    assert hk.mode() == want
+    assert pinned.mode() == "reject"
+    out, _ = _refused(pinned, FakeClient("192.0.2.10"), "192.0.2.10", FakeKey(BAD))
+    assert "action=refused" in out
 
 
-def test_pinned_match_is_silent(pinned):
-    assert _run(pinned, FakeClient("192.0.2.10"), "192.0.2.10", FakeKey(GOOD)) == ""
-    assert _run(pinned, FakeClient("192.0.2.10"), "192.0.2.10", FakeKey(GOOD), "reject") == ""
+def test_retired_warn_mode_says_so_in_the_refusal(pinned, monkeypatch):
+    monkeypatch.setenv("KTP_HOSTKEY_MODE", "warn")
+    _, msg = _refused(pinned, FakeClient("192.0.2.10"), "192.0.2.10", FakeKey(BAD))
+    assert "KTP_HOSTKEY_MODE=warn-is-retired" in msg
 
 
-def test_mismatch_warns_with_host_and_both_fingerprints_and_connects(pinned):
-    line = _run(pinned, FakeClient("192.0.2.10"), "192.0.2.10", FakeKey(BAD))
+@pytest.mark.parametrize("raw", ["", "   ", "\t\n"])
+def test_an_empty_override_reason_does_not_override(pinned, monkeypatch, raw):
+    monkeypatch.setenv("KTP_HOSTKEY_OVERRIDE", raw)
+    assert pinned.mode() == "reject"
+    _refused(pinned, FakeClient("192.0.2.10"), "192.0.2.10", FakeKey(BAD))
+
+
+@pytest.mark.parametrize("mode_arg", [None, "reject", "warn", "wran"])
+def test_pinned_match_is_silent(pinned, mode_arg):
+    assert _run(pinned, FakeClient("192.0.2.10"), "192.0.2.10", FakeKey(GOOD), mode_arg) == ""
+
+
+def test_mismatch_is_refused_by_default_and_names_both_fingerprints(pinned):
+    out, msg = _refused(pinned, FakeClient("192.0.2.10"), "192.0.2.10", FakeKey(BAD))
+    line = out.splitlines()[0]
+    assert line == msg
     assert line.startswith("KTP_HOSTKEY_MISMATCH ")
     assert "host=testhost" in line and "addr=192.0.2.10" in line
     assert pinned.fingerprint(GOOD) in line and pinned.fingerprint(BAD) in line
-    assert "action=connected-anyway" in line
+    assert line.endswith("mode=reject action=refused")
+    assert "KTP_HOSTKEY_OVERRIDE" in out  # the refusal names the way out
 
 
-def test_mismatch_refuses_in_reject_mode(pinned):
-    with pytest.raises(pinned.HostKeyRejected) as exc:
-        _run(pinned, FakeClient("192.0.2.10"), "192.0.2.10", FakeKey(BAD), "reject")
-    assert "KTP_HOSTKEY_MISMATCH" in str(exc.value)
+@pytest.mark.parametrize("mode_arg", ["warn", "wran", "connect"])
+def test_a_mode_argument_other_than_override_rejects(pinned, mode_arg):
+    _refused(pinned, FakeClient("192.0.2.10"), "192.0.2.10", FakeKey(BAD), mode_arg)
 
 
-def test_wrong_key_type_at_a_pinned_host_is_a_mismatch(pinned):
-    line = _run(pinned, FakeClient("192.0.2.10"), "192.0.2.10", FakeKey(GOOD, "ssh-rsa"))
-    assert line.startswith("KTP_HOSTKEY_MISMATCH ")
-    assert "presented=ssh-rsa" in line
+def test_wrong_key_type_at_a_pinned_host_is_refused(pinned):
+    out, _ = _refused(pinned, FakeClient("192.0.2.10"), "192.0.2.10", FakeKey(GOOD, "ssh-rsa"))
+    assert out.startswith("KTP_HOSTKEY_MISMATCH ")
+    assert "presented=ssh-rsa" in out
 
 
-def test_unknown_host_warns(pinned):
-    line = _run(pinned, FakeClient("198.51.100.7"), "198.51.100.7", FakeKey(BAD))
-    assert line.startswith("KTP_HOSTKEY_UNKNOWN ")
-    assert "addr=198.51.100.7" in line and "pinned=none" in line
-    assert pinned.fingerprint(BAD) in line
+def test_unknown_host_is_refused_by_default(pinned):
+    out, msg = _refused(pinned, FakeClient("198.51.100.7"), "198.51.100.7", FakeKey(BAD))
+    assert msg.startswith("KTP_HOSTKEY_UNKNOWN ")
+    assert "addr=198.51.100.7" in msg and "pinned=none" in msg
+    assert pinned.fingerprint(BAD) in msg
 
 
-def test_unknown_host_refuses_in_reject_mode(pinned):
-    with pytest.raises(pinned.HostKeyRejected):
-        _run(pinned, FakeClient("198.51.100.7"), "198.51.100.7", FakeKey(BAD), "reject")
+def test_override_connects_and_still_prints_the_full_refusal(pinned, monkeypatch):
+    monkeypatch.setenv("KTP_HOSTKEY_OVERRIDE", "  data server rebuilt, ticket 42 ")
+    assert pinned.mode() == "override"
+    out = _run(pinned, FakeClient("192.0.2.10"), "192.0.2.10", FakeKey(BAD))
+    refusal, overridden = out.splitlines()
+    assert refusal.startswith("KTP_HOSTKEY_MISMATCH ") and "action=refused" in refusal
+    assert pinned.fingerprint(GOOD) in refusal and pinned.fingerprint(BAD) in refusal
+    assert overridden.startswith("KTP_HOSTKEY_OVERRIDDEN addr=192.0.2.10 ")
+    assert 'reason="data server rebuilt, ticket 42"' in overridden
+    assert "NOT verified" in overridden
+
+
+def test_override_covers_an_unknown_host_the_same_way(pinned, monkeypatch):
+    monkeypatch.setenv("KTP_HOSTKEY_OVERRIDE", "venue box, fingerprint read off its console")
+    out = _run(pinned, FakeClient("198.51.100.7"), "198.51.100.7", FakeKey(BAD))
+    assert out.startswith("KTP_HOSTKEY_UNKNOWN ") and "KTP_HOSTKEY_OVERRIDDEN" in out
+
+
+def test_override_is_silent_when_the_key_matches(pinned, monkeypatch):
+    monkeypatch.setenv("KTP_HOSTKEY_OVERRIDE", "unused")
+    assert _run(pinned, FakeClient("192.0.2.10"), "192.0.2.10", FakeKey(GOOD)) == ""
 
 
 def test_dns_name_resolves_to_its_pin_through_the_peer_address(pinned):
     assert _run(pinned, FakeClient("192.0.2.10"), "box.example", FakeKey(GOOD)) == ""
-    line = _run(pinned, FakeClient("192.0.2.10"), "box.example", FakeKey(BAD))
-    assert "host=testhost" in line
+    out, _ = _refused(pinned, FakeClient("192.0.2.10"), "box.example", FakeKey(BAD))
+    assert "host=testhost" in out
 
 
 def test_bracketed_port_hostname_without_a_transport(pinned):
@@ -205,21 +249,37 @@ def _connect(paramiko, mod, port):
         client.close()
 
 
-def test_end_to_end_warn_connects_and_reject_refuses(monkeypatch, capsys):
+def test_end_to_end_default_refuses_override_connects_pin_connects(monkeypatch, capsys):
     paramiko = _real_paramiko(monkeypatch)
+    monkeypatch.delenv("KTP_HOSTKEY_MODE", raising=False)
+    monkeypatch.delenv("KTP_HOSTKEY_OVERRIDE", raising=False)
     mod = _load("ktp_hostkeys_e2e")
     key = paramiko.RSAKey.generate(1024)
     monkeypatch.setitem(mod.PINS, "127.0.0.1", ("loopback", "SHA256:" + "A" * 43))
 
+    with pytest.raises(mod.HostKeyRejected):
+        _connect(paramiko, mod, _loopback_server(paramiko, key))
+    err = capsys.readouterr().err
+    assert "KTP_HOSTKEY_MISMATCH host=loopback" in err and "action=refused" in err
+    assert mod.fingerprint(key.asbytes()) in err
+
     monkeypatch.setenv("KTP_HOSTKEY_MODE", "warn")
+    with pytest.raises(mod.HostKeyRejected):
+        _connect(paramiko, mod, _loopback_server(paramiko, key))
+    capsys.readouterr()
+
+    monkeypatch.setenv("KTP_HOSTKEY_OVERRIDE", "loopback test")
     assert _connect(paramiko, mod, _loopback_server(paramiko, key)) is True
     err = capsys.readouterr().err
     assert "KTP_HOSTKEY_MISMATCH host=loopback" in err
-    assert mod.fingerprint(key.asbytes()) in err
+    assert 'KTP_HOSTKEY_OVERRIDDEN addr=127.0.0.1 reason="loopback test"' in err
 
-    monkeypatch.setenv("KTP_HOSTKEY_MODE", "reject")
-    with pytest.raises(mod.HostKeyRejected):
-        _connect(paramiko, mod, _loopback_server(paramiko, key))
+    monkeypatch.delenv("KTP_HOSTKEY_OVERRIDE")
+    monkeypatch.setitem(mod.PINS, "127.0.0.1", ("loopback", mod.fingerprint(key.asbytes())))
+    # RSA is a wrong type for a real pin; let this one through to prove a match connects.
+    monkeypatch.setattr(mod, "PINNED_KEY_TYPE", key.get_name())
+    assert _connect(paramiko, mod, _loopback_server(paramiko, key)) is True
+    assert "KTP_HOSTKEY" not in capsys.readouterr().err
 
 
 def _ed25519_blob(paramiko, seed):
@@ -276,3 +336,106 @@ def test_no_script_auto_accepts_host_keys():
                 routed.append(rel)
     assert not bad, bad
     assert len(set(routed)) > 20  # positive control: the scan reaches the callers
+
+
+# ── config/known_hosts.fleet: the same pins, for ssh/scp/rsync ──────────────
+KNOWN_HOSTS_FLEET = ROOT / "config" / "known_hosts.fleet"
+
+
+def _fleet_file_entries():
+    entries = []
+    for raw in KNOWN_HOSTS_FLEET.read_text(encoding="utf-8").splitlines():
+        if not raw.strip() or raw.lstrip().startswith("#"):
+            continue
+        hosts, key_type, blob = raw.split()[:3]
+        entries.append((hosts.split(","), key_type, base64.b64decode(blob)))
+    return entries
+
+
+def test_known_hosts_fleet_is_lf_only():
+    assert b"\r" not in KNOWN_HOSTS_FLEET.read_bytes()
+
+
+def test_known_hosts_fleet_carries_exactly_the_pinned_keys(hk):
+    entries = _fleet_file_entries()
+    assert len(entries) == len(hk.PINS)  # one line per pinned host, no extras
+    seen = set()
+    for hosts, key_type, blob in entries:
+        address = hosts[0]
+        assert address in hk.PINS, "%s is in known_hosts.fleet but not pinned" % address
+        assert key_type == hk.PINNED_KEY_TYPE
+        assert hk.fingerprint(blob) == hk.PINS[address][1], hk.PINS[address][0]
+        seen.add(address)
+    assert seen == set(hk.PINS)
+
+
+def test_known_hosts_fleet_passes_the_helpers_own_check(monkeypatch, capsys):
+    _real_paramiko(monkeypatch)
+    mod = _load("ktp_hostkeys_fleet_file")
+    assert mod.check_known_hosts([str(KNOWN_HOSTS_FLEET)]) == 0
+    out = capsys.readouterr().out
+    assert out.count(" match ") == len(mod.PINS) and "absent" not in out
+
+
+# Shell and subprocess callers that ssh/scp/rsync to a pinned host.
+FLEET_SHELL_CALLERS = (
+    "provision/deploy-lan-web.sh",
+    "scripts/assemble_daemon_tree.sh",
+    "scripts/mmr/division_fit.py",
+    "scripts/mmr/momentum_fetch.py",
+)
+
+
+@pytest.mark.parametrize("rel", FLEET_SHELL_CALLERS)
+def test_fleet_bound_shell_callers_check_against_the_fleet_file(rel):
+    text = (ROOT / rel).read_text(encoding="utf-8")
+    assert "StrictHostKeyChecking=yes" in text and "known_hosts.fleet" in text
+    assert "UserKnownHostsFile" in text
+
+
+def test_no_repo_script_turns_host_key_checking_off():
+    hits = []
+    for path in list((ROOT / "scripts").rglob("*")) + list((ROOT / "provision").rglob("*")):
+        if not path.is_file() or path.suffix in (".md", ".pyc"):
+            continue
+        text = path.read_text(encoding="utf-8", errors="replace")
+        if re.search(r"StrictHostKeyChecking[= ]+no\b|UserKnownHostsFile[= ]+/dev/null", text):
+            hits.append(path.relative_to(ROOT).as_posix())
+    assert not hits, hits
+
+
+def _openssh():
+    exe = shutil.which("ssh")
+    if not exe:
+        pytest.skip("no ssh client")
+    return exe
+
+
+def _ssh_strict(exe, port, known_hosts, empty):
+    p = subprocess.run(
+        [exe, "-F", empty.as_posix(), "-p", str(port), "-o", "BatchMode=yes",
+         "-o", "ConnectTimeout=10", "-o", "StrictHostKeyChecking=yes",
+         "-o", "UserKnownHostsFile=%s" % pathlib.Path(known_hosts).as_posix(),
+         "-o", "GlobalKnownHostsFile=%s" % empty.as_posix(),
+         "-o", "PreferredAuthentications=password", "u@127.0.0.1", "true"],
+        capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL)
+    return p.stderr
+
+
+def test_openssh_with_the_fleet_options_refuses_an_unpinned_host(monkeypatch, tmp_path):
+    """What the shell callers rely on: strict checking against a file without this
+    host refuses it, and the same file with its key gets past the host-key step."""
+    exe = _openssh()
+    paramiko = _real_paramiko(monkeypatch)
+    key = paramiko.RSAKey.generate(2048)
+    empty = tmp_path / "empty"
+    empty.write_text("")
+    err = _ssh_strict(exe, _loopback_server(paramiko, key), KNOWN_HOSTS_FLEET, empty)
+    assert "Host key verification failed" in err, err
+
+    kh = tmp_path / "kh"
+    port = _loopback_server(paramiko, key)
+    kh.write_text("[127.0.0.1]:%d %s %s\n" % (port, key.get_name(), key.get_base64()))
+    err = _ssh_strict(exe, port, kh, empty)
+    assert "Host key verification failed" not in err, err
+    assert "Permission denied" in err, err  # got as far as auth, which BatchMode then fails
