@@ -63,6 +63,8 @@ def _captain_page(request: Request, me: int, error: str = "", form: dict | None 
     ctx = _ctx(request, mine=mine, error=error, form=form or {},
                links=request.session.pop(FLASH, None) or [])
     if mine:
+        # A rostered player's page edits the roster, so "open" means the roster window.
+        ctx["reg"] = {**ctx["reg"], **reg.roster_status()}
         ctx["team"] = reg.team(mine["team_id"])
         ctx["players"] = reg.players(mine["team_id"])
         ctx["invites"] = reg.pending_invites(mine["team_id"]) if mine["is_captain"] else []
@@ -183,8 +185,8 @@ async def register_edit(request: Request):
     me, mine = _need_captain(request)
     f = await request.form()
     name, tag = _clean(f.get("name"), 64), _clean(f.get("tag"), 16) or None
-    if not reg.is_open():
-        return await _captain_page_off_loop(request, me, reg.status()["reason"], code=400)
+    if not (rs := reg.roster_status())["open"]:
+        return await _captain_page_off_loop(request, me, rs["reason"], code=400)
     if not name:
         return await _captain_page_off_loop(request, me, "A team name is required.", code=400)
     tid = mine["team_id"]
@@ -217,8 +219,8 @@ async def register_invite_add(request: Request):
     me, mine = _need_captain(request)
     f = await request.form()
     label = _clean(f.get("label"), 64)
-    if not reg.is_open():
-        return await _captain_page_off_loop(request, me, reg.status()["reason"], code=400)
+    if not (rs := reg.roster_status())["open"]:
+        return await _captain_page_off_loop(request, me, rs["reason"], code=400)
     if not label:
         return await _captain_page_off_loop(request, me, "Give the player a name so you can tell the links apart.",
                              code=400)
@@ -273,8 +275,8 @@ def _rotate(invite_id, team_id: int | None) -> tuple[str, dict, tuple] | None:
 async def register_invite_resend(request: Request):
     me, mine = _need_captain(request)
     f = await request.form()
-    if not reg.is_open():
-        return await _captain_page_off_loop(request, me, reg.status()["reason"], code=400)
+    if not (rs := reg.roster_status())["open"]:
+        return await _captain_page_off_loop(request, me, rs["reason"], code=400)
     rot = _rotate(parse.as_int(f.get("invite_id")), mine["team_id"])
     if rot is None:
         return await _captain_page_off_loop(request, me, "That invite is no longer waiting.", code=400)
@@ -288,8 +290,8 @@ async def register_invite_resend(request: Request):
 async def register_invite_cancel(request: Request):
     me, mine = _need_captain(request)
     f = await request.form()
-    if not reg.is_open():
-        return await _captain_page_off_loop(request, me, reg.status()["reason"], code=400)
+    if not (rs := reg.roster_status())["open"]:
+        return await _captain_page_off_loop(request, me, rs["reason"], code=400)
     iid = parse.as_int(f.get("invite_id"))
     db.execute("UPDATE lan_invites SET revoked_at=NOW(), revoked_by=%s WHERE id=%s AND team_id=%s "
                "AND edition=%s AND accepted_at IS NULL AND revoked_at IS NULL",
@@ -301,8 +303,8 @@ async def register_invite_cancel(request: Request):
 async def register_player_remove(request: Request):
     me, mine = _need_captain(request)
     f = await request.form()
-    if not reg.is_open():
-        return await _captain_page_off_loop(request, me, reg.status()["reason"], code=400)
+    if not (rs := reg.roster_status())["open"]:
+        return await _captain_page_off_loop(request, me, rs["reason"], code=400)
     pid = parse.as_int(f.get("player_id"))
     if pid is not None:
         team_exit.remove(request, mine["team_id"], pid)
@@ -313,8 +315,8 @@ async def register_player_remove(request: Request):
 async def register_withdraw(request: Request):
     me, mine = _need_captain(request)
     f = await request.form()
-    if not reg.is_open():
-        return await _captain_page_off_loop(request, me, reg.status()["reason"], code=400)
+    if not (rs := reg.roster_status())["open"]:
+        return await _captain_page_off_loop(request, me, rs["reason"], code=400)
     t = reg.team(mine["team_id"])
     if _clean(f.get("confirm_name"), 64) != t["name"]:
         return await _captain_page_off_loop(request, me, "To withdraw, type the team name exactly as shown.",
@@ -333,8 +335,8 @@ async def register_leave(request: Request):
     mine = reg.my_player(me)
     if not mine:
         raise HTTPException(403, "You are not on a roster for this event.")
-    if not reg.is_open():
-        return await _captain_page_off_loop(request, me, reg.status()["reason"], code=400)
+    if not (rs := reg.roster_status())["open"]:
+        return await _captain_page_off_loop(request, me, rs["reason"], code=400)
     if mine["is_captain"]:
         return await _captain_page_off_loop(request, me, "A captain cannot leave. Hand the captaincy to "
                                           "another player first, or withdraw the team.", code=400)
@@ -350,8 +352,8 @@ async def register_leave(request: Request):
 async def register_hand_over(request: Request):
     me, mine = _need_captain(request)
     f = await request.form()
-    if not reg.is_open():
-        return await _captain_page_off_loop(request, me, reg.status()["reason"], code=400)
+    if not (rs := reg.roster_status())["open"]:
+        return await _captain_page_off_loop(request, me, rs["reason"], code=400)
     pid = parse.as_int(f.get("player_id"))
     to = db.query_one(
         "SELECT id, display_name FROM lan_players WHERE id=%s AND team_id=%s AND edition=%s "
@@ -376,10 +378,11 @@ def _invite_view(request: Request, token: str, error: str = "", form: dict | Non
         state = "revoked"
     elif inv["accepted_at"]:
         state = "used"
-    elif not reg.is_open():
+    elif not reg.roster_open():
         state = "closed"
     ctx = _ctx(request, invite=inv, token=token, state=state, error=error, form=form or {},
                mine=reg.my_player(me) if me is not None else None)
+    ctx["reg"] = {**ctx["reg"], **reg.roster_status()}
     return templates.TemplateResponse(request, "invite.html", ctx, status_code=code)
 
 
@@ -397,8 +400,8 @@ async def invite_accept(request: Request, token: str):
     def fail(msg, code=400):
         return _invite_view(request, token, msg, form, code)
 
-    if not reg.is_open():
-        return fail(reg.status()["reason"])
+    if not (rs := reg.roster_status())["open"]:
+        return fail(rs["reason"])
     inv = reg.invite_by_token(token)
     if inv is None:
         return fail("This invite link is not valid.", 404)

@@ -21,6 +21,13 @@ from app import schedule as sched
 from app.main import app
 from conftest import sign_in
 
+
+@pytest.fixture(autouse=True)
+def _no_roster_minimum(monkeypatch):
+    """These fields are teams without players; the seeding minimum is held in test_roster_window."""
+    from app import registration
+    monkeypatch.setattr(registration, "min_roster", lambda: 0)
+
 STAFF = 100000000000000901
 
 OLD, NEW = "philly-2026", "denver-2027"
