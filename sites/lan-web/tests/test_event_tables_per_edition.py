@@ -441,8 +441,9 @@ def _migration():
 
 def test_the_migration_is_the_next_number():
     names = sorted(p.name for p in (ROOT / "migrations").glob("*.sql"))
-    assert names[-1] == "0038_event_tables_per_edition.sql"
-    assert names[-2].startswith("0037_")
+    at = names.index("0038_event_tables_per_edition.sql")
+    assert names[at - 1].startswith("0037_")
+    assert all(not n.startswith("0038_") for n in names[at + 1:])
 
 
 @pytest.mark.parametrize("table", EVENT_TABLES)

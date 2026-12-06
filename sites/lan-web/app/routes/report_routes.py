@@ -29,7 +29,9 @@ def reports_index(request: Request):
     return templates.TemplateResponse(
         request, "match_report_index.html",
         {**common.nav_ctx(request), "days": days, "is_staff": staff, "published": published,
-         "held": match_reports.held() if staff else []},
+         "held": match_reports.held() if staff else [],
+         "batches": match_reports.batches() if staff else [],
+         "notes": match_reports.report_notes() if staff else {}},
         headers=_HEADERS)
 
 

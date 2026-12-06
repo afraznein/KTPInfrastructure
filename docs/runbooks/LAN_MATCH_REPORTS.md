@@ -80,7 +80,12 @@ build lines print it, may be given more than once, and are remembered: a later
 `--exclude`, and the other way round. A dry run remembers nothing.
 
 Staff see the held list on `/reports/` under "Held from the batch"; the
-public does not. A match held for an unfinished half stays held even when
+public does not. Under "Batches" staff also see each day's run: how many
+reports it wrote, whether it is released, and every match it could not build
+with the reason. A report whose names fell back to `Team B` or `Player N`
+says so beside it, and so does one the batch could not tie to a Saturday
+group game or a playoff series (it matches the two rostered teams within the
+edition; the dry run prints the match it chose under each report). A match held for an unfinished half stays held even when
 included, because its numbers are not complete. Fixing the half in the stats
 database is the only way to publish it.
 
