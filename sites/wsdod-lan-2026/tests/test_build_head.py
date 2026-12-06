@@ -15,6 +15,15 @@ import pytest
 SITE = Path(__file__).resolve().parents[1]
 
 
+def copy_lan_web_header(root):
+    """The header is lan-web's template and sheet, read from the sibling app."""
+    app = SITE.parent / "lan-web" / "app"
+    dst = root.parent / "lan-web" / "app"
+    shutil.copytree(app / "templates", dst / "templates", dirs_exist_ok=True)
+    (dst / "static").mkdir(parents=True, exist_ok=True)
+    shutil.copy2(app / "static" / "chrome.css", dst / "static" / "chrome.css")
+
+
 @pytest.fixture(scope="module")
 def dist(tmp_path_factory):
     """A real build into a copy, so the checkout's dist/ is untouched."""
@@ -24,6 +33,7 @@ def dist(tmp_path_factory):
         if src.is_dir():
             shutil.copytree(src, root / name)
     shutil.copy2(SITE / "build_site.py", root / "build_site.py")
+    copy_lan_web_header(root)
     subprocess.run([sys.executable, "-I", str(root / "build_site.py")], check=True,
                    capture_output=True, cwd=root)
     return root / "dist"
@@ -80,3 +90,27 @@ def test_a_static_file_may_not_replace_a_built_one(tmp_path):
     mod.STATIC_DIR = str(tmp_path / "static")
     with pytest.raises(SystemExit):
         mod.copy_static(str(tmp_path / "dist"))
+
+
+def test_robots_txt_ships_and_keeps_crawlers_off_staff_and_sign_in_paths(dist):
+    robots = (dist / "robots.txt").read_text(encoding="utf-8")
+    assert robots.startswith("User-agent: *\n") and "\r" not in robots
+    rules = [line.split(":", 1)[1].strip() for line in robots.splitlines() if line.startswith("Disallow:")]
+    assert {"/admin", "/api/", "/invite/", "/login"} <= set(rules)
+    assert "/" not in rules and "" not in rules
+
+
+def test_only_the_upcoming_editions_page_carries_the_no_script_register_link(dist):
+    home = (dist / "index.html").read_text(encoding="utf-8")
+    noscript = home.split("<noscript", 1)[1].split("</noscript>", 1)[0]
+    assert 'href="/registration"' in noscript
+    for archive in ("2026", "2025"):
+        assert "<noscript" not in (dist / archive / "index.html").read_text(encoding="utf-8")
+
+
+def test_award_result_tables_do_not_push_a_phone_page_sideways(dist):
+    css = (dist / "assets" / "site.css").read_text(encoding="utf-8")
+    js = (dist / "assets" / "site.js").read_text(encoding="utf-8")
+    assert re.search(r"\.logtable\.fit \{ min-width: 0; \}", css)
+    assert 'WS.el("table", "logtable fit")' in js
+    assert 'var body = WS.el("div", "body scrollbox");' in js

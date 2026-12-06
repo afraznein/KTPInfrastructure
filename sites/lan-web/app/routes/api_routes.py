@@ -30,6 +30,8 @@ def api_session(request: Request):
         "display_name": ident["display_name"] if ident else None,
         "team_id": ident["team_id"] if ident else None,
         "team_name": ident["team_name"] if ident else None,
+        # The static pages' header shows "(CPT)" as lan-web's does.
+        "is_captain": bool(ident and ident["is_captain"]),
         "is_admin": auth.is_admin(request),
         "is_owner": auth.is_owner(request),
         # The gallery's upload rule: an approved team in this edition, or staff.

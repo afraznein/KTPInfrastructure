@@ -16,6 +16,7 @@
     {{ staff('photo_requests', 'Photo takedowns') }}
     {{ staff('admin_identity', 'Player identity') }}
     {{ staff('admin_captain_dms', 'Captain DMs') }}
+    {% if is_master_admin(request) %}{{ staff('admin_terms', 'Edition and terms') }}{% endif %}
   </div>
 </nav>
 {% if not dm_bot_configured() %}

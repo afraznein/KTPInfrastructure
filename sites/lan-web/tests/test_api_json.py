@@ -14,7 +14,7 @@ IDENT = {"player_id": 1, "discord_id": DID, "discord_name": "nein", "display_nam
          "team_name": "Price is Right", "team_tag": "PIR", "seed": 1}
 
 SIGNED_OUT = {"logged_in": False, "discord_id": None, "discord_name": None, "linked": False,
-              "display_name": None, "team_id": None, "team_name": None,
+              "display_name": None, "team_id": None, "team_name": None, "is_captain": False,
               "is_admin": False, "is_owner": False, "can_post_photos": False,
               "matches": [], "categories": []}
 
@@ -56,6 +56,7 @@ def test_session_rostered_carries_team_and_matches(client, rostered):
     body = client.get("/api/session").json()
     assert body["linked"] is True
     assert (body["display_name"], body["team_id"], body["team_name"]) == ("nein", 3, "Price is Right")
+    assert body["is_captain"] is True
     assert body["can_post_photos"] is True
     assert body["matches"] == [
         {"value": "sat:12", "label": "Sat R3 vs dicE"},

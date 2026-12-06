@@ -38,7 +38,7 @@ def _parse_match(raw: str):
 @router.get("/demos", name="demos")
 def demos_page(request: Request, team: int | None = None):
     ctx = common.base_ctx(request, "demos")
-    held = common.held_page(request, ctx, "Demo Archive", "Demos")
+    held = common.held_page(request, ctx, "Demos", "Demos")
     if held:
         return held
     rows = demos.listing(team)

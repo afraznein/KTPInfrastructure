@@ -1,21 +1,30 @@
 /* The shared header and footer (_site_header.html, _site_footer.html). Loaded by
-   every shell, including the report pages, which do not load property.css, so it
-   carries its own tokens and does not lean on .wrap or .brand from either sheet. */
+   every lan-web shell and by the static edition pages (build_site.py copies it), so it
+   carries its own tokens and metrics and leans on nothing from any page's own sheet. */
 :root {
   --c-bg: #171c0a; --c-inset: #101407; --c-border: #3d432b;
   --c-text: #eae7d4; --c-dim: #b6b299; --c-faint: #98947c;
   --c-red: #d0513b; --c-red-soft: #e07a63; --c-blue: #819746; --c-blue-soft: #9fb45c;
   --c-mono: "JetBrains Mono", ui-monospace, "Cascadia Code", Consolas, Menlo, monospace;
 }
+/* A short page and a long one centre the column on the same line. */
+html { scrollbar-gutter: stable; }
 .site-wrap { max-width: 1180px; margin: 0 auto; padding-inline: 22px; width: 100%; box-sizing: border-box; }
 @media (max-width: 480px) { .site-wrap { padding-inline: 16px; } }
 
-nav.site-nav { border-bottom: 1px solid var(--c-border); background: rgba(16,20,7,0.72); font-family: var(--c-mono); }
+nav.site-nav, nav.site-editions, nav.site-event {
+  margin: 0; padding: 0; position: static; font-family: var(--c-mono); font-size: 15px; line-height: 1.6;
+  border-bottom: 1px solid var(--c-border); }
+.site-nav *, .site-editions *, .site-event * { box-sizing: border-box; }
+.site-nav [hidden] { display: none !important; }
+nav.site-nav { background: rgba(16,20,7,0.72); }
 .site-row { display: flex; align-items: center; gap: 6px 18px; min-height: 58px; flex-wrap: wrap; padding-block: 8px; }
 .site-brand { font-weight: 800; letter-spacing: 1px; font-size: 1.05rem; color: var(--c-text); white-space: nowrap; text-decoration: none; }
 .site-brand .k { color: var(--c-red); }
 .site-brand:hover { color: var(--c-text); text-decoration: none; }
-.site-links { display: flex; align-items: center; gap: 4px 16px; flex: 1; justify-content: flex-end; flex-wrap: wrap; }
+/* Links follow the brand rather than the pill, so a longer name, signing in or the
+   Staff link never moves them. */
+.site-links { display: flex; align-items: center; gap: 4px 16px; flex: 1; justify-content: flex-start; flex-wrap: wrap; }
 .site-links a { color: var(--c-dim); font-size: 0.82rem; letter-spacing: 0.4px; white-space: nowrap; text-decoration: none; padding: 4px 0; border-bottom: 2px solid transparent; }
 .site-links a:hover { color: var(--c-text); text-decoration: none; }
 .site-links a.on { color: var(--c-text); border-bottom-color: var(--c-blue); }
@@ -27,13 +36,27 @@ nav.site-nav { border-bottom: 1px solid var(--c-border); background: rgba(16,20,
   white-space: nowrap; text-decoration: none;
 }
 .site-nav .who b { color: var(--c-text); font-weight: 700; }
-.site-nav .who a { color: var(--c-blue-soft); }
+.site-nav .who a { color: var(--c-blue-soft); text-decoration: none; }
 .site-nav .signout { display: inline; margin: 0; }
-.site-nav .signout button { background: none; border: 0; padding: 0; margin: 0; font: inherit; min-height: 0;
+/* font does not reset letter-spacing, and site.css spaces every button out. */
+.site-nav .signout button, .site-nav .signout button:hover { background: none; border: 0; border-radius: 0; padding: 0; margin: 0;
+  font: inherit; letter-spacing: inherit; text-transform: none; min-height: 0;
   color: inherit; text-decoration: underline; cursor: pointer; }
 
-nav.site-event { border-bottom: 1px solid var(--c-border); background: transparent; font-family: var(--c-mono); }
-.site-scroll { display: flex; align-items: center; gap: 4px 6px; flex-wrap: wrap; padding-block: 8px; }
+nav.site-editions { background: rgba(16,20,7,0.45); }
+.site-edrow { display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; overflow-x: auto;
+  scrollbar-width: none; padding-block: 9px; }
+.site-edrow::-webkit-scrollbar { display: none; }
+.site-edlabel { font-size: 0.68rem; letter-spacing: 1.8px; text-transform: uppercase; color: var(--c-faint);
+  margin-right: 4px; white-space: nowrap; }
+.site-chip { display: inline-block; font-size: 0.72rem; letter-spacing: 0.4px; white-space: nowrap; text-decoration: none;
+  background: var(--c-inset); color: var(--c-dim); border: 1px solid var(--c-border); border-radius: 999px; padding: 5px 14px; }
+.site-chip:hover { color: var(--c-text); border-color: #565e3b; text-decoration: none; }
+.site-chip.on { border-color: var(--c-blue); color: var(--c-blue-soft); }
+
+nav.site-event { background: transparent; }
+.site-scroll { display: flex; align-items: center; gap: 4px 6px; flex-wrap: nowrap; overflow-x: auto;
+  -webkit-overflow-scrolling: touch; scrollbar-width: none; padding-block: 8px; }
 .site-scroll a {
   font-size: 0.8rem; letter-spacing: 0.3px; color: var(--c-dim); text-decoration: none;
   border: 1px solid transparent; border-radius: 999px; padding: 3px 11px; white-space: nowrap;
@@ -41,7 +64,7 @@ nav.site-event { border-bottom: 1px solid var(--c-border); background: transpare
 .site-scroll a:hover { color: var(--c-text); border-color: var(--c-border); }
 .site-scroll a.on { color: var(--c-text); border-color: var(--c-blue); }
 
-.site-nav a:focus-visible, .site-event a:focus-visible, .site-foot a:focus-visible,
+.site-nav a:focus-visible, .site-editions a:focus-visible, .site-event a:focus-visible, .site-foot a:focus-visible,
 .site-nav button:focus-visible { outline: 2px solid var(--c-blue-soft); outline-offset: 2px; }
 
 /* Narrow screens: the links get their own line, which scrolls sideways rather
@@ -53,12 +76,15 @@ nav.site-event { border-bottom: 1px solid var(--c-border); background: transpare
     -webkit-overflow-scrolling: touch; scrollbar-width: none; gap: 0 18px; }
   .site-links::-webkit-scrollbar, .site-scroll::-webkit-scrollbar { display: none; }
   .site-links a { padding: 8px 0; }
-  .site-scroll { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; padding-block: 6px; }
+  .site-scroll { padding-block: 6px; }
   .site-scroll a { padding: 6px 11px; }
 }
-/* Phones: brand and sign-in share one line, so the pill drops its long words. */
+/* Phones: brand and sign-in share one line, so the pill drops its long words, and the
+   six links close up enough to fit 390 px without scrolling. */
 @media (max-width: 480px) {
   .site-row { column-gap: 8px; }
+  .site-links { gap: 0 10px; }
+  .site-edlabel { display: none; }
   .site-brand { font-size: 0.9rem; letter-spacing: 0.2px; }
   .site-nav .who { padding: 5px 11px; }
   .who-long, .site-nav .who .who-name { display: none; }
