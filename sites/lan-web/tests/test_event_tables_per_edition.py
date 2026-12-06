@@ -36,7 +36,8 @@ CREATE TABLE lan_teams (
 CREATE TABLE lan_players (
   id INTEGER PRIMARY KEY AUTOINCREMENT, edition TEXT NOT NULL, team_id INTEGER,
   discord_id INTEGER, discord_name TEXT, display_name TEXT, steam_id TEXT,
-  is_captain INTEGER DEFAULT 0);
+  is_captain INTEGER DEFAULT 0, invite_id INTEGER, paid_at TEXT, paid_by INTEGER);
+CREATE TABLE lan_invites (id INTEGER PRIMARY KEY AUTOINCREMENT, accepted_at TEXT);
 CREATE TABLE lan_schedule (
   id INTEGER PRIMARY KEY AUTOINCREMENT, edition TEXT NOT NULL, round INTEGER, station INTEGER,
   map TEXT, status TEXT, team_a_id INTEGER, team_b_id INTEGER, score_a INTEGER,
