@@ -13,8 +13,8 @@ from . import config, db, match_reports
 # Summed across a player's matches, in column order.
 COUNTERS = ("kills", "deaths", "assists", "headshots", "damage_dealt", "capture_credits",
             "cap_breaks", "team_kills", "shots", "hits")
-# These two are read from the HUD event tables, which nothing fills while an
-# event is being played. A pool with none recorded shows no column for them.
+# Recorded only where the stats database knows the action and the game server
+# emits it. A pool with none recorded shows no column for them.
 HUD_FED = ("assists", "cap_breaks")
 LABELS = {"kills": "kills", "deaths": "deaths", "assists": "assists", "headshots": "headshots",
           "damage_dealt": "damage", "capture_credits": "captures", "cap_breaks": "cap breaks",
@@ -91,7 +91,7 @@ def pool(report_rows: list[dict]) -> dict:
             entry["by_player"][who] = entry["by_player"].get(who, 0) + int(w.get("kills") or 0)
 
     missing = [m for m in COUNTERS if lines and seen[m] == 0]
-    # Recorded as available, yet nobody in the whole pool has one: the HUD feed was not loaded.
+    # Recorded as available, yet nobody in the whole pool has one: the server never emitted it.
     missing += [m for m in HUD_FED if m not in missing and lines
                 and not any(p[m] for p in players.values())]
     partial = [m for m in COUNTERS if m not in missing and 0 < seen[m] < lines]
