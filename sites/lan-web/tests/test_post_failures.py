@@ -1,6 +1,7 @@
 """A relay or webhook post that fails is recorded, the way a refused DM is, and
 staff see it on the captain-DM page. Every identifier here is synthetic."""
 import io
+import re
 import urllib.error
 from dataclasses import replace
 from pathlib import Path
@@ -152,6 +153,15 @@ def test_no_failed_posts_says_so(client, staff_page):
     html = client.get("/admin/captain-dms").text
     assert "No channel post has failed." in html and "data-post-failed" not in html
 
+
+def test_the_failed_post_table_scopes_its_column_headers(client, staff_page):
+    sign_in(client, STAFF)
+    html = client.get("/admin/captain-dms").text
+    head = html[html.index("Channel posts that failed"):]
+    head = head[:head.index("</thead>")]
+    ths = re.findall(r"<th\s[^>]*>|<th>", head)
+    assert len(ths) == 4                                             # control: the header row was found
+    assert all('scope="col"' in t for t in ths), ths
 
 def test_the_migration_creates_the_table_and_touches_nothing_else():
     from migrate import split_statements

@@ -55,7 +55,7 @@
       <p>Staff alerts, feedback and photo-removal requests go to Discord channels through the relay, and
         announcements through a webhook. A post that did not arrive is listed here; repost it by hand.</p>
       <table>
-        <thead><tr><th>When</th><th>Where</th><th>Message</th><th>Discord said</th></tr></thead>
+        <thead><tr><th scope="col">When</th><th scope="col">Where</th><th scope="col">Message</th><th scope="col">Discord said</th></tr></thead>
         <tbody>
           {% for f in post_failed %}
           <tr data-post-failed="{{ f.route }}"><td>{{ f.failed_at }}</td>
