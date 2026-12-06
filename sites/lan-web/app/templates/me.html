@@ -1,6 +1,12 @@
 {% extends "base.html" %}
 {% block title %}My profile · {{ edition_name() }} · WSDoD{% endblock %}
 {% block content %}
+  <style>
+    .me-ok { font-family:var(--stencil); letter-spacing:.08em; color:var(--olive); }
+    .me-wait { font-family:var(--stencil); letter-spacing:.08em; color:var(--alert); }
+    .me-faint { font-size:13px; color:var(--ink-faint); }
+    .me-status dd { overflow-wrap:anywhere; }
+  </style>
   <section class="chapter">
     <header class="chapter-head">
       <h1 class="chapter-title">My profile</h1>
@@ -14,7 +20,11 @@
           <strong style="display:block; margin-bottom:4px; color: var(--ink);">Not on a team yet</strong>
           Signed in as <strong>{{ session_user.discord_name }}</strong> (Discord ID {{ session_user.discord_id }}),
           and not on a {{ reg.edition_name }} roster.
-          {% if reg.open %}
+          {% if fa_listing %}
+          You are listed as a free agent as <strong>{{ fa_listing.display_name }}</strong>.
+          <a href="{{ url_for('free_agent_me') }}">Edit or withdraw your listing</a>.
+          If a captain sends you an invite link, open it to join their team.
+          {% elif reg.open %}
           <a href="{{ url_for('register_team') }}">Register a team</a> and you become its captain, or
           <a href="{{ url_for('free_agents') }}">list yourself as a free agent</a>.
           If a captain sent you an invite link, open it to join their team.
@@ -24,13 +34,33 @@
           {% endif %}
         </div>
       {% else %}
-        <dl class="briefing-orders">
+        {% if status.rules_owed %}
+        <div class="pending-note" role="note" style="margin-bottom:16px;">
+          <strong style="display:block;margin-bottom:4px;color:var(--ink);">One thing before the event</strong>
+          You have not accepted the event rules yet. <a href="{{ url_for('register_team') }}">Confirm them on your registration page</a>.
+        </div>
+        {% endif %}
+        <dl class="briefing-orders me-status">
           <dt>Player name</dt> <dd>{{ ident.display_name }}</dd>
           <dt>Discord</dt>    <dd>{{ ident.discord_name }}</dd>
-          <dt>Team</dt>       <dd>{{ ident.team_name }}{% if ident.team_tag %} · {{ ident.team_tag }}{% endif %}</dd>
-          <dt>Role</dt>       <dd>{% if ident.is_captain %}Captain — submits seeding ballot &amp; reports results{% else %}Player{% endif %}</dd>
+          <dt>Team</dt>       <dd><a href="{{ url_for('team', team_id=ident.team_id) }}">{{ ident.team_name }}{% if ident.team_tag %} · {{ ident.team_tag }}{% endif %}</a></dd>
+          <dt>Registration</dt>
+          <dd>{% if status.team_state == 'approved' %}<span class="me-ok">Approved</span>: the team is listed on the <a href="{{ url_for('teams') }}">teams page</a>.
+              {% elif status.team_state == 'pending' %}<span class="me-wait">Awaiting staff approval</span>: the team is not public yet.
+              {% else %}Added by staff.{% endif %}</dd>
+          <dt>Role</dt>       <dd>{% if ident.is_captain %}Captain: submits the seeding ballot and reports results{% elif status.is_sub %}Substitute{% else %}Player{% endif %}</dd>
+          <dt>SteamID</dt>    <dd><code>{{ ident.steam_id or "none on file" }}</code>{% if ident.steam_id %} <span class="me-faint">{{ "confirmed by Steam sign-in" if status.steam_proven else "entered by staff" }}</span>{% endif %}</dd>
+          <dt>Entry fee</dt>
+          <dd>{% if status.paid %}<span class="me-ok">Paid</span>{% else %}<span class="me-wait">Not paid yet</span>{% endif %}
+              <span class="me-faint">{{ status.payment_info or "Payment details to come." }}</span></dd>
+          <dt>Check-in</dt>
+          <dd>{% if status.checked_in %}<span class="me-ok">Checked in</span> at {{ status.checked_in }}
+              {% elif status.checkin_open %}<span class="me-wait">Not checked in yet</span>: <a href="{{ url_for('checkin') }}">check in</a>
+              {% else %}Opens at the event.{% endif %}</dd>
           <dt>Group seed</dt> <dd>{{ ident.seed if ident.seed is not none else "TBD" }}</dd>
         </dl>
+        <p style="margin-top:12px;"><a class="btn" href="{{ url_for('register_team') }}">Manage registration</a>
+          <span class="me-faint">Roster, invites{% if ident.is_captain %}, hand-over and withdrawing{% else %} and leaving the team{% endif %}.</span></p>
 
         <h3 style="margin-top:24px;">Your alias</h3>
         {% if alias_saved %}<p role="status" style="color:var(--olive);">Alias saved.</p>{% endif %}
@@ -40,7 +70,7 @@
         {% else %}
         <p style="font-size:13px;color:var(--ink-faint);">This is the name shown on your team's roster, the check-in board and match reports.
           You can change it {% if alias_until %}until rosters lock on <strong>{{ alias_until }}</strong>{% else %}until staff lock rosters{% endif %}; each change is logged.
-          Your SteamID can only be changed by staff.</p>
+          Your SteamID can only be changed by staff; if the one above is wrong, ask them.</p>
         <form method="post" action="{{ url_for('me_alias') }}" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
           <input name="display_name" value="{{ ident.display_name }}" maxlength="{{ alias_max }}" required aria-label="Your alias" style="flex:1;min-width:12rem;">
           <button type="submit">Save alias</button>
