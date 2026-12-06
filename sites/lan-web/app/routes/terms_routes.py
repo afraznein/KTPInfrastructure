@@ -89,6 +89,9 @@ async def admin_terms_save(request: Request):
     return _done(request, "terms" if stmts else "same")
 
 
+VETO_HOLDS_POOL = ("The map pool cannot change once a veto has started this edition: every veto is "
+                   "replayed against the pool. Reset those vetoes on the veto page first.")
+
 _UPSERT = (
     f"INSERT INTO lan_editions (edition, {', '.join(terms.EDITION_COLUMNS)}) "
     f"VALUES (%s, {', '.join(['%s'] * len(terms.EDITION_COLUMNS))}) ON DUPLICATE KEY UPDATE "
@@ -111,6 +114,15 @@ async def admin_edition_save(request: Request):
     changed = [c for c in terms.EDITION_COLUMNS if new[c] != was[c]]
     if not changed:
         return _done(request, "same")
+    if "map_pool" in changed:
+        # Veto state is the step log replayed against the pool's size, so a new pool rewrites them.
+        try:
+            vetoed = db.query_one("SELECT 1 AS v FROM lan_veto WHERE edition=%s LIMIT 1", (ed,))
+        except Exception:
+            raise HTTPException(503, "Could not check for vetoes, so nothing was saved.")
+        if vetoed:
+            return _page(request, 400, [VETO_HOLDS_POOL],
+                         edition_form={c: f.get(c) or "" for c in terms.EDITION_COLUMNS})
     stmts = [(_UPSERT, (ed, *(new[c] for c in terms.EDITION_COLUMNS)))]
     stmts += [admin_audit.stmt_request(request, "edition_set", f"edition:{ed}:{c}", was[c], new[c])
               for c in changed]

@@ -39,6 +39,13 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 HOST = "krodssh@api.ktpdod.com"
+# Only the host keys pinned in config/known_hosts.fleet are accepted. ssh splits the
+# option's value on spaces, so a path with one is quoted; Git-for-Windows ssh rejects
+# quotes around a path without one.
+KNOWN_HOSTS_FLEET = Path(__file__).resolve().parents[2] / "config" / "known_hosts.fleet"
+_KH = KNOWN_HOSTS_FLEET.as_posix()
+SSH_PIN_OPTS = ["-o", "StrictHostKeyChecking=yes",
+                "-o", "UserKnownHostsFile=" + (f'"{_KH}"' if " " in _KH else _KH)]
 OUT = Path(__file__).resolve().parent / "division_offsets.json"
 
 METHOD_VERSION = "division_offsets_v1"
@@ -119,7 +126,7 @@ def fetch_rows(host=HOST, min_labelled=MIN_LABELLED):
     """
     sql = _SQL.format(min_labelled=int(min_labelled))
     proc = subprocess.run(
-        ["ssh", "-o", "BatchMode=yes", host, "mysql --batch --skip-column-names hlstatsx"],
+        ["ssh", "-o", "BatchMode=yes", *SSH_PIN_OPTS, host, "mysql --batch --skip-column-names hlstatsx"],
         input=sql, capture_output=True, text=True, timeout=300,
     )
     if proc.returncode != 0:
