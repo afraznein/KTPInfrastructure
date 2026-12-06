@@ -198,6 +198,7 @@ def test_the_old_app_only_settings_refuse_instead_of_checking_less(monkeypatch, 
 def run_sync(extra="", dirs="app tools migrations"):
     script = ("set -euo pipefail\n"
               'EXCLUDES=/x/lan-web-sync.exclude; SRC_HOME=/src; USER=root; HOST=box; DST_HOME=/opt/lan-web\n'
+              "FLEET_RSH='ssh -o StrictHostKeyChecking=yes'\n"
               "SYNC_DIRS=(%s); SYNC_FILES=(migrate.py)\n" % dirs
               + 'rsync() { echo "RSYNC $*"; }\n'
               + block("lan-web-sync-all")
@@ -222,6 +223,19 @@ def test_delete_never_reaches_the_directory_that_holds_uploads_and_the_venv():
         assert not call.rstrip("/").endswith("root@box:/opt/lan-web"), call
         if "--delete" in call:
             assert re.search(r"root@box:/opt/lan-web/(app|tools|migrations)/$", call), call
+
+
+@needs_bash
+def test_every_rsync_goes_through_the_pinned_ssh_command():
+    calls = run_sync()
+    assert calls and all(c.startswith("-e ssh -o StrictHostKeyChecking=yes ") for c in calls), calls
+
+
+def test_the_pinned_ssh_command_is_built_from_the_fleet_known_hosts():
+    src = DEPLOY.read_text(encoding="utf-8")
+    assert 'KNOWN_HOSTS_FLEET="$REPO_ROOT/config/known_hosts.fleet"' in src
+    assert src.index("FLEET_RSH=") < src.index("# >>> lan-web-sync-all")
+    assert not re.search(r'^\s*(HEALTH="\$\()?ssh "\$USER@', src, re.M), "an ssh without SSH_OPTS"
 
 
 @needs_bash
