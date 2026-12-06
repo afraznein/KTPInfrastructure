@@ -246,7 +246,7 @@ DRIFT 1, TEMPLATED 1, EXTERNAL 5, MATCH 138 (11 of them RETIRED).
 - `/opt/lan-web/app/mapskip.py` `bda385c5` = `KTPInfrastructure:sites/lan-web/app/mapskip.py` @ `cf61793359` (read 2026-12-06) SUPERSEDED by #1056 (edition readers) until the next lan-web deploy and host read
 - `/opt/lan-web/app/match_slugs.py` `ff3a4125` = `KTPInfrastructure:sites/lan-web/app/match_slugs.py` @ `a12be3e8f9`
 - `/opt/lan-web/app/match_stats.py` `e9e9648d` = `KTPInfrastructure:sites/lan-web/app/match_stats.py` @ `a12be3e8f9`
-- `/opt/lan-web/app/notify.py` `65e2c9e2` = `KTPInfrastructure:sites/lan-web/app/notify.py` @ `2ad0119394` (read 2026-12-06)
+- `/opt/lan-web/app/notify.py` `65e2c9e2` = `KTPInfrastructure:sites/lan-web/app/notify.py` @ `2ad0119394` (read 2026-12-06) SUPERSEDED by #1060 (relay post failures) until the next lan-web deploy and host read
 - `/opt/lan-web/app/parse.py` `71f46795` = `KTPInfrastructure:sites/lan-web/app/parse.py` @ `a12be3e8f9`
 - `/opt/lan-web/app/photos.py` `94704e4a` = `KTPInfrastructure:sites/lan-web/app/photos.py` @ `99ed0a1353`
 - `/opt/lan-web/app/placements.py` `bd103845` = `KTPInfrastructure:sites/lan-web/app/placements.py` @ `a12be3e8f9`
