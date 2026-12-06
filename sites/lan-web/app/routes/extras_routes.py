@@ -1,4 +1,8 @@
-"""Post-event extras: awards voting and the photo gallery."""
+"""Post-event extras: awards voting and the photo gallery.
+
+Both are the running edition's. A photo's file is served, and taken down, by
+its id whatever its edition: the archive links to its photos, and a takedown
+request does not stop applying when the next event opens."""
 import re
 from pathlib import Path
 
@@ -7,14 +11,14 @@ from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from starlette.concurrency import run_in_threadpool
 
 from .. import admin_audit, auth, awards, common, db, parse, photos, uploads
-from ..config import settings
+from ..config import edition, settings
 from ..templating import templates
 
 router = APIRouter()
 _SAFE = re.compile(r"[^A-Za-z0-9._-]+")
 _IMG_EXT = {"jpg": "image/jpeg", "jpeg": "image/jpeg", "png": "image/png",
             "webp": "image/webp", "gif": "image/gif"}
-# Per uploader; staff are exempt because they post the event's own photo dumps.
+# Per uploader in the running edition; staff are exempt because they post the event's own photo dumps.
 PHOTOS_PER_HOUR = 10
 PHOTOS_PER_ACCOUNT = 60
 
@@ -77,8 +81,9 @@ async def award_add(request: Request):
     kind = "team" if (f.get("kind") == "team") else "player"
     try:
         db.execute_all([
-            ("INSERT INTO lan_awards (slug, title, kind, sort_order) VALUES (%s,%s,%s,%s)",
-             (slug, title[:96], kind, parse.as_int(f.get("sort_order"), 0))),
+            ("INSERT INTO lan_awards (edition, slug, title, kind, sort_order) "
+             "VALUES (%s,%s,%s,%s,%s)",
+             (edition(), slug, title[:96], kind, parse.as_int(f.get("sort_order"), 0))),
             admin_audit.stmt_request(request, "award_add", f"award:{slug}", None,
                                      f"{title[:96]} ({kind})"),
         ])
@@ -96,12 +101,14 @@ async def award_toggle(request: Request):
     aid = parse.as_int(f.get("award_id"))
     if aid is None:
         raise HTTPException(400, "An award id is required.")
-    prior = db.query_one("SELECT title, is_open FROM lan_awards WHERE id=%s", (aid,))
+    prior = db.query_one("SELECT title, is_open FROM lan_awards WHERE id=%s AND edition=%s",
+                         (aid, edition()))
     if prior is None:  # the UPDATE matches nothing; a row would assert a flip that never happened
         return RedirectResponse(request.url_for("awards"), status_code=303)
     was = "open" if prior["is_open"] else "closed"
     db.execute_all([
-        ("UPDATE lan_awards SET is_open = 1 - is_open WHERE id=%s", (aid,)),
+        ("UPDATE lan_awards SET is_open = 1 - is_open WHERE id=%s AND edition=%s",
+         (aid, edition())),
         admin_audit.stmt_request(request, "award_toggle", f"award:{aid}",
                                  was, "closed" if prior["is_open"] else "open"),
     ])
@@ -115,12 +122,13 @@ async def award_delete(request: Request):
     aid = parse.as_int(f.get("award_id"))
     if aid is None:
         raise HTTPException(400, "An award id is required.")
-    prior = db.query_one("SELECT title FROM lan_awards WHERE id=%s", (aid,))
+    prior = db.query_one("SELECT title FROM lan_awards WHERE id=%s AND edition=%s",
+                         (aid, edition()))
     if prior is None:
         return RedirectResponse(request.url_for("awards"), status_code=303)
     db.execute_all([
         ("DELETE FROM lan_award_votes WHERE award_id=%s", (aid,)),
-        ("DELETE FROM lan_awards WHERE id=%s", (aid,)),
+        ("DELETE FROM lan_awards WHERE id=%s AND edition=%s", (aid, edition())),
         admin_audit.stmt_request(request, "award_delete", f"award:{aid}",
                                  prior["title"], None),
     ])
@@ -138,9 +146,10 @@ def gallery_page(request: Request):
     # the uploader is on a team, otherwise the stored Discord name stands in.
     rows = db.query_all(
         "SELECT ph.*, (SELECT p.display_name FROM lan_players p "
-        "              WHERE p.discord_id = ph.uploaded_by ORDER BY p.id DESC LIMIT 1) "
-        "       AS roster_name FROM lan_photos ph WHERE ph.stored_name <> 'pending' "
-        "ORDER BY ph.uploaded_at DESC, ph.id DESC"
+        "              WHERE p.discord_id = ph.uploaded_by AND p.edition = ph.edition "
+        "              ORDER BY p.id DESC LIMIT 1) "
+        "       AS roster_name FROM lan_photos ph WHERE ph.edition=%s "
+        "AND ph.stored_name <> 'pending' ORDER BY ph.uploaded_at DESC, ph.id DESC", (edition(),)
     )
     ctx.update(photos=rows, can_upload=_may_post_photos(request),
                awaiting_approval=ctx["ident"] is not None and not _may_post_photos(request),
@@ -161,7 +170,7 @@ def _check_photo_limits(discord_id) -> None:
     r = db.query_one(
         "SELECT COUNT(*) AS total, "
         "COALESCE(SUM(uploaded_at > NOW() - INTERVAL 1 HOUR), 0) AS last_hour "
-        "FROM lan_photos WHERE uploaded_by=%s", (discord_id,)) or {}
+        "FROM lan_photos WHERE uploaded_by=%s AND edition=%s", (discord_id, edition())) or {}
     if int(r.get("last_hour") or 0) >= PHOTOS_PER_HOUR:
         raise HTTPException(429, f"That is {PHOTOS_PER_HOUR} photos this hour; try again later.")
     if int(r.get("total") or 0) >= PHOTOS_PER_ACCOUNT:
@@ -198,9 +207,9 @@ async def gallery_upload(request: Request, file: UploadFile = File(...), caption
         if not checked:
             raise HTTPException(400, "That file is not a readable jpg, png, webp or gif image.")
         pid = db.execute(
-            "INSERT INTO lan_photos (stored_name, caption, uploaded_by, uploaded_ip, uploaded_name) "
-            "VALUES (%s,%s,%s,%s,%s)",
-            ("pending", (caption or "").strip()[:200] or None,
+            "INSERT INTO lan_photos (edition, stored_name, caption, uploaded_by, uploaded_ip, "
+            "uploaded_name) VALUES (%s,%s,%s,%s,%s,%s)",
+            (edition(), "pending", (caption or "").strip()[:200] or None,
              su["discord_id"], common.client_ip(request), (su.get("discord_name") or "")[:64] or None),
         )
         stored = f"{pid:06d}.{ext}"

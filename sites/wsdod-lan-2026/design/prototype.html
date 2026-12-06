@@ -5615,6 +5615,11 @@ if (el25) {
   var liveDemos = document.getElementById("live-demos");
   if (!grid && !photoForm && !demoForm) return;   // editions without an archive
 
+  // The page's own edition, so an archive keeps reading its rows once lan-web
+  // runs the next event. The bare prototype has none and gets the running one.
+  var ED = document.body.getAttribute("data-edition");
+  var ED_Q = ED ? "?edition=" + encodeURIComponent(ED) : "";
+
   // The server is authoritative on both — 413 is still handled. These only
   // stop someone watching a progress bar crawl toward a refusal. Stated as MB
   // because that is what the limit is quoted in; the check uses the same
@@ -5757,7 +5762,7 @@ if (el25) {
   function loadPhotos() {
     if (!grid) return;
     say(phStat, "work", "Loading the gallery…");
-    WS.get("/api/photos").then(function (r) {
+    WS.get("/api/photos" + ED_Q).then(function (r) {
       if (!r.ok || !Array.isArray(r.body)) throw new Error("HTTP " + r.status);
       // clear only what a previous pass added; the embedded record stays put
       grid.querySelectorAll("figure[data-live]").forEach(function (f) {
@@ -5801,7 +5806,7 @@ if (el25) {
     var table = document.getElementById("livedemotable");
     if (!table) return;
     say(duListStat, "work", "Loading uploads…");
-    WS.get("/api/demos").then(function (r) {
+    WS.get("/api/demos" + ED_Q).then(function (r) {
       if (!r.ok || !Array.isArray(r.body)) throw new Error("HTTP " + r.status);
       var have = {};
       document.querySelectorAll("#uploadtable tr[data-ukey]").forEach(function (tr) {
@@ -5981,6 +5986,11 @@ if (el25) {
   var wrap = document.getElementById("ballots");
   if (!wrap || !window.WS) return;
 
+  // The page's own edition, so an archive keeps reading its rows once lan-web
+  // runs the next event. The bare prototype has none and gets the running one.
+  var ED = document.body.getAttribute("data-edition");
+  var ED_Q = ED ? "?edition=" + encodeURIComponent(ED) : "";
+
   function stat(slug, kind, text) {
     var n = document.getElementById("vote-stat-" + slug);
     if (n) { n.className = "formstat " + (kind || ""); n.textContent = text || ""; }
@@ -6056,7 +6066,7 @@ if (el25) {
     WS.postJSON("/api/awards/" + awardId + "/close", {}).then(function (r) {
       if (r.ok) {
         stat(slug, "ok", "Closed. The result is published below.");
-        WS.get("/api/awards").then(function (r2) {
+        WS.get("/api/awards" + ED_Q).then(function (r2) {
           if (!r2.ok) return;
           var a = (r2.body.awards || []).filter(function (x) { return x.slug === slug; })[0];
           if (a) { showResults(panel, a); }
@@ -6069,7 +6079,7 @@ if (el25) {
     }).catch(function () { stat(slug, "err", "Couldn't reach the server — nothing changed."); });
   }
 
-  WS.get("/api/awards").then(function (r) {
+  WS.get("/api/awards" + ED_Q).then(function (r) {
     if (!r.ok || !r.body) return;            // ballots stay readable, just not castable
     var live = {};
     (r.body.awards || []).forEach(function (a) { live[a.slug] = a; });

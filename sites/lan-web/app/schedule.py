@@ -11,6 +11,7 @@ import random
 from functools import lru_cache
 
 from . import event_field
+from .config import edition
 
 MIN_TEAMS, MAX_TEAMS = 4, 24
 GROUP_ROUNDS = 6
@@ -350,8 +351,9 @@ def strength_of_schedule():
 
 
 # ── materialized matches (after seeds lock) ──────────────────────────────
-def get_matches() -> list[dict]:
-    """lan_schedule rows joined with team names, ordered by round. [] if none/down."""
+def get_matches(ed: str | None = None) -> list[dict]:
+    """One edition's lan_schedule rows (the running one unless named) joined
+    with team names, ordered by round. [] if none/down."""
     from . import db
     try:
         return db.query_all(
@@ -363,8 +365,9 @@ def get_matches() -> list[dict]:
             FROM lan_schedule m
             JOIN lan_teams ta ON ta.id = m.team_a_id
             JOIN lan_teams tb ON tb.id = m.team_b_id
+            WHERE m.edition = %s
             ORDER BY m.round, m.id
-            """
+            """, (ed or edition(),)
         )
     except Exception:
         return []
@@ -386,23 +389,25 @@ def materialize_matches(staff_request=None):
     smap = seed_map(scheduled=False)
     if set(smap) != set(range(1, n + 1)):
         raise ValueError("Seeds are not locked — cannot generate matches.")
-    # Regenerating wipes lan_schedule. Refuse once any match carries a reported
-    # result, so a late draw change can't silently erase played games.
+    # Regenerating replaces this edition's draw. Refuse once any of its matches
+    # carries a reported result, so a late draw change can't silently erase
+    # played games. Other editions' rows are never read or touched here.
+    ed = edition()
     played = db.query_one(
-        "SELECT COUNT(*) AS c FROM lan_schedule WHERE status='final' "
-        "OR score_a IS NOT NULL OR score_b IS NOT NULL OR winner_team_id IS NOT NULL")
+        "SELECT COUNT(*) AS c FROM lan_schedule WHERE edition=%s AND (status='final' "
+        "OR score_a IS NOT NULL OR score_b IS NOT NULL OR winner_team_id IS NOT NULL)", (ed,))
     if played and played["c"]:
         raise ValueError(
             "Matches already have reported results — regenerating would erase them. "
             "Clear the results first if you truly mean to rebuild the schedule.")
     schedule = active_schedule(n)
-    stmts = [("DELETE FROM lan_schedule", ())]
+    stmts = [("DELETE FROM lan_schedule WHERE edition=%s", (ed,))]
     for rnd_i, rnd in enumerate(schedule, 1):
         for a, b in rnd:
             stmts.append((
-                "INSERT INTO lan_schedule (round, team_a_id, team_b_id, status) "
-                "VALUES (%s, %s, %s, 'pending')",
-                (rnd_i, smap[a]["id"], smap[b]["id"]),
+                "INSERT INTO lan_schedule (edition, round, team_a_id, team_b_id, status) "
+                "VALUES (%s, %s, %s, %s, 'pending')",
+                (ed, rnd_i, smap[a]["id"], smap[b]["id"]),
             ))
     if staff_request is not None:
         draw = f", draw {active_draw_key()}" if n == 10 else ""
@@ -416,7 +421,7 @@ class ResultsLocked(ValueError):
 
 
 # Held in the write itself, so a report racing the bracket draw cannot land after it.
-UNLOCKED = "NOT EXISTS (SELECT 1 FROM lan_bracket)"
+UNLOCKED = "NOT EXISTS (SELECT 1 FROM lan_bracket WHERE edition=%s)"
 TIE = ("A group match cannot end level: play overtime to a winner (ruleset §1.10) "
        "and report the final score.")
 LOCKED = ("Group results are locked now the bracket is drawn. Ask staff to "
@@ -424,8 +429,10 @@ LOCKED = ("Group results are locked now the bracket is drawn. Ask staff to "
 
 
 def results_locked() -> bool:
+    """Whether the running edition's bracket is drawn."""
     from . import db
-    return db.query_one("SELECT 1 AS x FROM lan_bracket LIMIT 1") is not None
+    return db.query_one("SELECT 1 AS x FROM lan_bracket WHERE edition=%s LIMIT 1",
+                        (edition(),)) is not None
 
 
 def report_result(match_id: int, score_a: int, score_b: int, reporter_discord_id: int | None,
@@ -436,26 +443,28 @@ def report_result(match_id: int, score_a: int, score_b: int, reporter_discord_id
     from . import admin_audit, audit, db
     if score_a == score_b:
         raise ValueError(TIE)
+    ed = edition()
     m = db.query_one(
         "SELECT team_a_id, team_b_id, score_a, score_b, winner_team_id, status "
-        "FROM lan_schedule WHERE id=%s", (match_id,)
+        "FROM lan_schedule WHERE id=%s AND edition=%s", (match_id, ed)
     )
     if not m:
         raise ValueError("No such match.")
     locked = results_locked()
     if locked and staff_request is None:
         raise ResultsLocked(LOCKED)
-    guard = "" if staff_request is not None else UNLOCKED
+    guard, guard_params = ("", ()) if staff_request is not None else (UNLOCKED, (ed,))
     winner = m["team_a_id"] if score_a > score_b else m["team_b_id"]
     stmts = [
         ("UPDATE lan_schedule SET score_a=%s, score_b=%s, winner_team_id=%s, status='final', "
-         "reported_by=%s, reported_at=NOW() WHERE id=%s" + (f" AND {guard}" if guard else ""),
-         (score_a, score_b, winner, reporter_discord_id, match_id)),
+         "reported_by=%s, reported_at=NOW() WHERE id=%s AND edition=%s"
+         + (f" AND {guard}" if guard else ""),
+         (score_a, score_b, winner, reporter_discord_id, match_id, ed, *guard_params)),
         audit.stmt("schedule", match_id, "edit" if m["status"] == "final" else "report",
                    {"a": m["score_a"], "b": m["score_b"], "winner": m["winner_team_id"],
                     "status": m["status"]},
                    {"a": score_a, "b": score_b, "winner": winner, "status": "final"},
-                   reporter_discord_id, where=guard),
+                   reporter_discord_id, where=guard, where_params=guard_params),
     ]
     if locked:
         before = "pending" if m["score_a"] is None else f"{m['score_a']}-{m['score_b']}"
@@ -472,9 +481,10 @@ def record_forfeit(match_id: int, winner_side: str, kind: str, staff_request):
     from . import admin_audit, audit, db, forfeits
     if kind not in forfeits.KINDS:
         raise ValueError("Forfeit or no-show?")
+    ed = edition()
     m = db.query_one(
         "SELECT team_a_id, team_b_id, score_a, score_b, winner_team_id, status "
-        "FROM lan_schedule WHERE id=%s", (match_id,))
+        "FROM lan_schedule WHERE id=%s AND edition=%s", (match_id, ed))
     if not m:
         raise ValueError("No such match.")
     winner = forfeits.winner_of(m, winner_side)
@@ -483,7 +493,8 @@ def record_forfeit(match_id: int, winner_side: str, kind: str, staff_request):
               "forfeit" if m["score_a"] is None else f"{m['score_a']}-{m['score_b']}")
     db.execute_all([
         ("UPDATE lan_schedule SET score_a=NULL, score_b=NULL, winner_team_id=%s, status='final', "
-         "reported_by=%s, reported_at=NOW() WHERE id=%s", (winner, actor, match_id)),
+         "reported_by=%s, reported_at=NOW() WHERE id=%s AND edition=%s",
+         (winner, actor, match_id, ed)),
         audit.stmt("schedule", match_id, kind,
                    {"a": m["score_a"], "b": m["score_b"], "winner": m["winner_team_id"],
                     "status": m["status"]},
@@ -622,14 +633,16 @@ def team_schedule(team_id: int) -> list[dict]:
 def set_station(match_id: int, station):
     """Admin: assign (or clear) the server/station number for a Saturday match."""
     from . import db
-    db.execute("UPDATE lan_schedule SET station=%s WHERE id=%s", (station, match_id))
+    db.execute("UPDATE lan_schedule SET station=%s WHERE id=%s AND edition=%s",
+               (station, match_id, edition()))
 
 
 def set_round_map(round_no: int, mapname):
     """Admin: set (or clear) the map for every match in a Saturday round —
     each round is one map for all of its matches."""
     from . import db
-    db.execute("UPDATE lan_schedule SET `map`=%s WHERE round=%s", (mapname, round_no))
+    db.execute("UPDATE lan_schedule SET `map`=%s WHERE round=%s AND edition=%s",
+               (mapname, round_no, edition()))
 
 
 # LAN 2026 map pool — drives the map-picker datalist (free text still allowed).

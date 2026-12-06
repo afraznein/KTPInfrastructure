@@ -5,6 +5,7 @@ from starlette.concurrency import run_in_threadpool
 
 from .. import admin_audit, auth, bracket, common, db, event_field, forfeits, notify, parse, result_flags, seeding, standings, stations
 from .. import schedule as sched
+from ..config import edition
 from ..templating import templates
 
 router = APIRouter()
@@ -73,7 +74,8 @@ async def report(request: Request):
     sb = parse.bounded(form.get("score_b"), 0, SCORE_MAX)
     if match_id is None or sa is None or sb is None:
         raise HTTPException(400, f"Match id and both scores required, as numbers from 0 to {SCORE_MAX}.")
-    m = db.query_one("SELECT team_a_id, team_b_id FROM lan_schedule WHERE id=%s", (match_id,))
+    m = db.query_one("SELECT team_a_id, team_b_id FROM lan_schedule WHERE id=%s AND edition=%s",
+                     (match_id, edition()))
     if not m:
         raise HTTPException(404, "No such match.")
     can = staff or (
@@ -207,8 +209,9 @@ async def set_station(request: Request):
     if station:  # ping both captains: you're up on Server N
         m = db.query_one(
             "SELECT m.round, m.team_a_id, m.team_b_id, ta.name a, tb.name b FROM lan_schedule m "
-            "JOIN lan_teams ta ON ta.id=m.team_a_id JOIN lan_teams tb ON tb.id=m.team_b_id WHERE m.id=%s",
-            (match_id,),
+            "JOIN lan_teams ta ON ta.id=m.team_a_id JOIN lan_teams tb ON tb.id=m.team_b_id "
+            "WHERE m.id=%s AND m.edition=%s",
+            (match_id, edition()),
         )
         if m:
             # notify_captains does blocking urllib I/O — keep it off the event loop.
