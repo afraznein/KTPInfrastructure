@@ -10,7 +10,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import RedirectResponse, Response
 
-from .. import admin_audit, auth, common, db, notify, paid, parse, steam_openid
+from .. import admin_audit, admin_registration_view, auth, common, db, notify, paid, parse, steam_openid
 from .. import registration as reg
 from .. import roster_history
 from .. import config
@@ -457,7 +457,14 @@ def admin_registration(request: Request):
         [p["steam_id"] for t in teams for p in t["players"] if p["steam_id"]], settings.edition)
     flagged = sum(1 for h in history["players"].values()
                   if roster_history.suspended(h["league"]))
-    ctx.update(reg=reg.status(), teams=teams, fee=paid.annotate(teams), seats=reg.seats(),
+    fee = paid.annotate(teams)
+    view = admin_registration_view
+    show = request.query_params.get("show") or "all"
+    show = show if show in view.SHOWS else "all"
+    q = (request.query_params.get("q") or "").strip()[:80]
+    ctx.update(reg=reg.status(), teams=view.pick(teams, q, show), all_teams=len(teams), fee=fee,
+               seats=reg.seats(), q=q, show=show, shows=view.SHOWS, when=view.when,
+               known=view.names(teams), reason_max=view.REASON_MAX,
                history=history, id64_of=roster_history.id64_of, league_flagged=flagged,
                links=request.session.pop(FLASH, None) or [],
                confirmed=sum(len(t["players"]) for t in teams),
@@ -492,6 +499,9 @@ async def admin_registration_approve(request: Request):
     approve = bool(f.get("approve"))
     if approve == bool(t["approved_at"]):
         return _back(request)
+    why = common.clean_text(f.get("reason"), admin_registration_view.REASON_MAX)
+    if not approve and not why:
+        raise HTTPException(400, "Say why the team goes back to pending; the captain is told.")
     if approve:
         stmt = ("UPDATE lan_teams SET approved_at=NOW(), approved_by=%s WHERE id=%s AND edition=%s",
                 (int(me), tid, settings.edition))
@@ -500,13 +510,14 @@ async def admin_registration_approve(request: Request):
                 (tid, settings.edition))
     db.execute_all([stmt, admin_audit.stmt_request(
         request, "team_approve" if approve else "team_unapprove", f"team:{tid}",
-        "approved" if not approve else "pending", "approved" if approve else "pending")])
+        "approved" if not approve else "pending", "approved" if approve else f"pending: {why}")])
     edition = config.edition_name(settings)
     if approve:
-        msg = (f"**{t['name']}** is approved for {edition} and now listed on the public teams page.")
+        msg = (f"**{notify.md(t['name'])}** is approved for {edition} and now listed on the public "
+               "teams page.")
     else:
-        msg = (f"**{t['name']}** is back to awaiting approval for {edition}. "
-               "Staff will review it again; ask them if you were not expecting this.")
+        msg = (f"**{notify.md(t['name'])}** is back to awaiting approval for {edition}. "
+               f"Staff gave this reason: {notify.md(why)}")
     await run_in_threadpool(notify.notify_captains, [tid], msg)
     return _back(request)
 

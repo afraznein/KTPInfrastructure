@@ -101,6 +101,8 @@ def _approve(client, sdb, approve=True):
     data = {"team_id": str(tid)}
     if approve:
         data["approve"] = "1"
+    else:
+        data["reason"] = "roster needs a sixth player"
     assert post(client, "/admin/registration/approve", **data).status_code == 303
     return tid
 
