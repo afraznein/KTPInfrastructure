@@ -11,6 +11,8 @@ map pool.
   follow the edition's server count, never more than the PCs seat. Unset keeps the PC count.
 - The map picker, the veto and the map-skip ballot use the edition's map pool (a `dod_` prefix
   is dropped to match the server names), and fall back to the 2026 list while none is recorded.
+- `/admin/terms` refuses a map-pool change once any veto of the edition has a step logged,
+  since each veto is replayed against the pool. Reset those vetoes first.
 
 Deploy: lan-web only, no migration. Staff set the dates, venue, server count and pool on
 `/admin/terms`.
