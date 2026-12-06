@@ -65,11 +65,9 @@ HALF_MIN_SECONDS = 300
 # defective ones stay well under it. A 914s match sits in that set at 0.95 --
 # shorter than a standard half and correctly kept, which is what the duration
 # floor has to allow.
-# ktp_match_stats is written by doEvent_KTPMatchEnd -- once, at MATCH end, for
-# every half at the same time. A half therefore has no summary rows for as long
-# as its match is still being played, and that is correct, not a defect. Both
-# checks below are scoped to finished matches for that reason; keying them on the
-# half instead makes the monitor fire on every live match it sees.
+# Kills reach ktp_match_stats only at match end, all halves at once (mid-match
+# writes carry score alone), so a live match's summary is short by design. Both
+# checks below are scoped to finished matches; keyed on the half they fire on every live one.
 SETTLE_MINUTES = 10
 # A match sitting at HALFTIME has exactly one row, h1, and it has an end_time --
 # so COUNT(*) = COUNT(end_time) is satisfied and the match reads as finished
@@ -123,12 +121,15 @@ GAP_WARN_MAX = 2
 # have them, is a wrong name or a producer that stopped emitting it. Either way
 # every check keyed on it passes vacuously. A week spans every match night.
 STREAM_PRESENCE_DAYS = 7
-# A match is finished when every half has an end_time and the last one has
-# settled -- and, if only one half exists, when that longer settle has passed.
+# Finished: KTP_MATCH_END arrived, every half has an end_time, and the last settled
+# (longer if only one half exists). end_time alone is not an end: KTP_HALF_END and the
+# daemon's idle expiry ('expired') set it too, and a lost end is the daemon's own alarm.
 FINISHED = """
   m.match_id IN (
     SELECT match_id FROM ktp_matches GROUP BY match_id
     HAVING COUNT(*) = COUNT(end_time)
+       AND COUNT(end_status) > 0
+       AND COALESCE(SUM(end_status = 'expired'), 0) = 0
        AND MAX(end_time) < NOW() - INTERVAL {settle} MINUTE
        AND (MAX(half) >= 2
             OR MAX(end_time) < NOW() - INTERVAL {single} MINUTE)
