@@ -16,6 +16,7 @@ bar as real links. Sections are flat in the source (verified: max nesting depth
   dist/2025/index.html     Philly 2025
   dist/assets/site.css     shared, cached across editions
   dist/assets/site.js
+  dist/assets/chrome.css   lan-web's header and footer sheet, copied as it is
   dist/favicon.ico         copied from static/, with the icon and the share card
 
 Philly 2026 used to sit at the root while the site was also mounted at /2026, so
@@ -95,6 +96,106 @@ PAGE_NAME = {
 def page_title(eid):
     """"Page · Edition · WSDoD", the pattern lan-web's pages use too."""
     return "%s · %s · WSDoD" % (PAGE_NAME[eid], PAGE[eid][1])
+
+
+# The header is lan-web's own template rendered here, so the two halves of the site
+# cannot carry different headers; lan-web's tests/test_header_parity.py checks it.
+LAN_WEB_APP = os.path.join(HERE, os.pardir, "lan-web", "app")
+HEADER_TEMPLATE = "_site_header.html"
+HEADER_SLOT = "<!--site-header-->"
+STATUS_SLOT = "<!--edition-status-->"
+# lan-web's route names, as the static pages reach them.
+STATIC_ROUTES = {"registration": "/registration", "free_agents": "/free-agents",
+                 "teams": "/teams", "announcements": "/announcements", "rules": "/rules",
+                 "admin": "/admin", "login": "/login", "logout": "/logout"}
+
+
+# Runs right after the header, before first paint: the static pages learn the
+# session late, so they show the last known one until /api/session answers.
+HEADER_SCRIPT = """\
+<script>
+/* Paint the visitor's last known session before /api/session answers, so the
+   header changes only when the state really did. WSHeader.settle() reconciles. */
+(function () {
+  "use strict";
+  var KEY = "wsdod-nav";
+  function $(id) { return document.getElementById(id); }
+  function paint(s) {
+    var on = !!(s && s.logged_in);
+    $("nav-signin").hidden = on;
+    $("nav-signedin").hidden = !on;
+    $("nav-who").textContent = on ? (s.discord_name || "") : "";
+    var team = on && s.team_name;
+    $("nav-team").hidden = !team;
+    if (team) {
+      var a = $("nav-team-link");
+      a.href = "/team/" + encodeURIComponent(s.team_id);
+      a.textContent = s.team_name + (s.is_captain ? " (CPT)" : "");
+    }
+    $("nav-staff").hidden = !(on && s.is_admin);
+  }
+  function settle(s) {
+    var keep = {logged_in: !!s.logged_in, discord_name: s.discord_name || null,
+                team_id: s.team_id || null, team_name: s.team_name || null,
+                is_captain: !!s.is_captain, is_admin: !!s.is_admin};
+    try { sessionStorage.setItem(KEY, JSON.stringify(keep)); } catch (e) { /* storage off */ }
+    paint(keep);
+  }
+  var last = null;
+  try { last = JSON.parse(sessionStorage.getItem(KEY) || "null"); } catch (e) { last = null; }
+  if (last) paint(last);
+  window.WSHeader = {paint: paint, settle: settle};
+})();
+</script>"""
+
+
+class _URL:
+    def __init__(self, path):
+        self.path, self.query = path, ""
+
+
+class _Request:
+    def __init__(self, path):
+        self.url, self.base_url = _URL(path), "/"
+
+
+def render_header(eid, editions, page_slugs):
+    """One edition page's header, signed out; the page script paints the session
+    in. editions is the #editions data, page_slugs {edition: slug}."""
+    try:
+        import jinja2
+    except ImportError:
+        sys.exit("build: the header is lan-web's Jinja template; pip install jinja2")
+    env = jinja2.Environment(
+        loader=jinja2.FileSystemLoader(os.path.join(LAN_WEB_APP, "templates")), autoescape=True)
+    slug = page_slugs[eid]
+    chips = [(page_slugs[o] + "/" if page_slugs[o] else "", editions["editions"][o]["label"], o)
+             for o in editions["order"] if o in page_slugs]
+
+    def url_for(name, **_kw):
+        if name not in STATIC_ROUTES:
+            sys.exit("build: the header links lan-web route %r, which STATIC_ROUTES lacks" % name)
+        return STATIC_ROUTES[name]
+
+    return env.get_template(HEADER_TEMPLATE).render(
+        static_site=True, request=_Request("/" + (slug + "/" if slug else "")), home="/",
+        url_for=url_for, registration_enabled=lambda: True,
+        primary_nav="home" if eid == editions["order"][0] else "",
+        editions=chips, edition_page=eid).strip() + "\n" + HEADER_SCRIPT + "\n"
+
+
+def add_header(page_html, eid, editions, page_slugs):
+    """The shared header in its slot, and the edition's status in the archive's
+    landmark row."""
+    if page_html.count(HEADER_SLOT) != 1:
+        sys.exit("build: expected exactly one %s in the page" % HEADER_SLOT)
+    out = page_html.replace(HEADER_SLOT, render_header(eid, editions, page_slugs))
+    return out.replace(STATUS_SLOT, _esc(editions["editions"][eid].get("status") or ""))
+
+
+def copy_chrome(dist):
+    shutil.copyfile(os.path.join(LAN_WEB_APP, "static", "chrome.css"),
+                    os.path.join(dist, "assets", "chrome.css"))
 
 
 SITE_URL = "https://dodworldseries.com/"
@@ -643,6 +744,7 @@ def main():
         shutil.rmtree(DIST)
     os.makedirs(os.path.join(DIST, "assets"))
     copy_static(DIST)
+    copy_chrome(DIST)
     open(os.path.join(DIST, "assets", "site.css"), "w", encoding="utf-8").write(css)
     open(os.path.join(DIST, "assets", "site.js"), "w", encoding="utf-8").write(js)
     open(os.path.join(DIST, "assets", "stats-blocks.json"), "w", encoding="utf-8",
@@ -668,8 +770,7 @@ def main():
         out = add_sponsors(out, sponsors[eid])
         out = resolve_ed_lines(out, eid)
         out = bake_hero_heading(out, editions["editions"][eid])
-        # The header's sign-in comes back to this page; the script adds the hash.
-        out = out.replace('?next=%2F"', '?next=%2F' + (slug + '%2F"' if slug else '"'))
+        out = add_header(out, eid, editions, {e: v[0] for e, v in PAGE.items()})
 
         # Only this edition's payload. Other editions keep just what the bar
         # needs -- label, status and where to go -- so 2025's rosters and
@@ -705,11 +806,12 @@ def main():
             "<meta name=\"description\" content=\"%s\">\n"
             "%s"
             "<link rel=\"stylesheet\" href=\"%sassets/site.css\">\n"
+            "<link rel=\"stylesheet\" href=\"%sassets/chrome.css\">\n"
             "</head>\n<body data-stats=\"on\" data-edition=\"%s\">\n"
             "%s\n%s\n<script src=\"%sassets/site.js\"></script>\n</body>\n</html>\n"
             % (_esc(page_title(eid)), _esc(desc),
                head_tags(base, page_title(eid), desc, SITE_URL + (slug + "/" if slug else "")),
-               base, eid, out, "\n".join(blocks), base))
+               base, base, eid, out, "\n".join(blocks), base))
 
         path = os.path.join(DIST, slug, "index.html") if slug else os.path.join(DIST, "index.html")
         os.makedirs(os.path.dirname(path), exist_ok=True)
