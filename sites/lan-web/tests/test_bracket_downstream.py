@@ -15,7 +15,7 @@ T1, T2, T3, T4, T5 = 1, 2, 3, 4, 5
 
 LOGS = """
 CREATE TABLE lan_result_audit (
-  id INTEGER PRIMARY KEY AUTOINCREMENT, scope TEXT, ref TEXT, action TEXT,
+  id INTEGER PRIMARY KEY AUTOINCREMENT, edition TEXT NOT NULL DEFAULT 'philly-2026', scope TEXT, ref TEXT, action TEXT,
   prev_a INTEGER, prev_b INTEGER, prev_winner INTEGER, prev_status TEXT,
   new_a INTEGER, new_b INTEGER, new_winner INTEGER, new_status TEXT, actor INTEGER);
 CREATE TABLE lan_admin_audit (

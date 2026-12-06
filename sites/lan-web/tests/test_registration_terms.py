@@ -273,6 +273,31 @@ def test_the_registration_page_links_the_form_for_masters_only(client, store):
     assert "/admin/terms" in page and "LAN_REGISTRATION" not in page
 
 
+def test_the_staff_row_links_the_terms_for_masters_only(client, store):
+    store.add("FROM lan_teams WHERE edition=%s ORDER BY", [])
+    store.add("END AS confirmed", [])
+    store.add("COUNT(*)", {"n": 0, "c": 0})
+
+    def staffnav(page):
+        start = page.index('<nav class="staffnav"')
+        return page[start:page.index("</nav>", start)]
+    sign_in(client, STAFF)
+    assert "Edition and terms" not in staffnav(client.get("/admin/registration").text)
+    sign_in(client, MASTER)
+    assert ">Edition and terms</a>" in staffnav(client.get("/admin/registration").text)
+    assert 'aria-current="page">Edition and terms</a>' in staffnav(client.get("/admin/terms").text)
+
+
+def test_the_terms_page_names_the_edition_not_its_key(client, store, monkeypatch):
+    monkeypatch.setattr(config, "settings", replace(config.settings, edition="denver-2027",
+                                                    edition_name="Philly 2027"))
+    sign_in(client, MASTER)
+    page = client.get("/admin/terms").text
+    assert "<title>Edition and terms · Staff · Philly 2027 · WSDoD</title>" in page
+    assert "apply to <strong>Philly 2027</strong> only" in page
+    assert "denver-2027" not in page.split("<main", 1)[1] and "America/Denver" not in page
+
+
 # ── saving the terms ─────────────────────────────────────────────────────
 def test_each_changed_term_is_written_with_its_log_row_in_one_transaction(client, store):
     put(store, "roster_max", "10")

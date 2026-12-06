@@ -38,7 +38,7 @@ def _parse_match(raw: str):
 @router.get("/demos", name="demos")
 def demos_page(request: Request, team: int | None = None):
     ctx = common.base_ctx(request, "demos")
-    held = common.held_page(request, ctx, "Demo Archive", "Demos")
+    held = common.held_page(request, ctx, "Demos", "Demos")
     if held:
         return held
     rows = demos.listing(team)
@@ -61,7 +61,7 @@ def _check_demo_limits(discord_id) -> None:
         "SELECT COUNT(*) AS total, "
         "COALESCE(SUM(d.uploaded_at > NOW() - INTERVAL 1 HOUR), 0) AS last_hour "
         "FROM lan_demos d JOIN lan_teams t ON t.id = d.team_id "
-        "WHERE d.uploaded_by=%s AND t.edition=%s", (discord_id, settings.edition)) or {}
+        "WHERE d.uploaded_by=%s AND d.edition=%s", (discord_id, settings.edition)) or {}
     if int(r.get("last_hour") or 0) >= DEMOS_PER_HOUR:
         raise HTTPException(429, f"That is {DEMOS_PER_HOUR} demos this hour; try again later.")
     if int(r.get("total") or 0) >= DEMOS_PER_ACCOUNT:
@@ -102,10 +102,10 @@ async def demos_upload(
 
         schedule_id, bracket_mkey, category = _parse_match(match)
         demo_id = db.execute(
-            "INSERT INTO lan_demos (alias, team_id, schedule_id, bracket_mkey, category, "
+            "INSERT INTO lan_demos (edition, alias, team_id, schedule_id, bracket_mkey, category, "
             "original_filename, note, uploaded_by, uploaded_ip) "
-            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)",
-            (alias[:64], ident["team_id"], schedule_id, bracket_mkey, category, orig,
+            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+            (settings.edition, alias[:64], ident["team_id"], schedule_id, bracket_mkey, category, orig,
              (note or "").strip()[:255] or None, ident["discord_id"], common.client_ip(request)),
         )
         stored = f"{demo_id:06d}.zip"

@@ -1,5 +1,5 @@
 {% extends "admin_base.html" %}
-{% block title %}SteamID check · Staff · WSDoD{% endblock %}
+{% block title %}SteamID check · Staff · {{ edition_name() }} · WSDoD{% endblock %}
 {% macro rows(players) %}
       <table>
         <thead><tr><th>Team</th><th>Alias</th><th>SteamID</th><th>How we got it</th><th>Earlier LANs</th><th></th></tr></thead>

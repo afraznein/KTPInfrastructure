@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from . import bracket, db
 from . import schedule as sched
+from .config import edition
 
 
 # Demos that belong to the weekend but not to a tournament match.
@@ -14,24 +15,29 @@ def generic_options() -> list[dict]:
     return [{"value": f"gen:{k}", "label": v} for k, v in GENERIC.items()]
 
 
-def label_maps() -> tuple[dict, dict]:
-    """(schedule id -> label, bracket mkey -> label) for a demo's linked match."""
-    s_lbl = {m["id"]: f"Sat R{m['round']}: {m['a_name']} v {m['b_name']}" for m in sched.get_matches()}
-    b_lbl = {b["mkey"]: bracket.BY_KEY.get(b["mkey"], {}).get("label", b["mkey"]) for b in bracket.get_bracket()}
+def label_maps(ed: str | None = None) -> tuple[dict, dict]:
+    """(schedule id -> label, bracket mkey -> label) for a demo's linked match,
+    from the matches of the demo's own edition."""
+    s_lbl = {m["id"]: f"Sat R{m['round']}: {m['a_name']} v {m['b_name']}"
+             for m in sched.get_matches(ed)}
+    b_lbl = {b["mkey"]: bracket.BY_KEY.get(b["mkey"], {}).get("label", b["mkey"])
+             for b in bracket.get_bracket(ed)}
     return s_lbl, b_lbl
 
 
-def listing(team: int | None = None) -> list[dict]:
-    """Uploaded demos, newest first, each with its team name and match label."""
-    where, params = "WHERE d.stored_name IS NOT NULL", []
+def listing(team: int | None = None, ed: str | None = None) -> list[dict]:
+    """One edition's uploaded demos (the running one unless named), newest
+    first, each with its team name and match label."""
+    ed = ed or edition()
+    where, params = "WHERE d.edition=%s AND d.stored_name IS NOT NULL", [ed]
     if team:
-        where, params = where + " AND d.team_id=%s", [team]
+        where, params = where + " AND d.team_id=%s", [ed, team]
     rows = db.query_all(
         "SELECT d.*, t.name AS team_name FROM lan_demos d "
         f"LEFT JOIN lan_teams t ON t.id = d.team_id {where} ORDER BY d.uploaded_at DESC",
         tuple(params),
     )
-    s_lbl, b_lbl = label_maps()
+    s_lbl, b_lbl = label_maps(ed)
     for d in rows:
         d["match_label"] = (s_lbl.get(d["schedule_id"]) if d["schedule_id"]
                             else b_lbl.get(d["bracket_mkey"]) if d["bracket_mkey"]

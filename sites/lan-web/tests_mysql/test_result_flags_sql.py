@@ -19,10 +19,12 @@ def played():
         pid = make_player(tid, f"cap{did % 10}", steam, did)
         db.execute("UPDATE lan_players SET is_captain=1 WHERE id=%s", (pid,))
     mid = db.execute(
-        "INSERT INTO lan_schedule (round, team_a_id, team_b_id, score_a, score_b, winner_team_id, "
-        "status, reported_by) VALUES (1,%s,%s,100,90,%s,'final',%s)", (a, b, a, CAP_A))
-    db.execute("INSERT INTO lan_result_audit (scope, ref, action, new_a, new_b, new_status, actor) "
-               "VALUES ('schedule',%s,'report',100,90,'final',%s)", (str(mid), CAP_A))
+        "INSERT INTO lan_schedule (edition, round, team_a_id, team_b_id, score_a, score_b, "
+        "winner_team_id, status, reported_by) VALUES (%s,1,%s,%s,100,90,%s,'final',%s)",
+        (EDITION, a, b, a, CAP_A))
+    db.execute("INSERT INTO lan_result_audit (edition, scope, ref, action, new_a, new_b, new_status, "
+               "actor) VALUES (%s,'schedule',%s,'report',100,90,'final',%s)",
+               (EDITION, str(mid), CAP_A))
     yield {"match": mid, "a": a, "b": b}
     wipe()
 

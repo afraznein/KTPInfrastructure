@@ -1,6 +1,6 @@
 {% extends "reg_base.html" %}
 {% set nav = 'mine' %}
-{% block title %}My team · {{ edition_name() }} · WSDoD{% endblock %}
+{% block title %}{{ 'My team' if team else 'Register a team' }} · {{ edition_name() }} · WSDoD{% endblock %}
 {% import "_roster_history.html" as rh %}
 {% import "_reg_ack.html" as ack with context %}
 {% macro hist(raw) %}{{ rh.line(history.players.get(id64_of(raw)) if raw else none) }}{% endmacro %}
@@ -49,7 +49,7 @@
       <p class="prose{{ ' mt16' if not loop.first }}"><b>{{ l.label }}</b></p>
       <code class="linkbox mt8">{{ l.url }}</code>
       {% endfor %}
-      <p class="hint mt16">Each link seats one player on your team and stops working when it is used,
+      <p class="hint mt16">Each link adds one player to your team and stops working when it is used,
         when registration closes, or when you send a new one. Send it to the player directly.</p>
     </div>
   </div>
@@ -100,7 +100,7 @@
 <section>
   <div class="sec-head">
     <h2>Roster</h2>
-    <span class="meta">{{ used }} of {{ reg.roster_max }} seats used · an invite holds its seat until it is accepted or cancelled</span>
+    <span class="meta">{{ used }} of {{ reg.roster_max }} roster places used · an invite holds its place until it is accepted or cancelled</span>
   </div>
   <div class="twocol">
     <div class="panel">
@@ -126,7 +126,8 @@
             {% if i.is_sub %}<span class="sub">SUB</span>{% endif %}
             <span class="end"><span class="pill warn">invited</span>
             {% if reg.open %}
-              <form method="post" action="{{ url_for('register_invite_resend') }}">
+              <form method="post" action="{{ url_for('register_invite_resend') }}"
+                    data-confirm="Make a new link for this invite? The old link stops working, so send the player the new one.">
                 <input type="hidden" name="invite_id" value="{{ i.id }}">
                 <button class="btn ghost small" type="submit" title="Makes a new link; the old one stops working">New link</button></form>
               <form method="post" action="{{ url_for('register_invite_cancel') }}">
@@ -144,7 +145,7 @@
         <div class="head">Invite a player</div>
         <div class="body">
           {% if used >= reg.roster_max %}
-          <p class="prose">Your roster is full. Cancel an invite or remove a player to free a seat.</p>
+          <p class="prose">Your roster is full. Cancel an invite or remove a player to free a place.</p>
           {% else %}
           <form method="post" action="{{ url_for('register_invite_add') }}">
             <div class="field"><label for="label">Player</label>
@@ -152,7 +153,7 @@
               <p class="hint">Only for you to tell the links apart. The player picks their own alias when they accept.</p></div>
             <div class="field"><label for="steam_hint">SteamID <span class="soft">(optional)</span></label>
               <input type="text" id="steam_hint" name="steam_hint" maxlength="40" placeholder="STEAM_0:1:12345">
-              <p class="hint">Pre-fills their form. They confirm or correct it.</p></div>
+              <p class="hint">Used only to show their league history beside the invite. They prove their own SteamID through Steam when they accept.</p></div>
             <label class="check"><input type="checkbox" name="is_sub" value="1"> Substitute</label>
             <button class="btn" type="submit">Make invite link</button>
           </form>
@@ -221,7 +222,7 @@
     <div class="body">
       <form method="post" action="{{ url_for('register_leave') }}">
         <label class="check"><input type="checkbox" name="confirm" value="1" required> I want to leave {{ team.name }}</label>
-        <p class="hint">Your seat opens up. You can join another team with a new invite.</p>
+        <p class="hint">Your roster place opens up. You can join another team with a new invite.</p>
         <button class="btn ghost" type="submit">Leave team</button>
       </form>
     </div>

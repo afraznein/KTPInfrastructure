@@ -27,8 +27,8 @@ def staff_db(fake_db, monkeypatch):
     # the SteamID duplicate check on player add: nobody holds it yet
     fake_db.add("SELECT id, display_name, steam_id FROM lan_players WHERE edition", [])
     fake_db.add("FROM lan_player_aliases a", [])
-    monkeypatch.setattr(sched, "get_matches", lambda: [])
-    monkeypatch.setattr(bracket, "get_bracket", lambda: [])
+    monkeypatch.setattr(sched, "get_matches", lambda *a: [])
+    monkeypatch.setattr(bracket, "get_bracket", lambda *a: [])
     return fake_db
 
 

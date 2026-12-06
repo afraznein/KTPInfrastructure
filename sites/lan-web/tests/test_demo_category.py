@@ -31,7 +31,7 @@ def test_generic_demos_are_labelled_by_category(monkeypatch):
     monkeypatch.setattr(demos.db, "query_all",
                         lambda *a, **k: [{"schedule_id": None, "bracket_mkey": None,
                                           "category": "draft"}])
-    monkeypatch.setattr(demos, "label_maps", lambda: ({}, {}))
+    monkeypatch.setattr(demos, "label_maps", lambda *a: ({}, {}))
     assert demos.listing()[0]["match_label"] == "Draft night"
 
 
@@ -40,5 +40,5 @@ def test_an_untagged_demo_still_has_no_label(monkeypatch):
     monkeypatch.setattr(demos.db, "query_all",
                         lambda *a, **k: [{"schedule_id": None, "bracket_mkey": None,
                                           "category": "match"}])
-    monkeypatch.setattr(demos, "label_maps", lambda: ({}, {}))
+    monkeypatch.setattr(demos, "label_maps", lambda *a: ({}, {}))
     assert demos.listing()[0]["match_label"] is None

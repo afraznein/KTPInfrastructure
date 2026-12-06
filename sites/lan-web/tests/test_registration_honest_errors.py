@@ -168,4 +168,4 @@ def test_the_award_form_reads_sort_order_through_parse(client, fake_db, monkeypa
     r = client.post("/admin/awards/add", data={"title": "MVP", "sort_order": "\u0663"},
                     follow_redirects=False)
     assert r.status_code == 303
-    assert fake_db.writes[0][1][3] == 0
+    assert fake_db.writes[0][1][4] == 0
