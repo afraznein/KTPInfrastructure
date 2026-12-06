@@ -1,9 +1,10 @@
 {% extends "admin_base.html" %}
 {% block title %}Staff · {{ edition_name() }} · WSDoD{% endblock %}
 {# publish gate toggle — reveal to / hide from the public, reversible #}
-{% macro pubtoggle(flag, published) %}
+{% macro pubtoggle(flag, published, what) %}
   <span style="color:{{ 'var(--olive)' if published else 'var(--ink-faint)' }};font-family:var(--stencil);letter-spacing:.06em;font-size:11px;">{{ 'PUBLIC' if published else 'STAFF-ONLY' }}</span>
-  <form method="post" action="{{ url_for('admin_publish') }}" style="display:inline;margin-left:4px;">
+  <form method="post" action="{{ url_for('admin_publish') }}" style="display:inline;margin-left:4px;"
+        data-confirm="{{ ('Hide the ' ~ what ~ ' from the public again?') if published else ('Publish the ' ~ what ~ ' for everyone to see?') }}">
     <input type="hidden" name="flag" value="{{ flag }}">
     {% if not published %}<input type="hidden" name="publish" value="1">{% endif %}
     <button type="submit" style="font-size:11px;">{{ 'Unpublish' if published else 'Publish' }}</button>
@@ -20,13 +21,13 @@
       <table>
         <tbody>
           <tr><td>Teams / players</td><td>{{ teams|length }} teams · {{ total_players }} players</td></tr>
-          <tr><td>Saturday map-skip poll</td><td>{{ 'OPEN' if map_skip_poll_open else 'closed' }}{% if skip_map %} · skip = <strong>{{ skip_map }}</strong>{% endif %} — <a href="{{ url_for('mapskip') }}">manage</a> · {{ pubtoggle('map_skip_results_published', map_skip_published) }}</td></tr>
-          <tr><td>Seeding poll</td><td>{{ 'OPEN' if poll_open else 'closed' }} — <a href="{{ url_for('seeds') }}">manage</a> · {{ pubtoggle('seeding_results_published', seeding_published) }}</td></tr>
+          <tr><td>Saturday map-skip poll</td><td>{{ 'OPEN' if map_skip_poll_open else 'closed' }}{% if skip_map %} · skip = <strong>{{ skip_map }}</strong>{% endif %} — <a href="{{ url_for('mapskip') }}">manage</a> · {{ pubtoggle('map_skip_results_published', map_skip_published, 'map-skip poll results') }}</td></tr>
+          <tr><td>Seeding poll</td><td>{{ 'OPEN' if poll_open else 'closed' }} — <a href="{{ url_for('seeds') }}">manage</a> · {{ pubtoggle('seeding_results_published', seeding_published, 'seeding poll results') }}</td></tr>
           <tr><td>Seeds locked</td><td>{{ 'yes' if seeds_locked else 'no' }}</td></tr>
-          <tr><td>Saturday matches</td><td>{{ 'generated' if matches_generated else 'not generated' }} — <a href="{{ url_for('schedule') }}">manage</a> · {{ pubtoggle('schedule_sat_published', schedule_sat_published) }}</td></tr>
-          <tr><td>Playoff bracket</td><td>{{ 'generated' if bracket_generated else 'not generated' }} — <a href="{{ url_for('bracket') }}">manage</a> · {{ pubtoggle('schedule_sun_published', schedule_sun_published) }}</td></tr>
-          <tr><td>Stats board · {{ stats_edition }}</td><td>post-event — {{ pubtoggle('stats_published', stats_published) }}</td></tr>
-          <tr><td>Awards board · {{ stats_edition }}</td><td>post-event — {{ pubtoggle('awards_published', awards_published) }}</td></tr>
+          <tr><td>Saturday matches</td><td>{{ 'generated' if matches_generated else 'not generated' }} — <a href="{{ url_for('schedule') }}">manage</a> · {{ pubtoggle('schedule_sat_published', schedule_sat_published, 'Saturday schedule') }}</td></tr>
+          <tr><td>Playoff bracket</td><td>{{ 'generated' if bracket_generated else 'not generated' }} — <a href="{{ url_for('bracket') }}">manage</a> · {{ pubtoggle('schedule_sun_published', schedule_sun_published, 'playoff bracket') }}</td></tr>
+          <tr><td>Stats board · {{ stats_edition }}</td><td>post-event — {{ pubtoggle('stats_published', stats_published, 'stats board') }}</td></tr>
+          <tr><td>Awards board · {{ stats_edition }}</td><td>post-event — {{ pubtoggle('awards_published', awards_published, 'awards board') }}</td></tr>
           <tr><td>Station board</td><td><a href="{{ url_for('stations') }}">set "now playing" + connect info</a></td></tr>
           <tr><td>Final placements</td><td><a href="{{ url_for('placements') }}">publish final standing</a></td></tr>
         </tbody>
@@ -37,7 +38,7 @@
       <h3 style="margin-top:24px;color:var(--alert);">Results flagged as wrong ({{ result_flags|length }})</h3>
       <p style="font-size:13px;color:var(--ink-faint);margin:0 0 8px;">A captain says a reported score is wrong. The score stands until you change it on the page linked; then mark the flag resolved. Flags and resolutions are in the <a href="{{ url_for('admin_audit_log') }}">staff action log</a>.</p>
       <table>
-        <thead><tr><th>Match</th><th>Stands as</th><th>Flagged by</th><th>Note</th><th></th></tr></thead>
+        <thead><tr><th scope="col">Match</th><th scope="col">Stands as</th><th scope="col">Flagged by</th><th scope="col">Note</th><th scope="col"><span class="sr-only">Action</span></th></tr></thead>
         <tbody>
           {% for f in result_flags %}
           <tr><td><a href="{{ url_for('bracket' if f.scope == 'bracket' else 'schedule') }}">{{ 'Series' if f.scope == 'bracket' else 'Group match' }} {{ f.ref }}</a>: {{ f.match.a_name or '?' }} v {{ f.match.b_name or '?' }}</td>
@@ -56,7 +57,8 @@
       <form method="post" action="{{ url_for('admin_announce') }}" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;"
             data-disable-on-submit>
         <input name="announcement" value="{{ announcement }}" maxlength="240"
-               placeholder="e.g. Round 2 begins in 10 minutes — report to your station" style="flex:1;min-width:22rem;">
+               placeholder="e.g. Round 2 begins in 10 minutes — report to your station" aria-label="Announcement text"
+               style="flex:1 1 18rem;min-width:0;max-width:100%;">
         <button type="submit">{{ 'Update' if announcement else 'Post' }}</button>
         {% if announcement %}<button type="submit" data-clear-field="announcement">Clear</button>{% endif %}
         <label style="font-size:12px;white-space:nowrap;{{ '' if crosspost_configured else 'color:var(--ink-faint);' }}">
@@ -122,63 +124,68 @@
 
       <div style="display:flex;flex-wrap:wrap;gap:10px 28px;align-items:flex-end;margin-top:12px;">
         {% if admin_candidates %}
-        <form method="post" action="{{ url_for('admin_grant') }}" style="display:flex;gap:6px;align-items:center;">
+        <form method="post" action="{{ url_for('admin_grant') }}" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
           <label style="font-size:12px;color:var(--ink-soft);">Promote a player&nbsp;
             <select name="discord_id" required style="margin-left:4px;">
               {% for c in admin_candidates %}<option value="{{ c.discord_id }}">{{ c.display_name }}{% if c.team %} · {{ c.team }}{% endif %}</option>{% endfor %}
             </select>
           </label>
-          <button type="submit">Grant staff</button>
+          <button type="submit" data-confirm="Give this player staff access? They can run every control on this page.">Grant staff</button>
         </form>
         {% endif %}
-        <form method="post" action="{{ url_for('admin_grant') }}" style="display:flex;gap:6px;align-items:center;">
-          <label style="font-size:12px;color:var(--ink-soft);">or by Discord ID</label>
-          <input name="discord_id" placeholder="discord id" required style="width:11rem;">
-          <input name="label" placeholder="name (optional)" style="width:9rem;">
-          <button type="submit">Grant staff</button>
+        <form method="post" action="{{ url_for('admin_grant') }}" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
+          <span style="font-size:12px;color:var(--ink-soft);">or by Discord ID</span>
+          <input name="discord_id" placeholder="discord id" required aria-label="Discord ID to grant staff" style="width:11rem;">
+          <input name="label" placeholder="name (optional)" aria-label="Name for this staff member (optional)" style="width:9rem;">
+          <button type="submit" data-confirm="Give this Discord account staff access? They can run every control on this page.">Grant staff</button>
         </form>
       </div>
       <p style="font-size:12px;color:var(--ink-faint);">The promote list is players whose Discord is linked on a roster. For anyone else, paste their
          Discord ID (Discord → Settings → Advanced → Developer Mode, then right-click the user → Copy User ID). Access takes effect on their next page load.</p>
 
       <h3 style="margin-top:30px;">Rosters</h3>
+      <p style="font-size:12px;color:var(--ink-faint);">Open a team to edit it.</p>
       {% for t in teams %}
-      <article class="unit-card" style="margin-bottom:14px;">
+      <details class="unit-card adm-team" style="margin-bottom:14px;"{% if t.pending %} open{% endif %}>
+        <summary class="adm-team-sum"><strong>{{ t.name }}</strong>{% if t.tag %} · {{ t.tag }}{% endif %}{% if t.seed %} · seed {{ t.seed }}{% endif %}
+          <span style="font-size:12px;color:var(--ink-faint);">· {{ t.players|length }} player{{ '' if t.players|length == 1 else 's' }}</span>
+          {% if t.pending %}<span style="font-size:12px;color:var(--alert);">· pending approval</span>{% endif %}</summary>
         <div class="unit-tag-strip" style="flex-wrap:wrap;gap:8px;">
-          <h3 class="unit-name">{{ t.name }}{% if t.tag %} · {{ t.tag }}{% endif %}{% if t.seed %} · seed {{ t.seed }}{% endif %}</h3>
           {% if t.pending %}<a href="{{ url_for('admin_registration') }}" style="font-size:12px;color:var(--alert);">PENDING APPROVAL ·
             {{ 'kept in the generated schedule until it is regenerated' if t.scheduled else 'not in the seeding, draw or bracket' }}</a>{% endif %}
-          <form method="post" action="{{ url_for('admin_team_edit') }}" style="display:flex;gap:4px;align-items:center;">
+          <form method="post" action="{{ url_for('admin_team_edit') }}" style="display:flex;flex-wrap:wrap;gap:4px;align-items:center;">
             <input type="hidden" name="team_id" value="{{ t.id }}">
-            <input name="name" value="{{ t.name }}" required style="width:9rem;">
-            <input name="tag" value="{{ t.tag or '' }}" placeholder="tag" style="width:5rem;">
+            <input name="name" value="{{ t.name }}" required aria-label="Team name" style="width:9rem;">
+            <input name="tag" value="{{ t.tag or '' }}" placeholder="tag" aria-label="Team tag" style="width:5rem;">
             <button type="submit">Rename</button>
           </form>
           <form method="post" action="{{ url_for('admin_team_delete') }}" data-confirm="Delete {{ t.name }} and its roster?" style="display:inline;">
             <input type="hidden" name="team_id" value="{{ t.id }}"><button type="submit">Delete team</button>
           </form>
         </div>
-        <table>
+        <table class="adm-roster">
           <tbody>
           {% for p in t.players %}
             <tr>
               <td style="width:auto;color:var(--ink);">{% if p.is_captain %}<strong>CPT</strong> {% endif %}{{ p.display_name }}</td>
               <td style="font-size:12px;color:var(--ink-faint);">discord {{ p.discord_id or '—' }} · steam {{ p.steam_id or '—' }}</td>
-              <td style="width:14rem;">
+              <td class="adm-acts" style="width:14rem;">
                 {% if not p.is_captain %}
-                <form method="post" action="{{ url_for('admin_player_captain') }}" style="display:inline;">
+                <form method="post" action="{{ url_for('admin_player_captain') }}" style="display:inline;"
+                      data-confirm="Make {{ p.display_name }} the captain of {{ t.name }}? The current captain stops being captain.">
                   <input type="hidden" name="player_id" value="{{ p.id }}"><input type="hidden" name="team_id" value="{{ t.id }}">
                   <button type="submit">Make captain</button>
                 </form>
                 {% endif %}
-                <form method="post" action="{{ url_for('admin_player_delete') }}" style="display:inline;">
+                <form method="post" action="{{ url_for('admin_player_delete') }}" style="display:inline;"
+                      data-confirm="Remove {{ p.display_name }} from {{ t.name }}?{% if p.is_captain %}&#10;&#10;They are the CAPTAIN: name another captain first or the team is left without one.{% endif %}&#10;&#10;Their paid mark goes with them.">
                   <input type="hidden" name="player_id" value="{{ p.id }}"><button type="submit">Remove</button>
                 </form>
                 <details style="display:inline;">
                   <summary style="display:inline;cursor:pointer;font-size:12px;color:var(--wsdod-blue);">edit</summary>
                   <form method="post" action="{{ url_for('admin_player_edit') }}" style="display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-top:5px;">
                     <input type="hidden" name="player_id" value="{{ p.id }}">
-                    <input name="display_name" value="{{ p.display_name }}" required placeholder="alias" style="width:8rem;">
+                    <input name="display_name" value="{{ p.display_name }}" required placeholder="alias" aria-label="Alias for {{ p.display_name }}" style="width:8rem;">
                     <button type="submit">Save</button>
                     <a href="{{ url_for('admin_identity_player', player_id=p.id) }}" style="font-size:12px;">SteamID / Discord</a>
                   </form>
@@ -190,21 +197,21 @@
         </table>
         <form method="post" action="{{ url_for('admin_player_add') }}" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px;">
           <input type="hidden" name="team_id" value="{{ t.id }}">
-          <input name="display_name" placeholder="alias" required style="width:9rem;">
-          <input name="steam_id" placeholder="STEAM_0:1:… (required)" required style="width:12rem;"
+          <input name="display_name" placeholder="alias" required aria-label="New player's alias" style="width:9rem;">
+          <input name="steam_id" placeholder="STEAM_0:1:… (required)" required aria-label="New player's SteamID" style="width:12rem;"
                  title="Staff override: a SteamID typed here is not proven by a Steam sign-in">
-          <input name="discord_id" placeholder="discord id (optional)" style="width:11rem;">
+          <input name="discord_id" placeholder="discord id (optional)" aria-label="New player's Discord ID (optional)" style="width:11rem;">
           <label style="font-size:12px;"><input type="checkbox" name="is_captain"> captain</label>
           <button type="submit">Add player</button>
           <span style="font-size:12px;color:var(--ink-faint);">Staff override: a SteamID typed here is not proven by a Steam sign-in.</span>
         </form>
-      </article>
+      </details>
       {% endfor %}
 
       <h3 style="margin-top:24px;">Add team</h3>
-      <form method="post" action="{{ url_for('admin_team_add') }}" style="display:flex;gap:6px;align-items:center;">
-        <input name="name" placeholder="team name" required style="width:14rem;">
-        <input name="tag" placeholder="tag" style="width:6rem;">
+      <form method="post" action="{{ url_for('admin_team_add') }}" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
+        <input name="name" placeholder="team name" required aria-label="New team name" style="width:14rem;max-width:100%;">
+        <input name="tag" placeholder="tag" aria-label="New team tag" style="width:6rem;">
         <button type="submit">Add team</button>
       </form>
 

@@ -14,7 +14,7 @@
          <a href="{{ url_for('admin_identity_export_json') }}">Export alternates (JSON)</a></p>
 
       <table>
-        <thead><tr><th>Team</th><th>Player</th><th>Discord</th><th>SteamID</th><th>Alternates</th><th></th></tr></thead>
+        <thead><tr><th scope="col">Team</th><th scope="col">Player</th><th scope="col">Discord</th><th scope="col">SteamID</th><th scope="col">Alternates</th><th scope="col"><span class="sr-only">Action</span></th></tr></thead>
         <tbody>
           {% for p in players %}
           <tr id="player-{{ p.id }}"><td>{{ p.team }}</td><td>{{ p.display_name }}</td>
@@ -30,7 +30,7 @@
 
       <h3>Alternate SteamIDs, revoked ones included</h3>
       <table>
-        <thead><tr><th>Player</th><th>Alternate</th><th>Reason</th><th>Added</th><th>Revoked</th></tr></thead>
+        <thead><tr><th scope="col">Player</th><th scope="col">Alternate</th><th scope="col">Reason</th><th scope="col">Added</th><th scope="col">Revoked</th></tr></thead>
         <tbody>
           {% for a in aliases %}
           <tr><td>{{ a.display_name }} <span>({{ a.team }})</span></td>

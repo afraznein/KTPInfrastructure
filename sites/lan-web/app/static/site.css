@@ -212,6 +212,12 @@ table.standings-sheet td:first-child { color: var(--red-soft); font-weight: 800;
 table.ops-timetable td:first-child { color: var(--blue-soft); font-weight: 700; }
 .bkt { background: var(--inset); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; }
 
+/* ── Staff pages ────────────────────────────────────────────────────── */
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden;
+           clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+details.adm-team > summary.adm-team-sum { cursor: pointer; font-size: 0.95rem; color: var(--text); padding: 2px 0; }
+details.adm-team[open] > summary.adm-team-sum { margin-bottom: 10px; }
+
 /* ── Narrow screens: wide tables scroll rather than push the page out ─ */
 @media (max-width: 680px) {
   .chapter-body table { display: block; overflow-x: auto; -webkit-overflow-scrolling: touch; white-space: nowrap; }
@@ -237,6 +243,14 @@ table.ops-timetable td:first-child { color: var(--blue-soft); font-weight: 700; 
   table.ci-board td.ci-present::before { content: "Present "; color: var(--faint); }
   table.ci-board td.ci-status::before { content: "Team "; color: var(--faint); }
   nav.secnav a { padding: 7px 11px; }
+  /* Staff: the staff links are one scrolling line, and a roster row stacks so its actions stay on screen. */
+  nav.staffnav .row { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  nav.staffnav a { padding: 7px 11px; }
+  .chapter-body table.adm-roster, table.adm-roster :is(tbody, tr, td) { display: block; width: auto !important; white-space: normal; }
+  table.adm-roster tr { padding: 8px 0; border-bottom: 1px solid var(--rule); }
+  table.adm-roster tbody tr:last-child { border-bottom: none; }
+  .chapter-body table.adm-roster td { border-bottom: none; padding: 3px 0; overflow-wrap: anywhere; }
+  .chapter-body form :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) { max-width: 100%; }
   button, input[type="submit"], input[type="button"] { min-height: 40px; padding: 8px 14px; }
   .signout button { min-height: 0; padding: 6px 2px; }
   input:not([type]), input[type="text"], input[type="number"], input[type="search"], input[type="url"],
