@@ -71,7 +71,16 @@ def _me_page(request: Request, status_code: int = 200, **extra):
 
 @router.get("/me", name="me_page")
 def me(request: Request):
-    return _me_page(request)
+    return _me_page(request, next_match=_next_match(request))
+
+
+def _next_match(request: Request):
+    from .. import event_field, next_match
+    try:
+        drawn = event_field.schedule_drawn()
+    except Exception:
+        drawn = False
+    return next_match.for_ident(auth.current_identity(request), auth.is_admin(request), drawn)
 
 
 @router.post("/me/alias", name="me_alias")

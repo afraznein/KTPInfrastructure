@@ -6,6 +6,7 @@
       <h1 class="chapter-title">My profile</h1>
     </header>
     <div class="chapter-body">
+      {% include "_next_match.html" %}
       {% if not session_user %}
         {% if signin_failed %}<p role="alert" style="color:var(--alert);">Discord sign-in did not complete. Try again when you are ready.</p>{% endif %}
         <p>Not signed in. <a href="{{ url_for('login') }}">Sign in with Discord</a>.</p>
