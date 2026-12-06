@@ -4,7 +4,8 @@ routed through the KTP Discord Relay.
 
 DMs use a bot token (LAN_DISCORD_BOT_TOKEN) — the bot must share a guild with the
 captain, which KTPAdminBot already does. No token set → silently no-ops. Network
-or API failures are swallowed: a notification must never break a staff action."""
+or API failures are swallowed: a notification must never break a staff action.
+A send that was tried and failed is recorded for the staff page instead."""
 from __future__ import annotations
 
 import json
@@ -76,7 +77,8 @@ def post_announcement(text: str) -> bool:
     try:
         with urllib.request.urlopen(req, timeout=6):
             return True
-    except Exception:
+    except Exception as e:
+        _record_post_failure("webhook", None, text, e)
         return False
 
 
@@ -119,7 +121,8 @@ def post_relay(channel_id: str, content: str, ping_user_id: str = "") -> bool:
     try:
         with urllib.request.urlopen(req, timeout=6):
             return True
-    except Exception:
+    except Exception as e:
+        _record_post_failure("relay", channel_id, content, e)
         return False
 
 
@@ -147,6 +150,30 @@ def _record_failure(discord_id, exc) -> None:
                    (int(discord_id), code if isinstance(code, int) else None, detail))
     except Exception:
         pass
+
+
+def _record_post_failure(route: str, channel_id, content, exc) -> None:
+    code, detail = _refusal(exc)
+    channel = str(channel_id or "").strip()
+    try:
+        from . import db
+        db.execute("INSERT INTO lan_post_failures (route, channel_id, code, detail, excerpt) "
+                   "VALUES (%s,%s,%s,%s,%s)",
+                   (route, int(channel) if parse.is_snowflake(channel) else None,
+                    code if isinstance(code, int) else None, detail, str(content or "")[:120]))
+    except Exception:
+        pass
+
+
+def recent_post_failures(hours: int = 48) -> list[dict]:
+    """Channel posts that failed lately, newest first. Empty if the table cannot be read."""
+    try:
+        from . import db
+        return db.query_all(
+            "SELECT route, channel_id, code, detail, excerpt, failed_at FROM lan_post_failures "
+            "WHERE failed_at > NOW() - INTERVAL %s HOUR ORDER BY id DESC LIMIT 100", (int(hours),))
+    except Exception:
+        return []
 
 
 def recent_failures(hours: int = 48) -> list[dict]:

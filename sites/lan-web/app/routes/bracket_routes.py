@@ -148,7 +148,7 @@ def bracket_page(request: Request):
         consolation_tiers=consolation_tiers,
         hand_layout=n in bracket.LAYOUTS,
         sunday_timetable=bracket.sunday_timetable(n),
-        station_count=stations.match_capacity(),
+        station_count=stations.capacity(),
         tree_rows=max(4, len(first_matches), len(playin)),
         placement_bo3=any(m["bracket"] == "placement" and m["best_of"] == 3 for m in mats),
         champion=_champ(by.get("F")),
@@ -253,7 +253,7 @@ async def set_station(request: Request):
     if not db.query_one("SELECT 1 FROM lan_bracket WHERE mkey=%s AND edition=%s",
                         (mkey, edition())):
         raise HTTPException(404, "No such bracket match.")
-    station = parse.bounded(f.get("station"), 1, stations.match_capacity())
+    station = parse.bounded(f.get("station"), 1, stations.capacity())
     bracket.set_station(mkey, station)
     admin_audit.log_request(request, "bracket_station", f"bracket:{mkey}", None, station)
     if station:

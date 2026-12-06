@@ -40,6 +40,17 @@ from `scripts/build_public_report_v1.py` (report contract 1.3.0).
    `LAN_STATS_DB_HOST`, `LAN_STATS_DB_PORT`, `LAN_STATS_DB_USER`,
    `LAN_STATS_DB_PASSWORD`, `LAN_STATS_DB_NAME` (default `hlstatsx_lan`). The
    batch writes to `ktp_lan` with lan-web's own `LAN_DB_*` settings.
+6. The stats database records assists and cap breaks. The batch counts them
+   from the match record (`hlstats_Events_PlayerPlayerActions` with action
+   `assist`, `hlstats_Events_PlayerActions` with action `cap_break`), and
+   HLStatsX discards an action it has no `hlstats_Actions` row for. Apply
+   KTPHLStatsX `sql/migrate_003_assist_action.sql` and
+   `sql/migrate_004_cap_break_action.sql` to the LAN stats database, and check:
+
+       SELECT code FROM hlstats_Actions WHERE code IN ('assist', 'cap_break');
+
+   Two rows is ready. Without them the reports show `—` for those columns and
+   the dry run says `not recorded by the stats database`; nothing fails.
 
 ## Each night
 
@@ -59,7 +70,7 @@ Run from `sites/lan-web` in the checkout, once the day's last match has ended.
    - both team names, and that each player is on the right team;
    - any `Player N` fallback names from step 1;
    - kills and assists look like the match staff watched (assists come from the
-     per-kill assist feed, not the live scoreboard's assist column);
+     match record's `assist` actions, not the live scoreboard's assist column);
    - the weapons and duels pages load and are not empty;
    - every match of the day is listed, and none from another day.
    If something is wrong, fix the cause and rebuild with `--rerun`. A rerun
@@ -80,7 +91,12 @@ build lines print it, may be given more than once, and are remembered: a later
 `--exclude`, and the other way round. A dry run remembers nothing.
 
 Staff see the held list on `/reports/` under "Held from the batch"; the
-public does not. A match held for an unfinished half stays held even when
+public does not. Under "Batches" staff also see each day's run: how many
+reports it wrote, whether it is released, and every match it could not build
+with the reason. A report whose names fell back to `Team B` or `Player N`
+says so beside it, and so does one the batch could not tie to a Saturday
+group game or a playoff series (it matches the two rostered teams within the
+edition; the dry run prints the match it chose under each report). A match held for an unfinished half stays held even when
 included, because its numbers are not complete. Fixing the half in the stats
 database is the only way to publish it.
 
@@ -93,9 +109,9 @@ released, and a withdrawn night leaves it. It pools official matches only; a
 match built with `--include` has a report and is left off the board. It shows
 no rating: KTPR is worked out after the event.
 
-Assists and cap breaks are read from the HUD event tables, which nothing fills
-during an event. While no report of the edition carries either, the board
-shows no column for it and says so under the table.
+Assists and cap breaks are read from the match record's `assist` and
+`cap_break` actions (step 6 above). While no report of the edition carries
+either, the board shows no column for it and says so under the table.
 
 ## What a report does not carry
 

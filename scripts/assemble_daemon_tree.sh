@@ -52,6 +52,8 @@ UPSTREAM_REPO="${LANE_B_UPSTREAM_REPO:-https://github.com/NomisCZ/hlstatsx-commu
 UPSTREAM_REF="${LANE_B_UPSTREAM_REF:-0b5af0963186f6bbca4f1eaf2fac37fe9a138a64}"
 PROD_HOST="${LANE_B_PROD_HOST:-krodssh@api.ktpdod.com}"
 PROD_DIR="${LANE_B_PROD_DIR:-/opt/hlstatsx/scripts}"
+# Only the host keys pinned in config/known_hosts.fleet are accepted.
+KNOWN_HOSTS_FLEET="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/config/known_hosts.fleet"
 
 # Required by hlstats.pl:72-79. Not a guess — if this list drifts, the daemon
 # says which file it wanted.
@@ -76,7 +78,7 @@ mkdir -p "$OUT"
 if [ "$MODE" = "--from-production" ]; then
     echo "fetching upstream libs from production ($PROD_HOST:$PROD_DIR)"
     for f in "${UPSTREAM_FILES[@]}"; do
-        scp -q "$PROD_HOST:$PROD_DIR/$f" "$OUT/$f"
+        scp -q -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=\"$KNOWN_HOSTS_FLEET\"" "$PROD_HOST:$PROD_DIR/$f" "$OUT/$f"
     done
     SOURCE="production $PROD_HOST:$PROD_DIR"
 else

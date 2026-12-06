@@ -72,6 +72,7 @@ def match_rows(assists=None):
         "assists": assists if assists is not None else [
             {"player_id": 102, "n": 4}, {"player_id": 201, "n": 1}],
         "breaks": [{"player_id": 202, "n": 1}],
+        "recorded": [{"code": "assist"}, {"code": "cap_break"}],
         "frags": [
             {"killer_id": 101, "victim_id": 201, "n": 4, "hs": 1},
             {"killer_id": 101, "victim_id": 202, "n": 2, "hs": 0},
@@ -101,12 +102,12 @@ def test_report_builds_with_all_three_sections_and_no_steam_ids():
     assert summary["fallback_names"] == []
 
 
-def test_assists_come_from_the_per_kill_feed():
+def test_assists_come_from_the_match_record():
     report, _ = build()
     assists = {p["name"]: p["assists"] for p in report["players"]}
     assert assists == {"Ash": 0, "Birch": 4, "Cedar": 1, "Dogwood": 0}
-    assert "hud_kill_assists" in report_build.QUERIES["assists"]
-    assert "hud_player_stats" not in " ".join(report_build.QUERIES.values())
+    assert "hlstats_Events_PlayerPlayerActions" in report_build.QUERIES["assists"]
+    assert "hud_" not in " ".join(report_build.QUERIES.values())
 
 
 def test_sides_are_read_off_the_weapons():
@@ -202,6 +203,9 @@ def ktp_lan(fake_db):
         for n, (k, v) in enumerate(ROSTER.items(), start=1)])
     fake_db.add("FROM lan_player_aliases", [])
     fake_db.add("FROM lan_report_batches WHERE edition", lambda p: fake_db.batch)
+    fake_db.add("SELECT id, name FROM lan_teams WHERE edition=%s", [])
+    fake_db.add("FROM lan_schedule WHERE edition=%s", [])
+    fake_db.add("FROM lan_bracket WHERE edition=%s", [])
     fake_db.scope = []
     fake_db.add("FROM lan_report_scope WHERE edition=%s AND by_staff=1", lambda p: fake_db.scope)
     return fake_db
@@ -390,7 +394,8 @@ def test_one_bad_match_does_not_sink_the_batch(ktp_lan):
     built = batch.run_build(stats, DAY, EDITION, rerun=False, dry_run=False, generator=GEN)
     assert [r["match_key"] for r in built["reports"]] == [KEY]
     assert [f["match_key"] for f in built["failed"]] == ["1900000001-KTP2"]
-    assert json.loads(ktp_lan.writes[0][1][3]) == ["1900000001-KTP2"]
+    [failed] = json.loads(ktp_lan.writes[0][1][3])
+    assert failed["match_key"] == "1900000001-KTP2" and "both team slots" in failed["reason"]
 
 
 def test_release_needs_a_name(ktp_lan):
