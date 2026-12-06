@@ -242,7 +242,7 @@ DRIFT 1, TEMPLATED 1, EXTERNAL 5, MATCH 138 (11 of them RETIRED).
 - `/opt/lan-web/app/db.py` `4886535f` = `KTPInfrastructure:sites/lan-web/app/db.py` @ `5cc14ecdc0`
 - `/opt/lan-web/app/demos.py` `e3c07c2c` = `KTPInfrastructure:sites/lan-web/app/demos.py` @ `7f40a0ba42` (read 2026-12-06)
 - `/opt/lan-web/app/ics.py` `2a333ead` = `KTPInfrastructure:sites/lan-web/app/ics.py` @ `8a1372db61` (read 2026-12-06)
-- `/opt/lan-web/app/main.py` `4eda1b99` = `KTPInfrastructure:sites/lan-web/app/main.py` @ `823a5829f6` (read 2026-12-06)
+- `/opt/lan-web/app/main.py` `4eda1b99` = `KTPInfrastructure:sites/lan-web/app/main.py` @ `823a5829f6` (read 2026-12-06) SUPERSEDED by eadca5086e (app title names the running edition) until the next lan-web deploy and host read
 - `/opt/lan-web/app/mapskip.py` `bda385c5` = `KTPInfrastructure:sites/lan-web/app/mapskip.py` @ `cf61793359` (read 2026-12-06)
 - `/opt/lan-web/app/match_slugs.py` `ff3a4125` = `KTPInfrastructure:sites/lan-web/app/match_slugs.py` @ `a12be3e8f9`
 - `/opt/lan-web/app/match_stats.py` `e9e9648d` = `KTPInfrastructure:sites/lan-web/app/match_stats.py` @ `a12be3e8f9`
