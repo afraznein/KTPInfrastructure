@@ -18,13 +18,13 @@ def match(scope: str, ref) -> dict | None:
             "SELECT m.team_a_id, m.team_b_id, m.score_a, m.score_b, m.status, "
             "ta.name AS a_name, tb.name AS b_name FROM lan_schedule m "
             "JOIN lan_teams ta ON ta.id=m.team_a_id JOIN lan_teams tb ON tb.id=m.team_b_id "
-            "WHERE m.id=%s", (ref,))
+            "WHERE m.id=%s AND m.edition=%s", (ref, edition()))
     if scope == "bracket":
         return db.query_one(
             "SELECT b.team_a_id, b.team_b_id, b.score_a, b.score_b, b.status, "
             "ta.name AS a_name, tb.name AS b_name FROM lan_bracket b "
             "LEFT JOIN lan_teams ta ON ta.id=b.team_a_id LEFT JOIN lan_teams tb ON tb.id=b.team_b_id "
-            "WHERE b.mkey=%s", (ref,))
+            "WHERE b.mkey=%s AND b.edition=%s", (ref, edition()))
     return None
 
 
@@ -32,15 +32,15 @@ def last_reports(scope: str) -> dict[str, dict]:
     """{ref: the newest result-log row} for one scope: who set the score that stands."""
     rows = db.query_all(
         "SELECT a.ref, a.actor, a.new_a, a.new_b, a.created_at FROM lan_result_audit a "
-        "JOIN (SELECT ref, MAX(id) AS id FROM lan_result_audit WHERE scope=%s GROUP BY ref) l "
-        "ON l.id = a.id", (scope,)) or []
+        "JOIN (SELECT ref, MAX(id) AS id FROM lan_result_audit WHERE edition=%s AND scope=%s "
+        "GROUP BY ref) l ON l.id = a.id", (edition(), scope)) or []
     return {str(r["ref"]): r for r in rows}
 
 
 def last_reporter(scope: str, ref) -> int | None:
     row = db.query_one(
-        "SELECT actor FROM lan_result_audit WHERE scope=%s AND ref=%s ORDER BY id DESC LIMIT 1",
-        (scope, str(ref)))
+        "SELECT actor FROM lan_result_audit WHERE edition=%s AND scope=%s AND ref=%s "
+        "ORDER BY id DESC LIMIT 1", (edition(), scope, str(ref)))
     return int(row["actor"]) if row and row["actor"] is not None else None
 
 

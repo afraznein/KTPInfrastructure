@@ -8,7 +8,8 @@ from starlette.concurrency import run_in_threadpool
 
 from .. import (admin_audit, auth, awards, common, db, demos, match_stats,
                 notify, parse, photos, seeding, stat_awards)
-from ..config import settings
+from ..config import asked_edition, settings
+from ..config import edition as running_edition
 
 router = APIRouter()
 
@@ -29,6 +30,8 @@ def api_session(request: Request):
         "display_name": ident["display_name"] if ident else None,
         "team_id": ident["team_id"] if ident else None,
         "team_name": ident["team_name"] if ident else None,
+        # The static pages' header shows "(CPT)" as lan-web's does.
+        "is_captain": bool(ident and ident["is_captain"]),
         "is_admin": auth.is_admin(request),
         "is_owner": auth.is_owner(request),
         # The gallery's upload rule: an approved team in this edition, or staff.
@@ -40,16 +43,28 @@ def api_session(request: Request):
     }
 
 
+def _edition_param(raw: str) -> str:
+    """?edition= as an edition key, the running one when absent. The archive
+    pages name theirs, so they keep reading their own rows once the next event
+    is running."""
+    try:
+        return asked_edition(raw)
+    except ValueError:
+        raise HTTPException(400, "Not an edition.")
+
+
 @router.get("/api/photos", name="api_photos")
-def api_photos(request: Request):
-    """Gallery photos, newest first."""
+def api_photos(request: Request, edition: str = ""):
+    """One edition's gallery photos, newest first."""
+    ed = _edition_param(edition)
     rows = db.query_all(
         "SELECT ph.id, ph.stored_name, ph.caption, ph.uploaded_at, "
         "       COALESCE((SELECT p.display_name FROM lan_players p "
-        "                 WHERE p.discord_id = ph.uploaded_by ORDER BY p.id DESC LIMIT 1), "
+        "                 WHERE p.discord_id = ph.uploaded_by AND p.edition = ph.edition "
+        "                 ORDER BY p.id DESC LIMIT 1), "
         "                ph.uploaded_name) AS credit "
-        "FROM lan_photos ph WHERE ph.stored_name <> 'pending' "
-        "ORDER BY ph.uploaded_at DESC, ph.id DESC"
+        "FROM lan_photos ph WHERE ph.edition=%s AND ph.stored_name <> 'pending' "
+        "ORDER BY ph.uploaded_at DESC, ph.id DESC", (ed,)
     )
     out = []
     for r in rows:
@@ -67,8 +82,9 @@ def api_photos(request: Request):
 
 
 @router.get("/api/demos", name="api_demos")
-def api_demos(request: Request):
-    """Uploaded demos, newest first."""
+def api_demos(request: Request, edition: str = ""):
+    """One edition's uploaded demos, newest first."""
+    ed = _edition_param(edition)
     return [
         {"id": d["id"],
          "alias": d["alias"],
@@ -78,7 +94,7 @@ def api_demos(request: Request):
          "size_bytes": d["size_bytes"],
          "uploaded_at": d["uploaded_at"],
          "download_url": request.url_for("demos_download", demo_id=d["id"]).path}
-        for d in demos.listing()
+        for d in demos.listing(ed=ed)
     ]
 
 
@@ -158,21 +174,26 @@ async def photo_removal_request(request: Request, photo_id: int):
 
 
 @router.get("/api/awards", name="api_awards")
-def api_awards(request: Request):
+def api_awards(request: Request, edition: str = ""):
     """Open ballots, the whole roster to pick from, and this voter's choices.
 
     The roster is returned once rather than per award: every voted category is
     player-kind, and the site's published shortlists are an argued starting
     point, not the selectable set — a third of those names are in-game aliases
     that resolve to no roster row, so restricting the options to them would
-    drop real people from the ballot without saying so."""
-    ident = auth.approved_identity(request)
+    drop real people from the ballot without saying so.
+
+    ?edition= names an archived edition's ballot: its results, read-only, with
+    no roster and no votes to cast."""
+    ed = _edition_param(edition)
+    running = ed == running_edition()
+    ident = auth.approved_identity(request) if running else None
     mine = awards.my_votes(ident["discord_id"]) if ident else {}
     master = auth.is_master_admin(request)
     # One roster count for the whole response rather than one per category.
-    eligible = awards.eligible_voters() if master else None
+    eligible = awards.eligible_voters() if master and running else None
     out = []
-    for a in awards.all_awards():
+    for a in awards.all_awards(ed):
         row = {"id": a["id"], "slug": a["slug"], "title": a["title"],
                "kind": a["kind"], "is_open": bool(a["is_open"]),
                "my_vote": mine.get(a["id"])}
@@ -191,7 +212,7 @@ def api_awards(request: Request):
         "logged_in": auth.session_user(request) is not None,
         "can_vote": ident is not None,
         "is_owner": auth.is_owner(request),
-        "players": awards.targets("player"),
+        "players": awards.targets("player") if running else [],
         "awards": out,
     }
 
@@ -201,7 +222,8 @@ def api_award_close(request: Request, award_id: int):
     """End voting in one category. Any staff, and one-way from here — results
     publish the moment it closes, so reopening is a staff-page decision."""
     auth.require_admin(request)
-    aw = db.query_one("SELECT id, slug, is_open FROM lan_awards WHERE id=%s", (award_id,))
+    aw = db.query_one("SELECT id, slug, is_open FROM lan_awards WHERE id=%s AND edition=%s",
+                      (award_id, running_edition()))
     if not aw:
         raise HTTPException(404, "No such award.")
     if not aw["is_open"]:
@@ -209,7 +231,8 @@ def api_award_close(request: Request, award_id: int):
     # One-way and it publishes a result, so it is the action that most needs a
     # record. Logged only on the real transition -- a repeat close returns above.
     db.execute_all([
-        ("UPDATE lan_awards SET is_open=0 WHERE id=%s AND is_open=1", (award_id,)),
+        ("UPDATE lan_awards SET is_open=0 WHERE id=%s AND edition=%s AND is_open=1",
+         (award_id, running_edition())),
         admin_audit.stmt_request(request, "award_close", aw["slug"], 1, 0),
     ])
     return {"ok": True, "slug": aw["slug"], "already_closed": False}

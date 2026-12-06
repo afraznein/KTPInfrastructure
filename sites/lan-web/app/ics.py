@@ -13,7 +13,7 @@ from . import schedule as sched
 SAT_DATE = "20260801"
 SUN_DATE = "20260802"
 _STAMP = "20260601T000000Z"
-LOC = "TAP Esport Center, Philadelphia"
+LOC = "TAP Esports Center, Philadelphia"
 
 
 def _esc(s: str) -> str:

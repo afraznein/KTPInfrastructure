@@ -30,8 +30,8 @@ def staff_db(fake_db, monkeypatch):
                 lambda p: next(({"label": a["label"]} for a in fake_db.admins
                                 if a["discord_id"] == p[0]), None))
     fake_db.add("FROM lan_players p", [])
-    monkeypatch.setattr(sched, "get_matches", lambda: [])
-    monkeypatch.setattr(bracket, "get_bracket", lambda: [])
+    monkeypatch.setattr(sched, "get_matches", lambda *a: [])
+    monkeypatch.setattr(bracket, "get_bracket", lambda *a: [])
     return fake_db
 
 

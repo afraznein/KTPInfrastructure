@@ -12,7 +12,6 @@
       <div class="units-meta">
         <span>Teams registered: <strong>{{ team_count }}{% set cap = team_cap() %}{% if cap %}/{{ cap }}{% endif %}</strong></span>
         <span>Players registered: <strong>{{ total_players }}</strong></span>
-        <span>Updated: {{ last_updated }}</span>
       </div>
 
       {% if registration_enabled() and team_count %}

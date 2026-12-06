@@ -19,7 +19,7 @@ def owner_db(fake_db, monkeypatch):
     monkeypatch.setattr(auth, "settings", config.settings)
     fake_db.add("FROM lan_admins ORDER BY added_at",
                 [{"discord_id": OWNER, "label": "nein"}, {"discord_id": STAFF, "label": "desk"}])
-    fake_db.add("FROM lan_awards ORDER BY", [OPEN_A, SHUT_A])
+    fake_db.add("FROM lan_awards WHERE edition=%s ORDER BY", [OPEN_A, SHUT_A])
     fake_db.add("SELECT id, slug, is_open FROM lan_awards WHERE id", OPEN_A)
     fake_db.add("CONCAT(p.display_name", [])
     fake_db.add("WHERE p.discord_id", None)

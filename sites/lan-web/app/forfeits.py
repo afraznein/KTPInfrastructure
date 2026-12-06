@@ -6,6 +6,7 @@ it was is kept in the result log; the match row itself carries no extra column."
 from __future__ import annotations
 
 from . import db
+from .config import edition
 
 KINDS = {"forfeit": "Forfeit", "noshow": "No-show"}
 
@@ -22,8 +23,8 @@ def kinds(scope: str) -> dict[str, str]:
     try:
         rows = db.query_all(
             "SELECT a.ref, a.action FROM lan_result_audit a "
-            "JOIN (SELECT ref, MAX(id) AS id FROM lan_result_audit WHERE scope=%s GROUP BY ref) l "
-            "ON l.id = a.id", (scope,)) or []
+            "JOIN (SELECT ref, MAX(id) AS id FROM lan_result_audit WHERE edition=%s AND scope=%s "
+            "GROUP BY ref) l ON l.id = a.id", (edition(), scope)) or []
     except Exception:
         return {}
     return {str(r["ref"]): r["action"] for r in rows if r["action"] in KINDS}

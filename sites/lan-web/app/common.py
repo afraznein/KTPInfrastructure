@@ -138,7 +138,6 @@ def base_ctx(request: Request, active: str = "") -> dict:
         "active_page": active,
         # The site root, not url_for("index"): see home_url.
         "home": home_url(request),
-        "last_updated": now_local(),
         "session_user": auth.session_user(request),
         "ident": auth.current_identity(request),
         "is_admin": auth.is_admin(request),
