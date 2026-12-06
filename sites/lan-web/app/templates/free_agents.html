@@ -17,7 +17,11 @@
   <div class="sec-head">
     <h2>{{ agents|length }} free agent{{ '' if agents|length == 1 else 's' }}</h2>
   </div>
-  {% if on_team %}
+  {% if on_team and on_team.is_captain and roster_open %}
+  <p class="prose mt8">You captain <b>{{ on_team.team_name }}</b>.
+    {% if invite_seat %}<b>Invite to my team</b> on a card makes an invite link for that player; you send it to them.
+    {% else %}Your roster is full, so you cannot invite anyone until a place opens.{% endif %}</p>
+  {% elif on_team %}
   <p class="prose mt8">You are on <b>{{ on_team.team_name }}</b>, so you are not listed here.</p>
   {% elif listing %}
   <p class="prose mt8">You are listed. <a href="{{ url_for('free_agent_me') }}">Edit or withdraw your listing</a>.</p>
@@ -38,6 +42,15 @@
         {% if a.discord_name %}<p class="meta-line"><b>Discord</b> · <code>{{ a.discord_name }}</code></p>{% endif %}
         {% if a.steam_id %}<p class="meta-line"><b>SteamID</b> · <code>{{ a.steam_id }}</code></p>{% endif %}
         {% if a.notes %}<p class="notes">{{ a.notes }}</p>{% endif %}
+        {% if invite_seat %}
+          {% if a.display_name in invited %}<p class="hint mt8">An invite to your team is waiting for this player.</p>
+          {% else %}
+          <form class="mt8" method="post" action="{{ url_for('register_invite_free_agent') }}">
+            <input type="hidden" name="agent_id" value="{{ a.id }}">
+            <button class="btn small" type="submit">Invite to my team</button>
+          </form>
+          {% endif %}
+        {% endif %}
       </div>
     </article>
     {% endfor %}
