@@ -203,6 +203,9 @@ def ktp_lan(fake_db):
         for n, (k, v) in enumerate(ROSTER.items(), start=1)])
     fake_db.add("FROM lan_player_aliases", [])
     fake_db.add("FROM lan_report_batches WHERE edition", lambda p: fake_db.batch)
+    fake_db.add("SELECT id, name FROM lan_teams WHERE edition=%s", [])
+    fake_db.add("FROM lan_schedule WHERE edition=%s", [])
+    fake_db.add("FROM lan_bracket WHERE edition=%s", [])
     fake_db.scope = []
     fake_db.add("FROM lan_report_scope WHERE edition=%s AND by_staff=1", lambda p: fake_db.scope)
     return fake_db
@@ -391,7 +394,8 @@ def test_one_bad_match_does_not_sink_the_batch(ktp_lan):
     built = batch.run_build(stats, DAY, EDITION, rerun=False, dry_run=False, generator=GEN)
     assert [r["match_key"] for r in built["reports"]] == [KEY]
     assert [f["match_key"] for f in built["failed"]] == ["1900000001-KTP2"]
-    assert json.loads(ktp_lan.writes[0][1][3]) == ["1900000001-KTP2"]
+    [failed] = json.loads(ktp_lan.writes[0][1][3])
+    assert failed["match_key"] == "1900000001-KTP2" and "both team slots" in failed["reason"]
 
 
 def test_release_needs_a_name(ktp_lan):
