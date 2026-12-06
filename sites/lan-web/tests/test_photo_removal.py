@@ -149,7 +149,8 @@ def test_relay_failure_still_records_the_request(client, photo_db, monkeypatch):
     r = client.post(URL, json={"reason": "x"})
     assert r.status_code == 200
     assert r.json() == {"ok": True, "notified": False}
-    assert len(photo_db.writes) == 1
+    assert [w[0].split(" (")[0] for w in photo_db.writes] == [
+        "INSERT INTO lan_photo_removal_requests", "INSERT INTO lan_post_failures"]
 
 
 def test_discord_refusal_is_not_notified_but_is_still_recorded(client, photo_db, monkeypatch):
@@ -160,7 +161,8 @@ def test_discord_refusal_is_not_notified_but_is_still_recorded(client, photo_db,
     sign_in(client, DID, "nein")
     r = client.post(URL, json={"reason": "x"})
     assert r.json() == {"ok": True, "notified": False}
-    assert len(photo_db.writes) == 1
+    assert [w[0].split(" (")[0] for w in photo_db.writes] == [
+        "INSERT INTO lan_photo_removal_requests", "INSERT INTO lan_post_failures"]
 
 
 def test_relay_timeout_is_not_notified(client, photo_db, monkeypatch):
