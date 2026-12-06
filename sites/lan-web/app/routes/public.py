@@ -8,7 +8,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import JSONResponse, RedirectResponse, Response
 
 from .. import auth, bracket as bkt
-from .. import common, db, ics, registration, roster_history, seeding
+from .. import common, db, demos, ics, match_reports, next_match, registration, roster_history, seeding
 from .. import terms as terms_mod
 from .. import schedule as sched
 from ..config import edition, settings
@@ -111,8 +111,8 @@ def teams(request: Request):
 def team_detail(request: Request, team_id: int):
     team, pending = _visible_team(request, team_id)
     players = db.query_all(
-        "SELECT display_name, is_captain FROM lan_players WHERE team_id=%s "
-        "ORDER BY is_captain DESC, display_name",
+        "SELECT display_name, is_captain, is_sub, checked_in_at FROM lan_players WHERE team_id=%s "
+        "ORDER BY is_captain DESC, is_sub, display_name",
         (team_id,),
     )
     saturday = sched.team_schedule(team_id)
@@ -142,8 +142,34 @@ def team_detail(request: Request, team_id: int):
         sun_hidden=sun_hidden,
         wins=sum(1 for m in saturday if m["result"] == "W"),
         losses=sum(1 for m in saturday if m["result"] == "L"),
+        checkin_open=_safe(_checkin_open, False),
+        reports=[] if pending else _safe(lambda: _team_reports(request, team["name"]), []),
+        demo_count=0 if pending else _safe(lambda: len(demos.listing(team_id)), 0),
     )
+    ident = ctx["ident"]
+    if ident and ident["team_id"] == team_id:
+        ctx["next_match"] = next_match.for_ident(ident, is_admin, ctx["schedule_drawn"])
     return templates.TemplateResponse(request, "team.html", ctx)
+
+
+def _safe(read, fallback):
+    """Extras on the team page; none of them is a reason for the page to fail."""
+    try:
+        return read()
+    except Exception:
+        return fallback
+
+
+def _checkin_open() -> bool:
+    from .checkin_routes import is_open
+    return is_open()
+
+
+def _team_reports(request: Request, name: str) -> list[dict]:
+    """This edition's match reports naming the team, as this viewer may see them."""
+    staff, published = match_reports.access(request)
+    return [r for r in match_reports.listing(staff, published)
+            if r["edition"] == settings.edition and name in (r["team_a"], r["team_b"])]
 
 
 @router.get("/rules", name="rules")

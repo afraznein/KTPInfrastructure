@@ -5,34 +5,42 @@
 {% macro competitor(c) %}
   <div class="bkt-c {{ 'win' if c.win }} {{ 'tbd' if c.tbd }}">
     <span class="bkt-seed">{{ c.seed if c.seed is not none else '' }}</span>
-    <span class="bkt-name">{{ c.name }}</span>
+    <span class="bkt-name">{% if c.team_id %}<a href="{{ url_for('team', team_id=c.team_id) }}">{{ c.name }}</a>{% else %}{{ c.name }}{% endif %}</span>
     <span class="bkt-score">{{ c.score if c.score is not none else '' }}</span>
   </div>
 {% endmacro %}
 
+{% macro reportform(m) %}
+  {% set s = m.slot %}
+  {% set need = ((m.best_of or 3) // 2 + 1) %}
+  <form class="bkt-rep" method="post" action="{{ url_for('bracket_report') }}">
+    <input type="hidden" name="mkey" value="{{ s.mkey }}">
+    <input type="number" name="score_a" min="0" max="{{ need }}" value="{{ s.score_a if s.score_a is not none else '' }}" aria-label="{{ m.top.name }} maps won" title="{{ m.top.name }} maps won" required>
+    <input type="number" name="score_b" min="0" max="{{ need }}" value="{{ s.score_b if s.score_b is not none else '' }}" aria-label="{{ m.bottom.name }} maps won" title="{{ m.bottom.name }} maps won" required>
+    <button type="submit">{{ 'Edit' if s.status == 'final' else 'Report' }}</button>
+  </form>
+{% endmacro %}
+
+{% macro can_report(m, is_admin, am_captain, my_team_id) -%}
+  {%- set s = m.slot -%}
+  {%- set ready = s and s.team_a_id and s.team_b_id -%}
+  {{- 'y' if s and (is_admin or (am_captain and ready and not s.locked and (my_team_id == s.team_a_id or my_team_id == s.team_b_id))) else '' -}}
+{%- endmacro %}
+
 {# inner of a match box — card + server + report/veto controls (no .bkt-m wrapper) #}
 {% macro matchcard(m, is_admin, am_captain, my_team_id) %}
-  <div class="bkt-card">
+  <div class="bkt-card"{% if m.slot %} id="bkt-{{ m.slot.mkey }}"{% endif %}>
     {{ competitor(m.top) }}
     {{ competitor(m.bottom) }}
   </div>
   {% if m.slot %}
     {% set s = m.slot %}
-    {% set need = ((m.best_of or 3) // 2 + 1) %}
     {% if s.forfeit %}<div class="bkt-srv bkt-ff" style="color:var(--alert);letter-spacing:.08em;"><strong>{{ s.forfeit|upper }}</strong></div>{% endif %}
     {% if s.station %}<div class="bkt-srv">Server {{ s.station }}</div>{% endif %}
     {% if m.map %}<div class="bkt-srv">{{ m.map }}</div>{% endif %}
     {% if s.team_a_id and s.team_b_id %}<div class="bkt-srv"><a href="{{ url_for('veto', mkey=s.mkey) }}" style="color:var(--wsdod-blue);">{% if m.map %}map veto{% else %}run map veto{% endif %} &rsaquo;</a></div>{% endif %}
     {% set ready = s.team_a_id and s.team_b_id %}
-    {% set can = is_admin or (am_captain and ready and not s.locked and (my_team_id == s.team_a_id or my_team_id == s.team_b_id)) %}
-    {% if can %}
-    <form class="bkt-rep" method="post" action="{{ url_for('bracket_report') }}">
-      <input type="hidden" name="mkey" value="{{ s.mkey }}">
-      <input type="number" name="score_a" min="0" max="{{ need }}" value="{{ s.score_a if s.score_a is not none else '' }}" required>
-      <input type="number" name="score_b" min="0" max="{{ need }}" value="{{ s.score_b if s.score_b is not none else '' }}" required>
-      <button type="submit">{{ 'Edit' if s.status == 'final' else 'Report' }}</button>
-    </form>
-    {% endif %}
+    {% if can_report(m, is_admin, am_captain, my_team_id) %}{{ reportform(m) }}{% endif %}
     {% if is_admin and ready %}
     <form class="bkt-srv-set" method="post" action="{{ url_for('bracket_forfeit') }}"
           data-confirm="Record this series as not played? The team you pick advances, with no score.">
@@ -52,6 +60,22 @@
     </form>
     {% endif %}
   {% endif %}
+{% endmacro %}
+
+{# one series as a row of the phone list; same data and report form as its box in the tree #}
+{% macro listmatch(m, is_admin, am_captain, my_team_id) %}
+  {% set s = m.slot %}
+  <li class="bkt-li">
+    <div class="bkt-li-head">{{ m.label }}{% if m.time %} · {{ m.time }}{% endif %} · Best of {{ m.best_of or 3 }}</div>
+    <div class="bkt-card-list">{{ competitor(m.top) }}{{ competitor(m.bottom) }}</div>
+    <div class="bkt-li-meta">
+      {% if s and s.forfeit %}<strong style="color:var(--alert);letter-spacing:.08em;">{{ s.forfeit|upper }}</strong>{% endif %}
+      {% if s and s.station %}<span>Server {{ s.station }}</span>{% endif %}
+      {% if m.map %}<span>{{ m.map }}</span>{% endif %}
+      {% if s and s.team_a_id and s.team_b_id %}<a href="{{ url_for('veto', mkey=s.mkey) }}">{% if m.map %}map veto{% else %}run map veto{% endif %} &rsaquo;</a>{% endif %}
+    </div>
+    {% if can_report(m, is_admin, am_captain, my_team_id) %}{{ reportform(m) }}{% endif %}
+  </li>
 {% endmacro %}
 
 {% macro matchbox(m, is_admin, am_captain, my_team_id, cls='') %}
@@ -82,6 +106,7 @@
       <h1 class="chapter-title">Playoffs</h1>
     </header>
     <div class="chapter-body">
+      {% include "_next_match.html" %}
       {% include "_result_notices.html" %}
       {% if preview %}<div class="preview-banner">Preview — sample data · not real results</div>{% endif %}
       <p class="hint">Box scores, weapons and duels for each match: <a href="{{ url_for('match_reports_index') }}">match reports</a>, posted the night after each day's last match.</p>
@@ -135,6 +160,25 @@
            depths) instead of stretching cards across the tall upper-bracket height */
         .bkt-lower { min-height:0; }
         .bkt-lower .bkt-body { gap:16px; }
+        .bkt-name a { color:inherit; text-decoration:none; }
+        .bkt-name a:hover, .bkt-name a:focus { text-decoration:underline; }
+        .bkt-srv a, .bkt-li-meta a { display:inline-block; padding:8px 0; }
+        .bkt-how { margin:0 0 18px; }
+        .bkt-how summary { cursor:pointer; font-family:var(--stencil); letter-spacing:.1em; text-transform:uppercase; font-size:13px; color:var(--wsdod-blue); padding:8px 0; }
+        /* phones: the same series as a list by round; the tree stays below, scrolling sideways */
+        .bkt-list, .bkt-tree-hint { display:none; }
+        .bkt-list ol { list-style:none; padding:0; margin:0 0 18px; }
+        .bkt-li { border:1px solid var(--ink-margin); border-radius:8px; padding:8px 10px; margin:0 0 10px; }
+        .bkt-li-head { font-family:var(--mono); font-size:12px; color:var(--wsdod-blue); margin-bottom:6px; }
+        .bkt-card-list .bkt-c:last-child { border-bottom:1px solid var(--ink-margin); }
+        .bkt-li-meta { display:flex; flex-wrap:wrap; gap:2px 14px; align-items:center; font-family:var(--mono); font-size:12px; color:var(--olive); margin-top:4px; }
+        .bkt-li .bkt-rep { justify-content:flex-start; }
+        .bkt-li .bkt-rep input { width:4rem; height:40px; }
+        .bkt-li .bkt-rep button { min-height:40px; }
+        @media (max-width: 700px) {
+          .bkt-list { display:block; }
+          .bkt-tree-hint { display:block; font-size:13px; color:var(--ink-faint); }
+        }
       </style>
 
       {% if is_admin and generated %}
@@ -180,6 +224,8 @@
       {# Structure preview is public pre-generation; a generated bracket is hidden until published. #}
       {% if show_bracket or not generated %}
 
+      <details class="bkt-how">
+      <summary>How the playoffs work</summary>
       {% if hand_layout %}
       <p class="bkt-section-note">Single elimination — one loss ends your run for the title. The Play-in is best-of-one; the championship rounds are best-of-three:
          <b>Play-in 11:00–12:00</b> → <b>Quarterfinals 12:00–3:00</b> → <span style="color:var(--alert);">buffer 3:00–3:30</span> → <b>Semifinals 3:30–6:30</b> → <span style="color:var(--alert);">🍔 food break 6:30–7:30</span> → <b>Placement finals 7:30–8:30</b> → <b>Final 8:30–11:30</b>.
@@ -193,7 +239,24 @@
 
       <p class="bkt-section-note"><span style="color:var(--alert);"><b>These are allotted times, not guaranteed start times.</b></span>
          If the best-of-threes in a round all end 2–0, we start the next round <b>early</b> — but only once every team in it is in the building.
-         Keep <b>Discord on your phone with notifications on</b> and check it if you step out; a round moving up is announced there and nowhere else.</p>
+         Keep <b>Discord on your phone with notifications on</b> and check it if you step out; a round moving up is announced there and in the banner at the top of this site.</p>
+      </details>
+
+      <section class="bkt-list" aria-label="Playoffs by round">
+        <h3>Playoffs by round</h3>
+        {% for r in upper_rounds %}
+        {% set ms = playin if r.playin else r.matches %}
+        {% if ms %}
+        <h4>{{ r.title }}{% if r.time %} · {{ r.time }}{% endif %}</h4>
+        <ol>{% for m in ms %}{{ listmatch(m, is_admin, am_captain, my_team_id) }}{% endfor %}</ol>
+        {% endif %}
+        {% endfor %}
+        {% for r in consolation_rounds %}
+        <h4>{{ r.title }}{% if r.time %} · {{ r.time }}{% endif %}</h4>
+        <ol>{% for m in r.matches %}{{ listmatch(m, is_admin, am_captain, my_team_id) }}{% endfor %}</ol>
+        {% endfor %}
+      </section>
+      <p class="bkt-tree-hint">The full tree is below; it scrolls sideways.</p>
 
       <h3>Championship bracket</h3>
       {% set main = upper_rounds[1:] %}

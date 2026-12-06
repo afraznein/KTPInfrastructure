@@ -6,6 +6,7 @@ from fastapi.responses import RedirectResponse
 from starlette.concurrency import run_in_threadpool
 
 from .. import admin_audit, auth, bracket, common, db, forfeits, notify, parse, result_flags, seeding, stations
+from .. import next_match
 from .. import schedule as sched
 from ..config import edition
 from ..templating import templates
@@ -68,9 +69,10 @@ def bracket_page(request: Request):
         if not name or not reveal_seeds:  # unresolved, or seeding still blind — show the source
             kind, ref = slot["source_%s" % side].split(":")
             label = {"W": "Winner ", "L": "Loser ", "seed": "Seed "}[kind] + ref
-            return {"name": label, "seed": None, "score": None, "win": False, "tbd": True}
+            return {"name": label, "seed": None, "score": None, "win": False, "tbd": True,
+                    "team_id": None}
         return {"name": name, "seed": seed_of.get(tid), "score": slot["score_%s" % side],
-                "win": slot["winner_team_id"] == tid, "tbd": False}
+                "win": slot["winner_team_id"] == tid, "tbd": False, "team_id": tid}
 
     meta = bracket.active_by_key()
 
@@ -164,6 +166,7 @@ def bracket_page(request: Request):
         am_captain=bool(ident and ident["is_captain"]),
         preview=seeding.get_setting("preview_banner") == "1",
         auto_refresh=60,
+        next_match=next_match.for_ident(ident, ctx["is_admin"], ctx["schedule_drawn"]),
         result_notices=result_flags.notices("bracket", [
             dict(r, ref=k, label=bracket.BY_KEY.get(k, {}).get("label", k))
             for k, r in db_rows.items()], ident),
