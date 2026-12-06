@@ -32,11 +32,12 @@ import hashlib
 import json
 import os
 import sys
+import unicodedata
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from app import db, identity, report_build  # noqa: E402
+from app import db, identity, match_reports, report_build  # noqa: E402
 from app.config import settings  # noqa: E402
 
 # A half with no end time that started this recently is a game in progress.
@@ -123,6 +124,62 @@ def roster_ids(edition: str) -> dict[tuple, int]:
     return {k: next(iter(ids)) for k, ids in seen.items() if len(ids) == 1}
 
 
+def _team_key(name) -> str:
+    return unicodedata.normalize("NFKC", str(name or "")).strip().casefold()
+
+
+def fixtures(edition: str) -> dict:
+    """This edition's teams by name, and its group and playoff rows, so each
+    report can be tied to the game it was."""
+    by_name: dict[str, set] = {}
+    for t in db.query_all("SELECT id, name FROM lan_teams WHERE edition=%s", (edition,)) or []:
+        by_name.setdefault(_team_key(t["name"]), set()).add(t["id"])
+    return {
+        "teams": {k: next(iter(ids)) for k, ids in by_name.items() if len(ids) == 1},
+        "schedule": db.query_all(
+            "SELECT id, round, team_a_id, team_b_id, status, reported_at FROM lan_schedule "
+            "WHERE edition=%s", (edition,)) or [],
+        "bracket": db.query_all(
+            "SELECT id, bracket, stage, slot, team_a_id, team_b_id, status FROM lan_bracket "
+            "WHERE edition=%s AND team_a_id IS NOT NULL AND team_b_id IS NOT NULL",
+            (edition,)) or [],
+    }
+
+
+def _could_be_that_day(kind: str, row: dict, day: dt.date) -> bool:
+    if kind == "bracket":
+        return row.get("status") != "pending"
+    at = row.get("reported_at")
+    if at is None:
+        return True
+    return (at.date() if isinstance(at, dt.datetime) else at) == day
+
+
+def link(team_names: dict, day: dt.date, fx: dict) -> tuple[str, dict] | None:
+    """("schedule" | "bracket", row) for the one game these two teams played,
+    or None when either side is not a rostered team or the game cannot be told
+    apart. A pair that met twice is narrowed to the row that can be this day's:
+    a playoff series that has started, a group game reported that day."""
+    ids = [fx["teams"].get(_team_key(team_names.get(k))) for k in ("team_a", "team_b")]
+    if None in ids or ids[0] == ids[1]:
+        return None
+    pair = frozenset(ids)
+    found = [(kind, r) for kind in ("schedule", "bracket") for r in fx[kind]
+             if frozenset((r["team_a_id"], r["team_b_id"])) == pair]
+    if len(found) > 1:
+        found = [(kind, r) for kind, r in found if _could_be_that_day(kind, r, day)]
+    return found[0] if len(found) == 1 else None
+
+
+def link_label(found) -> str:
+    if found is None:
+        return "no schedule or bracket row"
+    kind, r = found
+    if kind == "schedule":
+        return f"group round {r['round']}"
+    return f"{r['bracket']} {r['stage']}{r['slot']}"
+
+
 def staff_scope(edition: str) -> tuple[set, set]:
     """(held, included): what staff decided on earlier runs."""
     rows = db.query_all(
@@ -162,7 +219,7 @@ def plan_batch(source, day: dt.date, held=frozenset(), included=frozenset()) -> 
 
 
 def build_day(source, day: dt.date, edition: str, generator, roster_map,
-              held=frozenset(), included=frozenset(), ids_by_name=None) -> dict:
+              held=frozenset(), included=frozenset(), ids_by_name=None, fx=None) -> dict:
     """Every report for the day, built in memory. A match that cannot be built
     is listed under `failed`, one left out on purpose under `held`, and the
     rest still build."""
@@ -175,9 +232,14 @@ def build_day(source, day: dt.date, edition: str, generator, roster_map,
         except (report_build.MatchShapeError, generator.PublicContractError) as exc:
             failed.append({"match_key": match_id, "reason": str(exc)[:200]})
             continue
+        fell = set(summary["fallback_names"])
         payload = json.dumps(report, sort_keys=True, ensure_ascii=False,
                              separators=(",", ":"))
         teams = {t["team_key"]: t["display_name"] for t in report["teams"]}
+        # A side that fell back to "Team A" names no team, whatever it is called.
+        found = link({k: v for k, v in teams.items() if k not in fell}, day,
+                     fx or {"teams": {}, "schedule": [], "bracket": []})
+        summary["link"] = link_label(found)
         reports.append({
             "match_key": match_id, "edition": edition, "day": day,
             "map_name": report["match"]["map_name"],
@@ -191,6 +253,9 @@ def build_day(source, day: dt.date, edition: str, generator, roster_map,
                 p["name"]: (ids_by_name or {})[(teams[p["team_key"]], p["name"])]
                 for p in report["players"]
                 if (teams[p["team_key"]], p["name"]) in (ids_by_name or {})}, sort_keys=True),
+            "schedule_id": found[1]["id"] if found and found[0] == "schedule" else None,
+            "bracket_id": found[1]["id"] if found and found[0] == "bracket" else None,
+            "fallback_names": json.dumps(summary["fallback_names"]),
         })
         summaries.append(summary)
     return {"reports": reports, "failed": failed, "summaries": summaries, "held": holds}
@@ -229,23 +294,26 @@ def write_day(edition: str, day: dt.date, built: dict, exclude=(), include=()) -
          "released_at, released_by) VALUES (%s,%s,%s,%s,CURRENT_TIMESTAMP,NULL,NULL) "
          "ON DUPLICATE KEY UPDATE matches=VALUES(matches), failed=VALUES(failed), "
          "built_at=CURRENT_TIMESTAMP, released_at=NULL, released_by=NULL",
-         (edition, day, len(built["reports"]),
-          json.dumps([f["match_key"] for f in built["failed"]]))),
+         (edition, day, len(built["reports"]), json.dumps(built["failed"]))),
         ("DELETE FROM lan_match_reports WHERE edition=%s AND day=%s", (edition, day)),
     ]
     for r in built["reports"]:
         statements.append((
             "INSERT INTO lan_match_reports (match_key, edition, day, map_name, team_a, "
-            "team_b, contract_version, payload, payload_sha256, official, player_ids) "
-            "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) ON DUPLICATE KEY UPDATE "
+            "team_b, contract_version, payload, payload_sha256, official, player_ids, "
+            "schedule_id, bracket_id, fallback_names) "
+            "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) ON DUPLICATE KEY UPDATE "
             "edition=VALUES(edition), day=VALUES(day), map_name=VALUES(map_name), "
             "team_a=VALUES(team_a), team_b=VALUES(team_b), "
             "contract_version=VALUES(contract_version), payload=VALUES(payload), "
             "payload_sha256=VALUES(payload_sha256), official=VALUES(official), "
-            "player_ids=VALUES(player_ids), built_at=CURRENT_TIMESTAMP",
+            "player_ids=VALUES(player_ids), schedule_id=VALUES(schedule_id), "
+            "bracket_id=VALUES(bracket_id), fallback_names=VALUES(fallback_names), "
+            "built_at=CURRENT_TIMESTAMP",
             (r["match_key"], r["edition"], r["day"], r["map_name"], r["team_a"],
              r["team_b"], r["contract_version"], r["payload"], r["payload_sha256"],
-             r["official"], r["player_ids"])))
+             r["official"], r["player_ids"], r["schedule_id"], r["bracket_id"],
+             r["fallback_names"])))
     statements += scope_statements(edition, day, built, exclude, include)
     db.execute_all(statements)
 
@@ -265,7 +333,7 @@ def run_build(source, day: dt.date, edition: str, *, rerun: bool, dry_run: bool,
     held = (was_held - include) | exclude
     included = (was_included - exclude) | include
     built = build_day(source, day, edition, generator, roster(edition), held, included,
-                      roster_ids(edition))
+                      roster_ids(edition), fixtures(edition))
     if not built["reports"] and not built["held"]:
         raise Refused(f"no report could be built for {day}: {built['failed']}")
     if not dry_run:
@@ -326,6 +394,7 @@ def main(argv=None) -> int:
                     if s["fallback_names"] else ""
                 print(f"  {s['match_id']} {s['map']}: {s['teams']['team_a']} vs "
                       f"{s['teams']['team_b']}{note}")
+                print(f"    -> {s.get('link', 'no schedule or bracket row')}")
             for f in built["failed"]:
                 print(f"  FAILED {f['match_key']}: {f['reason']}")
             for h in built["held"]:
@@ -344,6 +413,8 @@ def main(argv=None) -> int:
                     (args.edition,)):
                 state = f"released by {b['released_by']}" if b["released_at"] else "preview"
                 print(f"{b['day']}  {b['matches']} report(s)  {state}")
+                for f in match_reports.failed_list(b.get("failed")):
+                    print(f"FAILED {b['day']}  {f['match_key']}: {f['reason'] or 'no reason recorded'}")
             for h in held_matches(args.edition):
                 who = "staff" if h["by_staff"] else "batch"
                 print(f"HELD {h['day']}  {h['match_key']}  {h['reason']} ({who}): {h['detail']}")
