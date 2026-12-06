@@ -53,7 +53,7 @@
         <label>Venue address <input name="venue_address" value="{{ edition_form.venue_address or '' }}" maxlength="{{ limits.ADDRESS_MAX }}"></label>
         <label>Time zone <span style="color:var(--ink-faint);">(like America/New_York)</span>
           <input name="timezone" value="{{ edition_form.timezone or '' }}" maxlength="64"></label>
-        <label>Map pool <span style="color:var(--ink-faint);">(one map per line, in pool order)</span>
+        <label>Map pool <span style="color:var(--ink-faint);">(one map per line, in pool order; locked once any veto has started)</span>
           <textarea name="map_pool" rows="6">{{ edition_form.map_pool or '' }}</textarea></label>
         <label>Game servers <input name="server_count" value="{{ edition_form.server_count or '' }}" inputmode="numeric" maxlength="2"></label>
         <label>Rosters lock <span style="color:var(--ink-faint);">(venue time, like 2027-06-01 23:59; empty for no date)</span>

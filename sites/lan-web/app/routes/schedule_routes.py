@@ -37,9 +37,9 @@ def schedule_page(request: Request):
         rounds=rounds,
         timetable=sched.saturday_timetable(plan=plan),
         round_times=sched.round_times(plan=plan),
-        comp_maps=sched.COMP_MAPS,
+        comp_maps=sched.map_pool(),
         n_rounds=len(rounds),
-        station_count=stations.match_capacity(),
+        station_count=stations.capacity(),
         first_round=bracket.first_round_name(field),
         n_teams=n, bye_seeds=bracket.bye_count(field), fmt=bracket.format_facts(field),
         seeds_locked=sched.seeds_locked(),
@@ -205,7 +205,7 @@ async def set_station(request: Request):
     match_id = parse.as_int(f.get("match_id"))
     if match_id is None:
         raise HTTPException(400, "match id required")
-    station = parse.bounded(f.get("station"), 1, stations.match_capacity())
+    station = parse.bounded(f.get("station"), 1, stations.capacity())
     sched.set_station(match_id, station)
     admin_audit.log_request(request, "schedule_station", f"match:{match_id}", None, station)
     if station:  # ping both captains: you're up on Server N

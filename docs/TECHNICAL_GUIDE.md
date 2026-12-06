@@ -3433,7 +3433,6 @@ ktp_unpause_reminder_secs "15"        // Unpause reminder interval
 // Only .tech pauses are available to players; .pause and .tac are disabled.
 
 // ===== KTPFileChecker =====
-fc_exactweapons "1"                   // Exact file matching
 fc_separatelog "1"                    // 0 = engine log, 1 = AMX log (default), 2 = separate file
 ```
 

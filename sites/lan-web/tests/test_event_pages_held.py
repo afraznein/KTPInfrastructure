@@ -12,6 +12,13 @@ from conftest import sign_in
 from test_approved_teams_only import field  # noqa: F401  (fixture)
 from test_edition_isolation import NEW, OLD, edition, sdb  # noqa: F401  (fixtures)
 
+
+@pytest.fixture(autouse=True)
+def _no_roster_minimum(monkeypatch):
+    """These fields are teams without players; the seeding minimum is held in test_roster_window."""
+    from app import registration
+    monkeypatch.setattr(registration, "min_roster", lambda: 0)
+
 HELD = ["/schedule", "/bracket", "/placements", "/awards", "/gallery", "/demos"]
 
 

@@ -21,7 +21,7 @@
   {% elif state == 'revoked' %}
   <div class="note-box">This invite was withdrawn. Ask your captain for a new link.</div>
   {% elif state == 'closed' %}
-  <div class="note-box">{{ reg.reason }} Invite links stop working when registration closes.</div>
+  <div class="note-box">{{ reg.reason }} Invite links stop working when rosters lock.</div>
   {% elif mine %}
   <div class="note-box">You are already on <b>{{ mine.team_name }}</b> for this event, so you cannot accept another team's invite.</div>
   {% elif not session_user %}

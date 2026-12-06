@@ -355,7 +355,7 @@ def test_the_unique_invite_key_holds_even_if_the_state_check_is_skipped(sdb):
 def test_an_invite_dies_when_registration_closes(client, sdb, cfg, team_with_invite):
     cfg(registration_closes="2020-01-01T00:00:00+00:00")
     sign_in(client, PLAYER)
-    assert "stop working when registration closes" in client.get(f"/invite/{team_with_invite}").text
+    assert "stop working when rosters lock" in client.get(f"/invite/{team_with_invite}").text
     assert accept(client, team_with_invite).status_code == 400
     assert sdb.count("lan_players", discord_id=PLAYER) == 0
     cfg(registration_closes=(datetime.datetime.now(datetime.timezone.utc)

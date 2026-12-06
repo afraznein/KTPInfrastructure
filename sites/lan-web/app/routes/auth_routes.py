@@ -4,7 +4,9 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import RedirectResponse
 
 from .. import admin_audit, auth, common, db
+from .. import free_agents
 from .. import registration
+from . import checkin_routes
 from ..config import settings
 from ..templating import templates
 
@@ -65,8 +67,48 @@ def _me_page(request: Request, status_code: int = 200, **extra):
                signin_failed=request.query_params.get("signin") == "failed",
                alias_until=lock.astimezone(common.event_tz()).strftime("%d %b %Y, %H:%M %Z")
                if lock else "")
+    ctx["status"] = _extra(lambda: _status(ctx["ident"])) if ctx["ident"] else None
+    me = common.signed_in_id(request)
+    ctx["fa_listing"] = _extra(lambda: free_agents.mine(me)) if me is not None and not ctx["ident"] else None
     ctx.update(extra)
     return templates.TemplateResponse(request, "me.html", ctx, status_code=status_code)
+
+
+def _extra(read):
+    """The status panel is a convenience; a failed read of it must not take the profile page down."""
+    try:
+        return read()
+    except Exception:
+        return None
+
+
+def _status(ident: dict) -> dict:
+    """Where the signed-in player stands: their own row only, never a teammate's."""
+    row = db.query_one(
+        "SELECT is_sub, steam_verified_at, paid_at, checked_in_at, accepted_rules_at "
+        "FROM lan_players WHERE id=%s AND edition=%s",
+        (ident["player_id"], settings.edition)) or {}
+    if not ident.get("registered_by"):
+        team_state = "staff"
+    elif ident.get("approved_at"):
+        team_state = "approved"
+    else:
+        team_state = "pending"
+    try:
+        checkin_open = checkin_routes.is_open()
+    except Exception:
+        checkin_open = False
+    return {
+        "team_state": team_state,
+        "is_sub": bool(row.get("is_sub")),
+        "steam_proven": bool(row.get("steam_verified_at")),
+        "paid": bool(row.get("paid_at")),
+        "payment_info": settings.payment_info,
+        "checked_in": checkin_routes.receipt_time(row["checked_in_at"])
+        if row.get("checked_in_at") else "",
+        "checkin_open": checkin_open,
+        "rules_owed": bool(row) and not row.get("accepted_rules_at"),
+    }
 
 
 @router.get("/me", name="me_page")
