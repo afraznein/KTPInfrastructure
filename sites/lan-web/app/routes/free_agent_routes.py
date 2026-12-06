@@ -47,9 +47,14 @@ def free_agents_page(request: Request):
     me = _me(request)
     on_team = reg.my_player(me) if me is not None else None
     contact = me is not None and _sees_contact(request, on_team)
+    invite_seat, invited = False, set()
+    if on_team and on_team["is_captain"] and reg.is_open():
+        invite_seat = reg.roster_used(on_team["team_id"]) < reg.terms().roster_max
+        invited = {i["label"] for i in reg.pending_invites(on_team["team_id"])}
     return templates.TemplateResponse(request, "free_agents.html", _ctx(
         request, agents=fa.public_list(with_contact=contact), show_contact=contact,
-        listing=fa.mine(me) if me is not None else None, on_team=on_team))
+        listing=fa.mine(me) if me is not None else None, on_team=on_team,
+        invite_seat=invite_seat, invited=invited))
 
 
 # ── the player's own listing ─────────────────────────────────────────────
