@@ -112,6 +112,10 @@ def ktp_lan(fake_db):
         for n, (k, v) in enumerate(ROSTER.items(), start=1)])
     fake_db.add("FROM lan_player_aliases", [])
     fake_db.add("FROM lan_report_batches WHERE edition", None)
+    # the report-to-game lookup; nothing is scheduled in this fixture
+    fake_db.add("SELECT id, name FROM lan_teams WHERE edition=%s", [])
+    fake_db.add("FROM lan_schedule WHERE edition=%s", [])
+    fake_db.add("FROM lan_bracket WHERE edition=%s", [])
     fake_db.add("FROM lan_report_scope WHERE edition=%s AND by_staff=1", [])
     return fake_db
 
