@@ -136,9 +136,10 @@ def field_ok(n: int) -> bool:
 
 
 def team_count(scheduled: bool = True) -> int:
-    """Number of teams in the field (drives which group schedule is active)."""
+    """Number of teams in the field (drives which group schedule is active).
+    scheduled=False counts the teams a new draw would take."""
     from . import db
-    cond, params = event_field.where(scheduled)
+    cond, params = event_field.where() if scheduled else event_field.seedable()
     try:
         return db.query_one(f"SELECT COUNT(*) AS c FROM lan_teams WHERE {cond}", params)["c"] or 0
     except Exception:
@@ -178,7 +179,7 @@ def seed_map(scheduled: bool = True) -> dict[int, dict]:
 
     Resilient: returns {} if the DB is unreachable so the template still renders."""
     from . import db
-    cond, params = event_field.where(scheduled)
+    cond, params = event_field.where() if scheduled else event_field.seedable()
     try:
         rows = db.query_all(f"SELECT id, name, tag, seed FROM lan_teams WHERE seed IS NOT NULL AND {cond}",
                             params)

@@ -15,6 +15,13 @@ from app.routes import mappoll_routes, poll_routes
 from test_award_board import board_db  # noqa: F401  (fixture)
 from test_edition_isolation import NEW, OLD, edition, sdb  # noqa: F401  (fixtures)
 
+
+@pytest.fixture(autouse=True)
+def _no_roster_minimum(monkeypatch):
+    """These fields are teams without players; the seeding minimum is held in test_roster_window."""
+    from app import registration
+    monkeypatch.setattr(registration, "min_roster", lambda: 0)
+
 EXTRA = """
 CREATE TABLE lan_players (
   id INTEGER PRIMARY KEY AUTOINCREMENT, edition TEXT, team_id INTEGER, display_name TEXT,
