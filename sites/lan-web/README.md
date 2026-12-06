@@ -90,6 +90,9 @@ and nothing else about payment). Everything is scoped to `LAN_EDITION`.
 - `LAN_TIMEZONE` (an IANA name such as `America/Denver`) sets the zone for page
   footers and staff Discord posts, with its own abbreviation and daylight saving.
   Unset, or a name the system does not know, keeps the fixed UTC-4 "EDT" stamp.
+- `LAN_PAYMENT_INFO` is how to pay, shown beside each player's own paid mark on
+  `/me` and the roster. Unset reads "Payment details to come." A captain sees every
+  player's paid mark on their roster; a player sees only their own.
 - Those environment values are the defaults. Master staff set the terms in force
   (open or closed, close date, roster max, team cap, seats, fee) on `/admin/terms`,
   stored per edition in `lan_settings` as `terms:<edition>:<name>`; an emptied

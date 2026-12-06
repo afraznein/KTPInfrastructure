@@ -60,6 +60,7 @@ class Settings:
     demo_max_bytes: int
     photo_dir: str
     photo_max_bytes: int
+    payment_info: str = ""
 
     @property
     def is_prod(self) -> bool:
@@ -145,6 +146,7 @@ def load() -> Settings:
         # Every confirmed player takes a seat, subs included.
         seats=as_int(os.getenv("LAN_SEATS"), VENUE_PCS) or VENUE_PCS,
         entry_fee=(os.getenv("LAN_ENTRY_FEE") or "").strip(),
+        payment_info=(os.getenv("LAN_PAYMENT_INFO") or "").strip(),
         # ktpleague.gg's internal history route and its shared secret. Either
         # unset leaves registration working and shows the league half as unavailable.
         league_history_url=(os.getenv("LAN_LEAGUE_HISTORY_URL") or "").strip(),
