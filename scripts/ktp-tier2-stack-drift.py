@@ -154,7 +154,6 @@ STACK_FILES = [
 PLUGINS_STRICT = [
     "dod/addons/ktpamx/plugins/admin.amxx",
     "dod/addons/ktpamx/plugins/stats_logging.amxx",
-    "dod/addons/ktpamx/plugins/KTPAdminAudit.amxx",
     "dod/addons/ktpamx/plugins/ktp_cvar.amxx",
     "dod/addons/ktpamx/plugins/ktp_file.amxx",
     "dod/addons/ktpamx/plugins/KTPGrenadeDamage.amxx",
@@ -186,6 +185,8 @@ PLUGINS_TESTMODE = [
     # The capout case drives its amx_ktp_score_test_* rcons. While it was strict,
     # sync-runner-stack.py overwrote any staged test build with the fleet's.
     "dod/addons/ktpamx/plugins/KTPScoreTracker.amxx",
+    # The ban-on-reconnect case drives its amx_ktp_audit_test_* rcons (TEST_MODE build only).
+    "dod/addons/ktpamx/plugins/KTPAdminAudit.amxx",
 ]
 
 CONFIG_DIR = "dod/addons/ktpamx/configs"
