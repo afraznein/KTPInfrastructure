@@ -24,6 +24,7 @@
         .vt-result { border:2px solid var(--wsdod-blue); padding:12px 16px; margin:12px 0; }
       </style>
 
+      {% set team = {'TS': st.ts_name, 'LS': st.ls_name} %}
       {% if not st.supported %}
       <div class="pending-note">This match format doesn't use a map veto.</div>
       {% elif not st.ready %}
@@ -43,8 +44,8 @@
         {% set s = st.map_status.get(mp) %}
         <div class="vt-map {{ s.kind if s }}">
           <span class="nm">{{ mp }}</span>
-          {% if s and s.kind == 'ban' %}<span class="tag">banned · {{ s.actor }}</span>
-          {% elif s and s.kind == 'pick' %}<span class="tag">map {{ s.order }} · {{ s.actor }} · {{ s.side }}</span>
+          {% if s and s.kind == 'ban' %}<span class="tag">banned · {{ team[s.actor] }}</span>
+          {% elif s and s.kind == 'pick' %}<span class="tag">map {{ s.order }} · {{ team[s.actor] }} · {{ s.side }}</span>
           {% else %}<span class="tag">available</span>{% endif %}
         </div>
         {% endfor %}
@@ -55,7 +56,7 @@
         <strong style="font-family:var(--stencil);letter-spacing:.1em;">{{ 'MAP SET' if st.best_of == 1 else 'SERIES SET' }}</strong>
         <ol style="margin:6px 0 0 18px;font-family:var(--typed);">
           {% for a in st.actions if a.action in ('pick','decider') %}
-          <li>{{ a.map }} <span style="color:var(--ink-faint);">— {{ a.actor }} ·
+          <li>{{ a.map }} <span style="color:var(--ink-faint);">— {{ team[a.actor] }} ·
             {{ 'decider' if a.action == 'decider' else 'pick' }} · {{ a.side }} side</span></li>
           {% endfor %}
         </ol>
@@ -73,18 +74,19 @@
           <div class="vt-act">
           {% if c.action == 'ban' %}
             <form method="post" action="{{ url_for('veto_act', mkey=st.mkey) }}" style="display:flex;flex-wrap:wrap;gap:6px;">
-              {% for mp in st.remaining %}<button type="submit" name="map" value="{{ mp }}">Ban {{ mp }}</button>{% endfor %}
+              {% for mp in st.remaining %}<button type="submit" name="map" value="{{ mp }}" data-confirm="Ban {{ mp }}? A ban can't be taken back by you; only staff can undo it.">Ban {{ mp }}</button>{% endfor %}
             </form>
           {% elif c.action == 'pick' %}
-            <form method="post" action="{{ url_for('veto_act', mkey=st.mkey) }}" style="display:flex;gap:6px;align-items:center;">
-              <select name="map" required>{% for mp in st.remaining %}<option value="{{ mp }}">{{ mp }}</option>{% endfor %}</select>
-              <select name="side" required>{% for sd in st.sides %}<option value="{{ sd }}">{{ sd }}</option>{% endfor %}</select>
+            <form method="post" action="{{ url_for('veto_act', mkey=st.mkey) }}" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;"
+                  data-confirm="Pick {map} and play it as {side}? Only staff can undo a pick." data-confirm-fill>
+              <select name="map" required aria-label="Map to pick">{% for mp in st.remaining %}<option value="{{ mp }}">{{ mp }}</option>{% endfor %}</select>
+              <select name="side" required aria-label="Your side on that map">{% for sd in st.sides %}<option value="{{ sd }}">{{ sd }}</option>{% endfor %}</select>
               <button type="submit">Pick</button>
             </form>
           {% else %}
             <span style="font-size:13px;">Decider map: <strong>{{ st.remaining[0] if st.remaining }}</strong> — pick your side:</span>
             <form method="post" action="{{ url_for('veto_act', mkey=st.mkey) }}" style="display:flex;gap:6px;">
-              {% for sd in st.sides %}<button type="submit" name="side" value="{{ sd }}">{{ sd }}</button>{% endfor %}
+              {% for sd in st.sides %}<button type="submit" name="side" value="{{ sd }}" data-confirm="Play the decider, {{ st.remaining[0] if st.remaining }}, as {{ sd }}?">{{ sd }}</button>{% endfor %}
             </form>
           {% endif %}
           </div>
@@ -99,15 +101,23 @@
       <h3 style="margin-top:20px;">Veto log</h3>
       <ol class="vt-log">
         {% for a in st.actions %}
-        <li>{{ a.actor }} {{ a.action }}{% if a.map %} <strong>{{ a.map }}</strong>{% endif %}{% if a.side %} ({{ a.side }}){% endif %}</li>
+        <li>{{ team[a.actor] }} <span style="color:var(--ink-faint);">({{ 'top' if a.actor == 'TS' else 'lower' }} seed)</span> {{ 'decider side' if a.action == 'decider' else a.action }}{% if a.map %} <strong>{{ a.map }}</strong>{% endif %}{% if a.side %} ({{ a.side }}){% endif %}</li>
         {% endfor %}
       </ol>
       {% endif %}
 
       {% if is_admin %}
-      <form method="post" action="{{ url_for('veto_reset', mkey=st.mkey) }}" data-confirm="Reset this veto and start over?" style="margin-top:14px;">
-        <button type="submit">Reset veto (staff)</button>
-      </form>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;">
+        {% if st.actions %}{% set last = st.actions[-1] %}
+        <form method="post" action="{{ url_for('veto_undo', mkey=st.mkey) }}" data-confirm="Undo the last step: {{ team[last.actor] }} {{ 'decider side' if last.action == 'decider' else last.action }}{% if last.map %} {{ last.map }}{% endif %}{% if last.side %} ({{ last.side }}){% endif %}?{% if st.complete %}&#10;&#10;The veto is finished, so its maps come off the bracket too.{% endif %}">
+          <input type="hidden" name="step_no" value="{{ last.step_no }}">
+          <button type="submit">Undo last step (staff)</button>
+        </form>
+        {% endif %}
+        <form method="post" action="{{ url_for('veto_reset', mkey=st.mkey) }}" data-confirm="Reset this veto and start over?">
+          <button type="submit">Reset veto (staff)</button>
+        </form>
+      </div>
       {% endif %}
       {% endif %}
     </div>

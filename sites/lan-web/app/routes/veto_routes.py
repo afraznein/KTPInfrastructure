@@ -59,6 +59,21 @@ async def veto_act(request: Request, mkey: str):
     return RedirectResponse(request.url_for("veto", mkey=mkey), status_code=303)
 
 
+@router.post("/admin/veto/{mkey}/undo", name="veto_undo")
+async def veto_undo(request: Request, mkey: str):
+    auth.require_admin(request)
+    if veto.get_state(mkey) is None:
+        raise HTTPException(404, "No such match.")
+    raw = str((await request.form()).get("step_no") or "")
+    if not (raw.isascii() and raw.isdigit()):
+        raise HTTPException(400, "Which step? Reload the veto page and try again.")
+    try:
+        veto.undo_last(mkey, int(raw), request)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    return RedirectResponse(request.url_for("veto", mkey=mkey), status_code=303)
+
+
 @router.post("/admin/veto/{mkey}/reset", name="veto_reset")
 def veto_reset(request: Request, mkey: str):
     auth.require_admin(request)
