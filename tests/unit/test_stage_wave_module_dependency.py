@@ -42,9 +42,9 @@ def fake_amxx(display, version):
 @pytest.fixture
 def dep(harness, monkeypatch):
     """The real table's shape, with the allowed md5 set to bytes this test can write."""
-    real, = sw.MODULE_DEPENDENCIES
     monkeypatch.setattr(sw, "MODULE_DEPENDENCIES",
-                        (real._replace(allowed_md5=frozenset({md5(NEW_CURL)})),))
+                        tuple(d._replace(allowed_md5=frozenset({md5(NEW_CURL)}))
+                              for d in sw.MODULE_DEPENDENCIES))
     # A curl `.so` in the wave also trips the dropped-native gate, which these fakes cannot feed.
     monkeypatch.setattr(sw, "dropped_natives", lambda hks, arts, pf=None: ([], []))
     for hk, info in sw.d2f.SERVERS.items():
@@ -73,7 +73,7 @@ def every_instance():
 
 
 def test_the_real_table_pins_matchhandler_0_10_192_to_curl_1_4_0():
-    d, = sw.MODULE_DEPENDENCIES
+    d, = [d for d in sw.MODULE_DEPENDENCIES if d.plugin == MH]
     assert (d.plugin, d.min_version, d.module) == (MH, "0.10.192", CURL)
     assert d.allowed_md5 == frozenset({"cdbb655bd66d58075eedca627ceffd01"})
     assert "6de9919edc2aa3a0abf39e0868fe580c" not in d.allowed_md5

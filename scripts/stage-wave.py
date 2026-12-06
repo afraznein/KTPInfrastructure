@@ -128,8 +128,11 @@ holding it true):
      one staged in this same wave). The native gate cannot catch this: the
      natives resolve on the old module, the plugin loads, and then every call
      fails. KTPMatchHandler 0.10.192+ needs the 1.4.0 curl module, or every
-     Discord and AC call fails with code 77 for a day. The refusal names each
-     instance. `--allow-module-mismatch "<reason>"` overrides; the reason is
+     Discord and AC call fails with code 77 for a day. So does any plugin built
+     against the `ktp_discord.inc` that verifies certificates, recognised by
+     that include's TLS helper in the plugin's debug symbols; a plugin that
+     calls curl and carries no debug symbols cannot be judged and is refused.
+     The refusal names each instance. `--allow-module-mismatch "<reason>"` overrides; the reason is
      written into the wave ledger.
  12. DROPPED-NATIVE GATE (module `.so` artifacts in the AMXX tree). The reverse
      of gate 9: refuses to stage a module that no longer exports a native some
@@ -196,6 +199,7 @@ Env: KTP_FLEET_SSH_KEY (a per-person key, no fallback), else KTP_FLEET_SSH_PASSW
 """
 
 import argparse
+import fnmatch
 import hashlib
 import importlib.util
 import os
@@ -211,7 +215,7 @@ import time
 import zlib
 from datetime import datetime, timedelta, timezone
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from typing import NamedTuple
+from typing import NamedTuple, Optional
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from ktp_hostkeys import pinned_host_key_policy  # noqa: E402
 
@@ -711,6 +715,10 @@ def native_resolution(host_keys, artifacts, port_filter=None):
     plugins = [a for a in artifacts if a.basename.endswith(".amxx")]
     if not plugins:
         return [], []
+    broken = [(a.basename, amxx_unreadable(a.local_path)) for a in plugins]
+    broken = [(b, why) for b, why in broken if why]
+    if broken:
+        return [], [(None, None, b, f"local artifact not readable ({why})") for b, why in broken]
     need = {a.basename: set(natgate.required_natives(a.local_path)) for a in plugins}
     unreadable = [b for b, n in need.items() if not n]
     if unreadable:
@@ -765,12 +773,16 @@ def native_resolution(host_keys, artifacts, port_filter=None):
 
 
 class ModuleDependency(NamedTuple):
-    plugin: str
-    min_version: str
+    plugin: str                 # a basename, or an fnmatch pattern such as "*.amxx"
+    min_version: Optional[str]  # applies from this plugin version up
     module: str
     allowed_md5: frozenset
     why: str
+    debug_symbol: Optional[str] = None  # applies to any build carrying this function
 
+
+# KTPAMXXCurl 1.4.0, the fleet-versions soak build.
+CURL_1_4_0_MD5 = frozenset({"cdbb655bd66d58075eedca627ceffd01"})
 
 # A plugin build that only works on top of a specific module build. The native
 # gate cannot see these: the natives resolve on the old module, and the plugin
@@ -779,11 +791,129 @@ MODULE_DEPENDENCIES = (
     ModuleDependency(
         plugin="KTPMatchHandler.amxx", min_version="0.10.192",
         module="amxxcurl_ktp_i386.so",
-        # KTPAMXXCurl 1.4.0, the fleet-versions soak build.
-        allowed_md5=frozenset({"cdbb655bd66d58075eedca627ceffd01"}),
+        allowed_md5=CURL_1_4_0_MD5,
         why="it turns TLS verification on, and an older curl module fails every "
             "Discord and AC call it makes with code 77"),
+    # The consumers' own versions say nothing about which include they were
+    # built with, so the include's TLS helper is the marker. Any plugin, so a
+    # new consumer is covered without a row here.
+    ModuleDependency(
+        plugin="*.amxx", min_version=None,
+        module="amxxcurl_ktp_i386.so",
+        allowed_md5=CURL_1_4_0_MD5,
+        why="it was built against the ktp_discord.inc that verifies the relay's "
+            "certificate, and an older curl module fails every Discord call with code 77",
+        debug_symbol="ktp_discord_curl_tls"),
 )
+
+AMX_FLAG_DEBUG = 0x02
+AMX_DBG_MAGIC = 0xF1EF
+CURL_NATIVE_PREFIX = "curl_"
+
+
+def _debug_symbols(image):
+    """Symbol names in one AMX image's debug block, or None if it carries none.
+
+    Pawn appends the debug block at the header's `size`; its symbol records are
+    address(4) tag(2) codestart(4) codeend(4) ident(1) vclass(1) dim(2) name\0
+    then dim * (tag(2) size(4)). Parsed, not grepped, so a symbol that merely
+    ends with the wanted name is not a match.
+    """
+    try:
+        size, = struct.unpack_from("<i", image, 0)
+        flags, = struct.unpack_from("<H", image, 8)
+        if not flags & AMX_FLAG_DEBUG:
+            return None
+        (_dsize, magic, _fv, _av, _fl, files, lines, symbols,
+         _tags, _autos, _states) = struct.unpack_from("<iHBBhhhhhhh", image, size)
+        if magic != AMX_DBG_MAGIC:
+            return None
+        off = size + 22
+        for _ in range(files):
+            off = image.index(b"\0", off + 4) + 1
+        off += 8 * lines
+        names = set()
+        for _ in range(symbols):
+            dim, = struct.unpack_from("<h", image, off + 16)
+            end = image.index(b"\0", off + 18)
+            names.add(image[off + 18:end].decode("latin-1"))
+            off = end + 1 + 6 * dim
+        return names
+    except (struct.error, ValueError):
+        return None
+
+
+def debug_symbols(path):
+    """Every debug symbol name in a compiled plugin, or None if any image lacks a readable block."""
+    images = amxxver.inflate(path)
+    if not images:
+        return None
+    names = set()
+    for image in images:
+        got = _debug_symbols(image)
+        if got is None:
+            return None
+        names |= got
+    return names
+
+
+def amxx_unreadable(path):
+    """Why a compiled plugin cannot be read whole, or None when every section its header declares inflates.
+
+    `amxxver.inflate` skips a section that will not decompress and returns [] for a
+    file that is not a container at all, so a gate reading its output sees a broken
+    build as one with no symbols and no natives -- which every gate here passes.
+    """
+    with open(path, "rb") as fh:
+        head = fh.read(7)
+    if len(head) < 7 or struct.unpack_from("<I", head, 0)[0] != amxxver.AMXX_MAGIC:
+        return "not an AMXX container"
+    declared, got = head[6], len(amxxver.inflate(path))
+    if declared == 0 or got < declared:
+        return f"{got} of {declared} declared sections decompress"
+    return None
+
+
+def _dep_matches(dep, basename):
+    return fnmatch.fnmatchcase(basename, dep.plugin)
+
+
+def _dep_applies(dep, artifact):
+    """(applies, error): whether this build is bound by `dep`, or why that cannot be decided."""
+    try:
+        return _dep_applies_unguarded(dep, artifact)
+    except OSError as e:
+        return False, f"local artifact not readable ({e.strerror or e}), so whether it needs {dep.module} cannot be decided"
+
+
+def _dep_applies_unguarded(dep, artifact):
+    broken = amxx_unreadable(artifact.local_path)
+    if broken:
+        return False, (f"local artifact not readable ({broken}), so whether it needs "
+                       f"{dep.module} cannot be decided")
+    if dep.min_version is not None:
+        got = version_tuple(amxxver.extract_for_basename(artifact.local_path, artifact.basename))
+        if got is None:
+            return False, ("version not readable out of the local artifact, so "
+                           f"whether it needs {dep.module} cannot be decided")
+        if got >= version_tuple(dep.min_version):
+            return True, None
+    if dep.debug_symbol is not None:
+        names = debug_symbols(artifact.local_path)
+        if names is not None:
+            return dep.debug_symbol in names, None
+        # No symbols to read. Only a plugin that never calls curl is safe to pass.
+        if any(n.startswith(CURL_NATIVE_PREFIX) for n in natgate.required_natives(artifact.local_path)):
+            return False, (f"no readable debug symbols, so whether it was built with "
+                           f"{dep.debug_symbol} (and needs {dep.module}) cannot be decided")
+    return False, None
+
+
+def dependency_trigger(dep):
+    """How a refusal names what bound the plugin."""
+    if dep.min_version is not None:
+        return f"{dep.plugin} {dep.min_version}+"
+    return f"a plugin built with {dep.debug_symbol}"
 
 _VERSION_PREFIX_RE = re.compile(r"\d+(?:\.\d+)*")
 
@@ -810,30 +940,29 @@ def module_dependencies(host_keys, artifacts, port_filter=None, deps=None):
 
     The module each instance will run after the swap is the incoming one when it
     is in this wave (both activate at one restart), else the live one. Returns
-    (findings, errors): findings as (hk, port, plugin, module, md5-or-ABSENT),
+    (findings, errors): findings as (hk, port, plugin, module, md5-or-ABSENT, dep),
     errors as (hk, port, name, message). An unreadable version or instance is an
-    error, never a pass.
+    error, never a pass. Findings carry the ModuleDependency that bound them as a
+    sixth field.
     """
     deps = MODULE_DEPENDENCIES if deps is None else deps
     incoming = {a.basename: a.md5 for a in artifacts}
     active, errors = [], []
     for a in artifacts:
         for dep in deps:
-            if a.basename != dep.plugin:
+            if not _dep_matches(dep, a.basename):
                 continue
-            got = version_tuple(amxxver.extract_for_basename(a.local_path, a.basename))
-            if got is None:
-                errors.append((None, None, a.basename,
-                               "version not readable out of the local artifact, so "
-                               f"whether it needs {dep.module} cannot be decided"))
-            elif got >= version_tuple(dep.min_version):
-                active.append(dep)
+            applies, why_not = _dep_applies(dep, a)
+            if why_not:
+                errors.append((None, None, a.basename, why_not))
+            elif applies:
+                active.append((a.basename, dep))
     if errors or not active:
         return [], errors
 
     targets = _target_instances(host_keys, port_filter)
     md5s = {}
-    to_read = sorted({d.module for d in active if d.module not in incoming})
+    to_read = sorted({d.module for _, d in active if d.module not in incoming})
     if to_read:
         plan = {}
         for hk, p in targets:
@@ -847,14 +976,14 @@ def module_dependencies(host_keys, artifacts, port_filter=None, deps=None):
                 if len(bits) == 4 and bits[0] == "@@":
                     md5s[(hk, int(bits[1]), bits[2])] = bits[3]
     findings = []
-    for dep in active:
+    for plugin, dep in active:
         for hk, p in targets:
             have = incoming.get(dep.module) or md5s.get((hk, p, dep.module))
             if have is None:
-                if hk not in {e[0] for e in errors}:
+                if hk not in {e[0] for e in errors} and (hk, p, dep.module) not in {e[:3] for e in errors}:
                     errors.append((hk, p, dep.module, "live md5 not read"))
             elif have not in dep.allowed_md5:
-                findings.append((hk, p, dep.plugin, dep.module, have))
+                findings.append((hk, p, plugin, dep.module, have, dep))
     return findings, errors
 
 
@@ -933,6 +1062,10 @@ def dropped_natives(host_keys, artifacts, port_filter=None):
     incoming_plugins = {}
     for a in artifacts:
         if a.basename.endswith(".amxx"):
+            broken = amxx_unreadable(a.local_path)
+            if broken:
+                errors.append((None, None, a.basename, f"local artifact not readable ({broken})"))
+                continue
             incoming_plugins[a.basename] = set(natgate.required_natives(a.local_path))
             if not incoming_plugins[a.basename]:
                 errors.append((None, None, a.basename, "no natives table read out of the local artifact"))
@@ -1677,7 +1810,7 @@ def main():
         mismatch_reason = args.allow_module_mismatch.strip()
         if not mismatch_reason:
             sys.exit("FATAL: --allow-module-mismatch needs a reason. (Nothing staged.)")
-    if any(a.basename == d.plugin for a in artifacts for d in MODULE_DEPENDENCIES):
+    if any(_dep_matches(d, a.basename) for a in artifacts for d in MODULE_DEPENDENCIES):
         print("Preflight: checking each plugin's module dependency on every target...")
         dfind, derr = module_dependencies(host_keys, artifacts, port_filter)
         if derr:
@@ -1688,18 +1821,22 @@ def main():
                      "(nothing staged). A gate that cannot see is not a gate that agrees.")
         if dfind and mismatch_reason:
             print(f"WARNING: --allow-module-mismatch: {mismatch_reason}")
-            for hk, p, plugin, module, have in dfind:
+            for hk, p, plugin, module, have, _dep in dfind:
                 print(f"  [{hk}:{p}] {plugin} on {module} {have}")
             print()
         elif dfind:
             print("FATAL: this plugin build needs a module build these instances will not run:",
                   file=sys.stderr)
-            for hk, p, plugin, module, have in dfind:
+            seen = set()
+            for hk, p, plugin, module, have, _dep in dfind:
+                if (hk, p, plugin, module) in seen:
+                    continue
+                seen.add((hk, p, plugin, module))
                 print(f"  [{hk}:{p}] {plugin} needs an approved {module}; it has {have}",
                       file=sys.stderr)
             for d in MODULE_DEPENDENCIES:
-                if any(f[2] == d.plugin and f[3] == d.module for f in dfind):
-                    print(f"\n{d.plugin} {d.min_version}+ needs {d.module} md5 in "
+                if any(f[5] is d for f in dfind):
+                    print(f"\n{dependency_trigger(d)} needs {d.module} md5 in "
                           f"{{{', '.join(sorted(d.allowed_md5))}}}: {d.why}.", file=sys.stderr)
             print("Stage the module to those instances first (or in this same invocation), "
                   "or narrow --hosts/--ports to the instances that have it.", file=sys.stderr)
