@@ -169,3 +169,65 @@ def test_gamedata_copy_is_required_and_checked():
     line = next(l for l in amxx.splitlines() if "addons/ktpamx/data/*" in l)
     assert "|| true" not in line
     assert "/output/ktpamx/data/gamedata" in amxx
+
+
+def run_publish(dated, latest):
+    return subprocess.run(["make", "-s", "-C", str(ROOT), "publish-latest",
+                           "ARTIFACTS_DIR=%s" % dated, "ARTIFACTS_LATEST=%s" % latest],
+                          capture_output=True, text=True)
+
+
+def put(base, files):
+    for rel, body in files.items():
+        path = base / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(body)
+
+
+@needs_bash
+@pytest.mark.skipif(shutil.which("make") is None, reason="needs make")
+def test_publish_latest_prunes_only_what_a_rebuilt_image_dropped(tmp_path):
+    dated, latest = tmp_path / "dated", tmp_path / "latest"
+    put(latest, {
+        "engine/engine_i486.so": "OLD", "engine/dropped.so": "OLD",
+        "engine/.extracted-by-ktp-extract-rehlds": "dropped.so\nengine_i486.so\n",
+        "engine/SOURCE_SHA": "a\n",
+        "ktpamx/modules/reapi_ktp_i386.so": "R",
+        "ktpamx/modules/.extracted-by-ktp-extract-reapi": "reapi_ktp_i386.so\n",
+        "ktpamx/modules/curl_ktp_i386.so": "C1", "ktpamx/modules/old_curl.so": "C1",
+        "ktpamx/modules/.extracted-by-ktp-extract-curl": "curl_ktp_i386.so\nold_curl.so\n",
+        "plugins/x.amxx": "P", "plugins/.extracted-by-ktp-extract-plugins": "x.amxx\n",
+    })
+    put(dated, {
+        "engine/engine_i486.so": "NEW",
+        "engine/.extracted-by-ktp-extract-rehlds": "engine_i486.so\n",
+        "ktpamx/modules/curl_ktp_i386.so": "C2",
+        "ktpamx/modules/.extracted-by-ktp-extract-curl": "curl_ktp_i386.so\n",
+    })
+    r = run_publish(dated, latest)
+    assert r.returncode == 0, r.stderr
+    assert (latest / "engine/engine_i486.so").read_text() == "NEW"
+    assert not (latest / "engine/dropped.so").exists()
+    assert not (latest / "ktpamx/modules/old_curl.so").exists()
+    assert (latest / "ktpamx/modules/curl_ktp_i386.so").read_text() == "C2"
+    assert (latest / "ktpamx/modules/.extracted-by-ktp-extract-curl").read_text() == \
+        "curl_ktp_i386.so\n"
+    # The other image in the shared directory, a component not rebuilt, and an
+    # unmanifested stamp all stay.
+    assert (latest / "ktpamx/modules/reapi_ktp_i386.so").read_text() == "R"
+    assert (latest / "plugins/x.amxx").read_text() == "P"
+    assert (latest / "engine/SOURCE_SHA").read_text() == "a\n"
+
+
+@needs_bash
+@pytest.mark.skipif(shutil.which("make") is None, reason="needs make")
+def test_publish_latest_never_removes_outside_latest(tmp_path):
+    dated, latest = tmp_path / "dated", tmp_path / "latest"
+    outside = tmp_path / "outside.so"
+    outside.write_text("keep")
+    put(latest, {"engine/.extracted-by-ktp-extract-rehlds": "../../outside.so\n%s\n" % outside})
+    put(dated, {"engine/a.so": "A", "engine/.extracted-by-ktp-extract-rehlds": "a.so\n"})
+    r = run_publish(dated, latest)
+    assert r.returncode == 0, r.stderr
+    assert outside.read_text() == "keep"
+    assert (latest / "engine/a.so").read_text() == "A"

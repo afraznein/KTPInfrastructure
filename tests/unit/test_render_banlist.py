@@ -1,4 +1,4 @@
-"""ktp-render-banlist.sh: the admin key stays out of argv, and a shrinking list is refused.
+"""ktp-render-banlist.sh: the admin key stays out of argv; a shrinking or over-cap list is refused.
 
 The renderer used to pass the key on curl's command line, readable by any local
 account through /proc, and published whatever the API returned, so one empty but
@@ -174,3 +174,38 @@ def test_growth_and_first_publish_are_not_gated(box):
 
 def test_unknown_argument_is_usage_error(box):
     assert run(box, listing(3), args=("--bogus",)).returncode == 2
+
+
+def test_a_list_at_the_plugin_cap_publishes(box):
+    r = run(box, listing(1024))
+    assert r.returncode == 0, log(box)
+    assert box["dest"].read_text(encoding="utf-8").count("STEAM_") == 1024
+
+
+def test_a_list_over_the_plugin_cap_is_refused_and_the_old_list_kept(box):
+    box["dest"].write_text(listing(1000), encoding="utf-8", newline="\n")
+    before = box["dest"].read_bytes()
+    r = run(box, listing(1025))
+    assert r.returncode == 1
+    assert box["dest"].read_bytes() == before
+    assert "REFUSED" in log(box) and "1025" in log(box)
+    assert "1024" in r.stderr
+
+
+def test_an_over_cap_first_publish_is_refused(box):
+    r = run(box, listing(1025))
+    assert r.returncode == 1
+    assert not box["dest"].exists()
+
+
+def test_an_over_cap_list_already_in_place_still_fails_the_run(box):
+    # Exiting 0 as "unchanged" would leave the plugin frozen with nothing alerting.
+    box["dest"].write_text(listing(1025), encoding="utf-8", newline="\n")
+    r = run(box, listing(1025))
+    assert r.returncode == 1
+
+
+def test_allow_shrink_does_not_lift_the_cap(box):
+    r = run(box, listing(1025), args=("--allow-shrink",))
+    assert r.returncode == 1
+    assert not box["dest"].exists()

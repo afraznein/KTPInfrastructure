@@ -124,13 +124,11 @@ def test_the_coordination_gate_pins_githubs_host_keys():
 
 # -- stragglers --
 
-def test_no_workflow_on_a_hosted_runner_uses_checkout_v4():
-    left = []
-    for wf in sorted(WF.glob("*.yml")):
-        text = wf.read_text(encoding="utf-8")
-        if "actions/checkout@v4" in text and "tier2-integration" not in wf.name:
-            left.append(wf.name)
+def test_no_workflow_uses_checkout_v4():
+    left = [wf.name for wf in sorted(WF.glob("*.yml"))
+            if "actions/checkout@v4" in wf.read_text(encoding="utf-8")]
     assert left == []
+    assert "actions/checkout@v6" in (WF / "tier2-integration.yml").read_text(encoding="utf-8")
 
 
 def test_the_icon_notes_no_longer_name_the_retired_support_docroot():

@@ -137,7 +137,7 @@ MANIFEST = os.environ.get(
 # staged or waved from here -- so "keep the three in step" is wrong and cost a
 # reader a measurement; it is two identical lists and one narrower one.
 TESTMODE_PLUGINS = {"KTPMatchHandler.amxx", "KTPPracticeMode.amxx", "KTPHudObserver.amxx",
-                    "KTPScoreTracker.amxx"}
+                    "KTPScoreTracker.amxx", "KTPAdminAudit.amxx"}
 
 
 def local_md5(path):
