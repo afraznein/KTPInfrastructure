@@ -238,7 +238,7 @@ DRIFT 1, TEMPLATED 1, EXTERNAL 5, MATCH 138 (11 of them RETIRED).
 - `/opt/lan-web/app/awards.py` `c8b7ffc0` = `KTPInfrastructure:sites/lan-web/app/awards.py` @ `7f40a0ba42` (read 2026-12-06)
 - `/opt/lan-web/app/bracket.py` `0087c2c1` = `KTPInfrastructure:sites/lan-web/app/bracket.py` @ `7f40a0ba42` (read 2026-12-06)
 - `/opt/lan-web/app/common.py` `f36b2418` = `KTPInfrastructure:sites/lan-web/app/common.py` @ `8a1372db61` (read 2026-12-06)
-- `/opt/lan-web/app/config.py` `c7fc36e2` = `KTPInfrastructure:sites/lan-web/app/config.py` @ `7f40a0ba42` (read 2026-12-06)
+- `/opt/lan-web/app/config.py` `c7fc36e2` = `KTPInfrastructure:sites/lan-web/app/config.py` @ `7f40a0ba42` (read 2026-12-06) SUPERSEDED by #1062 (roster rules) until the next lan-web deploy and host read
 - `/opt/lan-web/app/db.py` `4886535f` = `KTPInfrastructure:sites/lan-web/app/db.py` @ `5cc14ecdc0`
 - `/opt/lan-web/app/demos.py` `e3c07c2c` = `KTPInfrastructure:sites/lan-web/app/demos.py` @ `7f40a0ba42` (read 2026-12-06)
 - `/opt/lan-web/app/ics.py` `2a333ead` = `KTPInfrastructure:sites/lan-web/app/ics.py` @ `8a1372db61` (read 2026-12-06) SUPERSEDED by #1056 (edition readers) until the next lan-web deploy and host read
@@ -251,7 +251,7 @@ DRIFT 1, TEMPLATED 1, EXTERNAL 5, MATCH 138 (11 of them RETIRED).
 - `/opt/lan-web/app/photos.py` `94704e4a` = `KTPInfrastructure:sites/lan-web/app/photos.py` @ `99ed0a1353`
 - `/opt/lan-web/app/placements.py` `bd103845` = `KTPInfrastructure:sites/lan-web/app/placements.py` @ `a12be3e8f9`
 - `/opt/lan-web/app/schedule.py` `9b781c8d` = `KTPInfrastructure:sites/lan-web/app/schedule.py` @ `7f40a0ba42` (read 2026-12-06) SUPERSEDED by #1056 (edition readers) until the next lan-web deploy and host read
-- `/opt/lan-web/app/seeding.py` `ef3b4657` = `KTPInfrastructure:sites/lan-web/app/seeding.py` @ `7f40a0ba42` (read 2026-12-06)
+- `/opt/lan-web/app/seeding.py` `ef3b4657` = `KTPInfrastructure:sites/lan-web/app/seeding.py` @ `7f40a0ba42` (read 2026-12-06) SUPERSEDED by #1062 (roster rules) until the next lan-web deploy and host read
 - `/opt/lan-web/app/site_gate.py` `bb2b4b00` = `KTPInfrastructure:sites/lan-web/app/site_gate.py` @ `d8ed5e7383`
 - `/opt/lan-web/app/standings.py` `9a248cdb` = `KTPInfrastructure:sites/lan-web/app/standings.py` @ `76750c9ea3` (read 2026-12-06)
 - `/opt/lan-web/app/stat_awards.py` `9f223b0f` = `KTPInfrastructure:sites/lan-web/app/stat_awards.py` @ `a12be3e8f9`
