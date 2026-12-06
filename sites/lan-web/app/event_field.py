@@ -17,6 +17,21 @@ FIELD_TEAMS = (f"((({PUBLIC_TEAMS}) AND NOT {_EDITION_DRAWN}) "
                f"OR (edition=%s AND {_SCHEDULED}))")
 
 
+# Counted the way the teams page counts a roster, so the badge and the gate agree.
+_FULL_ROSTER = ("(SELECT COUNT(*) FROM lan_players fp WHERE fp.team_id = lan_teams.id "
+                "AND fp.edition = lan_teams.edition) >= %s")
+
+
+def seedable() -> tuple[str, tuple]:
+    """Public teams with at least the minimum roster: the teams seeding ranks and
+    a new draw takes. For FROM lan_teams, unaliased."""
+    from .registration import min_roster
+    need = min_roster()
+    if need <= 0:
+        return f"({PUBLIC_TEAMS})", (edition(),)
+    return f"(({PUBLIC_TEAMS}) AND {_FULL_ROSTER})", (edition(), need)
+
+
 def where(scheduled: bool = True) -> tuple[str, tuple]:
     """A WHERE clause and its params. scheduled=False is for building a new
     field (seeding poll, a fresh draw), which only public teams may enter."""

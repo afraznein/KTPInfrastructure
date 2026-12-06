@@ -65,3 +65,10 @@ def by_id(agent_id) -> dict | None:
     return db.query_one(
         "SELECT id, discord_id, display_name, steam_id FROM lan_free_agents "
         "WHERE id=%s AND edition=%s", (agent_id, settings.edition))
+
+
+def listed(agent_id) -> dict | None:
+    """A listing still on the public list: in this edition and on no roster."""
+    return db.query_one(
+        "SELECT f.id, f.display_name, f.steam_id, f.show_steam FROM lan_free_agents f "
+        f"WHERE f.id=%s AND {_UNPLACED}", (agent_id, settings.edition))
