@@ -32,8 +32,9 @@ def watch_feeds() -> list[dict]:
 
 
 def _side(request: Request, team_id, name, score) -> dict:
+    # A path, not a URL: the feed is cached across viewers, so no request's Host may ride in it.
     return {"name": name, "score": score,
-            "url": str(request.url_for("team", team_id=team_id)) if team_id else None}
+            "url": request.url_for("team", team_id=team_id).path if team_id else None}
 
 
 def live_matches(request: Request, is_admin: bool) -> dict[int, dict]:

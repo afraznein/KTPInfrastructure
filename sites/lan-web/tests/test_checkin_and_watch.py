@@ -128,7 +128,15 @@ def test_each_feed_shows_the_match_live_on_its_server(client, watch):
     assert feeds["KTP LAN 1"]["label"] == "Quarterfinal 1" and feeds["KTP LAN 1"]["b"]["score"] == 1
     assert feeds["KTP LAN 4"] is None and feeds["KTP LAN 3"] is None
     page = client.get("/watch").text
-    assert 'href="http://testserver/team/11">Alpha</a>' in page and "Now · Round 3 · anzio" in page
+    assert 'href="/team/11">Alpha</a>' in page and "Now · Round 3 · anzio" in page
+
+
+def test_the_cached_feed_carries_no_host_from_the_request_that_filled_it(client, watch):
+    watch["group"] = [group_match()]
+    first = client.get("/watch/servers.json", headers={"Host": "attacker.invalid"}).json()
+    assert first["servers"][1]["match"]["a"]["url"] == "/team/11"
+    served = client.get("/watch/servers.json").text
+    assert "/team/11" in served and "attacker.invalid" not in served   # control: same cached feed
 
 
 def test_an_unpublished_schedule_shows_nothing_live(client, watch):
