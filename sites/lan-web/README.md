@@ -83,6 +83,10 @@ and nothing else about payment). Everything is scoped to `LAN_EDITION`.
   edition. `LAN_REGISTRATION_CLOSES` (ISO 8601 with an offset) closes it; unset
   is open, and an unreadable value counts as closed. `LAN_ROSTER_MAX` (default
   10, subs included), `LAN_TEAM_CAP` and `LAN_ENTRY_FEE` are the other terms.
+- Rosters lock on their own time, not at close: the edition record's roster lock,
+  else `LAN_ROSTER_LOCK_AT`, else the event's first day. New teams stop at the first
+  day. `LAN_MIN_ROSTER` (default 6) is what a team needs to be seeded and drawn;
+  `/teams` marks a smaller one "short (k of N)".
 - `LAN_TIMEZONE` (an IANA name such as `America/Denver`) sets the zone for page
   footers and staff Discord posts, with its own abbreviation and daylight saving.
   Unset, or a name the system does not know, keeps the fixed UTC-4 "EDT" stamp.
