@@ -630,6 +630,7 @@ def captain_dms(request: Request):
               for f in (notify.recent_failures() if rep["configured"] else [])]
     ctx.update(
         failed=failed,
+        post_failed=notify.recent_post_failures(),
         configured=rep["configured"],
         roster_failed=rep["configured"] and rows is None,
         problems=[r for r in rows or [] if r["status"] != captain_reach.REACHABLE],
