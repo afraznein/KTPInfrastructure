@@ -17,7 +17,7 @@
   <div class="sec-head">
     <h2>{{ agents|length }} free agent{{ '' if agents|length == 1 else 's' }}</h2>
   </div>
-  {% if on_team and on_team.is_captain and reg.open %}
+  {% if on_team and on_team.is_captain and roster_open %}
   <p class="prose mt8">You captain <b>{{ on_team.team_name }}</b>.
     {% if invite_seat %}<b>Invite to my team</b> on a card makes an invite link for that player; you send it to them.
     {% else %}Your roster is full, so you cannot invite anyone until a place opens.{% endif %}</p>

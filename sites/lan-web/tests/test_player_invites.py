@@ -9,6 +9,7 @@ import pytest
 from app import notify, team_exit
 from app.routes import registration_routes
 from conftest import prove_steam
+from test_roster_window import PAST_CLOSE, lock_in, record
 from test_free_agents import cfg, list_me, listed, sdb, team_id  # noqa: F401  (fixtures)
 from test_team_registration import (CAPTAIN, OTHER, PLAYER, STEAM_B, STEAM_C, accept,
                                     make_invite, post, register, sign_in)
@@ -166,6 +167,25 @@ def test_no_free_agent_invite_once_registration_closes(client, sdb, cfg, listed,
     cfg(registration_enabled=False)
     assert post(client, "/register/invite/free-agent",
                 agent_id=str(listed["id"])).status_code == 400
+    assert sdb.count("lan_invites") == 0
+
+
+def test_a_free_agent_invite_follows_the_roster_window_not_registration(
+        client, sdb, cfg, listed, team_id):
+    record(sdb, rosters_lock_at=lock_in(30))
+    cfg(registration_closes=PAST_CLOSE)
+    assert "Invite to my team" in client.get("/free-agents").text
+    assert post(client, "/register/invite/free-agent",
+                agent_id=str(listed["id"])).status_code == 303
+    assert sdb.count("lan_invites") == 1
+
+
+def test_no_free_agent_invite_once_rosters_lock_even_with_registration_open(
+        client, sdb, cfg, listed, team_id):
+    record(sdb, rosters_lock_at=lock_in(-1))
+    assert "Invite to my team" not in client.get("/free-agents").text
+    r = post(client, "/register/invite/free-agent", agent_id=str(listed["id"]))
+    assert r.status_code == 400 and "Rosters are locked" in r.text
     assert sdb.count("lan_invites") == 0
 
 

@@ -287,8 +287,8 @@ async def register_invite_free_agent(request: Request):
     to the captain to send; nothing is sent to the player from here."""
     me, mine = _need_captain(request)
     f = await request.form()
-    if not reg.is_open():
-        return await _captain_page_off_loop(request, me, reg.status()["reason"], code=400)
+    if not (rs := reg.roster_status())["open"]:
+        return await _captain_page_off_loop(request, me, rs["reason"], code=400)
     aid = parse.as_int(f.get("agent_id"))
     agent = fa.listed(aid) if aid is not None else None
     if agent is None:

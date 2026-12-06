@@ -10,6 +10,8 @@
   card. It makes an invite named for the listing, carries the SteamID only if the player chose
   to show it, and shows the link on `/register` for the captain to send. Nothing is sent to the
   player from the site. Discord handles stay visible to approved teams' captains only.
+  The button and the route follow the roster window (open until rosters lock), not
+  registration, the same as `/register/invite`.
 - The registration pages link the KTP AntiCheat client download and setup guide on
   ktpleague.gg (rule 3.3).
 
