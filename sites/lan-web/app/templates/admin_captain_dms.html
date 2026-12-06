@@ -51,6 +51,22 @@
         </tbody>
       </table>
       {% endif %}
+      <h3>Channel posts that failed (last 48 hours)</h3>
+      <p>Staff alerts, feedback and photo-removal requests go to Discord channels through the relay, and
+        announcements through a webhook. A post that did not arrive is listed here; repost it by hand.</p>
+      <table>
+        <thead><tr><th>When</th><th>Where</th><th>Message</th><th>Discord said</th></tr></thead>
+        <tbody>
+          {% for f in post_failed %}
+          <tr data-post-failed="{{ f.route }}"><td>{{ f.failed_at }}</td>
+            <td>{% if f.route == 'webhook' %}Announcement webhook{% else %}Relay, channel {{ f.channel_id or '—' }}{% endif %}</td>
+            <td>{{ f.excerpt or '—' }}</td>
+            <td>{{ f.detail or 'failed' }}</td></tr>
+          {% else %}
+          <tr><td colspan="4">No channel post has failed.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
     </div>
   </section>
 {% endblock %}
