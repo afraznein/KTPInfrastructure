@@ -64,6 +64,11 @@ USER="${DATA_SSH_USER:-root}"
 DST_HOME="/opt/lan-web"
 UNIT="lan-web"
 STAMP="$(date +%Y%m%d-%H%M%S)"
+# Only the host keys pinned in config/known_hosts.fleet are accepted. The inner
+# quotes keep a checkout path with spaces in one argument through ssh and rsync -e.
+KNOWN_HOSTS_FLEET="$REPO_ROOT/config/known_hosts.fleet"
+SSH_OPTS=(-o StrictHostKeyChecking=yes -o "UserKnownHostsFile=\"$KNOWN_HOSTS_FLEET\"")
+FLEET_RSH="ssh -o StrictHostKeyChecking=yes -o 'UserKnownHostsFile=\"$KNOWN_HOSTS_FLEET\"'"
 
 APPLY=0
 FORCE=0
@@ -211,7 +216,7 @@ if [ "$MIG_RC" -ne 0 ] && [ "$APPLY" -eq 1 ] && [ "$MIG_ONLY" -ne 1 ]; then
 fi
 
 # >>> lan-web-sync-all
-RSYNC_ARGS=(-rlpt --delete --itemize-changes --exclude-from "$EXCLUDES")
+RSYNC_ARGS=(-e "$FLEET_RSH" -rlpt --delete --itemize-changes --exclude-from "$EXCLUDES")
 
 # One rsync per shipped path. --delete is per directory, so it never reaches
 # data/, venv/ or anything else that sits beside them in /opt/lan-web.
@@ -221,7 +226,7 @@ sync_all() {
     rsync "${RSYNC_ARGS[@]}" "$@" "$SRC_HOME/$d/" "$USER@$HOST:$DST_HOME/$d/"
   done
   for f in "${SYNC_FILES[@]}"; do
-    rsync -lpt --itemize-changes "$@" "$SRC_HOME/$f" "$USER@$HOST:$DST_HOME/$f"
+    rsync -e "$FLEET_RSH" -lpt --itemize-changes "$@" "$SRC_HOME/$f" "$USER@$HOST:$DST_HOME/$f"
   done
 }
 # <<< lan-web-sync-all
@@ -240,13 +245,13 @@ SHIPPED="${SYNC_DIRS[*]} ${SYNC_FILES[*]}"
 echo
 echo "== backup (a tarball, not another .deploy-bak- directory) =="
 # Only what is already there: tools/ and migrations/ may never have been shipped.
-ssh "$USER@$HOST" "cd $DST_HOME && have= && for p in $SHIPPED; do [ -e \"\$p\" ] && have=\"\$have \$p\"; done; \
+ssh "${SSH_OPTS[@]}" "$USER@$HOST" "cd $DST_HOME && have= && for p in $SHIPPED; do [ -e \"\$p\" ] && have=\"\$have \$p\"; done; \
   tar czf /root/lan-web-app-$STAMP.tgz \$have && ls -l /root/lan-web-app-$STAMP.tgz"
 
 echo
 echo "== deploy =="
 sync_all
-ssh "$USER@$HOST" "cd $DST_HOME && chown -R lanweb:lanweb $SHIPPED && \
+ssh "${SSH_OPTS[@]}" "$USER@$HOST" "cd $DST_HOME && chown -R lanweb:lanweb $SHIPPED && \
   find $SHIPPED -type f -exec chmod 644 {} + && \
   find $SHIPPED -type d -exec chmod 755 {} +"
 
@@ -259,13 +264,13 @@ fi
 
 echo
 echo "== restart =="
-ssh "$USER@$HOST" "systemctl restart $UNIT && sleep 3 && systemctl is-active $UNIT"
+ssh "${SSH_OPTS[@]}" "$USER@$HOST" "systemctl restart $UNIT && sleep 3 && systemctl is-active $UNIT"
 
 echo
 echo "== verify: serving, and in sync =="
-ssh "$USER@$HOST" "curl -sS -o /dev/null -w 'lan-web http %{http_code}\n' http://127.0.0.1:8099/"
+ssh "${SSH_OPTS[@]}" "$USER@$HOST" "curl -sS -o /dev/null -w 'lan-web http %{http_code}\n' http://127.0.0.1:8099/"
 set +e
-HEALTH="$(ssh "$USER@$HOST" "curl -sS -m 10 -w '\n%{http_code}' http://127.0.0.1:8099/health")"
+HEALTH="$(ssh "${SSH_OPTS[@]}" "$USER@$HOST" "curl -sS -m 10 -w '\n%{http_code}' http://127.0.0.1:8099/health")"
 echo "$HEALTH"
 HEALTH_ARGS=()
 [ "$ALLOW_PENDING" -eq 1 ] && HEALTH_ARGS=(--allow-behind)

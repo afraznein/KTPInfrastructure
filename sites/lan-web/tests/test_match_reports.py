@@ -72,6 +72,7 @@ def match_rows(assists=None):
         "assists": assists if assists is not None else [
             {"player_id": 102, "n": 4}, {"player_id": 201, "n": 1}],
         "breaks": [{"player_id": 202, "n": 1}],
+        "recorded": [{"code": "assist"}, {"code": "cap_break"}],
         "frags": [
             {"killer_id": 101, "victim_id": 201, "n": 4, "hs": 1},
             {"killer_id": 101, "victim_id": 202, "n": 2, "hs": 0},
@@ -101,12 +102,12 @@ def test_report_builds_with_all_three_sections_and_no_steam_ids():
     assert summary["fallback_names"] == []
 
 
-def test_assists_come_from_the_per_kill_feed():
+def test_assists_come_from_the_match_record():
     report, _ = build()
     assists = {p["name"]: p["assists"] for p in report["players"]}
     assert assists == {"Ash": 0, "Birch": 4, "Cedar": 1, "Dogwood": 0}
-    assert "hud_kill_assists" in report_build.QUERIES["assists"]
-    assert "hud_player_stats" not in " ".join(report_build.QUERIES.values())
+    assert "hlstats_Events_PlayerPlayerActions" in report_build.QUERIES["assists"]
+    assert "hud_" not in " ".join(report_build.QUERIES.values())
 
 
 def test_sides_are_read_off_the_weapons():

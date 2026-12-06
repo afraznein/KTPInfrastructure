@@ -525,12 +525,13 @@ def match_slots(rounds, capacity: int) -> dict[tuple[int, int, int], int]:
 
 
 def slot_plan(n: int | None = None) -> dict[tuple[int, int, int], int]:
-    """match_slots() for a field of n, or for the live field and draw when n is None."""
+    """match_slots() for a field of n, or for the live field and draw when n is None.
+    The live field is held to the edition's servers; a field of n is a what-if,
+    sized by the venue's PCs alone."""
     from . import stations
     if n is None:
-        rounds = active_schedule()
-    else:
-        rounds = schedule_for(n) if field_ok(n) else SCHEDULE_10
+        return match_slots(active_schedule(), stations.capacity())
+    rounds = schedule_for(n) if field_ok(n) else SCHEDULE_10
     return match_slots(rounds, stations.match_capacity())
 
 
@@ -645,10 +646,22 @@ def set_round_map(round_no: int, mapname):
                (mapname, round_no, edition()))
 
 
-# LAN 2026 map pool — drives the map-picker datalist (free text still allowed).
-# Versioned server names, dod_ prefix dropped: dod_<name> is the changelevel target.
+# LAN 2026 map pool, used until an edition records its own. Versioned server
+# names, dod_ prefix dropped: dod_<name> is the changelevel target.
 COMP_MAPS = [
     "harrington", "lennon5_b1", "anzio", "saints2_b3e",
     "thunder2", "railroad2_s9a", "armory_b6",
 ]
+
+
+def map_pool() -> list[str]:
+    """The running edition's map pool, in its order, in COMP_MAPS's spelling;
+    COMP_MAPS while the edition record names none."""
+    from . import terms
+    try:
+        pool = terms.edition_record(edition()).map_pool
+    except Exception:
+        pool = ()
+    names = [m[4:] if m.startswith("dod_") else m for m in pool]
+    return list(dict.fromkeys(n for n in names if n)) or list(COMP_MAPS)
 

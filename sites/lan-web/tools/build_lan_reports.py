@@ -78,6 +78,7 @@ class StatsSource:
 
     def __init__(self, conn):
         self.conn = conn
+        self._recorded = None
 
     def _all(self, sql: str, params=()) -> list[dict]:
         with self.conn.cursor() as cur:
@@ -104,8 +105,12 @@ class StatsSource:
             (day, day + dt.timedelta(days=1)))
 
     def match_rows(self, match_id: str) -> dict[str, list[dict]]:
-        return {name: self._all(sql, (match_id,))
+        if self._recorded is None:
+            self._recorded = self._all(report_build.RECORDED_ACTIONS)
+        rows = {name: self._all(sql, (match_id,))
                 for name, sql in report_build.QUERIES.items()}
+        rows["recorded"] = self._recorded
+        return rows
 
 
 def roster(edition: str) -> dict[str, dict]:
@@ -392,6 +397,8 @@ def main(argv=None) -> int:
             for s in built["summaries"]:
                 note = f" (fallback names: {', '.join(s['fallback_names'])})" \
                     if s["fallback_names"] else ""
+                if s.get("unrecorded"):
+                    note += f" (not recorded by the stats database: {', '.join(s['unrecorded'])})"
                 print(f"  {s['match_id']} {s['map']}: {s['teams']['team_a']} vs "
                       f"{s['teams']['team_b']}{note}")
                 print(f"    -> {s.get('link', 'no schedule or bracket row')}")
