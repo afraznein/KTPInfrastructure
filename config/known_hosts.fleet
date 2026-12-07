@@ -1,0 +1,17 @@
+# Pinned ed25519 host keys for the KTP fleet, for ssh/scp/rsync callers:
+#   ssh -o StrictHostKeyChecking=yes -o UserKnownHostsFile=<this file> ...
+# Same keys as PINS in scripts/ktp_hostkeys.py (operator-confirmed 2026-12-02);
+# tests/unit/test_ktp_hostkeys.py fails if the two disagree. On a re-key, update
+# both (docs/SERVER_SETUP.md, host-key section).
+# atlanta
+74.91.121.9 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAICvAySOsz290BS3t7irzNCWADA2sHVXSbMdTABK8NE+G
+# dallas
+74.91.126.55 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHDchWKsdIYcgyCNWsa7l2XlIU/whlmh+odlUqZEHrQl
+# denver
+66.163.114.109 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJep68jRyAks5VT5szkDDW87ZN3+9dCSCbhpIHIDB69R
+# newyork
+74.91.123.64 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIVhapa3b08fO5J7pQefHfATKXz+IcmqEasKGqgJhYEo
+# chicago
+172.238.176.101 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHZReMFejE021YclxDfgTpXZq9sFvSLbPaiokfkapAt8
+# data (api.ktpdod.com resolves here; the mmr and Lane B scripts connect by that name)
+74.91.112.242,api.ktpdod.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAICzpcq7ALX61qHZkDp/sda9l4YoBg+ZVsTvLS7d0G8IF

@@ -64,3 +64,38 @@ def test_free_text_tables_wrap_on_phones(tpl):
     assert "cells-wrap" in (TEMPLATES / tpl).read_text(encoding="utf-8")
     assert re.search(r"table\.cells-wrap\s*\{[^}]*white-space:\s*normal",
                      phone_blocks((STATIC / "site.css").read_text(encoding="utf-8")))
+
+
+# ── Staff pages: staff run the weekend from phones too ──────────────────────
+STAFF_PAGES = sorted(p for p in TEMPLATES.glob("admin*.html"))
+
+
+def test_staff_links_are_one_scrolling_line_on_phones():
+    phone = phone_blocks((STATIC / "site.css").read_text(encoding="utf-8"))
+    assert re.search(r"nav\.staffnav \.row\s*\{[^}]*flex-wrap:\s*nowrap[^}]*overflow-x:\s*auto", phone)
+
+
+def test_admin_roster_rows_stack_on_phones():
+    """Make captain, Remove and edit sat off the right edge at 390 px."""
+    assert 'class="adm-roster"' in (TEMPLATES / "admin.html").read_text(encoding="utf-8")
+    phone = phone_blocks((STATIC / "site.css").read_text(encoding="utf-8"))
+    assert re.search(r"table\.adm-roster[^{]*\{[^}]*display:\s*block", phone)
+
+
+def test_admin_rosters_collapse_per_team():
+    """Every roster open made /admin about 9,000 px tall with eight teams."""
+    html = (TEMPLATES / "admin.html").read_text(encoding="utf-8")
+    assert '<details class="unit-card adm-team"' in html and 'class="adm-team-sum"' in html
+
+
+def test_staff_form_controls_never_outgrow_the_screen():
+    phone = phone_blocks((STATIC / "site.css").read_text(encoding="utf-8"))
+    assert re.search(r"\.chapter-body form :is\([^)]*input[^{]*\{[^}]*max-width:\s*100%", phone)
+
+
+@pytest.mark.parametrize("tpl", STAFF_PAGES, ids=lambda p: p.name)
+def test_no_staff_control_demands_more_than_a_phone(tpl):
+    # the announcement box's 22rem minimum alone pushed /admin past 390 px
+    for m in re.finditer(r"min-width:\s*([\d.]+)(rem|px)", tpl.read_text(encoding="utf-8")):
+        size = float(m.group(1)) * (16 if m.group(2) == "rem" else 1)
+        assert size <= 240, (tpl.name, m.group(0))

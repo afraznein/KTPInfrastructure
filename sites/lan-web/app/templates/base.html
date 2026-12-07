@@ -4,7 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="color-scheme" content="dark">
-{% if auto_refresh and not is_admin %}<meta http-equiv="refresh" content="{{ auto_refresh }}">{% endif %}
+{# A timed reload would wipe a score being typed, so the script waits for an idle page; without scripts, a captain owing a score gets none. #}
+{% set _live = auto_refresh and not is_admin %}
+{% if _live and not (next_match and next_match.report) %}<noscript><meta http-equiv="refresh" content="{{ auto_refresh }}"></noscript>{% endif %}
 <title>{% block title %}{{ edition_name() }} · WSDoD{% endblock %}</title>
 {% set _title = self.title() %}{% set _desc %}{% block description %}{{ edition_name() }} at the World Series of Day of Defeat, a LAN for competitive DoD 1.3.{% endblock %}{% endset %}
 {% include "_site_head.html" %}
@@ -12,8 +14,9 @@
 <link rel="stylesheet" href="{{ url_for('static', path='site.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', path='chrome.css') }}">
 <script src="{{ url_for('static', path='confirm.js') }}" defer></script>
+{% if _live %}<script src="{{ url_for('static', path='live_refresh.js') }}" defer></script>{% endif %}
 </head>
-<body class="lan-site page-{{ active_page or 'home' }}" data-base="property" data-surface="{% block surface %}public{% endblock %}">
+<body class="lan-site page-{{ active_page or 'home' }}" data-base="property" data-surface="{% block surface %}public{% endblock %}"{% if _live %} data-refresh="{{ auto_refresh }}"{% endif %}>
 {% include "_site_header.html" %}
 {% block subnav %}{% endblock %}
 

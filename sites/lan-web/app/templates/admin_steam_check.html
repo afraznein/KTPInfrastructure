@@ -2,7 +2,7 @@
 {% block title %}SteamID check · Staff · {{ edition_name() }} · WSDoD{% endblock %}
 {% macro rows(players) %}
       <table>
-        <thead><tr><th>Team</th><th>Alias</th><th>SteamID</th><th>How we got it</th><th>Earlier LANs</th><th></th></tr></thead>
+        <thead><tr><th scope="col">Team</th><th scope="col">Alias</th><th scope="col">SteamID</th><th scope="col">How we got it</th><th scope="col">Earlier LANs</th><th scope="col"><span class="sr-only">Action</span></th></tr></thead>
         <tbody>
           {% for p in players %}
           <tr><td>{{ p.team_name }}</td><td>{{ p.display_name }}</td>
@@ -46,7 +46,7 @@
         the player can confirm it by signing in through Steam on their listing.
         <a href="{{ url_for('admin_free_agents') }}">Free agents</a>.</p>
       <table>
-        <thead><tr><th>Alias</th><th>SteamID</th><th>Discord</th></tr></thead>
+        <thead><tr><th scope="col">Alias</th><th scope="col">SteamID</th><th scope="col">Discord</th></tr></thead>
         <tbody>
           {% for a in typed_agents %}
           <tr><td>{{ a.display_name }}</td><td style="font-size:12px;">{{ a.steam_id }} <span style="color:var(--alert);">typed, not proven</span></td>

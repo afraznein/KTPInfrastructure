@@ -62,7 +62,8 @@ def event_tables():
 def _run_as(monkeypatch, ed):
     """Every loaded app module reads the same replaced settings value."""
     old = config.settings
-    new = replace(old, edition=ed)
+    # These fields are teams with no players; the seeding minimum is held in tests/.
+    new = replace(old, edition=ed, min_roster=0)
     for name, mod in list(sys.modules.items()):
         if (name == "app" or name.startswith("app.")) and getattr(mod, "settings", None) is old:
             monkeypatch.setattr(mod, "settings", new)
@@ -243,3 +244,17 @@ def test_drawing_reporting_and_bracketing_2027_leaves_2026_untouched(monkeypatch
     assert rows("SELECT id FROM lan_bracket WHERE edition=%s", EDITION)
     assert not seeding.is_published("schedule_sat_published")
     assert seeding.get_setting("final_placements") is None
+
+
+def test_the_seeding_minimum_counts_each_teams_own_players(monkeypatch):
+    from app import event_field, registration
+    from mysql_helpers import make_player
+    _run_as(monkeypatch, EDITION)
+    monkeypatch.setattr(registration, "min_roster", lambda: 2)
+    full, short = make_team(f"{EDITION} full"), make_team(f"{EDITION} short")
+    make_player(full, "a", "STEAM_0:0:901", 901)
+    make_player(full, "b", "STEAM_0:0:902", 902)
+    make_player(short, "c", "STEAM_0:0:903", 903)
+    cond, params = event_field.seedable()
+    assert [r["id"] for r in rows(f"SELECT id FROM lan_teams WHERE {cond}", *params)] == [full]
+    assert sched.team_count(scheduled=False) == 1

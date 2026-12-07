@@ -24,6 +24,10 @@
         .tm-l { font-family:var(--stencil); letter-spacing:.08em; color:var(--alert); font-size:12px; }
         .tm-p { font-family:var(--mono); font-size:11px; color:var(--ink-faint); text-transform:uppercase; }
         .tm-empty { font-size:13px; color:var(--ink-faint); font-style:italic; }
+        .tm-in { font-family:var(--mono); font-size:11px; color:var(--olive); text-transform:uppercase; margin-left:6px; }
+        .tm-out { font-family:var(--mono); font-size:11px; color:var(--ink-faint); text-transform:uppercase; margin-left:6px; }
+        .tm-links { padding-left:18px; font-size:13.5px; }
+        .tm-links li { margin:4px 0; }
       </style>
 
       <a class="tm-back" href="{{ url_for('teams') }}">&larr; All teams</a>
@@ -33,14 +37,17 @@
       <a class="tm-back" href="{{ url_for('team_ics', team_id=team.id) }}" style="margin-left:18px;color:var(--wsdod-blue);">&#43; Add matches to calendar (.ics)</a>
       {% endif %}
 
+      {% include "_next_match.html" %}
+
       <h3>Roster</h3>
       <ol class="unit-roster">
         {% for p in players %}
         <li>
           <span class="num">{{ loop.index }}.</span>
-          {% if p.is_captain %}<span class="role">CPT</span>{% endif %}
+          {% if p.is_captain %}<span class="role">CPT</span>{% elif p.is_sub %}<span class="role">SUB</span>{% endif %}
           {% set league_url = profile_urls.get((team.id, p.display_name)) if profile_urls else none %}
           <span class="player">{% if league_url %}<a href="{{ league_url }}" rel="noopener" title="League profile on ktpleague.gg">{{ p.display_name }}</a>{% else %}{{ p.display_name }}{% endif %}</span>
+          {% if checkin_open %}{% if p.checked_in_at %}<span class="tm-in">checked in</span>{% else %}<span class="tm-out">not checked in</span>{% endif %}{% endif %}
         </li>
         {% endfor %}
       </ol>
@@ -77,6 +84,18 @@
       {% if sunday %}{{ sched_table(sunday, 'sun') }}
       {% elif sun_hidden %}<p class="tm-empty">The Sunday bracket is being finalised by staff — it posts here once published.</p>
       {% else %}<p class="tm-empty">Sunday bracket matches appear here once the playoff bracket is seeded.</p>{% endif %}
+
+      {% if not pending %}
+      <h3 style="margin-top:28px;">Match reports &amp; demos</h3>
+      <ul class="tm-links">
+        {% for r in reports %}
+        <li><a href="{{ url_for('match_report_box', match_key=r.match_key) }}">{{ r.team_a }} v {{ r.team_b }}{% if r.map_name %} · {{ r.map_name }}{% endif %}</a></li>
+        {% else %}
+        <li class="tm-empty">No match report for this team yet. They post the night after each day's last match, on the <a href="{{ url_for('match_reports_index') }}">reports page</a>.</li>
+        {% endfor %}
+        <li>{% if demo_count %}<a href="{{ url_for('demos') }}?team={{ team.id }}">{{ demo_count }} demo{{ '' if demo_count == 1 else 's' }} uploaded by this team</a>{% else %}<span class="tm-empty">No demos uploaded by this team yet.</span>{% endif %}</li>
+      </ul>
+      {% endif %}
     </div>
   </section>
 {% endblock %}

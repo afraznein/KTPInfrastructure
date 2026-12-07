@@ -44,7 +44,9 @@ class FakeDB:
                          ("FROM lan_demos d JOIN lan_teams t", {"total": 0, "last_hour": 0}),
                          # No staff-set terms and no edition record: the environment's values apply.
                          ("SELECT s.k, s.v FROM lan_settings s", []),
-                         ("FROM lan_editions WHERE edition=%s", None)]
+                         ("FROM lan_editions WHERE edition=%s", None),
+                         # No paid marks: the /admin run sheet counts unpaid players.
+                         ("FROM lan_players p LEFT JOIN lan_invites i ON i.id = p.invite_id WHERE p.edition", [])]
         self.writes = []
         self.txns = []
 
