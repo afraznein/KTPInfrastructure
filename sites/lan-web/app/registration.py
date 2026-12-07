@@ -96,14 +96,44 @@ def terms() -> terms_mod.Terms:
     return terms_mod.of(settings)
 
 
+def _starts_at(ed: terms_mod.Edition) -> datetime.datetime | None:
+    if not ed.starts_on:
+        return None
+    from . import common
+    tz = common.event_tz(ed.timezone or getattr(settings, "timezone", ""))
+    return datetime.datetime.combine(ed.starts_on, datetime.time(), tz).astimezone(datetime.timezone.utc)
+
+
+def event_starts_at() -> datetime.datetime | None:
+    """Midnight of the edition's first day on the venue's clock; None with no start date."""
+    return _starts_at(terms_mod.edition_record(settings.edition))
+
+
+def event_started(now: datetime.datetime | None = None) -> bool:
+    start = event_starts_at()
+    return start is not None and (now or datetime.datetime.now(datetime.timezone.utc)) >= start
+
+
+def _env_lock() -> datetime.datetime | None:
+    raw = getattr(settings, "roster_lock_at", "")
+    try:
+        dt = datetime.datetime.fromisoformat(raw.replace("Z", "+00:00")) if raw else None
+    except ValueError:
+        dt = None
+    # A bare time is ambiguous, so it sets nothing rather than a guessed zone.
+    return dt if dt is not None and dt.tzinfo is not None else None
+
+
 def rosters_lock_at() -> datetime.datetime | None:
-    """When rosters lock, from the edition record; None while staff have set no time."""
-    return terms_mod.edition_record(settings.edition).rosters_lock_at
+    """When rosters lock: the edition record's time, else LAN_ROSTER_LOCK_AT, else
+    the event's start. None while none of the three is known."""
+    ed = terms_mod.edition_record(settings.edition)
+    return ed.rosters_lock_at or _env_lock() or _starts_at(ed)
 
 
 def rosters_locked(now: datetime.datetime | None = None) -> bool:
-    """Whether the roster-lock time has passed. With no time set, nothing is
-    locked: staff lock rosters by setting one."""
+    """Whether the roster lock has passed. Unknown is not locked here: the
+    registration close then stands in for it (roster_status)."""
     lock = rosters_lock_at()
     return lock is not None and (now or datetime.datetime.now(datetime.timezone.utc)) >= lock
 
@@ -129,7 +159,8 @@ def status(now: datetime.datetime | None = None) -> dict:
            "roster_max": t.roster_max, "team_cap": t.team_cap,
            "entry_fee": t.entry_fee, "edition": settings.edition,
            "edition_name": config.edition_name(settings),
-           "seats": t.seats, "enabled": t.registration_enabled, "staff_set": t.staff_set}
+           "seats": t.seats, "enabled": t.registration_enabled, "staff_set": t.staff_set,
+           "readable": t.readable}
     if not t.readable:
         # Unreadable is closed, for the same reason an unreadable close date is.
         out["reason"] = "Registration is unavailable right now."
@@ -145,6 +176,8 @@ def status(now: datetime.datetime | None = None) -> dict:
         out["reason"] = "Registration is not open yet."
     elif out["closes_at"] is not None and now >= out["closes_at"]:
         out["reason"] = "Registration has closed."
+    elif event_started(now):
+        out["reason"] = "Registration closed when the event started."
     else:
         out["open"] = True
     return out
@@ -152,6 +185,29 @@ def status(now: datetime.datetime | None = None) -> dict:
 
 def is_open() -> bool:
     return status()["open"]
+
+
+ROSTERS_LOCKED = "Rosters are locked."
+
+
+def roster_status(now: datetime.datetime | None = None) -> dict:
+    """Whether a captain may change a roster now: {open, reason}. Rosters stay
+    open after registration closes, by date or by switch, until their own lock;
+    with no lock known, registration's state stands in for it."""
+    now = now or datetime.datetime.now(datetime.timezone.utc)
+    st = status(now)
+    if st["bad_close"] or not st["readable"]:
+        return {"open": False, "reason": st["reason"]}
+    lock = rosters_lock_at()
+    if lock is None:
+        return {"open": st["open"], "reason": st["reason"]}
+    if now >= lock:
+        return {"open": False, "reason": ROSTERS_LOCKED}
+    return {"open": True, "reason": ""}
+
+
+def roster_open() -> bool:
+    return roster_status()["open"]
 
 
 # ── invite tokens ────────────────────────────────────────────────────────
@@ -320,7 +376,18 @@ def public_teams() -> list[dict]:
             "SELECT display_name, is_captain, is_sub FROM lan_players "
             "WHERE team_id=%s AND edition=%s ORDER BY is_captain DESC, is_sub, display_name",
             (t["id"], settings.edition))
+        t["short"] = short_of(len(t["players"]))
     return rows
+
+
+def min_roster() -> int:
+    return getattr(settings, "min_roster", 6)
+
+
+def short_of(players: int) -> dict | None:
+    """{have, need} for a roster below the seeding minimum, else None."""
+    need = min_roster()
+    return {"have": players, "need": need} if need and players < need else None
 
 
 def shown_name(name, tag) -> str:

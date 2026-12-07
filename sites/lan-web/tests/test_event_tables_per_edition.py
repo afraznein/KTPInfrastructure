@@ -21,6 +21,13 @@ from app import schedule as sched
 from app.main import app
 from conftest import sign_in
 
+
+@pytest.fixture(autouse=True)
+def _no_roster_minimum(monkeypatch):
+    """These fields are teams without players; the seeding minimum is held in test_roster_window."""
+    from app import registration
+    monkeypatch.setattr(registration, "min_roster", lambda: 0)
+
 STAFF = 100000000000000901
 
 OLD, NEW = "philly-2026", "denver-2027"
@@ -36,7 +43,8 @@ CREATE TABLE lan_teams (
 CREATE TABLE lan_players (
   id INTEGER PRIMARY KEY AUTOINCREMENT, edition TEXT NOT NULL, team_id INTEGER,
   discord_id INTEGER, discord_name TEXT, display_name TEXT, steam_id TEXT,
-  is_captain INTEGER DEFAULT 0);
+  is_captain INTEGER DEFAULT 0, invite_id INTEGER, paid_at TEXT, paid_by INTEGER);
+CREATE TABLE lan_invites (id INTEGER PRIMARY KEY AUTOINCREMENT, accepted_at TEXT);
 CREATE TABLE lan_schedule (
   id INTEGER PRIMARY KEY AUTOINCREMENT, edition TEXT NOT NULL, round INTEGER, station INTEGER,
   map TEXT, status TEXT, team_a_id INTEGER, team_b_id INTEGER, score_a INTEGER,
@@ -441,8 +449,9 @@ def _migration():
 
 def test_the_migration_is_the_next_number():
     names = sorted(p.name for p in (ROOT / "migrations").glob("*.sql"))
-    assert names[-1] == "0038_event_tables_per_edition.sql"
-    assert names[-2].startswith("0037_")
+    at = names.index("0038_event_tables_per_edition.sql")
+    assert names[at - 1].startswith("0037_")
+    assert all(not n.startswith("0038_") for n in names[at + 1:])
 
 
 @pytest.mark.parametrize("table", EVENT_TABLES)
