@@ -12,6 +12,7 @@
     </header>
 
     <div class="chapter-body">
+      {% include "_next_match.html" %}
       {% if preview %}<div class="preview-banner">Preview — sample data · not real results</div>{% endif %}
       {% include "_result_notices.html" %}
       <p class="hint">Box scores, weapons and duels for each match: <a href="{{ url_for('match_reports_index') }}">match reports</a>, posted the night after each day's last match.</p>
@@ -122,7 +123,7 @@
           <tbody>
           {% for m in group %}
             {% set can = is_admin or (not results_locked and am_captain and (my_team_id == m.team_a_id or my_team_id == m.team_b_id)) %}
-            <tr>
+            <tr id="match-{{ m.id }}">
               <td style="width:auto;color:var(--ink);">
                 <span style="{{ 'font-weight:bold;' if m.winner_team_id == m.team_a_id }}">{{ m.a_name }}</span>
                 <span style="color:var(--ink-faint);">v</span>
