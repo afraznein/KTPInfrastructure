@@ -1,7 +1,7 @@
 {
  "kind": "rating_methodology",
  "method_version": "rating_methodology_v1",
- "generated_at": "2026-12-06T06:38:16+00:00",
+ "generated_at": "2026-12-07T14:01:32+00:00",
  "provisional": true,
  "notice": "All values are refit as matches land and may change week to week. Sample sizes and fit quality are shown so the reader can judge each number.",
  "ktpr_v2": {
@@ -438,13 +438,13 @@
   },
   {
    "week": 13,
-   "date": "2026-12-06",
-   "accuracy_pct": 59.2,
-   "log_loss": 0.6823,
-   "completed_matches": 103,
+   "date": "2026-12-07",
+   "accuracy_pct": 59.0,
+   "log_loss": 0.6834,
+   "completed_matches": 105,
    "upsets": 0,
    "upsets_pct": 0.0,
-   "headline": "103 matches rated, 59% accuracy"
+   "headline": "105 matches rated, 59% accuracy"
   }
  ],
  "source_report_count": 76,
