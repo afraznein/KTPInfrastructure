@@ -116,11 +116,11 @@ def all_on_new_curl(h):
         h.fleet.write(hk, p, f"{MODULES}/{CURL}", NEW_CURL)
 
 
-def test_the_real_table_binds_any_plugin_carrying_the_tls_helper_to_curl_1_4_0():
+def test_the_real_table_binds_any_plugin_carrying_the_tls_helper_to_curl_1_4_x():
     d, = [d for d in sw.MODULE_DEPENDENCIES if d.debug_symbol]
     assert (d.plugin, d.min_version, d.module, d.debug_symbol) == ("*.amxx", None, CURL, MARKER)
     mh, = [d for d in sw.MODULE_DEPENDENCIES if d.plugin == "KTPMatchHandler.amxx"]
-    assert d.allowed_md5 == mh.allowed_md5 == frozenset({"cdbb655bd66d58075eedca627ceffd01"})
+    assert d.allowed_md5 == mh.allowed_md5 == frozenset({"cdbb655bd66d58075eedca627ceffd01", "2d6bae678c22db65660645b6d7f57a69"})
 
 
 def test_the_parser_reads_symbol_names_not_bytes():
