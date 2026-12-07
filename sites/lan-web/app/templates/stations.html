@@ -130,6 +130,14 @@
       </form>
 
       <h3 style="margin-top:30px;">Caster / streams <span style="font-size:12px;color:var(--ink-faint);">(staff)</span></h3>
+      <form method="post" action="{{ url_for('stream_featured') }}" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:10px;">
+        <label for="featured-server" style="font-size:12px;">Match on the main stream (shown above it on Watch)</label>
+        <select id="featured-server" name="server">
+          <option value="">automatic: the furthest-along live playoff match</option>
+          {% for n in feed_servers %}<option value="{{ n }}"{{ ' selected' if pinned_server == n }}>Server {{ n }}</option>{% endfor %}
+        </select>
+        <button type="submit">Set</button>
+      </form>
       {% if streams %}
       <table>
         <tbody>

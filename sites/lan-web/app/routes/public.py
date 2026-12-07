@@ -39,25 +39,70 @@ def _side(request: Request, team_id, name, score) -> dict:
 
 def live_matches(request: Request, is_admin: bool) -> dict[int, dict]:
     """Server number -> the match live on it, from the group schedule and the
-    bracket, each only once staff have published it (staff see it before)."""
+    bracket, each only once staff have published it (staff see it before).
+    rank orders them for the broadcast: group 0, placement 1, then each playoff
+    round above the one before it."""
     out: dict[int, dict] = {}
     if seeding.reveal_schedule(is_admin, seeding.is_published("schedule_sat_published")):
         for m in sched.get_matches():
             if m["status"] == "live" and m["station"]:
                 out[m["station"]] = {
-                    "label": f"Round {m['round']}", "map": m.get("map"),
+                    "label": f"Round {m['round']}", "map": m.get("map"), "rank": 0,
                     "a": _side(request, m["team_a_id"], m["a_name"], m["score_a"]),
                     "b": _side(request, m["team_b_id"], m["b_name"], m["score_b"])}
     if seeding.reveal_schedule(is_admin, seeding.is_published("schedule_sun_published")):
         live = [r for r in bkt.get_bracket()
                 if r["status"] == "live" and r["station"] and r["team_a_id"] and r["team_b_id"]]
         by = bkt.active_by_key() if live else {}
+        upper = list(dict.fromkeys(m.get("stage") for m in by.values() if m.get("bracket") == "upper"))
         for r in live:
+            meta = by.get(r["mkey"], {})
+            stage = meta.get("stage")
+            rank = 2 + upper.index(stage) if stage in upper else 1
             out[r["station"]] = {
-                "label": by.get(r["mkey"], {}).get("label", r["mkey"]), "map": r.get("map"),
+                "label": meta.get("label", r["mkey"]), "map": r.get("map"), "rank": rank,
                 "a": _side(request, r["team_a_id"], r["a_name"], r["score_a"]),
                 "b": _side(request, r["team_b_id"], r["b_name"], r["score_b"])}
     return out
+
+
+def featured_key() -> str:
+    # The running edition's own row, so the next event starts with nothing pinned.
+    return f"featured_server:{edition()}"
+
+
+def pinned_server() -> int | None:
+    try:
+        raw = seeding.get_setting(featured_key())
+    except Exception:
+        return None
+    try:
+        return int(raw) if raw else None
+    except ValueError:
+        return None
+
+
+def featured(matches: dict[int, dict], pinned: int | None) -> int | None:
+    """The server whose match heads the broadcast: the one staff pinned while a
+    match is live on it, else the furthest-along live playoff match, else the
+    only live match. None when nothing says which one the stream carries."""
+    if pinned in matches:
+        return pinned
+    if not matches:
+        return None
+    best = max(matches, key=lambda s: (matches[s].get("rank", 0), -s))
+    if matches[best].get("rank", 0) > 0 or len(matches) == 1:
+        return best
+    return None
+
+
+def latest_reports(request: Request, limit: int = 6) -> list[dict]:
+    """This edition's newest match reports this viewer may see, newest first."""
+    staff, published = match_reports.access(request)
+    rows = [r for r in match_reports.listing(staff, published) if r["edition"] == settings.edition]
+    return [{"url": request.url_for("match_report_box", match_key=r["match_key"]).path,
+             "a": r["team_a"], "b": r["team_b"], "map": (r.get("map_name") or "").replace("dod_", "")}
+            for r in reversed(rows[-limit:])]
 
 
 @router.get("/health")
@@ -236,6 +281,9 @@ def watch(request: Request):
         ctx["twitch_channel"] = ""
     live = live_matches(request, auth.is_admin(request))
     ctx["feeds"] = [{**f, "match": live.get(f["server"])} for f in watch_feeds()]
+    ctx["featured_server"] = featured(live, pinned_server())
+    ctx["featured"] = live.get(ctx["featured_server"])
+    ctx["reports"] = _safe(lambda: latest_reports(request), [])
     return templates.TemplateResponse(request, "watch.html", ctx)
 
 
@@ -243,7 +291,7 @@ HUD_SERVERS_URL = "http://127.0.0.1:28080/api/servers"
 HUD_TIMEOUT = 1.0
 HUD_CACHE_SECONDS = 5.0
 _hud_lock = threading.Lock()
-_hud_cache: dict = {"until": 0.0, "live": {}, "feeds": [], "matches": {}}
+_hud_cache: dict = {"until": 0.0, "live": {}, "feeds": [], "matches": {}, "featured": None}
 
 
 def _fetch_hud_servers() -> dict[str, dict]:
@@ -272,6 +320,7 @@ def _board(request: Request) -> dict:
                 _hud_cache["matches"] = live_matches(request, False)
             except Exception:
                 _hud_cache["matches"] = {}
+            _hud_cache["featured"] = featured(_hud_cache["matches"], pinned_server())
             _hud_cache["until"] = time.monotonic() + HUD_CACHE_SECONDS
         return dict(_hud_cache)
 
@@ -287,10 +336,11 @@ def watch_servers(request: Request):
     for f in board["feeds"]:
         s = live.get(f["name"])
         servers.append({
+            "server": f["server"],
             "name": f["name"],
             "connect": f["connect"],
             "online": bool(s.get("online")) if s else False,
             "players": int(s.get("players") or 0) if s else 0,
             "match": matches.get(f["server"]),
         })
-    return {"servers": servers, "ok": bool(live)}
+    return {"servers": servers, "ok": bool(live), "featured": board.get("featured")}

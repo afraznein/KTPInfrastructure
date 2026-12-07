@@ -46,7 +46,7 @@
         .ci-staff button.ci-in { border-color:var(--wsdod-blue); color:var(--wsdod-blue); }
       </style>
       <table class="cells-wrap ci-board">
-        <thead><tr><td>Team</td><td>Present</td><td>Team status</td></tr></thead>
+        <thead><tr><th scope="col">Team</th><th scope="col">Present</th><th scope="col">Team status</th></tr></thead>
         <tbody>
         {% for t in teams %}
           <tr>
@@ -104,7 +104,7 @@
         Copy, then in the sheet click <strong>Pool!B4</strong> and paste with
         <strong>Ctrl+Shift+V</strong> (values only — a plain paste drags this page's
         formatting in and wipes the tab's colour rules).
-        <textarea id="ci-pool" readonly aria-hidden="true" tabindex="-1"
+        <textarea id="ci-pool" readonly aria-hidden="true" tabindex="-1" aria-label="Draft pool, tab-separated"
                   style="position:absolute;left:-9999px;width:1px;height:1px;">{{ draft_pool_tsv }}</textarea>
         <div style="margin-top:8px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;">
           <button type="button" id="ci-copy">Copy {{ draft_pool|length }} player{{ '' if draft_pool|length == 1 else 's' }}</button>
