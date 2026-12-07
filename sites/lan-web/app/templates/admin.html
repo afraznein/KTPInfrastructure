@@ -17,7 +17,24 @@
     </header>
     <div class="chapter-body">
 
-      <h3>Event control · {{ stats_edition }}</h3>
+      <h2 id="run-sheet" style="margin-top:0;">Run sheet · {{ stats_edition }}</h2>
+      <p style="font-size:13px;color:var(--ink-faint);margin:0 0 8px;">The weekend in order. The marked step is where the event is now;
+        each links to the page that moves it on. Event pages stay hidden from the public until the schedule is drawn, so work from here.</p>
+      <ol class="run-sheet">
+        {% for s in run_sheet %}
+        <li class="rs-step{{ ' rs-done' if s.done }}{{ ' rs-now' if s.current }}"{% if s.current %} aria-current="step"{% endif %}>
+          <span class="rs-mark">{{ 'NOW' if s.current else ('done' if s.done else '') }}</span>
+          <strong>{{ s.title }}</strong> <span class="rs-state">· {{ s.state }}</span>
+          {% for n, what in s.counts if n %}<span class="rs-count"><strong>{{ n }}</strong> {{ what }}</span>{% endfor %}
+          <span class="rs-go">{% if s.link %}<a href="{{ url_for(s.link) }}">{{ s.action }}</a>{% else %}<a href="#event-control">{{ s.action }}</a>{% endif %}</span>
+        </li>
+        {% endfor %}
+      </ol>
+      <p style="font-size:13px;">During matches: <a href="{{ url_for('stations') }}">station board</a> ·
+        <a href="{{ url_for('watch') }}">watch page</a> · <a href="{{ url_for('admin_captain_dms') }}">captain DMs</a> ·
+        <a href="{{ url_for('audit_log') }}">result audit</a> · <a href="{{ url_for('awards') }}">awards voting</a></p>
+
+      <h3 id="event-control">Event control · {{ stats_edition }}</h3>
       <table>
         <tbody>
           <tr><td>Teams / players</td><td>{{ teams|length }} teams · {{ total_players }} players</td></tr>
@@ -32,7 +49,6 @@
           <tr><td>Final placements</td><td><a href="{{ url_for('placements') }}">publish final standing</a></td></tr>
         </tbody>
       </table>
-      <p style="font-size:13px;color:var(--ink-faint);">Order of operations: build rosters → map-skip poll → seeding poll → close + compute seeds → generate Saturday matches → report results → generate bracket.</p>
 
       {% if result_flags %}
       <h3 style="margin-top:24px;color:var(--alert);">Results flagged as wrong ({{ result_flags|length }})</h3>
