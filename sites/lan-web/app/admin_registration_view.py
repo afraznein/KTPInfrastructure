@@ -28,6 +28,26 @@ def when(v) -> str:
     return f"{day}, {v.strftime('%I:%M %p').lstrip('0')}"
 
 
+DB_CLOCK = ("SELECT @@session.time_zone AS tz, @@system_time_zone AS sys, "
+            "TIMESTAMPDIFF(MINUTE, UTC_TIMESTAMP(), NOW()) AS off")
+
+
+def db_clock() -> str:
+    """The zone the database stamps its times in, as the database itself reports
+    it, with its offset from UTC right now. Empty when it cannot be read."""
+    from . import db
+    try:
+        row = db.query_one(DB_CLOCK)
+        off = int(row["off"])
+    except Exception:
+        return ""
+    tz = str(row.get("tz") or "")
+    if tz.upper() == "SYSTEM":
+        tz = f"the server's zone ({row.get('sys') or 'unnamed'})"
+    h, m = divmod(abs(off), 60)
+    return f"{tz}, UTC{'-' if off < 0 else '+'}{h}:{m:02d} at the moment"
+
+
 def names(teams: list[dict]) -> dict:
     """Discord id -> the name staff know them by, from the rosters on the page."""
     out = {}

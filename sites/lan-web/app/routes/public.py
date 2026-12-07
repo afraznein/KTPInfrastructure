@@ -217,6 +217,7 @@ def team_detail(request: Request, team_id: int):
         team=team,
         pending=pending,
         players=players,
+        short=registration.short_of(len(players)),
         # A team nobody has approved is not public, so it gets no public links.
         profile_urls={} if pending else roster_history.profile_urls([team_id], settings.edition),
         saturday=saturday,

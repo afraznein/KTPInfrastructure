@@ -63,7 +63,7 @@ def _schema() -> str:
     CREATE TABLE lan_players (
       id INTEGER PRIMARY KEY AUTOINCREMENT, edition TEXT NOT NULL, team_id INTEGER NOT NULL,
       discord_id INTEGER, discord_name TEXT, steam_id TEXT, display_name TEXT NOT NULL,
-      is_captain INTEGER NOT NULL DEFAULT 0, checked_in_at TEXT{uniq('lan_players')},
+      is_captain INTEGER NOT NULL DEFAULT 0, is_sub INTEGER NOT NULL DEFAULT 0, checked_in_at TEXT{uniq('lan_players')},
       FOREIGN KEY ({', '.join(cols)}) REFERENCES {ref} ({', '.join(refcols)}) ON DELETE CASCADE);
     CREATE TABLE lan_admin_audit (
       id INTEGER PRIMARY KEY AUTOINCREMENT, actor, actor_name, action, target, old_value, new_value);

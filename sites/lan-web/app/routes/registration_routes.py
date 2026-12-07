@@ -97,6 +97,7 @@ def _captain_page(request: Request, me: int, error: str = "", form: dict | None 
         ctx["reg"] = {**ctx["reg"], **reg.roster_status()}
         ctx["team"] = reg.team(mine["team_id"])
         ctx["players"] = reg.players(mine["team_id"])
+        ctx["short"] = reg.short_of(len(ctx["players"]))
         ctx["invites"] = reg.pending_invites(mine["team_id"]) if mine["is_captain"] else []
         _date_invites(ctx["invites"])
         ctx["used"] = reg.roster_used(mine["team_id"])
@@ -544,13 +545,15 @@ def admin_registration(request: Request):
     flagged = sum(1 for h in history["players"].values()
                   if roster_history.suspended(h["league"]))
     fee = paid.annotate(teams)
+    for t in teams:
+        t["short"] = reg.short_of(len(t["players"]))
     view = admin_registration_view
     show = request.query_params.get("show") or "all"
     show = show if show in view.SHOWS else "all"
     q = (request.query_params.get("q") or "").strip()[:80]
     ctx.update(reg=reg.status(), teams=view.pick(teams, q, show), all_teams=len(teams), fee=fee,
                seats=reg.seats(), q=q, show=show, shows=view.SHOWS, when=view.when,
-               known=view.names(teams), reason_max=view.REASON_MAX,
+               known=view.names(teams), reason_max=view.REASON_MAX, db_clock=view.db_clock(),
                history=history, id64_of=roster_history.id64_of, league_flagged=flagged,
                links=request.session.pop(FLASH, None) or [],
                confirmed=sum(len(t["players"]) for t in teams),

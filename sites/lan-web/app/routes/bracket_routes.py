@@ -113,6 +113,7 @@ def bracket_page(request: Request):
         mm["fed"] = bool(feeders)
         first_matches.append(mm)
     n = bracket.active_count()
+    cap = stations.capacity()
     first = {"title": bracket.first_round_name(n),
              "time": first_matches[0]["time"] if first_matches else None,
              "bo": first_matches[0]["best_of"] if first_matches else 3, "matches": first_matches}
@@ -148,9 +149,9 @@ def bracket_page(request: Request):
         upper_rounds=upper_rounds,
         consolation_rounds=consolation_rounds,
         consolation_tiers=consolation_tiers,
-        hand_layout=n in bracket.LAYOUTS,
-        sunday_timetable=bracket.sunday_timetable(n),
-        station_count=stations.capacity(),
+        hand_layout=bracket.hand_times(n, cap),
+        sunday_timetable=bracket.sunday_timetable(n, cap),
+        station_count=cap,
         tree_rows=max(4, len(first_matches), len(playin)),
         placement_bo3=any(m["bracket"] == "placement" and m["best_of"] == 3 for m in mats),
         champion=_champ(by.get("F")),

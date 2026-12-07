@@ -30,7 +30,8 @@
         the server's environment settings are only the defaults. A registered team is public only once approved.
         A new link for an invite replaces the old one, which stops working. Approvals, new links, removals and paid marks go in the
         <a href="{{ url_for('admin_audit_log') }}">staff action log</a>.
-        Paid is a flag staff set by hand once a fee is received off-site; no payment details are kept here.</p>
+        Paid is a flag staff set by hand once a fee is received off-site; no payment details are kept here.
+        {% if db_clock %}Times below with no zone (registered, approved, paid, link made) are on the database's clock: {{ db_clock }}.{% else %}Times below with no zone (registered, approved, paid, link made) are on the database's clock, whose zone could not be read just now.{% endif %}</p>
 
       <p style="font-size:12px;color:var(--ink-faint);">Under each confirmed player: earlier LAN teams, league stints, and whether the league
         has them suspended right now. A league suspension is shown for your decision and blocks nothing here; "unknown" means the league
@@ -62,6 +63,7 @@
         {% if not t.registered_by %}<span style="font-size:12px;color:var(--ink-faint);">staff-added</span>
         {% elif t.approved_at %}<span style="font-size:12px;color:var(--olive);">APPROVED</span>
         {% else %}<span style="font-size:12px;color:var(--alert);">PENDING</span>{% endif %}
+        {% if t.short %}<span class="short-badge" title="A team needs {{ t.short.need }} players to be seeded and drawn" style="font-family:var(--stencil);font-size:11px;letter-spacing:.12em;color:var(--alert);white-space:nowrap;">short ({{ t.short.have }} of {{ t.short.need }})</span>{% endif %}
         {% if t.registered_by and not t.approved_at %}
         <form method="post" action="{{ url_for('admin_registration_approve') }}" style="display:inline;margin-left:8px;">
           <input type="hidden" name="team_id" value="{{ t.id }}"><input type="hidden" name="approve" value="1">

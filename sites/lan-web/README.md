@@ -86,7 +86,9 @@ and nothing else about payment). Everything is scoped to `LAN_EDITION`.
 - Rosters lock on their own time, not at close: the edition record's roster lock,
   else `LAN_ROSTER_LOCK_AT`, else the event's first day. New teams stop at the first
   day. `LAN_MIN_ROSTER` (default 6) is what a team needs to be seeded and drawn;
-  `/teams` marks a smaller one "short (k of N)".
+  `/teams`, the team page, the captain's page and `/admin/registration` mark a
+  smaller one "short (k of N)". Staff adding a player on `/admin` can mark them a
+  substitute.
 - `LAN_TIMEZONE` (an IANA name such as `America/Denver`) sets the zone for page
   footers and staff Discord posts, with its own abbreviation and daylight saving.
   Unset, or a name the system does not know, keeps the fixed UTC-4 "EDT" stamp.
