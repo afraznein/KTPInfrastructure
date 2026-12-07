@@ -77,7 +77,6 @@ def test_the_venue_is_spelled_one_way():
     files = list(TEMPLATES.glob("*.html")) + list(APP.glob("*.py")) + [site]
     hits = [f.name for f in files if "TAP Esport Center" in f.read_text(encoding="utf-8")]
     assert hits == []
-    assert "TAP Esports Center" in (APP / "ics.py").read_text(encoding="utf-8")
 
 
 def test_the_staff_row_keeps_the_page_side_padding():

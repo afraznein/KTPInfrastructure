@@ -30,6 +30,18 @@
     </ul>
   </section>
   {% endif %}
+  {% if is_staff and batches %}
+  <section class="panel batches">
+    <h2>Batches</h2>
+    <p class="note">Staff only. Each night's run of the batch tool. A failed match has no report; fix its cause and rebuild that day with <code>--rerun</code>.</p>
+    <ul>
+    {% for b in batches %}
+      <li data-batch="{{ b.day }}">{{ b.day }} · {{ b.matches }} report{{ '' if b.matches == 1 else 's' }} · {% if b.released_at %}released by {{ b.released_by }}{% else %}preview{% endif %}{% if b.failed %} · <strong>{{ b.failed|length }} failed</strong>
+        <ul>{% for f in b.failed %}<li data-failed="{{ f.match_key }}"><code>{{ f.match_key }}</code> <span class="note">{{ f.reason or 'no reason recorded' }}</span></li>{% endfor %}</ul>{% endif %}</li>
+    {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
   {% if not days %}
   <section class="panel"><p class="note">No reports yet. Each day's reports appear the night after its last match.</p></section>
   {% endif %}
@@ -38,7 +50,7 @@
     <h2>{{ day }}</h2>
     <ul>
     {% for r in rows %}
-      <li><a href="{{ url_for('match_report_box', match_key=r.match_key) }}">{{ r.team_a }} vs {{ r.team_b }}</a> · {{ r.map_name|replace('dod_', '') }}{% if is_staff and r.released_at is none %}<span class="tag">unreleased</span>{% endif %}</li>
+      <li><a href="{{ url_for('match_report_box', match_key=r.match_key) }}">{{ r.team_a }} vs {{ r.team_b }}</a> · {{ r.map_name|replace('dod_', '') }}{% if is_staff and r.released_at is none %}<span class="tag">unreleased</span>{% endif %}{% if is_staff %}{% set n = notes.get(r.match_key) %}{% if n and n.fallback_names %}<span class="tag" data-fallback>fallback names: {{ n.fallback_names|join(', ') }}</span>{% endif %}{% if n and not n.linked %}<span class="tag" data-unlinked>no schedule or bracket row</span>{% endif %}{% endif %}</li>
     {% endfor %}
     </ul>
   </section>

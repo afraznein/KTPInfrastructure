@@ -1,0 +1,26 @@
+{% if next_match %}{% set nm = next_match %}
+<style>
+  .next-match { border:1px solid var(--wsdod-blue); border-radius:10px; padding:12px 14px; margin:0 0 20px; }
+  .next-match-tag { font-family:var(--stencil); letter-spacing:.14em; font-size:11px; color:var(--wsdod-blue); text-transform:uppercase; }
+  .next-match-what { margin:4px 0; color:var(--ink); overflow-wrap:anywhere; }
+  .next-match-facts { margin:0; font-family:var(--mono); font-size:12.5px; color:var(--olive); display:flex; flex-wrap:wrap; gap:4px 14px; }
+  .next-match-act { margin:10px 0 0; display:flex; flex-wrap:wrap; gap:8px; }
+  .next-match-act .btn { min-height:40px; display:inline-flex; align-items:center; }
+</style>
+<aside class="next-match" aria-label="Your next match">
+  <span class="next-match-tag">Your next match</span>
+  <p class="next-match-what"><b>{{ nm.stage }} · {{ nm.label }}</b>
+    against <b>{{ nm.opponent or 'an opponent still to be decided' }}</b></p>
+  <p class="next-match-facts">
+    {% if nm.time %}<span>{{ nm.time }} (allotted)</span>{% endif %}
+    <span>{% if nm.server %}Server {{ nm.server }}{% else %}Server not set yet{% endif %}</span>
+    <span>{% if nm.map %}Map {{ nm.map }}{% else %}Map not set yet{% endif %}</span>
+  </p>
+  {% if nm.report or nm.veto %}
+  <p class="next-match-act">
+    {% if nm.veto %}<a class="btn ghost small" href="{{ url_for('veto', mkey=nm.veto) }}">Map veto</a>{% endif %}
+    {% if nm.report %}<a class="btn small" href="{{ url_for(nm.page) }}#{{ nm.anchor }}">Report the score</a>{% endif %}
+  </p>
+  {% endif %}
+</aside>
+{% endif %}

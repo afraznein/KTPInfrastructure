@@ -4,6 +4,7 @@ from fastapi.responses import RedirectResponse
 from starlette.concurrency import run_in_threadpool
 
 from .. import admin_audit, auth, bracket, common, db, event_field, forfeits, notify, parse, result_flags, seeding, standings, stations
+from .. import next_match
 from .. import schedule as sched
 from ..config import edition
 from ..templating import templates
@@ -36,9 +37,9 @@ def schedule_page(request: Request):
         rounds=rounds,
         timetable=sched.saturday_timetable(plan=plan),
         round_times=sched.round_times(plan=plan),
-        comp_maps=sched.COMP_MAPS,
+        comp_maps=sched.map_pool(),
         n_rounds=len(rounds),
-        station_count=stations.match_capacity(),
+        station_count=stations.capacity(),
         first_round=bracket.first_round_name(field),
         n_teams=n, bye_seeds=bracket.bye_count(field), fmt=bracket.format_facts(field),
         seeds_locked=sched.seeds_locked(),
@@ -53,6 +54,7 @@ def schedule_page(request: Request):
         am_captain=bool(ident and ident["is_captain"]),
         preview=seeding.get_setting("preview_banner") == "1",
         auto_refresh=60,
+        next_match=next_match.for_ident(ident, ctx["is_admin"], ctx["schedule_drawn"]),
         result_notices=result_flags.notices("schedule", [
             dict(m, ref=m["id"], label=f"Round {m['round']}") for m in matches], ident),
     )
@@ -203,7 +205,7 @@ async def set_station(request: Request):
     match_id = parse.as_int(f.get("match_id"))
     if match_id is None:
         raise HTTPException(400, "match id required")
-    station = parse.bounded(f.get("station"), 1, stations.match_capacity())
+    station = parse.bounded(f.get("station"), 1, stations.capacity())
     sched.set_station(match_id, station)
     admin_audit.log_request(request, "schedule_station", f"match:{match_id}", None, station)
     if station:  # ping both captains: you're up on Server N

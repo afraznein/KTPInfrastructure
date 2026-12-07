@@ -24,7 +24,7 @@ def pool_maps() -> list[str]:
     """The veto map pool — the configured LAN map list. The sequence adapts to
     however many maps it holds."""
     from . import schedule as sched
-    return list(sched.COMP_MAPS)
+    return sched.map_pool()
 
 
 def sequence(pool_size: int, best_of: int = 3) -> list[dict]:

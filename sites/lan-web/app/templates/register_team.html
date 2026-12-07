@@ -47,7 +47,13 @@
     <div class="body">
       {% for l in links %}
       <p class="prose{{ ' mt16' if not loop.first }}"><b>{{ l.label }}</b></p>
-      <code class="linkbox mt8">{{ l.url }}</code>
+      <code class="linkbox mt8" id="invite-link-{{ loop.index }}">{{ l.url }}</code>
+      <p class="invite-share mt8">
+        <button class="btn small" type="button" data-copy-from="invite-link-{{ loop.index }}">Copy link</button>
+        <button class="btn ghost small" type="button" data-share-from="invite-link-{{ loop.index }}"
+                data-share-title="{{ team.name }} invite for {{ l.label }}" hidden>Share</button>
+        <span class="hint" data-copy-status role="status"></span>
+      </p>
       {% endfor %}
       <p class="hint mt16">Each link adds one player to your team and stops working when it is used,
         when registration closes, or when you send a new one. Send it to the player directly.</p>
@@ -107,12 +113,15 @@
       <div class="head">Players <span class="n">{{ players|length }} confirmed · {{ invites|length }} invited</span></div>
       <div class="body">
         {{ rh.unavailable_note(history) }}
+        <p class="hint">Entry fee: {{ 'staff mark each player paid when they receive it' if mine.is_captain else 'staff mark you paid when they receive it' }}.
+          {{ payment_info or 'Payment details to come.' }}</p>
         <ol class="roster">
           {% for p in players %}
           <li><span class="num">{{ loop.index }}</span>
             <span class="nm">{{ p.display_name }}</span>
             {% if p.is_captain %}<span class="cpt">CPT</span>{% elif p.is_sub %}<span class="sub">SUB</span>{% endif %}
             <span class="end"><span class="pill ok">confirmed</span>
+            {% if mine.is_captain or p.id == mine.id %}<span class="pill {{ 'ok' if p.paid_at else 'warn' }}">{{ 'paid' if p.paid_at else 'unpaid' }}</span>{% endif %}
             {% if mine.is_captain and not p.is_captain and reg.open %}
               <form method="post" action="{{ url_for('register_player_remove') }}"
                     data-confirm="Remove this player from the roster? Anything staff marked against them on it, such as the entry fee, is cleared with them.">
@@ -124,6 +133,7 @@
           <li><span class="num">·</span>
             <span class="nm">{{ i.label }}</span>
             {% if i.is_sub %}<span class="sub">SUB</span>{% endif %}
+            {% if i.made %}<span class="hint">{{ i.made }}</span>{% endif %}
             <span class="end"><span class="pill warn">invited</span>
             {% if reg.open %}
               <form method="post" action="{{ url_for('register_invite_resend') }}"
@@ -233,4 +243,5 @@
 {% endif %}
 
 {% include "_reg_next.html" %}
+{% if links %}<script src="{{ url_for('static', path='invite_share.js') }}" defer></script>{% endif %}
 {% endblock %}

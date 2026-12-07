@@ -10,7 +10,7 @@ from starlette.middleware.sessions import SessionMiddleware
 
 from . import errors, security, site_gate, uploads
 from .routes import report_routes, terms_routes
-from .config import secret_key_problem, settings
+from .config import edition_label, secret_key_problem, settings
 from .routes import (admin_routes, api_routes, auth_routes, bracket_routes,
                      checkin_routes, demo_routes, extras_routes, free_agent_routes,
                      mappoll_routes, match_routes, placements_routes, poll_routes, public,
@@ -30,7 +30,9 @@ for _spool_dir in (settings.photo_dir, settings.demo_dir):
     except OSError:
         pass
 
-app = FastAPI(title="WSDoD LAN 2026", root_path=settings.root_path)
+# From the environment only: no database is reachable at import.
+app = FastAPI(title=f"WSDoD LAN {settings.edition_name or edition_label(settings.edition)}",
+              root_path=settings.root_path)
 errors.install(app)
 app.add_middleware(security.NoSniffMiddleware)
 
