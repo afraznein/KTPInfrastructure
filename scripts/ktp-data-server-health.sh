@@ -1431,9 +1431,11 @@ fi
 # >>> ktp-grants -- extracted verbatim by tests/unit/test_health_grants.py
 # Ungranted table names on stdin, one per line; prints only the unexpected ones.
 # Pure text, no database, so the policy is testable without privileges.
+# The evidence-set pair holds per-session file hashes, a cross-account linkage key.
 grants_unexpected() {
     grep -vE '(_bak|_snap|_snapshot|_dups_bak)(_tzfix)?_[0-9]{8}$|_snap_[a-z0-9]+_[0-9]{8}$' \
     | grep -vxE 'ktp_ac_download_tokens|ktp_ac_session_tokens|ktp_ac_web_tokens|ktp_ac_first_login_grants|ktp_ac_players|ktp_ac_detector_review_notes|ktp_ac_identity_review_notes' \
+    | grep -vxE 'ktp_ac_session_evidence_sets|ktp_ac_standing_disposition_bindings' \
     || true
 }
 # <<< ktp-grants
