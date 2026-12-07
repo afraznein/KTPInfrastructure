@@ -267,7 +267,7 @@ DRIFT 1, TEMPLATED 1, EXTERNAL 5, MATCH 164 (11 of them RETIRED).
 - `/opt/lan-web/app/common.py` `f36b2418` = `KTPInfrastructure:sites/lan-web/app/common.py` @ `8a1372db61` (read 2026-12-06)
 - `/opt/lan-web/app/config.py` `795f90cc` = `KTPInfrastructure:sites/lan-web/app/config.py` @ `13f7e5fdb8` (deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07)
 - `/opt/lan-web/app/db.py` `4886535f` = `KTPInfrastructure:sites/lan-web/app/db.py` @ `5cc14ecdc0`
-- `/opt/lan-web/app/demos.py` `e3c07c2c` = `KTPInfrastructure:sites/lan-web/app/demos.py` @ `7f40a0ba42` (read 2026-12-06)
+- `/opt/lan-web/app/demos.py` `e3c07c2c` = `KTPInfrastructure:sites/lan-web/app/demos.py` @ `7f40a0ba42` (read 2026-12-06) SUPERSEDED by the report page's demo list until the next lan-web deploy and host read
 - `/opt/lan-web/app/errors.py` `fcb9941b` = `KTPInfrastructure:sites/lan-web/app/errors.py` @ `823a5829f6` (new row; deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07)
 - `/opt/lan-web/app/event_field.py` `11d22b76` = `KTPInfrastructure:sites/lan-web/app/event_field.py` @ `b4545b48db` (new row; deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07)
 - `/opt/lan-web/app/forfeits.py` `002b4831` = `KTPInfrastructure:sites/lan-web/app/forfeits.py` @ `7f40a0ba42` (new row; deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07)
@@ -276,7 +276,7 @@ DRIFT 1, TEMPLATED 1, EXTERNAL 5, MATCH 164 (11 of them RETIRED).
 - `/opt/lan-web/app/identity.py` `c0acaedf` = `KTPInfrastructure:sites/lan-web/app/identity.py` @ `2ad0119394` (new row; deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07)
 - `/opt/lan-web/app/main.py` `c2bcacf0` = `KTPInfrastructure:sites/lan-web/app/main.py` @ `eadca5086e` (deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07)
 - `/opt/lan-web/app/mapskip.py` `1f8e8fbd` = `KTPInfrastructure:sites/lan-web/app/mapskip.py` @ `318171e49b` (deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07)
-- `/opt/lan-web/app/match_reports.py` `f0c7de72` = `KTPInfrastructure:sites/lan-web/app/match_reports.py` @ `d7e78c4110` (new row; deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07)
+- `/opt/lan-web/app/match_reports.py` `f0c7de72` = `KTPInfrastructure:sites/lan-web/app/match_reports.py` @ `d7e78c4110` (new row; deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07) SUPERSEDED by the report page's demo list until the next lan-web deploy and host read
 - `/opt/lan-web/app/match_slugs.py` `ff3a4125` = `KTPInfrastructure:sites/lan-web/app/match_slugs.py` @ `a12be3e8f9`
 - `/opt/lan-web/app/match_stats.py` `e9e9648d` = `KTPInfrastructure:sites/lan-web/app/match_stats.py` @ `a12be3e8f9`
 - `/opt/lan-web/app/next_match.py` `3cf5584a` = `KTPInfrastructure:sites/lan-web/app/next_match.py` @ `8e00f30214` (new row; deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07)

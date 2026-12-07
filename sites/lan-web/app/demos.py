@@ -45,6 +45,24 @@ def listing(team: int | None = None, ed: str | None = None) -> list[dict]:
     return rows
 
 
+def for_report(ed: str, schedule_id: int | None, bracket_id: int | None) -> list[dict]:
+    """Uploaded demos attached to the game or series a report was linked to,
+    oldest first. A bracket demo is attached to the series, so every map of it
+    lists the same ones."""
+    cols = ("SELECT d.id, d.alias, d.original_filename, d.size_bytes, t.name AS team_name "
+            "FROM lan_demos d LEFT JOIN lan_teams t ON t.id = d.team_id ")
+    if schedule_id:
+        return db.query_all(
+            cols + "WHERE d.edition=%s AND d.stored_name IS NOT NULL AND d.schedule_id=%s "
+            "ORDER BY d.uploaded_at, d.id", (ed, schedule_id))
+    if bracket_id:
+        return db.query_all(
+            cols + "JOIN lan_bracket b ON b.edition = d.edition AND b.mkey = d.bracket_mkey "
+            "WHERE d.edition=%s AND d.stored_name IS NOT NULL AND b.id=%s "
+            "ORDER BY d.uploaded_at, d.id", (ed, bracket_id))
+    return []
+
+
 def team_matches(team_id) -> list[dict]:
     """Matches this team played, as the {value, label} pairs the attach dropdown
     and /api/session both offer. 'sat:<id>' / 'bkt:<mkey>' round-trips to

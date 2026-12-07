@@ -46,7 +46,8 @@ def report_row(match_key: str, staff: bool, published: bool) -> dict | None:
     clause, params = _visible(staff, published)
     return db.query_one(
         "SELECT r.match_key, r.edition, r.day, r.map_name, r.team_a, r.team_b, "
-        "r.contract_version, r.payload, b.released_at FROM lan_match_reports r "
+        "r.contract_version, r.payload, r.schedule_id, r.bracket_id, b.released_at "
+        "FROM lan_match_reports r "
         "JOIN lan_report_batches b ON b.edition = r.edition AND b.day = r.day "
         "WHERE r.match_key=%s" + clause,
         (match_key, *params))
