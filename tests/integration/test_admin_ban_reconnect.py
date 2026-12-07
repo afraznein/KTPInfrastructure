@@ -51,13 +51,14 @@ CONTROL_ID = "STEAM_0:1:999999902"
 _REPLY = re.compile(r"KTP_AUDIT_TEST: (?P<kind>\w+) sid=(?P<sid>\S+) (?P<key>\w+)=(?P<value>\w+)")
 
 
+# SteamIDs are quoted: the engine tokenizer splits a bare one at each colon.
 def _hook(hlds, cmd: str, kind: str) -> dict | None:
     m = _REPLY.search(hlds.rcon(cmd))
     return m.groupdict() if m and m.group("kind") == kind else None
 
 
 def _join(hlds, sid: str) -> str:
-    reply = _hook(hlds, f"amx_ktp_audit_test_join {sid}", "join")
+    reply = _hook(hlds, f'amx_ktp_audit_test_join "{sid}"', "join")
     assert reply and reply["sid"] == sid, f"no join verdict for {sid}"
     return reply["value"]
 
@@ -67,7 +68,7 @@ def _wait_join_hook(hlds, timeout: float) -> None:
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
         try:
-            if _hook(hlds, f"amx_ktp_audit_test_join {CONTROL_ID}", "join"):
+            if _hook(hlds, f'amx_ktp_audit_test_join "{CONTROL_ID}"', "join"):
                 return
         except Exception:
             pass
@@ -84,16 +85,16 @@ def admin_audit_session(hlds):
     if _stage_manifest.as_tuple(version) < _stage_manifest.as_tuple(FLOOR):
         pytest.skip(f"{DISPLAY_NAME} {version} predates plugin-side ban enforcement ({FLOOR}); "
                     f"an in-game ban there is only a kick.")
-    if not _hook(hlds, f"amx_ktp_audit_test_join {CONTROL_ID}", "join"):
+    if not _hook(hlds, f'amx_ktp_audit_test_join "{CONTROL_ID}"', "join"):
         pytest.skip(f"{DISPLAY_NAME} {version} has no amx_ktp_audit_test_* hooks. OWED: a "
                     f"KTP_TEST_MODE KTPAdminAudit build with them (see this file's docstring), "
                     f"staged on the runner; Tier 2 has no client with a SteamID.")
     # A failed earlier run can leave the test ban in the record file, which outlives restarts.
-    hlds.rcon(f"amx_ktp_audit_test_unban {BANNED_ID}")
+    hlds.rcon(f'amx_ktp_audit_test_unban "{BANNED_ID}"')
     try:
         yield version
     finally:
-        hlds.rcon(f"amx_ktp_audit_test_unban {BANNED_ID}")
+        hlds.rcon(f'amx_ktp_audit_test_unban "{BANNED_ID}"')
 
 
 @pytest.fixture()
@@ -105,7 +106,7 @@ def admin_audit(hlds):
 def test_in_game_ban_is_refused_on_reconnect(hlds, admin_audit):
     assert _join(hlds, BANNED_ID) == "none", "precondition: the test id is already banned"
 
-    ban = _hook(hlds, f"amx_ktp_audit_test_ban {BANNED_ID} 0", "ban")
+    ban = _hook(hlds, f'amx_ktp_audit_test_ban "{BANNED_ID}" 0', "ban")
     assert ban and ban["value"] == "1", f"the ban was not recorded: {ban!r}"
 
     assert _join(hlds, BANNED_ID) == "admin", "a banned id is let back in"
@@ -116,6 +117,6 @@ def test_in_game_ban_is_refused_on_reconnect(hlds, admin_audit):
     _wait_join_hook(hlds, scaled(60.0))
     assert _join(hlds, BANNED_ID) == "admin", "the ban did not survive a map change"
 
-    unban = _hook(hlds, f"amx_ktp_audit_test_unban {BANNED_ID}", "unban")
+    unban = _hook(hlds, f'amx_ktp_audit_test_unban "{BANNED_ID}"', "unban")
     assert unban and unban["value"] == "1", f"the unban did not clear the ban: {unban!r}"
     assert _join(hlds, BANNED_ID) == "none", "an unbanned id is still refused"
