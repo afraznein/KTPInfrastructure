@@ -9,7 +9,7 @@ def test_bo3_sequence_pool8():
     assert acts.count("pick") == 2
     assert acts.count("decider") == 1
     assert s[0] == {"actor": "TS", "action": "ban"}        # TS opens
-    assert s[-1] == {"actor": "TS", "action": "decider"}   # TS controls the decider side
+    assert s[-1] == {"actor": "LS", "action": "decider"}   # LS banned last, so LS takes the decider side
 
 
 def test_bo1_sequence_pool8():
@@ -19,7 +19,7 @@ def test_bo1_sequence_pool8():
     assert acts.count("pick") == 0
     assert acts.count("decider") == 1
     assert s[0]["actor"] == "TS"                            # top seed bans first
-    assert s[-1] == {"actor": "LS", "action": "decider"}   # lower seed picks the side
+    assert s[-1] == {"actor": "TS", "action": "decider"}   # TS banned last, so TS picks the side
     ban_actors = [x["actor"] for x in s if x["action"] == "ban"]
     assert ban_actors == ["TS", "LS", "TS", "LS", "TS", "LS", "TS"]   # strict alternation
 
