@@ -72,10 +72,10 @@ def every_instance():
     return [(hk, p) for hk, info in sw.d2f.SERVERS.items() for p in info["ports"]]
 
 
-def test_the_real_table_pins_matchhandler_0_10_192_to_curl_1_4_0():
+def test_the_real_table_pins_matchhandler_0_10_192_to_curl_1_4_x():
     d, = [d for d in sw.MODULE_DEPENDENCIES if d.plugin == MH]
     assert (d.plugin, d.min_version, d.module) == (MH, "0.10.192", CURL)
-    assert d.allowed_md5 == frozenset({"cdbb655bd66d58075eedca627ceffd01"})
+    assert d.allowed_md5 == frozenset({"cdbb655bd66d58075eedca627ceffd01", "2d6bae678c22db65660645b6d7f57a69"})
     assert "6de9919edc2aa3a0abf39e0868fe580c" not in d.allowed_md5
 
 

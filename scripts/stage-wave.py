@@ -782,8 +782,11 @@ class ModuleDependency(NamedTuple):
     debug_symbol: Optional[str] = None  # applies to any build carrying this function
 
 
-# KTPAMXXCurl 1.4.0, the fleet-versions soak build.
-CURL_1_4_0_MD5 = frozenset({"cdbb655bd66d58075eedca627ceffd01"})
+# KTPAMXXCurl 1.4.0 (the NY 27019 soak build) and 1.4.1, its replacement.
+CURL_1_4_MD5 = frozenset({
+    "cdbb655bd66d58075eedca627ceffd01",  # 1.4.0
+    "2d6bae678c22db65660645b6d7f57a69",  # 1.4.1
+})
 
 # A plugin build that only works on top of a specific module build. The native
 # gate cannot see these: the natives resolve on the old module, and the plugin
@@ -792,7 +795,7 @@ MODULE_DEPENDENCIES = (
     ModuleDependency(
         plugin="KTPMatchHandler.amxx", min_version="0.10.192",
         module="amxxcurl_ktp_i386.so",
-        allowed_md5=CURL_1_4_0_MD5,
+        allowed_md5=CURL_1_4_MD5,
         why="it turns TLS verification on, and an older curl module fails every "
             "Discord and AC call it makes with code 77"),
     # The consumers' own versions say nothing about which include they were
@@ -801,7 +804,7 @@ MODULE_DEPENDENCIES = (
     ModuleDependency(
         plugin="*.amxx", min_version=None,
         module="amxxcurl_ktp_i386.so",
-        allowed_md5=CURL_1_4_0_MD5,
+        allowed_md5=CURL_1_4_MD5,
         why="it was built against the ktp_discord.inc that verifies the relay's "
             "certificate, and an older curl module fails every Discord call with code 77",
         debug_symbol="ktp_discord_curl_tls"),
