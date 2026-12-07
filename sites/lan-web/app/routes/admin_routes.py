@@ -9,12 +9,13 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import RedirectResponse
 from starlette.concurrency import run_in_threadpool
 
-from .. import (admin_audit, audit, auth, bracket, captain_reach, common, db, mapskip,
-                notify, parse, seeding)
+from .. import (admin_audit, admin_runsheet, audit, auth, bracket, captain_reach, common, db,
+                mapskip, notify, paid, parse, placements, seeding)
 from .. import registration as reg
 from .. import schedule as sched
 from ..config import edition_name, settings
 from ..templating import templates
+from . import checkin_routes
 
 router = APIRouter()
 
@@ -117,13 +118,21 @@ def _open_result_flags() -> list[dict]:
         return []
 
 
+def field_not_checked_in(teams: list[dict], drawn: bool) -> int:
+    """Teams the check-in board lists (event_field.where(): the drawn teams once a schedule
+    exists, else every non-pending one) that have not checked in."""
+    field = [t for t in teams if t["scheduled"]] if drawn else [t for t in teams if not t["pending"]]
+    return sum(1 for t in field if not t.get("checked_in_at"))
+
+
 @router.get("/admin", name="admin")
 def admin_home(request: Request):
     me = auth.require_admin(request)
     teams = db.query_all(
-        "SELECT id, name, tag, seed, registered_by, approved_at FROM lan_teams WHERE edition=%s "
-        "ORDER BY COALESCE(seed, 999), name", (settings.edition,))
-    scheduled = {i for m in sched.get_matches() for i in (m["team_a_id"], m["team_b_id"])}
+        "SELECT id, name, tag, seed, registered_by, approved_at, checked_in_at FROM lan_teams "
+        "WHERE edition=%s ORDER BY COALESCE(seed, 999), name", (settings.edition,))
+    matches = sched.get_matches()
+    scheduled = {i for m in matches for i in (m["team_a_id"], m["team_b_id"])}
     for t in teams:
         t["pending"] = bool(t.get("registered_by")) and not t.get("approved_at")
         t["scheduled"] = t["id"] in scheduled
@@ -133,13 +142,28 @@ def admin_home(request: Request):
             (t["id"],),
         )
     admins, admin_candidates = _staff_view(int(me))
+    fee = paid.annotate(teams)
+    published = {f: seeding.is_published(f) for f in (
+        "seeding_results_published", "map_skip_results_published", "schedule_sat_published",
+        "schedule_sun_published", "stats_published", "awards_published")}
+    skip_map = mapskip.locked_skip_map()
+    run_sheet = admin_runsheet.build(
+        reg=reg.status(), teams=len(teams), pending=sum(1 for t in teams if t["pending"]),
+        unpaid=fee["unpaid"], checkin_open=checkin_routes.is_open(),
+        not_checked_in=field_not_checked_in(teams, drawn=bool(matches)),
+        skip_poll_open=mapskip.poll_is_open(), skip_map=skip_map,
+        seed_poll_open=seeding.poll_is_open(), seeds_locked=sched.seeds_locked(),
+        matches=matches, bracket_rows=bracket.get_bracket(),
+        champion=placements.bracket_champion(), placements_set=bool(placements.get_placements()),
+        stats_published=published["stats_published"], awards_published=published["awards_published"])
     ctx = common.base_ctx(request, "admin")
     ctx.update(
         teams=teams,
         total_players=sum(len(t["players"]) for t in teams),
+        run_sheet=run_sheet,
         poll_open=seeding.poll_is_open(),
         map_skip_poll_open=mapskip.poll_is_open(),
-        skip_map=mapskip.locked_skip_map(),
+        skip_map=skip_map,
         seeds_locked=sched.seeds_locked(),
         matches_generated=sched.matches_exist(),
         bracket_generated=bracket.bracket_exists(),
@@ -148,13 +172,13 @@ def admin_home(request: Request):
         announcement=seeding.get_setting("announcement") or "",
         crosspost_configured=bool(settings.discord_webhook_url),
         crosspost_result=request.query_params.get("dw"),
-        seeding_published=seeding.is_published("seeding_results_published"),
-        map_skip_published=seeding.is_published("map_skip_results_published"),
-        schedule_sat_published=seeding.is_published("schedule_sat_published"),
-        schedule_sun_published=seeding.is_published("schedule_sun_published"),
-        stats_published=seeding.is_published("stats_published"),
+        seeding_published=published["seeding_results_published"],
+        map_skip_published=published["map_skip_results_published"],
+        schedule_sat_published=published["schedule_sat_published"],
+        schedule_sun_published=published["schedule_sun_published"],
+        stats_published=published["stats_published"],
         stats_edition=edition_name(),
-        awards_published=seeding.is_published("awards_published"),
+        awards_published=published["awards_published"],
         result_flags=_open_result_flags(),
     )
     return templates.TemplateResponse(request, "admin.html", ctx)

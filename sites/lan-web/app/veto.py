@@ -1,12 +1,13 @@
 """Map pick/ban veto for bracket matches — captain-driven, turn-gated.
 
-KTP TS-advantage model, for both series lengths:
-- BO3: bans = pool - 3 (two map picks + one decider). The top seed (TS) bans
-  first AND last so it controls the decider; the lower seed (LS) fills the bans
-  in the middle. The team that PICKS a map also picks its side; TS picks the
-  decider's side.
-- BO1: alternate bans down to one map (TS bans first); the lower seed (LS) picks
-  the side of the single remaining map.
+The league's sequence (keep-the-prac `src/features/veto/sequence.ts`), for both
+series lengths: bans = pool - series, picks = series - 1. With picks, two front
+bans (TS then LS); with none, every ban is a front ban. Front bans and picks
+alternate from TS, back bans alternate from LS, and the decider's side goes to
+whoever banned last. The team that PICKS a map also picks its side.
+
+On the 7-map pool this is the old fixed rule exactly (BO3 decider to TS, BO1 to
+LS). Other pool sizes can hand the decider to the other seed.
 
 State is the replayed action log in lan_veto; when complete the maps are written
 to lan_bracket.map. Both are the running edition's: every edition reuses the
@@ -28,37 +29,23 @@ def pool_maps() -> list[str]:
 
 def sequence(pool_size: int, best_of: int = 3) -> list[dict]:
     """Ordered veto steps for `pool_size` maps. Each step: {actor, action}.
-
-    BO1: alternate bans (TS first) down to one map; LS picks its side.
-    BO3: TS bans first + last; LS bans the middle; two picks then a decider."""
-    if best_of == 1:
-        bans = pool_size - 1
-        if bans < 0:
-            return []
-        steps: list[dict] = []
-        actor = "TS"
-        for _ in range(bans):
-            steps.append({"actor": actor, "action": "ban"})
-            actor = "LS" if actor == "TS" else "TS"
-        steps.append({"actor": "LS", "action": "decider"})   # LS picks the side
-        return steps
-    bans = pool_size - 3
-    if bans < 0:
+    Mirrors the league's buildVetoSequence; change both together."""
+    picks = best_of - 1
+    bans = pool_size - best_of
+    if pool_size < 2 or best_of < 1 or bans < 0:
         return []
-    ts_bans = min(2, bans)
-    ls_bans = bans - ts_bans
+    front = bans if picks == 0 else min(2, bans)
     steps: list[dict] = []
-    if ts_bans >= 1:
-        steps.append({"actor": "TS", "action": "ban"})      # TS opens
-    if ls_bans >= 1:
-        steps.append({"actor": "LS", "action": "ban"})      # one LS ban before picks
-    steps.append({"actor": "TS", "action": "pick"})
-    steps.append({"actor": "LS", "action": "pick"})
-    for _ in range(max(0, ls_bans - 1)):                    # remaining LS bans
-        steps.append({"actor": "LS", "action": "ban"})
-    if ts_bans >= 2:
-        steps.append({"actor": "TS", "action": "ban"})      # TS bans last -> controls decider
-    steps.append({"actor": "TS", "action": "decider"})
+    last_ban = None
+    for i in range(front):
+        last_ban = "TS" if i % 2 == 0 else "LS"
+        steps.append({"actor": last_ban, "action": "ban"})
+    for i in range(picks):
+        steps.append({"actor": "TS" if i % 2 == 0 else "LS", "action": "pick"})
+    for i in range(bans - front):
+        last_ban = "LS" if i % 2 == 0 else "TS"
+        steps.append({"actor": last_ban, "action": "ban"})
+    steps.append({"actor": last_ban or "TS", "action": "decider"})
     return steps
 
 
@@ -165,6 +152,32 @@ def act(mkey: str, by_discord, mapname, side):
     if after["complete"]:
         from . import bracket
         bracket.set_map(mkey, " / ".join(after["result_maps"])[:96] or None)
+
+
+def undo_last(mkey: str, step_no: int, staff_request=None) -> dict:
+    """Staff: take back the most recent step, which must be `step_no` (the one
+    the confirm named). A finished veto's maps come off the bracket with it."""
+    from . import admin_audit, db
+    st = get_state(mkey)
+    if not st or not st.get("ready") or not st["actions"]:
+        raise ValueError("There is no veto step to undo.")
+    last = st["actions"][-1]
+    if last["step_no"] != step_no:
+        raise ValueError("The veto moved on since you loaded the page; reload and check the log.")
+    ed = edition()
+    where = ("lan_veto", "mkey=%s AND edition=%s AND step_no=%s", (mkey, ed, step_no))
+    what = " ".join(str(x) for x in (last["actor"], last["action"], last.get("map"), last.get("side")) if x)
+    stmts = []
+    if staff_request is not None:
+        # Written only while the step is still there, so a double-submit logs once.
+        stmts.append(admin_audit.guarded_stmt_request(
+            staff_request, "veto_undo", f"bracket:{mkey}", what, None,
+            table=where[0], where=where[1], where_params=where[2]))
+    if st["complete"]:
+        stmts.append(("UPDATE lan_bracket SET `map`=NULL WHERE mkey=%s AND edition=%s", (mkey, ed)))
+    stmts.append((f"DELETE FROM {where[0]} WHERE {where[1]}", where[2]))
+    db.execute_all(stmts)
+    return last
 
 
 def reset(mkey: str, staff_request=None):

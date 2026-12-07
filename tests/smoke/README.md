@@ -286,7 +286,7 @@ Naming hints:
   AMXX's `%-12.11s` format string produces.
 
 The reusable workflow knows to skip checking out the caller's own repo
-(it's already checked out by `actions/checkout@v4` against the trigger
+(it's already checked out by `actions/checkout@v6` against the trigger
 context). Per-project repos do not need to special-case anything else.
 
 The composite action `compile-amx` at `.github/actions/compile-amx/` is
