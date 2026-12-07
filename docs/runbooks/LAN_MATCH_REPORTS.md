@@ -9,9 +9,9 @@ from `scripts/build_public_report_v1.py` (report contract 1.3.0).
 - **One batch per day, after that day's last match.** Never per match, and
   never while a game is live: the tool refuses if any half is still open on
   the stats box.
-- **Official `.ktp` matches only.** A scrim, a 12-man, a draft, an overtime
-  started on its own match id, or a match with no type recorded is held, not
-  published. `--include <match>` builds one on purpose.
+- **Official `.ktp` and `.ktpOT` matches only** (types 0 and 4, the league's
+  set). A scrim, a 12-man, a draft, a draft overtime, or a match with no type
+  recorded is held, not published. `--include <match>` builds one on purpose.
 - **One bad match does not stop the night.** A match with a half that never
   ended is held and the rest build. `--exclude <match>` holds any match by
   hand.

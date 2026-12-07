@@ -307,7 +307,7 @@ DRIFT 1, TEMPLATED 1, EXTERNAL 5, MATCH 164 (11 of them RETIRED).
 - `/opt/lan-web/app/veto.py` `655d8814` = `KTPInfrastructure:sites/lan-web/app/veto.py` @ `68c5d84b0a` (deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07)
 - `/opt/lan-web/migrate.py` `b35332b7` = `KTPInfrastructure:sites/lan-web/migrate.py` @ `a12be3e8f9`
 - `/opt/lan-web/tools/backfill_thumbs.py` `79033be3` = `KTPInfrastructure:sites/lan-web/tools/backfill_thumbs.py` @ `a12be3e8f9`
-- `/opt/lan-web/tools/build_lan_reports.py` `0956ef7b` = `KTPInfrastructure:sites/lan-web/tools/build_lan_reports.py` @ `169ac41e10` (new row; deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07)
+- `/opt/lan-web/tools/build_lan_reports.py` `0956ef7b` = `KTPInfrastructure:sites/lan-web/tools/build_lan_reports.py` @ `169ac41e10` (new row; deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07) SUPERSEDED by the `.ktpOT` report allowlist until the next lan-web deploy and host read
 - `/opt/lan-web/tools/lan_admin.py` `a381527f` = `KTPInfrastructure:sites/lan-web/tools/lan_admin.py` @ `d8ed5e7383`
 - `/opt/lan-web/tools/load_match_scoreboard.py` `660f84a9` = `KTPInfrastructure:sites/lan-web/tools/load_match_scoreboard.py` @ `e08d1e73dd` (read 2026-12-06)
 - `/opt/lan-web/tools/reset_for_event.py` `d0d54b9c` = `KTPInfrastructure:sites/lan-web/tools/reset_for_event.py` @ `7f40a0ba42` (read 2026-12-06)
