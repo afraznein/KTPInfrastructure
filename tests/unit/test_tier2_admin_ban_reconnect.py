@@ -9,6 +9,8 @@ check ignores the admin table (an in-game ban that is only a kick, as before
 
 from __future__ import annotations
 
+import shlex
+
 import pytest
 
 from tests.integration import test_admin_ban_reconnect as case
@@ -22,7 +24,7 @@ class FakeAdminAudit:
 
     def rcon(self, cmd: str) -> str:
         name, _, rest = cmd.partition(" ")
-        args = rest.split()
+        args = shlex.split(rest)  # the engine strips quotes, as here
         if name == "amx_ktp_versions":
             return f"KTP Admin Audit    {self.version}\n"
         if name == "changelevel":

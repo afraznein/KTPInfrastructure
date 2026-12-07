@@ -43,6 +43,8 @@ _STATE = re.compile(
 )
 # Practice polls the match every 5 s, both before the handoff and after it.
 _POLL_WINDOW = 15.0
+# One step of the %.2f the state line is printed with, plus float slack.
+_PRINT_STEP = 0.011
 
 
 def _state(hlds) -> dict:
@@ -89,7 +91,8 @@ def test_match_cancelled_before_live_restores_the_timelimit(hlds, practice):
             f"awaiting_match_live=0 here usually means the empty-server poll won the race "
             f"against setup_match"
         )
-        assert handed["saved"] == START_TIMELIMIT, handed
+        # The plugin prints saved_timelimit with %.2f, which AMXX can render 987.5 as 987.49.
+        assert abs(handed["saved"] - START_TIMELIMIT) <= _PRINT_STEP, handed
         assert _timelimit(hlds) == PRACTICE_TIMELIMIT, (
             "mp_timelimit was restored during pre-start, which can end the map before go-live")
 
