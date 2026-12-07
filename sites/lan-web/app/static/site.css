@@ -206,6 +206,12 @@ input[type="file"] { font-family: var(--mono); font-size: 0.78rem; color: var(--
 .reg-no { font-size: 0.78rem; color: var(--red-soft); font-weight: 700; text-align: right; }
 .reg-body { color: var(--text); }
 .regs-foot { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--rule); color: var(--faint); font-size: 0.78rem; }
+.rules-toc { margin: 0 0 22px; padding: 12px 14px; border: 1px solid var(--border); font-size: 0.9rem; }
+.rules-toc-label { display: block; margin-bottom: 6px; color: var(--faint); font-size: 0.78rem; text-transform: uppercase; letter-spacing: .08em; }
+.rules-toc ol { margin: 0; padding-left: 1.2em; }
+.rules-toc ol ol { display: flex; flex-wrap: wrap; gap: 2px 14px; padding-left: 0; list-style: none; font-size: 0.85rem; }
+.rules-toc a { display: inline-block; padding: 4px 0; }
+.chapter[id], .reg-section > h3[id] { scroll-margin-top: 80px; }
 
 /* ── Schedule and standings ─────────────────────────────────────────── */
 table.standings-sheet td:first-child { color: var(--red-soft); font-weight: 800; }
