@@ -74,8 +74,8 @@ TRIM_KEYS = {
 PAGE = {                       # slug, title, description
     "denver-2027": ("", "Philly 2027",
                     "The World Series of Day of Defeat returns to Philadelphia in 2027, "
-                    "at TAP Esports Center (Chinatown or University City, to be "
-                    "confirmed). Team registration is open, for up to 12 teams."),
+                    "at TAP Esports Center, Chinatown (924 Cherry St). "
+                    "Team registration is open, for up to 12 teams."),
     "philly-2026": ("2026", "Philly 2026",
                     "The World Series of Day of Defeat, Philadelphia 2026: "
                     "ten companies, 100 matches, full player stats, brackets and demos."),
