@@ -137,8 +137,8 @@ def admin_home(request: Request):
         t["pending"] = bool(t.get("registered_by")) and not t.get("approved_at")
         t["scheduled"] = t["id"] in scheduled
         t["players"] = db.query_all(
-            "SELECT id, display_name, discord_id, steam_id, is_captain "
-            "FROM lan_players WHERE team_id=%s ORDER BY is_captain DESC, display_name",
+            "SELECT id, display_name, discord_id, steam_id, is_captain, is_sub "
+            "FROM lan_players WHERE team_id=%s ORDER BY is_captain DESC, is_sub, display_name",
             (t["id"],),
         )
     admins, admin_candidates = _staff_view(int(me))
@@ -537,15 +537,18 @@ async def player_add(request: Request):
         raise HTTPException(400, "That Discord ID is not a number. Leave it empty, or paste "
                                  "only the digits.")
     is_cap = 1 if f.get("is_captain") else 0
+    is_sub = 1 if f.get("is_sub") else 0
+    if is_cap and is_sub:
+        raise HTTPException(400, "A captain cannot also be a substitute. Tick one or neither.")
     stmts = []
     if is_cap:  # one captain per team
         stmts.append(("UPDATE lan_players SET is_captain=0 WHERE team_id=%s", (team_id,)))
     stmts.append(
-        ("INSERT INTO lan_players (team_id, display_name, discord_id, steam_id, is_captain, edition) "
-         "VALUES (%s, %s, %s, %s, %s, %s)",
-         (team_id, display, discord, steam, is_cap, settings.edition)))
-    stmts.append(admin_audit.stmt_request(request, "player_add", f"team:{team_id}",
-                                          None, _player_note(display, steam, discord)))
+        ("INSERT INTO lan_players (team_id, display_name, discord_id, steam_id, is_captain, is_sub, "
+         "edition) VALUES (%s, %s, %s, %s, %s, %s, %s)",
+         (team_id, display, discord, steam, is_cap, is_sub, settings.edition)))
+    note = _player_note(display, steam, discord) + (" (sub)" if is_sub else "")
+    stmts.append(admin_audit.stmt_request(request, "player_add", f"team:{team_id}", None, note))
     try:
         db.execute_all(stmts)
     except db.IntegrityError as e:

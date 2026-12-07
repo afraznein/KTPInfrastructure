@@ -110,7 +110,8 @@
   </div>
   <div class="twocol">
     <div class="panel">
-      <div class="head">Players <span class="n">{{ players|length }} confirmed · {{ invites|length }} invited</span></div>
+      <div class="head">Players <span class="n">{{ players|length }} confirmed · {{ invites|length }} invited</span>
+        {% if short %}<span class="short-badge" title="A team needs {{ short.need }} players to be seeded and drawn" style="font-family:var(--stencil);font-size:11px;letter-spacing:.12em;color:var(--alert);white-space:nowrap;">short ({{ short.have }} of {{ short.need }})</span>{% endif %}</div>
       <div class="body">
         {{ rh.unavailable_note(history) }}
         <p class="hint">Entry fee: {{ 'staff mark each player paid when they receive it' if mine.is_captain else 'staff mark you paid when they receive it' }}.

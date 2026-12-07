@@ -183,7 +183,7 @@
           <tbody>
           {% for p in t.players %}
             <tr>
-              <td style="width:auto;color:var(--ink);">{% if p.is_captain %}<strong>CPT</strong> {% endif %}{{ p.display_name }}</td>
+              <td style="width:auto;color:var(--ink);">{% if p.is_captain %}<strong>CPT</strong> {% elif p.is_sub %}<strong>SUB</strong> {% endif %}{{ p.display_name }}</td>
               <td style="font-size:12px;color:var(--ink-faint);">discord {{ p.discord_id or '—' }} · steam {{ p.steam_id or '—' }}</td>
               <td class="adm-acts" style="width:14rem;">
                 {% if not p.is_captain %}
@@ -218,6 +218,7 @@
                  title="Staff override: a SteamID typed here is not proven by a Steam sign-in">
           <input name="discord_id" placeholder="discord id (optional)" aria-label="New player's Discord ID (optional)" style="width:11rem;">
           <label style="font-size:12px;"><input type="checkbox" name="is_captain"> captain</label>
+          <label style="font-size:12px;"><input type="checkbox" name="is_sub" value="1"> substitute</label>
           <button type="submit">Add player</button>
           <span style="font-size:12px;color:var(--ink-faint);">Staff override: a SteamID typed here is not proven by a Steam sign-in.</span>
         </form>

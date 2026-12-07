@@ -237,11 +237,16 @@ def _sunday_plan(matches: list[dict], capacity: int):
     for stage in stages:
         ms = [m for m in matches if m["stage"] == stage]
         d = max(m["best_of"] for m in ms)
+        # A round wider than the servers plays in waves; the next round waits for the last.
         for m in ms:
-            start[m["key"]] = t
-            take(t, m["best_of"])
-        rows.append((t, t + d, f"{stage_title(stage)} (BO{d})", "round"))
-        t += d
+            h = t
+            while not fits(h, m["best_of"]):
+                h += 1
+            start[m["key"]] = h
+            take(h, m["best_of"])
+        end = max(start[m["key"]] + m["best_of"] for m in ms)
+        rows.append((t, end, f"{stage_title(stage)} (BO{d})", "round"))
+        t = end
     food = t
     busy[food] = capacity
     rows.append((food, food + 1, "Food break", "break"))
@@ -268,15 +273,20 @@ def _sunday_plan(matches: list[dict], capacity: int):
             [(f"{at(lo)} – {at(hi)}", label, kind) for lo, hi, label, kind in rows])
 
 
-@lru_cache(maxsize=None)
-def generated_layout(n: int) -> dict:
+def generated_layout(n: int, capacity: int | None = None) -> dict:
     """A full layout for any n-team field, built on the hand-built layouts' rules.
 
     Main bracket = the largest power of two that fits. Seeds past the byes pair
     off in a BO1 Play-in (best remaining v worst), and the bracket follows the
     standard seed order. Every loser group is re-seeded best-v-worst by expected
-    seed and played down to exact places, so the result is a complete 1..N."""
+    seed and played down to exact places, so the result is a complete 1..N.
+    Timed for `capacity` matches at once; None is the venue's PCs alone."""
     from . import stations
+    return _generated_layout(n, stations.match_capacity() if capacity is None else capacity)
+
+
+@lru_cache(maxsize=None)
+def _generated_layout(n: int, capacity: int) -> dict:
     if not MIN_TEAMS <= n <= MAX_TEAMS:
         raise ValueError(f"Sunday supports {MIN_TEAMS}–{MAX_TEAMS} teams.")
     size = 1 << (n.bit_length() - 1)
@@ -362,7 +372,7 @@ def generated_layout(n: int) -> dict:
         classify(lost, base, title)
     placement.sort()
 
-    times, timetable = _sunday_plan(matches, stations.match_capacity())
+    times, timetable = _sunday_plan(matches, capacity)
     return {
         "matches": matches,
         "placement": placement,
@@ -376,13 +386,52 @@ def generated_layout(n: int) -> dict:
     }
 
 
-def layout_for(n: int) -> dict:
-    return LAYOUTS[n] if n in LAYOUTS else generated_layout(n)
+def _minutes(clock: str) -> int:
+    h, rest = clock.strip().split(":")
+    m, half = rest.split()
+    return (int(h) % 12 + (12 if half == "PM" else 0)) * 60 + int(m)
 
 
-def sunday_timetable(n: int | None = None) -> list[tuple[str, str, str]]:
-    n = active_count() if n is None else n
-    return generated_layout(n)["timetable"] if n not in LAYOUTS else SUNDAY_TIMETABLE
+def peak_matches(layout: dict) -> int:
+    """The most matches a layout's clock runs at once."""
+    best = {m["key"]: m["best_of"] for m in layout["matches"]}
+    spans = [(_minutes(t), _minutes(t) + 60 * best[k]) for k, t in layout["times"].items()]
+    return max(sum(1 for s, e in spans if s <= at < e) for at, _e in spans)
+
+
+@lru_cache(maxsize=None)
+def _retimed(n: int, capacity: int) -> dict:
+    times, timetable = _sunday_plan(LAYOUTS[n]["matches"], capacity)
+    return {**LAYOUTS[n], "times": times, "timetable": timetable}
+
+
+def hand_times(n: int, capacity: int | None = None) -> bool:
+    """Whether a hand-built layout keeps its published clock: it does unless it
+    would run more matches at once than there are servers."""
+    return n in LAYOUTS and (capacity is None or capacity >= peak_matches(LAYOUTS[n]))
+
+
+def layout_for(n: int, capacity: int | None = None) -> dict:
+    """capacity None is a what-if sized by the venue's PCs; the live field passes
+    the edition's servers (stations.capacity())."""
+    if n not in LAYOUTS:
+        return generated_layout(n, capacity)
+    return LAYOUTS[n] if hand_times(n, capacity) else _retimed(n, capacity)
+
+
+def live_capacity() -> int:
+    from . import stations
+    return stations.capacity()
+
+
+def sunday_timetable(n: int | None = None, capacity: int | None = None) -> list[tuple[str, str, str]]:
+    """The live field's day (servers) when n is None; a field of n is a what-if
+    unless a capacity is given."""
+    if n is None:
+        n, capacity = active_count(), live_capacity()
+    if hand_times(n, capacity):
+        return SUNDAY_TIMETABLE
+    return layout_for(n, capacity)["timetable"]
 
 
 def bye_count(n: int) -> int:
@@ -455,7 +504,7 @@ def active_count() -> int:
 
 
 def active_layout() -> dict:
-    return layout_for(active_count())
+    return layout_for(active_count(), live_capacity())
 
 
 def stage_order() -> list[str]:
