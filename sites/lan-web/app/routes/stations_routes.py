@@ -5,6 +5,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import RedirectResponse
 
 from .. import admin_audit, auth, common, db, parse, seeding, stations
+from . import public
 from ..config import edition
 from ..templating import templates
 
@@ -24,6 +25,8 @@ def stations_page(request: Request):
         logged_in=ctx["session_user"] is not None,
         is_admin=auth.is_admin(request),
         preview=seeding.get_setting("preview_banner") == "1",
+        feed_servers=[f["server"] for f in public.watch_feeds()],
+        pinned_server=public.pinned_server(),
         auto_refresh=30,  # projector/spectator board — refresh for non-admins
     )
     return templates.TemplateResponse(request, "stations.html", ctx)
@@ -162,4 +165,23 @@ async def stream_delete(request: Request):
         admin_audit.stmt_request(request, "stream_delete", f"stream:{stream_id}",
                                  f"{prior['label'] or '?'} / {prior['url'] or '-'}", None),
     ])
+    return RedirectResponse(request.url_for("stations"), status_code=303)
+
+
+@router.post("/admin/stream/featured", name="stream_featured")
+async def stream_featured(request: Request):
+    """Which server's match /watch puts above the stream; empty leaves it to the page."""
+    auth.require_admin(request)
+    f = await request.form()
+    raw = (f.get("server") or "").strip()
+    server = parse.as_int(raw) if raw else None
+    if raw and server not in [x["server"] for x in public.watch_feeds()]:
+        raise HTTPException(400, "Pick one of this edition's servers, or automatic.")
+    prior = public.pinned_server()
+    if prior != server:
+        db.execute_all([
+            seeding.set_setting_stmt(public.featured_key(), server or ""),
+            admin_audit.stmt_request(request, "featured_server", "watch",
+                                     str(prior) if prior else "auto", str(server) if server else "auto"),
+        ])
     return RedirectResponse(request.url_for("stations"), status_code=303)
