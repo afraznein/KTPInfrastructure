@@ -236,7 +236,7 @@ DRIFT 1, TEMPLATED 1, EXTERNAL 5, MATCH 138 (11 of them RETIRED).
 - `/opt/lan-web/app/audit.py` `548464d6` = `KTPInfrastructure:sites/lan-web/app/audit.py` @ `7f40a0ba42` (read 2026-12-06)
 - `/opt/lan-web/app/auth.py` `02905a07` = `KTPInfrastructure:sites/lan-web/app/auth.py` @ `c3a2650776` (read 2026-12-06)
 - `/opt/lan-web/app/awards.py` `c8b7ffc0` = `KTPInfrastructure:sites/lan-web/app/awards.py` @ `7f40a0ba42` (read 2026-12-06)
-- `/opt/lan-web/app/bracket.py` `0087c2c1` = `KTPInfrastructure:sites/lan-web/app/bracket.py` @ `7f40a0ba42` (read 2026-12-06)
+- `/opt/lan-web/app/bracket.py` `0087c2c1` = `KTPInfrastructure:sites/lan-web/app/bracket.py` @ `7f40a0ba42` (read 2026-12-06) SUPERSEDED by the Sunday-sized-by-servers change until the next lan-web deploy and host read
 - `/opt/lan-web/app/common.py` `f36b2418` = `KTPInfrastructure:sites/lan-web/app/common.py` @ `8a1372db61` (read 2026-12-06)
 - `/opt/lan-web/app/config.py` `c7fc36e2` = `KTPInfrastructure:sites/lan-web/app/config.py` @ `7f40a0ba42` (read 2026-12-06) SUPERSEDED by #1062 (roster rules) until the next lan-web deploy and host read
 - `/opt/lan-web/app/db.py` `4886535f` = `KTPInfrastructure:sites/lan-web/app/db.py` @ `5cc14ecdc0`
