@@ -34,7 +34,7 @@ import run_weekly as W
 
 def home_slot(key, binding, label):
     people = W.fetch(key, "game_match_player", "game_match_id,player_id,game_team",
-                     f"&game_match_id=eq.{binding['game_match_key']}")
+                     f"&game_match_id=eq.{binding['game_match_key']}", order="id")
     side_of = {p["player_id"]: p["game_team"] for p in people}
     votes = Counter(side_of[pid] for pid in binding["home_players"] if pid in side_of)
     if not votes:

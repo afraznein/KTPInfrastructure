@@ -62,7 +62,7 @@ def test_match_reports_are_fetched_a_few_at_a_time(monkeypatch):
 
     calls = []
 
-    def fake_fetch(key, table, select, extra=""):
+    def fake_fetch(key, table, select, extra="", **_):
         if table == "match_report":
             ids = extra.split("in.(", 1)[1].split(")", 1)[0].split(",")
             calls.append([i.strip('"') for i in ids])

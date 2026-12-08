@@ -31,8 +31,6 @@ import json
 import math
 import os
 import statistics
-import urllib.request
-import urllib.error
 from collections import Counter, defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
@@ -42,24 +40,15 @@ import match_binding as MB
 import performance as PF
 import dossier as DOSSIER
 import mmr_payload as MMRP
+import website_rest as WR
 
 HERE = Path(__file__).parent
 DATA = HERE / "data"
-PROJECT_URL = "https://yxpjfenpnwksvvquqlde.supabase.co"
 STEAM64_BASE = 76561197960265728
 CONFIDENT_MISS = 0.70  # same threshold as phase3_lite.py
 
 
-def fetch(key: str, table: str, select: str, extra: str = "") -> list[dict]:
-    url = f"{PROJECT_URL}/rest/v1/{table}?select={select}&limit=1000{extra}"
-    req = urllib.request.Request(url, headers={
-        "apikey": key, "Authorization": f"Bearer {key}", "Accept-Profile": "ktp",
-    })
-    try:
-        with urllib.request.urlopen(req, timeout=30) as resp:
-            return json.loads(resp.read())
-    except urllib.error.HTTPError as e:
-        raise RuntimeError(f"{table}: HTTP {e.code} -- {e.read().decode('utf-8','replace')[:300]}") from e
+fetch = WR.fetch
 
 
 REPORT_CHUNK = 10
@@ -107,13 +96,13 @@ def actual_participants(key: str, fixtures, rosters):
     earliest = min(f["scheduled_at"] for f in completed if f.get("scheduled_at"))
     window_start = str(earliest)[:10]
     games = fetch(key, "game_match", "id,game_match_id,started_at,map_name,player_count",
-                  f"&started_at=gte.{window_start}&order=started_at")
+                  f"&started_at=gte.{window_start}", order="started_at,id")
     if not games:
         return {}
     ids = ",".join(str(g["id"]) for g in games)
     people = fetch(key, "game_match_player",
                    "game_match_id,player_id,game_team,player_name",
-                   f"&game_match_id=in.({ids})")
+                   f"&game_match_id=in.({ids})", order="game_match_id,id")
     by_game = defaultdict(list)
     for row in people:
         by_game[row["game_match_id"]].append(row)
@@ -141,7 +130,7 @@ def performance_scores(key: str, bindings) -> dict:
     if not bindings:
         return {}
     alias_to_id = {}
-    for row in fetch(key, "player", "id,alias"):
+    for row in fetch(key, "player", "id,alias", order="id"):
         alias = PF.normalize_name(row.get("alias"))
         if alias and alias not in alias_to_id:   # ambiguous alias -> resolve to nobody
             alias_to_id[alias] = row["id"]
@@ -157,7 +146,7 @@ def performance_scores(key: str, bindings) -> dict:
         # the extraction still reads each full payload, so one request for the season
         # hits PostgREST's statement timeout (HTTP 500 57014) as the season grows.
         reports = fetch(key, "match_report", "match_id,revision,ratings:payload->ratings",
-                        f"&match_id=in.({quoted})&order=revision")
+                        f"&match_id=in.({quoted})", order="revision,id")
         latest.update({r["match_id"]: r for r in reports})   # ordered by revision, last wins
     out = {}
     for fixture_id, binding in bindings.items():
@@ -184,7 +173,7 @@ def upset_dossiers(key, upsets, bindings, matches):
         return []
     try:
         scores_by_fixture = performance_scores(key, bindings)
-        names = {row["id"]: row.get("alias") for row in fetch(key, "player", "id,alias")}
+        names = {row["id"]: row.get("alias") for row in fetch(key, "player", "id,alias", order="id")}
     except RuntimeError as exc:      # reporting must never break the run
         print(f"  dossiers unavailable: {exc}")
         return []
@@ -245,12 +234,12 @@ def build_league_matches(key: str) -> tuple[list[dict], dict]:
     merges = L.load_identity_merges() if bridge is not None else {}
     matches_raw = fetch(key, "match", "id,season_id,week_id,division_id,home_season_team_id,"
                                        "away_season_team_id,scheduled_at,status,home_score,away_score,"
-                                       "winner_season_team_id", "&order=scheduled_at")
-    season_teams = {t["id"]: t for t in fetch(key, "season_team", "id,season_id,team_id,division_id,status")}
-    teams = {t["id"]: t["name"] for t in fetch(key, "team", "id,name")}
-    divisions = {d["id"]: d["name"] for d in fetch(key, "division", "id,name,season_id")}
+                                       "winner_season_team_id", order="scheduled_at,id")
+    season_teams = {t["id"]: t for t in fetch(key, "season_team", "id,season_id,team_id,division_id,status", order="id")}
+    teams = {t["id"]: t["name"] for t in fetch(key, "team", "id,name", order="id")}
+    divisions = {d["id"]: d["name"] for d in fetch(key, "division", "id,name,season_id", order="id")}
     steam_by_pid = {p["player_id"]: p["steam_id64"]
-                    for p in fetch(key, "player_steam", "player_id,steam_id64,status")
+                    for p in fetch(key, "player_steam", "player_id,steam_id64,status", order="id")
                     if p["status"] == "current"}
 
     rosters = defaultdict(set)
@@ -261,7 +250,7 @@ def build_league_matches(key: str) -> tuple[list[dict], dict]:
     # -- it keys on hlstatsx ids and needs the data server's identity bridge,
     # which CI does not have.
     div_by_pid, div_season = {}, {}
-    for row in fetch(key, "season_team_member", "season_team_id,player_id,left_at"):
+    for row in fetch(key, "season_team_member", "season_team_id,player_id,left_at", order="id"):
         if row.get("left_at"):
             continue
         st = season_teams.get(row["season_team_id"]) or {}
@@ -341,23 +330,23 @@ def season_rosters(key: str, season_number: int):
     """
     bridge = load_bridge()
     merges = L.load_identity_merges() if bridge is not None else {}
-    seasons = {s["id"]: s["number"] for s in fetch(key, "season", "id,number")}
+    seasons = {s["id"]: s["number"] for s in fetch(key, "season", "id,number", order="id")}
     season_ids = [sid for sid, num in seasons.items() if num == season_number]
     if not season_ids:
         return {}, {}, []
     sid = season_ids[0]
 
-    divisions = {d["id"]: d["name"] for d in fetch(key, "division", "id,name,season_id")
+    divisions = {d["id"]: d["name"] for d in fetch(key, "division", "id,name,season_id", order="id")
                  if d["season_id"] == sid}
-    teams = {t["id"]: t["name"] for t in fetch(key, "team", "id,name")}
+    teams = {t["id"]: t["name"] for t in fetch(key, "team", "id,name", order="id")}
     steam_by_pid = {p["player_id"]: p["steam_id64"]
-                    for p in fetch(key, "player_steam", "player_id,steam_id64,status")
+                    for p in fetch(key, "player_steam", "player_id,steam_id64,status", order="id")
                     if p["status"] == "current"}
-    season_teams = {t["id"]: t for t in fetch(key, "season_team", "id,season_id,team_id,division_id,status")
+    season_teams = {t["id"]: t for t in fetch(key, "season_team", "id,season_id,team_id,division_id,status", order="id")
                     if t["season_id"] == sid}
 
     rosters, current = defaultdict(list), {}
-    for row in fetch(key, "season_team_member", "season_team_id,player_id,left_at"):
+    for row in fetch(key, "season_team_member", "season_team_id,player_id,left_at", order="id"):
         st = season_teams.get(row["season_team_id"])
         if not st or row.get("left_at"):
             continue
@@ -611,7 +600,7 @@ def main():
     # see scripts/mmr_import_published.py.
     try:
         played = Counter(pid for m in matches for pid in m["t1"] + m["t2"])
-        aliases = {row["id"]: row.get("alias") for row in fetch(args.key, "player", "id,alias")}
+        aliases = {row["id"]: row.get("alias") for row in fetch(args.key, "player", "id,alias", order="id")}
         payload = MMRP.build(ratings, played, aliases,
                              generated_at=datetime.now(timezone.utc).isoformat(timespec="seconds"),
                              source_report_count=counts.get("rated_on_actual_participants", 0))
