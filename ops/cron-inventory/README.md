@@ -19,7 +19,7 @@ construction:
 
 | Host | Captured | Note |
 |---|---|---|
-| `data` | 2026-08-25 | `cron.d/ktp-data-server-health` re-captured 2026-12-06 (md5 `054c19f5`, byte-identical to `scripts/ktp-data-server-health.cron`, installed 2026-12-02) |
+| `data` | 2026-12-07 | `cron.d/` re-checked by md5 against the box: 24 of 25 files match; `ktp-backup-watchdog` does not (see below). Files added since 08-25 were copied from the byte-identical repo file. |
 | `atlanta` | 2026-08-25 | |
 | `dallas` | 2026-08-25 | |
 | `denver` | 2026-08-25 | |
@@ -49,6 +49,9 @@ grant, so `sudo -n crontab -l -u root` returns "a password is required", which r
 ## Known disagreements with the repo
 
 These captures are left as captured; the box is what has to change, then a re-capture.
+
+- `data/cron.d/ktp-backup-watchdog`: stale. The box holds md5 `51ed8fe2` (mtime 2026-08-21) and this capture is
+  `188fa830`; no file in the repo matches the box, so re-capturing it needs a read of the file on the host.
 
 - `data/cron.d/ktp-demo-retention`: the header says `ktp/draft=180d, 12man/scrim=90d`. The script
   it runs keeps `ktp/` permanently, `draft/` 180 days and `12man/` and `scrim/` 30 days
