@@ -608,7 +608,7 @@ def main():
     # The website-ready payload, built every run so the operator step is a
     # single command over a file rather than a job that recomputes ratings on
     # a box with no business recomputing them. Nothing here publishes it --
-    # see report_service.py import-mmr.
+    # see scripts/mmr_import_published.py.
     try:
         played = Counter(pid for m in matches for pid in m["t1"] + m["t2"])
         aliases = {row["id"]: row.get("alias") for row in fetch(args.key, "player", "id,alias")}

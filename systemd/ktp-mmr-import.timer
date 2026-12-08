@@ -1,0 +1,13 @@
+[Unit]
+Description=Import the published MMR payloads daily
+
+[Timer]
+# mmr-weekly.yml runs Monday 14:00 UTC. Daily rather than weekly so a late or
+# re-run CI week lands the next day; an unchanged payload imports nothing.
+# :27 keeps clear of the ktp-reports ticks (:04,:19,:34,:49) and the :00 spike.
+OnCalendar=*-*-* 15:27:00 UTC
+Persistent=true
+AccuracySec=1min
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,26 @@
+[Unit]
+Description=KTP import the weekly MMR payloads from mmr-ratings into the season aggregates
+Documentation=file:///opt/ktp-reports/KTPInfrastructure/docs/runbooks/REPORT_PIPELINE_INSTALL.md
+After=network-online.target mysql.service
+Wants=network-online.target
+OnFailure=ktp-systemd-alert@%n.service
+
+[Service]
+Type=oneshot
+# Same account and checkout as ktp-reports: import-mmr's grant is auth_socket
+# on ktpreports, and it loads its validators from --repo.
+User=ktpreports
+Group=ktpreports
+WorkingDirectory=/opt/ktp-reports/KTPInfrastructure
+# No EnvironmentFile: the fetch is a public read and the insert is local-socket
+# mysql. report_sync (ktp-reports.timer) publishes the new revision to the site.
+ExecStart=/bin/bash scripts/report_step.sh mmr-import /usr/bin/python3 -m scripts.mmr_import_published --repo .
+Environment=PYTHONUNBUFFERED=1
+TimeoutStartSec=300
+Nice=10
+IOSchedulingClass=idle
+NoNewPrivileges=true
+# Its own log: verify_report_pipeline keys RAN on the mtime of
+# ktp-report-service.log, and a daily write here would freshen it.
+StandardOutput=append:/var/log/ktp-mmr-import.log
+StandardError=append:/var/log/ktp-mmr-import.log
