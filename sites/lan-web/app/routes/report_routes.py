@@ -6,7 +6,7 @@ sees released batches; for the current edition, only once stats_published is
 on. A past edition's released reports stay public."""
 from fastapi import APIRouter, HTTPException, Request
 
-from .. import common, config, match_reports, report_stats
+from .. import common, config, demos, match_reports, report_stats
 from ..templating import templates
 
 router = APIRouter()
@@ -67,6 +67,13 @@ def _render(request: Request, match_key: str, section: str):
     ctx = {**common.nav_ctx(request), **match_reports.page(row)}
     ctx.update(section=section, is_staff=staff, published=published,
                preview=not match_reports.publicly_visible(row, published))
+    ctx["linked"] = bool(row.get("schedule_id") or row.get("bracket_id"))
+    ctx["series"] = bool(row.get("bracket_id")) and not row.get("schedule_id")
+    try:
+        ctx["demos"] = demos.for_report(row["edition"], row.get("schedule_id"), row.get("bracket_id"))
+        ctx["demos_failed"] = False
+    except Exception:
+        ctx["demos"], ctx["demos_failed"] = [], True
     return templates.TemplateResponse(request, "match_report.html", ctx,
                                       headers=_HEADERS)
 

@@ -8,7 +8,7 @@ from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.sessions import SessionMiddleware
 
-from . import errors, security, site_gate, uploads
+from . import caching, errors, security, site_gate, uploads
 from .routes import report_routes, terms_routes
 from .config import edition_label, secret_key_problem, settings
 from .routes import (admin_routes, api_routes, auth_routes, bracket_routes,
@@ -44,6 +44,8 @@ app.add_middleware(
     https_only=settings.is_prod,
     same_site="lax",
 )
+# Added last so it runs outermost and sees the cookie the session middleware writes.
+app.add_middleware(caching.CacheControlMiddleware)
 
 app.mount(
     "/static",

@@ -252,7 +252,7 @@ def test_excluding_one_match_does_not_unblock_another_live_one(ktp_lan):
     assert ktp_lan.txns == []
 
 
-@pytest.mark.parametrize("match_type", [1, 2, 3, 4, 5, None])
+@pytest.mark.parametrize("match_type", [1, 2, 3, 5, None])
 def test_only_an_official_ktp_match_gets_a_report(ktp_lan, match_type):
     stats = FakeStats(rows={KEY: match_rows(), SHOW: match_rows()}, types={SHOW: match_type})
     built = batch.run_build(stats, DAY, EDITION, rerun=False, dry_run=False, generator=GEN)
@@ -260,6 +260,18 @@ def test_only_an_official_ktp_match_gets_a_report(ktp_lan, match_type):
     [held] = built["held"]
     assert (held["match_key"], held["reason"]) == (SHOW, "match_type") and "--include" in held["detail"]
     assert stats.reads == [KEY]
+
+
+def test_an_overtime_ktpot_match_gets_an_official_report(ktp_lan):
+    stats = FakeStats(rows={KEY: match_rows(), SHOW: match_rows()}, types={SHOW: 4})
+    built = batch.run_build(stats, DAY, EDITION, rerun=False, dry_run=False, generator=GEN)
+    assert sorted(r["match_key"] for r in built["reports"]) == sorted([KEY, SHOW])
+    assert all(r["official"] == 1 for r in built["reports"])
+    assert built["held"] == []
+
+
+def test_the_allowlist_is_the_leagues_official_set():
+    assert batch.OFFICIAL_MATCH_TYPES == (0, 4)
 
 
 def test_a_non_official_match_builds_once_it_is_included_and_stays_included(ktp_lan):
@@ -338,7 +350,7 @@ def test_the_day_query_allowlists_the_official_type_by_name():
             return []
 
     batch.StatsSource(Conn()).day_matches(DAY)
-    assert "SUM(match_type IN (0)) AS official_halves" in seen[0]
+    assert "SUM(match_type IN (0, 4)) AS official_halves" in seen[0]
     assert "NOT IN" not in seen[0]
 
 
@@ -354,7 +366,7 @@ def test_the_cli_takes_exclude_and_include(ktp_lan, monkeypatch, capsys):
                        "--exclude", CRASHED])
     out = capsys.readouterr().out
     assert code == 0 and "would write 1 report(s)" in out
-    assert f"HELD {CRASHED}: held by staff" in out and f"HELD {SHOW}: not an official .ktp match" in out
+    assert f"HELD {CRASHED}: held by staff" in out and f"HELD {SHOW}: not an official .ktp/.ktpOT match" in out
     assert ktp_lan.writes == []
 
 

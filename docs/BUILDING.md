@@ -302,7 +302,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v6
         with:
           submodules: recursive
 
@@ -312,7 +312,7 @@ jobs:
           make build VERSION=${{ github.sha }}
 
       - name: Upload artifacts
-        uses: actions/upload-artifact@v3
+        uses: actions/upload-artifact@v4
         with:
           name: ktp-${{ github.sha }}
           path: KTPInfrastructure/artifacts/
