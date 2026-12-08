@@ -2,8 +2,9 @@
 from pathlib import Path
 
 from fastapi.templating import Jinja2Templates
+from jinja2 import pass_context
 
-from . import auth, config, security, terms
+from . import auth, caching, config, security, terms
 
 templates = Jinja2Templates(directory=str(Path(__file__).resolve().parent / "templates"))
 
@@ -18,6 +19,19 @@ def _render_with_policy(request, *args, **kwargs):
 
 
 templates.TemplateResponse = _render_with_policy
+
+_url_for = templates.env.globals["url_for"]
+
+
+@pass_context
+def _url_for_versioned(context, name, /, **path_params):
+    # The content hash in the query is what lets a static file be cached for a year.
+    url = _url_for(context, name, **path_params)
+    v = caching.asset_version(path_params.get("path", "")) if name == "static" else None
+    return url.include_query_params(v=v) if v else url
+
+
+templates.env.globals["url_for"] = _url_for_versioned
 templates.env.globals["csp_nonce"] = security.nonce
 
 
