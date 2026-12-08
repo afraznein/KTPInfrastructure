@@ -29,6 +29,8 @@ app/
   auth.py        Discord OAuth + session_user / current_identity / require_captain
   routes/        one router per feature (app/main.py lists them). Registered
                  BEFORE the static mount, which claims "/".
+  caching.py     Cache-Control: content-hashed /static links for a year, signed-out public
+                 pages for 30 s, private no-store for anything with a session
   site_gate.py   serves the built site's HTML and strips the stats payload when
                  stats_published is 0 — the flag cannot hide data baked into a
                  static file, so the withholding happens on the way out
