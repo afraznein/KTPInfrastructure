@@ -209,6 +209,8 @@ DEFAULT_SCHEMA_FILES = (
     "sql/migrate_055_damage_events_dedup.sql",
     # ktp_matches.end_status: why a match ended (completed, cancelled, abandoned...).
     "sql/migrate_056_match_end_status.sql",
+    # ktp_capout_recoveries: the record of a final score KTPScoreTracker changed at timelimit.
+    "sql/migrate_057_capout_recoveries.sql",
 )
 
 DEFAULT_SEED_FILES = (
