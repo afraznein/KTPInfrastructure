@@ -12,7 +12,7 @@ runs each through scripts/build_public_report_v1.py, and replaces that day's
 rows in ktp_lan. The new reports are visible to staff only. `release` is the
 staff sign-off that lets the public see them, once stats_published is on.
 
-Only official `.ktp` matches get a report. Any other match of the day is held
+Only official `.ktp` and `.ktpOT` matches get a report. Any other match of the day is held
 and listed, and is built only once someone names it with --include. A match
 with a half that never ended is held the same way, and --exclude holds any
 match by hand, so one bad match never stops the night. Both flags are
@@ -43,9 +43,10 @@ from app.config import settings  # noqa: E402
 # A half with no end time that started this recently is a game in progress.
 LIVE_WINDOW_HOURS = 6
 
-# KTPMatchHandler's type for a `.ktp` match. Named, never "not a scrim": the
-# column is nullable, and an exclusion list would let an untyped match through.
-OFFICIAL_MATCH_TYPES = (0,)
+# KTPMatchHandler's official types, `.ktp` (0) and `.ktpOT` (4), as the league's
+# scripts/report_scope.py. Named, never "not a scrim": the column is nullable,
+# and an exclusion list would let an untyped match through.
+OFFICIAL_MATCH_TYPES = (0, 4)
 
 HELD_EXCLUDED = "excluded"
 HELD_TYPE = "match_type"
@@ -213,7 +214,7 @@ def plan_batch(source, day: dt.date, held=frozenset(), included=frozenset()) -> 
         elif not int(m.get("official_halves") or 0) and key not in included:
             types = m.get("match_types")
             holds.append({"match_key": key, "reason": HELD_TYPE,
-                          "detail": f"not an official .ktp match (type {types if types is not None else 'unset'}); "
+                          "detail": f"not an official .ktp/.ktpOT match (type {types if types is not None else 'unset'}); "
                                     "--include builds it"})
         elif int(m["open_halves"] or 0):
             holds.append({"match_key": key, "reason": HELD_UNFINISHED,
@@ -381,7 +382,7 @@ def main(argv=None) -> int:
     parser.add_argument("--exclude", action="append", default=[], metavar="MATCH",
                         help="hold this match out of the batch; remembered, repeatable")
     parser.add_argument("--include", action="append", default=[], metavar="MATCH",
-                        help="build this match although it is not an official .ktp match, "
+                        help="build this match although it is not an official .ktp/.ktpOT match, "
                              "or release one held earlier; remembered, repeatable")
     args = parser.parse_args(argv)
     if args.action != "status" and not args.day:

@@ -92,6 +92,22 @@
   </section>
   {% endif %}
   {% endif %}
+
+  <section class="panel demos" id="demos">
+    <h2>Demos</h2>
+    {% if demos %}
+    <ul class="demo-list">
+      {% for d in demos %}<li><a href="{{ url_for('demos_download', demo_id=d.id) }}">{{ d.original_filename }}</a> · {{ d.alias }}{% if d.team_name %} ({{ d.team_name }}){% endif %}{% if d.size_bytes %} · {{ (d.size_bytes / 1048576)|round(1) }} MB{% endif %}</li>{% endfor %}
+    </ul>
+    <p class="note">{% if series %}Attached to the series, so every map of it lists the same demos. {% endif %}Every demo of the event is on the <a href="{{ url_for('demos') }}">demos page</a>.</p>
+    {% elif demos_failed %}
+    <p class="note">The demo list could not be read just now. Try the <a href="{{ url_for('demos') }}">demos page</a>.</p>
+    {% elif linked %}
+    <p class="note">No demo is attached to this {{ 'series' if series else 'match' }} yet. Demos uploaded on the <a href="{{ url_for('demos') }}">demos page</a> against it show here.</p>
+    {% else %}
+    <p class="note">This report is not tied to a scheduled match, so its demos cannot be listed here. Look on the <a href="{{ url_for('demos') }}">demos page</a>.</p>
+    {% endif %}
+  </section>
 </div>
 {% include "_site_footer.html" %}
 </body>

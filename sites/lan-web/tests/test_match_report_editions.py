@@ -46,9 +46,10 @@ def reports(fake_db, monkeypatch):
         "released_at TEXT, PRIMARY KEY (edition, day));"
         "CREATE TABLE lan_match_reports (match_key TEXT PRIMARY KEY, edition TEXT NOT NULL, "
         "day TEXT NOT NULL, map_name TEXT, team_a TEXT, team_b TEXT, "
-        "contract_version TEXT, payload TEXT);")
+        "contract_version TEXT, payload TEXT, schedule_id INTEGER, bracket_id INTEGER);")
     lite.executemany("INSERT INTO lan_report_batches VALUES (?,?,?)", BATCHES)
-    lite.executemany("INSERT INTO lan_match_reports VALUES (?,?,?,?,?,?,?,?)",
+    lite.executemany("INSERT INTO lan_match_reports (match_key, edition, day, map_name, team_a, "
+                     "team_b, contract_version, payload) VALUES (?,?,?,?,?,?,?,?)",
                      [(k, e, d, "dod_anzio", a, b, "1.3.0", payload(a, b))
                       for k, e, d, a, b in REPORTS])
 
