@@ -224,6 +224,7 @@ v2, MMR and momentum are computed — equations, every variable, and the
 current per-map values from `momentum_params.json` — read from the code
 that uses them, never retyped. `run_weekly.py` writes
 `rating_methodology_payload.json` beside the ratings payload; the workflow
-publishes both to `mmr-ratings`; the operator imports either with the same
-`report_service.py import-mmr <file>`; `report_sync` publishes it; the
+publishes both to `mmr-ratings`; `ktp-mmr-import.timer` on the data server
+imports both (`scripts/mmr_import_published.py`, which runs
+`report_service.py import-mmr <file>` on each); `report_sync` publishes it; the
 website shows it under Stats. No player rows.

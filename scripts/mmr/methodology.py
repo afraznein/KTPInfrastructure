@@ -8,7 +8,7 @@ them, so a reader always sees what the ratings on the site were actually
 computed with.
 
 It carries no player rows: nothing here is about anyone. Same publish path
-as `mmr_openskill` (CI writes the file, the operator imports it).
+as `mmr_openskill` (CI writes the file, ktp-mmr-import.timer imports it).
 """
 from __future__ import annotations
 

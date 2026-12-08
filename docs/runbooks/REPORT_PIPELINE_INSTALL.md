@@ -318,7 +318,20 @@ is the correct answer to "did it run" rather than a fault in the verifier.
 ## Importing the weekly MMR payload
 
 The ladder runs in CI, which holds no write credential here, so it publishes a file on the
-`mmr-ratings` branch and the box inserts it:
+`mmr-ratings` branch and the box inserts it. `ktp-mmr-import.timer` does this daily at 15:27 UTC
+(the CI run is Monday 14:00 UTC): `scripts/mmr_import_published.py` fetches both payloads from the
+public branch into a temp dir and runs `import-mmr` on each; an unchanged payload is a no-op, and
+`ktp-reports`' sync step publishes a new revision on its next tick. Install it once:
+
+```bash
+cd /opt/ktp-reports/KTPInfrastructure && git pull --ff-only
+sudo install -m 644 systemd/ktp-mmr-import.service systemd/ktp-mmr-import.timer /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl start ktp-mmr-import.service      # one run now; read /var/log/ktp-mmr-import.log
+sudo systemctl enable --now ktp-mmr-import.timer
+```
+
+By hand, for a file you already have:
 
 ```bash
 cd /opt/ktp-reports/KTPInfrastructure
