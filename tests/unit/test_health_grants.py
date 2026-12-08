@@ -118,6 +118,17 @@ def test_empty_input_is_empty_output():
     assert unexpected([]) == []
 
 
+def test_evidence_set_tables_stay_filtered():
+    """Per-session file hashes link accounts, so the analytics login must not read them."""
+    assert unexpected(["ktp_ac_session_evidence_sets",
+                       "ktp_ac_standing_disposition_bindings"]) == []
+
+
+def test_evidence_set_filter_is_exact_match():
+    """A neighbour of a locked name is a different table and must still page."""
+    assert unexpected(["ktp_ac_session_evidence_sets_v2"]) == ["ktp_ac_session_evidence_sets_v2"]
+
+
 def test_review_notes_are_filtered_but_remain_unruled():
     """Filtered to avoid paging on an open question, not because it is settled.
 

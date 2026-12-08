@@ -3,8 +3,19 @@
 {% block description %}Rules, format and code of conduct for {{ edition_name() }} at the World Series of Day of Defeat.{% endblock %}
 {% block content %}
 
+  <nav class="rules-toc" aria-label="On this page">
+    <span class="rules-toc-label">On this page</span>
+    <ol>
+      <li><a href="#format">Tournament format</a></li>
+      <li><a href="#rules">Tournament rules</a>
+        <ol><li><a href="#rules-1">1. General Conduct &amp; Match Validity</a></li><li><a href="#rules-2">2. Cheating &amp; Fair Play</a></li><li><a href="#rules-3">3. Player Rules</a></li><li><a href="#rules-4">4. Captain Rules</a></li><li><a href="#rules-5">5. Pauses (technical only)</a></li></ol></li>
+      <li><a href="#conduct">Code of conduct</a>
+        <ol><li><a href="#conduct-0">0. Purpose</a></li><li><a href="#conduct-1">1. Sportsmanship &amp; Respect</a></li><li><a href="#conduct-2">2. Fair Play</a></li><li><a href="#conduct-3">3. Conduct During Matches</a></li><li><a href="#conduct-5">5. Equipment &amp; LAN Etiquette</a></li><li><a href="#conduct-6">6. Substance Use</a></li><li><a href="#conduct-7">7. Penalties &amp; 8. Agreement</a></li></ol></li>
+    </ol>
+  </nav>
+
   {% if schedule_drawn or is_admin %}
-  <section class="chapter">
+  <section class="chapter" id="format">
     <header class="chapter-head">
       <h1 class="chapter-title">Tournament Format</h1>
     </header>
@@ -37,7 +48,7 @@
   </section>
 
   {% else %}
-  <section class="chapter">
+  <section class="chapter" id="format">
     <header class="chapter-head">
       <h1 class="chapter-title">Tournament Format</h1>
     </header>
@@ -53,13 +64,13 @@
   </section>
   {% endif %}
 
-  <section class="chapter">
+  <section class="chapter" id="rules">
     <header class="chapter-head">
       <h2 class="chapter-title">Tournament Rules</h2>
     </header>
     <div class="chapter-body regs">
       <div class="reg-section">
-        <h3>1. General Conduct &amp; Match Validity</h3>
+        <h3 id="rules-1">1. General Conduct &amp; Match Validity</h3>
         <div class="reg"><div class="reg-no">1.1</div><div class="reg-body">LAN admins reserve the right to modify any rules as needed at any time as deemed necessary to the good continuation of the tournament.</div></div>
         <div class="reg"><div class="reg-no">1.2</div><div class="reg-body">A valid game requires the correct map, the correct KTP league config, and a LAN server. No exceptions.</div></div>
         <div class="reg"><div class="reg-no">1.3</div><div class="reg-body"><strong>Games vs. matches.</strong> A <em>game</em> is one map — two halves, teams switch sides at the break. A <em>match</em> may be several games (a best-of-three is up to three games, possibly on different maps). Penalties are counted in games.</div></div>
@@ -69,7 +80,7 @@
         <div class="reg"><div class="reg-no">1.7</div><div class="reg-body">Seating assignments are final. LAN staff may modify seating as needed for operational reasons.</div></div>
       </div>
       <div class="reg-section">
-        <h3>2. Cheating &amp; Fair Play</h3>
+        <h3 id="rules-2">2. Cheating &amp; Fair Play</h3>
         <div class="reg"><div class="reg-no">2.1</div><div class="reg-body">Staff may investigate any player or team for suspicious activity at any time. Any match influenced by a cheater is subject to being overturned or forfeited; cheating is grounds for removal from the event.</div></div>
         <div class="reg"><div class="reg-no">2.2</div><div class="reg-body"><strong>Prohibited tooling.</strong> Wallhacks, aimbots, visual player-location aids, recoil-control software, target-acquisition software, illegally modified game files, monitor or software crosshairs, and mouse-acceleration programs.</div></div>
         <div class="reg"><div class="reg-no">2.3</div><div class="reg-body"><strong>Input devices — one physical actuation = one in-game input.</strong> A device may change <em>when</em> a single key registers (its actuation point); it may not multiply one physical action into several inputs, auto-repeat an input, or resolve an input for you. <strong>Rapid Trigger and adjustable actuation are allowed</strong> (one press is still one input). <strong>Prohibited:</strong> "Snap Tap" / SOCD / null-cancel binds; "Rapid Fire," "Turbo," or multi-tap modes; and binding <code>+attack</code> or <code>+duck</code> to the mousewheel (accelerates firing or bypasses stamina). <strong>Naming:</strong> "Rapid Trigger" is the industry-standard term (Wooting, Razer, SteelSeries, Corsair, etc.) for a dynamic reset point on Hall-effect / analog keyboards — distinct from the prohibited "Rapid Fire" / "Turbo" auto-repeat; on the banned side, "Snap Tap" is one brand name and <em>SOCD</em> / null-cancel is the generic.</div></div>
@@ -78,7 +89,7 @@
         <div class="reg"><div class="reg-no">2.6</div><div class="reg-body"><strong>Disputes are handled on-site.</strong> Raise any concern with LAN staff immediately; staff resolve disputes in person during the event and their decision is final.</div></div>
       </div>
       <div class="reg-section">
-        <h3>3. Player Rules</h3>
+        <h3 id="rules-3">3. Player Rules</h3>
         <div class="reg"><div class="reg-no">3.1</div><div class="reg-body">Players must pass file- and cvar-integrity checks (Nein's CVAR checker runs on all LAN servers) and must not interfere with or bypass them.</div></div>
         <div class="reg"><div class="reg-no">3.2</div><div class="reg-body"><strong>Recording.</strong> Record a POV demo for each half (and each overtime half), take the pre-game screenshot showing a player model from each team, and screenshot the scoreboard at the end of each half. Stay until the match is over; if you crash, rejoin immediately.</div></div>
         <div class="reg"><div class="reg-no">3.3</div><div class="reg-body"><strong>KTP AntiCheat client (required).</strong><ul><li><strong>Running for the full match.</strong> Every player must have the KTP AntiCheat client (v0.7.5) running for the entire duration of each match — from before the first round through the final round, including overtime. At the LAN it is preloaded on the tournament PCs by event staff.</li><li><strong>No tampering or bypassing.</strong> Do not close, disable, suspend, modify, sandbox, firewall/block, or otherwise interfere with the client, its captures, or its automatic upload.</li><li><strong>Correct identity.</strong> The client must be signed in to your own registered SteamID, and that account must be pre-registered on a US-region Steam ID to log in. Running it under another account, an unregistered account, or not signed in is prohibited. <strong>International players: find Nein on Friday to get your account set up.</strong></li><li><strong>Genuine client only.</strong> Only the official, signed client at the required version may be used — no modified, unsigned, spoofed, or out-of-date builds.</li><li><strong>Missing or incomplete data.</strong> If the client wasn’t running, its data is missing or incomplete, or a player refuses to run it, that match is subject to admin review and may be forfeited or replayed.</li></ul></div></div>
@@ -87,14 +98,14 @@
         <div class="reg"><div class="reg-no">3.6</div><div class="reg-body"><strong>Binds &amp; scripts.</strong> No binding <code>+attack</code> in combination with another action; no automated attack, movement, rapid-fire, auto-recoil, or jump/movement scripts; no cvar, animation, or hand-signal tricks that warp, jitter, or misalign your hitbox. (Input-device features are governed by Rule 2.3.)</div></div>
       </div>
       <div class="reg-section">
-        <h3>4. Captain Rules</h3>
+        <h3 id="rules-4">4. Captain Rules</h3>
         <div class="reg"><div class="reg-no">4.1</div><div class="reg-body">Configure your client so end-of-half scoreboards are legible in screenshots, and take one <code>rcon status</code> screenshot per game to prove SteamIDs.</div></div>
         <div class="reg"><div class="reg-no">4.2</div><div class="reg-body">Verify the opposing roster before the match — names and SteamIDs match the registered team. Once a match is complete you cannot dispute an ineligible player you had the chance to catch beforehand.</div></div>
         <div class="reg"><div class="reg-no">4.3</div><div class="reg-body">Report final scores with the scoreboard screenshots to LAN staff at the station promptly after each game.</div></div>
         <div class="reg"><div class="reg-no">4.4</div><div class="reg-body"><strong>Map veto is run live, on-site</strong>, immediately before each best-of-three (and best-of-one play-in/placement decider) at the station — not submitted in advance.</div></div>
       </div>
       <div class="reg-section">
-        <h3>5. Pauses (technical only)</h3>
+        <h3 id="rules-5">5. Pauses (technical only)</h3>
         <div class="reg"><div class="reg-no">5.1</div><div class="reg-body"><strong>Technical-pause budget.</strong> Each team has a technical-pause budget enforced by the match plugin: <strong>5 minutes (300 seconds) per team, per match</strong> — not per half. The budget is set once at match start and carries across the halftime side-swap: a team that spends 4:00 in the first half starts the second half with 1:00 remaining. Overtime gets its own separate budget. In a best-of-three, each map is its own match with its own budget.</div></div>
         <div class="reg"><div class="reg-no">5.2</div><div class="reg-body">The plugin automatically pauses about 30 seconds after any player disconnect unless the affected team cancels it. Teams may also call <code>.tech</code> for a genuine technical issue (disconnect, crash, hardware failure).</div></div>
         <div class="reg"><div class="reg-no">5.3</div><div class="reg-body">Unpausing requires the opposing team's confirmation, followed by an automatic countdown before play resumes. You are not charged budget while waiting for the opponent to confirm.</div></div>
@@ -105,28 +116,28 @@
     </div>
   </section>
 
-  <section class="chapter">
+  <section class="chapter" id="conduct">
     <header class="chapter-head">
       <h2 class="chapter-title">Code of Conduct</h2>
     </header>
     <div class="chapter-body regs">
       <div class="reg-section">
-        <h3>0. Purpose</h3>
+        <h3 id="conduct-0">0. Purpose</h3>
         <div class="reg"><div class="reg-no">—</div><div class="reg-body">This Code of Conduct exists to ensure a fair, respectful, and enjoyable experience for all participants. As adult competitors, we expect players to uphold the highest standards of integrity, sportsmanship, and professionalism throughout the weekend.</div></div>
       </div>
       <div class="reg-section">
-        <h3>1. Sportsmanship &amp; Respect</h3>
+        <h3 id="conduct-1">1. Sportsmanship &amp; Respect</h3>
         <div class="reg"><div class="reg-no">1.1</div><div class="reg-body">While toxic behavior is common in this community online, let's strive to do better in person. Treat all players, officials, and spectators with respect. <strong>Harassment, abuse, or discriminatory behavior — verbal, written, or physical — will not be tolerated.</strong></div></div>
         <div class="reg"><div class="reg-no">1.2</div><div class="reg-body">Practice good sportsmanship. Win or lose, do so with dignity. Excessive taunting, gloating, or inflammatory behavior is prohibited. A little is normal in this community — keep it within reason.</div></div>
         <div class="reg"><div class="reg-no">1.3</div><div class="reg-body">We are all here to have a good time, connect with others, and be competitive. Be considerate of the people around you.</div></div>
       </div>
       <div class="reg-section">
-        <h3>2. Fair Play</h3>
+        <h3 id="conduct-2">2. Fair Play</h3>
         <div class="reg"><div class="reg-no">2.1</div><div class="reg-body"><strong>No cheating or exploiting of any kind.</strong> The LAN follows the KTP rules wherever applicable, including <em>Nein's CVAR checker</em> on all LAN servers.</div></div>
         <div class="reg"><div class="reg-no">2.2</div><div class="reg-body">Use of third-party software, scripts, exploits, or tampering with game files — outside of approved files submitted to LAN organizers prior to the tournament — is grounds for immediate disqualification.</div></div>
       </div>
       <div class="reg-section">
-        <h3>3. Conduct During Matches</h3>
+        <h3 id="conduct-3">3. Conduct During Matches</h3>
         <div class="reg"><div class="reg-no">3.1</div><div class="reg-body">Follow all match rules and schedules. Be on time and ready to play. Chronic lateness may result in penalties or forfeits. Be responsible for your team and know when your matches take place.</div></div>
         <div class="reg"><div class="reg-no">3.2</div><div class="reg-body">To keep the tournament on time, matches start no later than <strong>10 minutes</strong> after their scheduled start, regardless of how many players are ready. Teams may choose to forfeit at that time without a full squad. Ringers are not allowed during tournament play except in extenuating circumstances at staff discretion.</div></div>
         <div class="reg"><div class="reg-no">3.3</div><div class="reg-body">Be mindful of noise levels and behavior so everyone can enjoy the experience.</div></div>
@@ -136,16 +147,16 @@
         <div class="reg"><div class="reg-no">3.7</div><div class="reg-body">Players must use the alias they signed up with, or some variation thereof. <strong>Aliasing is prohibited.</strong></div></div>
       </div>
       <div class="reg-section">
-        <h3>5. Equipment &amp; LAN Etiquette</h3>
+        <h3 id="conduct-5">5. Equipment &amp; LAN Etiquette</h3>
         <div class="reg"><div class="reg-no">5.7</div><div class="reg-body">Admin access is available on the PCs, but limit changes to those necessary for your peripherals; all changes are subject to staff review. <strong>"Snap Tap" / SOCD null-cancel and "Rapid Fire" / Turbo modes are prohibited (Rule 2.3); Rapid Trigger is fine.</strong> If unsure, ask an official before making changes.</div></div>
         <div class="reg"><div class="reg-no">5.x</div><div class="reg-body">Handle shared equipment with care, be accountable for your own gear (staff aren't responsible for lost/stolen items), clean up your area, and use the network responsibly.</div></div>
       </div>
       <div class="reg-section">
-        <h3>6. Substance Use</h3>
+        <h3 id="conduct-6">6. Substance Use</h3>
         <div class="reg"><div class="reg-no">6.1</div><div class="reg-body">Maintain control of yourself when consuming substances. Excessive rowdiness can result in expulsion for the remainder of the day. No smoking inside (venue rule); vaping is allowed but keep excessive vaping outside.</div></div>
       </div>
       <div class="reg-section">
-        <h3>7. Penalties &amp; 8. Agreement</h3>
+        <h3 id="conduct-7">7. Penalties &amp; 8. Agreement</h3>
         <div class="reg"><div class="reg-no">7.1</div><div class="reg-body">Staff may issue warnings, match/round forfeiture, temporary or permanent removal, or a ban from future events, based on severity and frequency.</div></div>
         <div class="reg"><div class="reg-no">8.1</div><div class="reg-body">By participating you agree to abide by this Code of Conduct. <em>Ignorance of the rules is not a valid defense.</em></div></div>
       </div>
