@@ -22,8 +22,7 @@ def nav_labels():
     return found
 
 
-PAGES = {"announcements": "announcements.html", "schedule": "schedule.html",
-         "bracket": "bracket.html", "seeds": "seeds.html", "mapskip": "mapskip.html",
+PAGES = {"announcements": "announcements.html", "seeds": "seeds.html", "mapskip": "mapskip.html",
          "stations": "stations.html", "watch": "watch.html", "checkin": "checkin.html",
          "placements": "placements.html", "demos": "demos.html", "awards": "awards.html",
          "gallery": "gallery.html"}
@@ -35,6 +34,18 @@ def test_the_heading_and_tab_title_use_the_nav_label(route, template):
     html = src(template)
     assert re.search(r'<h1 class="chapter-title">([^<]+)</h1>', html).group(1) == label
     assert "{% block title %}" + label + " · " in html
+
+
+def test_schedule_and_playoffs_share_one_head_named_schedule():
+    labels = nav_labels()
+    head = src("_schedule_head.html")
+    assert re.search(r'<h1 class="chapter-title">([^<]+)</h1>', head).group(1) == labels["schedule"] == "Schedule"
+    assert ">Group stage</a>" in head and ">" + labels["bracket"] + "</a>" in head
+    for template, tab in (("schedule.html", "schedule"), ("bracket.html", "bracket")):
+        html = src(template)
+        assert "<h1" not in html
+        assert "{% with sched_tab='" + tab + "' %}{% include \"_schedule_head.html\" %}" in html
+        assert "{% block title %}" + labels[tab] + " · " in html
 
 
 def test_held_pages_use_the_nav_label_too():

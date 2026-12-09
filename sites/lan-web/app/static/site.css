@@ -243,3 +243,23 @@ details.adm-team[open] > summary.adm-team-sum { margin-bottom: 10px; }
     font-size: 16px; min-height: 40px;
   }
 }
+
+/* ── Schedule and Playoffs: one head, two tabs ──────────────────────── */
+.sched-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-2) var(--space-6); margin-bottom: var(--space-4); }
+.sched-ics { font-size: var(--text-sm); }
+.sched-tabs { display: flex; gap: var(--space-1); border-bottom: 1px solid var(--border); margin: 0 0 var(--space-6); }
+.sched-tabs a { padding: var(--space-2) var(--space-3); color: var(--muted-foreground); text-decoration: none; font-size: var(--text-sm); }
+.sched-tabs a:hover { color: var(--foreground); }
+.sched-tabs a[aria-current="page"] { color: var(--foreground); box-shadow: inset 0 -2px 0 var(--primary); }
+.sched-held p { font-size: var(--text-base); margin: 0 0 var(--space-3); }
+.sched-held ul { margin: 0; padding-left: 1.2em; }
+.sched-staff { margin: 0 0 var(--space-6); display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-3); align-items: center; }
+.sched-staff form { display: inline; }
+.sched-note { font-size: var(--text-xs); color: var(--muted-foreground); }
+.sched-round { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2) var(--space-4); margin: var(--space-6) 0 var(--space-2); }
+.sched-round h3 { margin: 0; }
+.sched-round .sched-note { font-size: var(--text-sm); }
+.sched-champion { font-size: var(--text-3xl); font-weight: 700; color: var(--event); margin: 0 0 var(--space-1); }
+.sched-slots { margin: 0 0 var(--space-2); padding-left: 1.6em; }
+.sched-times { margin-top: var(--space-8); }
+.sched-times summary { cursor: pointer; color: var(--accent-ink); font-size: var(--text-sm); }

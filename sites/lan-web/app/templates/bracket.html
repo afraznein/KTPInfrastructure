@@ -101,15 +101,12 @@
 {% endmacro %}
 
 {% block content %}
-  <section id="bracket" class="chapter">
-    <header class="chapter-head">
-      <h1 class="chapter-title">Playoffs</h1>
-    </header>
+  <section id="bracket" class="sched-page">
     <div class="chapter-body">
       {% include "_next_match.html" %}
+      {% with sched_tab='bracket' %}{% include "_schedule_head.html" %}{% endwith %}
       {% include "_result_notices.html" %}
-      {% if preview %}<div class="preview-banner">Preview — sample data · not real results</div>{% endif %}
-      <p class="hint">Box scores, weapons and duels for each match: <a href="{{ url_for('match_reports_index') }}">match reports</a>, posted the night after each day's last match.</p>
+      {% if preview %}<div class="preview-banner">Preview: sample data, not real results</div>{% endif %}
       <style>
         .bkt-tree { display:flex; align-items:stretch; overflow-x:auto; padding:4px 0 14px; min-height:540px; }
         .bkt-round { display:flex; flex-direction:column; min-width:198px; }
@@ -164,7 +161,7 @@
         .bkt-name a:hover, .bkt-name a:focus { text-decoration:underline; }
         .bkt-srv a, .bkt-li-meta a { display:inline-block; padding:8px 0; }
         .bkt-how { margin:0 0 18px; }
-        .bkt-how summary { cursor:pointer; font-family:var(--stencil); letter-spacing:.1em; text-transform:uppercase; font-size:13px; color:var(--wsdod-blue); padding:8px 0; }
+        .bkt-how summary { cursor:pointer; font-size:var(--text-sm); color:var(--accent-ink); padding:8px 0; }
         /* phones: the same series as a list by round; the tree stays below, scrolling sideways */
         .bkt-list, .bkt-tree-hint { display:none; }
         .bkt-list ol { list-style:none; padding:0; margin:0 0 18px; }
@@ -182,37 +179,37 @@
       </style>
 
       {% if is_admin and generated %}
-      <div class="pending-note" style="border-style:solid;border-color:var(--wsdod-blue);margin-bottom:20px;">
-        <strong style="font-family:var(--stencil);letter-spacing:.14em;color:var(--wsdod-blue);">STAFF</strong>
-        <form method="post" action="{{ url_for('admin_publish') }}" style="display:inline;margin-left:6px;">
+      <div class="callout sched-staff">
+        <strong>Staff</strong>
+        <form method="post" action="{{ url_for('admin_publish') }}">
           <input type="hidden" name="flag" value="schedule_sun_published">
           {% if not schedule_sun_published %}<input type="hidden" name="publish" value="1">{% endif %}
           <input type="hidden" name="next" value="{{ request.url.path }}">
           <button type="submit">{{ 'Unpublish bracket' if schedule_sun_published else 'Publish bracket to public' }}</button>
         </form>
-        <span style="font-size:12px;color:{{ 'var(--olive)' if schedule_sun_published else 'var(--ink-faint)' }};">
-          {{ 'PUBLIC — everyone can see the bracket' if schedule_sun_published else 'staff-only — the public sees a “pending” note until you publish' }}</span>
-        <form method="post" action="{{ url_for('bracket_regenerate') }}" style="display:inline;margin-left:12px;"
+        <span class="sched-note">
+          {{ 'Public: everyone can see the bracket.' if schedule_sun_published else 'Staff only: the public sees a "being finalised" note until you publish.' }}</span>
+        <form method="post" action="{{ url_for('bracket_regenerate') }}"
               data-confirm="Regenerate the bracket from current Saturday standings? This re-freezes the playoff seeds. It is refused automatically once any series has a reported result.">
           <button type="submit">Regenerate bracket</button>
         </form>
-        <span style="font-size:12px;color:var(--ink-faint);">re-seeds from standings after a result correction — refused once any series has a result</span>
+        <span class="sched-note">Re-seeds from standings after a result correction; refused once any series has a result.</span>
       </div>
       {% endif %}
 
       {% if champion and show_bracket %}
-      <p style="font-family:var(--stencil);letter-spacing:.12em;font-size:22px;color:var(--wsdod-blue);margin-bottom:2px;">&#9733; CHAMPION — {{ champion }}</p>
-      {% if runner_up %}<p style="font-family:var(--stencil);letter-spacing:.12em;color:var(--ink-soft);">Runner-up — {{ runner_up }}</p>{% endif %}
+      <p class="sched-champion">Champion: {{ champion }}</p>
+      {% if runner_up %}<p>Runner-up: {{ runner_up }}</p>{% endif %}
       {% endif %}
 
       {% if generated and not show_bracket %}
-      <div class="pending-note" style="margin-bottom:22px;">The Sunday bracket is being finalised by staff — it posts here once published.</div>
+      <div class="pending-note" style="margin-bottom:22px;">The Sunday bracket is being finalised by staff. It posts here once published.</div>
       {% endif %}
 
       {% if not generated %}
       <div class="pending-note" style="margin-bottom:22px;">
         {% if is_admin and group_complete %}
-        Group stage complete — <form method="post" action="{{ url_for('bracket_generate') }}" style="display:inline;"><button type="submit">Generate playoff bracket</button></form>
+        Group stage complete. <form method="post" action="{{ url_for('bracket_generate') }}" style="display:inline;"><button type="submit">Generate playoff bracket</button></form>
         to seed teams into the slots below.
         {% else %}
         Structure shown below. Teams seed in automatically from Saturday's final standings once the group
@@ -313,6 +310,7 @@
       {% endif %}
 
       {% endif %}{# show_bracket or not generated #}
+      <p class="sched-note" style="margin-top:24px;">Box scores for each match are in the <a href="{{ url_for('match_reports_index') }}">match reports</a>, posted the night after each day's last match.</p>
     </div>
   </section>
 {% endblock %}
