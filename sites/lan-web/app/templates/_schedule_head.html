@@ -1,0 +1,10 @@
+{#- Schedule and Playoffs are one page with two tabs, so both carry this head.
+    Set sched_tab to 'schedule' or 'bracket' around the include. -#}
+<div class="page-heading sched-head">
+  <h1 class="chapter-title">Schedule</h1>
+  {% if sched_tab == 'schedule' and not held_tab %}<a class="sched-ics" href="{{ url_for('schedule_ics') }}">Add to calendar</a>{% endif %}
+</div>
+<nav class="sched-tabs" aria-label="Schedule">
+  <a href="{{ url_for('schedule') }}"{% if sched_tab == 'schedule' %} aria-current="page"{% endif %}>Group stage</a>
+  <a href="{{ url_for('bracket') }}"{% if sched_tab == 'bracket' %} aria-current="page"{% endif %}>Playoffs</a>
+</nav>

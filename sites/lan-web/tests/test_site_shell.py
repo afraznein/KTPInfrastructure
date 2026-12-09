@@ -99,7 +99,7 @@ def test_registration_links_leave_the_nav_while_registration_is_off(pages, cfg):
     cfg(registration_enabled=False)
     nav = _nav(pages("/rules"))
     assert _labels(nav) == ["Event", "Teams", "Rules", "Archive"]
-    assert [label for _, label in _menu(nav, "Event")][:2] == ["News", "Group stage"]
+    assert [label for _, label in _menu(nav, "Event")][:2] == ["News", "Schedule"]
 
 
 def test_the_current_page_is_marked(pages):
