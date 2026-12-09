@@ -18,12 +18,12 @@ SITE = Path(__file__).resolve().parents[1]
 
 
 def copy_lan_web_header(root):
-    """The header is lan-web's template and sheet, read from the sibling app."""
+    """The header and footer are lan-web's templates, with its shared sheet, script
+    and font, read from the sibling app."""
     app = SITE.parent / "lan-web" / "app"
     dst = root.parent / "lan-web" / "app"
     shutil.copytree(app / "templates", dst / "templates", dirs_exist_ok=True)
-    (dst / "static").mkdir(parents=True, exist_ok=True)
-    shutil.copy2(app / "static" / "chrome.css", dst / "static" / "chrome.css")
+    shutil.copytree(app / "static", dst / "static", dirs_exist_ok=True)
 
 
 @pytest.fixture(scope="module")
@@ -75,7 +75,8 @@ PAGES = {"index.html": "/", "2026/index.html": "/2026/", "2025/index.html": "/20
 
 
 def _header(page):
-    return page[page.index('<nav class="site-nav"'):page.index("</nav>", page.index('<nav class="site-editions"'))]
+    start = page.index('<nav class="site-nav"')
+    return page[start:page.index("</nav>", start)]
 
 
 @pytest.mark.parametrize("rel", sorted(PAGES))
@@ -88,7 +89,7 @@ def test_each_edition_page_has_one_heading_and_one_header(dist, rel):
     assert eds, "control: the page body carries edition-marked elements"
     assert all(eid in e.split() for e in eds), "another edition's element shipped"
     assert len(re.findall(r"<h1\b", page)) == 1
-    assert '<a class="site-brand" href="/">' in _header(page)
+    assert '<a class="site-brand" href="/"' in _header(page)
 
 
 @pytest.mark.parametrize("rel", sorted(PAGES))
@@ -102,10 +103,12 @@ def test_header_sign_in_and_out_return_to_the_page(dist, rel):
 def test_every_edition_uses_the_shared_labels_in_order(dist, rel):
     page = (dist / rel).read_text(encoding="utf-8")
     nav = page[page.index('<div class="site-links">'):page.index("</nav>")]
-    links = re.findall(r'<a\b[^>]*href="([^"]+)"[^>]*>([^<]+)</a>', nav)
-    assert links[:7] == [("/", "Home"), ("/registration", "Register"),
-                         ("/free-agents", "Free agents"), ("/teams", "Teams"),
-                         ("/announcements", "News"), ("/rules", "Rules"), ("/admin", "Staff")]
+    items = re.findall(r'<summary[^>]*>([^<]+)</summary>|<a\b[^>]*href="([^"]+)"[^>]*>([^<]+)</a>', nav)
+    assert [s or (h, t) for s, h, t in items] == [
+        "Event", ("/announcements", "News"), ("/free-agents", "Free agents"),
+        ("/teams", "Teams"), ("/rules", "Rules"),
+        "Archive", ("/", "Philly 2027"), ("/2026/", "Philly 2026"), ("/2025/", "Philly 2025"),
+        ("/admin", "Staff"), ("/registration", "Register a team")]
 
 
 @pytest.mark.parametrize("rel", ["2026/index.html", "2025/index.html"])
@@ -137,6 +140,17 @@ def test_home_leads_with_the_discord_and_points_at_last_year(dist):
     assert 'el("p", "hero-record")' in js
 
 
-def test_home_keeps_the_public_staff_block(dist):
+def test_home_keeps_the_public_staff_block_as_one_line(dist):
     page = (dist / "index.html").read_text(encoding="utf-8")
-    assert '<section id="staff-admin"' in page
+    sec = re.search(r'<section id="staff-admin"[^>]*>(.*?)</section>', page, re.S).group(1)
+    assert sec.count("<p") == 1 and 'id="staff-signin"' in sec and 'href="/admin"' in sec
+    assert "staff-audit" not in page and "staff-caps" not in page
+
+
+@pytest.mark.parametrize("rel", sorted(PAGES))
+def test_feedback_left_the_edition_pages_for_its_own_page(dist, rel):
+    page = (dist / rel).read_text(encoding="utf-8")
+    assert 'id="feedback"' not in page and 'href="#feedback"' not in page
+    assert '<a href="/feedback">Feedback</a>' in page[page.index('<footer class="site-foot">'):]
+    js = (dist / "assets" / "site.js").read_text(encoding="utf-8")
+    assert 'location.hash === "#feedback"' in js and 'location.replace("/feedback")' in js

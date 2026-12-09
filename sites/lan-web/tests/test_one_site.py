@@ -29,7 +29,10 @@ def _nav(html, cls="site-nav"):
 
 
 def _secnav(html):
-    return _nav(html, "site-event")
+    """The Event menu's contents in the header."""
+    nav = _nav(html)
+    start = nav.index(">Event</summary>")
+    return nav[start:nav.index("</details>", start)]
 
 
 # ── G14: the two navigations know each other ─────────────────────────────
@@ -73,7 +76,6 @@ def test_reports_index_links_back_to_the_event(client, monkeypatch):
     html = client.get("/reports/").text
     assert "No reports yet" in html
     assert '<a class="site-brand" href="http://testserver/">' in html
-    assert 'href="http://testserver/">Home</a>' in _nav(html)
     assert "Event pages" not in html
 
 
@@ -111,7 +113,7 @@ def test_the_footer_carries_no_request_time(client, quiet, cfg):
     """A per-request "updated" time read like a content date."""
     cfg(timezone="America/Denver", registration_enabled=False)
     foot = client.get("/rules").text.split('class="site-foot"', 1)[1]
-    assert "What this is" in foot  # control: the footer rendered
+    assert "ktpleague.gg" in foot  # control: the footer rendered
     assert " MDT" not in foot and " MST" not in foot and "updated" not in foot
 
 

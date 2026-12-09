@@ -15,9 +15,9 @@ def src(name):
 
 
 def nav_labels():
-    """{url_for name: label} from the shared header, both rows."""
+    """{url_for name: label} from the shared header, the row and the Event menu."""
     header = src("_site_header.html")
-    found = dict(re.findall(r"sec\('(\w+)', '([^']+)'", header))
+    found = dict(re.findall(r"\('(\w+)', '([^']+)', '\w+'\)", header))
     found.update((n, l) for n, l in re.findall(r"top\(url_for\('(\w+)'\), '([^']+)'", header))
     return found
 

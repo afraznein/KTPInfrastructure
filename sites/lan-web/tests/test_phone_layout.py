@@ -47,8 +47,9 @@ def test_form_controls_are_16px_on_phones(sheet):
 
 def test_signed_in_nav_pill_may_wrap_on_phones():
     """A long Discord name plus team name pushed every event page sideways."""
-    phone = phone_blocks((STATIC / "property.css").read_text(encoding="utf-8"))
-    assert re.search(r"\.who\s*\{[^}]*white-space:\s*normal", phone)
+    chrome = (STATIC / "chrome.css").read_text(encoding="utf-8")
+    narrow = chrome.split("@media (max-width: 1023px)", 1)[1]
+    assert re.search(r"\.site-nav \.who\s*\{[^}]*white-space:\s*normal", narrow)
 
 
 def test_match_list_stacks_on_phones():
