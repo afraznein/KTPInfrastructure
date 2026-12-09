@@ -295,10 +295,24 @@ def test_no_template_carries_chapter_numbers_or_mock_military_stamps():
             assert stamp not in src, (p.name, stamp)
 
 
+def test_stats_is_named_stats_and_an_empty_board_says_when(pages):
+    html = pages("/stats")
+    assert re.search(r"<h1[^>]*>Stats</h1>", html)
+    assert "Leaderboard" not in html and "0 released" not in html
+    assert "Stats appear the night after the first day's matches" in html
+
+
+def test_an_empty_free_agent_list_says_so_once(pages, fake_db):
+    fake_db.add("FROM lan_free_agents", [])
+    html = pages("/free-agents")
+    assert re.search(r"<h1[^>]*>Free agents</h1>", html)
+    assert "No free agents listed yet." in html and "0 free agents" not in html
+
+
 def test_an_empty_announcements_page_points_at_discord(pages):
     html = pages("/announcements")
-    assert "Nothing has been announced yet." in html
-    assert 'pending-note neutral' in html and 'href="https://discord.gg/' in html.split("<main", 1)[1].split("</main>", 1)[0]
+    assert "Nothing announced yet." in html and "hears first" in html
+    assert 'pending-note' not in html and 'href="https://discord.gg/' in html.split("<main", 1)[1].split("</main>", 1)[0]
 
 
 # ── the header's one button follows the event's phase ────────────────────
