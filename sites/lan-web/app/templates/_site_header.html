@@ -22,7 +22,7 @@
 {#- The event-weekend pages hold only an earlier event's results until this
     edition's schedule is drawn, so nobody sees them before then, staff included;
     staff reach those pages from /admin. -#}
-{%- set _event = [('announcements', 'News', 'announcements')] + ([('free_agents', 'Free agents', 'fa')] if _reg else []) + ([
+{%- set _event = [('venue', 'Venue and travel', 'venue'), ('announcements', 'News', 'announcements')] + ([('free_agents', 'Free agents', 'fa')] if _reg else []) + ([
       ('schedule', 'Schedule', 'schedule'), ('bracket', 'Playoffs', 'bracket'),
       ('seeds', 'Seeding', 'seeds'), ('mapskip', 'Map-skip vote', 'mapskip'),
       ('stations', 'Servers', 'stations'), ('watch', 'Watch', 'watch'),

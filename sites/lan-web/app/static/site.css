@@ -88,32 +88,20 @@ input[type="file"] { font-family: var(--mono); font-size: var(--text-xs); color:
 }
 .briefing-orders dt { color: var(--faint); font-size: var(--text-xs); align-self: center; }
 .briefing-orders dd { color: var(--text); font-size: var(--text-sm); align-self: center; }
-.stamp-inline { font-size: var(--text-xs);color: var(--blue-soft); border: 1px solid var(--blue); border-radius: var(--radius-full); padding: 1px 9px; margin-left: 6px; }
-.briefing-body { display: grid; gap: 4px; max-width: 68ch; border-left: 3px solid var(--blue); padding-left: 18px; }
-.briefing-body p:first-of-type { color: var(--text); }
-.briefing-signoff { margin-top: 14px; color: var(--dim); }
-.briefing-signoff strong { display: block; color: var(--text); margin-top: 4px; }
-
-.theater-grid { display: grid; grid-template-columns: 1fr 1.05fr; gap: 16px; align-items: start; }
 /* Roster history outside a .roster list: the free-agent pages. */
 .hist { font-size: var(--text-xs); color: var(--dim); margin-top: 4px; }
 .hist .hl { font-size: var(--text-xs);color: var(--faint);margin-left: 6px; }
 .hist .hl:first-child { margin-left: 0; }
 
-@media (max-width: 760px) { .theater-grid { grid-template-columns: 1fr; } }
-.venue-card, .venue-map { background: var(--card); border-radius: var(--radius-xl); border: 1px solid var(--border); padding: 16px 18px; }
-.venue-card h3 { margin-top: 0; }
-.venue-addr { color: var(--dim); margin-bottom: 14px; }
-.venue-card dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 14px; font-size: var(--text-sm); }
-.venue-card dt { color: var(--faint); font-size: var(--text-xs); padding-top: 2px; }
-.venue-quarters { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--rule); color: var(--dim); }
-.venue-map svg { width: 100%; height: auto; display: block; }
-.map-legend { margin-top: 12px; display: flex; gap: 16px; flex-wrap: wrap; font-size: var(--text-xs); color: var(--dim); }
-.map-legend span { display: inline-flex; align-items: center; gap: 6px; }
-.map-legend i { width: 11px; height: 11px; display: inline-block; border-radius: var(--radius-md); }
-.legend-venue { background: var(--red); border-radius: 50% !important; }
-.legend-rail { background: var(--blue-soft); }
-.legend-arterial { background: var(--faint); }
+/* ── Venue and travel ───────────────────────────────────────────────── */
+.venue-name { margin: 0; font-size: var(--text-xl); font-weight: 700; color: var(--foreground); }
+.venue-addr { margin: 4px 0 0; color: var(--muted-foreground); }
+.venue-act { margin: 16px 0 0; }
+.venue-sec { padding: 32px 0 0; max-width: 64ch; }
+.venue-sec h2 { margin: 0 0 8px; }
+.venue-sec p { margin: 0; color: var(--foreground); }
+.home-links { list-style: none; display: grid; gap: 8px; }
+@media (max-width: 480px) { .venue-act .btn { width: 100%; } .venue .dl { grid-template-columns: 1fr; gap: 2px; } .venue .dl dd { margin-bottom: 8px; } }
 
 /* ── Teams ──────────────────────────────────────────────────────────── */
 .units-meta {

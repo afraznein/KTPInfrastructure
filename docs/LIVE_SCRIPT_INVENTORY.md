@@ -263,7 +263,7 @@ DRIFT 1, TEMPLATED 1, EXTERNAL 5, MATCH 164 (11 of them RETIRED).
 - `/opt/lan-web/app/auth.py` `02905a07` = `KTPInfrastructure:sites/lan-web/app/auth.py` @ `c3a2650776` (read 2026-12-06)
 - `/opt/lan-web/app/awards.py` `c8b7ffc0` = `KTPInfrastructure:sites/lan-web/app/awards.py` @ `7f40a0ba42` (read 2026-12-06)
 - `/opt/lan-web/app/bracket.py` `6a44f26c` = `KTPInfrastructure:sites/lan-web/app/bracket.py` @ `fa971d8f29` (deployed 2026-12-07 from `f7f21d9f`, read 2026-12-07)
-- `/opt/lan-web/app/caching.py` `a6a0f239` = `KTPInfrastructure:sites/lan-web/app/caching.py` @ `7ae7bec9cb` (deployed 2026-12-07 from `ac5c6c60`, read 2026-12-07; new row)
+- `/opt/lan-web/app/caching.py` `a6a0f239` = `KTPInfrastructure:sites/lan-web/app/caching.py` @ `7ae7bec9cb` (deployed 2026-12-07 from `ac5c6c60`, read 2026-12-07; new row); SUPERSEDED by the /venue page (#1100) adding venue to the public cache list, until it is deployed and re-read on the host
 - `/opt/lan-web/app/captain_reach.py` `1456c966` = `KTPInfrastructure:sites/lan-web/app/captain_reach.py` @ `f1dd1fadd7` (new row; deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07)
 - `/opt/lan-web/app/common.py` `f36b2418` = `KTPInfrastructure:sites/lan-web/app/common.py` @ `8a1372db61` (read 2026-12-06); SUPERSEDED by the schedule tabs change (`held_page` gains a `tab` argument) until it is deployed and re-read on the host
 - `/opt/lan-web/app/config.py` `795f90cc` = `KTPInfrastructure:sites/lan-web/app/config.py` @ `13f7e5fdb8` (deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07); SUPERSEDED by the philly-2027 edition key rename (#1090) until it is deployed and re-read on the host

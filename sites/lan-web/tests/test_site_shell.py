@@ -14,7 +14,7 @@ from conftest import sign_in
 STATIC = Path(__file__).resolve().parents[1] / "app" / "static"
 # The header row, in order: two menus, two links, and the registration button.
 LABELS = ["Event", "Teams", "Rules", "Archive", "Register a team"]
-EVENT_MENU = ["News", "Free agents"]
+EVENT_MENU = ["Venue and travel", "News", "Free agents"]
 
 
 @pytest.fixture
@@ -73,7 +73,7 @@ def test_every_shell_has_the_same_brand_and_labels_in_order(pages, path):
     nav = _nav(pages(path))
     assert '<a class="site-brand" href="http://testserver/"><span class="k"><span class="brand-full">World Series of DoD</span><span class="brand-short">WSDoD</span></span> Philly 2027</a>' in nav
     assert _labels(nav) == LABELS, path
-    assert [label for _, label in _menu(nav, "Event")][:2] == EVENT_MENU, path
+    assert [label for _, label in _menu(nav, "Event")][:3] == EVENT_MENU, path
     assert [label for _, label in _menu(nav, "Archive")] == ["Philly 2027", "Philly 2026", "Philly 2025"]
 
 
@@ -99,7 +99,7 @@ def test_registration_links_leave_the_nav_while_registration_is_off(pages, cfg):
     cfg(registration_enabled=False)
     nav = _nav(pages("/rules"))
     assert _labels(nav) == ["Event", "Teams", "Rules", "Archive"]
-    assert [label for _, label in _menu(nav, "Event")][:2] == ["News", "Schedule"]
+    assert [label for _, label in _menu(nav, "Event")][:3] == ["Venue and travel", "News", "Schedule"]
 
 
 def test_the_current_page_is_marked(pages):
