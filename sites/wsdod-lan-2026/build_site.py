@@ -115,7 +115,7 @@ STATUS_SLOT = "<!--edition-status-->"
 STATIC_ROUTES = {"registration": "/registration", "free_agents": "/free-agents",
                  "teams": "/teams", "announcements": "/announcements", "rules": "/rules",
                  "admin": "/admin", "login": "/login", "logout": "/logout",
-                 "feedback": "/feedback"}
+                 "feedback": "/feedback", "venue": "/venue"}
 
 
 # Runs right after the header, before first paint: the static pages learn the

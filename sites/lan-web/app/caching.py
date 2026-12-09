@@ -21,7 +21,7 @@ PRIVATE = b"private, no-store"
 # per-person pages are left out on purpose, whatever the cookie says.
 PUBLIC_PAGES = re.compile(
     r"^/(?:announcements|awards|bracket|demos|gallery|lan|placements|rules|schedule"
-    r"|seeds|stations|stats|teams|watch|team/\d+|match/.+|\d{4}/.*)$")
+    r"|seeds|stations|stats|teams|venue|watch|team/\d+|match/.+|\d{4}/.*)$")
 
 
 @lru_cache(maxsize=None)

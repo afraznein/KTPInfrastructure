@@ -93,7 +93,7 @@ def test_static_page_header_is_lan_webs(dist, lan_page, eid):
     static = (dist / STATIC_PAGES[eid]).read_text(encoding="utf-8")
     want = shape(lan_page())
     assert [r[4] for r in want if r[1] == "a"] == [
-        "/", "/announcements", "/free-agents", "/teams", "/rules", "/", "/2026/", "/2025/",
+        "/", "/venue", "/announcements", "/free-agents", "/teams", "/rules", "/", "/2026/", "/2025/",
         "/registration", "/login"]
     assert shape(static) == want
 

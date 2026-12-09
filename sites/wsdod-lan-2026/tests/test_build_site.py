@@ -105,7 +105,7 @@ def test_every_edition_uses_the_shared_labels_in_order(dist, rel):
     nav = page[page.index('<div class="site-links">'):page.index("</nav>")]
     items = re.findall(r'<summary[^>]*>([^<]+)</summary>|<a\b[^>]*href="([^"]+)"[^>]*>([^<]+)</a>', nav)
     assert [s or (h, t) for s, h, t in items] == [
-        "Event", ("/announcements", "News"), ("/free-agents", "Free agents"),
+        "Event", ("/venue", "Venue and travel"), ("/announcements", "News"), ("/free-agents", "Free agents"),
         ("/teams", "Teams"), ("/rules", "Rules"),
         "Archive", ("/", "Philly 2027"), ("/2026/", "Philly 2026"), ("/2025/", "Philly 2025"),
         ("/admin", "Staff"), ("/registration", "Register a team")]

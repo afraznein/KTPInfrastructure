@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}Venue and travel · {{ edition_name() }} · WSDoD{% endblock %}
+{% block description %}Where {{ edition_name() }} is held and how to get there: {{ venue_name }}, {{ venue_address }}.{% endblock %}
+{% block content %}
+<div class="narrow venue">
+<header class="page-heading">
+  <h1>Venue and travel</h1>
+  <p class="venue-name">{{ venue_name }}</p>
+  <p class="venue-addr">{{ venue_address }}. Basement floor.</p>
+  <p class="venue-act"><a class="btn" href="{{ map_url }}" rel="noopener">Open in Maps</a></p>
+</header>
+
+<section class="venue-sec">
+  <h2>Dates</h2>
+  {% if starts_on %}
+  {% macro day(d) %}{{ d.strftime('%A') }} {{ d.day }} {{ d.strftime('%B') }}{% endmacro %}
+  <p>{{ day(starts_on) }}{% if ends_on and ends_on != starts_on %} to {{ day(ends_on) }}{% endif %} {{ (ends_on or starts_on).year }}.</p>
+  {% else %}
+  <p>Not set yet. Hold off booking travel until they are; the <a href="{{ wsdod_discord }}">WSDoD Discord</a> hears first.</p>
+  {% endif %}
+</section>
+
+<section class="venue-sec">
+  <h2>Getting there</h2>
+  <dl class="dl">
+    <dt>Flying</dt><dd>Philadelphia International (PHL), then SEPTA Regional Rail into Center City, about 25 minutes.</dd>
+    <dt>Train</dt><dd>Amtrak and Regional Rail stop at 30th Street Station, west of Center City.</dd>
+    <dt>Driving</dt><dd>I-95 or I-76. Street parking is limited; there are commercial garages nearby.</dd>
+  </dl>
+</section>
+
+<section class="venue-sec">
+  <h2>Where to stay</h2>
+  <p>Book your own hotel. Staff don't hold a block of rooms, but will suggest hotels near the venue if you ask.</p>
+</section>
+
+<section class="venue-sec">
+  <h2>Food</h2>
+  <p>The venue is in Chinatown, so dinner is a short walk away.</p>
+</section>
+
+<section class="venue-sec">
+  <h2>Questions</h2>
+  <p>Ask staff in the WSDoD Discord, linked at the foot of every page.</p>
+</section>
+</div>
+{% endblock %}
