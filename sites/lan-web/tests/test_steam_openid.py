@@ -410,7 +410,7 @@ def test_staff_see_rostered_steamids_the_league_does_not_know(client, steam, sdb
     tid = sdb.one("SELECT id FROM lan_teams")["id"]
     for alias, sid in (("typo_tom", STEAM_B), ("known_kim", STEAM_C), ("nosteam_ned", "garbage")):
         sdb.execute("INSERT INTO lan_players (edition, team_id, display_name, steam_id) "
-                    "VALUES (?,?,?,?)", ("denver-2027", tid, alias, sid))
+                    "VALUES (?,?,?,?)", ("philly-2027", tid, alias, sid))
     id64 = roster_history.id64_of
     answers = {id64(STEAM_A): {"found": False, "history": []},
                id64(STEAM_B): {"found": False, "history": []},
@@ -435,7 +435,7 @@ def test_the_staff_check_lists_free_agents_whose_steamid_was_typed(client, steam
                                 (OTHER, "proven_pat", STEAM_C, "2027-01-01 00:00:00")):
         sdb.execute("INSERT INTO lan_free_agents (edition, discord_id, display_name, steam_id, "
                     "steam_verified_at, role) VALUES (?,?,?,?,?,'Rifle')",
-                    ("denver-2027", did, alias, sid, at))
+                    ("philly-2027", did, alias, sid, at))
     sign_in(client, ADMIN, "staff")
     page = client.get("/admin/registration/steam-check").text
     assert "Free agents listed with a typed SteamID" in page

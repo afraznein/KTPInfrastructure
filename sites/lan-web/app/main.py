@@ -8,7 +8,7 @@ from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.sessions import SessionMiddleware
 
-from . import caching, errors, security, site_gate, uploads
+from . import caching, errors, legacy_editions, security, site_gate, uploads
 from .routes import report_routes, terms_routes
 from .config import edition_label, secret_key_problem, settings
 from .routes import (admin_routes, api_routes, auth_routes, bracket_routes,
@@ -35,6 +35,7 @@ app = FastAPI(title=f"WSDoD LAN {settings.edition_name or edition_label(settings
               root_path=settings.root_path)
 errors.install(app)
 app.add_middleware(security.NoSniffMiddleware)
+app.add_middleware(legacy_editions.LegacyEditionRedirectMiddleware)
 
 # Session cookie carries the Discord identity + OAuth state. Secure-only in prod
 # (TLS terminated at nginx); lax so the OAuth top-level redirect carries it back.

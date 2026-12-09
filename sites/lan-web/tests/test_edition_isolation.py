@@ -20,7 +20,7 @@ def _no_roster_minimum(monkeypatch):
     from app import registration
     monkeypatch.setattr(registration, "min_roster", lambda: 0)
 
-OLD, NEW = "philly-2026", "denver-2027"
+OLD, NEW = "philly-2026", "philly-2027"
 
 SCHEMA = """
 CREATE TABLE lan_teams (

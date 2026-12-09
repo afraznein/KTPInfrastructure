@@ -83,6 +83,15 @@ DEV_SECRET_KEY = "dev-insecure-change-me"
 MIN_SECRET_KEY_LEN = 32
 
 
+# Retired key -> the key it became. Old links and old env files still carry these.
+LEGACY_EDITIONS = {"denver-2027": "philly-2027"}
+
+
+def canonical_edition(key: str) -> str:
+    """The current key for an edition, so a retired one still finds its rows."""
+    return LEGACY_EDITIONS.get(key, key)
+
+
 def load() -> Settings:
     return Settings(
         env=os.getenv("LAN_WEB_ENV", "dev"),
@@ -124,9 +133,9 @@ def load() -> Settings:
         owner_discord_id=os.getenv("LAN_OWNER_DISCORD_ID", "218890328273321984"),
         # The edition registration reads and writes. Rosters are kept between
         # events, so the next one starts by changing this, not by clearing them.
-        edition=(os.getenv("LAN_EDITION") or "").strip() or "philly-2026",
-        # What people read. Unset derives it from the key ("denver-2027" ->
-        # "Denver 2027"), so a new edition needs no code change.
+        edition=canonical_edition((os.getenv("LAN_EDITION") or "").strip() or "philly-2026"),
+        # What people read. Unset derives it from the key ("philly-2027" ->
+        # "Philly 2027"), so a new edition needs no code change.
         edition_name=(os.getenv("LAN_EDITION_NAME") or "").strip(),
         # The venue's IANA zone, e.g. America/Denver. Unset keeps the fixed
         # UTC-4 "EDT" stamp the Philly events used.
@@ -193,7 +202,7 @@ def edition() -> str:
     return settings.edition
 
 
-# An edition key as the site writes them: 'philly-2026', 'denver-2027'.
+# An edition key as the site writes them: 'philly-2026', 'philly-2027'.
 _EDITION_KEY = re.compile(r"[a-z0-9][a-z0-9-]{0,31}")
 
 
@@ -205,11 +214,11 @@ def asked_edition(raw: str | None) -> str:
         return edition()
     if not _EDITION_KEY.fullmatch(raw):
         raise ValueError("Not an edition.")
-    return raw
+    return canonical_edition(raw)
 
 
 def edition_label(key: str) -> str:
-    """'denver-2027' -> 'Denver 2027', the form the static site's edition chips use."""
+    """'philly-2027' -> 'Philly 2027', the form the static site's edition chips use."""
     return " ".join(p[:1].upper() + p[1:] for p in (key or "").replace("_", "-").split("-") if p)
 
 

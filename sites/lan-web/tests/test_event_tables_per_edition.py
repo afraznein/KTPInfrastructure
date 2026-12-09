@@ -30,7 +30,7 @@ def _no_roster_minimum(monkeypatch):
 
 STAFF = 100000000000000901
 
-OLD, NEW = "philly-2026", "denver-2027"
+OLD, NEW = "philly-2026", "philly-2027"
 ROOT = Path(__file__).resolve().parents[1]
 EVENT_TABLES = ["lan_schedule", "lan_bracket", "lan_veto", "lan_result_audit", "lan_stations",
                 "lan_streams", "lan_awards", "lan_photos", "lan_demos"]
@@ -437,7 +437,7 @@ def test_admin_status_rows_describe_the_running_edition(lite, running):
     assert "Saturday matches not generated" in text
     assert "Playoff bracket not generated" in text
     assert "PUBLIC" not in text
-    assert "Event control · Denver 2027" in text
+    assert "Event control · Philly 2027" in text
 
 
 # ── the migration ─────────────────────────────────────────────────────────
@@ -475,7 +475,7 @@ def test_the_settings_are_copied_onto_2026_only_and_the_old_rows_kept():
     [ins] = [s for s in _migration() if s.startswith("INSERT")]
     assert ins.startswith("INSERT IGNORE INTO lan_settings")
     assert "CONCAT(s.k, ':philly-2026')" in ins
-    assert "denver" not in ins and "lan_teams" not in ins
+    assert "2027" not in ins and "lan_teams" not in ins
     copied = set(re.findall(r"'([a-z_]+)'", ins.split(" IN ", 1)[1]))
     # stats and awards were split by 0029 and 0035; copying them again would be dead weight.
     assert copied == {"seeding_results_published", "map_skip_results_published",

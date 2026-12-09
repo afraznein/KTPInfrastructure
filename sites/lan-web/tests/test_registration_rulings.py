@@ -240,7 +240,7 @@ def test_the_form_tells_the_player_who_sees_their_handle(client, sdb, cfg):
     sign_in(client, PLAYER, HANDLE)
     prove_steam(client, STEAM_B)
     page = text(client.get("/free-agents/me").text)
-    assert "captains of teams staff have approved for Denver 2027" in page
+    assert "captains of teams staff have approved for Philly 2027" in page
     assert "never on the public list" in page
 
 

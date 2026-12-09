@@ -14,7 +14,7 @@ D = datetime.date
 @pytest.fixture
 def record(fake_db, monkeypatch):
     """Answers the edition-record read with whatever the test sets."""
-    monkeypatch.setattr(config, "settings", replace(config.settings, edition="denver-2027",
+    monkeypatch.setattr(config, "settings", replace(config.settings, edition="philly-2027",
                                                     edition_name=""))
     row = {c: None for c in terms.EDITION_COLUMNS}
     fake_db.add("FROM lan_editions WHERE edition=%s", lambda p: dict(row))
@@ -32,16 +32,16 @@ def test_with_no_dates_recorded_there_is_no_calendar(client, record):
 
 
 def test_a_three_day_edition_gets_its_friday_and_its_own_name_and_venue(record):
-    record.update(name="Denver 2027", starts_on=D(2027, 6, 11), ends_on=D(2027, 6, 13),
+    record.update(name="Philly 2027", starts_on=D(2027, 6, 11), ends_on=D(2027, 6, 13),
                   venue_name="Hall", venue_address="1 Main St")
     cal = ics.schedule_feed()
     assert "DTSTART;VALUE=DATE:20270611" in cal and "DTEND;VALUE=DATE:20270612" in cal
-    assert "SUMMARY:WSDoD Denver 2027 — Friday" in cal
+    assert "SUMMARY:WSDoD Philly 2027 — Friday" in cal
     assert "DTSTART:20270612T130000" in cal and "SUMMARY:Saturday — Round 1 (group)" in cal
     assert "DTSTART:20270613T120000" in cal and "SUMMARY:Sunday — Quarterfinals" in cal
     assert "LOCATION:Hall\\, 1 Main St" in cal
-    assert "X-WR-CALNAME:WSDoD Denver 2027 — Schedule" in cal
-    assert "UID:denver-2027-sat-r1@wsdod-lan" in cal
+    assert "X-WR-CALNAME:WSDoD Philly 2027 — Schedule" in cal
+    assert "UID:philly-2027-sat-r1@wsdod-lan" in cal
     for stale in ("20260801", "20260802", "LAN 2026", "TAP", "Philadelphia"):
         assert stale not in cal
 
@@ -57,7 +57,7 @@ def test_the_route_serves_the_dated_calendar_under_the_editions_name(client, rec
     record.update(starts_on=D(2027, 8, 7), ends_on=D(2027, 8, 8))
     r = client.get("/schedule.ics")
     assert r.status_code == 200 and "20270807" in r.text
-    assert "wsdod-denver-2027.ics" in r.headers["content-disposition"]
+    assert "wsdod-philly-2027.ics" in r.headers["content-disposition"]
 
 
 # ── servers ──────────────────────────────────────────────────────────────

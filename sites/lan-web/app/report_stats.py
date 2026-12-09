@@ -26,7 +26,7 @@ _EDITION = re.compile(r"[a-z0-9][a-z0-9-]{0,31}")
 
 def edition_or_current(raw) -> str:
     raw = (raw or "").strip().lower()
-    return raw if _EDITION.fullmatch(raw) else config.edition()
+    return config.canonical_edition(raw) if _EDITION.fullmatch(raw) else config.edition()
 
 
 def rows(edition: str, staff: bool, published: bool) -> list[dict]:

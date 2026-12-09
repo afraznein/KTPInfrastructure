@@ -170,12 +170,12 @@ def test_a_player_with_no_value_sorts_last():
 def test_the_query_takes_official_reports_of_one_edition_under_the_reports_own_rule(fake_db):
     seen = []
     fake_db.add("FROM lan_match_reports r", lambda p: seen.append(p) or [])
-    report_stats.rows("denver-2027", staff=False, published=True)
-    report_stats.rows("denver-2027", staff=True, published=False)
+    report_stats.rows("philly-2027", staff=False, published=True)
+    report_stats.rows("philly-2027", staff=True, published=False)
     import inspect
     src = inspect.getsource(report_stats.rows)
     assert "r.official=1" in src and "match_reports._visible(staff, published)" in src
-    assert seen[0][0] == "denver-2027" and seen[1] == ("denver-2027",)
+    assert seen[0][0] == "philly-2027" and seen[1] == ("philly-2027",)
 
 
 @pytest.mark.parametrize("raw,expect", [("philly-2026", "philly-2026"), ("PHILLY-2026", "philly-2026"),

@@ -47,7 +47,7 @@ OWNED = {
                     "awards-data", "veto-data", "match-teams", "match-notes",
                     "uploads"],
     "philly-2025": ["lan-data-2025"],
-    "denver-2027": [],
+    "philly-2027": [],
 }
 
 # Owned blocks the event needs before its stats publish. Every other owned block
@@ -74,7 +74,7 @@ TRIM_KEYS = {
     "awards-data": ["vote", "ballots"],
 }
 PAGE = {                       # slug, title, description
-    "denver-2027": ("", "Philly 2027",
+    "philly-2027": ("", "Philly 2027",
                     "The World Series of Day of Defeat returns to Philadelphia in 2027, "
                     "at TAP Esports Center, Chinatown (924 Cherry St). "
                     "Team registration is open, for up to 12 teams."),
@@ -89,7 +89,7 @@ PAGE = {                       # slug, title, description
 
 # What each edition page is, for its title.
 PAGE_NAME = {
-    "denver-2027": "World Series of Day of Defeat",
+    "philly-2027": "World Series of Day of Defeat",
     "philly-2026": "Results and stats",
     "philly-2025": "Results",
 }

@@ -2,7 +2,7 @@
 import base64
 import json
 
-EDITION, OTHER_EDITION = "denver-2027", "philly-2026"
+EDITION, OTHER_EDITION = "philly-2027", "philly-2026"
 STAFF = 100000000000000901
 
 
