@@ -211,6 +211,8 @@ DEFAULT_SCHEMA_FILES = (
     "sql/migrate_056_match_end_status.sql",
     # ktp_capout_recoveries: the record of a final score KTPScoreTracker changed at timelimit.
     "sql/migrate_057_capout_recoveries.sql",
+    # ktp_shot_events.frame_gap: how late the server frame that ran the shot was (stats_logging 1.40.0).
+    "sql/migrate_058_shot_frame_gap.sql",
 )
 
 DEFAULT_SEED_FILES = (

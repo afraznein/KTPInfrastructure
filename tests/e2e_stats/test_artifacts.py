@@ -187,6 +187,7 @@ def daemon_repo(tmp_path):
         (55, "damage_events_dedup"),
         (56, "match_end_status"),
         (57, "capout_recoveries"),
+        (58, "shot_frame_gap"),
     ):
         (repo / "sql" / f"migrate_{number:03d}_{name}.sql").write_text(
             f"-- migration {number}\n")
@@ -281,6 +282,7 @@ def test_default_schema_sequence_includes_retention_through_shot_events():
         "sql/migrate_055_damage_events_dedup.sql",
         "sql/migrate_056_match_end_status.sql",
         "sql/migrate_057_capout_recoveries.sql",
+        "sql/migrate_058_shot_frame_gap.sql",
     )
     assert DEFAULT_SCHEMA_FILES[-len(expected):] == expected
 

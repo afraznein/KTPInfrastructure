@@ -1312,6 +1312,19 @@ def check_shot_hitgroup_and_rewind(db, *, match_id: str | None,
         problems.append(
             f"{fabricated} bot shot row(s) carry a rewind value; bots never pass "
             f"through SV_SetupMove, so the value is fabricated")
+    # frame_gap (migration 058) rides the same engine record, so the same control
+    # holds; probed on its own because the lane may predate 058.
+    gap_column = db.count(
+        "SELECT COUNT(*) FROM information_schema.COLUMNS "
+        "WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'ktp_shot_events' "
+        "AND COLUMN_NAME = 'frame_gap'") > 0
+    if gap_column:
+        gap_fabricated = db.count(
+            f"SELECT COUNT(*) FROM ktp_shot_events WHERE {scope_sql} AND frame_gap IS NOT NULL")
+        if gap_fabricated:
+            problems.append(
+                f"{gap_fabricated} bot shot row(s) carry a frame gap; it rides the "
+                f"rewind record a bot never has, so the value is fabricated")
     unlag_column = db.count(
         "SELECT COUNT(*) FROM information_schema.COLUMNS "
         "WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'ktp_capture_manifests' "

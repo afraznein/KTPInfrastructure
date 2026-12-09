@@ -1335,12 +1335,14 @@ class Schema26Db(FakeDb):
 
     def __init__(self, *, columns: int = 4, schema: int = 26, rows: int = 300,
                  targeted: int = 120, mismatched: int = 0, fabricated: int = 0,
-                 unlag_column: bool = True, no_unlag: int = 0):
+                 unlag_column: bool = True, no_unlag: int = 0,
+                 gap_column: bool = True, gap_fabricated: int = 0):
         super().__init__()
         self.__dict__.update(columns=columns, schema=schema, rows=rows,
                              targeted=targeted, mismatched=mismatched,
                              fabricated=fabricated, unlag_column=unlag_column,
-                             no_unlag=no_unlag)
+                             no_unlag=no_unlag, gap_column=gap_column,
+                             gap_fabricated=gap_fabricated)
         self.queries = []
 
     def count(self, query):
@@ -1348,6 +1350,8 @@ class Schema26Db(FakeDb):
         if "information_schema.COLUMNS" in query:
             if "'sv_maxunlag'" in query:
                 return 1 if self.unlag_column else 0
+            if "'frame_gap'" in query:
+                return 1 if self.gap_column else 0
             return self.columns
         if "MAX(schema_version)" in query:
             return self.schema
@@ -1355,6 +1359,8 @@ class Schema26Db(FakeDb):
             return self.mismatched
         if "rw_flags IS NOT NULL" in query:
             return self.fabricated
+        if "frame_gap IS NOT NULL" in query:
+            return self.gap_fabricated
         if "sv_maxunlag IS NULL" in query:
             return self.no_unlag
         if "tgt_dead IS NOT NULL" in query:
@@ -1386,6 +1392,14 @@ def test_schema26_a_bot_rewind_value_is_fabricated():
     """The negative control: a fakeclient never reaches SV_SetupMove."""
     v = _s26(Schema26Db(fabricated=1))
     assert v["status"] == "pipeline" and "fabricated" in v["detail"]
+
+
+def test_schema26_a_bot_frame_gap_is_fabricated():
+    """frame_gap rides the rewind record, so it shares the negative control."""
+    v = _s26(Schema26Db(gap_fabricated=2))
+    assert v["status"] == "pipeline" and "2 bot shot row(s) carry a frame gap" in v["detail"]
+    # A lane before migration 058 has no column, so that leg is not asked.
+    assert _s26(Schema26Db(gap_fabricated=2, gap_column=False))["status"] == "ok"
 
 
 def test_schema26_manifest_must_carry_sv_maxunlag():
