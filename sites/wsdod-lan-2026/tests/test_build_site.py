@@ -125,19 +125,59 @@ def _edition_data(page, eid):
     return json.loads(block.group(1))["editions"][eid]
 
 
-def test_home_leads_with_the_discord_and_points_at_last_year(dist):
+def _no_scripts(page):
+    return re.sub(r"<script\b.*?</script>", "", page, flags=re.S)
+
+
+def test_home_reads_whole_without_javascript(dist):
     page = (dist / "index.html").read_text(encoding="utf-8")
     ed = _edition_data(page, "philly-2027")
-    invites = set(re.findall(r'href="(https://discord\.gg/[^"]+)"', page))
-    assert invites == {ed["discord"]}, "the button uses the invite the rest of the page links"
-    assert ed["discord_cta"] == "Join the WSDoD Discord for announcements"
-    assert ed["links"], "control: the hero still carries its other links"
-    assert all(link.get("ghost") for link in ed["links"]), "the Discord button is the only primary one"
-    assert ed["record"] == {"label": "See Philly 2026: results, stats, photos", "href": "/2026/"}
-    assert (dist / "2026" / "index.html").exists()
+    bare = _no_scripts(page)
+    main = bare[bare.index("<main"):bare.index("</main>")]
+    assert "need JavaScript" not in bare
+    assert re.search(r"<h1[^>]*>World Series of Day of Defeat <span[^>]*>Philly 2027</span></h1>", main)
+    assert 'id="ed-hero" data-baked' in main and 'id="edition" class="home-body" data-baked' in main
+    line = re.search(r'<ol class="wline"[^>]*>(.*?)</ol>', main, re.S).group(1)
+    labels = re.findall(r'class="wl-label"[^>]*>([^<]+)<', line)
+    assert labels == [st["label"] for st in ed["stages"]]
+    assert re.findall(r'<li class="(\w+)"', line) == [st["state"] for st in ed["stages"]]
+    assert line.count('aria-current="step"') == 1
+    assert "Last year: Philly 2026" in main and "North Atlantic Treaty Org" in main
+    assert 'href="/2026/"' in main
+
+
+def test_home_states_each_fact_once_with_one_button(dist):
+    bare = _no_scripts((dist / "index.html").read_text(encoding="utf-8"))
+    main = bare[bare.index("<main"):bare.index("</main>")]
+    assert "team cap" not in bare.lower()
+    assert len(re.findall(r"\b12\b", bare)) <= 2
+    assert re.findall(r"\b12\b", main), "control: the cap is stated on the page"
+    assert "sample rows" not in bare and 'id="feedback"' not in bare
+    assert len(re.findall(r'class="[^"]*\bbtn\b[^"]*"', main)) == 1
+    assert 'class="btn btn--lg" href="/registration">Register a team<' in main
+    assert set(re.findall(r'href="(https://discord\.gg/[^"]+)"', bare)) == {
+        _edition_data((dist / "index.html").read_text(encoding="utf-8"), "philly-2027")["discord"]}
+    for gone in ("statstrip", "What publishes here", "Getting there", "hero-links"):
+        assert gone not in main
+
+
+def test_the_edition_script_leaves_a_baked_home_alone(dist):
     js = (dist / "assets" / "site.js").read_text(encoding="utf-8")
-    assert "links.unshift({ label: ed.discord_cta, href: ed.discord })" in js
-    assert 'el("p", "hero-record")' in js
+    assert '} else if (!edHero.hasAttribute("data-baked")) {' in js
+
+
+def test_the_weekend_line_runs_in_order(build_site):
+    line = build_site.weekend_line([
+        {"label": "A", "href": "/a", "state": "done"},
+        {"label": "B & C", "note": "now", "href": "/b", "state": "now"},
+        {"label": "D"}])
+    assert re.findall(r'<li class="(\w+)"', line) == ["done", "now", "next"]
+    assert "B &amp; C" in line and line.count("wl-end") == 1
+    for bad in ([{"label": "A", "state": "next"}, {"label": "B", "state": "done"}],
+                [{"label": "A", "state": "now"}, {"label": "B", "state": "now"}],
+                [{"label": "A", "state": "later"}]):
+        with pytest.raises(SystemExit):
+            build_site.weekend_line(bad)
 
 
 def test_home_keeps_the_public_staff_block_as_one_line(dist):
