@@ -23,16 +23,16 @@ def running(monkeypatch):
 
 
 def test_a_file_for_another_edition_is_refused(running):
-    running("denver-2027")
+    running("philly-2027")
     with pytest.raises(ValueError, match="pass --edition philly-2026"):
         loader.load(FILE, dry_run=True)
 
 
 def test_naming_the_files_edition_confirms_it(running):
-    running("denver-2027")
+    running("philly-2027")
     assert loader.load(FILE, dry_run=True, confirm_edition="philly-2026") == (1, 1)
     with pytest.raises(ValueError):
-        loader.load(FILE, dry_run=True, confirm_edition="denver-2027")
+        loader.load(FILE, dry_run=True, confirm_edition="philly-2027")
 
 
 def test_the_running_editions_file_needs_no_flag(running):
@@ -42,7 +42,7 @@ def test_the_running_editions_file_needs_no_flag(running):
 
 def test_the_command_line_passes_the_confirmation(running, tmp_path, capsys):
     import json
-    running("denver-2027")
+    running("philly-2027")
     f = tmp_path / "s.json"
     f.write_text(json.dumps(FILE), encoding="utf-8")
     assert loader.main([str(f), "--dry-run"]) == 1

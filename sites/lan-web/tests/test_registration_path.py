@@ -18,8 +18,8 @@ DISCORD = "https://discord.gg/bDw2NmEFj2"
 
 
 @pytest.fixture
-def denver(monkeypatch):
-    """LAN_EDITION=denver-2027 in every module that reads settings, config included."""
+def upcoming(monkeypatch):
+    """LAN_EDITION=philly-2027 in every module that reads settings, config included."""
     def apply(**kw):
         base = dict(edition=NEW, edition_name="", registration_enabled=True,
                     registration_closes="", roster_max=10, team_cap=None, entry_fee="")
@@ -34,42 +34,42 @@ def denver(monkeypatch):
 
 
 # ── the name ──────────────────────────────────────────────────────────────
-@pytest.mark.parametrize("key,name", [("denver-2027", "Denver 2027"),
+@pytest.mark.parametrize("key,name", [("philly-2027", "Philly 2027"),
                                       ("philly-2026", "Philly 2026"),
                                       ("new-york-2028", "New York 2028")])
 def test_the_edition_name_is_derived_from_the_key(key, name):
     assert config.edition_label(key) == name
 
 
-def test_an_explicit_edition_name_wins(denver):
-    denver(edition_name="WSDoD Denver")
-    assert config.edition_name() == "WSDoD Denver"
+def test_an_explicit_edition_name_wins(upcoming):
+    upcoming(edition_name="WSDoD Philly")
+    assert config.edition_name() == "WSDoD Philly"
 
 
-def test_the_registration_pages_show_the_name_not_the_key(client, sdb, denver):
+def test_the_registration_pages_show_the_name_not_the_key(client, sdb, upcoming):
     page = client.get("/registration").text
-    assert "Team registration · Denver 2027" in page
-    assert "denver-2027" not in page
+    assert "Team registration · Philly 2027" in page
+    assert "philly-2027" not in page
 
 
-def test_already_on_a_roster_names_the_edition(client, sdb, denver):
+def test_already_on_a_roster_names_the_edition(client, sdb, upcoming):
     sign_in(client, CAPTAIN, "cap")
     assert register(client).status_code == 303
     r = register(client, name="Second")
     assert r.status_code == 400
-    assert "You are already on a Denver 2027 roster." in r.text
-    assert "denver-2027" not in r.text
+    assert "You are already on a Philly 2027 roster." in r.text
+    assert "philly-2027" not in r.text
 
 
 # ── what happens next ─────────────────────────────────────────────────────
-def test_registration_says_what_happens_next(client, sdb, denver):
+def test_registration_says_what_happens_next(client, sdb, upcoming):
     page = client.get("/registration").text
     assert "What happens next" in page and "Staff review every team" in page
     assert f'href="{DISCORD}"' in page
     assert "#feedback" in page
 
 
-def test_the_captain_page_says_what_happens_next(client, sdb, denver):
+def test_the_captain_page_says_what_happens_next(client, sdb, upcoming):
     sign_in(client, CAPTAIN, "cap")
     page = client.get("/register").text
     assert "What happens next" in page and f'href="{DISCORD}"' in page
@@ -90,33 +90,33 @@ def test_every_title_is_found():
     assert len(list(_titles())) >= 30
 
 
-def test_no_rendered_title_says_lan_2026_under_denver(denver):
+def test_no_rendered_title_says_lan_2026_under_the_2027_edition(upcoming):
     edition_titles = 0
     for name, src in _titles():
         out = templates.env.from_string(src).render(
             team={"name": "Alpha"}, teams=[{"display_name": "A"}, {"display_name": "B"}],
-            map="dod_anzio", edition_label="Denver 2027", held_title="Demos")
+            map="dod_anzio", edition_label="Philly 2027", held_title="Demos")
         assert "LAN 2026" not in out, (name, out)
-        edition_titles += "Denver 2027" in out
+        edition_titles += "Philly 2027" in out
     assert edition_titles >= 23, edition_titles
 
 
-def test_the_page_title_carries_the_edition(client, sdb, denver):
-    assert "<title>Teams · Denver 2027 · WSDoD</title>" in client.get("/teams").text
+def test_the_page_title_carries_the_edition(client, sdb, upcoming):
+    assert "<title>Teams · Philly 2027 · WSDoD</title>" in client.get("/teams").text
 
 
 # ── /me ───────────────────────────────────────────────────────────────────
-def test_me_sends_a_rosterless_user_to_registration(client, sdb, denver):
+def test_me_sends_a_rosterless_user_to_registration(client, sdb, upcoming):
     sign_in(client, OTHER, "someone")
     page = client.get("/me").text
     assert 'href="http://testserver/register"' in page
     assert 'href="http://testserver/free-agents"' in page
-    assert "Denver 2027 roster" in page
+    assert "Philly 2027 roster" in page
     assert "drafted" not in page
 
 
-def test_me_does_not_offer_registration_once_closed(client, sdb, denver):
-    denver(registration_enabled=False)
+def test_me_does_not_offer_registration_once_closed(client, sdb, upcoming):
+    upcoming(registration_enabled=False)
     sign_in(client, OTHER, "someone")
     page = client.get("/me").text
     assert "Registration is not open yet." in page
@@ -124,7 +124,7 @@ def test_me_does_not_offer_registration_once_closed(client, sdb, denver):
     assert f'href="{DISCORD}"' in page
 
 
-def test_me_still_shows_a_rostered_player_their_team(client, sdb, denver):
+def test_me_still_shows_a_rostered_player_their_team(client, sdb, upcoming):
     sign_in(client, CAPTAIN, "cap")
     assert register(client, name="Alpha").status_code == 303
     page = client.get("/me").text
@@ -132,14 +132,14 @@ def test_me_still_shows_a_rostered_player_their_team(client, sdb, denver):
 
 
 # ── the event nav ─────────────────────────────────────────────────────────
-def test_the_event_nav_brand_and_home_go_home(client, sdb, denver):
+def test_the_event_nav_brand_and_home_go_home(client, sdb, upcoming):
     page = client.get("/teams").text
     assert '<a class="site-brand" href="http://testserver/">' in page
     assert 'href="http://testserver/">Home</a>' in page
 
 
 # ── the 2026 draft copy ───────────────────────────────────────────────────
-def test_teams_speaks_of_registered_teams(client, sdb, denver):
+def test_teams_speaks_of_registered_teams(client, sdb, upcoming):
     page = client.get("/teams").text
     assert "drafted" not in page.lower() and "Friday draft" not in page
     assert "once staff approve its registration" in page

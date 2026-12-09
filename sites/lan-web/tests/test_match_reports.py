@@ -22,7 +22,7 @@ KEY = "1900000000-KTP1"
 CRASHED = "1900000002-KTP3"
 SHOW = "1900000003-KTP4"
 DAY = dt.date(2027, 7, 31)
-EDITION = "denver-2027"
+EDITION = "philly-2027"
 GEN = report_build.load_generator()
 
 # Synthetic SteamIDs in both spellings the stats DB uses; none may reach output.

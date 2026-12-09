@@ -16,11 +16,11 @@ def test_the_guarded_form_selects_the_same_values_the_plain_form_inserts():
     plain_sql, plain = admin_audit.stmt_request(_req(), "player_paid", "player:7", "unpaid", "paid")
     sql, params = admin_audit.guarded_stmt_request(
         _req(), "player_paid", "player:7", "unpaid", "paid",
-        table="lan_players", where="id=%s AND edition=%s", where_params=(7, "denver-2027"))
+        table="lan_players", where="id=%s AND edition=%s", where_params=(7, "philly-2027"))
     head = plain_sql[:plain_sql.index(" VALUES ")]
     assert sql.startswith(head + " SELECT ")
     assert sql.endswith(" FROM lan_players WHERE id=%s AND edition=%s")
-    assert params == (*plain, 7, "denver-2027")
+    assert params == (*plain, 7, "philly-2027")
     assert sql.count("%s") == len(params)
 
 

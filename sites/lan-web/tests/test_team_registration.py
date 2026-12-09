@@ -18,7 +18,7 @@ from app.routes import public, registration_routes
 from conftest import as_mysql_errors, prove_steam, sign_in as _sign_in
 
 MIG = Path(__file__).resolve().parent.parent / "migrations"
-OLD, NEW = "philly-2026", "denver-2027"
+OLD, NEW = "philly-2026", "philly-2027"
 ADMIN, CAPTAIN, PLAYER, OTHER = 111111111111111111, 222222222222222222, 333333333333333333, 444444444444444444
 STEAM_A, STEAM_B, STEAM_C = "STEAM_0:1:11111", "STEAM_0:0:22222", "STEAM_0:1:33333"
 

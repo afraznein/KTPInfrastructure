@@ -124,7 +124,7 @@ def _edition_data(page, eid):
 
 def test_home_leads_with_the_discord_and_points_at_last_year(dist):
     page = (dist / "index.html").read_text(encoding="utf-8")
-    ed = _edition_data(page, "denver-2027")
+    ed = _edition_data(page, "philly-2027")
     invites = set(re.findall(r'href="(https://discord\.gg/[^"]+)"', page))
     assert invites == {ed["discord"]}, "the button uses the invite the rest of the page links"
     assert ed["discord_cta"] == "Join the WSDoD Discord for announcements"

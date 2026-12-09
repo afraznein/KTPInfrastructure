@@ -8,7 +8,7 @@ from starlette.concurrency import run_in_threadpool
 
 from .. import (admin_audit, auth, awards, common, db, demos, match_stats,
                 notify, parse, photos, seeding, stat_awards)
-from ..config import asked_edition, settings
+from ..config import asked_edition, canonical_edition, settings
 from ..config import edition as running_edition
 
 router = APIRouter()
@@ -297,7 +297,7 @@ def api_award_candidates(request: Request, edition: str = "", match: str = ""):
     tick and for the `awards_published` row of the edition it was asked for."""
     staff = auth.is_admin(request)
     match_key = (match or "").strip()
-    edition = (edition or "").strip()
+    edition = canonical_edition((edition or "").strip())
     published = (seeding.stats_public(edition) if match_key
                  else seeding.is_published("awards_published", edition or None))
     if not (staff or published):
@@ -353,7 +353,7 @@ async def api_award_staff_vote(request: Request):
     ballot on a different table entirely."""
     actor = auth.require_admin(request)
     body = await _json_body(request)
-    edition = _field(body, "edition", 32)
+    edition = canonical_edition(_field(body, "edition", 32))
     slug = _field(body, "slug", 48)
     if not edition or not slug:
         raise HTTPException(400, "An edition and an award slug are required.")
@@ -378,7 +378,7 @@ async def api_award_select(request: Request):
     Master admins only — a staff nomination is a vote, not a publish."""
     actor = auth.require_master_admin(request)
     body = await _json_body(request)
-    edition = _field(body, "edition", 32)
+    edition = canonical_edition(_field(body, "edition", 32))
     slug = _field(body, "slug", 48)
     if not edition or not slug:
         raise HTTPException(400, "An edition and an award slug are required.")

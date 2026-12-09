@@ -11,7 +11,7 @@
 {%- if request.url.path.startswith('/admin') %}{% set _primary = 'admin' %}{% endif -%}
 {#- Every edition, newest first; the first is the one lan-web's pages belong to. -#}
 {%- set _editions = editions if editions is defined else [
-      ('', 'Philly 2027', 'denver-2027'),
+      ('', 'Philly 2027', 'philly-2027'),
       ('2026/', 'Philly 2026', 'philly-2026'),
       ('2025/', 'Philly 2025', 'philly-2025')] -%}
 {%- set _edition_here = edition_page if edition_page is defined else _editions[0][2] -%}

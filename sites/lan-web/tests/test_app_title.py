@@ -17,9 +17,13 @@ def _title(**env):
 
 
 def test_title_follows_the_edition_key():
-    assert _title(LAN_EDITION="denver-2027") == "WSDoD LAN Denver 2027"
+    assert _title(LAN_EDITION="boston-2028") == "WSDoD LAN Boston 2028"
 
 
 def test_title_prefers_the_edition_name():
-    assert _title(LAN_EDITION="denver-2027", LAN_EDITION_NAME="Mile High 2027") == \
-        "WSDoD LAN Mile High 2027"
+    assert _title(LAN_EDITION="philly-2027", LAN_EDITION_NAME="Liberty Bell 2027") == \
+        "WSDoD LAN Liberty Bell 2027"
+
+
+def test_a_retired_key_in_the_env_runs_as_its_new_key():
+    assert _title(LAN_EDITION="denver-2027") == "WSDoD LAN Philly 2027"

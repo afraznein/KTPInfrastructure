@@ -7,7 +7,7 @@ from migrate import split_statements
 from mysql_helpers import one
 
 MIGRATION = Path(__file__).resolve().parents[1] / "migrations" / "0035_awards_published_per_edition.sql"
-KEYS = ["awards_published", "awards_published:philly-2026", "awards_published:denver-2027"]
+KEYS = ["awards_published", "awards_published:philly-2026", "awards_published:philly-2027"]
 
 
 def _apply():
@@ -27,10 +27,10 @@ def test_the_flag_is_carried_onto_2026_only_and_the_old_row_kept():
     try:
         _apply()
         assert seeding.get_setting("awards_published:philly-2026") == "1"
-        assert seeding.get_setting("awards_published:denver-2027") is None
+        assert seeding.get_setting("awards_published:philly-2027") is None
         assert seeding.get_setting("awards_published") == "1"
         assert seeding.is_published("awards_published", "philly-2026")
-        assert not seeding.is_published("awards_published", "denver-2027")
+        assert not seeding.is_published("awards_published", "philly-2027")
         seeding.set_setting("awards_published:philly-2026", "0")
         _apply()
         assert seeding.get_setting("awards_published:philly-2026") == "0"
