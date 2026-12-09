@@ -12,7 +12,9 @@ from app import config, match_reports, report_stats
 from conftest import sign_in
 
 STATIC = Path(__file__).resolve().parents[1] / "app" / "static"
-LABELS = ["Home", "Register", "Free agents", "Teams", "News", "Rules"]
+# The header row, in order: two menus, two links, and the registration button.
+LABELS = ["Event", "Teams", "Rules", "Archive", "Register a team"]
+EVENT_MENU = ["News", "Free agents"]
 
 
 @pytest.fixture
@@ -53,23 +55,33 @@ def _nav(html, cls="site-nav"):
 
 
 def _labels(nav):
+    """The header row's own items, menus by their summary, without the menus' contents."""
     links = nav.split('class="site-links"', 1)[1]
-    return re.findall(r">([^<>]+)</a>", links)
+    links = re.sub(r'<div class="site-menu-panel[^"]*">.*?</div>', "", links, flags=re.S)
+    return [a or b for a, b in re.findall(r"<summary[^>]*>([^<]+)</summary>|>([^<>]+)</a>", links)]
+
+
+def _menu(nav, name):
+    """The links inside one header menu, as (href, label)."""
+    m = re.search(r"<summary[^>]*>" + name + r'</summary>\s*<div class="site-menu-panel[^"]*">(.*?)</div>',
+                  nav, re.S)
+    return re.findall(r'href="([^"]+)"[^>]*>([^<]+)</a>', m.group(1))
 
 
 @pytest.mark.parametrize("path", SHELLS)
 def test_every_shell_has_the_same_brand_and_labels_in_order(pages, path):
     nav = _nav(pages(path))
-    assert '<a class="site-brand" href="http://testserver/"><span class="k">WSDoD</span> — World Series of DoD</a>' in nav
+    assert '<a class="site-brand" href="http://testserver/"><span class="k"><span class="brand-full">World Series of DoD</span><span class="brand-short">WSDoD</span></span> Philly 2027</a>' in nav
     assert _labels(nav) == LABELS, path
+    assert [label for _, label in _menu(nav, "Event")][:2] == EVENT_MENU, path
+    assert [label for _, label in _menu(nav, "Archive")] == ["Philly 2027", "Philly 2026", "Philly 2025"]
 
 
 @pytest.mark.parametrize("path", SHELLS)
-def test_every_shell_has_the_three_part_footer(pages, path):
+def test_every_shell_has_the_one_row_footer(pages, path):
     foot = pages(path).split('class="site-foot"', 1)[1]
-    for part in ("What this is", "Elsewhere", "Support KTP"):
-        assert part in foot, (path, part)
-    for href in ("https://ktpleague.gg/", "https://discord.gg/", "http://testserver/#feedback",
+    assert 'class="site-foot-row"' in foot
+    for href in ("https://ktpleague.gg/", "https://discord.gg/", "http://testserver/feedback",
                  "https://github.com/sponsors/afraznein"):
         assert href in foot, (path, href)
 
@@ -77,7 +89,7 @@ def test_every_shell_has_the_three_part_footer(pages, path):
 @pytest.mark.parametrize("path", SHELLS)
 def test_sign_in_returns_to_the_page_it_was_clicked_on(pages, path):
     nav = _nav(pages(path))
-    href = re.search(r'<a class="who" id="nav-signin" href="([^"]+)">Sign in<span class="who-long"> with <b>Discord</b></span></a>', nav).group(1)
+    href = re.search(r'<a class="who" id="nav-signin" href="([^"]+)">Sign in<span class="who-long"> with Discord</span></a>', nav).group(1)
     url = urlsplit(href.replace("&amp;", "&"))
     assert url.path == "/login"
     assert parse_qs(url.query)["next"] == [path]
@@ -85,8 +97,9 @@ def test_sign_in_returns_to_the_page_it_was_clicked_on(pages, path):
 
 def test_registration_links_leave_the_nav_while_registration_is_off(pages, cfg):
     cfg(registration_enabled=False)
-    labels = _labels(_nav(pages("/rules")))
-    assert labels == ["Home", "Teams", "News", "Rules"]
+    nav = _nav(pages("/rules"))
+    assert _labels(nav) == ["Event", "Teams", "Rules", "Archive"]
+    assert [label for _, label in _menu(nav, "Event")][:2] == ["News", "Group stage"]
 
 
 def test_the_current_page_is_marked(pages):
@@ -114,7 +127,7 @@ def test_staff_get_the_staff_link_last(client, fake_db, cfg):
     fake_db.add("FROM lan_admins ORDER BY added_at", [{"discord_id": 7, "label": "x"}])
     sign_in(client, 7, "someone")
     labels = _labels(_nav(client.get("/rules").text))
-    assert labels == ["Home", "Teams", "News", "Rules", "Staff"]
+    assert labels == ["Event", "Teams", "Rules", "Archive", "Staff"]
 
 
 def test_the_brand_is_not_flush_against_a_phone_edge():
@@ -123,20 +136,18 @@ def test_the_brand_is_not_flush_against_a_phone_edge():
     assert "nav .row { padding-block: 10px;" in prop
     assert not re.search(r"nav \.row\s*\{\s*padding:\s*10px 0", prop)
     chrome = (STATIC / "chrome.css").read_text(encoding="utf-8")
-    assert re.search(r"\.site-wrap \{[^}]*padding-inline: 22px", chrome)
-    assert re.search(r"\.site-wrap \{ padding-inline: 16px; \}", chrome)
+    assert re.search(r"\.site-wrap \{[^}]*padding-inline: var\(--space-6\)", chrome)
+    assert re.search(r"\.site-wrap \{ padding-inline: var\(--space-4\); \}", chrome)
 
 
-def test_phone_link_rows_scroll_instead_of_stacking():
-    """Five rows of wrapped pills put the first heading below the fold on a phone."""
+def test_on_narrow_screens_the_links_fold_into_a_drawer():
+    """One header row at every width: below 1024px the links open from a menu button,
+    a checkbox, so the drawer works with or without a script."""
     chrome = (STATIC / "chrome.css").read_text(encoding="utf-8")
-    phone = chrome.split("@media (max-width: 860px)", 1)[1]
-    rule = re.search(r"\.site-links \{([^}]*)\}", phone).group(1)
-    assert "flex-wrap: nowrap" in rule and "overflow-x: auto" in rule
-    # The event row and the edition chips are one scrolling line at every width.
-    for sel in (r"\.site-scroll", r"\.site-edrow"):
-        rule = re.search("\n" + sel + r" \{([^}]*)\}", chrome).group(1)
-        assert "flex-wrap: nowrap" in rule and "overflow-x: auto" in rule, sel
+    narrow = chrome.split("@media (max-width: 1023px)", 1)[1]
+    assert re.search(r"\n  \.site-links \{[^}]*display: none", narrow)
+    assert ".site-drawer-toggle:checked ~ .site-links { display: flex; }" in narrow
+    assert "site-edrow" not in chrome and "site-scroll" not in chrome
 
 
 def test_on_a_phone_sign_in_shortens_so_it_shares_the_brand_line():
@@ -166,10 +177,10 @@ def test_before_the_draw_the_public_gets_no_event_row(pages, undrawn, path):
 
 
 @pytest.mark.parametrize("path", SHELLS)
-def test_once_drawn_every_shell_shows_the_event_row(pages, path):
-    row = _nav(pages(path), "site-event")
+def test_once_drawn_every_shell_lists_the_event_pages_in_the_event_menu(pages, path):
+    hrefs = [h for h, _ in _menu(_nav(pages(path)), "Event")]
     for href in EVENT:
-        assert f'href="http://testserver{href}"' in row, (path, href)
+        assert f"http://testserver{href}" in hrefs, (path, href)
 
 
 def test_staff_get_no_event_row_before_the_draw(client, undrawn, cfg):
@@ -186,7 +197,7 @@ def test_staff_get_no_event_row_before_the_draw(client, undrawn, cfg):
 
 def test_report_pages_lead_home_and_not_to_an_undrawn_schedule(pages, undrawn):
     html = pages("/stats")
-    assert 'href="http://testserver/">Home</a>' in html
+    assert '<a class="site-brand" href="http://testserver/">' in html
     assert 'href="http://testserver/schedule"' not in html
 
 
@@ -288,3 +299,28 @@ def test_an_empty_announcements_page_points_at_discord(pages):
     html = pages("/announcements")
     assert "Nothing has been announced yet." in html
     assert 'pending-note neutral' in html and 'href="https://discord.gg/' in html.split("<main", 1)[1].split("</main>", 1)[0]
+
+
+# ── the header's one button follows the event's phase ────────────────────
+@pytest.mark.parametrize("now,reg,want", [
+    ("2027-07-15T12:00:00+00:00", True, "register"),
+    ("2027-07-15T12:00:00+00:00", False, ""),
+    ("2027-07-16T15:00:00+00:00", True, "event"),
+    ("2027-07-19T02:00:00+00:00", True, "event"),   # 22:00 on the last day, venue clock
+    ("2027-07-19T12:00:00+00:00", True, "results"),
+])
+def test_the_header_button_follows_the_phase(monkeypatch, cfg, now, reg, want):
+    import datetime
+    from app import registration, templating, terms
+    cfg(registration_enabled=reg, timezone="America/New_York")
+    ed = terms.Edition(key="x", starts_on=datetime.date(2027, 7, 16), ends_on=datetime.date(2027, 7, 18),
+                       timezone="America/New_York")
+    monkeypatch.setattr(terms, "edition_record", lambda *a, **k: ed)
+    monkeypatch.setattr(registration, "event_starts_at", lambda: registration._starts_at(ed))
+    monkeypatch.setattr(templating, "registration_enabled", lambda: reg)
+    assert templating.event_phase(datetime.datetime.fromisoformat(now)) == want
+
+
+def test_no_dates_and_registration_off_means_no_button(pages, cfg):
+    cfg(registration_enabled=False)
+    assert 'class="site-cta' not in _nav(pages("/rules"))

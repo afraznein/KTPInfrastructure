@@ -302,7 +302,7 @@ DRIFT 1, TEMPLATED 1, EXTERNAL 5, MATCH 164 (11 of them RETIRED).
 - `/opt/lan-web/app/stations.py` `01951a8c` = `KTPInfrastructure:sites/lan-web/app/stations.py` @ `318171e49b` (deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07)
 - `/opt/lan-web/app/steam_openid.py` `c68f7ae4` = `KTPInfrastructure:sites/lan-web/app/steam_openid.py` @ `9f2b13d197` (new row; deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07)
 - `/opt/lan-web/app/team_exit.py` `b7b970b7` = `KTPInfrastructure:sites/lan-web/app/team_exit.py` @ `2ad0119394` (new row; deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07)
-- `/opt/lan-web/app/templating.py` `abb1fae8` = `KTPInfrastructure:sites/lan-web/app/templating.py` @ `7ae7bec9cb` (deployed 2026-12-07 from `ac5c6c60`, read 2026-12-07)
+- `/opt/lan-web/app/templating.py` `abb1fae8` = `KTPInfrastructure:sites/lan-web/app/templating.py` @ `7ae7bec9cb` (deployed 2026-12-07 from `ac5c6c60`, read 2026-12-07) SUPERSEDED by the LAN site shared layer (#1089) until it is deployed and re-read on the host
 - `/opt/lan-web/app/terms.py` `781887b1` = `KTPInfrastructure:sites/lan-web/app/terms.py` @ `db7ddaddd2` (new row; deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07)
 - `/opt/lan-web/app/uploads.py` `37ce51ce` = `KTPInfrastructure:sites/lan-web/app/uploads.py` @ `2ad0119394` (new row; deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07)
 - `/opt/lan-web/app/veto.py` `655d8814` = `KTPInfrastructure:sites/lan-web/app/veto.py` @ `68c5d84b0a` (deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07)

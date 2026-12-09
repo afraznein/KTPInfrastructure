@@ -16,12 +16,12 @@ SITE = Path(__file__).resolve().parents[1]
 
 
 def copy_lan_web_header(root):
-    """The header is lan-web's template and sheet, read from the sibling app."""
+    """The header and footer are lan-web's templates, with its shared sheet, script
+    and font, read from the sibling app."""
     app = SITE.parent / "lan-web" / "app"
     dst = root.parent / "lan-web" / "app"
     shutil.copytree(app / "templates", dst / "templates", dirs_exist_ok=True)
-    (dst / "static").mkdir(parents=True, exist_ok=True)
-    shutil.copy2(app / "static" / "chrome.css", dst / "static" / "chrome.css")
+    shutil.copytree(app / "static", dst / "static", dirs_exist_ok=True)
 
 
 @pytest.fixture(scope="module")

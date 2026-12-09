@@ -1,5 +1,7 @@
 {#- The one header on every page, lan-web's and the static build's (static_site,
-    where the script fills in the session). test_header_parity.py holds them equal. -#}
+    where the script fills in the session). test_header_parity.py holds them equal.
+    One row, as ktpleague.gg's: Event and Archive open as menus, and under 1024 px
+    the links fold into a drawer behind a checkbox, so neither needs a script. -#}
 {%- set _static = static_site is defined and static_site -%}
 {%- set _home = home or request.base_url -%}
 {%- set _here = request.url.path ~ ('?' ~ request.url.query if request.url.query else '') -%}
@@ -7,6 +9,8 @@
 {%- set _admin = is_admin is defined and is_admin -%}
 {%- set _in = session_user is defined and session_user -%}
 {%- set _ident = ident if (ident is defined and ident) else none -%}
+{%- set _reg = registration_enabled() -%}
+{%- set _drawn = not _static and schedule_drawn is defined and schedule_drawn -%}
 {%- if _primary == 'briefing' %}{% set _primary = 'home' %}{% endif -%}
 {%- if request.url.path.startswith('/admin') %}{% set _primary = 'admin' %}{% endif -%}
 {#- Every edition, newest first; the first is the one lan-web's pages belong to. -#}
@@ -15,25 +19,55 @@
       ('2026/', 'Philly 2026', 'philly-2026'),
       ('2025/', 'Philly 2025', 'philly-2025')] -%}
 {%- set _edition_here = edition_page if edition_page is defined else _editions[0][2] -%}
+{#- The event-weekend pages hold only an earlier event's results until this
+    edition's schedule is drawn, so nobody sees them before then, staff included;
+    staff reach those pages from /admin. -#}
+{%- set _event = [('announcements', 'News', 'announcements')] + ([('free_agents', 'Free agents', 'fa')] if _reg else []) + ([
+      ('schedule', 'Group stage', 'schedule'), ('bracket', 'Playoffs', 'bracket'),
+      ('seeds', 'Seeding', 'seeds'), ('mapskip', 'Map-skip vote', 'mapskip'),
+      ('stations', 'Servers', 'stations'), ('watch', 'Watch', 'watch'),
+      ('checkin', 'Check-in', 'checkin'), ('placements', 'Placements', 'placements'),
+      ('demos', 'Demos', 'demos'), ('awards', 'Awards', 'awards'),
+      ('gallery', 'Photos', 'gallery'), ('match_reports_index', 'Reports', 'reports'),
+      ('lan_stats', 'Stats', 'stats')] if _drawn else []) -%}
+{%- set _event_on = _primary in _event|map(attribute=2)|list -%}
+{%- set _archive_on = _edition_here != _editions[0][2] -%}
 {%- macro top(href, label, key) -%}
   <a href="{{ href }}"{% if _primary == key %} class="on" aria-current="page"{% endif %}>{{ label }}</a>
 {%- endmacro -%}
 <nav class="site-nav" aria-label="Site">
   <div class="site-wrap site-row">
-    <a class="site-brand" href="{{ _home }}"><span class="k">WSDoD</span> — World Series of DoD</a>
+    <a class="site-brand" href="{{ _home }}"{% if _primary == 'home' %} aria-current="page"{% endif %}><span class="k"><span class="brand-full">World Series of DoD</span><span class="brand-short">WSDoD</span></span> {{ _editions[0][1] }}</a>
+    <input type="checkbox" id="site-drawer" class="site-drawer-toggle" aria-label="Menu">
+    <label class="site-burger" for="site-drawer" title="Menu" aria-hidden="true"><span></span></label>
     <div class="site-links">
-      {{ top(_home, 'Home', 'home') }}
-      {% if registration_enabled() %}
-      {{ top(url_for('registration'), 'Register', 'register') }}
-      {{ top(url_for('free_agents'), 'Free agents', 'fa') }}
-      {% endif %}
+      <details class="site-menu">
+        <summary{% if _event_on %} class="on"{% endif %}>Event</summary>
+        <div class="site-menu-panel{{ ' cols' if _drawn }}">
+          {% for name, label, key in _event %}
+          <a href="{{ url_for(name) }}"{% if _primary == key %} class="on" aria-current="page"{% endif %}>{{ label }}</a>
+          {% endfor %}
+        </div>
+      </details>
       {{ top(url_for('teams'), 'Teams', 'teams') }}
-      {{ top(url_for('announcements'), 'News', 'announcements') }}
       {{ top(url_for('rules'), 'Rules', 'rules') }}
+      <details class="site-menu">
+        <summary{% if _archive_on %} class="on"{% endif %}>Archive</summary>
+        <div class="site-menu-panel">
+          {% for slug, label, key in _editions %}
+          <a href="{{ _home ~ slug }}"{% if key == _edition_here %} class="ed-here" aria-current="{{ 'page' if _static else 'true' }}"{% endif %}>{{ label }}</a>
+          {% endfor %}
+        </div>
+      </details>
       {% if _admin or _static %}<a id="nav-staff" href="{{ url_for('admin') }}" class="staff{{ ' on' if _primary == 'admin' }}"{% if _primary == 'admin' %} aria-current="page"{% endif %}{% if _static %} hidden{% endif %}>Staff</a>{% endif %}
+      {%- set _phase = event_phase() %}
+      {%- set _cta = {'register': ['registration', 'Register a team', 'register'],
+                      'event': ['schedule', "Today's matches", 'schedule'],
+                      'results': ['placements', 'Results', 'placements']}.get(_phase) %}
+      {% if _cta %}<a class="site-cta{{ ' on' if _primary == _cta[2] }}" href="{{ url_for(_cta[0]) }}"{% if _primary == _cta[2] %} aria-current="page"{% endif %}>{{ _cta[1] }}</a>{% endif %}
     </div>
     {% if _static or not _in %}
-    <a class="who" id="nav-signin" href="{{ url_for('login') }}?next={{ _here|urlencode }}">Sign in<span class="who-long"> with <b>Discord</b></span></a>
+    <a class="who" id="nav-signin" href="{{ url_for('login') }}?next={{ _here|urlencode }}">Sign in<span class="who-long"> with Discord</span></a>
     {% endif %}
     {% if _static or _in %}
     <span class="who" id="nav-signedin"{% if _static %} hidden{% endif %}><b class="who-name" id="nav-who">{{ session_user.discord_name if _in }}</b>
@@ -42,15 +76,8 @@
     {% endif %}
   </div>
 </nav>
-<nav class="site-editions" aria-label="Editions">
-  <div class="site-wrap site-edrow">
-    <span class="site-edlabel">Editions</span>
-    {% for slug, label, key in _editions %}
-    <a class="site-chip{{ ' on' if key == _edition_here }}" href="{{ _home ~ slug }}"{% if key == _edition_here %} aria-current="page"{% endif %}>{{ label }}</a>
-    {% endfor %}
-  </div>
-</nav>
 {%- if not _static %}
+<script src="{{ url_for('static', path='chrome.js') }}" defer></script>
 {#- The static pages paint from this before their own session check returns. #}
 <script nonce="{{ csp_nonce(request) }}">try{sessionStorage.setItem("wsdod-nav",JSON.stringify({{ {
   'logged_in': true if _in else false, 'discord_name': session_user.discord_name if _in else none,
@@ -58,28 +85,3 @@
   'is_captain': true if (_ident and _ident.is_captain) else false,
   'is_admin': true if _admin else false}|tojson }}))}catch(e){}</script>
 {%- endif %}
-{#- The event-weekend sections hold only an earlier event's results until this
-    edition's schedule is drawn, so nobody sees them before then, staff included;
-    staff reach those pages from /admin. -#}
-{%- macro sec(name, label, key) -%}
-  <a href="{{ url_for(name) }}"{% if _primary == key %} class="on" aria-current="page"{% endif %}>{{ label }}</a>
-{%- endmacro %}
-{% if not _static and schedule_drawn is defined and schedule_drawn %}
-<nav class="site-event" aria-label="Event weekend">
-  <div class="site-wrap site-scroll">
-    {{ sec('schedule', 'Group stage', 'schedule') }}
-    {{ sec('bracket', 'Playoffs', 'bracket') }}
-    {{ sec('seeds', 'Seeding', 'seeds') }}
-    {{ sec('mapskip', 'Map-skip vote', 'mapskip') }}
-    {{ sec('stations', 'Servers', 'stations') }}
-    {{ sec('watch', 'Watch', 'watch') }}
-    {{ sec('checkin', 'Check-in', 'checkin') }}
-    {{ sec('placements', 'Placements', 'placements') }}
-    {{ sec('demos', 'Demos', 'demos') }}
-    {{ sec('awards', 'Awards', 'awards') }}
-    {{ sec('gallery', 'Photos', 'gallery') }}
-    {{ sec('match_reports_index', 'Reports', 'reports') }}
-    {{ sec('lan_stats', 'Stats', 'stats') }}
-  </div>
-</nav>
-{% endif %}

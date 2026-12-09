@@ -39,7 +39,8 @@ def _text(resp):
 
 
 def _nav(resp):
-    return re.search(r'<nav class="site-event".*?</nav>', resp.text, re.S).group(0)
+    """The header's Event menu, where the event-weekend pages are listed once drawn."""
+    return re.search(r'>Event</summary>.*?</details>', resp.text, re.S).group(0)
 
 
 def test_only_the_running_editions_schedule_counts_as_drawn(sdb, field):

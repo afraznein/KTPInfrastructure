@@ -66,7 +66,7 @@ def test_registration_says_what_happens_next(client, sdb, denver):
     page = client.get("/registration").text
     assert "What happens next" in page and "Staff review every team" in page
     assert f'href="{DISCORD}"' in page
-    assert "#feedback" in page
+    assert 'href="http://testserver/feedback"' in page
 
 
 def test_the_captain_page_says_what_happens_next(client, sdb, denver):
@@ -132,10 +132,9 @@ def test_me_still_shows_a_rostered_player_their_team(client, sdb, denver):
 
 
 # ── the event nav ─────────────────────────────────────────────────────────
-def test_the_event_nav_brand_and_home_go_home(client, sdb, denver):
+def test_the_event_nav_brand_goes_home(client, sdb, denver):
     page = client.get("/teams").text
     assert '<a class="site-brand" href="http://testserver/">' in page
-    assert 'href="http://testserver/">Home</a>' in page
 
 
 # ── the 2026 draft copy ───────────────────────────────────────────────────

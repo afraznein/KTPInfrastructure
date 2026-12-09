@@ -94,7 +94,7 @@ def test_the_public_get_no_staff_controls(client, site):
 
 
 def test_the_shared_header_links_the_list():
-    assert "url_for('announcements')" in (APP / "templates" / "_site_header.html").read_text(encoding="utf-8")
+    assert "('announcements', 'News', 'announcements')" in (APP / "templates" / "_site_header.html").read_text(encoding="utf-8")
 
 
 @pytest.mark.parametrize("tpl", ["base.html", "reg_base.html"])

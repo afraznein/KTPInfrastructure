@@ -46,6 +46,26 @@ def registration_enabled() -> bool:
     return terms.of(config.settings).registration_enabled
 
 
+def event_phase(now=None) -> str:
+    """Which call to action the header carries: "event" from the first day through
+    the last, "results" after it, "register" while sign-ups are open, else nothing.
+    Read from the edition's dates and the registration switch; a read failure
+    hides the button rather than the page."""
+    import datetime
+    from . import common, registration
+    try:
+        start = registration.event_starts_at()
+        ed = terms.edition_record(config.settings.edition)
+        now = now or datetime.datetime.now(datetime.timezone.utc)
+        if start is not None and now >= start:
+            end = ed.ends_on or ed.starts_on
+            tz = common.event_tz(ed.timezone or getattr(config.settings, "timezone", ""))
+            return "event" if now.astimezone(tz).date() <= end else "results"
+        return "register" if registration_enabled() else ""
+    except Exception:
+        return ""
+
+
 def dm_bot_configured() -> bool:
     """Whether captain DMs can be sent at all; without the token every one is a no-op."""
     return bool(getattr(config.settings, "discord_bot_token", ""))
@@ -54,6 +74,7 @@ def dm_bot_configured() -> bool:
 templates.env.globals["team_cap"] = team_cap
 templates.env.globals["dm_bot_configured"] = dm_bot_configured
 templates.env.globals["registration_enabled"] = registration_enabled
+templates.env.globals["event_phase"] = event_phase
 templates.env.globals["edition_name"] = lambda: config.edition_name()
 templates.env.globals["is_master_admin"] = auth.is_master_admin
 # The invite the static home page links, so both halves of the site send people to one server.

@@ -312,7 +312,7 @@ def test_the_strip_matches_the_real_built_markup():
     for block in site_gate.STATS_BLOCKS:
         assert f'id="{block}"' not in out
     assert 'data-stats="off"' in out
-    assert "<section id=\"results\"" in out and "<section id=\"feedback\"" in out
+    assert "<section id=\"results\"" in out and "<section id=\"awards\"" in out
 
 
 def test_the_real_2025_page_is_left_alone():
