@@ -6,9 +6,8 @@
 {% macro hist(raw) %}{{ rh.line(history.players.get(id64_of(raw)) if raw else none) }}{% endmacro %}
 {% block content %}
 <header class="hero">
-  <div class="eyebrow">Team registration · {{ reg.edition_name }}</div>
   {% if team %}
-  <h1>{{ team.name }}{% if team.tag %} <span class="accent">{{ team.tag }}</span>{% endif %}</h1>
+  <h1>{{ team.name }}{% if team.tag %} [{{ team.tag }}]{% endif %}</h1>
   <p class="lede">
     {% if not team.registered_by %}Added by staff.
     {% elif team.approved_at %}<span class="pill ok">approved</span> Staff approved this team. It is listed on the public teams page.
@@ -16,11 +15,11 @@
       This page changes to <b>approved</b> when they do.{% endif %}
   </p>
   {% else %}
-  <h1>Register a <span class="accent">team</span></h1>
+  <h1>Register a team</h1>
   <p class="lede">You register the team and become its captain. Then you send each player a link;
-    they sign in with Discord, confirm their SteamID and accept.</p>
+    they sign in with Discord, confirm their SteamID and accept. A team has up to
+    {{ reg.roster_max }} players, substitutes included.</p>
   {% endif %}
-  {% include "_reg_terms.html" %}
 </header>
 
 {% if error %}<div class="note-box"><b>Not saved.</b> {{ error }}</div>{% endif %}

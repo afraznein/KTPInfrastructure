@@ -79,10 +79,11 @@ def _date_invites(invites: list[dict]) -> None:
 # ── public ───────────────────────────────────────────────────────────────
 @router.get("/registration", name="registration")
 def registration_page(request: Request):
-    # Signing up only: the public list of teams is /teams.
+    # Signing up only: the public list of teams is /teams. Places count every registered
+    # team, waiting ones too, because the cap does; /teams says the same number.
     me = _me(request)
     return templates.TemplateResponse(request, "registration.html", _ctx(
-        request, approved=len(reg.public_teams()), pending=reg.pending_count(),
+        request, taken=reg.team_count(), pending=reg.pending_count(),
         seats=reg.seats(), mine=reg.my_player(me) if me is not None else None))
 
 

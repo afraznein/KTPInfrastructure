@@ -451,7 +451,7 @@ def test_the_public_list_shows_only_this_editions_approved_teams(client, sdb, cf
     # /registration is for signing up; it counts the field and links the list.
     page = client.get("/registration").text
     assert "StaffAdded" not in page and 'href="http://testserver/teams"' in page
-    assert "<b>1</b> approved team</a>" in page
+    assert "2 teams registered, 1 of them waiting for staff approval." in page
     pid = sdb.one("SELECT id FROM lan_teams WHERE name='Pending'")["id"]
     assert client.get(f"/team/{pid}").status_code == 404
 

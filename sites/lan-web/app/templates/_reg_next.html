@@ -1,20 +1,15 @@
 <section class="reg-next">
-  <div class="panel measure">
-    <div class="head">What happens next</div>
-    <div class="body prose">
-      <ol>
-        <li><b>Staff review every team.</b> A registration is listed on the public teams page
-          once staff approve it. Photo and demo uploads, award votes and free agents' Discord handles
-          open to the team at the same moment. A new team name shows once staff confirm it.</li>
-        <li><b>Join the <a href="{{ wsdod_discord }}">WSDoD Discord</a>.</b> The entry fee,
-          the close date and any team cap are announced there first, and staff reach captains there.</li>
-        <li><b>Set up the KTP AntiCheat client.</b> Every player runs it for the full match,
-          signed in to their own SteamID (rule 3.3), so set your account up before the event:
-          <a href="https://ktpleague.gg/client" rel="noopener">download the client</a> and follow the
-          <a href="https://ktpleague.gg/getting-started" rel="noopener">getting-started guide</a> on ktpleague.gg.</li>
-        <li><b>Questions?</b> Ask staff in the <a href="{{ wsdod_discord }}">WSDoD Discord</a>,
-          or on the <a href="{{ url_for('feedback') }}">feedback page</a>.</li>
-      </ol>
-    </div>
-  </div>
+  <h2>How it works</h2>
+  <ol class="reg-steps">
+    <li>The captain signs in with Discord and registers the team.</li>
+    <li>Each player opens their invite link, signs in and confirms their SteamID.</li>
+    <li>Staff approve the team. It then shows on <a href="{{ url_for('teams') }}">Teams</a>, and photo
+      and demo uploads, award votes and free agents' Discord handles open to it.
+      A new team name shows once staff confirm it.</li>
+  </ol>
+  {% include "_reg_terms.html" %}
+  <p class="reg-ac">Before the event, every player sets up the KTP AntiCheat client and runs it for the
+    full match, signed in to their own SteamID (rule 3.3).</p>
+  <p class="reg-ac-links"><a href="https://ktpleague.gg/client" rel="noopener">Download the client</a>
+    <a href="https://ktpleague.gg/getting-started" rel="noopener">Setup guide</a></p>
 </section>

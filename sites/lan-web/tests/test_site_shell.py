@@ -230,9 +230,9 @@ def test_staff_see_the_format_before_the_draw_with_a_note(client, undrawn, cfg):
 
 def test_registration_is_for_signing_up_and_points_at_teams(pages):
     html = pages("/registration")
-    assert "<h1>Team <span" in html and "Registered teams" not in html
+    assert "<h1>Register a team</h1>" in html and "Registered teams" not in html
     assert 'class="teamgrid' not in html
-    assert 'href="http://testserver/teams"><b>0</b> approved teams</a>' in html
+    assert "0 teams registered." in html and 'href="http://testserver/teams"' in html
 
 
 # ── plain copy, headings, titles and heads ───────────────────────────────
@@ -254,7 +254,7 @@ def test_every_shell_links_the_icons_and_share_card(pages, path):
 
 @pytest.mark.parametrize("path,title", [
     ("/rules", "Rules · Philly 2026 · WSDoD"),
-    ("/registration", "Team registration · Philly 2026 · WSDoD"),
+    ("/registration", "Register a team · Philly 2026 · WSDoD"),
     ("/reports/", "Match reports · Philly 2026 · WSDoD"),
 ])
 def test_titles_follow_one_pattern_and_feed_the_share_card(pages, cfg, path, title):
