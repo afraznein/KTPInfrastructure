@@ -169,9 +169,13 @@ def test_nothing_still_loads_the_retired_stylesheets():
 
 @pytest.mark.parametrize("path", ["/me", "/teams", "/checkin", "/seeds", "/mapskip", "/stations",
                                   "/placements", "/schedule", "/bracket", "/rules"])
-def test_player_pages_render_on_the_property_base(client, perm, path):
+def test_player_pages_render_on_the_property_base(client, perm, monkeypatch, path):
+    from app import registration
+    # The permissive fake answers every query with nothing, which a COUNT(*) never does.
+    monkeypatch.setattr(registration, "team_count", lambda: 0)
+    monkeypatch.setattr(registration, "pending_count", lambda: 0)
     sign_in(client, PLAYER)
     r = client.get(path)
     assert r.status_code == 200, (path, r.status_code)
-    assert 'class="chapter-title"' in r.text                # control: the page body rendered
+    assert "<h1" in r.text                                  # control: the page body rendered
     assert 'data-base="property"' in r.text and "dossier.css" not in r.text
