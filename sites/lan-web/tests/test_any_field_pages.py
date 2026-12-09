@@ -40,3 +40,22 @@ def test_schedule_page_renders(client, fake_db, n):
     assert f"{n} teams" in r.text
     for label in S.slot_times(n).values():
         assert label in r.text
+
+
+# ── Schedule and Playoffs: one head, two tabs, one note at most ─────────
+@pytest.mark.parametrize("path,tab", [("/schedule", "Group stage"), ("/bracket", "Playoffs")])
+def test_schedule_and_playoffs_carry_one_head(client, fake_db, path, tab):
+    _field(fake_db, 10)
+    html = client.get(path).text
+    main = html.split("<main", 1)[1]
+    assert re.findall(r"<h1[^>]*>([^<]+)</h1>", main) == ["Schedule"]
+    assert re.search(r'<a href="[^"]+" aria-current="page">' + tab + "</a>", main)
+    assert main.count("pending-note") <= 1
+
+
+def test_the_schedule_leaves_the_format_essays_to_the_rules(client, fake_db):
+    _field(fake_db, 10)
+    html = client.get("/schedule").text.lower()
+    assert "strength of schedule" not in html and "why this schedule" not in html
+    assert 'href="http://testserver/rules#format"' in html
+    assert "strength of schedule" in client.get("/rules").text      # the essays moved, not vanished

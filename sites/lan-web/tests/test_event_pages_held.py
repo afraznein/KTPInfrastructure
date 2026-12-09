@@ -20,6 +20,10 @@ def _no_roster_minimum(monkeypatch):
     monkeypatch.setattr(registration, "min_roster", lambda: 0)
 
 HELD = ["/schedule", "/bracket", "/placements", "/awards", "/gallery", "/demos"]
+# Schedule and Playoffs share one head and say when the schedule will exist.
+PLACEHOLDER = {"/schedule": "The schedule is drawn once registration closes and teams are seeded.",
+               "/bracket": "The schedule is drawn once registration closes and teams are seeded."}
+OTHER = "will appear here once the event schedule is set"
 
 
 def _old_event(sdb):
@@ -56,7 +60,7 @@ def test_only_the_running_editions_schedule_counts_as_drawn(sdb, field):
 def test_no_schedule_shows_a_placeholder_and_no_old_results(client, sdb, field, path):
     _old_event(sdb)
     text = _text(client.get(path))
-    assert "will appear here once the event schedule is set" in text
+    assert PLACEHOLDER.get(path, OTHER) in text
     assert "Old approved" not in text
     assert "Old pending" not in text
 
@@ -75,11 +79,11 @@ def test_a_drawn_schedule_brings_the_pages_and_the_nav_back(client, sdb, field, 
     sched.materialize_matches()
     r = client.get("/schedule")
     text = _text(r)
-    assert "once the event schedule is set" not in text
+    assert "once the event schedule is set" not in text and "drawn once registration closes" not in text
     assert "Staff 1" in text
     for path in HELD:
         assert f'href="http://testserver{path}"' in _nav(r)
-    assert "once the event schedule is set" not in _text(client.get("/bracket"))
+    assert "drawn once registration closes" not in _text(client.get("/bracket"))
 
 
 def test_staff_still_get_the_working_page(client, sdb, field, monkeypatch):
@@ -87,7 +91,7 @@ def test_staff_still_get_the_working_page(client, sdb, field, monkeypatch):
     monkeypatch.setattr(auth, "is_admin", lambda request: True)
     r = client.get("/schedule")
     text = _text(r)
-    assert "once the event schedule is set" not in text
+    assert "drawn once registration closes" not in text
     assert "the public sees a placeholder here" in text
     # No event row before the draw, for staff too; /admin reaches these pages.
     assert 'class="site-event"' not in r.text

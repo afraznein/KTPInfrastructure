@@ -48,7 +48,7 @@ def test_an_explicit_edition_name_wins(upcoming):
 
 def test_the_registration_pages_show_the_name_not_the_key(client, sdb, upcoming):
     page = client.get("/registration").text
-    assert "Team registration · Philly 2027" in page
+    assert "Register a team · Philly 2027" in page
     assert "philly-2027" not in page
 
 
@@ -61,18 +61,66 @@ def test_already_on_a_roster_names_the_edition(client, sdb, upcoming):
     assert "philly-2027" not in r.text
 
 
-# ── what happens next ─────────────────────────────────────────────────────
-def test_registration_says_what_happens_next(client, sdb, upcoming):
+# ── how it works ──────────────────────────────────────────────────────────
+def test_registration_says_how_it_works(client, sdb, upcoming):
     page = client.get("/registration").text
-    assert "What happens next" in page and "Staff review every team" in page
+    assert "How it works" in page and "Staff approve the team." in page
     assert f'href="{DISCORD}"' in page
-    assert 'href="http://testserver/feedback"' in page
 
 
-def test_the_captain_page_says_what_happens_next(client, sdb, upcoming):
+def test_the_captain_page_says_how_it_works(client, sdb, upcoming):
     sign_in(client, CAPTAIN, "cap")
     page = client.get("/register").text
-    assert "What happens next" in page and f'href="{DISCORD}"' in page
+    assert "How it works" in page and f'href="{DISCORD}"' in page
+
+
+def _main(page):
+    return page.split("<main", 1)[1].split("</main>", 1)[0]
+
+
+def test_the_action_comes_before_the_steps(client, sdb, upcoming):
+    body = _main(client.get("/registration").text)
+    assert body.index(">Register a team</a>") < body.index("<ol")
+    assert body.count('class="btn"') == 1
+
+
+def test_registration_says_tba_nowhere_and_links_the_discord_once(client, sdb, upcoming):
+    page = client.get("/registration").text
+    assert "TBA" not in page
+    assert page.count("discord.gg") == 2          # the page once, the footer once
+    assert "Not set yet: the entry fee, the closing date and the team cap." in page
+
+
+def test_set_terms_read_as_sentences(client, sdb, upcoming):
+    upcoming(entry_fee="$160", team_cap=12, registration_closes="2027-03-01T23:59:00-05:00")
+    page = client.get("/registration").text
+    assert "The entry fee is $160." in page and "Registration closes 01 Mar 2027." in page
+    assert "Not set yet" not in page
+    assert "0 of 12 places taken." in page
+
+
+def test_the_seats_are_stated_once(client, sdb, upcoming):
+    page = client.get("/registration").text
+    assert len(re.findall(r"\b\d+ seats\b", page)) == 1 and "The venue has " in page
+
+
+def test_a_rostered_player_manages_rather_than_registers(client, sdb, upcoming):
+    sign_in(client, CAPTAIN, "cap")
+    assert register(client).status_code == 303
+    body = _main(client.get("/registration").text)
+    assert "You are on <b>" in body and ">Manage registration</a>" in body
+    assert ">Register a team</a>" not in body
+
+
+def test_registration_closed_gives_the_reason_and_no_button(client, sdb, upcoming):
+    upcoming(registration_enabled=False)
+    body = _main(client.get("/registration").text)
+    assert "Registration is not open yet." in body and 'class="btn"' not in body
+
+
+def test_register_signed_out_still_goes_to_discord_sign_in(client, sdb, upcoming):
+    r = client.get("/register", follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"].endswith("/login?next=/register")
 
 
 # ── titles ────────────────────────────────────────────────────────────────
