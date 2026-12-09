@@ -178,13 +178,13 @@ def test_event_row_waits_for_the_draw_even_for_staff(client, fake_db, monkeypatc
     monkeypatch.setattr(auth, "is_admin", lambda request: True)
     fake_db.add("FROM lan_settings", None)
     fake_db.add("FROM lan_schedule m JOIN lan_teams t ON t.id = m.team_a_id", None)
-    assert ">Group stage</a>" not in client.get("/rules").text
+    assert ">Schedule</a>" not in client.get("/rules").text
     assert 'class="site-nav"' in client.get("/rules").text
 
 
 def test_event_row_shows_once_drawn(client, fake_db):
     fake_db.add("FROM lan_settings", None)
-    assert ">Group stage</a>" in header(client.get("/rules").text)
+    assert ">Schedule</a>" in header(client.get("/rules").text)
 
 
 def test_footer_has_no_dead_support_link(dist, lan_page):

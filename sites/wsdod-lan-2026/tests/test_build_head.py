@@ -100,10 +100,12 @@ def test_robots_txt_ships_and_keeps_crawlers_off_staff_and_sign_in_paths(dist):
     assert "/" not in rules and "" not in rules
 
 
-def test_only_the_upcoming_editions_page_carries_the_no_script_register_link(dist):
+def test_the_register_link_needs_no_script_and_no_page_carries_a_noscript(dist):
     home = (dist / "index.html").read_text(encoding="utf-8")
-    noscript = home.split("<noscript", 1)[1].split("</noscript>", 1)[0]
-    assert 'href="/registration"' in noscript
+    bare = re.sub(r"<script\b.*?</script>", "", home, flags=re.S)
+    main = bare[bare.index("<main"):bare.index("</main>")]
+    assert 'href="/registration">Register a team</a>' in main
+    assert "<noscript" not in home
     for archive in ("2026", "2025"):
         assert "<noscript" not in (dist / archive / "index.html").read_text(encoding="utf-8")
 
