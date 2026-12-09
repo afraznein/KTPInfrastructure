@@ -911,7 +911,7 @@ def render(board: dict, names: dict) -> str:
     return f"""{START}
   <section id="stats" data-ed="philly-2026">
     <div class="sec-head"><h2>Player stats</h2>
-      <span class="meta">HLStatsX + broadcast HUD &middot; tournament (.ktp) matches only &middot; one grid, three views</span></div>
+      <span class="meta">HLStatsX + broadcast HUD &middot; tournament matches only &middot; one grid, three views</span></div>
 
     <!-- Same voice as the Awards placeholder (#awards-api's is_staff===false,
          published===false branch) -- the two gated sections should read as
@@ -940,10 +940,10 @@ def render(board: dict, names: dict) -> str:
          the page: the gap between the two editions is infrastructure, not
          effort, and both halves of it are other people's work. -->
     <div class="note-box">
-      <b>None of this existed last year.</b> Switch to <b>Philly 2025</b> in the
-      edition bar: same event, same people, and the stats there are a scoreboard
+      <b>None of this existed last year.</b> Look at <a href="../../2025/stats/">Philly 2025</a>:
+      same event, same people, and the stats there are a scoreboard
       transcribed by hand. The difference is two pieces of work built between the
-      LANs. The <b>KTP stack</b> made it possible &mdash; a 1.3 server that can be
+      LANs. The <b>KTP league's servers</b> made it possible &mdash; a 1.3 server that can be
       instrumented at all, which is not something DoD came with. The
       <b>broadcast HUD</b>, written by <b>Cadaver</b>, is what actually watched
       the matches, and it produced everything the scoreboard never knew: assists,
@@ -968,7 +968,7 @@ def render(board: dict, names: dict) -> str:
 
     <div class="note-box">
       <b>Team finish is deliberately not in here.</b> The live formula can multiply
-      each player by where their company finished. That is switched off for this
+      each player by where their team finished. That is switched off for this
       board &mdash; it would fold the result of the weekend into a number presented
       as individual performance, and the awards this feeds are judged per stage.
     </div>

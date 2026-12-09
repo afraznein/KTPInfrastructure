@@ -1,5 +1,7 @@
 """Staff check a player in on their behalf (G16); the watch page lists one feed
 per server of the edition (G12) and shows what is live on each (DW-19)."""
+import re
+
 import pytest
 
 from app import bracket, seeding, terms
@@ -116,6 +118,16 @@ def test_the_feeds_follow_the_editions_server_count(client, watch):
     assert page.count('class="feed-card"') == 3 and "28023" not in page
 
 
+def test_watch_leads_with_the_main_stream_and_plain_names(client, watch):
+    page = client.get("/watch").text.split("<main", 1)[1]
+    assert page.index("Main stream") < page.index("Watch from inside a server") < page.index('class="feed-card"')
+    assert "Join as spectator" in page
+    for old in ("Tune In", "TUNE IN", "transmission", "field feed", "FIELD NOTE", "Copy Cmd"):
+        assert old not in page, old
+    head = re.search(r"<thead>(.*?)</thead>", page, re.S).group(1)
+    assert [h for h in re.findall(r"<th[^>]*>([^<]*)<", head) if h] == ["Server", "Match", "Score", "Spectators"]
+
+
 def test_each_feed_shows_the_match_live_on_its_server(client, watch):
     watch["group"] = [group_match(), group_match(station=4, status="final")]
     watch["bracket"] = [{"mkey": "QF1", "station": 1, "status": "live", "map": None, "team_a_id": 21,
@@ -128,7 +140,7 @@ def test_each_feed_shows_the_match_live_on_its_server(client, watch):
     assert feeds["KTP LAN 1"]["label"] == "Quarterfinal 1" and feeds["KTP LAN 1"]["b"]["score"] == 1
     assert feeds["KTP LAN 4"] is None and feeds["KTP LAN 3"] is None
     page = client.get("/watch").text
-    assert 'href="/team/11">Alpha</a>' in page and "Now · Round 3 · anzio" in page
+    assert 'href="/team/11">Alpha</a>' in page and "Round 3, anzio" in page
 
 
 def test_the_cached_feed_carries_no_host_from_the_request_that_filled_it(client, watch):

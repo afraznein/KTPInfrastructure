@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="robots" content="noindex">
-<title>{% block title %}Player stats · {{ edition_label }} · WSDoD{% endblock %}</title>
+<title>{% block title %}Stats · {{ edition_label }} · WSDoD{% endblock %}</title>
 {% set _title = self.title() %}{% set _desc %}Player leaderboard for {{ edition_label }} at the World Series of Day of Defeat.{% endset %}
 {% include "_site_head.html" %}
 <link rel="stylesheet" href="{{ url_for('static', path='report.css') }}">
@@ -19,17 +19,15 @@
 {% set primary_nav = 'stats' %}
 {% include "_site_header.html" %}
 <div class="wrap">
-  <p class="crumbs"><a class="pill" href="{{ url_for('match_reports_index') }}">Match reports</a></p>
-
-  <div class="eyebrow">Player stats · {{ edition_label }}</div>
-  <h1>Leaderboard</h1>
-  <p class="facts">Every player's numbers added up across {{ board.matches }} released match report{{ '' if board.matches == 1 else 's' }}. Official matches only. Updated when staff release a night's reports.</p>
+  <div class="page-heading">
+    <h1>Stats</h1>
+    {% if failed %}<p class="page-desc">Stats are not available right now. Each match's numbers are on its <a href="{{ url_for('match_reports_index') }}">match report</a>.</p>
+    {% elif not board.players %}<p class="page-desc">Stats appear the night after the first day's matches, once staff release that day's <a href="{{ url_for('match_reports_index') }}">match reports</a>.</p>
+    {% else %}<p class="page-desc">{{ edition_label }}, official matches only, added up from {{ board.matches }} <a href="{{ url_for('match_reports_index') }}">match report{{ '' if board.matches == 1 else 's' }}</a>. Updated when staff release a night's reports.</p>{% endif %}
+  </div>
 
   {% if preview %}<div class="preview">Staff preview. This includes reports the public cannot see yet.</div>{% endif %}
-  {% if failed %}<section class="panel"><p class="note">Stats are not available right now.</p></section>
-  {% elif not board.players %}
-  <section class="panel"><p class="note">No stats yet. They appear the night after the first day's matches, once staff release that day's reports.</p></section>
-  {% else %}
+  {% if board.players and not failed %}
   <section class="panel">
     <h2>Players</h2>
     <div class="scroll"><table>
