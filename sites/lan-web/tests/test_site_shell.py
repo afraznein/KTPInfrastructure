@@ -14,7 +14,7 @@ from conftest import sign_in
 STATIC = Path(__file__).resolve().parents[1] / "app" / "static"
 # The header row, in order: two menus, two links, and the registration button.
 LABELS = ["Event", "Teams", "Rules", "Archive", "Register a team"]
-EVENT_MENU = ["News", "Free agents"]
+EVENT_MENU = ["Venue and travel", "News", "Free agents"]
 
 
 @pytest.fixture
@@ -73,7 +73,7 @@ def test_every_shell_has_the_same_brand_and_labels_in_order(pages, path):
     nav = _nav(pages(path))
     assert '<a class="site-brand" href="http://testserver/"><span class="k"><span class="brand-full">World Series of DoD</span><span class="brand-short">WSDoD</span></span> Philly 2027</a>' in nav
     assert _labels(nav) == LABELS, path
-    assert [label for _, label in _menu(nav, "Event")][:2] == EVENT_MENU, path
+    assert [label for _, label in _menu(nav, "Event")][:3] == EVENT_MENU, path
     assert [label for _, label in _menu(nav, "Archive")] == ["Philly 2027", "Philly 2026", "Philly 2025"]
 
 
@@ -99,7 +99,7 @@ def test_registration_links_leave_the_nav_while_registration_is_off(pages, cfg):
     cfg(registration_enabled=False)
     nav = _nav(pages("/rules"))
     assert _labels(nav) == ["Event", "Teams", "Rules", "Archive"]
-    assert [label for _, label in _menu(nav, "Event")][:2] == ["News", "Group stage"]
+    assert [label for _, label in _menu(nav, "Event")][:3] == ["Venue and travel", "News", "Schedule"]
 
 
 def test_the_current_page_is_marked(pages):
@@ -230,9 +230,9 @@ def test_staff_see_the_format_before_the_draw_with_a_note(client, undrawn, cfg):
 
 def test_registration_is_for_signing_up_and_points_at_teams(pages):
     html = pages("/registration")
-    assert "<h1>Team <span" in html and "Registered teams" not in html
+    assert "<h1>Register a team</h1>" in html and "Registered teams" not in html
     assert 'class="teamgrid' not in html
-    assert 'href="http://testserver/teams"><b>0</b> approved teams</a>' in html
+    assert "0 teams registered." in html and 'href="http://testserver/teams"' in html
 
 
 # ── plain copy, headings, titles and heads ───────────────────────────────
@@ -254,7 +254,7 @@ def test_every_shell_links_the_icons_and_share_card(pages, path):
 
 @pytest.mark.parametrize("path,title", [
     ("/rules", "Rules · Philly 2026 · WSDoD"),
-    ("/registration", "Team registration · Philly 2026 · WSDoD"),
+    ("/registration", "Register a team · Philly 2026 · WSDoD"),
     ("/reports/", "Match reports · Philly 2026 · WSDoD"),
 ])
 def test_titles_follow_one_pattern_and_feed_the_share_card(pages, cfg, path, title):
@@ -295,10 +295,24 @@ def test_no_template_carries_chapter_numbers_or_mock_military_stamps():
             assert stamp not in src, (p.name, stamp)
 
 
+def test_stats_is_named_stats_and_an_empty_board_says_when(pages):
+    html = pages("/stats")
+    assert re.search(r"<h1[^>]*>Stats</h1>", html)
+    assert "Leaderboard" not in html and "0 released" not in html
+    assert "Stats appear the night after the first day's matches" in html
+
+
+def test_an_empty_free_agent_list_says_so_once(pages, fake_db):
+    fake_db.add("FROM lan_free_agents", [])
+    html = pages("/free-agents")
+    assert re.search(r"<h1[^>]*>Free agents</h1>", html)
+    assert "No free agents listed yet." in html and "0 free agents" not in html
+
+
 def test_an_empty_announcements_page_points_at_discord(pages):
     html = pages("/announcements")
-    assert "Nothing has been announced yet." in html
-    assert 'pending-note neutral' in html and 'href="https://discord.gg/' in html.split("<main", 1)[1].split("</main>", 1)[0]
+    assert "Nothing announced yet." in html and "hears first" in html
+    assert 'pending-note' not in html and 'href="https://discord.gg/' in html.split("<main", 1)[1].split("</main>", 1)[0]
 
 
 # ── the header's one button follows the event's phase ────────────────────

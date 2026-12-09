@@ -1,7 +1,10 @@
-<div class="statstrip">
-  <div class="stile"><b>{{ 'Open' if reg.open else 'Closed' }}</b><span>registration</span></div>
-  <div class="stile"><b>{% if reg.closes_at %}{{ reg.closes_at.strftime('%d %b %Y') }}{% else %}TBA{% endif %}</b><span>registration closes</span></div>
-  <div class="stile"><b>{{ reg.roster_max }}</b><span>players per team, subs included</span></div>
-  <div class="stile"><b>{{ reg.team_cap or 'TBA' }}</b><span>team cap</span></div>
-  <div class="stile"><b>{{ reg.entry_fee or 'TBA' }}</b><span>entry fee</span></div>
-</div>
+{#- The terms said once, as sentences: what is set, then what is not, then where news lands first. -#}
+{%- set _unset = [] -%}
+{%- if not reg.entry_fee %}{% set _ = _unset.append('the entry fee') %}{% endif -%}
+{%- if not reg.closes_at %}{% set _ = _unset.append('the closing date') %}{% endif -%}
+{%- if not reg.team_cap %}{% set _ = _unset.append('the team cap') %}{% endif %}
+<p class="reg-terms" id="terms">
+  {%- if reg.entry_fee %}The entry fee is {{ reg.entry_fee }}. {% endif -%}
+  {%- if reg.closes_at %}Registration closes {{ reg.closes_at.strftime('%d %b %Y') }}. {% endif -%}
+  {%- if _unset %}Not set yet: {{ _unset[:-1]|join(', ') }}{{ ' and ' if _unset|length > 1 }}{{ _unset[-1] }}. {% endif -%}
+  Staff announce news in the <a href="{{ wsdod_discord }}">WSDoD Discord</a> first, and reach captains there.</p>

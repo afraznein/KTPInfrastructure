@@ -1,33 +1,28 @@
 {% extends "base.html" %}
-{% block title %}Group stage · {{ edition_name() }} · WSDoD{% endblock %}
+{% block title %}Schedule · {{ edition_name() }} · WSDoD{% endblock %}
 {% block description %}Group-stage schedule and results for {{ edition_name() }}.{% endblock %}
 {% macro slot(seed, team) -%}
   {%- if team -%}<strong>{{ team.name }}</strong> <span style="color:var(--ink-faint);">#{{ seed }}</span>
   {%- else -%}<span style="color:var(--ink-faint);">Seed {{ seed }}</span>{%- endif -%}
 {%- endmacro %}
 {% block content %}
-  <section id="communique" class="chapter">
-    <header class="chapter-head">
-      <h1 class="chapter-title">Group stage</h1>
-    </header>
-
-    <div class="chapter-body">
+  <div id="communique" class="chapter-body sched-page">
       {% include "_next_match.html" %}
-      {% if preview %}<div class="preview-banner">Preview — sample data · not real results</div>{% endif %}
+      {% with sched_tab='schedule' %}{% include "_schedule_head.html" %}{% endwith %}
+      {% if preview %}<div class="preview-banner">Preview: sample data, not real results</div>{% endif %}
       {% include "_result_notices.html" %}
-      <p class="hint">Box scores, weapons and duels for each match: <a href="{{ url_for('match_reports_index') }}">match reports</a>, posted the night after each day's last match.</p>
 
     {% if is_admin and matches %}
-    <div class="pending-note" style="border-style:solid;border-color:var(--wsdod-blue);margin-bottom:20px;">
-      <strong style="font-family:var(--stencil);letter-spacing:.14em;color:var(--wsdod-blue);">STAFF</strong>
-      <form method="post" action="{{ url_for('admin_publish') }}" style="display:inline;margin-left:6px;">
+    <div class="callout sched-staff">
+      <strong>Staff</strong>
+      <form method="post" action="{{ url_for('admin_publish') }}">
         <input type="hidden" name="flag" value="schedule_sat_published">
         {% if not schedule_sat_published %}<input type="hidden" name="publish" value="1">{% endif %}
         <input type="hidden" name="next" value="{{ request.url.path }}">
         <button type="submit">{{ 'Unpublish schedule' if schedule_sat_published else 'Publish schedule to public' }}</button>
       </form>
-      <span style="font-size:12px;color:{{ 'var(--olive)' if schedule_sat_published else 'var(--ink-faint)' }};">
-        {{ 'PUBLIC — everyone can see the Saturday schedule' if schedule_sat_published else 'staff-only — the public sees a “pending” note until you publish' }}</span>
+      <span class="sched-note">
+        {{ 'Public: everyone can see the Saturday schedule.' if schedule_sat_published else 'Staff only: the public sees a "being finalised" line until you publish.' }}</span>
     </div>
     {% endif %}
 
@@ -35,74 +30,44 @@
       {# ---- template mode: seeds not yet materialized into matches ---- #}
       {% if not seeds_locked %}
       <div class="pending-note" style="margin-bottom:24px;">
-        <strong style="font-family:var(--stencil);letter-spacing:.14em;color:var(--alert);display:block;margin-bottom:4px;">PROVISIONAL — SEEDS NOT YET LOCKED</strong>
+        <strong style="display:block;margin-bottom:4px;">Provisional: seeds are not locked yet.</strong>
         Pairings are fixed by <em>seed slot</em>. Team names drop in once staff lock seeds from the
         <a href="{{ url_for('seeds') }}">captains' ballot</a>.
       </div>
       {% elif is_admin %}
-      <div class="pending-note" style="margin-bottom:24px;border-style:solid;border-color:var(--wsdod-blue);">
+      <div class="callout sched-staff">
         Seeds are locked. <form method="post" action="{{ url_for('schedule_generate') }}" style="display:inline;">
         <button type="submit">Generate Saturday matches</button></form>
       </div>
       {% endif %}
 
-      <p>{{ n_teams }} teams, {{ {3: 'three', 5: 'five', 6: 'six'}.get(n_rounds, n_rounds) }} rounds, one map each.{% if n_teams is odd %} With an odd field, one team rests each round.{% endif %} The pairings are fixed in advance and balanced for
-         strength of schedule — no team draws a tougher slate than another. Why it's built this way is below.</p>
+      <p>{{ n_teams }} teams, {{ {3: 'three', 5: 'five', 6: 'six'}.get(n_rounds, n_rounds) }} rounds, one map each.{% if n_teams is odd %} With an odd field, one team rests each round.{% endif %} The pairings are fixed in advance and balanced
+         so that no team draws a tougher slate than another. <a href="{{ url_for('rules') }}#format">Why it's built this way</a>.</p>
 
-      <div class="units-grid">
-        {% for rnd in rounds %}
-        <article class="unit-card">
-          <div class="unit-tag-strip" style="flex-wrap:wrap;gap:6px 12px;align-items:baseline;">
-            <h3 class="unit-name">Round {{ loop.index }}</h3>
-            {% if round_times.get(loop.index) %}<span style="font-family:var(--mono);font-size:12px;color:var(--wsdod-blue);">{{ round_times[loop.index] }}</span>{% endif %}
-          </div>
-          <ol class="unit-roster">
-            {% for m in rnd %}
-            <li><span class="num">{{ loop.index }}.</span>
-              <span class="player">{{ slot(m.a_seed, m.a_team) }} &nbsp;v&nbsp; {{ slot(m.b_seed, m.b_team) }}</span></li>
-            {% endfor %}
-          </ol>
-        </article>
+      {% for rnd in rounds %}
+      <div class="sched-round"><h3>Round {{ loop.index }}{% if round_times.get(loop.index) %}, {{ round_times[loop.index] }}{% endif %}</h3></div>
+      <ol class="sched-slots">
+        {% for m in rnd %}<li>{{ slot(m.a_seed, m.a_team) }} v {{ slot(m.b_seed, m.b_team) }}</li>
         {% endfor %}
-      </div>
+      </ol>
+      {% endfor %}
 
     {% elif not show_schedule %}
       {# ---- generated but not yet published: public waits ---- #}
-      <div class="pending-note">The Saturday schedule is being finalised by staff — it posts here once published.</div>
+      <p>The Saturday schedule is being finalised by staff. It posts here once published.</p>
 
     {% else %}
       {# ---- live mode: matches materialized, results + standings ---- #}
 
-      <h3>Standings</h3>
-      <table class="standings-sheet cells-wrap">
-        <thead><tr><th scope="col">#</th><th scope="col">Team</th><th scope="col">W–L–D</th><th scope="col">Diff</th><th scope="col">Buch.</th></tr></thead>
-        <tbody>
-        {% for s in standings %}
-          <tr>
-            <td style="color:var(--ink);">{{ s.rank }}</td>
-            <td style="width:auto;color:var(--ink);">{{ s.team.name }}{% if s.team.tag %} · {{ s.team.tag }}{% endif %}</td>
-            <td>{{ s.wins }}–{{ s.losses }}{% if s.draws %}–{{ s.draws }}{% endif %}</td>
-            <td>{{ '%+d'|format(s.diff) }}</td>
-            <td>{{ s.buchholz }}</td>
-          </tr>
-          {% if s.rank == bye_seeds %}<tr><td></td><td colspan="4" style="color:var(--wsdod-blue);font-size:12px;letter-spacing:.12em;">— BYE LINE (seeds 1–{{ bye_seeds }} bye to the {{ first_round }} · {{ bye_seeds + 1 }}–{{ n_teams }} play in) —</td></tr>{% endif %}
-        {% endfor %}
-        </tbody>
-      </table>
-      <p style="font-size:13px;color:var(--ink-faint);">Tiebreak: record → head-to-head → Buchholz → differential → seed. Live as results post.
-        A forfeit or a no-show counts as a win and a loss and changes no differential.</p>
-
-      <h3 style="margin-top:30px;">Matches</h3>
+      <h3 style="margin-top:0;">Matches</h3>
       <p style="font-size:13px;color:var(--ink-faint);">Each map is best-of-one. Report the two <strong>flag scores</strong> — the
          higher score wins the map, and a level score is played out in overtime before it is reported. The left box is the team listed first.{% if results_locked %} <strong>The bracket is drawn, so these results are locked; staff correct any that are wrong.</strong>{% endif %}{% if is_admin %} Every match in a round is on the <strong>same map</strong>, set once at the round header; staff also set each match's <strong>server</strong> (1–{{ station_count }}).{% endif %}</p>
       <datalist id="comp-maps">{% for mp in comp_maps %}<option value="{{ mp }}">{% endfor %}</datalist>
       {% for rnum, group in matches|groupby('round') %}
       {% set rmap = (group|first).map %}
-      <article class="unit-card" style="margin-bottom:14px;">
-        <div class="unit-tag-strip" style="flex-wrap:wrap;gap:8px 14px;align-items:center;">
-          <h3 class="unit-name">Round {{ rnum }}</h3>
-          {% if round_times.get(rnum) %}<span style="font-family:var(--mono);font-size:12.5px;color:var(--wsdod-blue);">{{ round_times[rnum] }}</span>{% endif %}
-          {% if rmap %}<span style="font-family:var(--mono);font-size:12.5px;color:var(--olive);">Map: {{ rmap }}</span>{% endif %}
+      <article class="sched-round-block">
+        <div class="sched-round">
+          <h3>Round {{ rnum }}{% if round_times.get(rnum) %}, {{ round_times[rnum] }}{% endif %}{% if rmap %}, {{ rmap }}{% endif %}</h3>
           {% if is_admin %}
           <form method="post" action="{{ url_for('schedule_set_round_map') }}" style="display:flex;gap:4px;align-items:center;">
             <input type="hidden" name="round" value="{{ rnum }}">
@@ -113,9 +78,9 @@
         </div>
         <table class="sched-matches">
           <thead>
-            <tr style="font-family:var(--stencil);text-transform:uppercase;letter-spacing:.08em;font-size:11px;color:var(--ink-soft);">
+            <tr>
               <th scope="col" style="width:auto;">Match</th>
-              <th scope="col" style="width:5rem;text-align:center;">Final score</th>
+              <th scope="col" style="width:5rem;text-align:center;">Score</th>
               <th scope="col" style="width:7rem;">Server</th>
               <th scope="col" style="width:13rem;">Report flag score</th>
             </tr>
@@ -130,10 +95,10 @@
                 <span style="{{ 'font-weight:bold;' if m.winner_team_id == m.team_b_id }}">{{ m.b_name }}</span>
               </td>
               <td class="sm-score" style="width:5rem;text-align:center;">
-                {% if m.forfeit %}<strong class="ff" style="color:var(--alert);letter-spacing:.08em;">{{ m.forfeit|upper }}</strong>{% elif m.status == 'final' %}{{ m.score_a }}–{{ m.score_b }}{% else %}<span style="color:var(--ink-faint);">pending</span>{% endif %}
+                {% if m.forfeit %}<strong class="ff" style="color:var(--alert);">{{ m.forfeit }}</strong>{% elif m.status == 'final' %}{{ m.score_a }}–{{ m.score_b }}{% else %}<span style="color:var(--ink-faint);">pending</span>{% endif %}
               </td>
               <td style="width:7rem;">
-                {% if m.station %}<span style="font-family:var(--mono);font-size:12px;color:var(--olive);">Server {{ m.station }}</span>{% endif %}
+                {% if m.station %}{{ m.station }}{% endif %}
                 {% if is_admin %}
                 <form method="post" action="{{ url_for('schedule_set_station') }}" style="display:inline;">
                   <input type="hidden" name="match_id" value="{{ m.id }}">
@@ -170,63 +135,38 @@
         </table>
       </article>
       {% endfor %}
-    {% endif %}
-
-      <h3 style="margin-top:30px;">Why this schedule — strength of schedule</h3>
-      {% set games = fmt.rounds - 1 if fmt.sitting_out else fmt.rounds %}
-      <p><strong>The format.</strong> {{ fmt.n }} teams, {{ fmt.rounds }} rounds, one map each (best-of-one).
-         {% if fmt.full_round_robin %}It's a full round-robin — every team plays every other team once.
-         {% else %}It's a <em>partial</em> round-robin — each team plays {{ games }} of the other {{ fmt.n - 1 }},
-         never the same opponent twice.{% endif %}
-         {% if fmt.sitting_out %}With an odd field one team sits out each round, and no team sits out twice, so
-         {{ fmt.sitting_out }} teams play {{ games }} games and {% if fmt.n > fmt.sitting_out %}the rest play {{ fmt.rounds }}{% else %}nobody plays more{% endif %}.
-         Standings use win percentage, so the sit-out costs nothing.{% endif %}</p>
-      {% if not fmt.full_round_robin %}
-      <p><strong>How the opponents are chosen.</strong> A careless draw can hand one team a
-         murderers' row while another cruises, which would distort the standings. To prevent that we score
-         each team's slate by its <em>strength of schedule</em> — its opponents' seed numbers —
-         and pick the set of pairings that makes that number as equal as possible across all {{ fmt.n }} teams.
-         {% if fmt.n == 10 %}On the schedule we're running, every team's slate lands near the fair average (about <strong>33</strong> on
-         the 1–10 seed scale), and the spread between the easiest and hardest slate is a small fraction of what a
-         naive seed-fold would hand out.{% endif %} No one runs a gauntlet; no one coasts.</p>
-      {% endif %}
-      <p><strong>{% if fmt.top4_apart %}Rules{% else %}A rule{% endif %} baked in.</strong> No rematches{% if fmt.top4_apart %}, and the top four seeds never meet before
-         Round 4 — so the marquee games land late and no contender's standing is settled by a brutal
-         early draw{% endif %}. Seeds 1 and 2 meet in the last round. The upshot: Sunday's seeding reflects how
-         teams actually played, not who they drew.</p>
-
-      <h3 style="margin-top:30px;">How standings are decided</h3>
-      <p>Teams are ranked by, in order:</p>
-      <ol style="font-family:var(--typed);font-size:14px;line-height:1.6;padding-left:20px;max-width:64ch;">
-        <li><strong>Record</strong> — wins first.</li>
-        <li><strong>Head-to-head</strong> — among teams tied on record, whoever won the meeting ranks higher.</li>
-        <li><strong>Buchholz</strong> — the sum of <em>your opponents'</em> win totals. A high Buchholz means
-            the teams you faced did well themselves — i.e. you came through a tougher field — so ties break in
-            favor of the harder road. (It's the classic Swiss-chess tiebreaker.)</li>
-        <li><strong>Score differential</strong> — points for minus points against, across your group games.
-            Every match in a round is on the same map, so the totals compare like with like.</li>
-        <li><strong>Group seed</strong> — the pre-event captains'-ballot seed, as the final fallback.</li>
-      </ol>
-      <p style="font-size:13px;color:var(--ink-faint);">{% if fmt.playin_teams %}Seeds 1–{{ fmt.byes }} bye straight to Sunday's {{ fmt.first_round }}; seeds
-         {{ fmt.byes + 1 }}–{{ fmt.n }} open in the play-in.{% else %}All {{ fmt.n }} teams start Sunday in the {{ fmt.first_round }}.{% endif %}
-         Final standing for everyone is played out in the consolation bracket.</p>
-
-      <h3 style="margin-top:30px;">Saturday timetable
-        <a href="{{ url_for('schedule_ics') }}" style="font-size:12px;font-family:var(--typed);color:var(--wsdod-blue);margin-left:10px;">&#43; calendar (.ics)</a></h3>
-      <p class="pending-note" style="border-style:solid;border-color:var(--alert);font-size:13px;margin:6px 0 12px;">
-        <strong style="font-family:var(--stencil);letter-spacing:.12em;color:var(--alert);">SUBJECT TO CHANGE</strong>
-        — this is the tentative schedule for Saturday and times may shift. We'll alert players over Discord and here on the site, so
-        please keep notifications on if you leave the LAN center.</p>
-      <table class="ops-timetable">
+      <h3 style="margin-top:30px;">Standings</h3>
+      <table class="standings-sheet cells-wrap">
+        <thead><tr><th scope="col">#</th><th scope="col">Team</th><th scope="col">W–L–D</th><th scope="col">Diff</th><th scope="col">Buch.</th></tr></thead>
         <tbody>
-        {% for time, label, kind in timetable %}
-          <tr><td style="width:12.5rem;">{{ time }}</td>
-            <td style="color:{{ 'var(--wsdod-blue)' if kind == 'setup' else 'var(--alert)' if kind == 'break' else 'var(--ink)' }};">{{ label }}</td></tr>
+        {% for s in standings %}
+          <tr>
+            <td style="color:var(--ink);">{{ s.rank }}</td>
+            <td style="width:auto;color:var(--ink);">{{ s.team.name }}{% if s.team.tag %} · {{ s.team.tag }}{% endif %}</td>
+            <td>{{ s.wins }}–{{ s.losses }}{% if s.draws %}–{{ s.draws }}{% endif %}</td>
+            <td>{{ '%+d'|format(s.diff) }}</td>
+            <td>{{ s.buchholz }}</td>
+          </tr>
+          {% if s.rank == bye_seeds %}<tr><td></td><td colspan="4" class="sched-note">Seeds 1–{{ bye_seeds }} go straight to the {{ first_round }}; {{ bye_seeds + 1 }}–{{ n_teams }} play in.</td></tr>{% endif %}
         {% endfor %}
-          <tr><td style="width:12.5rem;">After 7:00 PM</td><td style="color:var(--ink-faint);">Final standings → Sunday seeds</td></tr>
         </tbody>
       </table>
-      <p style="font-size:13px;color:var(--ink-faint);">Each round is a one-hour block; all five matches of a round run concurrently. The food break is 90 minutes.</p>
-    </div>
-  </section>
+      <p class="sched-note">Live as results post. A forfeit or a no-show counts as a win and a loss and changes no differential.
+        <a href="{{ url_for('rules') }}#format">How standings are decided</a>.</p>
+
+    {% endif %}
+
+      <details class="sched-times">
+        <summary>Saturday timetable: check-in, rounds and the food break</summary>
+        <table class="table">
+          <tbody>
+          {% for time, label, kind in timetable %}
+            <tr><td>{{ time }}</td><td>{{ label }}</td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </details>
+      <p class="sched-note" style="margin-top:24px;">Times are allotted, not guaranteed: a round can start early or late, and changes go out on Discord and in <a href="{{ url_for('announcements') }}">News</a>.
+        Box scores for each match are in the <a href="{{ url_for('match_reports_index') }}">match reports</a>, posted the night after each day's last match.</p>
+  </div>
 {% endblock %}

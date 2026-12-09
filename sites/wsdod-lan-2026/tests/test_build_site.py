@@ -71,7 +71,11 @@ def test_a_data_edition_gets_its_name_as_the_heading(build_site):
     assert build_site.bake_hero_heading(same, {"markup": True}) == same
 
 
+TABS = {"2026": ["results", "bracket", "stats", "teams", "awards", "photos", "rules"],
+        "2025": ["bracket", "teams", "stats"]}
 PAGES = {"index.html": "/", "2026/index.html": "/2026/", "2025/index.html": "/2025/"}
+PAGES.update({"%s/%s/index.html" % (y, tab): "/%s/%s/" % (y, tab)
+              for y, tabs in TABS.items() for tab in tabs})
 
 
 def _header(page):
@@ -86,7 +90,6 @@ def test_each_edition_page_has_one_heading_and_one_header(dist, rel):
     assert page.count('<nav class="site-nav"') == 1
     assert "data-ed=" not in _header(page), "the header is the same on every edition"
     eds = re.findall(r'data-ed="([^"]+)"', page[page.index("</nav>"):])
-    assert eds, "control: the page body carries edition-marked elements"
     assert all(eid in e.split() for e in eds), "another edition's element shipped"
     assert len(re.findall(r"<h1\b", page)) == 1
     assert '<a class="site-brand" href="/"' in _header(page)
@@ -105,19 +108,10 @@ def test_every_edition_uses_the_shared_labels_in_order(dist, rel):
     nav = page[page.index('<div class="site-links">'):page.index("</nav>")]
     items = re.findall(r'<summary[^>]*>([^<]+)</summary>|<a\b[^>]*href="([^"]+)"[^>]*>([^<]+)</a>', nav)
     assert [s or (h, t) for s, h, t in items] == [
-        "Event", ("/announcements", "News"), ("/free-agents", "Free agents"),
+        "Event", ("/venue", "Venue and travel"), ("/announcements", "News"), ("/free-agents", "Free agents"),
         ("/teams", "Teams"), ("/rules", "Rules"),
         "Archive", ("/", "Philly 2027"), ("/2026/", "Philly 2026"), ("/2025/", "Philly 2025"),
         ("/admin", "Staff"), ("/registration", "Register a team")]
-
-
-@pytest.mark.parametrize("rel", ["2026/index.html", "2025/index.html"])
-def test_an_archive_lists_its_landmarks_under_the_header(dist, rel):
-    page = (dist / rel).read_text(encoding="utf-8")
-    row = page[page.index('<nav class="onpage"'):]
-    row = row[:row.index("</nav>")]
-    assert re.findall(r'href="(#[^"]+)"', row)[0] in ("#event", "#ed-record")
-    assert "<!--edition-status-->" not in page
 
 
 def _edition_data(page, eid):
@@ -125,19 +119,59 @@ def _edition_data(page, eid):
     return json.loads(block.group(1))["editions"][eid]
 
 
-def test_home_leads_with_the_discord_and_points_at_last_year(dist):
+def _no_scripts(page):
+    return re.sub(r"<script\b.*?</script>", "", page, flags=re.S)
+
+
+def test_home_reads_whole_without_javascript(dist):
     page = (dist / "index.html").read_text(encoding="utf-8")
     ed = _edition_data(page, "philly-2027")
-    invites = set(re.findall(r'href="(https://discord\.gg/[^"]+)"', page))
-    assert invites == {ed["discord"]}, "the button uses the invite the rest of the page links"
-    assert ed["discord_cta"] == "Join the WSDoD Discord for announcements"
-    assert ed["links"], "control: the hero still carries its other links"
-    assert all(link.get("ghost") for link in ed["links"]), "the Discord button is the only primary one"
-    assert ed["record"] == {"label": "See Philly 2026: results, stats, photos", "href": "/2026/"}
-    assert (dist / "2026" / "index.html").exists()
+    bare = _no_scripts(page)
+    main = bare[bare.index("<main"):bare.index("</main>")]
+    assert "need JavaScript" not in bare
+    assert re.search(r"<h1[^>]*>World Series of Day of Defeat <span[^>]*>Philly 2027</span></h1>", main)
+    assert 'id="ed-hero" data-baked' in main and 'id="edition" class="home-body" data-baked' in main
+    line = re.search(r'<ol class="wline"[^>]*>(.*?)</ol>', main, re.S).group(1)
+    labels = re.findall(r'class="wl-label"[^>]*>([^<]+)<', line)
+    assert labels == [st["label"] for st in ed["stages"]]
+    assert re.findall(r'<li class="(\w+)"', line) == [st["state"] for st in ed["stages"]]
+    assert line.count('aria-current="step"') == 1
+    assert "Last year: Philly 2026" in main and "North Atlantic Treaty Org" in main
+    assert 'href="/2026/"' in main
+
+
+def test_home_states_each_fact_once_with_one_button(dist):
+    bare = _no_scripts((dist / "index.html").read_text(encoding="utf-8"))
+    main = bare[bare.index("<main"):bare.index("</main>")]
+    assert "team cap" not in bare.lower()
+    assert len(re.findall(r"\b12\b", bare)) <= 2
+    assert re.findall(r"\b12\b", main), "control: the cap is stated on the page"
+    assert "sample rows" not in bare and 'id="feedback"' not in bare
+    assert len(re.findall(r'class="[^"]*\bbtn\b[^"]*"', main)) == 1
+    assert 'class="btn btn--lg" href="/registration">Register a team<' in main
+    assert set(re.findall(r'href="(https://discord\.gg/[^"]+)"', bare)) == {
+        _edition_data((dist / "index.html").read_text(encoding="utf-8"), "philly-2027")["discord"]}
+    for gone in ("statstrip", "What publishes here", "Getting there", "hero-links"):
+        assert gone not in main
+
+
+def test_the_edition_script_leaves_a_baked_home_alone(dist):
     js = (dist / "assets" / "site.js").read_text(encoding="utf-8")
-    assert "links.unshift({ label: ed.discord_cta, href: ed.discord })" in js
-    assert 'el("p", "hero-record")' in js
+    assert '} else if (!edHero.hasAttribute("data-baked")) {' in js
+
+
+def test_the_weekend_line_runs_in_order(build_site):
+    line = build_site.weekend_line([
+        {"label": "A", "href": "/a", "state": "done"},
+        {"label": "B & C", "note": "now", "href": "/b", "state": "now"},
+        {"label": "D"}])
+    assert re.findall(r'<li class="(\w+)"', line) == ["done", "now", "next"]
+    assert "B &amp; C" in line and line.count("wl-end") == 1
+    for bad in ([{"label": "A", "state": "next"}, {"label": "B", "state": "done"}],
+                [{"label": "A", "state": "now"}, {"label": "B", "state": "now"}],
+                [{"label": "A", "state": "later"}]):
+        with pytest.raises(SystemExit):
+            build_site.weekend_line(bad)
 
 
 def test_home_keeps_the_public_staff_block_as_one_line(dist):
@@ -154,3 +188,114 @@ def test_feedback_left_the_edition_pages_for_its_own_page(dist, rel):
     assert '<a href="/feedback">Feedback</a>' in page[page.index('<footer class="site-foot">'):]
     js = (dist / "assets" / "site.js").read_text(encoding="utf-8")
     assert 'location.hash === "#feedback"' in js and 'location.replace("/feedback")' in js
+
+
+def test_the_edition_filter_is_exercised(dist):
+    """Control for the heading test: some page of each archive still carries
+    edition-marked elements, so 'no other edition's element' is not vacuous."""
+    for year in TABS:
+        pages = [(dist / year / "index.html")] + [dist / year / t / "index.html" for t in TABS[year]]
+        assert any('data-ed="' in p.read_text(encoding="utf-8") for p in pages), year
+
+
+# The single archive page's in-page anchors, as the "On this page" row and the
+# 2025 edition module named them before the split.
+OLD_ANCHORS = {
+    "2026": {"event": "", "teams": "teams", "results": "results", "stats": "stats",
+             "awards": "awards", "rules": "rules", "archive": "photos", "staff-sec": ""},
+    "2025": {"ed-record": "", "ed-results": "", "ed-purse": "", "ed-credits": "",
+             "ed-teams": "teams", "ed-bracket": "bracket", "stats-25": "stats"},
+}
+
+
+def _forward_map(page):
+    m = re.search(r"var m = (\{.*?\}), h = location\.hash", page)
+    assert m, "the overview carries the old-anchor forwarder"
+    return json.loads(m.group(1))
+
+
+@pytest.mark.parametrize("year", sorted(OLD_ANCHORS))
+def test_every_old_anchor_still_lands(dist, year):
+    page = (dist / year / "index.html").read_text(encoding="utf-8")
+    fwd = _forward_map(page)
+    assert len(fwd) > len([t for t in OLD_ANCHORS[year].values() if t]), "control: inner ids forward too"
+    for anchor, tab in OLD_ANCHORS[year].items():
+        if not tab:
+            assert 'id="%s"' % anchor in page and anchor not in fwd, anchor
+            continue
+        assert fwd[anchor] == [tab + "/", False], anchor
+        assert 'id="%s"' % anchor in (dist / year / tab / "index.html").read_text(encoding="utf-8")
+    for anchor, (to, keep) in fwd.items():
+        assert 'id="%s"' % anchor not in page, "forwarding an id the overview still holds"
+        assert 'id="%s"' % anchor in (dist / year / to / "index.html").read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("year", sorted(TABS))
+def test_each_archive_page_has_the_tab_row_with_itself_current(dist, year):
+    for tab in [""] + TABS[year]:
+        path = dist / year / tab / "index.html" if tab else dist / year / "index.html"
+        page = path.read_text(encoding="utf-8")
+        row = re.search(r'<nav class="arc-tabs"[^>]*>(.*?)</nav>', page).group(1)
+        links = re.findall(r'<a href="([^"]+)"([^>]*)>', row)
+        assert len(links) == len(TABS[year]) + 1
+        current = [h for h, attrs in links if 'aria-current="page"' in attrs]
+        assert current == (["../%s/" % tab] if tab else ["./"])
+        for href, _attrs in links:
+            assert (path.parent / href / "index.html").resolve().exists(), (path, href)
+        assert 'class="onpage' not in page
+
+
+def test_2026_overview_leads_with_the_champion_and_is_light(dist):
+    page = (dist / "2026" / "index.html").read_text(encoding="utf-8")
+    assert len(page.encode("utf-8")) < 60 * 1024
+    after = page[page.index("<h1"):]
+    after = after[:after.index("</p>")]
+    assert "North Atlantic Treaty Org" in after
+    blocks = re.findall(r'<script id="([^"]+)" type="application/json">', page)
+    assert blocks == ["editions"], "the stats data ships on the Stats page only"
+    stats = (dist / "2026" / "stats" / "index.html").read_text(encoding="utf-8")
+    assert 'id="lan-data"' in stats and 'id="lanboard-data"' in stats
+    for tab in TABS["2026"]:
+        if tab != "stats":
+            other = (dist / "2026" / tab / "index.html").read_text(encoding="utf-8")
+            assert 'id="lan-data"' not in other and 'id="lanboard-data"' not in other, tab
+
+
+def test_2026_pages_use_the_site_s_words(dist):
+    pages = list((dist / "2026").rglob("*.html"))
+    assert len(pages) > 100, "control: the match pages are in the sweep"
+    for p in pages:
+        text = p.read_text(encoding="utf-8")
+        assert not re.search(r"compan", text, re.I), p
+        assert "order of battle" not in text and "LAN command" not in text, p
+
+
+def test_2025_is_philly_2025_with_one_short_note(dist):
+    pages = [dist / "2025" / "index.html"] + [dist / "2025" / t / "index.html" for t in TABS["2025"]]
+    first = pages[0].read_text(encoding="utf-8")
+    assert re.search(r"<h1[^>]*>([^<]*)</h1>", first).group(1) == "Philly 2025"
+    after = first[first.index("</h1>"):]
+    assert "G.SKILL" in after[:after.index('<ol class="arc-line"')]
+    for p in pages:
+        text = p.read_text(encoding="utf-8")
+        assert "DoD LAN 2025" not in text
+        assert text.count("note-box") <= 1, p
+    stats = (dist / "2025" / "stats" / "index.html").read_text(encoding="utf-8")
+    assert "How these numbers were made" in stats and "Jane" in stats
+    # The edition module leaves a built page alone; the record is in the markup.
+    assert _edition_data(first, "philly-2025")["markup"] is True
+    assert "teams" not in _edition_data(first, "philly-2025")
+    assert (dist / "2025" / "teams" / "index.html").read_text(encoding="utf-8").count("teamcard") >= 12
+
+
+def test_every_match_address_still_answers(dist):
+    slugs = json.loads((SITE / "lan-stats" / "match-slugs.json").read_text(encoding="utf-8"))
+    assert slugs, "control: there are matches to check"
+    for mid, slug in slugs.items():
+        page = (dist / "2026" / "match" / slug / "index.html").read_text(encoding="utf-8")
+        assert 'href="../../results/"' in page and "#results" not in page
+        for old in ("2026/match/%s" % mid, "match/%s" % slug, "match/%s" % mid):
+            assert (dist / old / "index.html").exists(), old
+    results = (dist / "2026" / "results" / "index.html").read_text(encoding="utf-8")
+    linked = set(re.findall(r'<a href="\.\./match/([^/"]+)/">', results))
+    assert linked == set(slugs.values()), "the match log links every match page from its new home"

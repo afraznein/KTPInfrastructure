@@ -168,7 +168,7 @@ def nav_ctx(request: Request, active: str = "") -> dict:
     }
 
 
-def held_page(request: Request, ctx: dict, title: str, what: str):
+def held_page(request: Request, ctx: dict, title: str, what: str, tab: str | None = None):
     """The placeholder an event-weekend page shows the public while the running
     edition has no schedule, or None to render the page as usual.
 
@@ -180,5 +180,5 @@ def held_page(request: Request, ctx: dict, title: str, what: str):
         ctx["held_for_public"] = True
         return None
     from .templating import templates
-    ctx.update(held_title=title, held_what=what)
+    ctx.update(held_title=title, held_what=what, held_tab=tab)
     return templates.TemplateResponse(request, "held.html", ctx)

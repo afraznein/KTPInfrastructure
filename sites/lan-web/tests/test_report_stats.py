@@ -219,7 +219,7 @@ def test_unpublished_stats_read_no_report_table_for_the_public(client, site):
     seen = []
     site.add("FROM lan_match_reports r", lambda p: seen.append(p) or [])
     r = client.get("/stats")
-    assert r.status_code == 200 and "No stats yet" in r.text and "Ash" not in r.text
+    assert r.status_code == 200 and "Stats appear the night after" in r.text and "Ash" not in r.text
     from app import config
     assert seen == [(config.edition(), config.edition())]      # edition=%s ... AND r.edition <> %s
 

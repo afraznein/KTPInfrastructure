@@ -230,10 +230,13 @@ def test_the_rules_and_schedule_explain_the_actual_field(client, fake_db, n):
     schedule = _text(client.get("/schedule"))
     for text in (rules, schedule):
         assert not any(line.lower() in text.lower() for line in TEN_TEAM_LINES)
-        assert f"{n} teams, {f['rounds']} rounds" in text
+        assert f"{n} teams, " in text
+    # The format explanation lives under Rules, Format; the schedule links to it.
+    assert f"{n} teams, {f['rounds']} rounds" in rules
     if f["playin_teams"]:
         assert f"seeds 1–{f['byes']} bye to the {f['first_round']}" in rules
-    assert ("top four seeds never meet before Round 4" in schedule) == (n >= 9)
+    assert ("top four seeds never meet before Round 4" in rules) == (n >= 9)
+    assert "top four seeds never meet" not in schedule
 
 
 @pytest.mark.parametrize("path", ["/", "/teams"])

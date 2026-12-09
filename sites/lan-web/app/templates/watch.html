@@ -4,303 +4,121 @@
 {% block content %}
 
 <style>
-  /* Broadcast page — built on the dossier tokens only */
-
-  /* Main feed: a field monitor filed into the dossier */
-  .bcast-frame {
-    border: 1px solid var(--ink);
-    background: linear-gradient(180deg, var(--paper-edge) 0 34px, var(--paper) 34px 100%);
-    box-shadow: 3px 3px 0 var(--paper-deep);
-    margin: 0 0 22px;
-  }
-  .bcast-head {
-    display: flex; justify-content: space-between; align-items: center; gap: 14px;
-    padding: 8px 16px;
-    border-bottom: var(--rule-thin);
-    font-family: var(--stencil);
-    font-size: 12px; letter-spacing: 0.22em; color: var(--ink);
-  }
-  .bcast-head .freq {
-    font-family: var(--mono); font-size: 12px; letter-spacing: 0.06em;
-    color: var(--ink-soft); text-transform: none;
-  }
-  .bcast-screen {
-    position: relative;
-    aspect-ratio: 16 / 9;
-    background:
-      repeating-linear-gradient(0deg, rgba(0,0,0,0.05) 0 2px, transparent 2px 4px),
-      radial-gradient(ellipse at center, var(--olive-bright) 0%, var(--olive) 60%, var(--olive-dark) 100%);
-  }
+  /* Watch: the stream first, then the servers as one table. Red is only for "live". */
+  .watch-main { margin: 0 0 var(--space-10); }
+  .watch-main h2, .watch-servers h2 { margin: 0 0 var(--space-2); }
+  .watch-chan { font-size: var(--text-sm); font-weight: 400; color: var(--muted-foreground); margin-left: var(--space-2); }
+  .bcast-feature { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 0 0 var(--space-3); font-size: var(--text-base); }
+  .bcast-feature .bf-label { font-size: var(--text-xs); color: var(--destructive-ink); }
+  .bcast-feature .bf-score { padding: 0 6px; }
+  .bcast-screen { position: relative; aspect-ratio: 16 / 9; background: var(--muted); border: 1px solid var(--border); border-radius: var(--radius-xl); overflow: hidden; }
   .bcast-screen > #twitch-embed,
   .bcast-screen > #twitch-embed iframe { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .bcast-standby { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; gap: var(--space-1); padding: var(--space-6); }
+  .bcast-standby .standby-stamp { font-size: var(--text-xl); font-weight: 700; color: var(--foreground); }
+  .bcast-standby .standby-note { color: var(--muted-foreground); }
 
-  /* Standby card when no channel is on the air */
-  .bcast-standby {
-    position: absolute; inset: 0;
-    display: flex; flex-direction: column; align-items: center; justify-content: center;
-    gap: 14px; text-align: center; padding: 24px;
-  }
-  .bcast-standby .standby-stamp {
-    font-family: var(--stencil); font-size: clamp(16px, 3vw, 24px);
-    letter-spacing: 0.2em; color: var(--paper);
-    border: 3px double var(--paper); padding: 10px 22px;
-    transform: rotate(-3deg); opacity: 0.92;
-    text-shadow: 0 1px 0 rgba(0,0,0,0.4);
-  }
-  .bcast-standby .standby-note {
-    font-family: var(--typed); font-size: 13px; letter-spacing: 0.1em;
-    color: var(--paper); opacity: 0.85; text-transform: uppercase;
-    text-shadow: 0 1px 0 rgba(0,0,0,0.4); max-width: 44ch;
-  }
-
-  .bcast-feature {
-    display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px;
-    padding: 8px 16px; border-bottom: var(--rule-thin);
-    font-family: var(--typed); font-size: 14px; color: var(--ink);
-  }
-  .bcast-feature .bf-label { font-family: var(--stencil); font-size: 10.5px; letter-spacing: 0.14em;
-    color: var(--alert); text-transform: uppercase; }
-  .bcast-feature .bf-score { font-family: var(--mono); padding: 0 6px; }
-  .bcast-feature a { color: inherit; text-decoration: none; border-bottom: 1px dotted var(--ink-margin); }
-  .report-list { list-style: none; margin: 0; padding: 0; font-family: var(--typed); font-size: 13.5px; }
-  .report-list li { padding: 4px 0; border-bottom: 1px dashed var(--ink-margin); }
-  .report-list .rl-map { font-family: var(--mono); font-size: 12px; color: var(--ink-faint); }
-
-  .bcast-caption {
-    font-family: var(--typed); font-size: 13.5px; color: var(--ink-soft);
-    border-left: 3px solid var(--olive); padding-left: 16px; max-width: 72ch;
-  }
-
-  /* Field feeds — one filed card per server */
-  .feed-status-line {
-    display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px 18px;
-    font-family: var(--typed); font-size: 12.5px; color: var(--ink-soft);
-    margin: 0 0 16px; padding-bottom: 12px;
-    border-bottom: 1px dashed var(--ink-margin);
-  }
-  .feed-status-line .warn { color: var(--alert); letter-spacing: 0.1em; text-transform: uppercase; }
-
-  .feed-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
-    gap: 16px;
-  }
-  .feed-card {
-    position: relative;
-    border: 1px solid var(--ink);
-    background: var(--paper);
-    box-shadow: 2px 2px 0 var(--paper-deep);
-    padding: 14px 16px 12px;
-    font-family: var(--typed); font-size: 13px;
-  }
-  .feed-card.on-air { border-left: 4px solid var(--alert); }
-  .feed-top {
-    display: flex; justify-content: space-between; align-items: baseline; gap: 10px;
-    border-bottom: 1px dashed var(--ink-margin);
-    padding-bottom: 8px; margin-bottom: 10px;
-  }
-  .feed-name { font-family: var(--stencil); font-size: 17px; letter-spacing: 0.06em; color: var(--ink); }
-  .feed-badge {
-    display: inline-flex; align-items: center; gap: 6px;
-    font-family: var(--stencil); font-size: 10.5px; letter-spacing: 0.18em;
-    padding: 2px 8px; border: 2px solid var(--ink-faint); color: var(--ink-faint);
-    transform: rotate(-2deg); white-space: nowrap;
-  }
-  .feed-badge .lamp {
-    width: 7px; height: 7px; border-radius: 50%;
-    background: var(--ink-faint); flex: 0 0 auto;
-  }
-  .feed-card.on-air .feed-badge { border-color: var(--alert); color: var(--alert); }
-  .feed-card.on-air .feed-badge .lamp { background: var(--alert); }
-  @media (prefers-reduced-motion: no-preference) {
-    .feed-card.on-air .feed-badge .lamp { animation: lamp-pulse 1.6s infinite; }
-  }
-  @keyframes lamp-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
-
-  .feed-observers { font-family: var(--mono); font-size: 12.5px; color: var(--ink-soft); margin-bottom: 4px; }
-  .feed-observers .lbl { color: var(--ink-faint); text-transform: uppercase; letter-spacing: 0.1em; font-size: 11px; }
-  .feed-connect { font-family: var(--mono); font-size: 12px; color: var(--ink-faint); margin-bottom: 12px; }
-  .feed-match { margin: 0 0 10px; padding: 6px 0; border-bottom: 1px dashed var(--ink-margin); }
-  .feed-match .fm-label { font-family: var(--stencil); font-size: 10.5px; letter-spacing: 0.14em;
-    color: var(--ink-faint); text-transform: uppercase; }
-  .feed-match .fm-line { font-family: var(--typed); font-size: 13.5px; color: var(--ink); }
-  .feed-match .fm-score { font-family: var(--mono); padding: 0 6px; }
-  .feed-match a { color: inherit; text-decoration: none; border-bottom: 1px dotted var(--ink-margin); }
-
-  .feed-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-  .feed-actions .tune-in {
-    font-family: var(--stencil); font-size: 12px; font-weight: 700;
-    letter-spacing: 0.13em; text-transform: uppercase; text-decoration: none;
-    color: var(--paper); background: var(--olive);
-    border: 1px solid var(--ink); padding: 6px 13px;
-    box-shadow: 2px 2px 0 rgba(26,20,14,0.3);
-  }
-  .feed-actions .tune-in:hover { background: var(--olive-bright); }
-  .feed-actions .tune-in:active { transform: translate(2px, 2px); box-shadow: none; }
-  .feed-actions .tune-in:focus-visible { outline: 2px solid var(--wsdod-blue); outline-offset: 2px; }
-  .feed-actions button.copy-cmd { font-size: 11px; padding: 6px 11px; }
-  .copy-ack {
-    font-family: var(--typed); font-size: 11px; letter-spacing: 0.14em;
-    color: var(--wsdod-blue); text-transform: uppercase;
-    visibility: hidden;
-  }
+  .watch-servers .page-desc { margin-bottom: var(--space-4); }
+  .feed-status-line { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: var(--text-xs); color: var(--muted-foreground); margin: 0 0 var(--space-2); }
+  .feed-status-line .warn { color: var(--destructive-ink); }
+  .watch-table td { vertical-align: top; }
+  .watch-table .r { text-align: right; }
+  .feed-name { color: var(--foreground); font-weight: 700; }
+  .feed-connect { display: block; font-size: var(--text-xs); color: var(--muted-foreground); }
+  .feed-badge { display: inline-flex; align-items: center; gap: 6px; font-size: var(--text-xs); color: var(--muted-foreground); margin-left: var(--space-2); }
+  .feed-badge .lamp { width: 7px; height: 7px; border-radius: 50%; background: var(--border); }
+  .feed-card.on-air .feed-badge { color: var(--destructive-ink); }
+  .feed-card.on-air .feed-badge .lamp { background: var(--destructive); }
+  .feed-match .fm-label { display: block; font-size: var(--text-xs); color: var(--muted-foreground); }
+  .feed-match a, .bcast-feature a { color: inherit; }
+  .feed-score { white-space: nowrap; }
+  .feed-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); justify-content: flex-end; }
+  .copy-ack { font-size: var(--text-xs); color: var(--accent-ink); visibility: hidden; }
   .copy-ack.show { visibility: visible; }
-
-  /* Caster's field manual — collapsible OBS how-to, filed at the foot of the page */
-  .field-manual {
-    border: 1px solid var(--ink); background: var(--paper);
-    box-shadow: 2px 2px 0 var(--paper-deep); margin: 28px 0 0;
+  .report-list { list-style: none; margin: 0 0 var(--space-2); padding: 0; }
+  .report-list li { padding: var(--space-1) 0; border-bottom: 1px solid var(--border); }
+  .report-list .rl-map { font-size: var(--text-xs); color: var(--muted-foreground); }
+  @media (max-width: 640px) {
+    .watch-table thead { display: none; }
+    .watch-table, .watch-table tbody, .watch-table tr, .watch-table td { display: block; }
+    .watch-table tr { padding: var(--space-3) 0; border-bottom: 1px solid var(--border); }
+    .watch-table td { border: 0; padding: 2px 0; }
+    .watch-table .r { text-align: left; }
+    .feed-actions { justify-content: flex-start; padding-top: var(--space-2); }
   }
-  .field-manual > summary {
-    list-style: none; cursor: pointer; display: flex; align-items: center; gap: 12px;
-    padding: 12px 16px; font-family: var(--stencil); font-size: 14px;
-    letter-spacing: 0.13em; color: var(--ink); text-transform: uppercase;
-  }
-  .field-manual > summary::-webkit-details-marker { display: none; }
-  .field-manual[open] > summary { border-bottom: var(--rule-thin); }
-  .field-manual > summary .fm-toggle {
-    font-family: var(--mono); font-size: 15px; line-height: 1; color: var(--alert);
-    border: 1px solid var(--ink-margin); width: 20px; height: 20px; flex: 0 0 auto;
-    display: inline-flex; align-items: center; justify-content: center;
-  }
-  .field-manual > summary .fm-toggle::before { content: "+"; }
-  .field-manual[open] > summary .fm-toggle::before { content: "\2212"; }
-  .field-manual > summary .fm-hint {
-    margin-left: auto; font-family: var(--typed); font-size: 11px;
-    letter-spacing: 0.08em; color: var(--ink-faint); text-transform: none;
-  }
-  .field-manual > summary:focus-visible { outline: 2px solid var(--wsdod-blue); outline-offset: -2px; }
-  .manual-body { padding: 6px 20px 18px; }
-  .manual-intro {
-    font-family: var(--typed); font-size: 13px; color: var(--ink-soft);
-    border-left: 3px solid var(--olive); padding-left: 14px; margin: 14px 0 16px; max-width: 74ch;
-  }
-  .manual-steps { margin: 0 0 14px; padding: 0; list-style: none; counter-reset: step; max-width: 80ch; }
-  .manual-steps > li {
-    font-family: var(--typed); font-size: 13.5px; color: var(--ink); line-height: 1.55;
-    position: relative; padding: 1px 0 13px 42px;
-  }
-  .manual-steps > li::before {
-    counter-increment: step; content: counter(step, decimal-leading-zero);
-    position: absolute; left: 0; top: 1px; font-family: var(--stencil); font-size: 12px;
-    color: var(--alert); border: 1px solid var(--ink-margin); padding: 1px 6px;
-  }
-  .manual-steps b { font-family: var(--stencil); font-weight: 700; font-size: 12.5px; letter-spacing: 0.03em; }
-  .manual-url {
-    display: inline-block; font-family: var(--mono); font-size: 12.5px; color: var(--ink);
-    background: var(--paper-deep); border: 1px dashed var(--ink-margin);
-    padding: 2px 7px; margin: 3px 0; word-break: break-all;
-  }
-  .manual-note {
-    font-family: var(--typed); font-size: 12.5px; color: var(--ink-soft); line-height: 1.55;
-    border-top: 1px dashed var(--ink-margin); padding-top: 12px; max-width: 80ch;
-  }
-  .manual-note .tag { font-family: var(--stencil); letter-spacing: 0.1em; color: var(--ink-faint); font-size: 11.5px; }
 </style>
 
-  <section class="chapter">
-    <header class="chapter-head">
-      <h1 class="chapter-title">Watch</h1>
-    </header>
-    <div class="chapter-body">
+{% macro side(s) %}{% if s.url %}<a href="{{ s.url }}">{{ s.name }}</a>{% else %}{{ s.name }}{% endif %}{% endmacro %}
+{% macro score(v) %}{{ v if v is not none else '–' }}{% endmacro %}
+<div class="page-heading">
+  <h1 class="chapter-title">Watch</h1>
+  <p class="page-desc">The main stream carries the featured match with casters. If you own Day of Defeat 1.3 you can also watch any match from inside its server.</p>
+</div>
 
-      {% macro side(s) %}{% if s.url %}<a href="{{ s.url }}">{{ s.name }}</a>{% else %}{{ s.name }}{% endif %}{% endmacro %}
-      {% macro score(v) %}{{ v if v is not none else '–' }}{% endmacro %}
-      <div class="bcast-frame">
-        <div class="bcast-head">
-          <span>Main stream</span>
-          {% if twitch_channel %}
-          <span class="freq">twitch.tv/{{ twitch_channel }}</span>
-          {% else %}
-          <span class="freq">No channel set yet</span>
-          {% endif %}
-        </div>
-        {% set fm = featured %}
-        <div class="bcast-feature" id="bcast-feature" aria-live="polite"{% if not fm %} hidden{% endif %}>
-          <span class="bf-label">{% if fm %}On the stream · {{ fm.label }}{% if fm.map %} · {{ fm.map }}{% endif %} · Server {{ featured_server }}{% endif %}</span>
-          <span class="bf-line">{% if fm %}{{ side(fm.a) }}<span class="bf-score">{{ score(fm.a.score) }} : {{ score(fm.b.score) }}</span>{{ side(fm.b) }}{% endif %}</span>
-        </div>
-        <div class="bcast-screen">
-          {% if twitch_channel %}
-          <div id="twitch-embed"></div>
-          {% else %}
-          <div class="bcast-standby">
-            <span class="standby-stamp">Broadcast offline</span>
-            <span class="standby-note">The stream goes live at match time.</span>
-          </div>
-          {% endif %}
-        </div>
-      </div>
-
-      <p class="bcast-caption">
-        HOW TO WATCH — the main transmission above carries the featured match with
-        casters. Own Day of Defeat 1.3? Tune into any field feed below and observe
-        from inside the server.
-      </p>
-
+<section class="watch-main" aria-labelledby="watch-main">
+  <h2 id="watch-main">Main stream{% if twitch_channel %} <span class="watch-chan">twitch.tv/{{ twitch_channel }}</span>{% endif %}</h2>
+  {% set fm = featured %}
+  <div class="bcast-feature" id="bcast-feature" aria-live="polite"{% if not fm %} hidden{% endif %}>
+    <span class="bf-label">{% if fm %}On the stream now: {{ fm.label }}{% if fm.map %}, {{ fm.map }}{% endif %}, Server {{ featured_server }}{% endif %}</span>
+    <span class="bf-line">{% if fm %}{{ side(fm.a) }}<span class="bf-score">{{ score(fm.a.score) }} : {{ score(fm.b.score) }}</span>{{ side(fm.b) }}{% endif %}</span>
+  </div>
+  <div class="bcast-screen">
+    {% if twitch_channel %}
+    <div id="twitch-embed"></div>
+    {% else %}
+    <div class="bcast-standby">
+      <span class="standby-stamp">The stream is offline</span>
+      <span class="standby-note">It goes live at match time. No channel is set yet.</span>
     </div>
-  </section>
+    {% endif %}
+  </div>
+</section>
 
-  <section class="chapter">
-    <header class="chapter-head">
-      <h2 class="chapter-title">Server feeds</h2>
-    </header>
-    <div class="chapter-body">
+<section class="watch-servers" aria-labelledby="watch-servers">
+  <h2 id="watch-servers">Watch from inside a server</h2>
+  <p class="page-desc">Needs Day of Defeat 1.3. Each server has a spectator relay (HLTV): free look, no password, and it takes no place on the match server. Join as spectator opens the game; Copy command copies the console line to type in yourself.</p>
 
-      <div class="feed-status-line">
-        <span id="feed-updated">Checking the servers&hellip;</span>
-        <span id="feed-error" class="warn" hidden>Server status unavailable; showing the last known status</span>
-      </div>
+  <div class="feed-status-line">
+    <span id="feed-updated">Checking the servers&hellip;</span>
+    <span id="feed-error" class="warn" hidden>Server status unavailable; showing the last known status</span>
+  </div>
 
-      <div class="feed-grid" id="feed-grid" aria-live="polite">
-        {% for f in feeds %}
-        {% set name, connect, m = f.name, f.connect, f.match %}
-        <div class="feed-card" data-name="{{ name }}" data-connect="{{ connect }}">
-          <div class="feed-top">
-            <span class="feed-name">{{ name }}</span>
-            <span class="feed-badge"><span class="lamp" aria-hidden="true"></span><span class="feed-badge-text">Offline</span></span>
-          </div>
-          <div class="feed-match"{% if not m %} hidden{% endif %}>
-            <div class="fm-label">{% if m %}Now · {{ m.label }}{% if m.map %} · {{ m.map }}{% endif %}{% endif %}</div>
-            <div class="fm-line">{% if m %}{{ side(m.a) }}<span class="fm-score">{{ score(m.a.score) }} : {{ score(m.b.score) }}</span>{{ side(m.b) }}{% endif %}</div>
-          </div>
-          <div class="feed-observers"><span class="lbl">Observers</span> <span class="feed-count">&mdash;</span></div>
-          <div class="feed-connect">connect {{ connect }}</div>
-          <div class="feed-actions">
-            <a class="tune-in" href="steam://connect/{{ connect }}">Tune In</a>
-            <button type="button" class="copy-cmd" data-cmd="connect {{ connect }}">Copy Cmd</button>
-            <span class="copy-ack" role="status">Copied</span>
-          </div>
-        </div>
-        {% endfor %}
-      </div>
+  <div class="table-wrap">
+  <table class="table watch-table">
+    <thead><tr><th>Server</th><th>Match</th><th>Score</th><th class="r">Spectators</th><th><span class="sr-only">Join</span></th></tr></thead>
+    <tbody id="feed-grid" aria-live="polite">
+    {% for f in feeds %}
+    {% set name, connect, m = f.name, f.connect, f.match %}
+    <tr class="feed-card" data-name="{{ name }}" data-connect="{{ connect }}">
+      <td><span class="feed-name">{{ name }}</span><span class="feed-badge"><span class="lamp" aria-hidden="true"></span><span class="feed-badge-text">Offline</span></span>
+        <span class="feed-connect">{{ connect }}</span></td>
+      <td class="feed-match">{% if m %}<span class="fm-label">{{ m.label }}{% if m.map %}, {{ m.map }}{% endif %}</span><span class="fm-line">{{ side(m.a) }} v {{ side(m.b) }}</span>{% else %}<span class="fm-none">No match</span>{% endif %}</td>
+      <td class="feed-score">{% if m %}{{ score(m.a.score) }} : {{ score(m.b.score) }}{% endif %}</td>
+      <td class="r"><span class="feed-count">&mdash;</span></td>
+      <td><div class="feed-actions">
+        <a class="btn btn--outline small tune-in" href="steam://connect/{{ connect }}">Join as spectator</a>
+        <button type="button" class="btn btn--ghost small copy-cmd" data-cmd="connect {{ connect }}">Copy command</button>
+        <span class="copy-ack" role="status">Copied</span>
+      </div></td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
 
-      <p class="bcast-caption" style="margin-top:18px;">
-        FIELD NOTE — observer channels require Day of Defeat 1.3 installed. Each is
-        an HLTV feed: a free-look spectator relay, no password, no slot on the match
-        server. TUNE IN launches the game; COPY CMD puts the console order on your
-        clipboard for manual entry.
-      </p>
-
-    </div>
-  </section>
-
-  <section class="chapter">
-    <header class="chapter-head">
-      <h2 class="chapter-title">Match reports</h2>
-    </header>
-    <div class="chapter-body">
-      {% if reports %}
-      <ul class="report-list">
-        {% for r in reports %}<li><a href="{{ r.url }}">{{ r.a }} vs {{ r.b }}</a>{% if r.map %} <span class="rl-map">· {{ r.map }}</span>{% endif %}</li>{% endfor %}
-      </ul>
-      <p class="bcast-caption" style="margin-top:12px;">Newest first. Every report is on the <a href="{{ url_for('match_reports_index') }}">reports page</a>.</p>
-      {% else %}
-      <p class="bcast-caption">Box scores, weapons and duels for each match post the night after each day's last match, on the
-        <a href="{{ url_for('match_reports_index') }}">reports page</a>.</p>
-      {% endif %}
-    </div>
-  </section>
+<section class="watch-reports" aria-labelledby="watch-reports">
+  <h2 id="watch-reports">Match reports</h2>
+  {% if reports %}
+  <ul class="report-list">
+    {% for r in reports %}<li><a href="{{ r.url }}">{{ r.a }} vs {{ r.b }}</a>{% if r.map %} <span class="rl-map">{{ r.map }}</span>{% endif %}</li>{% endfor %}
+  </ul>
+  <p class="page-desc">Newest first. Every report is on the <a href="{{ url_for('match_reports_index') }}">reports page</a>.</p>
+  {% else %}
+  <p class="page-desc">Box scores, weapons and duels for each match post the night after each day's last match, on the
+    <a href="{{ url_for('match_reports_index') }}">reports page</a>.</p>
+  {% endif %}
+</section>
 
 
 {% if twitch_channel %}
@@ -342,16 +160,25 @@
   function score(v) { return (typeof v === "number") ? String(v) : "–"; }
 
   function setMatch(card, m) {
-    var box = card.querySelector(".feed-match");
-    if (!box) return;
-    box.hidden = !m;
-    if (!m) return;
-    box.querySelector(".fm-label").textContent = "Now · " + m.label + (m.map ? " · " + m.map : "");
-    var line = box.querySelector(".fm-line");
-    var mid = document.createElement("span");
-    mid.className = "fm-score";
-    mid.textContent = score(m.a.score) + " : " + score(m.b.score);
-    line.replaceChildren(team(m.a), mid, team(m.b));
+    var cell = card.querySelector(".feed-match");
+    var scoreCell = card.querySelector(".feed-score");
+    if (!cell) return;
+    if (!m) {
+      var none = document.createElement("span");
+      none.className = "fm-none";
+      none.textContent = "No match";
+      cell.replaceChildren(none);
+      if (scoreCell) scoreCell.textContent = "";
+      return;
+    }
+    var label = document.createElement("span");
+    label.className = "fm-label";
+    label.textContent = m.label + (m.map ? ", " + m.map : "");
+    var line = document.createElement("span");
+    line.className = "fm-line";
+    line.replaceChildren(team(m.a), document.createTextNode(" v "), team(m.b));
+    cell.replaceChildren(label, line);
+    if (scoreCell) scoreCell.textContent = score(m.a.score) + " : " + score(m.b.score);
   }
 
   var feature = document.getElementById("bcast-feature");
@@ -361,7 +188,7 @@
     feature.hidden = !m;
     if (!m) return;
     feature.querySelector(".bf-label").textContent =
-      "On the stream · " + m.label + (m.map ? " · " + m.map : "") + " · Server " + server;
+      "On the stream now: " + m.label + (m.map ? ", " + m.map : "") + ", Server " + server;
     var mid = document.createElement("span");
     mid.className = "bf-score";
     mid.textContent = score(m.a.score) + " : " + score(m.b.score);

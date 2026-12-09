@@ -1,6 +1,6 @@
 {# Scores someone else reported for this captain's team, with a way to tell staff one is wrong. #}
 {% for n in result_notices or [] %}
-      <div class="pending-note result-notice" style="border-style:solid;border-color:var(--wsdod-blue);margin-bottom:10px;">
+      <div class="callout result-notice" style="margin-bottom:10px;">
         <strong>{{ n.label }}:</strong> {{ n.a_name }} <strong>{{ n.score_a }}–{{ n.score_b }}</strong> {{ n.b_name }} was reported by the other side and stands as final.
         {% if n.flagged %}
         <span style="color:var(--alert);">You flagged this to staff. They will find you.</span>

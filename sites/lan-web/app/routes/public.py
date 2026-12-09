@@ -2,6 +2,7 @@
 import json
 import threading
 import time
+import urllib.parse
 import urllib.request
 
 from fastapi import APIRouter, HTTPException, Request
@@ -264,6 +265,27 @@ def _team_reports(request: Request, name: str) -> list[dict]:
 def feedback(request: Request):
     """The feedback form, on its own page: it posts to /api/feedback, which needs a Discord sign-in."""
     return templates.TemplateResponse(request, "feedback.html", common.base_ctx(request, "feedback"))
+
+
+# The operator's ruling for Philly 2027; the edition record overrides either once staff set it.
+VENUE_NAME = "TAP Esports Center (Chinatown)"
+VENUE_ADDRESS = "924 Cherry St, Philadelphia, PA 19107"
+
+
+@router.get("/venue", name="venue")
+def venue(request: Request):
+    """Venue and travel. Facts only: nothing here asks a visitor for anything."""
+    ctx = common.base_ctx(request, "venue")
+    try:
+        ed = terms_mod.edition_record(settings.edition)
+    except Exception:
+        ed = terms_mod.Edition(key=settings.edition)
+    ctx["venue_name"] = ed.venue_name or VENUE_NAME
+    ctx["venue_address"] = ed.venue_address or VENUE_ADDRESS
+    ctx["map_url"] = ("https://www.google.com/maps/search/?api=1&query="
+                      + urllib.parse.quote_plus(ctx["venue_address"]))
+    ctx["starts_on"], ctx["ends_on"] = ed.starts_on, ed.ends_on or ed.starts_on
+    return templates.TemplateResponse(request, "venue.html", ctx)
 
 
 @router.get("/rules", name="rules")
