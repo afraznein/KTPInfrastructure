@@ -15,7 +15,7 @@ from fastapi.testclient import TestClient
 from app import config, seeding, site_gate, stat_awards
 from conftest import sign_in
 
-CURRENT, PAST = "denver-2027", "philly-2026"
+CURRENT, PAST = "philly-2027", "philly-2026"
 DID = 218890328273321984
 PAST_STAT = "past-stat-7731"
 NEW_STAT = "new-stat-5519"
@@ -35,16 +35,16 @@ PAST_PAGE = """<!doctype html>
 
 NEW_PAGE = """<!doctype html>
 <html><head><title>LAN 2027</title></head>
-<body data-stats="on" data-edition="denver-2027">
+<body data-stats="on" data-edition="philly-2027">
 <section id="results">NEW RESULTS</section>
-<script id="editions" type="application/json">{"default":"denver-2027","editions":\
-{"denver-2027":{"statsPublished":true}}}</script>
+<script id="editions" type="application/json">{"default":"philly-2027","editions":\
+{"philly-2027":{"statsPublished":true}}}</script>
 <script id="lan-data-2027" type="application/json">{"v":"%s"}</script>
 <script id="uploads" type="application/json">{"v":"%s"}</script>
 </body></html>
 """ % (NEW_STAT, UPLOAD)
 
-MANIFEST = ('{"denver-2027":["lan-data-2027"],'
+MANIFEST = ('{"philly-2027":["lan-data-2027"],'
             '"philly-2026":["lan-data","lanboard-data","player-names"]}')
 
 
@@ -125,7 +125,7 @@ def test_the_new_editions_stats_block_is_withheld_and_its_event_data_is_not(site
     body = site.get("/").text
     assert NEW_STAT not in body and 'id="lan-data-2027"' not in body
     assert UPLOAD in body and "NEW RESULTS" in body
-    assert '<body data-stats="off" data-edition="denver-2027">' in body
+    assert '<body data-stats="off" data-edition="philly-2027">' in body
 
 
 def test_publishing_the_new_edition_releases_its_block(site, flags):
@@ -172,13 +172,13 @@ def build_site():
 def test_the_derived_list_is_the_one_the_gate_used_to_hard_code(build_site):
     blocks = build_site.stats_blocks()
     assert blocks["philly-2026"] == ["lan-data", "lanboard-data", "player-names"]
-    assert blocks["denver-2027"] == []
+    assert blocks["philly-2027"] == []
     assert set(blocks) == set(build_site.OWNED)
 
 
 def test_a_new_owned_block_is_gated_until_declared_event_data(build_site, monkeypatch):
-    monkeypatch.setitem(build_site.OWNED, "denver-2027", ["lan-data-2027", "uploads"])
-    assert build_site.stats_blocks()["denver-2027"] == ["lan-data-2027"]
+    monkeypatch.setitem(build_site.OWNED, "philly-2027", ["lan-data-2027", "uploads"])
+    assert build_site.stats_blocks()["philly-2027"] == ["lan-data-2027"]
 
 
 def test_the_build_writes_the_file_the_gate_reads():

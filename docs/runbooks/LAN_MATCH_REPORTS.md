@@ -26,7 +26,7 @@ from `scripts/build_public_report_v1.py` (report contract 1.3.0).
 
 1. Migrations `0022_match_reports.sql`, `0033_report_scope.sql` and
    `0036_report_pooling.sql` applied (`python migrate.py`).
-2. `LAN_EDITION` set to the event's edition (for 2027, `denver-2027` or
+2. `LAN_EDITION` set to the event's edition (for 2027, `philly-2027` or
    whatever the roster rows carry). The site gate follows it, so the event's
    stats board is withheld until `stats_published` is on.
 3. Rosters loaded with SteamIDs in `lan_players`, so the batch can name

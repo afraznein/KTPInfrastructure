@@ -162,12 +162,12 @@ def test_no_record_reads_as_nothing_set(store):
 
 
 def test_the_record_is_read_whole(store):
-    store.editions[ED] = row(name="Denver 2027", starts_on=datetime.date(2027, 6, 11),
+    store.editions[ED] = row(name="Philly 2027", starts_on=datetime.date(2027, 6, 11),
                              ends_on=datetime.date(2027, 6, 13), venue_name="Hall", venue_address="1 Main St",
                              timezone="America/Denver", map_pool="dod_anzio,dod_harrington",
                              server_count=5, rosters_lock_at=datetime.datetime(2027, 6, 2, 5, 59))
     e = terms.edition_record(ED)
-    assert (e.name, e.starts_on, e.ends_on) == ("Denver 2027", datetime.date(2027, 6, 11), datetime.date(2027, 6, 13))
+    assert (e.name, e.starts_on, e.ends_on) == ("Philly 2027", datetime.date(2027, 6, 11), datetime.date(2027, 6, 13))
     assert (e.venue_name, e.venue_address, e.timezone, e.server_count) == ("Hall", "1 Main St", "America/Denver", 5)
     assert e.map_pool == ("dod_anzio", "dod_harrington")
     assert e.rosters_lock_at == datetime.datetime(2027, 6, 2, 5, 59, tzinfo=datetime.timezone.utc)
@@ -177,8 +177,8 @@ def test_the_name_and_zone_on_every_page_come_from_the_record_then_the_environme
     monkeypatch.setattr(config, "settings", env(edition_name="Env Name", timezone="America/New_York"))
     assert config.edition_name() == "Env Name"
     assert common.event_tz().key == "America/New_York"
-    store.editions[ED] = row(name="Denver 2027", timezone="America/Denver")
-    assert config.edition_name() == "Denver 2027"
+    store.editions[ED] = row(name="Philly 2027", timezone="America/Denver")
+    assert config.edition_name() == "Philly 2027"
     assert common.event_tz().key == "America/Denver"
     assert common.now_local(datetime.datetime(2027, 6, 12, 0, 42, tzinfo=datetime.timezone.utc)).endswith("MDT")
 
@@ -219,12 +219,12 @@ def test_an_empty_terms_form_clears_everything():
 
 def test_the_edition_form_is_normalised():
     out, errors = terms.parse_edition({
-        "name": "  Denver   2027 ", "starts_on": "2027-06-11", "ends_on": "2027-06-13",
+        "name": "  Philly   2027 ", "starts_on": "2027-06-11", "ends_on": "2027-06-13",
         "venue_name": "Hall", "venue_address": "1 Main St", "timezone": "America/Denver",
         "map_pool": "dod_Anzio\ndod_harrington, dod_anzio", "server_count": "5",
         "rosters_lock_at": "2027-06-01 23:59"}, datetime.timezone.utc)
     assert errors == []
-    assert out["name"] == "Denver 2027" and out["map_pool"] == "dod_anzio,dod_harrington"
+    assert out["name"] == "Philly 2027" and out["map_pool"] == "dod_anzio,dod_harrington"
     assert out["starts_on"] == datetime.date(2027, 6, 11) and out["server_count"] == 5
     # 23:59 in Denver (the zone in the same form), stored as UTC
     assert out["rosters_lock_at"] == datetime.datetime(2027, 6, 2, 5, 59)
@@ -291,13 +291,13 @@ def test_the_staff_row_links_the_terms_for_masters_only(client, store):
 
 
 def test_the_terms_page_names_the_edition_not_its_key(client, store, monkeypatch):
-    monkeypatch.setattr(config, "settings", replace(config.settings, edition="denver-2027",
+    monkeypatch.setattr(config, "settings", replace(config.settings, edition="philly-2027",
                                                     edition_name="Philly 2027"))
     sign_in(client, MASTER)
     page = client.get("/admin/terms").text
     assert "<title>Edition and terms · Staff · Philly 2027 · WSDoD</title>" in page
     assert "apply to <strong>Philly 2027</strong> only" in page
-    assert "denver-2027" not in page.split("<main", 1)[1] and "America/Denver" not in page
+    assert "philly-2027" not in page.split("<main", 1)[1] and "America/Denver" not in page
 
 
 # ── saving the terms ─────────────────────────────────────────────────────
@@ -354,20 +354,20 @@ def test_terms_that_cannot_be_read_are_not_overwritten(client, store):
 
 
 # ── saving the edition record ────────────────────────────────────────────
-EDITION_FORM = {"name": "Denver 2027", "starts_on": "2027-06-11", "ends_on": "2027-06-13",
+EDITION_FORM = {"name": "Philly 2027", "starts_on": "2027-06-11", "ends_on": "2027-06-13",
                 "venue_name": "Hall", "venue_address": "1 Main St", "timezone": "America/Denver",
                 "map_pool": "dod_anzio\ndod_harrington", "server_count": "5", "rosters_lock_at": ""}
 
 
 def test_the_record_is_one_upsert_with_a_log_row_per_changed_field(client, store):
-    store.editions[ED] = row(name="Denver 2027", venue_name="Old Hall")
+    store.editions[ED] = row(name="Philly 2027", venue_name="Old Hall")
     sign_in(client, MASTER)
     r = client.post("/admin/terms/edition", data=EDITION_FORM, follow_redirects=False)
     assert r.status_code == 303 and r.headers["location"].endswith("saved=edition")
     [txn] = store.txns
     assert txn[0].startswith("INSERT INTO lan_editions (edition, name, starts_on") and "ON DUPLICATE KEY UPDATE" in txn[0]
     upsert = store.writes[0][1]
-    assert upsert[0] == ED and upsert[1] == "Denver 2027" and upsert[2] == datetime.date(2027, 6, 11)
+    assert upsert[0] == ED and upsert[1] == "Philly 2027" and upsert[2] == datetime.date(2027, 6, 11)
     logged = {a[3]: (a[2], a[4], a[5]) for a in audits(store)}
     assert f"edition:{ED}:name" not in logged                       # unchanged, so not logged
     assert logged[f"edition:{ED}:venue_name"] == ("edition_set", "Old Hall", "Hall")
@@ -378,7 +378,7 @@ def test_the_record_is_one_upsert_with_a_log_row_per_changed_field(client, store
 
 
 def test_resaving_the_record_unchanged_writes_nothing(client, store):
-    store.editions[ED] = row(name="Denver 2027", starts_on=datetime.date(2027, 6, 11),
+    store.editions[ED] = row(name="Philly 2027", starts_on=datetime.date(2027, 6, 11),
                              ends_on=datetime.date(2027, 6, 13), venue_name="Hall",
                              venue_address="1 Main St", timezone="America/Denver",
                              map_pool="dod_anzio,dod_harrington", server_count=5)

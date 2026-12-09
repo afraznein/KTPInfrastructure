@@ -48,13 +48,13 @@ def test_terms_round_trip_and_close_registration(master, edition):
 
 
 def test_the_edition_record_upserts_one_row(master):
-    form = {"name": "Denver 2027", "starts_on": "2027-06-11", "ends_on": "2027-06-13",
+    form = {"name": "Philly 2027", "starts_on": "2027-06-11", "ends_on": "2027-06-13",
             "venue_name": "Hall", "venue_address": "1 Main St", "timezone": "America/Denver",
             "map_pool": "dod_anzio\ndod_harrington", "server_count": "5",
             "rosters_lock_at": "2027-06-01 23:59"}
     assert master.post("/admin/terms/edition", data=form, follow_redirects=False).status_code == 303
     e = terms.edition_record(EDITION)
-    assert (e.name, e.starts_on, e.ends_on) == ("Denver 2027", datetime.date(2027, 6, 11), datetime.date(2027, 6, 13))
+    assert (e.name, e.starts_on, e.ends_on) == ("Philly 2027", datetime.date(2027, 6, 11), datetime.date(2027, 6, 13))
     assert e.map_pool == ("dod_anzio", "dod_harrington") and e.server_count == 5
     assert e.rosters_lock_at == datetime.datetime(2027, 6, 2, 5, 59, tzinfo=datetime.timezone.utc)
     first = one("SELECT COUNT(*) AS c FROM lan_admin_audit WHERE action='edition_set'")["c"]

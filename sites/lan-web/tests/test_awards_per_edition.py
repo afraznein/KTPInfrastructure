@@ -60,5 +60,5 @@ def test_the_migration_carries_the_flag_onto_2026_only_and_keeps_the_old_row():
     flat = " ".join(stmts[0].split())
     assert flat.startswith("INSERT IGNORE INTO lan_settings")
     assert "'awards_published:philly-2026'" in flat and "WHERE s.k = 'awards_published'" in flat
-    assert "denver" not in flat and "lan_teams" not in flat
+    assert "2027" not in flat and "lan_teams" not in flat
     assert "DELETE" not in flat.upper() and "UPDATE" not in flat.upper()

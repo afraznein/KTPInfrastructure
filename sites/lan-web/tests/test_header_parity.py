@@ -12,7 +12,7 @@ from app import config
 
 APP = Path(__file__).resolve().parents[1] / "app"
 SITE = Path(__file__).resolve().parents[2] / "wsdod-lan-2026"
-STATIC_PAGES = {"denver-2027": "index.html", "philly-2026": "2026/index.html",
+STATIC_PAGES = {"philly-2027": "index.html", "philly-2026": "2026/index.html",
                 "philly-2025": "2025/index.html"}
 VOID = {"img", "br", "hr", "input", "meta", "link", "source"}
 
@@ -32,6 +32,9 @@ def lan_page(client, fake_db, monkeypatch):
     monkeypatch.setattr(config, "settings",
                         dataclasses.replace(config.settings, registration_enabled=True))
     fake_db.add("FROM lan_settings", None)
+    # Undrawn, as the static pages always are: the event pages join the Event menu
+    # only on lan-web, once the schedule is drawn.
+    fake_db.add("FROM lan_schedule m JOIN lan_teams t ON t.id = m.team_a_id", None)
     return lambda path="/rules": client.get(path).text
 
 
@@ -52,7 +55,9 @@ class _Shape(HTMLParser):
             self.hidden_at = len(self.stack)
         if self.hidden_at is None:
             href = re.sub(r"^http://testserver", "", a.get("href") or "").split("?")[0]
-            classes = " ".join(sorted(c for c in (a.get("class") or "").split() if c != "on"))
+            # "on" and "ed-here" mark where the visitor is, which differs by page.
+            classes = " ".join(sorted(c for c in (a.get("class") or "").split()
+                                      if c not in ("on", "ed-here")))
             self.rows.append([len(self.stack), tag, classes, a.get("id"), href, ""])
 
     def handle_endtag(self, tag):
@@ -69,8 +74,7 @@ class _Shape(HTMLParser):
 
 def header(html):
     start = html.index('<nav class="site-nav"')
-    ed = html.index('<nav class="site-editions"', start)
-    return html[start:html.index("</nav>", ed) + len("</nav>")]
+    return html[start:html.index("</nav>", start) + len("</nav>")]
 
 
 def shape(html, keep_hidden=False):
@@ -88,14 +92,18 @@ def marked(html):
 def test_static_page_header_is_lan_webs(dist, lan_page, eid):
     static = (dist / STATIC_PAGES[eid]).read_text(encoding="utf-8")
     want = shape(lan_page())
-    assert [r[4] for r in want if r[1] == "a"][:8] == [
-        "/", "/", "/registration", "/free-agents", "/teams", "/announcements", "/rules", "/login"]
+    assert [r[4] for r in want if r[1] == "a"] == [
+        "/", "/announcements", "/free-agents", "/teams", "/rules", "/", "/2026/", "/2025/",
+        "/registration", "/login"]
     assert shape(static) == want
 
 
 def test_every_page_marks_its_own_edition(dist, lan_page):
-    assert marked(lan_page()) == ["Rules", "Philly 2027"]
-    assert marked((dist / "index.html").read_text(encoding="utf-8")) == ["Home", "Philly 2027"]
+    assert marked(lan_page()) == ["Rules"]
+    assert 'class="ed-here" aria-current="true">Philly 2027<' in header(lan_page())
+    home = (dist / "index.html").read_text(encoding="utf-8")
+    assert marked(home) == ["Philly 2027"]
+    assert '<a class="site-brand" href="/" aria-current="page">' in header(home)
     assert marked((dist / "2026/index.html").read_text(encoding="utf-8")) == ["Philly 2026"]
     assert marked((dist / "2025/index.html").read_text(encoding="utf-8")) == ["Philly 2025"]
 
@@ -125,10 +133,30 @@ def test_static_signed_in_pill_is_built_like_lan_webs(dist, client, fake_db, mon
     assert pill(static, True) == pill(client.get("/rules").text, False)
 
 
-def test_static_pages_load_lan_webs_header_sheet(dist):
-    assert (dist / "assets/chrome.css").read_bytes() == (APP / "static/chrome.css").read_bytes()
+def test_static_pages_load_lan_webs_shared_sheet_script_and_font(dist):
+    for name in ("chrome.css", "chrome.js", "fonts/JetBrainsMono-Regular.woff2",
+                 "fonts/JetBrainsMono-Bold.woff2", "fonts/OFL.txt"):
+        assert (dist / "assets" / name).read_bytes() == (APP / "static" / name).read_bytes(), name
     for page in STATIC_PAGES.values():
-        assert 'assets/chrome.css">' in (dist / page).read_text(encoding="utf-8")
+        html = (dist / page).read_text(encoding="utf-8")
+        assert 'assets/chrome.css">' in html and 'assets/chrome.js" defer>' in html
+
+
+def test_static_pages_carry_lan_webs_footer(dist, lan_page):
+    def foot(html):
+        i = html.index('<footer class="site-foot">')
+        return html[i:html.index("</footer>", i)]
+    want = re.sub(r"http://testserver", "", foot(lan_page()))
+    for page in STATIC_PAGES.values():
+        assert foot((dist / page).read_text(encoding="utf-8")) == want, page
+
+
+def test_the_font_is_self_hosted_with_its_licence():
+    css = (APP / "static/chrome.css").read_text(encoding="utf-8")
+    faces = re.findall(r"@font-face\s*\{[^}]*\}", css)
+    assert len(faces) == 2 and all('url("fonts/' in f for f in faces)
+    assert "//" not in "".join(re.findall(r"url\(([^)]*)\)", css)), "no font from another origin"
+    assert "SIL Open Font License" in (APP / "static/fonts/OFL.txt").read_text(encoding="utf-8")
 
 
 def test_header_sheet_holds_the_layout_still():
@@ -150,16 +178,16 @@ def test_event_row_waits_for_the_draw_even_for_staff(client, fake_db, monkeypatc
     monkeypatch.setattr(auth, "is_admin", lambda request: True)
     fake_db.add("FROM lan_settings", None)
     fake_db.add("FROM lan_schedule m JOIN lan_teams t ON t.id = m.team_a_id", None)
-    assert 'class="site-event"' not in client.get("/rules").text
+    assert ">Group stage</a>" not in client.get("/rules").text
     assert 'class="site-nav"' in client.get("/rules").text
 
 
 def test_event_row_shows_once_drawn(client, fake_db):
     fake_db.add("FROM lan_settings", None)
-    assert 'class="site-event"' in client.get("/rules").text
+    assert ">Group stage</a>" in header(client.get("/rules").text)
 
 
 def test_footer_has_no_dead_support_link(dist, lan_page):
     for html in [lan_page()] + [(dist / p).read_text(encoding="utf-8") for p in STATIC_PAGES.values()]:
         assert "support.ktpdod.com" not in html
-        assert '<a href="https://ktpleague.gg/">KTP — Keep the Practice</a>' in html
+        assert '<a href="https://ktpleague.gg/">ktpleague.gg</a>' in html

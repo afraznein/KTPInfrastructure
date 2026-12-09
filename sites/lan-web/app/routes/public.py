@@ -256,6 +256,12 @@ def _team_reports(request: Request, name: str) -> list[dict]:
             if r["edition"] == settings.edition and name in (r["team_a"], r["team_b"])]
 
 
+@router.get("/feedback", name="feedback")
+def feedback(request: Request):
+    """The feedback form, on its own page: it posts to /api/feedback, which needs a Discord sign-in."""
+    return templates.TemplateResponse(request, "feedback.html", common.base_ctx(request, "feedback"))
+
+
 @router.get("/rules", name="rules")
 def rules(request: Request):
     ctx = common.base_ctx(request, "rules")

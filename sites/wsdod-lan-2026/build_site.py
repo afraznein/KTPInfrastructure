@@ -16,7 +16,9 @@ bar as real links. Sections are flat in the source (verified: max nesting depth
   dist/2025/index.html     Philly 2025
   dist/assets/site.css     shared, cached across editions
   dist/assets/site.js
-  dist/assets/chrome.css   lan-web's header and footer sheet, copied as it is
+  dist/assets/chrome.css   lan-web's shared sheet (tokens, type, header, footer,
+                           card, button, badge), copied as it is, with chrome.js
+                           and the self-hosted font in assets/fonts/
   dist/favicon.ico         copied from static/, with the icon and the share card
 
 Philly 2026 used to sit at the root while the site was also mounted at /2026, so
@@ -45,7 +47,7 @@ OWNED = {
                     "awards-data", "veto-data", "match-teams", "match-notes",
                     "uploads"],
     "philly-2025": ["lan-data-2025"],
-    "denver-2027": [],
+    "philly-2027": [],
 }
 
 # Owned blocks the event needs before its stats publish. Every other owned block
@@ -72,7 +74,7 @@ TRIM_KEYS = {
     "awards-data": ["vote", "ballots"],
 }
 PAGE = {                       # slug, title, description
-    "denver-2027": ("", "Philly 2027",
+    "philly-2027": ("", "Philly 2027",
                     "The World Series of Day of Defeat returns to Philadelphia in 2027, "
                     "at TAP Esports Center, Chinatown (924 Cherry St). "
                     "Team registration is open, for up to 12 teams."),
@@ -80,14 +82,14 @@ PAGE = {                       # slug, title, description
                     "The World Series of Day of Defeat, Philadelphia 2026: "
                     "ten companies, 100 matches, full player stats, brackets and demos."),
     "philly-2025": ("2025", "Philly 2025",
-                    "DoD LAN 2025, Philadelphia: twelve teams, the Sunday bracket, "
+                    "Philly 2025: twelve teams, the Sunday bracket, "
                     "and the player stats Jane compiled by hand."),
 }
 
 
 # What each edition page is, for its title.
 PAGE_NAME = {
-    "denver-2027": "World Series of Day of Defeat",
+    "philly-2027": "World Series of Day of Defeat",
     "philly-2026": "Results and stats",
     "philly-2025": "Results",
 }
@@ -98,16 +100,22 @@ def page_title(eid):
     return "%s · %s · WSDoD" % (PAGE_NAME[eid], PAGE[eid][1])
 
 
-# The header is lan-web's own template rendered here, so the two halves of the site
-# cannot carry different headers; lan-web's tests/test_header_parity.py checks it.
+# The header and footer are lan-web's own templates rendered here, so the two halves
+# of the site cannot carry different ones; lan-web's tests/test_header_parity.py checks it.
 LAN_WEB_APP = os.path.join(HERE, os.pardir, "lan-web", "app")
 HEADER_TEMPLATE = "_site_header.html"
 HEADER_SLOT = "<!--site-header-->"
+FOOTER_TEMPLATE = "_site_footer.html"
+FOOTER_SLOT = "<!--site-footer-->"
+BACKED_SLOT = "<!--backed-by-->"
+# The invite lan-web's templating.py hands its pages as wsdod_discord.
+WSDOD_DISCORD = "https://discord.gg/bDw2NmEFj2"
 STATUS_SLOT = "<!--edition-status-->"
 # lan-web's route names, as the static pages reach them.
 STATIC_ROUTES = {"registration": "/registration", "free_agents": "/free-agents",
                  "teams": "/teams", "announcements": "/announcements", "rules": "/rules",
-                 "admin": "/admin", "login": "/login", "logout": "/logout"}
+                 "admin": "/admin", "login": "/login", "logout": "/logout",
+                 "feedback": "/feedback"}
 
 
 # Runs right after the header, before first paint: the static pages learn the
@@ -159,29 +167,46 @@ class _Request:
         self.url, self.base_url = _URL(path), "/"
 
 
-def render_header(eid, editions, page_slugs):
-    """One edition page's header, signed out; the page script paints the session
-    in. editions is the #editions data, page_slugs {edition: slug}."""
+def _template(name):
     try:
         import jinja2
     except ImportError:
-        sys.exit("build: the header is lan-web's Jinja template; pip install jinja2")
+        sys.exit("build: the header and footer are lan-web's Jinja templates; pip install jinja2")
     env = jinja2.Environment(
         loader=jinja2.FileSystemLoader(os.path.join(LAN_WEB_APP, "templates")), autoescape=True)
+    return env.get_template(name)
+
+
+def _url_for(name, **_kw):
+    if name not in STATIC_ROUTES:
+        sys.exit("build: the shared chrome links lan-web route %r, which STATIC_ROUTES lacks" % name)
+    return STATIC_ROUTES[name]
+
+
+def render_header(eid, editions, page_slugs):
+    """One edition page's header, signed out; the page script paints the session
+    in. editions is the #editions data, page_slugs {edition: slug}."""
     slug = page_slugs[eid]
     chips = [(page_slugs[o] + "/" if page_slugs[o] else "", editions["editions"][o]["label"], o)
              for o in editions["order"] if o in page_slugs]
-
-    def url_for(name, **_kw):
-        if name not in STATIC_ROUTES:
-            sys.exit("build: the header links lan-web route %r, which STATIC_ROUTES lacks" % name)
-        return STATIC_ROUTES[name]
-
-    return env.get_template(HEADER_TEMPLATE).render(
+    return _template(HEADER_TEMPLATE).render(
         static_site=True, request=_Request("/" + (slug + "/" if slug else "")), home="/",
-        url_for=url_for, registration_enabled=lambda: True,
+        url_for=_url_for, registration_enabled=lambda: True, event_phase=lambda: "register",
         primary_nav="home" if eid == editions["order"][0] else "",
         editions=chips, edition_page=eid).strip() + "\n" + HEADER_SCRIPT + "\n"
+
+
+def render_footer():
+    """lan-web's footer; add_sponsors hangs the edition's logos in it."""
+    return _template(FOOTER_TEMPLATE).render(
+        request=_Request("/"), home="/", url_for=_url_for, wsdod_discord=WSDOD_DISCORD,
+        sponsor_logos=lambda: []).strip() + "\n"
+
+
+def add_footer(page_html):
+    if page_html.count(FOOTER_SLOT) != 1:
+        sys.exit("build: expected exactly one %s in the page" % FOOTER_SLOT)
+    return page_html.replace(FOOTER_SLOT, render_footer())
 
 
 def add_header(page_html, eid, editions, page_slugs):
@@ -193,9 +218,17 @@ def add_header(page_html, eid, editions, page_slugs):
     return out.replace(STATUS_SLOT, _esc(editions["editions"][eid].get("status") or ""))
 
 
+CHROME_FILES = ("chrome.css", "chrome.js")
+FONT_DIR = "fonts"
+
+
 def copy_chrome(dist):
-    shutil.copyfile(os.path.join(LAN_WEB_APP, "static", "chrome.css"),
-                    os.path.join(dist, "assets", "chrome.css"))
+    """The shared sheet, its script and the font it names, at the same relative paths
+    as lan-web's /static/, so chrome.css's url(fonts/...) resolves on both halves."""
+    src = os.path.join(LAN_WEB_APP, "static")
+    for name in CHROME_FILES:
+        shutil.copyfile(os.path.join(src, name), os.path.join(dist, "assets", name))
+    shutil.copytree(os.path.join(src, FONT_DIR), os.path.join(dist, "assets", FONT_DIR))
 
 
 SITE_URL = "https://dodworldseries.com/"
@@ -231,6 +264,12 @@ def head_tags(base, title, desc, url=None):
         tags.insert(6, '<meta property="og:url" content="%s">' % url)
         tags.append('<link rel="canonical" href="%s">' % url)
     return "\n".join(tags) + "\n"
+
+
+def font_preload(base):
+    """The body face, fetched alongside the sheet that names it rather than after it."""
+    return ('<link rel="preload" href="%sassets/fonts/JetBrainsMono-Regular.woff2" as="font" '
+            'type="font/woff2" crossorigin>\n' % base)
 
 
 def copy_static(dist):
@@ -413,18 +452,6 @@ def bake_hero_heading(page_html, ed):
                              % _esc(ed.get("name") or ed.get("label")), 1)
 
 
-ED_LINE = re.compile(r'<span class="ed-line" data-ed="([^"]+)">(.*?)</span>', re.S)
-
-
-def resolve_ed_lines(page_html, eid):
-    """Shared-shell text that differs by edition: keep this edition's words as
-    plain text and drop the rest, so a reader without JS sees one line, not all."""
-    out, n = ED_LINE.subn(lambda m: m.group(2) if eid in m.group(1).split() else "", page_html)
-    if not n:
-        sys.exit("build: no ed-line spans found; the footer would ship every edition's text")
-    return out
-
-
 def add_sponsors(page_html, sponsors, home=True):
     """Drops the strip into the page's footer and, on an edition home page, the
     Backed by section above it. An empty list leaves the page byte-identical."""
@@ -434,11 +461,14 @@ def add_sponsors(page_html, sponsors, home=True):
         sys.exit("sponsors: expected exactly one </footer> to hang the strip on")
     out = page_html.replace("</footer>", sponsor_strip(sponsors) + "</footer>", 1)
     if home:
-        n = out.count("<footer")
-        if n != 1:
-            sys.exit("sponsors: expected exactly one <footer, found %d" % n)
-        i = out.index("<footer")
-        out = out[:i] + backed_by_section(sponsors) + out[i:]
+        if BACKED_SLOT in out:
+            out = out.replace(BACKED_SLOT, backed_by_section(sponsors), 1)
+        else:
+            n = out.count("<footer")
+            if n != 1:
+                sys.exit("sponsors: expected exactly one <footer, found %d" % n)
+            i = out.index("<footer")
+            out = out[:i] + backed_by_section(sponsors) + out[i:]
     return out
 
 
@@ -680,13 +710,15 @@ def build_match_pages(dist, data, editions, sponsors=()):
             "<title>%s</title>\n"
             "<meta name=\"description\" content=\"%s\">\n"
             "%s"
+            "%s"
             "<link rel=\"stylesheet\" href=\"../../../assets/site.css\">\n"
+            "<link rel=\"stylesheet\" href=\"../../../assets/chrome.css\">\n"
             "</head>\n<body data-match-key=\"%s\">\n"
             "%s\n"
             "<script src=\"../../../assets/site.js\"></script>\n</body>\n</html>\n"
             % (_esc(title), _esc(desc),
                head_tags("../../../", title, desc, "%s%s/%s/" % (SITE_URL, MATCH_DIR, slug)),
-               mid, body)
+               font_preload("../../../"), mid, body)
         )
 
         page = add_sponsors(page, sponsors, home=False)
@@ -767,8 +799,8 @@ def main():
             out = out.replace("\x00%s\x00" % id(s), s["html"] if keep else "")
         if eid == "philly-2026" and match_slugs:
             out = linkify_match_log(out, match_slugs)
-        out = add_sponsors(out, sponsors[eid])
-        out = resolve_ed_lines(out, eid)
+        out = add_footer(out)
+        out = add_sponsors(out, sponsors[eid]).replace(BACKED_SLOT, "")
         out = bake_hero_heading(out, editions["editions"][eid])
         out = add_header(out, eid, editions, {e: v[0] for e, v in PAGE.items()})
 
@@ -804,14 +836,15 @@ def main():
             "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n"
             "<title>%s</title>\n"
             "<meta name=\"description\" content=\"%s\">\n"
-            "%s"
+            "%s%s"
             "<link rel=\"stylesheet\" href=\"%sassets/site.css\">\n"
             "<link rel=\"stylesheet\" href=\"%sassets/chrome.css\">\n"
             "</head>\n<body data-stats=\"on\" data-edition=\"%s\">\n"
-            "%s\n%s\n<script src=\"%sassets/site.js\"></script>\n</body>\n</html>\n"
+            "%s\n%s\n<script src=\"%sassets/site.js\"></script>\n"
+            "<script src=\"%sassets/chrome.js\" defer></script>\n</body>\n</html>\n"
             % (_esc(page_title(eid)), _esc(desc),
                head_tags(base, page_title(eid), desc, SITE_URL + (slug + "/" if slug else "")),
-               base, base, eid, out, "\n".join(blocks), base))
+               font_preload(base), base, base, eid, out, "\n".join(blocks), base, base))
 
         path = os.path.join(DIST, slug, "index.html") if slug else os.path.join(DIST, "index.html")
         os.makedirs(os.path.dirname(path), exist_ok=True)

@@ -13,7 +13,7 @@ from conftest import sign_in
 from test_match_reports import build
 
 DID = 100000000000000001
-CURRENT, PAST = "denver-2027", "philly-2026"
+CURRENT, PAST = "philly-2027", "philly-2026"
 NEW_KEY, OLD_KEY, HELD_KEY = "1900000100-KTP1", "1800000100-KTP1", "1800000200-KTP2"
 
 

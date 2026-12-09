@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}Feedback · WSDoD{% endblock %}
+{% block description %}Send feedback to the World Series of Day of Defeat staff. It goes to a private staff channel on Discord with your Discord name attached.{% endblock %}
+{% block content %}
+<div class="page-heading narrow">
+  <h1>Feedback</h1>
+  <p class="page-desc">Goes to LAN staff on Discord with your Discord name attached, so they can answer you. Never shown on this site.</p>
+</div>
+
+<div class="narrow">
+{% if session_user %}
+  <div class="card">
+    <form method="post" action="{{ url_for('api_feedback') }}" id="fb-form">
+      {#- Honeypot: off-screen rather than display:none, which some bots skip. A filled value is dropped with a 200. #}
+      <div style="position:absolute;left:-9999px" aria-hidden="true">
+        <label for="fb-website">Website</label>
+        <input id="fb-website" name="website" type="text" tabindex="-1" autocomplete="off">
+      </div>
+      {#- Seconds the form was open; the endpoint rejects instant submits. #}
+      <input type="hidden" name="started" id="fb-started" value="0">
+      <p class="fb-id">Sending as <b>{{ session_user.discord_name }}</b>, from your Discord sign-in.</p>
+      <div class="field">
+        <label for="fb-cat">What it's about</label>
+        <select id="fb-cat" name="category">
+          <option value="event">The event: venue, schedule, format</option>
+          <option value="site">This site: results, stats, corrections</option>
+          <option value="next">Ideas and requests</option>
+          <option value="other">Something else</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="fb-body">Your feedback</label>
+        <textarea id="fb-body" name="body" maxlength="2000" required
+                  placeholder="What worked, what didn't, what you would change&hellip;"></textarea>
+        <div class="hint">Up to 2000 characters.</div>
+      </div>
+      <button class="btn" type="submit">Send feedback</button>
+      <p class="hint mt8" id="fb-result" role="status" aria-live="polite"></p>
+    </form>
+  </div>
+  <p class="hint mt16">Limited to a few messages an hour. Something urgent or mid-event? Say it in the
+    <a href="{{ wsdod_discord }}">WSDoD Discord</a>; it's faster.</p>
+{% else %}
+  <div class="card">
+    <h2 class="card-title">Sign in to send feedback</h2>
+    <p class="card-desc">Feedback is attributed, so staff can follow up with you on Discord. Signing in
+      shares only your Discord username and ID; nothing is posted as you.</p>
+    <p class="mt16"><a class="btn" id="fb-signin" href="{{ url_for('login') }}?next={{ request.url.path|urlencode }}">Sign in with Discord</a></p>
+  </div>
+  <p class="hint mt16">Something urgent or mid-event? Say it in the
+    <a href="{{ wsdod_discord }}">WSDoD Discord</a>; it's faster.</p>
+{% endif %}
+</div>
+{% if session_user %}<script src="{{ url_for('static', path='feedback.js') }}" defer></script>{% endif %}
+{% endblock %}

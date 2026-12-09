@@ -1,5 +1,5 @@
-"""Staff roster edits act on this edition's rows only. A Philly id posted while
-Denver runs (a tab left open, a replayed form) changes nothing. SQLite stand-in."""
+"""Staff roster edits act on this edition's rows only. A 2026 id posted while
+2027 runs (a tab left open, a replayed form) changes nothing. SQLite stand-in."""
 import pytest
 
 from test_identity_fixes import audit, cfg, field, post, row, sdb, staff  # noqa: F401

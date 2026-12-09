@@ -19,7 +19,7 @@ from conftest import as_mysql_errors, sign_in
 MIGRATION = Path(__file__).resolve().parent.parent / "migrations" / "0020_edition_scope.sql"
 ME = 218890328273321984
 RETURNING = 486227681885683721
-OLD, NEW = "philly-2026", "denver-2027"
+OLD, NEW = "philly-2026", "philly-2027"
 
 
 def _keys(table: str) -> dict:
