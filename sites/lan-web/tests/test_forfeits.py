@@ -236,7 +236,7 @@ def test_a_teams_own_match_list_marks_the_forfeit(monkeypatch):
 
 @pytest.mark.parametrize("tpl,needle", [
     ("schedule.html", "{% if m.forfeit %}"), ("bracket.html", "{% if s.forfeit %}"),
-    ("team.html", "{% if m.forfeit %}forfeit"),
+    ("team.html", '{% if m.forfeit %}<span class="tm-forfeit">forfeit'),
 ])
 def test_each_result_page_shows_the_forfeit_in_place_of_a_score(tpl, needle):
     assert needle in (TEMPLATES / tpl).read_text(encoding="utf-8")

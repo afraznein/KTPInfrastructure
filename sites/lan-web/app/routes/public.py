@@ -185,8 +185,12 @@ def teams(request: Request):
     ctx = common.base_ctx(request, "teams")
     ctx["teams"] = rosters
     ctx["profile_urls"] = roster_history.profile_urls([t["id"] for t in rosters], settings.edition)
-    ctx["team_count"] = len(rosters)
-    ctx["total_players"] = sum(len(t["players"]) for t in rosters)
+    # The same counts as /registration: every registered team and its confirmed players,
+    # waiting teams included, since they hold a place under the cap and seats at the venue.
+    ctx["taken"] = registration.team_count()
+    ctx["pending"] = registration.pending_count()
+    ctx["players"] = registration.seats()["taken"]
+    ctx["reg_open"] = registration.is_open()
     return templates.TemplateResponse(request, "teams.html", ctx)
 
 

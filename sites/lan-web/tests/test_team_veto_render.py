@@ -88,10 +88,10 @@ def test_team_page_renders_its_roster_and_matches_on_the_property_base(client, t
     r = client.get(f"/team/{TEAM['id']}")
     assert r.status_code == 200
     _on_the_property_base(r.text)
-    assert 'class="chapter-title"' in r.text and TEAM["name"] in r.text
+    assert f"<h1>{TEAM['name']}" in r.text
     assert "fixture_cpt" in r.text and "fixture_rifle" in r.text
-    assert OPPONENT["name"] in r.text and "Server 3" in r.text and "WIN" in r.text
-    assert "Seed 2" in r.text and "1–0 in the group stage" in r.text
+    assert OPPONENT["name"] in r.text and "Server 3" in r.text and 'class="tm-w">Won<' in r.text
+    assert "Seed 2, 1 win, 0 losses in the group stage." in r.text
     assert "Quarterfinal 1" in r.text
 
 
@@ -100,7 +100,7 @@ def test_team_page_hides_matches_until_published(client, team_page):
     r = client.get(f"/team/{TEAM['id']}")
     assert r.status_code == 200 and "fixture_cpt" in r.text
     assert OPPONENT["name"] not in r.text
-    assert "being finalised by staff" in r.text
+    assert "Staff are finalising the schedule." in r.text
 
 
 def test_an_unknown_team_is_still_a_404(client, seeded):

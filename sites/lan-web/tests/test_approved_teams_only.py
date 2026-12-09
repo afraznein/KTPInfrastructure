@@ -26,7 +26,8 @@ EXTRA = """
 CREATE TABLE lan_players (
   id INTEGER PRIMARY KEY AUTOINCREMENT, edition TEXT, team_id INTEGER, display_name TEXT,
   discord_id INTEGER, steam_id TEXT, is_captain INTEGER DEFAULT 0, is_sub INTEGER DEFAULT 0,
-  checked_in_at TEXT);
+  checked_in_at TEXT, invite_id INTEGER);
+CREATE TABLE lan_invites (id INTEGER PRIMARY KEY, accepted_at TEXT);
 CREATE TABLE lan_demos (
   id INTEGER PRIMARY KEY AUTOINCREMENT, edition TEXT NOT NULL DEFAULT 'philly-2026', team_id INTEGER, schedule_id INTEGER,
   bracket_mkey TEXT, category TEXT, uploaded_at TEXT, stored_name TEXT);
