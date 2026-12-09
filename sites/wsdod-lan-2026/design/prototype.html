@@ -9,11 +9,11 @@
 <style>
 /* ============================================================
    dodworldseries.com — design prototype (full rework).
-   Design system: the KTP property olive-drab scheme, tokens and
-   component shapes copied from support-web/app/templates/index.html
-   (itself derived from KTPAntiCheat/docs/bundles-web/styles.css).
-   Nothing here is reinterpreted — see design/DESIGN.md for the
-   token mapping and the deliberate page-specific additions.
+   Design system: the LAN's own palette on a shared layer. Tokens, the font,
+   base type, the header, footer, card, button and badge live in lan-web's
+   static/chrome.css, which
+   build_site.py copies and every page loads after this sheet. What is here
+   is page-specific; see design/DESIGN.md.
 
    Page-specific additions (all documented in DESIGN.md):
    - .crest        : the WSDoD patch, recoloured into the olive scheme
@@ -23,60 +23,22 @@
    - .rolepill     : the four league positions (neutral — not status)
    - .onpage-row   : an archive's in-page landmarks (the edition chips are in the header)
    - .bkt-maps     : maps-played footer row on bracket cards (veto.json)
-   - .field/.fb-id : the feedback form (treatment from support-web)
+   - .field/.fb-id : the upload forms' fields and signed-in line
 
    Hard rules carried from the property:
-   - static header (not sticky, not animated)
-   - zero external requests; JetBrains Mono rides the fallback stack
+   - zero external requests; JetBrains Mono is self-hosted (chrome.css)
    - committed dark; no light variant
-   - colour carries information only: rust=accent/alert, moss=ok/
-     info/actions, tan=degraded/attention, warm-grey ramp for the rest
+   - colour carries information only: brass = the event and its actions,
+     moss = links and ok, rust = alerts, silver/bronze with brass = medals
    ============================================================ */
-:root {
-  --bg:        #171c0a;
-  --panel:     #252a14;
-  --panel-2:   #323920;
-  --inset:     #101407;
-  --border:    #3d432b;
-  --rule:      rgba(61,67,43,0.5);
-  --text:      #eae7d4;
-  --dim:       #b6b299;
-  --faint:     #98947c;
-  --red:       #d0513b;   /* rust — alert / accent */
-  --red-soft:  #e07a63;   /* rust lifted for small text */
-  --blue:      #819746;   /* moss — ok / info / actions (name kept from the blue era) */
-  --blue-soft: #9fb45c;
-  --amber:     #c08b5c;   /* tan — attention only */
-  /* medal ramp — derived from the olive palette, used ONLY for standings
-     (rows 1–5 of the boards, podium slots). See DESIGN.md § medals. */
-  --gold:      #d2b356;   /* --amber rotated toward yellow, same value range */
-  --silver:    #c9cdbb;   /* the warm-grey ramp lifted and cooled a step */
-  --bronze:    #c08b5c;   /* --amber verbatim */
-  --medal45:   #9fb45c;   /* 4th–5th share moss-soft */
-  --radius: 14px;
-  --panel-grad: linear-gradient(180deg, var(--panel) 0%, #1e230f 100%);
-  --mono: "JetBrains Mono", ui-monospace, "Cascadia Code", Consolas, Menlo, monospace;
-  color-scheme: dark;
-}
+/* Medal shades for places 4-5; the rest of the palette is chrome.css's. */
+:root { --medal45: var(--accent); }
 * { margin:0; padding:0; box-sizing:border-box; }
 html { scroll-behavior:smooth; }
-body {
-  background:
-    radial-gradient(120% 80% at 50% -10%, #252a14 0%, rgba(37,42,20,0) 55%),
-    var(--bg);
-  background-attachment: fixed;
-  color: var(--text);
-  font-family: var(--mono);
-  font-size: 15px;
-  line-height: 1.6;
-  -webkit-font-smoothing: antialiased;
-  min-height: 100vh;
-}
-a { color: var(--blue); text-decoration: none; }
-a:hover { color: var(--blue-soft); }
-code { font-family: var(--mono); color: var(--blue-soft); }
-::selection { background: var(--red); color:#150b04; }
-.wrap { max-width: 1180px; margin: 0 auto; padding: 0 22px; width: 100%; }
+body { min-height: 100vh; }
+a { text-decoration: none; }
+code { font-family: var(--mono); color: var(--accent); }
+.wrap { margin: 0 auto; width: 100%; }
 /* The stats boards carry more columns than the prose measure can hold, so they
    break out of .wrap rather than scroll sideways inside it. Capped at 1460 —
    past that the reading line for the notes above the table gets silly. The
@@ -100,12 +62,11 @@ code { font-family: var(--mono); color: var(--blue-soft); }
   section#stats > .status-foot, section#stats-25 > .status-foot,
   section#stats > .kt-about,
   section#stats > .sec-head, section#stats-25 > .sec-head {
-    max-width: 1180px; margin-left: auto; margin-right: auto;
+    max-width: var(--shell); margin-left: auto; margin-right: auto;
   }
 }
 [hidden] { display: none !important; }
 
-a:focus-visible, button:focus-visible, summary:focus-visible { outline: 2px solid var(--blue-soft); outline-offset: 2px; }
 
 .mt8  { margin-top: 8px; }
 .mt16 { margin-top: 16px; }
@@ -114,24 +75,22 @@ a:focus-visible, button:focus-visible, summary:focus-visible { outline: 2px soli
    .who stays here because the award cards' names lean on it too. ---- */
 .who {
   display: inline-flex; align-items: center; gap: 8px;
-  font-size: 0.72rem; color: var(--dim); letter-spacing: 0.4px;
-  border: 1px solid var(--border); border-radius: 999px; padding: 6px 13px;
+  font-size: var(--text-xs); color: var(--dim);
+  border: 1px solid var(--border); border-radius: var(--radius-full); padding: 6px 13px;
   white-space: nowrap;
 }
 .who b { color: var(--text); font-weight: 700; }
 
 /* ---- shared bits (verbatim from the property) ---- */
 .eyebrow {
-  font-size: 0.72rem; letter-spacing: 2.4px; text-transform: uppercase;
+  font-size: var(--text-xs);
   color: var(--dim); display:flex; align-items:center; gap: 10px; flex-wrap: wrap;
 }
-.eyebrow::before { content:""; width: 26px; height: 2px; background: var(--blue); display:inline-block; flex:none; }
 .accent { color: var(--red); }
-.panel { background: var(--panel-grad); border: 1px solid var(--border); border-radius: var(--radius); }
 .panel + .panel { margin-top: 16px; }
 .teamcard.place-gold   { border-color: var(--gold); }
 .teamcard.place-silver { border-color: var(--silver); }
-.teamcard.place-bronze { border-color: var(--amber); }
+.teamcard.place-bronze { border-color: var(--bronze); }
 .teamcard.place-gold .head b   { color: var(--gold); }
 .teamcard.place-silver .head b { color: var(--silver); }
 .teamcard.place-bronze .head b { color: var(--amber); }
@@ -142,58 +101,54 @@ a:focus-visible, button:focus-visible, summary:focus-visible { outline: 2px soli
 .twocol > .panel { margin-top: 0; }
 .panel .head,
 details.panel > summary {
-  font-size:0.68rem; letter-spacing:1.8px; text-transform:uppercase; color:var(--dim);
-  padding: 13px 16px; border-bottom:1px solid var(--border);
   display:flex; align-items:center; justify-content:space-between; gap: 10px;
 }
-.panel .head .n,
-details.panel > summary .n { color: var(--faint); letter-spacing: 0.6px; text-transform: none; font-size: 0.72rem; }
-.panel .body { padding: 15px 16px; }
-.pill { font-size: 0.7rem; padding: 3px 12px; border-radius: 999px; border: 1px solid var(--border); color: var(--dim); letter-spacing: 0.4px; white-space: nowrap; }
-.pill.ok { border-color: var(--blue); color: var(--blue-soft); }
-.pill.warn { border-color: var(--amber); color: var(--amber); }
-.note-box { border-left: 3px solid var(--red); background: var(--inset); padding: 14px 16px; border-radius: 0 var(--radius) var(--radius) 0; margin: 16px 0; font-size: 0.86rem; color: var(--dim); }
+details.panel > summary {
+  font-size: var(--text-sm); font-weight: 700; color: var(--foreground); padding: 16px 24px;
+}
+details.panel > summary .n { color: var(--muted-foreground); font-weight: 400; font-size: var(--text-xs); }
+/* A note is a quiet inset block: muted fill, no coloured rail. */
+.note-box { background: var(--muted); padding: 16px 24px; border-radius: var(--radius-xl); margin: 16px 0; font-size: var(--text-sm); color: var(--muted-foreground); }
 .note-box b { color: var(--text); }
-.hint { font-size: 0.72rem; color: var(--faint); letter-spacing: 0.3px; }
-.prose { font-size: 0.86rem; color: var(--dim); }
+.hint { font-size: var(--text-xs); color: var(--faint);  }
+.prose { font-size: var(--text-sm); color: var(--dim); }
 .prose b { color: var(--text); }
 .prose p + p { margin-top: 8px; }
 .measure { max-width: 56ch; }
 .scrollbox { overflow-x: auto; }
 
 /* ---- hero ---- */
-header.hero { padding: 56px 0 0; }
+header.hero { padding: 40px 0 0; border-top: 3px solid var(--event); margin-top: 24px; }
 .hero-grid { display: grid; grid-template-columns: 1fr auto; gap: 32px; align-items: start; }
 @media (max-width: 760px) { .hero-grid { grid-template-columns: 1fr; } .crest { display:none; } }
-h1 { font-size: clamp(2rem, 5vw, 3.2rem); font-weight: 800; letter-spacing: -1px; line-height: 1.04; margin: 16px 0 12px; }
-.lede { color: var(--dim); max-width: 68ch; font-size: 0.92rem; }
-.lede b { color: var(--text); font-weight: 600; }
+h1 { margin: 16px 0 12px; }
+.lede { color: var(--dim); max-width: 68ch; font-size: var(--text-sm); }
+.lede b { color: var(--text); font-weight: 700; }
 /* The venue is the one proper noun on the page that belongs to someone else,
    so it carries a dotted underline rather than the full link treatment. */
 .venue-link { color: inherit; border-bottom: 1px dotted var(--faint); }
 .venue-link:hover, .venue-link:focus-visible { color: var(--blue-soft); border-bottom-color: var(--blue); }
 .discord-slot {
-  margin-left: auto; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.4px;
-  color: var(--blue-soft); border: 1px solid var(--blue); border-radius: 999px;
+  margin-left: auto; font-size: var(--text-xs); font-weight: 700;
+  color: var(--blue-soft); border: 1px solid var(--blue); border-radius: var(--radius-full);
   padding: 4px 13px; white-space: nowrap; text-transform: none;
 }
-.discord-slot:hover { background: var(--blue); color: #0b0f04; }
+.discord-slot:hover { background: var(--muted); color: var(--foreground); }
 /* the crest — the one pictorial element on the page (see DESIGN.md).
    The real WSDoD patch, inlined as a data URI (zero external requests). */
 .crest { width: 180px; height: auto; flex: none; margin-top: 12px; }
 
 /* ---- event fact strip ---- */
 .statstrip { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-top: 32px; }
-.stile { background: var(--panel-grad); border: 1px solid var(--border); border-radius: var(--radius); padding: 13px 15px; }
-.stile b { display: block; font-size: 1.3rem; font-weight: 800; color: var(--text); letter-spacing: -0.4px; }
-.stile span { display: block; font-size: 0.72rem; color: var(--faint); letter-spacing: 0.4px; }
+.stile { background: var(--card); border-radius: var(--radius-xl); padding: 16px; border: 1px solid var(--border); }
+.stile b { display: block; font-size: var(--text-xl); font-weight: 700; color: var(--text); letter-spacing: var(--tracking-tight); }
+.stile span { display: block; font-size: var(--text-xs); color: var(--faint);  }
 
 /* ---- section scaffolding ---- */
 section { padding: 48px 0 0; }
+section.staff-line { padding-top: 24px; }
 .sec-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 14px; margin-bottom: 16px; }
-h2 { font-size: 1.3rem; font-weight: 800; letter-spacing: -0.4px; }
-.sec-head h2::before { content:""; display:block; width: 26px; height: 2px; background: var(--blue); margin-bottom: 10px; }
-.sec-head .meta { font-size: 0.72rem; color: var(--faint); letter-spacing: 0.4px; }
+.sec-head .meta { font-size: var(--text-xs); color: var(--faint);  }
 
 /* ---- folding ----
    Anything the top bar can reach folds away, so a reader can shut the parts
@@ -201,29 +156,29 @@ h2 { font-size: 1.3rem; font-weight: 800; letter-spacing: -0.4px; }
    the state persists per visitor rather than being baked into the page. */
 .foldable { cursor: pointer; }
 .foldmark { margin-left: auto; display: inline-flex; align-items: center; gap: 7px; flex: none;
-  font-size: 0.62rem; letter-spacing: 1.4px; text-transform: uppercase; color: var(--faint);
-  border: 1px solid var(--border); border-radius: 999px; padding: 3px 10px; background: none; font-family: inherit; }
-.foldmark::after { content: "\2013"; font-size: 0.8rem; line-height: 1; }
+  font-size: var(--text-xs);   color: var(--faint);
+  border: 1px solid var(--border); border-radius: var(--radius-full); padding: 3px 10px; background: none; font-family: inherit; }
+.foldmark::after { content: "\2013"; font-size: var(--text-sm); line-height: 1; }
 .folded > * > .foldmark::after { content: "+"; }
 .foldable:hover .foldmark { color: var(--dim); border-color: var(--dim); }
 section.folded > .sec-head { margin-bottom: 0; }
 section.folded > .sec-body { display: none; }
 .panel.folded > .head { border-bottom: none; }
 .panel.folded > .body { display: none; }
-.foldall { margin-left: auto; order: 99; background: none; border: 1px solid var(--border); border-radius: 999px;
-  color: var(--faint); font: inherit; font-size: 0.66rem; letter-spacing: 1.4px; text-transform: uppercase;
+.foldall { margin-left: auto; order: 99; background: none; border: 1px solid var(--border); border-radius: var(--radius-full);
+  color: var(--faint); font: inherit; font-size: var(--text-xs);
   padding: 4px 12px; cursor: pointer; }
 .foldall:hover { color: var(--dim); border-color: var(--dim); }
 
 /* ---- the weekend cards ---- */
 .cards3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
-.daycard .head b { color: var(--text); letter-spacing: 1.8px; }
-.daycard .body { font-size: 0.82rem; color: var(--dim); }
+.daycard .head b { color: var(--text);  }
+.daycard .body { font-size: var(--text-sm); color: var(--dim); }
 .daycard .body b { color: var(--text); }
 .venue-row { display: grid; grid-template-columns: 2fr 3fr; gap: 16px; margin-top: 16px; align-items: start; }
 @media (max-width: 860px) { .venue-row { grid-template-columns: 1fr; } }
-.kv { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; font-size: 0.82rem; }
-.kv dt { color: var(--faint); font-size: 0.72rem; letter-spacing: 1.4px; text-transform: uppercase; padding-top: 2px; }
+.kv { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; font-size: var(--text-sm); }
+.kv dt { color: var(--faint); font-size: var(--text-xs);   padding-top: 2px; }
 .kv dd { color: var(--dim); }
 .kv dd b { color: var(--text); }
 
@@ -242,18 +197,18 @@ section.folded > .sec-body { display: none; }
   .teamgrid.podium-lead > .teamcard { grid-column: span 6; }
   .teamgrid.podium-lead > .teamcard:nth-child(-n+3) { grid-column: span 8; }
   .teamgrid.podium-lead > .teamcard.tail-first { grid-column: var(--tail-start) / span 6; }
-  .teamgrid.podium-lead > .teamcard:nth-child(-n+3) .head b { font-size: 0.95rem; }
-  .teamgrid.podium-lead > .teamcard:nth-child(-n+3) .roster li { font-size: 0.88rem; padding: 6px 0; }
-  .teamgrid.podium-lead > .teamcard:nth-child(-n+3) .roster .num { font-size: 0.76rem; }
-  .teamgrid.podium-lead > .teamcard:nth-child(-n+3) .reg { font-size: 0.72rem; }
+  .teamgrid.podium-lead > .teamcard:nth-child(-n+3) .head b { font-size: var(--text-base); }
+  .teamgrid.podium-lead > .teamcard:nth-child(-n+3) .roster li { font-size: var(--text-sm); padding: 6px 0; }
+  .teamgrid.podium-lead > .teamcard:nth-child(-n+3) .roster .num { font-size: var(--text-xs); }
+  .teamgrid.podium-lead > .teamcard:nth-child(-n+3) .reg { font-size: var(--text-xs); }
 }
-.teamcard .head b { color: var(--text); letter-spacing: 0.4px; text-transform: none; font-size: 0.82rem; }
+.teamcard .head b { color: var(--text);  text-transform: none; font-size: var(--text-sm); }
 .teamcard .head .n { max-width: 12em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .roster { list-style: none; }
-.roster li { display: flex; align-items: baseline; gap: 8px; padding: 4px 0; border-bottom: 1px solid var(--rule); font-size: 0.82rem; }
+.roster li { display: flex; align-items: baseline; gap: 8px; padding: 4px 0; border-bottom: 1px solid var(--rule); font-size: var(--text-sm); }
 .roster li:last-child { border-bottom: none; }
-.roster .num { color: var(--faint); font-size: 0.72rem; min-width: 2ch; text-align: right; }
-.roster .cpt { font-size: 0.62rem; letter-spacing: 1px; color: var(--red-soft); border: 1px solid var(--red); border-radius: 4px; padding: 0 5px; }
+.roster .num { color: var(--faint); font-size: var(--text-xs); min-width: 2ch; text-align: right; }
+.roster .cpt { font-size: var(--text-xs);  color: var(--red-soft); border: 1px solid var(--red); border-radius: var(--radius-md); padding: 0 5px; }
 .roster .nm { color: var(--dim); }
 .roster li:first-child .nm { color: var(--text); }
 /* Grid stretches the cards to equal height, but the roster lists differ in
@@ -261,11 +216,11 @@ section.folded > .sec-body { display: none; }
    the body pins every footer to the bottom, so the row reads as one line. */
 .teamcard { display: flex; flex-direction: column; }
 .teamcard > .body { flex: 1; }
-.teamcard .reg { padding: 8px 16px 12px; font-size: 0.68rem; color: var(--faint); letter-spacing: 0.6px; border-top: 1px solid var(--rule); margin-top: 4px; }
+.teamcard .reg { padding: 8px 16px 12px; font-size: var(--text-xs); color: var(--faint);  border-top: 1px solid var(--rule); margin-top: 4px; }
 
 /* ---- results / match log ---- */
-.logtable { width: 100%; border-collapse: collapse; font-size: 0.78rem; min-width: 520px; }
-.logtable th { text-align: left; color: var(--faint); font-weight: 400; font-size: 0.68rem; letter-spacing: 1.4px; text-transform: uppercase; padding: 6px 16px 6px 0; border-bottom: 1px solid var(--border); }
+.logtable { width: 100%; border-collapse: collapse; font-size: var(--text-xs); min-width: 520px; }
+.logtable th { text-align: left; color: var(--faint); font-weight: 400; font-size: var(--text-xs);   padding: 6px 16px 6px 0; border-bottom: 1px solid var(--border); }
 .logtable td { padding: 7px 16px 7px 0; border-bottom: 1px solid var(--rule); color: var(--dim); }
 .logtable tr:last-child td { border-bottom: none; }
 .logtable td.map { color: var(--text); white-space: nowrap; }
@@ -281,8 +236,8 @@ section.folded > .sec-body { display: none; }
 /* Match pages, not the Results log: it sits in a narrow panel, so it must not
    inherit .logtable's 520px floor, and its winner row needs a rule of its own —
    .m1 is only defined for .placings and .leader. */
-.scoretable { width: 100%; border-collapse: collapse; font-size: 0.78rem; }
-.scoretable th { text-align: left; color: var(--faint); font-weight: 400; font-size: 0.68rem; letter-spacing: 1.4px; text-transform: uppercase; padding: 6px 12px 6px 0; border-bottom: 1px solid var(--border); }
+.scoretable { width: 100%; border-collapse: collapse; font-size: var(--text-xs); }
+.scoretable th { text-align: left; color: var(--faint); font-weight: 400; font-size: var(--text-xs);   padding: 6px 12px 6px 0; border-bottom: 1px solid var(--border); }
 .scoretable td { padding: 8px 12px 8px 0; border-bottom: 1px solid var(--rule); color: var(--dim); }
 .scoretable tr:last-child td { border-bottom: none; }
 .scoretable td.r, .scoretable th.r { text-align: right; padding-right: 0; font-variant-numeric: tabular-nums; }
@@ -292,14 +247,14 @@ section.folded > .sec-body { display: none; }
 .scoretable td.na, .scoretable tr.m1 td.na { color: var(--faint); font-weight: 400; }
 /* demo cells — the static span is only the no-JS state; the demo-links
    script replaces it with one link per file from #demo-urls. */
-.demo-pend { display: inline-block; color: var(--faint); border: 1px dashed var(--border); border-radius: 999px; padding: 0 9px; font-size: 0.7rem; white-space: nowrap; cursor: help; }
+.demo-pend { display: inline-block; color: var(--faint); border: 1px dashed var(--border); border-radius: var(--radius-full); padding: 0 9px; font-size: var(--text-xs); white-space: nowrap; cursor: help; }
 
 /* ---- results: placements podium — filled from the verified standings.
    Same medal treatment as the team cards: border + name carry the metal. ---- */
 .podium { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
-.podium .slot { background: var(--inset); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; }
-.podium .slot .place { display: block; font-size: 0.68rem; letter-spacing: 1.8px; text-transform: uppercase; color: var(--faint); }
-.podium .slot b { display: block; font-size: 0.95rem; color: var(--text); margin-top: 4px; }
+.podium .slot { background: var(--inset); border: 1px solid var(--border); border-radius: var(--radius-xl); padding: 12px 14px; }
+.podium .slot .place { display: block; font-size: var(--text-xs);   color: var(--faint); }
+.podium .slot b { display: block; font-size: var(--text-base); color: var(--text); margin-top: 4px; }
 .podium .slot.p1 { border-color: var(--gold); }
 .podium .slot.p2 { border-color: var(--silver); }
 .podium .slot.p3 { border-color: var(--bronze); }
@@ -315,10 +270,10 @@ section.folded > .sec-body { display: none; }
 /* the tail below the podium — fewer entries over the same width, so they get
    room rather than huddling */
 .placings.rest { gap: 4px 44px; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); }
-.placings.rest li { font-size: 0.92rem; padding: 8px 0; }
-.placings.rest .pn { font-size: 0.8rem; min-width: 2.4ch; }
-.placings li { display: flex; align-items: baseline; gap: 10px; padding: 4px 0; border-bottom: 1px solid var(--rule); font-size: 0.82rem; color: var(--dim); break-inside: avoid; }
-.placings .pn { color: var(--faint); font-size: 0.72rem; min-width: 2ch; text-align: right; }
+.placings.rest li { font-size: var(--text-sm); padding: 8px 0; }
+.placings.rest .pn { font-size: var(--text-sm); min-width: 2.4ch; }
+.placings li { display: flex; align-items: baseline; gap: 10px; padding: 4px 0; border-bottom: 1px solid var(--rule); font-size: var(--text-sm); color: var(--dim); break-inside: avoid; }
+.placings .pn { color: var(--faint); font-size: var(--text-xs); min-width: 2ch; text-align: right; }
 .placings li.m1 .tm { color: var(--gold); font-weight: 700; }
 .placings li.m2 .tm { color: var(--silver); font-weight: 700; }
 .placings li.m3 .tm { color: var(--bronze); font-weight: 700; }
@@ -332,14 +287,14 @@ section.folded > .sec-body { display: none; }
 .bkt-tree { display: flex; align-items: stretch; padding: 4px 0 8px; }
 .bkt-round { display: flex; flex-direction: column; flex: 1; min-width: 244px; }
 .bkt-round + .bkt-round { margin-left: 36px; }
-.bkt-round-head { flex: none; text-align: center; font-size: 0.68rem; letter-spacing: 1.8px; text-transform: uppercase; color: var(--dim); border-bottom: 1px solid var(--border); padding-bottom: 5px; margin-bottom: 8px; }
-.bkt-round-head span { display: block; font-size: 0.68rem; letter-spacing: 0.4px; text-transform: none; color: var(--faint); }
+.bkt-round-head { flex: none; text-align: center; font-size: var(--text-xs);   color: var(--dim); border-bottom: 1px solid var(--border); padding-bottom: 5px; margin-bottom: 8px; }
+.bkt-round-head span { display: block; font-size: var(--text-xs);  text-transform: none; color: var(--faint); }
 .bkt-body { display: flex; flex-direction: column; flex: 1; }
 .bkt-m { flex: 1; display: flex; flex-direction: column; justify-content: center; position: relative; padding: 7px 0; }
-.bkt-card { background: var(--inset); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+.bkt-card { background: var(--inset); border: 1px solid var(--border); border-radius: var(--radius-md); overflow: hidden; }
 /* the maps the match was played on (veto.json "played", keyed by mkey) —
    a footer row inside the card so the connector geometry stays untouched */
-.bkt-maps { border-top: 1px solid var(--rule); padding: 3px 8px; font-size: 0.62rem; letter-spacing: 0.3px; color: var(--faint); line-height: 1.5; text-align: center; }
+.bkt-maps { border-top: 1px solid var(--rule); padding: 3px 8px; font-size: var(--text-xs);  color: var(--faint); line-height: 1.5; text-align: center; }
 /* the veto that produced those maps, on demand. Keyboard-reachable (tabindex on
    the row) because hover-only would hide it from anyone not using a mouse. */
 .bkt-maps.has-veto { cursor: help; position: relative; }
@@ -352,35 +307,35 @@ section.folded > .sec-body { display: none; }
    overflow clips any descendant that tries to sit outside the card */
 .bkt-veto {
   position: fixed; z-index: 60; min-width: 210px; padding: 8px 10px; text-align: left;
-  background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px;
+  background: var(--panel-2); border: 1px solid var(--border); border-radius: var(--radius-md);
   box-shadow: 0 10px 26px rgba(0,0,0,0.5); pointer-events: none;
 }
-.bkt-veto .vh { display: block; font-size: 0.6rem; letter-spacing: 1.4px; text-transform: uppercase; color: var(--faint); margin-bottom: 6px; }
+.bkt-veto .vh { display: block; font-size: var(--text-xs);   color: var(--faint); margin-bottom: 6px; }
 /* Grid, not flex: every row shares one set of column widths, so the team names
    left-align in a block, the BAN/PICK labels sit centred in a column of their
    own, and the maps line up. Flex sized each row to its own content and the
    result read as ragged. */
 .bkt-veto .vr { display: grid; grid-template-columns: 1fr auto 1fr; gap: 9px;
                 align-items: baseline; padding: 2px 0; white-space: nowrap; }
-.bkt-veto .va { color: var(--faint); font-size: 0.62rem; text-align: right;
+.bkt-veto .va { color: var(--faint); font-size: var(--text-xs); text-align: right;
                 overflow: hidden; text-overflow: ellipsis; }
-.bkt-veto .vt { font-size: 0.58rem; letter-spacing: 0.8px; text-transform: uppercase;
+.bkt-veto .vt { font-size: var(--text-xs);
                 min-width: 4.8em; text-align: center; }
 .bkt-veto .vt.ban { color: var(--red-soft); }
 .bkt-veto .vt.pick { color: var(--blue-soft); }
 .bkt-veto .vt.decider { color: var(--gold); }
-.bkt-veto .vm { color: var(--dim); font-size: 0.66rem; }
-.bkt-veto .vs { color: var(--faint); font-size: 0.58rem; margin-left: 5px; }
+.bkt-veto .vm { color: var(--dim); font-size: var(--text-xs); }
+.bkt-veto .vs { color: var(--faint); font-size: var(--text-xs); margin-left: 5px; }
 .bkt-veto .vmwrap { overflow: hidden; text-overflow: ellipsis; }
 @media (hover: none) { .bkt-veto { display: none; } }
-.bkt-c { display: flex; align-items: center; height: 30px; font-size: 0.78rem; }
+.bkt-c { display: flex; align-items: center; height: 30px; font-size: var(--text-xs); }
 .bkt-c + .bkt-c { border-top: 1px solid var(--rule); }
-.bkt-seed { width: 22px; min-width: 22px; align-self: stretch; line-height: 30px; text-align: center; font-size: 0.68rem; color: var(--faint); background: var(--panel-2); }
+.bkt-seed { width: 22px; min-width: 22px; align-self: stretch; line-height: 30px; text-align: center; font-size: var(--text-xs); color: var(--faint); background: var(--panel-2); }
 .bkt-name { flex: 1; padding: 0 7px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--faint); }
 .bkt-score { width: 20px; min-width: 20px; text-align: center; color: var(--faint); font-variant-numeric: tabular-nums; }
 .bkt-c.win .bkt-name, .bkt-c.win .bkt-score { color: var(--blue-soft); font-weight: 700; }
 .c-final .bkt-c.win .bkt-name, .c-final .bkt-c.win .bkt-score { color: var(--gold); }
-.bkt-champ { font-size: 0.68rem; letter-spacing: 1.8px; text-transform: uppercase; color: var(--gold); text-align: center; margin-top: 6px; }
+.bkt-champ { font-size: var(--text-xs);   color: var(--gold); text-align: center; margin-top: 6px; }
 /* upper-bracket connectors: QF/SF pairs elbow into the next round; the
    play-in cells sit in the rows of the QFs they feed and run straight in. */
 .bkt-upper .c-qf .bkt-m:nth-child(odd)::after,
@@ -402,9 +357,9 @@ section.folded > .sec-body { display: none; }
 .bkt-lower .bkt-body { gap: 8px; }
 .bkt-lower .bkt-m { flex: initial; }
 .bkt-lower .bkt-card { max-width: 300px; }
-.bkt-tag { font-size: 0.62rem; letter-spacing: 1.4px; text-transform: uppercase; color: var(--faint); margin-bottom: 4px; }
-.bkt-sub { font-size: 0.72rem; letter-spacing: 1.8px; text-transform: uppercase; color: var(--dim); font-weight: 400; margin: 24px 0 10px; }
-.bkt-sub span { display: block; letter-spacing: 0.4px; text-transform: none; color: var(--faint); }
+.bkt-tag { font-size: var(--text-xs);   color: var(--faint); margin-bottom: 4px; }
+.bkt-sub { font-size: var(--text-xs);   color: var(--dim); font-weight: 400; margin: 24px 0 10px; }
+.bkt-sub span { display: block;  text-transform: none; color: var(--faint); }
 
 /* ---- stats: day boards ---- */
 .daytabs { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 16px; }
@@ -412,42 +367,42 @@ section.folded > .sec-body { display: none; }
 @media (max-width: 640px) { .daytabs, .daytabs.three { grid-template-columns: 1fr; } }
 .daytab {
   text-align: left; cursor: pointer; font-family: var(--mono);
-  background: var(--panel-grad); border: 1px solid var(--border); border-radius: var(--radius);
+  background: var(--panel-grad); border: 1px solid var(--border); border-radius: var(--radius-xl);
   padding: 13px 16px; color: var(--dim);
 }
-.daytab b { display: block; font-size: 0.92rem; font-weight: 800; color: var(--text); letter-spacing: 0.4px; }
-.daytab span { display: block; font-size: 0.72rem; color: var(--faint); letter-spacing: 0.4px; margin-top: 2px; }
+.daytab b { display: block; font-size: var(--text-sm); font-weight: 700; color: var(--text);  }
+.daytab span { display: block; font-size: var(--text-xs); color: var(--faint);  margin-top: 2px; }
 .daytab[aria-pressed="true"] { border-color: var(--blue); }
 .daytab[aria-pressed="true"] b { color: var(--blue-soft); }
 .baseline {
   display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: baseline;
-  background: var(--inset); border: 1px solid var(--border); border-radius: 10px;
-  padding: 10px 16px; margin-bottom: 16px; font-size: 0.78rem; color: var(--dim);
+  background: var(--inset); border: 1px solid var(--border); border-radius: var(--radius-xl);
+  padding: 10px 16px; margin-bottom: 16px; font-size: var(--text-xs); color: var(--dim);
 }
-.baseline .t { font-size: 0.68rem; letter-spacing: 1.8px; text-transform: uppercase; color: var(--faint); }
+.baseline .t { font-size: var(--text-xs);   color: var(--faint); }
 .baseline b { color: var(--text); }
 .filters { display: flex; flex-direction: column; gap: 10px; margin-bottom: 16px; }
 .chipgroup { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.chiplabel { font-size: 0.68rem; letter-spacing: 1.8px; text-transform: uppercase; color: var(--faint); min-width: 8ch; }
+.chiplabel { font-size: var(--text-xs);   color: var(--faint); min-width: 8ch; }
 .chipslot { display: contents; }
 /* a chip is a <button> in the single-file preview and an <a> on the built
    site, so the anchor needs the button's reset to look identical */
 a.chip { text-decoration: none; display: inline-block; }
 .chip[aria-current="page"] { border-color: var(--blue); color: var(--blue-soft); }
 .chip {
-  font-family: var(--mono); font-size: 0.72rem; letter-spacing: 0.4px; cursor: pointer;
+  font-family: var(--mono); font-size: var(--text-xs);  cursor: pointer;
   background: var(--inset); color: var(--dim); border: 1px solid var(--border);
-  border-radius: 999px; padding: 5px 14px;
+  border-radius: var(--radius-full); padding: 5px 14px;
 }
-.chip:hover { color: var(--text); border-color: #565e3b; }
+.chip:hover { color: var(--text); border-color: var(--input); }
 .chip[aria-pressed="true"] { border-color: var(--blue); color: var(--blue-soft); background: rgba(129,151,70,0.16); }
 /* disabled, not hidden: on the weekend view the map filter stays visible so it
    doesn't appear to vanish — the hint alongside says why it's unavailable */
 .chip[disabled] { opacity: 0.45; cursor: not-allowed; }
 .chip[disabled]:hover { color: var(--dim); border-color: var(--border); }
-.chiphint { font-size: 0.72rem; color: var(--faint); letter-spacing: 0.3px; }
+.chiphint { font-size: var(--text-xs); color: var(--faint);  }
 
-.leader { width: 100%; border-collapse: collapse; font-size: 0.78rem; min-width: 1080px; }
+.leader { width: 100%; border-collapse: collapse; font-size: var(--text-xs); min-width: 1080px; }
 .leader th, .leader td { padding-right: 9px; }
 /* provenance badge: which pipeline produced the column. HUD figures can include
    warmup; HLStatsX columns are match time only. */
@@ -455,24 +410,24 @@ a.chip { text-decoration: none; display: inline-block; }
    in flow it added ~24px to four headers and pushed the table into a scrollbar */
 .leader th { position: relative; }
 /* the best streak, told as a run rather than a number */
-.streakbox { background: var(--inset); border: 1px solid var(--rule); border-radius: 9px; padding: 10px 12px; margin-bottom: 12px; }
+.streakbox { background: var(--inset); border: 1px solid var(--rule); border-radius: var(--radius-md); padding: 10px 12px; margin-bottom: 12px; }
 .streakbox h4 { margin: 0 0 5px; }
-.sline { font-size: 0.82rem; color: var(--dim); }
-.sline b { color: var(--blue-soft); font-size: 0.9rem; }
-.sline .swhen { display: block; font-size: 0.66rem; color: var(--faint); margin-top: 2px; }
-.sguns { font-size: 0.72rem; color: var(--dim); margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--rule); }
+.sline { font-size: var(--text-sm); color: var(--dim); }
+.sline b { color: var(--blue-soft); font-size: var(--text-sm); }
+.sline .swhen { display: block; font-size: var(--text-xs); color: var(--faint); margin-top: 2px; }
+.sguns { font-size: var(--text-xs); color: var(--dim); margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--rule); }
 /* the rate beside a count — quieter than the figure it qualifies */
-.leader td .pct { margin-left: 5px; color: var(--faint); font-size: 0.66rem; font-variant-numeric: tabular-nums; }
+.leader td .pct { margin-left: 5px; color: var(--faint); font-size: var(--text-xs); font-variant-numeric: tabular-nums; }
 .srcbadge {
   position: absolute; top: -1px; right: 0;
-  padding: 0 2px; border: 1px solid var(--rule); border-radius: 3px;
-  font-size: 0.48rem; letter-spacing: 0.4px; color: var(--faint); line-height: 1.5;
+  padding: 0 2px; border: 1px solid var(--rule); border-radius: var(--radius-md);
+  font-size: var(--text-xs);  color: var(--faint); line-height: 1.5;
 }
 .sortbtn:hover .srcbadge { border-color: var(--border); color: var(--dim); }
 /* in prose (note boxes, footers) the badge flows inline — the absolute
    placement above is for column headers, where it must not add width */
-.note-box .srcbadge, .status-foot .srcbadge { position: static; margin: 0 3px; font-size: 0.56rem; vertical-align: 1px; }
-.leader th { text-align: left; color: var(--faint); font-weight: 400; font-size: 0.68rem; letter-spacing: 1.4px; text-transform: uppercase; padding: 6px 14px 6px 0; border-bottom: 1px solid var(--border); white-space: nowrap; }
+.note-box .srcbadge, .status-foot .srcbadge { position: static; margin: 0 3px; font-size: var(--text-xs); vertical-align: 1px; }
+.leader th { text-align: left; color: var(--faint); font-weight: 400; font-size: var(--text-xs);   padding: 6px 14px 6px 0; border-bottom: 1px solid var(--border); white-space: nowrap; }
 .leader th.r, .leader td.r { text-align: right; }
 .leader td { padding: 7px 14px 7px 0; border-bottom: 1px solid var(--rule); color: var(--dim); vertical-align: middle; white-space: nowrap; }
 /* 18ch, not 24: clan tags are stripped for display, so the names are shorter
@@ -490,40 +445,40 @@ a.chip { text-decoration: none; display: inline-block; }
 /* sortable headers */
 .sortbtn {
   background: none; border: 0; padding: 0; cursor: pointer;
-  font: inherit; color: inherit; letter-spacing: inherit; text-transform: inherit;
+  font: inherit; color: inherit;  text-transform: inherit;
   display: inline-flex; align-items: baseline; gap: 5px; white-space: nowrap;
 }
 .sortbtn:hover { color: var(--text); }
 .leader th[aria-sort] .sortbtn { color: var(--blue-soft); }
-.sortbtn .dir { font-size: 0.58rem; line-height: 1; }
+.sortbtn .dir { font-size: var(--text-xs); line-height: 1; }
 .tipcue { border-bottom: 1px dotted var(--faint); }
 /* KTPR definition tooltip — shown on hover AND keyboard focus of the header */
 .tooltip {
   position: fixed; z-index: 80; max-width: 360px;
-  background: var(--inset); border: 1px solid var(--border); border-radius: 10px;
-  padding: 12px 14px; font-size: 0.72rem; color: var(--dim); line-height: 1.55;
-  letter-spacing: 0.2px; text-transform: none; white-space: normal;
+  background: var(--inset); border: 1px solid var(--border); border-radius: var(--radius-xl);
+  padding: 12px 14px; font-size: var(--text-xs); color: var(--dim); line-height: 1.55;
+   text-transform: none; white-space: normal;
   box-shadow: 0 10px 28px rgba(0,0,0,0.5);
 }
 .tooltip b { color: var(--text); }
 .tooltip .formula {
   display: block; background: var(--panel); border: 1px solid var(--border);
-  border-radius: 6px; padding: 8px 10px; margin: 8px 0; color: var(--blue-soft);
-  font-size: 0.68rem; white-space: normal;
+  border-radius: var(--radius-md); padding: 8px 10px; margin: 8px 0; color: var(--blue-soft);
+  font-size: var(--text-xs); white-space: normal;
 }
 /* the same treatment standing on its own, for the About KTPR panel where a
    formula is the content rather than an aside. Pre-wrapped and scrollable:
    the alignment carries the reading, so it must not reflow. */
 .formula {
   display: block; background: var(--inset); border: 1px solid var(--border);
-  border-radius: 8px; padding: 11px 13px; margin: 6px 0 14px;
-  color: var(--blue-soft); font-size: 0.72rem; line-height: 1.65;
+  border-radius: var(--radius-md); padding: 11px 13px; margin: 6px 0 14px;
+  color: var(--blue-soft); font-size: var(--text-xs); line-height: 1.65;
   white-space: pre; overflow-x: auto;
 }
 .formula .c { color: var(--faint); }
 .kt-about .body > p + p { margin-top: 10px; }
 .kt-about h4 {
-  font-size: 0.68rem; letter-spacing: 1.8px; text-transform: uppercase;
+  font-size: var(--text-xs);
   color: var(--faint); font-weight: 400; margin: 16px 0 2px;
 }
 .kt-thanks { border-top: 1px solid var(--rule); margin-top: 16px; padding-top: 12px; }
@@ -534,69 +489,58 @@ a.chip { text-decoration: none; display: inline-block; }
    HS and Prone columns fit without the board needing a horizontal scrollbar */
 .ktprcell { display: flex; align-items: center; gap: 7px; min-width: 92px; }
 .ktprcell b { color: var(--text); font-weight: 700; min-width: 4.4ch; }
-.ktprbar { flex: 1; height: 4px; background: var(--inset); border-radius: 999px; overflow: hidden; min-width: 28px; }
-.ktprbar i { display: block; height: 100%; background: var(--blue); border-radius: 999px; }
-.rolepill { font-size: 0.68rem; letter-spacing: 0.6px; border: 1px solid var(--border); color: var(--dim); border-radius: 4px; padding: 1px 7px; }
+.ktprbar { flex: 1; height: 4px; background: var(--inset); border-radius: var(--radius-full); overflow: hidden; min-width: 28px; }
+.ktprbar i { display: block; height: 100%; background: var(--blue); border-radius: var(--radius-full); }
+.rolepill { font-size: var(--text-xs);  border: 1px solid var(--border); color: var(--dim); border-radius: var(--radius-md); padding: 1px 7px; }
 .rolepill.inferred { border-style: dashed; }
 .detailbtn {
   background: var(--inset); color: var(--faint); border: 1px solid var(--border);
-  border-radius: 999px; padding: 1px 10px; font-size: 0.68rem; cursor: pointer;
-  font-family: var(--mono); letter-spacing: 0.4px;
+  border-radius: var(--radius-full); padding: 1px 10px; font-size: var(--text-xs); cursor: pointer;
+  font-family: var(--mono);
 }
-.detailbtn:hover { border-color: var(--blue); color: #e6e3cf; }
+.detailbtn:hover { border-color: var(--accent); color: var(--foreground); }
 .detailbtn[aria-expanded="true"] { border-color: var(--blue); color: var(--blue-soft); }
 tr.detail > td { padding: 0 0 16px; white-space: normal; }
-.detailgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; padding: 14px 16px; background: var(--inset); border: 1px solid var(--border); border-radius: 10px; margin-top: 8px; }
-.detailgrid h4 { font-size: 0.68rem; letter-spacing: 1.8px; text-transform: uppercase; color: var(--faint); font-weight: 400; margin-bottom: 8px; }
-.hbrow { display: flex; align-items: center; gap: 8px; font-size: 0.72rem; padding: 2px 0; }
+.detailgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; padding: 14px 16px; background: var(--inset); border: 1px solid var(--border); border-radius: var(--radius-xl); margin-top: 8px; }
+.detailgrid h4 { font-size: var(--text-xs);   color: var(--faint); font-weight: 400; margin-bottom: 8px; }
+.hbrow { display: flex; align-items: center; gap: 8px; font-size: var(--text-xs); padding: 2px 0; }
 .hbrow .lbl { min-width: 9ch; color: var(--dim); }
-.hbrow .bar { flex: 1; height: 4px; background: var(--panel); border-radius: 999px; overflow: hidden; }
-.hbrow .bar i { display: block; height: 100%; background: var(--blue); border-radius: 999px; }
+.hbrow .bar { flex: 1; height: 4px; background: var(--panel); border-radius: var(--radius-full); overflow: hidden; }
+.hbrow .bar i { display: block; height: 100%; background: var(--blue); border-radius: var(--radius-full); }
 .hbrow .ct { color: var(--faint); min-width: 8ch; text-align: right; }
-.kvmini { display: grid; grid-template-columns: 1fr auto; gap: 2px 14px; font-size: 0.72rem; }
+.kvmini { display: grid; grid-template-columns: 1fr auto; gap: 2px 14px; font-size: var(--text-xs); }
 .kvmini dt { color: var(--dim); }
 .kvmini dd { color: var(--text); text-align: right; }
 .showall { margin-top: 12px; }
-.btn {
-  display: inline-block;
-  background: var(--blue); color: #0b0f04; border: 1px solid var(--blue);
-  border-radius: 10px; padding: 8px 18px;
-  font-family: var(--mono); font-size: 0.78rem; font-weight: 700; letter-spacing: 0.6px;
-  cursor: pointer; text-align: center;
-  transition: background .16s ease, border-color .16s ease;
-}
-.btn:hover { background: #93aa55; border-color: #93aa55; }
-.btn.ghost { background: var(--inset); color: var(--text); border-color: var(--border); }
-.btn.ghost:hover { border-color: var(--blue); color: #e6e3cf; }
 .hero-links .btn { margin-bottom: 6px; max-width: 100%; }
-.hero-record { font-size: 0.82rem; margin-top: 6px; }
-.status-foot { font-size: 0.78rem; color: var(--faint); margin-top: 12px; letter-spacing: 0.3px; }
+.hero-record { font-size: var(--text-sm); margin-top: 6px; }
+.status-foot { font-size: var(--text-xs); color: var(--faint); margin-top: 12px;  }
 .status-foot b { color: var(--dim); }
 
 /* ---- rules ---- */
 details.panel > summary { border-bottom: none; cursor: pointer; list-style: none; user-select: none; }
 details.panel > summary::-webkit-details-marker { display: none; }
 details.panel > summary:hover { color: var(--text); }
-details.panel > summary::after { content: "+"; color: var(--faint); font-size: 0.95rem; flex: none; }
+details.panel > summary::after { content: "+"; color: var(--faint); font-size: var(--text-base); flex: none; }
 details.panel[open] > summary { border-bottom: 1px solid var(--border); }
 details.panel[open] > summary::after { content: "\2013"; }
-.reglist { font-size: 0.82rem; color: var(--dim); }
-.reglist h4 { font-size: 0.72rem; letter-spacing: 1.8px; text-transform: uppercase; color: var(--text); font-weight: 700; margin: 14px 0 6px; }
+.reglist { font-size: var(--text-sm); color: var(--dim); }
+.reglist h4 { font-size: var(--text-xs);   color: var(--text); font-weight: 700; margin: 14px 0 6px; }
 .reglist h4:first-child { margin-top: 0; }
 .reglist .reg { display: grid; grid-template-columns: 4.5ch 1fr; gap: 10px; padding: 4px 0; border-bottom: 1px solid var(--rule); }
 .reglist .reg:last-child { border-bottom: none; }
-.reglist .no { color: var(--red-soft); font-size: 0.72rem; text-align: right; }
+.reglist .no { color: var(--red-soft); font-size: var(--text-xs); text-align: right; }
 .reglist b { color: var(--text); }
-.fineprint { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--rule); font-size: 0.78rem; color: var(--faint); line-height: 1.65; }
+.fineprint { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--rule); font-size: var(--text-xs); color: var(--faint); line-height: 1.65; }
 .fineprint b { color: var(--dim); }
 
 /* ---- staff ---- */
 .staffgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px; }
-.staffsub { font-size: 0.72rem; letter-spacing: 1.8px; text-transform: uppercase; color: var(--faint); font-weight: 400; margin: 16px 0 10px; }
+.staffsub { font-size: var(--text-xs);   color: var(--faint); font-weight: 400; margin: 16px 0 10px; }
 /* awards: a card per category. The leader is the loudest thing on a decided
    card; a vote card has no leader and says so rather than showing a blank. */
 .awardgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(268px, 1fr)); gap: 12px; }
-.awardcard { background: var(--panel-grad); border: 1px solid var(--border); border-radius: var(--radius); padding: 13px 15px 14px; display: flex; flex-direction: column; }
+.awardcard { background: var(--panel-grad); border: 1px solid var(--border); border-radius: var(--radius-xl); padding: 13px 15px 14px; display: flex; flex-direction: column; }
 /* Blurbs and runner lists wrap to different depths, which floated each card's
    winner line to its own height across a row. Subgrid puts the four parts on
    shared tracks so the winners read as one rank. */
@@ -604,26 +548,26 @@ details.panel[open] > summary::after { content: "\2013"; }
   .awardcard { display: grid; grid-template-rows: subgrid; grid-row: span 4; }
   .awardcard .ab { flex: none; }
 }
-.awardcard .at { font-size: 0.86rem; color: var(--text); font-weight: 700; letter-spacing: 0.3px; }
-.awardcard .ab { font-size: 0.72rem; color: var(--faint); margin-top: 4px; line-height: 1.5; flex: 1; }
+.awardcard .at { font-size: var(--text-sm); color: var(--text); font-weight: 700;  }
+.awardcard .ab { font-size: var(--text-xs); color: var(--faint); margin-top: 4px; line-height: 1.5; flex: 1; }
 .awardcard .lead { margin-top: 11px; padding-top: 10px; border-top: 1px solid var(--rule); }
-.awardcard .lead .cap { display: block; font-size: 0.6rem; letter-spacing: 1.2px; text-transform: uppercase; color: var(--faint); margin-bottom: 5px; }
+.awardcard .lead .cap { display: block; font-size: var(--text-xs);   color: var(--faint); margin-bottom: 5px; }
 /* name and figure share a line — the figure stranded underneath read as a
    loose number rather than as this player's result */
 .awardcard .lead .row1 { display: flex; align-items: baseline; gap: 9px; }
 /* the podium three carry the same medal colours the leaderboard uses, so a
    glance at a card reads the same way a glance at the board does */
-.awardcard .lead .who { font-size: 0.86rem; color: var(--gold); font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.awardcard .lead .val { margin-left: auto; font-size: 0.82rem; color: var(--text); font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.awardcard .lead .ctx { display: block; font-size: 0.63rem; color: var(--faint); margin-top: 3px; }
+.awardcard .lead .who { font-size: var(--text-sm); color: var(--gold); font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.awardcard .lead .val { margin-left: auto; font-size: var(--text-sm); color: var(--text); font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.awardcard .lead .ctx { display: block; font-size: var(--text-xs); color: var(--faint); margin-top: 3px; }
 /* awardCard()'s vote cards, not the generated board's -- that one emits
    "notvoted" and dulls the whole card. One letter apart, two renderers. */
-.awardcard.novote .lead .who { color: var(--faint); font-weight: 400; font-size: 0.76rem; }
+.awardcard.novote .lead .who { color: var(--faint); font-weight: 400; font-size: var(--text-xs); }
 /* runners-up, always visible — the point is to be able to announce a category */
 .runners { margin-top: 9px; border-top: 1px solid var(--rule); padding-top: 7px; }
-.runners li { display: grid; grid-template-columns: 1.3em 1fr auto; gap: 6px; align-items: baseline; padding: 3px 0; font-size: 0.7rem; }
+.runners li { display: grid; grid-template-columns: 1.3em 1fr auto; gap: 6px; align-items: baseline; padding: 3px 0; font-size: var(--text-xs); }
 .runners li + li { border-top: 1px solid var(--rule); }
-.runners li::before { content: counter(rn) "."; counter-increment: rn; color: var(--faint); font-size: 0.62rem; }
+.runners li::before { content: counter(rn) "."; counter-increment: rn; color: var(--faint); font-size: var(--text-xs); }
 /* rows carry their competition rank as data — tied players print the same
    number rather than the counter inventing an order between them */
 .runners li[data-rank]::before { content: attr(data-rank) "."; }
@@ -641,7 +585,7 @@ details.panel[open] > summary::after { content: "\2013"; }
 .runners:not(.tied) li[data-rank="3"] .rv,
 .runners:not(.tied) li:nth-child(2):not([data-rank]) .rn,
 .runners:not(.tied) li:nth-child(2):not([data-rank]) .rv { color: var(--bronze); font-weight: 700; }
-.runners .rw { grid-column: 2 / -1; color: var(--faint); font-size: 0.6rem; }
+.runners .rw { grid-column: 2 / -1; color: var(--faint); font-size: var(--text-xs); }
 /* a folded tie group's names hang under their row, in the name column. The
    nested items must not spend the runners counter — that is what numbers the
    rank-less fallback rows. */
@@ -657,30 +601,30 @@ details.panel[open] > summary::after { content: "\2013"; }
 @media (max-width: 720px) { .sixgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 460px) { .sixgrid { grid-template-columns: 1fr; } }
 /* the alias a record was actually set under, when it isn't the usual name */
-.alias { color: var(--faint); font-size: 0.6rem; font-style: italic; }
-.sixslot { background: var(--inset); border: 1px solid var(--border); border-radius: 9px; padding: 10px 12px; }
-.sixslot .sr { display: block; font-size: 0.6rem; letter-spacing: 1.4px; text-transform: uppercase; color: var(--faint); margin-bottom: 5px; }
+.alias { color: var(--faint); font-size: var(--text-xs); font-style: italic; }
+.sixslot { background: var(--inset); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 10px 12px; }
+.sixslot .sr { display: block; font-size: var(--text-xs);   color: var(--faint); margin-bottom: 5px; }
 .sixslot .row1 { display: flex; align-items: baseline; gap: 8px; }
-.sixslot .who { font-size: 0.86rem; color: var(--blue-soft); font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.sixslot .val { margin-left: auto; font-size: 0.78rem; color: var(--text); font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.sixslot .ctx { display: block; font-size: 0.63rem; color: var(--faint); margin-top: 3px; }
+.sixslot .who { font-size: var(--text-sm); color: var(--blue-soft); font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sixslot .val { margin-left: auto; font-size: var(--text-xs); color: var(--text); font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sixslot .ctx { display: block; font-size: var(--text-xs); color: var(--faint); margin-top: 3px; }
 .shortlist { margin-top: 9px; }
-.shortlist > summary { cursor: pointer; list-style: none; font-size: 0.62rem; letter-spacing: 1.2px; text-transform: uppercase; color: var(--faint); }
+.shortlist > summary { cursor: pointer; list-style: none; font-size: var(--text-xs);   color: var(--faint); }
 .shortlist > summary::-webkit-details-marker { display: none; }
 .shortlist > summary::before { content: "+ "; }
 .shortlist[open] > summary::before { content: "− "; }
 .shortlist > summary:hover { color: var(--dim); }
 .shortlist ol { list-style: none; counter-reset: sl; margin-top: 7px; }
-.shortlist li { counter-increment: sl; display: grid; grid-template-columns: 1.4em 1fr auto; gap: 6px; align-items: baseline; padding: 3px 0; border-top: 1px solid var(--rule); font-size: 0.7rem; }
-.shortlist li::before { content: counter(sl) "."; color: var(--faint); font-size: 0.62rem; }
+.shortlist li { counter-increment: sl; display: grid; grid-template-columns: 1.4em 1fr auto; gap: 6px; align-items: baseline; padding: 3px 0; border-top: 1px solid var(--rule); font-size: var(--text-xs); }
+.shortlist li::before { content: counter(sl) "."; color: var(--faint); font-size: var(--text-xs); }
 .shortlist .sn { color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .shortlist .sv { color: var(--text); font-variant-numeric: tabular-nums; }
-.shortlist .sw { grid-column: 2 / -1; color: var(--faint); font-size: 0.6rem; }
+.shortlist .sw { grid-column: 2 / -1; color: var(--faint); font-size: var(--text-xs); }
 /* ballots — one per vote category, each printing the rule that built its list */
-.ballot select { width: 100%; background: var(--inset); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 9px 11px; font: inherit; font-size: 0.84rem; }
+.ballot select { width: 100%; background: var(--inset); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 9px 11px; font: inherit; font-size: var(--text-sm); }
 .ballot select:focus { outline: 2px solid var(--blue); outline-offset: 1px; }
 .crit { list-style: none; display: flex; flex-wrap: wrap; gap: 6px; }
-.crit li { font-size: 0.68rem; color: var(--dim); background: var(--inset); border: 1px solid var(--rule); border-radius: 999px; padding: 4px 11px; }
+.crit li { font-size: var(--text-xs); color: var(--dim); background: var(--inset); border: 1px solid var(--rule); border-radius: var(--radius-full); padding: 4px 11px; }
 .awardcard.jump { cursor: pointer; }
 .awardcard.jump:hover { border-color: var(--blue); }
 /* ---- awards: API-driven candidates (vote, tie tiers, inline rename, and the
@@ -702,11 +646,11 @@ details.panel[open] > summary::after { content: "\2013"; }
    than live -- same premise "selected" used to carry, now driven by my_vote */
 .notvoted { opacity: 0.5; }
 .notvoted:hover { opacity: 0.8; }
-.renamed-badge { display: block; width: fit-content; font-size: 0.56rem; padding: 2px 8px; margin-top: 4px; }
+.renamed-badge { display: block; width: fit-content; font-size: var(--text-xs); padding: 2px 8px; margin-top: 4px; }
 .renamebox { margin-top: 9px; }
 /* master-only: the real publish checkbox + the tally, independent of the
    voting toggle above -- a master may tick an award they didn't vote for */
-.mastercontrols { display: flex; align-items: center; gap: 8px; margin-top: 9px; padding-top: 9px; border-top: 1px solid var(--rule); font-size: 0.68rem; color: var(--dim); }
+.mastercontrols { display: flex; align-items: center; gap: 8px; margin-top: 9px; padding-top: 9px; border-top: 1px solid var(--rule); font-size: var(--text-xs); color: var(--dim); }
 .mastercontrols label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
 .mastercontrols input { width: 15px; height: 15px; accent-color: var(--blue); cursor: pointer; }
 .mastercontrols .votecount { margin-left: auto; color: var(--faint); font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -717,7 +661,7 @@ details.panel[open] > summary::after { content: "\2013"; }
 /* tie_width 5+: a stat that wide isn't picking a winner, so the card says so
    instead of dressing up a coin-flip -- names sit behind the fold, closed */
 .awardcard.shared { border-style: dashed; }
-.awardcard.shared .lead .who { color: var(--faint); font-weight: 400; font-size: 0.76rem; }
+.awardcard.shared .lead .who { color: var(--faint); font-weight: 400; font-size: var(--text-xs); }
 .awardcard.shared .lead .val { color: var(--dim); }
 /* render:"positions" panel head -- title/badge/subtitle on the left, the
    vote toggle a plain flex sibling on the right (no subgrid to respect here) */
@@ -725,28 +669,28 @@ details.panel[open] > summary::after { content: "\2013"; }
 .panel .head .votebox { flex: none; }
 /* staff capability cards — what a signed-in admin can change */
 .capcard .body ul { list-style: none; }
-.capcard .body li { font-size: 0.8rem; color: var(--dim); padding: 5px 0; border-bottom: 1px solid var(--rule); display: flex; gap: 8px; align-items: baseline; }
+.capcard .body li { font-size: var(--text-sm); color: var(--dim); padding: 5px 0; border-bottom: 1px solid var(--rule); display: flex; gap: 8px; align-items: baseline; }
 .capcard .body li:last-child { border-bottom: none; }
-.capcard .body li::before { content: "→"; color: var(--faint); font-size: 0.72rem; }
+.capcard .body li::before { content: "→"; color: var(--faint); font-size: var(--text-xs); }
 /* player photo gallery — the four filed at the event */
 .photogrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
-.photogrid figure { margin: 0; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; background: var(--inset); }
+.photogrid figure { margin: 0; border: 1px solid var(--border); border-radius: var(--radius-md); overflow: hidden; background: var(--inset); }
 .photogrid img { display: block; width: 100%; height: 150px; object-fit: cover; background: var(--panel-2); }
-.photogrid figcaption { padding: 6px 9px 8px; font-size: 0.68rem; color: var(--dim); line-height: 1.45; }
-.photogrid figcaption .by { display: block; color: var(--faint); font-size: 0.62rem; letter-spacing: 0.4px; margin-top: 2px; }
+.photogrid figcaption { padding: 6px 9px 8px; font-size: var(--text-xs); color: var(--dim); line-height: 1.45; }
+.photogrid figcaption .by { display: block; color: var(--faint); font-size: var(--text-xs);  margin-top: 2px; }
 /* asking for a photo to come down. Kept as quiet as the shortlist disclosures
    it borrows its summary from — this is a request to staff, not a delete. */
 .removal { margin-top: 7px; }
-.removal label { display: block; font-size: 0.6rem; letter-spacing: 1.2px; text-transform: uppercase; color: var(--faint); margin: 7px 0 4px; }
-.removal input { width: 100%; background: var(--inset); color: var(--text); border: 1px solid var(--border); border-radius: 7px; padding: 5px 8px; font: inherit; font-size: 0.68rem; }
+.removal label { display: block; font-size: var(--text-xs);   color: var(--faint); margin: 7px 0 4px; }
+.removal input { width: 100%; background: var(--inset); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 5px 8px; font: inherit; font-size: var(--text-xs); }
 .removal input:focus { border-color: var(--blue); }
-.removal .btn { font-size: 0.66rem; padding: 4px 11px; margin-top: 7px; }
+.removal .btn { font-size: var(--text-xs); padding: 4px 11px; margin-top: 7px; }
 .removal p { margin-top: 6px; }
 .upl-file { color: var(--dim); }
 .upl-by { color: var(--text); }
-.staffcard { background: var(--panel-grad); border: 1px solid var(--border); border-radius: var(--radius); padding: 11px 15px; }
-.staffcard b { display: block; font-size: 0.82rem; color: var(--text); font-weight: 700; }
-.staffcard span { display: block; font-size: 0.68rem; color: var(--faint); letter-spacing: 0.6px; text-transform: uppercase; }
+.staffcard { background: var(--panel-grad); border: 1px solid var(--border); border-radius: var(--radius-xl); padding: 11px 15px; }
+.staffcard b { display: block; font-size: var(--text-sm); color: var(--text); font-weight: 700; }
+.staffcard span { display: block; font-size: var(--text-xs); color: var(--faint);   }
 
 /* ---- archive ---- */
 /* stretch, not start: side-by-side panels with unequal prose (Archive's Demos
@@ -766,53 +710,44 @@ details.panel[open] > summary::after { content: "\2013"; }
    from the bundles-web login) ---- */
 .field { margin-bottom: 18px; }
 .field label {
-  display: block; font-size: 0.68rem; letter-spacing: 1.8px; text-transform: uppercase;
-  color: var(--dim); margin-bottom: 7px;
+  display: block; font-size: var(--text-sm); font-weight: 400;
+  color: var(--foreground); margin-bottom: 8px;
 }
-.field label .soft { text-transform: none; letter-spacing: 0; }
+.field label .soft { font-weight: 400; color: var(--muted-foreground); }
 .field input, .field select, .field textarea {
   width: 100%;
-  background: var(--inset); border: 1px solid var(--border); border-radius: 10px;
-  color: var(--text); font-family: var(--mono); font-size: 0.92rem;
-  padding: 12px 14px; outline: none;
+  background: var(--background); border: 1px solid var(--input); border-radius: var(--radius-md);
+  color: var(--text); font-family: var(--mono); font-size: var(--text-sm);
+  padding: 8px 12px; outline: none;
 }
-.field input:focus, .field select:focus, .field textarea:focus { border-color: var(--blue); }
+.field input:focus, .field select:focus, .field textarea:focus { border-color: var(--ring); }
 .field input::placeholder, .field textarea::placeholder { color: var(--faint); }
 .field .hint { margin-top: 6px; }
 .field textarea { resize: vertical; min-height: 110px; }
-input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
+input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
 /* the signed-in identity line — attribution is the point of the form */
-.fb-id { display: inline-flex; align-items: center; gap: 8px; font-size: 0.78rem; color: var(--dim); border: 1px solid var(--blue); border-radius: 999px; padding: 5px 14px; margin-bottom: 16px; }
-.fb-id b { color: var(--blue-soft); font-weight: 700; }
-.fb-id a { color: var(--faint); font-size: 0.72rem; }
+.fb-id { display: flex; align-items: center; gap: 8px; font-size: var(--text-sm); color: var(--muted-foreground); margin-bottom: 16px; flex-wrap: wrap; }
+.fb-id b { color: var(--foreground); font-weight: 700; }
+.fb-id a { color: var(--faint); font-size: var(--text-xs); }
 /* one status line for everything that talks to the backend. Colour is the
    outcome — nothing here ever says "sent" without the server having said so. */
-.formstat { font-size: 0.72rem; letter-spacing: 0.3px; color: var(--dim); margin-top: 10px; min-height: 1em; }
-.formstat.work { color: var(--amber); }
-.formstat.ok   { color: var(--blue-soft); }
+.formstat { font-size: var(--text-xs);  color: var(--dim); margin-top: 10px; min-height: 1em; }
+.formstat.work { color: var(--muted-foreground); }
+.formstat.ok   { color: var(--success); }
 .formstat.err  { color: var(--red-soft); }
 .formstat:empty { margin-top: 0; min-height: 0; }
-input[type="file"] { font-size: 0.78rem; }
-.btn[disabled] { opacity: 0.45; cursor: not-allowed; }
-.btn[disabled]:hover { background: var(--blue); border-color: var(--blue); }
-.btn.ghost[disabled]:hover { background: var(--inset); border-color: var(--border); }
+input[type="file"] { font-size: var(--text-xs); }
 
 /* ---- "On this page": an archive's own landmarks, the edition's status and the
    fold control, at the top of its content. The edition chips are in the header. ---- */
 .onpage-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding-top: 12px; padding-bottom: 4px; }
 nav.onpage { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; }
-.onpage-label { font-size: 0.68rem; letter-spacing: 1.8px; text-transform: uppercase; color: var(--faint); }
-nav.onpage a { color: var(--dim); font-size: 0.82rem; letter-spacing: 0.4px; white-space: nowrap; }
+.onpage-label { font-size: var(--text-xs);   color: var(--faint); }
+nav.onpage a { color: var(--dim); font-size: var(--text-sm);  white-space: nowrap; }
 nav.onpage a:hover { color: var(--text); }
-.onpage-note { font-size: 0.68rem; color: var(--faint); letter-spacing: 0.4px; }
+.onpage-note { font-size: var(--text-xs); color: var(--faint);  }
 
 /* ---- footer ---- */
-footer { border-top: 1px solid var(--border); padding: 32px 0 72px; color: var(--dim); font-size: 0.82rem; margin-top: 48px; }
-footer.split { display:flex; flex-wrap:wrap; gap: 24px; justify-content: space-between; }
-footer .col { max-width: 46ch; }
-footer h2 { color: var(--text); font-size: 0.72rem; font-weight: 800; letter-spacing: 1.6px; text-transform: uppercase; margin: 0 0 8px; }
-footer p { margin: 4px 0; }
-footer .accent { color: var(--red); white-space: nowrap; }
 /* sponsors: build_site.py fills these from sponsors/<edition>.json, absent when empty */
 .sp-logo { display:block; height: 32px; max-width: 150px; background: currentColor;
   -webkit-mask-repeat:no-repeat; mask-repeat:no-repeat; -webkit-mask-position:center; mask-position:center;
@@ -824,7 +759,7 @@ footer .accent { color: var(--red); white-space: nowrap; }
 .backers { list-style:none; margin:0; padding:0; display:flex; flex-wrap:wrap; gap: 14px 32px; }
 .backers li { display:flex; align-items:center; gap: 12px; color: var(--text); font-weight: 700; }
 .backers .sp-logo { color: var(--dim); height: 28px; }
-.backers .tier { font-size: 0.72rem; font-weight: 400; color: var(--faint); letter-spacing: 0.4px; }
+.backers .tier { font-size: var(--text-xs); font-weight: 400; color: var(--faint);  }
 
 /* ---- stats publication gate ---- */
 /* #stats only -- 2026. #stats-25 is a past event with its own baked payload
@@ -842,15 +777,15 @@ body[data-stats="off"] [data-stats-link] { display: none; }
 /* ---- MOCKUP-ONLY publication switcher — not part of the design ---- */
 .mock {
   position: fixed; right: 14px; bottom: 14px; z-index: 90;
-  background: var(--inset); border: 2px dashed var(--amber); border-radius: 12px;
+  background: var(--inset); border: 2px dashed var(--amber); border-radius: var(--radius-xl);
   padding: 10px 12px; max-width: 260px;
 }
-.mock .tag { display: block; font-size: 0.68rem; letter-spacing: 1.4px; text-transform: uppercase; color: var(--amber); margin-bottom: 8px; }
+.mock .tag { display: block; font-size: var(--text-xs);   color: var(--amber); margin-bottom: 8px; }
 .mock .btns { display: flex; flex-wrap: wrap; gap: 6px; }
 .mock button {
-  font-family: var(--mono); font-size: 0.72rem; letter-spacing: 0.4px;
+  font-family: var(--mono); font-size: var(--text-xs);
   background: var(--panel); color: var(--dim); border: 1px solid var(--border);
-  border-radius: 999px; padding: 5px 12px; cursor: pointer;
+  border-radius: var(--radius-full); padding: 5px 12px; cursor: pointer;
 }
 .mock button[aria-pressed="true"] { border-color: var(--blue); color: var(--blue-soft); background: rgba(129,151,70,0.16); }
 
@@ -861,12 +796,12 @@ body[data-stats="off"] [data-stats-link] { display: none; }
 /* ---- demo links in the match log ---- */
 .demo-links { display: inline-flex; flex-wrap: wrap; gap: 5px; justify-content: flex-end; }
 .demo-links a {
-  font-size: 0.68rem; letter-spacing: 0.3px; white-space: nowrap;
-  border: 1px solid var(--border); border-radius: 999px; padding: 1px 8px;
+  font-size: var(--text-xs);  white-space: nowrap;
+  border: 1px solid var(--border); border-radius: var(--radius-full); padding: 1px 8px;
   color: var(--dim); text-decoration: none;
 }
 .demo-links a:hover { border-color: var(--blue); color: var(--blue-soft); }
-.demo-none { color: var(--faint); font-size: 0.72rem; }
+.demo-none { color: var(--faint); font-size: var(--text-xs); }
 .logtable td.teams { color: var(--text); white-space: nowrap; }
 .logtable td.teams .vs { color: var(--faint); padding: 0 4px; }
 </style>
@@ -894,7 +829,6 @@ body[data-stats="off"] [data-stats-link] { display: none; }
     <a href="#ed-results" data-ed="philly-2025">Results</a>
     <a href="#ed-bracket" data-ed="philly-2025">Bracket</a>
     <a href="#stats-25" data-stats-link data-ed="philly-2025">Stats</a>
-    <a href="#feedback">Feedback</a>
   </nav>
   <span class="onpage-note"><!--edition-status--></span>
 </div>
@@ -2680,7 +2614,7 @@ field counts as pushing rather than failing:</span>
         <p class="hint mt8" id="ph-removal-note">Want a photo taken down? Each one
           carries a <b>Request removal</b> line — staff read it and decide. Anything
           filed at the event that doesn't offer one, ask about in
-          <a href="#feedback">Feedback</a>.</p>
+          <a href="/feedback">Feedback</a>.</p>
       </div>
     </div>
 
@@ -2753,7 +2687,7 @@ field counts as pushing rather than failing:</span>
             <p><b>Your Discord isn't on a roster.</b> Demo uploads are credited to a
               player's roster entry, so this one needs staff to link your account
               first — ask in the <a href="https://discord.gg/bDw2NmEFj2">WSDoD Discord</a>
-              or through <a href="#feedback">Feedback</a>. Photos don't need it;
+              or through <a href="/feedback">Feedback</a>. Photos don't need it;
               that form works as you are.</p>
           </div>
           <form id="demo-form" hidden>
@@ -2783,164 +2717,16 @@ field counts as pushing rather than failing:</span>
     </div>
   </section>
 
-  <!-- ======================= STAFF · UPCOMING =======================
-       Scoped to the upcoming edition (LAN 2027) on purpose. 2025 and 2026 are finished
-       records — nothing there should be editable from a web form. The live
-       controls belong to whichever LAN is being run, which is what lan-web
-       did; the capability list below mirrors its admin routes.
-
-       The sign-in is real and the gate is the session's is_admin — an account
-       that isn't staff is told so rather than shown a door. The controls and
-       the audit rows below are still a preview: the contract this page was
-       built against carries no staff-write endpoints, and a fake audit log
-       shown to a signed-in admin would be worse than an honest one. -->
-  <section id="staff-admin" data-ed="philly-2027">
-    <div class="sec-head"><h2>Staff</h2>
-      <span class="meta">sign-in required · the running event only</span></div>
-
-    <div class="panel" id="staff-out">
-      <div class="head">Staff sign-in</div>
-      <div class="body prose">
-        <p>Rosters, seeding, the schedule and results are edited here during the
-          event. Access is by <b>Discord sign-in</b>, and only for accounts on the
-          staff list — signing in shares your username and ID, nothing else.</p>
-        <p class="mt16" id="staff-signin-wrap"><a class="btn" href="/login" id="staff-signin">Sign in with Discord</a></p>
-        <p class="note-box" id="staff-denied" hidden>
-          <b>Signed in as <span id="staff-notwho"></span> — but that account isn't on
-          the staff list.</b> Nothing to do here; if that's wrong, ask in the WSDoD
-          Discord and staff can grant it.
-        </p>
-        <p class="hint mt8">Same OAuth flow as the feedback form, plus a staff-list
-          check. Every change is written to an audit log with who made it, and can
-          be undone.</p>
-      </div>
-    </div>
-
-    <div id="staff-in" hidden>
-      <div class="note-box">
-        <b>Signed in as <span id="staff-who"></span>.</b> Changes here are live
-        for anyone watching the event page, and every one is logged against your
-        account. Nothing on the 2025 or 2026 pages can be edited — those are
-        finished records.
-      </div>
-      <div class="cards3" id="staff-caps"></div>
-      <div class="panel mt16">
-        <div class="head">Recent changes <span class="n">preview · sample rows, not the live log</span></div>
-        <div class="body scrollbox">
-          <table class="logtable" id="staff-audit"></table>
-          <p class="status-foot mt8">Every write is recorded with the account that
-            made it and can be reversed from here. This is the whole reason edits
-            go through sign-in rather than a shared password.</p>
-        </div>
-      </div>
-    </div>
+  <!-- Staff: one line, scoped to the upcoming edition. 2025 and 2026 are finished
+       records. The session module shows the sign-in or the way in. -->
+  <section id="staff-admin" data-ed="philly-2027" class="staff-line">
+    <p class="hint"><span id="staff-out">Staff: <a id="staff-signin" href="/login">sign in with Discord</a> to run the event.</span><span id="staff-in" hidden>Staff: <a href="/admin">open the staff pages</a>.</span></p>
   </section>
 
-  <!-- ============================ FEEDBACK ============================
-       Site-level (every edition shows it). Two states, both rendered for
-       review via the mockup switcher: production decides server-side from the
-       Discord OAuth session (identify scope only — the same flow lan-web ran).
-       Attribution is the point: there is deliberately no anonymous path,
-       unlike the support site's public form. -->
-  <section id="feedback">
-    <div class="sec-head"><h2>Feedback</h2>
-      <span class="meta">goes to LAN staff on Discord · attributed to your account · never public</span></div>
-
-    <div class="twocol">
-      <div>
-        <!-- Signed-out state: the prompt. -->
-        <div class="panel" id="fb-out">
-          <div class="head">Sign in to send feedback</div>
-          <div class="body prose">
-            <p>Feedback here is <b>attributed</b> — staff read it knowing who sent it,
-              and can follow up with you on Discord. Signing in shares only your
-              Discord username and ID; nothing is posted as you, anywhere.</p>
-            <p class="mt16"><a class="btn" href="/login" id="fb-signin">Sign in with Discord</a></p>
-            <p class="hint mt8">Discord asks you to share your username and ID only,
-              then brings you back to this section.</p>
-            <p class="formstat" id="fb-session-stat" role="status" aria-live="polite"></p>
-          </div>
-        </div>
-        <!-- Signed-in state: the form. -->
-        <div class="panel" id="fb-in" hidden>
-          <div class="body">
-            <form method="post" action="/api/feedback" id="fb-form">
-              <!-- Honeypot: off-screen rather than display:none, which some
-                   bots skip. A filled value is dropped with a 200. -->
-              <div style="position:absolute;left:-9999px" aria-hidden="true">
-                <label for="fb-website">Website</label>
-                <input id="fb-website" name="website" type="text" tabindex="-1" autocomplete="off">
-              </div>
-              <!-- Seconds the form was open; the endpoint rejects instant submits. -->
-              <input type="hidden" name="started" id="fb-started" value="0">
-              <span class="fb-id" id="fb-id"></span>
-              <div class="field">
-                <label for="fb-cat">What it's about</label>
-                <select id="fb-cat" name="category">
-                  <option value="event">The event — venue, schedule, format</option>
-                  <option value="site">This site — results, stats, corrections</option>
-                  <option value="next">Ideas and requests</option>
-                  <option value="other">Something else</option>
-                </select>
-              </div>
-              <div class="field">
-                <label for="fb-body">Your feedback</label>
-                <textarea id="fb-body" name="body" maxlength="2000" required
-                          placeholder="What worked, what didn't, what you would change&hellip;"></textarea>
-                <div class="hint">Max 2000 characters.</div>
-              </div>
-              <button class="btn" type="submit">Send feedback</button>
-              <div class="hint mt8" id="fb-result" role="status" aria-live="polite"></div>
-              <div class="fineprint">
-                Sent to a <b>private staff channel</b> on Discord with your Discord name
-                attached. Never shown on this site or anywhere public — you get this
-                confirmation line and nothing else. Limited to a few messages per hour.
-              </div>
-            </form>
-          </div>
-        </div>
-      </div>
-      <div>
-        <div class="panel">
-          <div class="head">Why sign in?</div>
-          <div class="body prose">
-            <p><b>So staff can answer.</b> Anonymous feedback can't be followed up,
-              and this event is small enough that every note gets read. Your Discord
-              name is the address a reply comes back to.</p>
-            <p class="hint mt8">Something urgent or mid-event? Say it in the
-              <a href="https://discord.gg/bDw2NmEFj2">WSDoD Discord</a> — it's faster.</p>
-          </div>
-        </div>
-        <div class="note-box mt16">
-          <b>Never public.</b> There is no feedback list, no ticket tracker, no status
-          page. What you write goes to staff and stops there.
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <footer class="split">
-    <div class="col">
-      <h2>What this is</h2>
-      <p>The World Series of Day of Defeat — a LAN for competitive DoD 1.3.
-        <span class="ed-line" data-ed="philly-2026 philly-2025">Philadelphia, second year running, on the KTP stack.</span><span class="ed-line" data-ed="philly-2027">Philadelphia again in 2027, at TAP Esports Center, on the KTP stack.</span></p>
-    </div>
-    <div class="col">
-      <h2>Elsewhere</h2>
-      <p><a href="https://ktpleague.gg/">KTP league</a> ·
-        <a href="https://discord.gg/bDw2NmEFj2">WSDoD Discord</a> ·
-        <a href="#feedback">Feedback</a></p>
-      <p><a href="https://ktpleague.gg/">KTP — Keep the Practice</a></p>
-      <p class="mt8"><span class="accent">See you at the next one.</span></p>
-    </div>
-    <div class="col">
-      <h2>Support KTP</h2>
-      <p>The servers, the anti-cheat and this site are paid for out of pocket.
-        <a href="https://github.com/sponsors/afraznein">Sponsor the infrastructure</a>.</p>
-    </div>
-</footer>
-
+  <!--backed-by-->
 </div>
+
+<!--site-footer-->
 
 <!-- MOCKUP-ONLY: demonstrates lan_settings.stats_published=0, the real gate.
      In production this is server-side — unpublished stats ship no markup at all. -->
@@ -2973,7 +2759,7 @@ field counts as pushing rather than failing:</span>
 <script id="lan-data-2025" type="application/json">{"days":[{"key":"group","label":"Group stage","avg":{"kd":1.0108,"kph":26.2639,"fph":5.8,"pool":72},"players":[{"n":"seanality","tm":"IcyHot","role":"Rifle","rs":"roster","ktpr":1.58,"m":5,"h":10,"k":331,"d":222,"kd":1.49,"kph":33.1,"fph":8.7,"fl":87},{"n":"vertex","tm":"IcyHot","role":"Rifle","rs":"roster","ktpr":1.57,"m":5,"h":10,"k":332,"d":234,"kd":1.42,"kph":33.2,"fph":5.7,"fl":57},{"n":"dorito","tm":"Thunder","role":"Rifle","rs":"roster","ktpr":1.56,"m":5,"h":10,"k":332,"d":242,"kd":1.37,"kph":33.2,"fph":7.0,"fl":70},{"n":"stealthlol","tm":"dicE","role":"Sniper","rs":"roster","ktpr":1.55,"m":5,"h":10,"k":333,"d":260,"kd":1.28,"kph":33.3,"fph":7.0,"fl":70},{"n":"taylor","tm":"Gskill","role":"Heavy","rs":"roster","ktpr":1.52,"m":5,"h":10,"k":327,"d":263,"kd":1.24,"kph":32.7,"fph":8.0,"fl":80},{"n":"ryanemo","tm":"Thunder","role":"Heavy","rs":"roster","ktpr":1.51,"m":5,"h":10,"k":325,"d":246,"kd":1.32,"kph":32.5,"fph":4.2,"fl":42},{"n":"sik","tm":"IcyHot","role":"3rd","rs":"roster","ktpr":1.49,"m":5,"h":10,"k":313,"d":229,"kd":1.37,"kph":31.3,"fph":5.9,"fl":59},{"n":"greetz","tm":"Gskill","role":"Rifle","rs":"roster","ktpr":1.48,"m":5,"h":10,"k":319,"d":263,"kd":1.21,"kph":31.9,"fph":8.3,"fl":83},{"n":"paintball","tm":"#under","role":"Rifle","rs":"roster","ktpr":1.48,"m":5,"h":10,"k":322,"d":277,"kd":1.16,"kph":32.2,"fph":5.9,"fl":59},{"n":"teamowner","tm":"Gskill","role":"3rd","rs":"roster","ktpr":1.46,"m":5,"h":10,"k":305,"d":222,"kd":1.37,"kph":30.5,"fph":8.5,"fl":85},{"n":"Riveroyster","tm":"ukz","role":"Rifle","rs":"roster","ktpr":1.4,"m":5,"h":10,"k":313,"d":289,"kd":1.08,"kph":31.3,"fph":4.4,"fl":44},{"n":"element","tm":"dicE","role":"Rifle","rs":"roster","ktpr":1.4,"m":5,"h":10,"k":303,"d":268,"kd":1.13,"kph":30.3,"fph":5.5,"fl":55},{"n":"cK","tm":"Thunder","role":"Rifle","rs":"roster","ktpr":1.4,"m":5,"h":10,"k":308,"d":282,"kd":1.09,"kph":30.8,"fph":8.7,"fl":87},{"n":"kroD","tm":"NoGo","role":"Heavy","rs":"roster","ktpr":1.39,"m":5,"h":10,"k":312,"d":289,"kd":1.08,"kph":31.2,"fph":7.0,"fl":70},{"n":"hildebrand","tm":"IcyHot","role":"Sniper","rs":"roster","ktpr":1.39,"m":5,"h":10,"k":286,"d":201,"kd":1.42,"kph":28.6,"fph":7.4,"fl":74},{"n":"gorilla","tm":"dicE","role":"Heavy","rs":"roster","ktpr":1.36,"m":5,"h":10,"k":293,"d":263,"kd":1.11,"kph":29.3,"fph":6.2,"fl":62},{"n":"Nicholson","tm":"ukz","role":"Sniper","rs":"roster","ktpr":1.35,"m":5,"h":10,"k":284,"d":207,"kd":1.37,"kph":28.4,"fph":4.2,"fl":42},{"n":"milo","tm":"Gskill","role":"Heavy","rs":"roster","ktpr":1.35,"m":5,"h":10,"k":281,"d":214,"kd":1.31,"kph":28.1,"fph":7.1,"fl":71},{"n":"motiv","tm":"Gskill","role":"Sniper","rs":"roster","ktpr":1.35,"m":5,"h":10,"k":279,"d":207,"kd":1.35,"kph":27.9,"fph":6.3,"fl":63},{"n":"Vic","tm":"Clinic","role":"Heavy","rs":"roster","ktpr":1.35,"m":5,"h":10,"k":290,"d":262,"kd":1.11,"kph":29.0,"fph":5.7,"fl":57},{"n":"gaul","tm":"Gskill","role":"Rifle","rs":"roster","ktpr":1.34,"m":5,"h":10,"k":297,"d":275,"kd":1.08,"kph":29.7,"fph":7.0,"fl":70},{"n":"Shmaltz","tm":"Clinic","role":"Heavy","rs":"roster","ktpr":1.34,"m":5,"h":10,"k":285,"d":247,"kd":1.15,"kph":28.5,"fph":5.3,"fl":53},{"n":"Savage","tm":"LATE","role":"Rifle","rs":"roster","ktpr":1.34,"m":5,"h":10,"k":283,"d":240,"kd":1.18,"kph":28.3,"fph":5.1,"fl":51},{"n":"jules","tm":"Thunder","role":"Heavy","rs":"roster","ktpr":1.33,"m":5,"h":10,"k":277,"d":213,"kd":1.3,"kph":27.7,"fph":6.3,"fl":63},{"n":"JaGGoN","tm":"Thunder","role":"Sniper","rs":"roster","ktpr":1.32,"m":5,"h":10,"k":267,"d":172,"kd":1.55,"kph":26.7,"fph":5.6,"fl":56},{"n":"Tomfoolery","tm":"Clinic","role":"Rifle","rs":"roster","ktpr":1.31,"m":5,"h":10,"k":271,"d":190,"kd":1.43,"kph":27.1,"fph":4.2,"fl":42},{"n":"dyelife","tm":"dicE","role":"Rifle","rs":"roster","ktpr":1.3,"m":5,"h":10,"k":290,"d":272,"kd":1.07,"kph":29.0,"fph":7.4,"fl":74},{"n":"monday","tm":"IcyHot","role":"Heavy","rs":"roster","ktpr":1.28,"m":5,"h":10,"k":270,"d":232,"kd":1.16,"kph":27.0,"fph":6.2,"fl":62},{"n":"Swave","tm":"Clinic","role":"Rifle","rs":"roster","ktpr":1.27,"m":5,"h":10,"k":297,"d":287,"kd":1.03,"kph":29.7,"fph":5.7,"fl":57},{"n":"The Bear","tm":"soul","role":"Rifle","rs":"roster","ktpr":1.27,"m":5,"h":10,"k":269,"d":239,"kd":1.13,"kph":26.9,"fph":7.0,"fl":70},{"n":"tilljim","tm":"#under","role":"3rd","rs":"roster","ktpr":1.25,"m":5,"h":10,"k":262,"d":227,"kd":1.15,"kph":26.2,"fph":6.2,"fl":62},{"n":"kanguhhh","tm":"IcyHot","role":"Heavy","rs":"roster","ktpr":1.24,"m":5,"h":10,"k":259,"d":219,"kd":1.18,"kph":25.9,"fph":5.0,"fl":50},{"n":"Allen","tm":"Clinic","role":"Sniper","rs":"roster","ktpr":1.22,"m":5,"h":10,"k":294,"d":293,"kd":1.0,"kph":29.4,"fph":6.0,"fl":60},{"n":"devin","tm":"#under","role":"Heavy","rs":"roster","ktpr":1.15,"m":5,"h":10,"k":283,"d":289,"kd":0.98,"kph":28.3,"fph":5.1,"fl":51},{"n":"patten","tm":"#under","role":"Sniper","rs":"roster","ktpr":1.13,"m":5,"h":10,"k":267,"d":206,"kd":1.3,"kph":26.7,"fph":3.2,"fl":32},{"n":"Candyman","tm":"Clinic","role":"3rd","rs":"roster","ktpr":1.12,"m":5,"h":10,"k":267,"d":267,"kd":1.0,"kph":26.7,"fph":8.1,"fl":81},{"n":"k4b00m","tm":"dicE","role":"Heavy","rs":"roster","ktpr":1.12,"m":5,"h":10,"k":260,"d":219,"kd":1.19,"kph":26.0,"fph":3.4,"fl":34},{"n":"mogers","tm":"ukz","role":"Heavy","rs":"roster","ktpr":1.08,"m":5,"h":10,"k":263,"d":268,"kd":0.98,"kph":26.3,"fph":4.7,"fl":47},{"n":"chi","tm":"#under","role":"Rifle","rs":"roster","ktpr":1.05,"m":5,"h":10,"k":258,"d":266,"kd":0.97,"kph":25.8,"fph":5.6,"fl":56},{"n":"chicagolegend","tm":"BestBuds","role":"Rifle","rs":"roster","ktpr":1.03,"m":5,"h":10,"k":247,"d":252,"kd":0.98,"kph":24.7,"fph":5.8,"fl":58},{"n":"tEa","tm":"NoGo","role":"Sniper","rs":"roster","ktpr":1.0,"m":5,"h":10,"k":274,"d":250,"kd":1.1,"kph":27.4,"fph":2.4,"fl":24},{"n":"Bromley","tm":"BestBuds","role":"Rifle","rs":"roster","ktpr":0.99,"m":5,"h":10,"k":253,"d":272,"kd":0.93,"kph":25.3,"fph":5.4,"fl":54},{"n":"jacksonL","tm":"soul","role":"Rifle","rs":"roster","ktpr":0.96,"m":5,"h":10,"k":273,"d":314,"kd":0.87,"kph":27.3,"fph":4.8,"fl":48},{"n":"Piff","tm":"NoGo","role":"3rd","rs":"roster","ktpr":0.95,"m":5,"h":10,"k":261,"d":296,"kd":0.88,"kph":26.1,"fph":5.1,"fl":51},{"n":"stamp","tm":"soul","role":"Heavy","rs":"roster","ktpr":0.93,"m":5,"h":10,"k":255,"d":264,"kd":0.97,"kph":25.5,"fph":3.4,"fl":34},{"n":"3SidedQuarter","tm":"soul","role":"Sniper","rs":"roster","ktpr":0.93,"m":5,"h":10,"k":251,"d":283,"kd":0.89,"kph":25.1,"fph":5.7,"fl":57},{"n":"ProstaR","tm":"ukz","role":"3rd","rs":"roster","ktpr":0.88,"m":5,"h":10,"k":247,"d":286,"kd":0.86,"kph":24.7,"fph":5.8,"fl":58},{"n":"warchyldd","tm":"dicE","role":"3rd","rs":"roster","ktpr":0.87,"m":5,"h":10,"k":236,"d":269,"kd":0.88,"kph":23.6,"fph":9.3,"fl":93},{"n":"Incite","tm":"LATE","role":"Heavy","rs":"roster","ktpr":0.86,"m":5,"h":10,"k":259,"d":317,"kd":0.82,"kph":25.9,"fph":4.7,"fl":47},{"n":"baronn","tm":"#under","role":"Heavy","rs":"roster","ktpr":0.83,"m":5,"h":10,"k":241,"d":289,"kd":0.83,"kph":24.1,"fph":9.3,"fl":93},{"n":"Hopper","tm":"BestBuds","role":"Heavy","rs":"roster","ktpr":0.83,"m":5,"h":10,"k":232,"d":272,"kd":0.85,"kph":23.2,"fph":5.1,"fl":51},{"n":"TheWarWithin","tm":"BestBuds","role":"Sniper","rs":"roster","ktpr":0.81,"m":5,"h":10,"k":255,"d":290,"kd":0.88,"kph":25.5,"fph":3.2,"fl":32},{"n":"shreddies","tm":"soul","role":"3rd","rs":"roster","ktpr":0.77,"m":5,"h":10,"k":232,"d":290,"kd":0.8,"kph":23.2,"fph":8.9,"fl":89},{"n":"Black Hawk","tm":"soul","role":"Heavy","rs":"roster","ktpr":0.76,"m":5,"h":10,"k":219,"d":244,"kd":0.9,"kph":21.9,"fph":3.4,"fl":34},{"n":"hypnotik","tm":"Leftovers","role":"Sniper","rs":"roster","ktpr":0.71,"m":5,"h":10,"k":214,"d":256,"kd":0.84,"kph":21.4,"fph":3.7,"fl":37},{"n":"Cory","tm":"ukz","role":"Rifle","rs":"roster","ktpr":0.7,"m":5,"h":10,"k":219,"d":285,"kd":0.77,"kph":21.9,"fph":7.3,"fl":73},{"n":"Polak","tm":"LATE","role":"Rifle","rs":"roster","ktpr":0.7,"m":5,"h":10,"k":230,"d":309,"kd":0.74,"kph":23.0,"fph":5.7,"fl":57},{"n":"hey hi","tm":"Leftovers","role":"Heavy","rs":"roster","ktpr":0.7,"m":5,"h":10,"k":266,"d":347,"kd":0.77,"kph":26.6,"fph":3.1,"fl":31},{"n":"eman","tm":"ukz","role":"Heavy","rs":"roster","ktpr":0.65,"m":5,"h":10,"k":206,"d":275,"kd":0.75,"kph":20.6,"fph":6.7,"fl":67},{"n":"Epyon","tm":"Leftovers","role":"3rd","rs":"roster","ktpr":0.64,"m":5,"h":10,"k":210,"d":284,"kd":0.74,"kph":21.0,"fph":5.8,"fl":58},{"n":"ddro","tm":"NoGo","role":"Rifle","rs":"roster","ktpr":0.63,"m":5,"h":10,"k":217,"d":305,"kd":0.71,"kph":21.7,"fph":7.7,"fl":77},{"n":"The Godfodder","tm":"BestBuds","role":"Heavy","rs":"roster","ktpr":0.61,"m":5,"h":10,"k":191,"d":248,"kd":0.77,"kph":19.1,"fph":4.0,"fl":40},{"n":"Miller","tm":"LATE","role":"3rd","rs":"roster","ktpr":0.56,"m":5,"h":10,"k":224,"d":351,"kd":0.64,"kph":22.4,"fph":7.9,"fl":79},{"n":"reptaR","tm":"Leftovers","role":"Rifle","rs":"roster","ktpr":0.56,"m":5,"h":10,"k":246,"d":407,"kd":0.6,"kph":24.6,"fph":5.4,"fl":54},{"n":"SirSnipeys","tm":"LATE","role":"Sniper","rs":"roster","ktpr":0.54,"m":5,"h":10,"k":209,"d":327,"kd":0.64,"kph":20.9,"fph":4.6,"fl":46},{"n":"fusioN","tm":"Thunder","role":"3rd","rs":"roster","ktpr":0.52,"m":5,"h":10,"k":176,"d":253,"kd":0.7,"kph":17.6,"fph":8.1,"fl":81},{"n":"Nein","tm":"LATE","role":"Heavy","rs":"roster","ktpr":0.48,"m":5,"h":10,"k":200,"d":305,"kd":0.66,"kph":20.0,"fph":3.3,"fl":33},{"n":"twist","tm":"NoGo","role":"Heavy","rs":"roster","ktpr":0.45,"m":5,"h":10,"k":190,"d":303,"kd":0.63,"kph":19.0,"fph":3.7,"fl":37},{"n":"matthew","tm":"NoGo","role":"Rifle","rs":"roster","ktpr":0.44,"m":5,"h":10,"k":192,"d":320,"kd":0.6,"kph":19.2,"fph":3.8,"fl":38},{"n":"BigBird","tm":"BestBuds","role":"3rd","rs":"roster","ktpr":0.43,"m":5,"h":10,"k":193,"d":340,"kd":0.57,"kph":19.3,"fph":4.3,"fl":43},{"n":"HLAH","tm":"Leftovers","role":"Rifle","rs":"roster","ktpr":0.42,"m":5,"h":10,"k":183,"d":323,"kd":0.57,"kph":18.3,"fph":5.8,"fl":58},{"n":"Khoi","tm":"Leftovers","role":"Rifle","rs":"roster","ktpr":0.41,"m":5,"h":10,"k":202,"d":383,"kd":0.53,"kph":20.2,"fph":5.6,"fl":56}],"maps":{}},{"key":"playoffs","label":"Playoffs","avg":{"kd":0.9399,"kph":24.6028,"fph":5.9819,"pool":72},"players":[{"n":"greetz","tm":"Gskill","role":"Rifle","rs":"roster","ktpr":1.55,"m":6,"h":12,"k":385,"d":293,"kd":1.31,"kph":32.1,"fph":8.0,"fl":96},{"n":"kroD","tm":"NoGo","role":"Heavy","rs":"roster","ktpr":1.5,"m":1,"h":2,"k":64,"d":55,"kd":1.16,"kph":32.0,"fph":11.5,"fl":23},{"n":"element","tm":"dicE","role":"Rifle","rs":"roster","ktpr":1.43,"m":7,"h":14,"k":416,"d":342,"kd":1.22,"kph":29.7,"fph":6.4,"fl":90},{"n":"Shmaltz","tm":"Clinic","role":"Heavy","rs":"roster","ktpr":1.42,"m":3,"h":6,"k":176,"d":142,"kd":1.24,"kph":29.3,"fph":7.3,"fl":44},{"n":"stealthlol","tm":"dicE","role":"Sniper","rs":"roster","ktpr":1.38,"m":7,"h":14,"k":399,"d":330,"kd":1.21,"kph":28.5,"fph":5.8,"fl":81},{"n":"reptaR","tm":"Leftovers","role":"Rifle","rs":"roster","ktpr":1.38,"m":1,"h":2,"k":74,"d":77,"kd":0.96,"kph":37.0,"fph":4.0,"fl":8},{"n":"jules","tm":"Thunder","role":"Heavy","rs":"roster","ktpr":1.34,"m":7,"h":14,"k":379,"d":292,"kd":1.3,"kph":27.1,"fph":6.9,"fl":97},{"n":"vertex","tm":"IcyHot","role":"Rifle","rs":"roster","ktpr":1.33,"m":6,"h":12,"k":342,"d":316,"kd":1.08,"kph":28.5,"fph":5.6,"fl":67},{"n":"taylor","tm":"Gskill","role":"Heavy","rs":"roster","ktpr":1.32,"m":6,"h":12,"k":329,"d":297,"kd":1.11,"kph":27.4,"fph":7.9,"fl":95},{"n":"gaul","tm":"Gskill","role":"Rifle","rs":"roster","ktpr":1.3,"m":6,"h":12,"k":343,"d":324,"kd":1.06,"kph":28.6,"fph":6.3,"fl":75},{"n":"Savage","tm":"LATE","role":"Rifle","rs":"roster","ktpr":1.29,"m":1,"h":2,"k":56,"d":40,"kd":1.4,"kph":28.0,"fph":3.0,"fl":6},{"n":"jacksonL","tm":"soul","role":"Rifle","rs":"roster","ktpr":1.29,"m":3,"h":6,"k":187,"d":187,"kd":1.0,"kph":31.2,"fph":9.5,"fl":57},{"n":"motiv","tm":"Gskill","role":"Sniper","rs":"roster","ktpr":1.27,"m":6,"h":12,"k":304,"d":230,"kd":1.32,"kph":25.3,"fph":6.8,"fl":81},{"n":"monday","tm":"IcyHot","role":"Heavy","rs":"roster","ktpr":1.27,"m":6,"h":12,"k":312,"d":272,"kd":1.15,"kph":26.0,"fph":4.8,"fl":57},{"n":"ryanemo","tm":"Thunder","role":"Heavy","rs":"roster","ktpr":1.25,"m":7,"h":14,"k":373,"d":343,"kd":1.09,"kph":26.6,"fph":4.4,"fl":61},{"n":"seanality","tm":"IcyHot","role":"Rifle","rs":"roster","ktpr":1.24,"m":6,"h":12,"k":310,"d":285,"kd":1.09,"kph":25.8,"fph":8.3,"fl":99},{"n":"tEa","tm":"NoGo","role":"Sniper","rs":"roster","ktpr":1.22,"m":1,"h":2,"k":59,"d":53,"kd":1.11,"kph":29.5,"fph":2.5,"fl":5},{"n":"milo","tm":"Gskill","role":"Heavy","rs":"roster","ktpr":1.21,"m":6,"h":12,"k":295,"d":262,"kd":1.13,"kph":24.6,"fph":6.8,"fl":81},{"n":"Epyon","tm":"Leftovers","role":"3rd","rs":"roster","ktpr":1.18,"m":1,"h":2,"k":54,"d":53,"kd":1.02,"kph":27.0,"fph":6.5,"fl":13},{"n":"dorito","tm":"Thunder","role":"Rifle","rs":"roster","ktpr":1.17,"m":7,"h":14,"k":369,"d":359,"kd":1.03,"kph":26.4,"fph":5.1,"fl":71},{"n":"ddro","tm":"NoGo","role":"Rifle","rs":"roster","ktpr":1.17,"m":1,"h":2,"k":50,"d":47,"kd":1.06,"kph":25.0,"fph":9.0,"fl":18},{"n":"Swave","tm":"Clinic","role":"Rifle","rs":"roster","ktpr":1.16,"m":3,"h":6,"k":180,"d":191,"kd":0.94,"kph":30.0,"fph":6.2,"fl":37},{"n":"Tomfoolery","tm":"Clinic","role":"Rifle","rs":"roster","ktpr":1.15,"m":3,"h":6,"k":138,"d":121,"kd":1.14,"kph":23.0,"fph":4.0,"fl":24},{"n":"paintball","tm":"#under","role":"Rifle","rs":"roster","ktpr":1.14,"m":3,"h":6,"k":163,"d":166,"kd":0.98,"kph":27.2,"fph":5.3,"fl":32},{"n":"JaGGoN","tm":"Thunder","role":"Sniper","rs":"roster","ktpr":1.13,"m":7,"h":14,"k":310,"d":247,"kd":1.26,"kph":22.1,"fph":5.1,"fl":72},{"n":"teamowner","tm":"Gskill","role":"3rd","rs":"roster","ktpr":1.12,"m":6,"h":12,"k":283,"d":265,"kd":1.07,"kph":23.6,"fph":8.8,"fl":106},{"n":"patten","tm":"#under","role":"Sniper","rs":"roster","ktpr":1.12,"m":3,"h":6,"k":130,"d":96,"kd":1.35,"kph":21.7,"fph":5.5,"fl":33},{"n":"hypnotik","tm":"Leftovers","role":"Sniper","rs":"roster","ktpr":1.1,"m":1,"h":2,"k":54,"d":55,"kd":0.98,"kph":27.0,"fph":3.5,"fl":7},{"n":"hildebrand","tm":"IcyHot","role":"Sniper","rs":"roster","ktpr":1.09,"m":6,"h":12,"k":291,"d":284,"kd":1.02,"kph":24.3,"fph":5.9,"fl":71},{"n":"devin","tm":"#under","role":"Heavy","rs":"roster","ktpr":1.07,"m":3,"h":6,"k":146,"d":145,"kd":1.01,"kph":24.3,"fph":6.2,"fl":37},{"n":"stamp","tm":"soul","role":"Heavy","rs":"roster","ktpr":1.05,"m":3,"h":6,"k":150,"d":155,"kd":0.97,"kph":25.0,"fph":5.7,"fl":34},{"n":"k4b00m","tm":"dicE","role":"Heavy","rs":"roster","ktpr":1.05,"m":7,"h":14,"k":324,"d":308,"kd":1.05,"kph":23.1,"fph":4.1,"fl":58},{"n":"Nicholson","tm":"ukz","role":"Sniper","rs":"roster","ktpr":1.0,"m":3,"h":6,"k":155,"d":126,"kd":1.23,"kph":25.8,"fph":1.7,"fl":10},{"n":"Piff","tm":"NoGo","role":"3rd","rs":"roster","ktpr":0.99,"m":1,"h":2,"k":55,"d":63,"kd":0.87,"kph":27.5,"fph":8.0,"fl":16},{"n":"Candyman","tm":"Clinic","role":"3rd","rs":"roster","ktpr":0.97,"m":3,"h":6,"k":155,"d":174,"kd":0.89,"kph":25.8,"fph":11.3,"fl":68},{"n":"dyelife","tm":"dicE","role":"Rifle","rs":"roster","ktpr":0.97,"m":7,"h":14,"k":346,"d":378,"kd":0.92,"kph":24.7,"fph":6.0,"fl":84},{"n":"Cory","tm":"ukz","role":"Rifle","rs":"roster","ktpr":0.96,"m":3,"h":6,"k":159,"d":183,"kd":0.87,"kph":26.5,"fph":4.7,"fl":28},{"n":"Incite","tm":"LATE","role":"Heavy","rs":"roster","ktpr":0.96,"m":1,"h":2,"k":54,"d":59,"kd":0.92,"kph":27.0,"fph":3.0,"fl":6},{"n":"chicagolegend","tm":"BestBuds","role":"Rifle","rs":"roster","ktpr":0.95,"m":1,"h":2,"k":50,"d":56,"kd":0.89,"kph":25.0,"fph":4.5,"fl":9},{"n":"chi","tm":"#under","role":"Rifle","rs":"roster","ktpr":0.95,"m":3,"h":6,"k":129,"d":131,"kd":0.98,"kph":21.5,"fph":5.3,"fl":32},{"n":"sik","tm":"IcyHot","role":"3rd","rs":"roster","ktpr":0.93,"m":6,"h":12,"k":312,"d":311,"kd":1.0,"kph":26.0,"fph":2.8,"fl":34},{"n":"Khoi","tm":"Leftovers","role":"Rifle","rs":"roster","ktpr":0.91,"m":1,"h":2,"k":57,"d":71,"kd":0.8,"kph":28.5,"fph":12.0,"fl":24},{"n":"shreddies","tm":"soul","role":"3rd","rs":"roster","ktpr":0.91,"m":3,"h":6,"k":157,"d":187,"kd":0.84,"kph":26.2,"fph":10.7,"fl":64},{"n":"Riveroyster","tm":"ukz","role":"Rifle","rs":"roster","ktpr":0.91,"m":3,"h":6,"k":145,"d":165,"kd":0.88,"kph":24.2,"fph":5.0,"fl":30},{"n":"matthew","tm":"NoGo","role":"Rifle","rs":"roster","ktpr":0.89,"m":1,"h":2,"k":48,"d":55,"kd":0.87,"kph":24.0,"fph":4.0,"fl":8},{"n":"Allen","tm":"Clinic","role":"Sniper","rs":"roster","ktpr":0.85,"m":3,"h":6,"k":159,"d":201,"kd":0.79,"kph":26.5,"fph":5.5,"fl":33},{"n":"Black Hawk","tm":"soul","role":"Heavy","rs":"roster","ktpr":0.84,"m":3,"h":6,"k":141,"d":167,"kd":0.84,"kph":23.5,"fph":5.7,"fl":34},{"n":"kanguhhh","tm":"IcyHot","role":"Heavy","rs":"roster","ktpr":0.84,"m":6,"h":12,"k":248,"d":270,"kd":0.92,"kph":20.7,"fph":5.4,"fl":65},{"n":"baronn","tm":"#under","role":"Heavy","rs":"roster","ktpr":0.84,"m":3,"h":6,"k":144,"d":173,"kd":0.83,"kph":24.0,"fph":9.2,"fl":55},{"n":"gorilla","tm":"dicE","role":"Heavy","rs":"roster","ktpr":0.83,"m":7,"h":14,"k":326,"d":376,"kd":0.87,"kph":23.3,"fph":4.1,"fl":58},{"n":"SirSnipeys","tm":"LATE","role":"Sniper","rs":"roster","ktpr":0.82,"m":1,"h":2,"k":46,"d":55,"kd":0.84,"kph":23.0,"fph":4.0,"fl":8},{"n":"mogers","tm":"ukz","role":"Heavy","rs":"roster","ktpr":0.82,"m":3,"h":6,"k":144,"d":177,"kd":0.81,"kph":24.0,"fph":4.2,"fl":25},{"n":"cK","tm":"Thunder","role":"Rifle","rs":"roster","ktpr":0.75,"m":7,"h":14,"k":319,"d":408,"kd":0.78,"kph":22.8,"fph":7.9,"fl":110},{"n":"Polak","tm":"LATE","role":"Rifle","rs":"roster","ktpr":0.7,"m":1,"h":2,"k":47,"d":55,"kd":0.85,"kph":23.5,"fph":2.0,"fl":4},{"n":"tilljim","tm":"#under","role":"3rd","rs":"roster","ktpr":0.68,"m":3,"h":6,"k":113,"d":138,"kd":0.82,"kph":18.8,"fph":7.3,"fl":44},{"n":"The Bear","tm":"soul","role":"Rifle","rs":"roster","ktpr":0.68,"m":3,"h":6,"k":127,"d":168,"kd":0.76,"kph":21.2,"fph":8.2,"fl":49},{"n":"3SidedQuarter","tm":"soul","role":"Sniper","rs":"roster","ktpr":0.68,"m":3,"h":6,"k":127,"d":169,"kd":0.75,"kph":21.2,"fph":6.5,"fl":39},{"n":"fusioN","tm":"Thunder","role":"3rd","rs":"roster","ktpr":0.66,"m":7,"h":14,"k":279,"d":363,"kd":0.77,"kph":19.9,"fph":8.2,"fl":115},{"n":"ProstaR","tm":"ukz","role":"3rd","rs":"roster","ktpr":0.66,"m":3,"h":6,"k":135,"d":173,"kd":0.78,"kph":22.5,"fph":2.7,"fl":16},{"n":"Vic","tm":"Clinic","role":"Heavy","rs":"roster","ktpr":0.66,"m":3,"h":6,"k":142,"d":205,"kd":0.69,"kph":23.7,"fph":6.2,"fl":37},{"n":"warchyldd","tm":"dicE","role":"3rd","rs":"roster","ktpr":0.65,"m":7,"h":14,"k":286,"d":385,"kd":0.74,"kph":20.4,"fph":8.1,"fl":113},{"n":"BigBird","tm":"BestBuds","role":"3rd","rs":"roster","ktpr":0.63,"m":1,"h":2,"k":46,"d":68,"kd":0.68,"kph":23.0,"fph":6.0,"fl":12},{"n":"Nein","tm":"LATE","role":"Heavy","rs":"roster","ktpr":0.57,"m":1,"h":2,"k":43,"d":53,"kd":0.81,"kph":21.5,"fph":1.5,"fl":3},{"n":"Hopper","tm":"BestBuds","role":"Heavy","rs":"roster","ktpr":0.57,"m":1,"h":2,"k":42,"d":64,"kd":0.66,"kph":21.0,"fph":4.5,"fl":9},{"n":"twist","tm":"NoGo","role":"Heavy","rs":"roster","ktpr":0.54,"m":1,"h":2,"k":38,"d":57,"kd":0.67,"kph":19.0,"fph":4.5,"fl":9},{"n":"TheWarWithin","tm":"BestBuds","role":"Sniper","rs":"roster","ktpr":0.51,"m":1,"h":2,"k":39,"d":62,"kd":0.63,"kph":19.5,"fph":5.5,"fl":11},{"n":"eman","tm":"ukz","role":"Heavy","rs":"roster","ktpr":0.49,"m":3,"h":6,"k":110,"d":173,"kd":0.64,"kph":18.3,"fph":3.8,"fl":23},{"n":"The Godfodder","tm":"BestBuds","role":"Heavy","rs":"roster","ktpr":0.47,"m":1,"h":2,"k":33,"d":49,"kd":0.67,"kph":16.5,"fph":3.5,"fl":7},{"n":"HLAH","tm":"Leftovers","role":"Rifle","rs":"roster","ktpr":0.46,"m":1,"h":2,"k":37,"d":62,"kd":0.6,"kph":18.5,"fph":16.5,"fl":33},{"n":"Miller","tm":"LATE","role":"3rd","rs":"roster","ktpr":0.43,"m":1,"h":2,"k":38,"d":68,"kd":0.56,"kph":19.0,"fph":5.0,"fl":10},{"n":"hey hi","tm":"Leftovers","role":"Heavy","rs":"roster","ktpr":0.43,"m":1,"h":2,"k":38,"d":68,"kd":0.56,"kph":19.0,"fph":4.0,"fl":8},{"n":"Bromley","tm":"BestBuds","role":"Rifle","rs":"roster","ktpr":0.42,"m":1,"h":2,"k":35,"d":61,"kd":0.57,"kph":17.5,"fph":5.0,"fl":10}],"maps":{}}],"coeff":{"flag":0.25,"div":2.25},"teams":[["IcyHot","icyHOT"],["Thunder","THUNDER"],["dicE","dicE"],["Gskill","gskiLL"],["#under","#under"],["ukz","ukz|"],["NoGo","NoGo"],["Clinic","#clinic"],["LATE","LATE"],["soul","soul!"],["BestBuds","BestBuds"],["Leftovers","Leftovers"]],"credit":{"name":"Jane","discord":"@lilajane","role":"compiled the 2025 statistics by hand"}}</script>
 <script id="awards-data" type="application/json">{"_source":["Category names adapted from the community's WIP awards list in the","DoD LAN 2025 stats workbook. Leaders are computed from lan-stats.json.","NOTHING HERE IS AWARDED -- every row is a proposal for staff to pick","from, and the leader shown is simply who tops that number today.","The \"mortar\" weapon was dropped: DODX slot 0 is the unresolved-weapon bucket and is named mortar, so world and fall deaths land there. DoD 1.3 has no player mortar.","The \"mortar\" weapon was dropped: DODX slot 0 is the unresolved-weapon bucket and is named mortar, so world and fall deaths land there. DoD 1.3 has no player mortar."],"status":"proposed","edition":"philly-2026","decided":[{"slug":"mvp-sat","title":"MVP · Saturday","blurb":"Highest KTPR of the group stage.","status":"proposed","top":[{"who":"hildebrand?","value":"1.440 KTPR","where":"icyHOT","rank":1},{"who":"baiko","value":"1.266 KTPR","where":"North Atlantic Treaty Org","as":"baiko ＃gubbe.se","rank":2},{"who":"Seanality","value":"1.256 KTPR","where":"icyHOT","rank":3},{"who":"piff","value":"1.241 KTPR","where":"Best Buds","as":"piff ＃4Monty","rank":4},{"who":"jules","value":"1.217 KTPR","where":"onLAN thunder","rank":5}],"leader":{"who":"hildebrand?","value":"1.440 KTPR","where":"icyHOT","rank":1}},{"slug":"mvp-sun","title":"MVP · Sunday","blurb":"Highest KTPR of the playoffs.","status":"proposed","top":[{"who":"bR0M","value":"1.365 KTPR","where":"Best Buds","as":"bR0M ＃wetya","rank":1},{"who":"Seanality","value":"1.339 KTPR","where":"icyHOT","rank":2},{"who":"baiko","value":"1.268 KTPR","where":"North Atlantic Treaty Org","as":"baiko ＃gubbe.se","rank":3},{"who":"vertex","value":"1.254 KTPR","where":"icyHOT","rank":4},{"who":"hey hi","value":"1.225 KTPR","where":"b Team","as":"hey hi <3 dustbin","rank":5}],"leader":{"who":"bR0M","value":"1.365 KTPR","where":"Best Buds","as":"bR0M ＃wetya","rank":1}},{"slug":"fragger","title":"The Fragger","blurb":"Most kills across the weekend.","status":"proposed","top":[{"who":"element","value":"750","where":"dicE","rank":1},{"who":"player","value":"684","where":"dicE","rank":2},{"who":"vertex","value":"684","where":"icyHOT","rank":2},{"who":"Savage¬","value":"654","where":"NoSoul","rank":4},{"who":"NoName^","value":"652","where":"North Atlantic Treaty Org","rank":5}],"leader":{"who":"element","value":"750","where":"dicE"}},{"slug":"flagger","title":"The Flagger","blurb":"Most flags across the weekend.","status":"proposed","top":[{"who":"Seanality","value":"159","where":"icyHOT","rank":1},{"who":"billbsod","value":"156","where":"Price is Right","rank":2},{"who":"Khoi","value":"146","where":"NoSoul","rank":3},{"who":"warchyld[dd]","value":"143","where":"dicE","rank":4},{"who":"kroD","value":"136","where":"Arrested Development","as":"kroD-","rank":5},{"who":"hypnotik_ 0_x","value":"136","where":"Price is Right","rank":5}],"leader":{"who":"Seanality","value":"159","where":"icyHOT"}},{"slug":"flags-rate","title":"Touch Grass","blurb":"Most flags per half — and he actually does. The Calebsod award.","status":"proposed","top":[{"who":"Seanality","value":"6.91 / half","where":"icyHOT","rank":1},{"who":"billbsod","value":"6.50 / half","where":"Price is Right","rank":2},{"who":"piff","value":"6.15 / half","where":"Best Buds","as":"piff ＃4Monty","rank":3},{"who":"Khoi","value":"6.08 / half","where":"NoSoul","rank":4},{"who":"kroD","value":"5.67 / half","where":"Arrested Development","as":"kroD-","rank":5},{"who":"hypnotik_ 0_x","value":"5.67 / half","where":"Price is Right","rank":5}],"leader":{"who":"Seanality","value":"6.91 / half","where":"icyHOT"}},{"slug":"kd","title":"K/D Is Life","blurb":"Highest kill/death ratio, 20 halves minimum.","status":"proposed","top":[{"who":"hildebrand?","value":"1.73 K/D","where":"icyHOT","rank":1},{"who":"jules","value":"1.40 K/D","where":"onLAN thunder","rank":2},{"who":"vertex","value":"1.38 K/D","where":"icyHOT","rank":3},{"who":"LaNGoNdd","value":"1.32 K/D","where":"onLAN thunder","rank":4},{"who":"NoName^","value":"1.31 K/D","where":"North Atlantic Treaty Org","rank":5}],"leader":{"who":"hildebrand?","value":"1.73 K/D","where":"icyHOT"}},{"slug":"breaks","title":"Party Pooper","blurb":"Most enemy captures broken up.","status":"proposed","top":[{"who":"nicholson","value":"20","where":"Arrested Development","rank":1},{"who":"TillJim","value":"16","where":"Arrested Development","as":"SilverPlayer","rank":2},{"who":"player","value":"14","where":"dicE","rank":3},{"who":"Hub","value":"12","where":"North Atlantic Treaty Org","rank":4},{"who":"m00cat :D","value":"12","where":"dicE","rank":4}],"leader":{"who":"nicholson","value":"20","where":"Arrested Development"}},{"slug":"assists","title":"The Setup Man","blurb":"Most assists.","status":"proposed","top":[{"who":"p12","value":"144","where":"Arrested Development","as":"p12 ＃7-33","rank":1},{"who":"baiko","value":"131","where":"North Atlantic Treaty Org","as":"baiko ＃gubbe.se","rank":2},{"who":"incite[bc]","value":"131","where":"Arrested Development","rank":2},{"who":"kanguhhh?!","value":"128","where":"icyHOT","rank":4},{"who":"m00cat :D","value":"127","where":"dicE","rank":5}],"leader":{"who":"p12","value":"144","where":"Arrested Development","as":"p12 ＃7-33"}},{"slug":"headshots","title":"Straight Between The Eyes","blurb":"Most headshot kills.","status":"proposed","top":[{"who":"player","value":"141","where":"dicE","rank":1},{"who":"billbsod","value":"133","where":"Price is Right","rank":2},{"who":"jules","value":"132","where":"onLAN thunder","rank":3},{"who":"nein","value":"121","where":"Price is Right","as":"nein_","rank":4},{"who":"nightmare","value":"120","where":"North Atlantic Treaty Org","as":"nightmare＃old","rank":5}],"leader":{"who":"player","value":"141","where":"dicE"}},{"slug":"prone","title":"Carpet Inspector","blurb":"Most time on the deck — someone has to check it. The Milo award.","status":"proposed","top":[{"who":"Kevs Dolmetscher","value":"17:44","where":"Uncle Rico's Time Machine","rank":1},{"who":"incite[bc]","value":"14:53","where":"Arrested Development","rank":2},{"who":"nicholson","value":"12:04","where":"Arrested Development","rank":3},{"who":"omenayr","value":"10:27","where":"onLAN thunder","as":"1337$k337","rank":4},{"who":"bR0M","value":"9:21","where":"Best Buds","as":"bR0M ＃wetya","rank":5}],"leader":{"who":"Kevs Dolmetscher","value":"17:44","where":"Uncle Rico's Time Machine"}},{"slug":"restraining","title":"Restraining Order","blurb":"Most kills on one specific opponent, all weekend. piff and kroD killed each other 130 times.","status":"proposed","top":[{"who":"NoName^","value":"69","where":"North Atlantic Treaty Org · v warchyld[dd]","rank":1},{"who":"piff","value":"68","where":"Best Buds · v kroD","rank":2},{"who":"warchyld[dd]","value":"66","where":"dicE · v Khoi","rank":3},{"who":"player","value":"66","where":"dicE · v Hub","rank":3},{"who":"kroD","value":"62","where":"Arrested Development · v piff","rank":5},{"who":"Hub","value":"62","where":"North Atlantic Treaty Org · v player","rank":5}],"leader":{"rank":1,"who":"NoName^","value":"69","where":"North Atlantic Treaty Org · v warchyld[dd]"},"tied":null},{"slug":"melee","title":"Welcome to Philly","blurb":"Most melee kills all weekend — spade, knife, bayonet and rifle butt. The whole event produced 68 of them.","status":"proposed","top":[{"rank":1,"who":"hey hi","value":"10","where":"b Team","as":"hey hi <3 dustbin"},{"rank":2,"who":"reppoĦ","value":"9","where":"Best Buds"},{"rank":3,"who":"Khoi","value":"6","where":"NoSoul"},{"rank":4,"who":"m00cat :D","value":"5","where":"dicE"},{"rank":5,"who":"ian","value":"3","where":"onLAN thunder","as":"bonchon"},{"rank":5,"who":"Ke:>^1.de","value":"3","where":"Uncle Rico's Time Machine"},{"rank":5,"who":"warchyld[dd]","value":"3","where":"dicE"}],"leader":{"rank":1,"who":"hey hi","value":"10","where":"b Team","as":"hey hi <3 dustbin"},"tied":null}],"positions":{"title":"Best six by position","blurb":"Top KTPR at each position — two rifles, two heavies, a 3rd and a sniper, the way a roster is built.","rows":[{"role":"Rifle #1","who":"vertex","value":"1.254 KTPR","where":"Sun · icyHOT"},{"role":"Heavy #1","who":"piff","value":"1.241 KTPR","where":"Sat · Best Buds"},{"role":"3rd","who":"bR0M","value":"1.365 KTPR","where":"Sun · Best Buds"},{"role":"Rifle #2","who":"nicholson","value":"1.195 KTPR","where":"Sat · Arrested Development"},{"role":"Heavy #2","who":"jules","value":"1.217 KTPR","where":"Sat · onLAN thunder"},{"role":"Sniper","who":"hildebrand?","value":"1.440 KTPR","where":"Sat · icyHOT"}],"status":"proposed"},"single_match":[{"slug":"helping-hand","title":"Helping Hand","blurb":"Most assists in a single match. HUD — the match record has no assists at all.","status":"proposed","top":[{"who":"sTarK_ x_0","value":"23","where":"saints2_b3e · Sat · v Uncle Rico's Time Machine","as":"sTarK_ x_0 <3＃77","rank":1},{"who":"incite[bc]","value":"21","where":"harrington · Sat · v b Team","rank":2},{"who":"s i k","value":"20","where":"lennon5_b1 · Sat · v Arrested Development","as":"s i k <3 n a t","rank":3},{"who":"baiko","value":"20","where":"lennon5_b1 · Sat · v Uncle Rico's Time Machine","as":"baiko ＃gubbe.se","rank":3},{"who":"kanguhhh?!","value":"19","where":"armory_b6 · Sun · v Arrested Development","rank":5}],"leader":{"who":"sTarK_ x_0","value":"23","where":"saints2_b3e · Sat · v Uncle Rico's Time Machine","as":"sTarK_ x_0 <3＃77","ties":1},"tied":null},{"slug":"amazon","title":"Amazon Delivery","blurb":"Most grenade kills in a single match. Match record.","status":"proposed","top":[{"who":"cK","value":"30","where":"lennon5_b1 · Sun · v Price is Right","as":"cK- ＃phillylan2026","rank":1},{"who":"s i k","value":"26","where":"lennon5_b1 · Sat · v Arrested Development","as":"s i k <3 n a t","rank":2},{"who":"vertex","value":"23","where":"harrington · Sun · v Price is Right","rank":3},{"who":"LaNGoNdd","value":"21","where":"armory_b6 · Sat · v b Team","rank":4},{"who":"warchyld[dd]","value":"19","where":"harrington · Sat · v North Atlantic Treaty Org","rank":5},{"who":"TillJim","value":"19","where":"harrington · Sat · v b Team","rank":5}],"leader":{"who":"cK","value":"30","where":"lennon5_b1 · Sun · v Price is Right","as":"cK- ＃phillylan2026","ties":1},"tied":null},{"slug":"benedict","title":"Benedict Arnold","blurb":"Most team kills in a single match. Match record.","status":"proposed","top":[{"who":"Ke:>^1.de","value":"6","where":"armory_b6 · Sat · v icyHOT","rank":1},{"who":"element","value":"5","where":"lennon5_b1 · Sat · v NoSoul","rank":2},{"who":"Hub","value":"5","where":"harrington · Sat · v dicE","rank":2},{"who":"cK","value":"5","where":"harrington · Sat · v NoSoul","as":"cK- ＃phillylan2026","rank":2},{"who":"warchyld[dd]","value":"5","where":"anzio · Sat · v icyHOT","rank":2},{"who":"Gorilla[bc]","value":"5","where":"harrington · Sun · v NoSoul","rank":2}],"leader":{"who":"Ke:>^1.de","value":"6","where":"armory_b6 · Sat · v icyHOT","ties":1},"tied":null},{"slug":"dont-touch","title":"Don't Touch Me","blurb":"Least damage taken in a full match. HUD — the match record logs damage dealt only.","status":"proposed","top":[{"who":"hildebrand?","value":"2,841","where":"thunder2 · Sat · v b Team","rank":1},{"who":"ian","value":"3,844","where":"anzio · Sat · v North Atlantic Treaty Org","as":"bonchon","rank":2},{"who":"arachnid","value":"4,765","where":"armory_b6 · Sun · v Uncle Rico's Time Machine","rank":3},{"who":"jules","value":"4,859","where":"thunder2 · Sat · v Uncle Rico's Time Machine","rank":4},{"who":"LaNGoNdd","value":"5,019","where":"thunder2 · Sat · v Uncle Rico's Time Machine","rank":5}],"leader":{"who":"hildebrand?","value":"2,841","where":"thunder2 · Sat · v b Team","ties":1},"tied":null},{"slug":"hurt-me","title":"Hurt Me Daddy","blurb":"Most deaths in a single match. Match record.","status":"proposed","top":[{"who":"Ke:>^1.de","value":"77","where":"lennon5_b1 · Sat · v North Atlantic Treaty Org","rank":1},{"who":"tokih","value":"76","where":"harrington · Sun · v Best Buds","rank":2},{"who":"billbsod","value":"74","where":"harrington · Sun · v icyHOT","rank":3},{"who":"nomistizzle","value":"73","where":"lennon5_b1 · Sun · v Best Buds","rank":4},{"who":"Jee","value":"72","where":"saints2_b3e · Sun · v b Team","as":"Jee ＃22e＃minou","rank":5}],"leader":{"who":"Ke:>^1.de","value":"77","where":"lennon5_b1 · Sat · v North Atlantic Treaty Org","ties":1},"tied":null},{"slug":"tourist","title":"Difficulty: Tourist","blurb":"Best K/D in a single match, 30-kill minimum. Match record.","status":"proposed","top":[{"who":"hildebrand?","value":"5.15 K/D (67-13)","where":"thunder2 · Sat · v b Team","rank":1},{"who":"stealthlol","value":"2.78 K/D (75-27)","where":"thunder2 · Sat · v Arrested Development","rank":2},{"who":"ian","value":"2.45 K/D (49-20)","where":"thunder2 · Sat · v Uncle Rico's Time Machine","rank":3},{"who":"NoName^","value":"2.27 K/D (75-33)","where":"saints2_b3e · Sun · v dicE","rank":4},{"who":"jules","value":"2.26 K/D (79-35)","where":"railroad2_s9a · Sun · v Best Buds","rank":5}],"leader":{"who":"hildebrand?","value":"5.15 K/D (67-13)","where":"thunder2 · Sat · v b Team"},"tied":null},{"slug":"horizontal","title":"Professional Horizontal","blurb":"Most time prone in a single match. HUD — nothing else measured prone.","status":"proposed","top":[{"who":"Kevs Dolmetscher","value":"4:23","where":"harrington · Sat · v Price is Right","rank":1},{"who":"jules","value":"3:23","where":"railroad2_s9a · Sun · v Best Buds","rank":2},{"who":"bR0M","value":"3:11","where":"lennon5_b1 · Sat · v onLAN thunder","as":"bR0M ＃wetya","rank":3},{"who":"incite[bc]","value":"3:09","where":"lennon5_b1 · Sat · v icyHOT","rank":4},{"who":"Hub","value":"3:08","where":"lennon5_b1 · Sun · v dicE","rank":5}],"leader":{"who":"Kevs Dolmetscher","value":"4:23","where":"harrington · Sat · v Price is Right","ties":1},"tied":null},{"slug":"headhunter","title":"Headhunter","blurb":"Most headshot kills in a single match. Match record.","status":"proposed","top":[{"who":"bR0M","value":"20","where":"anzio · Sat · v b Team","as":"bR0M ＃wetya","rank":1},{"who":"nein","value":"19","where":"railroad2_s9a · Sun · v b Team","as":"nein_","rank":2},{"who":"Ke:>^1.de","value":"19","where":"armory_b6 · Sun · v NoSoul","rank":2},{"who":"element","value":"19","where":"armory_b6 · Sun · v Arrested Development","rank":2},{"who":"jules","value":"18","where":"armory_b6 · Sat · v b Team","rank":5},{"who":"billbsod","value":"18","where":"armory_b6 · Sat · v dicE","rank":5},{"who":"e p y o n","value":"18","where":"thunder2 · Sat · v icyHOT","rank":5},{"who":"m00cat :D","value":"18","where":"harrington · Sun · v NoSoul","rank":5}],"leader":{"who":"bR0M","value":"20","where":"anzio · Sat · v b Team","as":"bR0M ＃wetya","ties":1},"tied":null},{"slug":"sponge","title":"Human Shield","blurb":"Most damage taken in a single match. HUD — the match record logs damage dealt only.","status":"proposed","top":[{"who":"SirSnipeys","value":"13,406","where":"harrington · Sat · v Price is Right","rank":1},{"who":"o[bb]y","value":"12,878","where":"thunder2 · Sat · v icyHOT","rank":2},{"who":"billbsod","value":"12,751","where":"harrington · Sun · v icyHOT","rank":3},{"who":"nein","value":"12,738","where":"harrington · Sun · v icyHOT","as":"nein_","rank":4},{"who":"Ke:>^1.de","value":"12,562","where":"lennon5_b1 · Sat · v North Atlantic Treaty Org","rank":5}],"leader":{"who":"SirSnipeys","value":"13,406","where":"harrington · Sat · v Price is Right","ties":1},"tied":null},{"slug":"one-man","title":"One Man Army","blurb":"Most kills in a single match. Match record.","status":"proposed","top":[{"who":"sTarK_ x_0","value":"86","where":"saints2_b3e · Sun · v Uncle Rico's Time Machine","as":"sTarK_ x_0 <3＃77","rank":1},{"who":"cK","value":"84","where":"harrington · Sun · v Price is Right","as":"cK- ＃phillylan2026","rank":2},{"who":"vertex","value":"83","where":"railroad2_s9a · Sun · v Price is Right","rank":3},{"who":"nomistizzle","value":"80","where":"harrington · Sat · v Uncle Rico's Time Machine","rank":4},{"who":"piff","value":"79","where":"lennon5_b1 · Sun · v Price is Right","as":"piff ＃4Monty","rank":5},{"who":"jules","value":"79","where":"railroad2_s9a · Sun · v Best Buds","rank":5},{"who":"Savage¬","value":"79","where":"armory_b6 · Sun · v Price is Right","rank":5}],"leader":{"who":"sTarK_ x_0","value":"86","where":"saints2_b3e · Sun · v Uncle Rico's Time Machine","as":"sTarK_ x_0 <3＃77","ties":1},"tied":null},{"slug":"damage","title":"Heavy Hitter","blurb":"Most damage dealt in a single match. Match record.","status":"proposed","top":[{"who":"vertex","value":"14,038","where":"railroad2_s9a · Sun · v Price is Right","rank":1},{"who":"cK","value":"13,930","where":"lennon5_b1 · Sun · v Price is Right","as":"cK- ＃phillylan2026","rank":2},{"who":"NoName^","value":"13,816","where":"saints2_b3e · Sun · v dicE","rank":3},{"who":"Savage¬","value":"13,580","where":"armory_b6 · Sun · v Price is Right","rank":4},{"who":"element","value":"13,430","where":"railroad2_s9a · Sun · v NoSoul","rank":5}],"leader":{"who":"vertex","value":"14,038","where":"railroad2_s9a · Sun · v Price is Right","ties":1},"tied":null},{"slug":"streak","title":"On A Tear","blurb":"Longest kill streak in a single match. Match record — rebuilt from the frag log, not read off the HUD.","status":"proposed","top":[{"who":"Seanality","value":"14","where":"thunder2 · Sat · v b Team","rank":1},{"who":"hildebrand?","value":"13","where":"armory_b6 · Sat · v Uncle Rico's Time Machine","rank":2},{"who":"jules","value":"13","where":"thunder2 · Sat · v Uncle Rico's Time Machine","rank":2},{"who":"Polak","value":"12","where":"anzio · Sat · v b Team","rank":4},{"who":"ddorito","value":"11","where":"railroad2_s9a · Sun · v Best Buds","rank":5},{"who":"ian","value":"11","where":"thunder2 · Sat · v Uncle Rico's Time Machine","as":"bonchon","rank":5},{"who":"LaNGoNdd","value":"11","where":"railroad2_s9a · Sun · v NoSoul","rank":5}],"leader":{"who":"Seanality","value":"14","where":"thunder2 · Sat · v b Team","ties":1},"tied":null}],"vote":[{"slug":"rookies","title":"Best Rookie","blurb":"First World Series, played like it wasn't. The Asani award.","status":"proposed"},{"slug":"carry","title":"Carry Us, Daddy","blurb":"Held a team together on their back. The PDX award.","status":"proposed"},{"slug":"losing","title":"Best On A Losing Team","blurb":"The performance that deserved a better result.","status":"proposed"},{"slug":"improved","title":"Most Improved","blurb":"Turned up a different player to last year.","status":"proposed"}],"ballots":[{"slug":"rookies","title":"Best Rookie","blurb":"First World Series, played like it wasn't. The Asani award.","criteria":["Played Philly 2026","Their name does not appear on a 2025 roster","Their SteamID does not appear on a 2025 roster either","Sorted by team, then by name"],"how":"Eligibility is a starting point, not a verdict. SteamID alone is not enough — people play on house machines under whatever account is to hand, so a returning player can turn up with an id 2025 never saw. Name alone is not enough either. A player is a rookie here only when both miss. Staff can add or remove anyone before voting opens.","eligible":[{"name":"p12","team":"Arrested Development","note":null},{"name":"steve","team":"b Team","note":null},{"name":"Ho0liii","team":"North Atlantic Treaty Org","note":null},{"name":"Hub","team":"North Atlantic Treaty Org","note":null},{"name":"nightmare","team":"North Atlantic Treaty Org","note":null},{"name":"NoName^","team":"North Atlantic Treaty Org","note":null},{"name":"Sq =)))","team":"North Atlantic Treaty Org","note":null},{"name":"arachnid","team":"NoSoul","note":null},{"name":"Bausch","team":"NoSoul","note":null},{"name":"yayme","team":"NoSoul","note":null},{"name":"ian","team":"onLAN thunder","note":null},{"name":"billbsod","team":"Price is Right","note":null},{"name":"nomistizzle","team":"Price is Right","note":null},{"name":"tokih","team":"Price is Right","note":null},{"name":"Jee","team":"Uncle Rico's Time Machine","note":null},{"name":"Ke:>^1.de","team":"Uncle Rico's Time Machine","note":null},{"name":"Kevs Dolmetscher","team":"Uncle Rico's Time Machine","note":null},{"name":"zamp0lit","team":"Uncle Rico's Time Machine","note":null}],"counts":["43 returning from 2025"],"status":"proposed"},{"slug":"carry","title":"Carry Us, Daddy","blurb":"Held a team together on their back. The PDX award.","criteria":["Played Philly 2026","Weekend K/D of at least 1.0","K/D is weekend kills over weekend deaths, both days combined","Minimum halves played: 0","Sorted by team, then by name"],"how":"Carrying is not a statistic, so this shortlist is only who finished the weekend above water — the vote decides who was holding a team up. It is derived from the published board: change the stats and this list changes with them.","eligible":[{"name":"nicholson","team":"Arrested Development","note":"1.06 K/D"},{"name":"patten","team":"Arrested Development","note":"1.11 K/D"},{"name":"TillJim","team":"Arrested Development","note":"1.14 K/D"},{"name":"bR0M","team":"Best Buds","note":"1.13 K/D"},{"name":"cK","team":"Best Buds","note":"1.04 K/D"},{"name":"piff","team":"Best Buds","note":"1.17 K/D"},{"name":"Polak","team":"Best Buds","note":"1.19 K/D"},{"name":"element","team":"dicE","note":"1.16 K/D"},{"name":"Gorilla[bc]","team":"dicE","note":"1.01 K/D"},{"name":"m00cat :D","team":"dicE","note":"1.09 K/D"},{"name":"player","team":"dicE","note":"1.22 K/D"},{"name":"stealthlol","team":"dicE","note":"1.18 K/D"},{"name":"hildebrand?","team":"icyHOT","note":"1.73 K/D"},{"name":"kanguhhh?!","team":"icyHOT","note":"1.16 K/D"},{"name":"monday","team":"icyHOT","note":"1.25 K/D"},{"name":"s i k","team":"icyHOT","note":"1.22 K/D"},{"name":"Seanality","team":"icyHOT","note":"1.26 K/D"},{"name":"vertex","team":"icyHOT","note":"1.38 K/D"},{"name":"baiko","team":"North Atlantic Treaty Org","note":"1.15 K/D"},{"name":"nightmare","team":"North Atlantic Treaty Org","note":"1.05 K/D"},{"name":"NoName^","team":"North Atlantic Treaty Org","note":"1.31 K/D"},{"name":"Sq =)))","team":"North Atlantic Treaty Org","note":"1.04 K/D"},{"name":"arachnid","team":"NoSoul","note":"1.15 K/D"},{"name":"CrankinHawg","team":"NoSoul","note":"1.08 K/D"},{"name":"Savage¬","team":"NoSoul","note":"1.22 K/D"},{"name":"yayme","team":"NoSoul","note":"1.02 K/D"},{"name":"ddorito","team":"onLAN thunder","note":"1.20 K/D"},{"name":"ian","team":"onLAN thunder","note":"1.25 K/D"},{"name":"jules","team":"onLAN thunder","note":"1.40 K/D"},{"name":"LaNGoNdd","team":"onLAN thunder","note":"1.32 K/D"},{"name":"mogers","team":"onLAN thunder","note":"1.00 K/D"},{"name":"omenayr","team":"onLAN thunder","note":"1.12 K/D"},{"name":"cory?","team":"Price is Right","note":"1.01 K/D"}],"counts":["61 players on the 2026 board"],"status":"proposed"},{"slug":"losing","title":"Best On A Losing Team","blurb":"The performance that deserved a better result.","criteria":["Played Philly 2026","Weekend K/D of at least 1.0","Not on North Atlantic Treaty Org — they won it, so nobody there was on a losing team","Minimum halves played: 0","Sorted by team, then by name"],"how":"The same floor as Carry Us with the winning company struck out. Losing here means the weekend, not a single match — a company that lost the final still lost it.","eligible":[{"name":"nicholson","team":"Arrested Development","note":"1.06 K/D"},{"name":"patten","team":"Arrested Development","note":"1.11 K/D"},{"name":"TillJim","team":"Arrested Development","note":"1.14 K/D"},{"name":"bR0M","team":"Best Buds","note":"1.13 K/D"},{"name":"cK","team":"Best Buds","note":"1.04 K/D"},{"name":"piff","team":"Best Buds","note":"1.17 K/D"},{"name":"Polak","team":"Best Buds","note":"1.19 K/D"},{"name":"element","team":"dicE","note":"1.16 K/D"},{"name":"Gorilla[bc]","team":"dicE","note":"1.01 K/D"},{"name":"m00cat :D","team":"dicE","note":"1.09 K/D"},{"name":"player","team":"dicE","note":"1.22 K/D"},{"name":"stealthlol","team":"dicE","note":"1.18 K/D"},{"name":"hildebrand?","team":"icyHOT","note":"1.73 K/D"},{"name":"kanguhhh?!","team":"icyHOT","note":"1.16 K/D"},{"name":"monday","team":"icyHOT","note":"1.25 K/D"},{"name":"s i k","team":"icyHOT","note":"1.22 K/D"},{"name":"Seanality","team":"icyHOT","note":"1.26 K/D"},{"name":"vertex","team":"icyHOT","note":"1.38 K/D"},{"name":"arachnid","team":"NoSoul","note":"1.15 K/D"},{"name":"CrankinHawg","team":"NoSoul","note":"1.08 K/D"},{"name":"Savage¬","team":"NoSoul","note":"1.22 K/D"},{"name":"yayme","team":"NoSoul","note":"1.02 K/D"},{"name":"ddorito","team":"onLAN thunder","note":"1.20 K/D"},{"name":"ian","team":"onLAN thunder","note":"1.25 K/D"},{"name":"jules","team":"onLAN thunder","note":"1.40 K/D"},{"name":"LaNGoNdd","team":"onLAN thunder","note":"1.32 K/D"},{"name":"mogers","team":"onLAN thunder","note":"1.00 K/D"},{"name":"omenayr","team":"onLAN thunder","note":"1.12 K/D"},{"name":"cory?","team":"Price is Right","note":"1.01 K/D"}],"counts":["4 struck out on North Atlantic Treaty Org"],"status":"proposed"},{"slug":"improved","title":"Most Improved","blurb":"Turned up a different player to last year.","criteria":["Played Philly 2025 and Philly 2026","2026 weekend K/D higher than their 2025 K/D, by more than 0.00","2025 K/D is group stage and playoffs combined, from Jane's workbook","Matched across years by SteamID on the 2025 roster, then by name","Sorted by team, then by name"],"how":"The one vote category the numbers can narrow. 43 players were at both LANs and 28 of them improved. 3 returning players have no 2025 K/D on record and are not listed: LaNGoNdd, omenayr, sTarK_ x_0. The 2025 workbook records no SteamIDs, so the link to a 2025 K/D is the roster name — where the board used a different name to the roster and nothing corroborates the pair, the player is left off rather than guessed at.","eligible":[{"name":"TillJim","team":"Arrested Development","note":"1.03 → 1.14 K/D"},{"name":"e p y o n","team":"b Team","note":"0.78 → 1.00 K/D"},{"name":"hey hi","team":"b Team","note":"0.73 → 0.89 K/D"},{"name":"o[bb]y","team":"b Team","note":"0.66 → 0.79 K/D"},{"name":"тωὶﮐт","team":"b Team","note":"0.63 → 0.72 K/D"},{"name":"3SidedQuarter","team":"Best Buds","note":"0.84 → 0.91 K/D"},{"name":"bR0M","team":"Best Buds","note":"0.86 → 1.13 K/D"},{"name":"cK","team":"Best Buds","note":"0.91 → 1.04 K/D"},{"name":"piff","team":"Best Buds","note":"0.88 → 1.17 K/D"},{"name":"Polak","team":"Best Buds","note":"0.76 → 1.19 K/D"},{"name":"reppoĦ","team":"Best Buds","note":"0.81 → 0.89 K/D"},{"name":"Gorilla[bc]","team":"dicE","note":"0.97 → 1.01 K/D"},{"name":"player","team":"dicE","note":"1.21 → 1.22 K/D"},{"name":"hildebrand?","team":"icyHOT","note":"1.19 → 1.73 K/D"},{"name":"kanguhhh?!","team":"icyHOT","note":"1.04 → 1.16 K/D"},{"name":"monday","team":"icyHOT","note":"1.16 → 1.25 K/D"},{"name":"s i k","team":"icyHOT","note":"1.16 → 1.22 K/D"},{"name":"vertex","team":"icyHOT","note":"1.23 → 1.38 K/D"},{"name":"baiko","team":"North Atlantic Treaty Org","note":"0.99 → 1.15 K/D"},{"name":"CrankinHawg","team":"NoSoul","note":"0.97 → 1.08 K/D"},{"name":"Khoi","team":"NoSoul","note":"0.57 → 0.71 K/D"},{"name":"Savage¬","team":"NoSoul","note":"1.21 → 1.22 K/D"},{"name":"ddorito","team":"onLAN thunder","note":"1.17 → 1.20 K/D"},{"name":"jules","team":"onLAN thunder","note":"1.30 → 1.40 K/D"},{"name":"mogers","team":"onLAN thunder","note":"0.92 → 1.00 K/D"},{"name":"cory?","team":"Price is Right","note":"0.81 → 1.01 K/D"},{"name":"nein","team":"Price is Right","note":"0.68 → 0.71 K/D"},{"name":"HLAH","team":"Uncle Rico's Time Machine","note":"0.57 → 0.87 K/D"}],"counts":["43 played both LANs"],"status":"proposed"}]}</script>
 <script id="player-names" type="application/json">{"iH.hildebrand?":"hildebrand?","****JTM   jules":"jules","[bb] piff ＃4Monty":"piff","iH.seanality":"Seanality","iH.s i k <3 n a t":"s i k","[bb] Polak rides Twist's boat":"Polak","dicE[: :]player":"player","****JTM   ddorito":"ddorito","dicE[: :]element":"element","iH.monday":"monday","[NATO] NoName^":"NoName^","iH.vertex":"vertex","[$] nomistizzle":"nomistizzle","[NATO] baiko ＃gubbe.se":"baiko","NoSo ! arachnid":"arachnid","NoSo ! Savage¬":"Savage¬","****JTM   ian":"ian","****JTM   LaNGoNdd<3vt":"LaNGoNdd","iH.kanguhhh?!":"kanguhhh?!","NoSo ! CrankinHawg":"CrankinHawg","ßℓυ†н | TillJim":"TillJim","dicE[: :]stealthlol＃kingCOOP":"stealthlol","[NATO] nightmare＃old":"nightmare","[NATO] Hub":"Hub","ßℓυ†н | kroD-":"kroD","[$] cory 4 rdk,jkimbro,liah":"cory?","[bb] pb_":"pb","dicE[: :]Gorilla[bc] <3Cooper":"Gorilla[bc]","ßℓυ†н | nicholson":"nicholson","****JTM   omenayr 4 jGaleZ":"omenayr","dicE[: :]m00cat :D":"m00cat :D","uR[TM]* Ke:>^1.de <3 FUN":"Ke:>^1.de","ßℓυ†н | p12":"p12","[NATO] Sq =)))":"Sq =)))","[$] billymanbrewing":"billbsod","[bb] bR0M ＃4BIGDAWG":"bR0M","[$] tokih":"tokih","NoSo ! yayme":"yayme","[NATO] Ho0liii <3 nakk":"Ho0liii","NoSo ! Bausch":"Bausch","[bb] cK- ＃phillylan2026":"cK","b.   e p y o n ＃Twistanic":"e p y o n","b.   o[bb]y":"o[bb]y","[bb] reppoĦ＃tuckitin":"reppoĦ","b.   hey hi <3 dustbin":"hey hi","ßℓυ†н | patten":"patten","[bb] 3SidedQuarter＃4 Bobby":"3SidedQuarter","****JTM   mogers ＃ky":"mogers","b.   steve":"steve","b.   sTarK_ x_0 <3＃77":"sTarK_ x_0","ßℓυ†н | incite[bc]":"incite[bc]","[$] nein_":"nein","NoSo ! Khoi":"Khoi","uR[TM]* zamp0lit":"zamp0lit","uR[TM]* HLAH":"HLAH","uR[TM]* SirSnipeys":"SirSnipeys","b.   тωὶﮐт":"тωὶﮐт","dicE[: :]warchyld[dd]":"warchyld[dd]","[$] hypnotik_ 0_x":"hypnotik_ 0_x","uR[TM]* Jee＃minou.exe":"Jee","uR[TM]* Kevs Dolmetscher":"Kevs Dolmetscher","[bb] bR0M ＃wetya":"bR0M","b.   e p y o n":"e p y o n","uR[TM]* Ke:>^1.de":"Ke:>^1.de","[bb] Polak":"Polak","ßℓυ†н | SilverPlayer":"TillJim","dicE[: :]stealthlol":"stealthlol","[$] cory <3 liah,jkimbro,rdk":"cory?","****JTM   1337$k337":"omenayr","dicE[: :]Gorilla[bc] ＃6-32":"Gorilla[bc]","NoSo ! AlleyWayHandies":"CrankinHawg","****JTM   bonchon":"ian","****JTM   sp00kyskull <3 s0v":"mogers","[bb]3SidedQuarter":"3SidedQuarter","[bb] reppoĦ":"reppoĦ","[$] billbsod":"billbsod","ßℓυ†н | p12 ＃7-33":"p12","[NATO] Ho0liii":"Ho0liii","uR[TM]* Jee ＃22e＃minou":"Jee"}</script>
-<script id="editions" type="application/json">{"default": "philly-2027", "order": ["philly-2027", "philly-2026", "philly-2025"], "editions": {"philly-2027": {"label": "Philly 2027", "status": "upcoming · registration open", "markup": false, "name": "The World Series of Day of Defeat — Philly 2027", "city": "Philadelphia", "venue": "TAP Esports Center", "venue_url": "https://www.tapesportscenter.com/locations", "venue_full": "TAP Esports Center (Chinatown), 924 Cherry St, Philadelphia.", "discord": "https://discord.gg/bDw2NmEFj2", "discord_cta": "Join the WSDoD Discord for announcements", "record": {"label": "See Philly 2026: results, stats, photos", "href": "/2026/"}, "links": [{"label": "Register a team", "href": "/registration", "ghost": true}, {"label": "Free agents", "href": "/free-agents", "ghost": true}, {"label": "Teams", "href": "/teams", "ghost": true}, {"label": "News", "href": "/announcements", "ghost": true}], "lede": "Back at TAP Esports Center in Philadelphia, at the Chinatown location on Cherry Street. The dates and the entry fee are still to be announced. Team registration is open now, for up to 12 teams; the Discord hears every announcement first.", "entry_fee": "To be announced", "facts": [{"value": "12", "label": "team cap"}, {"value": "8", "label": "players max per roster"}, {"value": "TBA", "label": "dates"}], "details": [{"k": "Dates", "v": "To be announced"}, {"k": "Team cap", "v": "12 teams"}, {"k": "Roster", "v": "Up to 8 players per team, starters and substitutes"}, {"k": "Registration", "v": "Open: a captain registers the team and invites the players"}], "travel": {"venues": [{"name": "TAP Chinatown", "address": "924 Cherry St, Philadelphia, PA 19107", "map_url": "https://www.google.com/maps/search/?api=1&query=924+Cherry+St%2C+Philadelphia%2C+PA+19107"}], "note": "Travel and hotel notes publish here once they are set."}, "coming": "Teams appear on the registered teams page as staff approve them. The schedule, the bracket, results, demos and the stats boards fill in here as they are set, the same record this site keeps for Philadelphia 2025 and 2026."}, "philly-2026": {"label": "Philly 2026", "status": "complete — full record below", "markup": true, "statsPublished": true, "city": "Philadelphia", "dates": "31 Jul – 2 Aug 2026", "venue": "TAP Esports Center", "venue_url": "https://www.tapesportscenter.com/"}, "philly-2025": {"label": "Philly 2025", "status": "archive · full record", "markup": false, "name": "DoD LAN 2025", "city": "Philadelphia", "dates": "1–3 August 2025", "venue": "TAP Esports Center", "venue_url": "https://www.tapesportscenter.com/", "venue_full": "TAP Esports Center, 924 Cherry St Basement, Philadelphia, PA", "discord": "https://discord.gg/VqcwF6MSV4", "lede": "Twelve teams on the same basement floor, Friday through Sunday — the first Philadelphia LAN, $250 a team at the door and a cash purse for the top three. G.SKILL took it over dicE in the final.", "entry_fee": "$250 per team (~$42 per player)", "prize_pool": [{"place": 1, "amount": "$3,000 per team"}, {"place": 2, "amount": "$1,800 per team"}, {"place": 3, "amount": "$600 per team"}], "format": "Group stage Saturday, double-elimination bracket Sunday (Bo3). Each team played a minimum of 3-4 matches before elimination.", "sponsor_note": "Shmaltz covered the cost of the LAN centre; additional funds went to the prize pool.", "tournament_director": "cK", "standings": [{"place": 1, "team": "G.SKILL"}, {"place": 2, "team": "dicE"}, {"place": 3, "team": "ONLAN THUNDER"}, {"place": 4, "team": "icyHOT"}, {"place": 5, "team": "soul!"}, {"place": 6, "team": "Under"}, {"place": 7, "team": "Clinic"}, {"place": 7, "team": "ukz"}, {"place": 9, "team": "Best Buds"}, {"place": 10, "team": "LATELATELATE"}, {"place": 11, "team": "NoGo"}, {"place": 12, "team": "Leftovers"}], "standings_note": null, "roster_note": "Rosters and SteamIDs as supplied by staff. LATELATELATE's IDs come from the five players who returned in 2026; Miller did not return and has none on file.", "teams": [{"name": "G.SKILL", "place": 1, "captain": "rolyat", "players": ["rolyat", "milo", "gaul", "motiv", "greetz", "teamowner"]}, {"name": "dicE", "place": 2, "captain": "stealthlol", "players": ["stealthlol", "dyelife", "gorilla", "element", "warchyldd", "k4b00m"]}, {"name": "ONLAN THUNDER", "place": 3, "captain": "LaNGoN", "players": ["LaNGoN", "jules", "omenayr", "dorito", "cK", "fusioN"]}, {"name": "icyHOT", "place": 4, "captain": "kanguhhh", "players": ["kanguhhh", "seanality", "sik", "monday", "vertex", "hildebrand?"]}, {"name": "soul!", "place": 5, "captain": "stamp", "players": ["stamp", "Black Hawk", "The Bear", "jacksonL", "3SidedQuarter", "shreddies"]}, {"name": "Under", "place": 6, "captain": "ihc", "players": ["ihc", "tilljim", "devin", "patten", "baronn", "pb"]}, {"name": "Clinic", "place": 7, "captain": "Tomfoolery", "players": ["Tomfoolery", "Candyman", "Vic", "Dbo", "Shmaltz", "Allen", "Swave"]}, {"name": "ukz", "place": 7, "captain": "ProstaR!", "players": ["ProstaR!", "Cory", "mogers", "Riveroyster", "Nicholson", "eman"]}, {"name": "Best Buds", "place": 9, "captain": "Hopper", "players": ["Hopper", "Bromley", "TheWarWithin", "BigBird", "The Godfodder", "chicagolegend"]}, {"name": "LATELATELATE", "place": 10, "captain": "Nein", "players": ["Nein", "Incite", "SirSnipeys", "Polak", "Savage", "Miller"]}, {"name": "NoGo", "place": 11, "captain": "Khoi", "players": ["Khoi", "ddro", "matthew", "tEa", "twist", "Piff", "kroD"]}, {"name": "Leftovers", "place": 12, "captain": "sTarK x_0", "players": ["sTarK x_0", "HLAH", "hypnotik_", "Epyon", "reptaR", "hey hi"]}], "placings_note": "Seventh and eighth were not separated on the podium — Clinic and ukz are both recorded seventh, as the sheet has it.", "bracket": [{"mkey": "P1", "round": "Play-in", "bracket": "upper", "team_a": "soul!", "team_b": "NoGo", "winner": "soul!", "format": "BO1", "series": "1-0", "time": "11:00am", "games": [{"map": "dod_harrington", "score": [407, 195]}], "first_map": "dod_harrington", "note": null}, {"mkey": "P2", "round": "Play-in", "bracket": "upper", "team_a": "Best Buds", "team_b": "ONLAN THUNDER", "winner": "ONLAN THUNDER", "format": "BO1", "series": "0-1", "time": null, "games": [{"map": "dod_lennon2", "score": [98, 882]}], "first_map": "dod_lennon2", "note": null}, {"mkey": "P3", "round": "Play-in", "bracket": "upper", "team_a": "Clinic", "team_b": "Leftovers", "winner": "Clinic", "format": "BO1", "series": "1-0", "time": null, "games": [{"map": "dod_harrington", "score": [472, 219]}], "first_map": "dod_harrington", "note": null}, {"mkey": "P4", "round": "Play-in", "bracket": "upper", "team_a": "LATELATELATE", "team_b": "ukz", "winner": "ukz", "format": "BO1", "series": "0-1", "time": null, "games": [{"map": "dod_armory_b6", "score": [114, 159]}], "first_map": "dod_armory_b6", "note": null}, {"mkey": "LSF1", "round": "Lower semi-final", "bracket": "lower", "team_a": "NoGo", "team_b": "Best Buds", "winner": "Best Buds", "format": "BO3", "series": "1-2", "time": "12:00pm", "games": [{"map": "dod_lennon2", "score": [466, 402]}, {"map": "dod_railroad2", "score": [111, 128]}, {"map": "dod_thunder2", "score": [99, 100]}], "first_map": "dod_lennon2", "note": null}, {"mkey": "LSF2", "round": "Lower semi-final", "bracket": "lower", "team_a": "Leftovers", "team_b": "LATELATELATE", "winner": "LATELATELATE", "format": "BO3", "series": "0-2", "time": null, "games": [{"map": "dod_harrington", "score": [283, 496]}, {"map": "dod_thunder2", "score": [80, 124]}], "first_map": "dod_harrington", "note": null}, {"mkey": "QF1", "round": "Quarter-final", "bracket": "upper", "team_a": "G.SKILL", "team_b": "soul!", "winner": "G.SKILL", "format": "BO3", "series": "2-0", "time": null, "games": [{"map": "dod_lennon2", "score": [853, 260]}, {"map": "dod_armory_b6", "score": [388, 93]}], "first_map": "dod_lennon2", "note": null}, {"mkey": "QF2", "round": "Quarter-final", "bracket": "upper", "team_a": "Under", "team_b": "ONLAN THUNDER", "winner": "ONLAN THUNDER", "format": "BO3", "series": "1-2", "time": null, "games": [{"map": "dod_armory_b6", "score": [211, 116]}, {"map": "dod_anzio", "score": [327, 406]}, {"map": "dod_lennon2", "score": [311, 341]}], "first_map": "dod_armory_b6", "note": null}, {"mkey": "QF3", "round": "Quarter-final", "bracket": "upper", "team_a": "dicE", "team_b": "Clinic", "winner": "dicE", "format": "BO3", "series": "2-0", "time": null, "games": [{"map": "dod_railroad2", "score": [244, 134]}, {"map": "dod_lennon2", "score": [677, 134]}], "first_map": "dod_railroad2", "note": null}, {"mkey": "QF4", "round": "Quarter-final", "bracket": "upper", "team_a": "icyHOT", "team_b": "ukz", "winner": "icyHOT", "format": "BO3", "series": "2-0", "time": null, "games": [{"map": "dod_armory_b6", "score": [348, 76]}, {"map": "dod_harrington", "score": [372, 71]}], "first_map": "dod_armory_b6", "note": null}, {"mkey": "LF", "round": "Lower final", "bracket": "lower", "team_a": "Best Buds", "team_b": "LATELATELATE", "winner": "Best Buds", "format": "BO3", "series": "2-0", "time": "3:30pm", "games": [{"map": "dod_armory_b6", "score": [168, 160]}, {"map": "dod_harrington", "score": [197, 164]}], "first_map": "dod_armory_b6", "note": null}, {"mkey": "SF1", "round": "Semi-final", "bracket": "upper", "team_a": "G.SKILL", "team_b": "ONLAN THUNDER", "winner": "G.SKILL", "format": "BO3", "series": "2-0", "time": null, "games": [{"map": "dod_armory_b6", "score": [208, 144]}, {"map": "dod_railroad2", "score": [207, 81]}], "first_map": "dod_armory_b6", "note": null}, {"mkey": "SF2", "round": "Semi-final", "bracket": "upper", "team_a": "dicE", "team_b": "icyHOT", "winner": "dicE", "format": "BO3", "series": "2-1", "time": null, "games": [], "first_map": null, "note": "Per-game figures were never filled in for this match — the sheet's second map reads \"idk\" and its scores are placeholders. The series result is real."}, {"mkey": "3RD", "round": "Third place", "bracket": "placement", "team_a": "ONLAN THUNDER", "team_b": "icyHOT", "winner": "ONLAN THUNDER", "format": "BO3", "series": "1-0", "time": "6:00pm", "games": [{"map": "dod_harrington", "score": [263, 239]}], "first_map": "dod_harrington", "note": "Recorded as a best-of-three but settled in one game."}, {"mkey": "F", "round": "Final", "bracket": "upper", "team_a": "G.SKILL", "team_b": "dicE", "winner": "G.SKILL", "format": "BO3", "series": "2-0", "time": null, "games": [{"map": "dod_lennon2", "score": [745, 179]}, {"map": "dod_thunder2", "score": [153, 31]}], "first_map": "dod_lennon2", "note": null}], "bracket_note": "Sunday’s double-elimination bracket, with the maps and scores of every game played. The four play-ins were best-of-one; everything from the lower semi-finals up was best-of-three. Two gaps are the sheet’s, not ours: the third-place match is marked best-of-three but was settled in a single game, and SF2’s per-game figures were never filled in — its series result stands, its game detail does not exist.", "statsPublished": true, "stats_credit": "Jane (@lilajane)", "credits": [{"who": "cK", "what": "tournament director"}, {"who": "seanality", "what": "LAN staff"}, {"who": "chi", "what": "LAN staff"}, {"who": "Mogers", "what": "LAN staff"}, {"who": "ProstaR!", "what": "LAN staff"}, {"who": "Tomfoolery", "what": "LAN staff"}, {"who": "Jane", "what": "compiled every statistic by hand from end-of-match screenshots"}, {"who": "Shmaltz", "what": "covered the cost of the LAN centre"}]}}}</script>
+<script id="editions" type="application/json">{"default": "philly-2027", "order": ["philly-2027", "philly-2026", "philly-2025"], "editions": {"philly-2027": {"label": "Philly 2027", "status": "upcoming · registration open", "markup": false, "name": "The World Series of Day of Defeat — Philly 2027", "city": "Philadelphia", "venue": "TAP Esports Center", "venue_url": "https://www.tapesportscenter.com/locations", "venue_full": "TAP Esports Center (Chinatown), 924 Cherry St, Philadelphia.", "discord": "https://discord.gg/bDw2NmEFj2", "discord_cta": "Join the WSDoD Discord for announcements", "record": {"label": "See Philly 2026: results, stats, photos", "href": "/2026/"}, "links": [{"label": "Register a team", "href": "/registration", "ghost": true}, {"label": "Free agents", "href": "/free-agents", "ghost": true}, {"label": "Teams", "href": "/teams", "ghost": true}, {"label": "News", "href": "/announcements", "ghost": true}], "lede": "Back at TAP Esports Center in Philadelphia, at the Chinatown location on Cherry Street. The dates and the entry fee are still to be announced. Team registration is open now, for up to 12 teams; the Discord hears every announcement first.", "entry_fee": "To be announced", "facts": [{"value": "12", "label": "team cap"}, {"value": "8", "label": "players max per roster"}, {"value": "TBA", "label": "dates"}], "details": [{"k": "Dates", "v": "To be announced"}, {"k": "Team cap", "v": "12 teams"}, {"k": "Roster", "v": "Up to 8 players per team, starters and substitutes"}, {"k": "Registration", "v": "Open: a captain registers the team and invites the players"}], "travel": {"venues": [{"name": "TAP Chinatown", "address": "924 Cherry St, Philadelphia, PA 19107", "map_url": "https://www.google.com/maps/search/?api=1&query=924+Cherry+St%2C+Philadelphia%2C+PA+19107"}], "note": "Travel and hotel notes publish here once they are set."}, "coming": "Teams appear on the registered teams page as staff approve them. The schedule, the bracket, results, demos and the stats boards fill in here as they are set, the same record this site keeps for Philadelphia 2025 and 2026."}, "philly-2026": {"label": "Philly 2026", "status": "complete — full record below", "markup": true, "statsPublished": true, "city": "Philadelphia", "dates": "31 Jul – 2 Aug 2026", "venue": "TAP Esports Center", "venue_url": "https://www.tapesportscenter.com/"}, "philly-2025": {"label": "Philly 2025", "status": "archive · full record", "markup": false, "name": "Philly 2025", "city": "Philadelphia", "dates": "1–3 August 2025", "venue": "TAP Esports Center", "venue_url": "https://www.tapesportscenter.com/", "venue_full": "TAP Esports Center, 924 Cherry St Basement, Philadelphia, PA", "discord": "https://discord.gg/VqcwF6MSV4", "lede": "Twelve teams on the same basement floor, Friday through Sunday — the first Philadelphia LAN, $250 a team at the door and a cash purse for the top three. G.SKILL took it over dicE in the final.", "entry_fee": "$250 per team (~$42 per player)", "prize_pool": [{"place": 1, "amount": "$3,000 per team"}, {"place": 2, "amount": "$1,800 per team"}, {"place": 3, "amount": "$600 per team"}], "format": "Group stage Saturday, double-elimination bracket Sunday (Bo3). Each team played a minimum of 3-4 matches before elimination.", "sponsor_note": "Shmaltz covered the cost of the LAN centre; additional funds went to the prize pool.", "tournament_director": "cK", "standings": [{"place": 1, "team": "G.SKILL"}, {"place": 2, "team": "dicE"}, {"place": 3, "team": "ONLAN THUNDER"}, {"place": 4, "team": "icyHOT"}, {"place": 5, "team": "soul!"}, {"place": 6, "team": "Under"}, {"place": 7, "team": "Clinic"}, {"place": 7, "team": "ukz"}, {"place": 9, "team": "Best Buds"}, {"place": 10, "team": "LATELATELATE"}, {"place": 11, "team": "NoGo"}, {"place": 12, "team": "Leftovers"}], "standings_note": null, "roster_note": "Rosters and SteamIDs as supplied by staff. LATELATELATE's IDs come from the five players who returned in 2026; Miller did not return and has none on file.", "teams": [{"name": "G.SKILL", "place": 1, "captain": "rolyat", "players": ["rolyat", "milo", "gaul", "motiv", "greetz", "teamowner"]}, {"name": "dicE", "place": 2, "captain": "stealthlol", "players": ["stealthlol", "dyelife", "gorilla", "element", "warchyldd", "k4b00m"]}, {"name": "ONLAN THUNDER", "place": 3, "captain": "LaNGoN", "players": ["LaNGoN", "jules", "omenayr", "dorito", "cK", "fusioN"]}, {"name": "icyHOT", "place": 4, "captain": "kanguhhh", "players": ["kanguhhh", "seanality", "sik", "monday", "vertex", "hildebrand?"]}, {"name": "soul!", "place": 5, "captain": "stamp", "players": ["stamp", "Black Hawk", "The Bear", "jacksonL", "3SidedQuarter", "shreddies"]}, {"name": "Under", "place": 6, "captain": "ihc", "players": ["ihc", "tilljim", "devin", "patten", "baronn", "pb"]}, {"name": "Clinic", "place": 7, "captain": "Tomfoolery", "players": ["Tomfoolery", "Candyman", "Vic", "Dbo", "Shmaltz", "Allen", "Swave"]}, {"name": "ukz", "place": 7, "captain": "ProstaR!", "players": ["ProstaR!", "Cory", "mogers", "Riveroyster", "Nicholson", "eman"]}, {"name": "Best Buds", "place": 9, "captain": "Hopper", "players": ["Hopper", "Bromley", "TheWarWithin", "BigBird", "The Godfodder", "chicagolegend"]}, {"name": "LATELATELATE", "place": 10, "captain": "Nein", "players": ["Nein", "Incite", "SirSnipeys", "Polak", "Savage", "Miller"]}, {"name": "NoGo", "place": 11, "captain": "Khoi", "players": ["Khoi", "ddro", "matthew", "tEa", "twist", "Piff", "kroD"]}, {"name": "Leftovers", "place": 12, "captain": "sTarK x_0", "players": ["sTarK x_0", "HLAH", "hypnotik_", "Epyon", "reptaR", "hey hi"]}], "placings_note": "Seventh and eighth were not separated on the podium — Clinic and ukz are both recorded seventh, as the sheet has it.", "bracket": [{"mkey": "P1", "round": "Play-in", "bracket": "upper", "team_a": "soul!", "team_b": "NoGo", "winner": "soul!", "format": "BO1", "series": "1-0", "time": "11:00am", "games": [{"map": "dod_harrington", "score": [407, 195]}], "first_map": "dod_harrington", "note": null}, {"mkey": "P2", "round": "Play-in", "bracket": "upper", "team_a": "Best Buds", "team_b": "ONLAN THUNDER", "winner": "ONLAN THUNDER", "format": "BO1", "series": "0-1", "time": null, "games": [{"map": "dod_lennon2", "score": [98, 882]}], "first_map": "dod_lennon2", "note": null}, {"mkey": "P3", "round": "Play-in", "bracket": "upper", "team_a": "Clinic", "team_b": "Leftovers", "winner": "Clinic", "format": "BO1", "series": "1-0", "time": null, "games": [{"map": "dod_harrington", "score": [472, 219]}], "first_map": "dod_harrington", "note": null}, {"mkey": "P4", "round": "Play-in", "bracket": "upper", "team_a": "LATELATELATE", "team_b": "ukz", "winner": "ukz", "format": "BO1", "series": "0-1", "time": null, "games": [{"map": "dod_armory_b6", "score": [114, 159]}], "first_map": "dod_armory_b6", "note": null}, {"mkey": "LSF1", "round": "Lower semi-final", "bracket": "lower", "team_a": "NoGo", "team_b": "Best Buds", "winner": "Best Buds", "format": "BO3", "series": "1-2", "time": "12:00pm", "games": [{"map": "dod_lennon2", "score": [466, 402]}, {"map": "dod_railroad2", "score": [111, 128]}, {"map": "dod_thunder2", "score": [99, 100]}], "first_map": "dod_lennon2", "note": null}, {"mkey": "LSF2", "round": "Lower semi-final", "bracket": "lower", "team_a": "Leftovers", "team_b": "LATELATELATE", "winner": "LATELATELATE", "format": "BO3", "series": "0-2", "time": null, "games": [{"map": "dod_harrington", "score": [283, 496]}, {"map": "dod_thunder2", "score": [80, 124]}], "first_map": "dod_harrington", "note": null}, {"mkey": "QF1", "round": "Quarter-final", "bracket": "upper", "team_a": "G.SKILL", "team_b": "soul!", "winner": "G.SKILL", "format": "BO3", "series": "2-0", "time": null, "games": [{"map": "dod_lennon2", "score": [853, 260]}, {"map": "dod_armory_b6", "score": [388, 93]}], "first_map": "dod_lennon2", "note": null}, {"mkey": "QF2", "round": "Quarter-final", "bracket": "upper", "team_a": "Under", "team_b": "ONLAN THUNDER", "winner": "ONLAN THUNDER", "format": "BO3", "series": "1-2", "time": null, "games": [{"map": "dod_armory_b6", "score": [211, 116]}, {"map": "dod_anzio", "score": [327, 406]}, {"map": "dod_lennon2", "score": [311, 341]}], "first_map": "dod_armory_b6", "note": null}, {"mkey": "QF3", "round": "Quarter-final", "bracket": "upper", "team_a": "dicE", "team_b": "Clinic", "winner": "dicE", "format": "BO3", "series": "2-0", "time": null, "games": [{"map": "dod_railroad2", "score": [244, 134]}, {"map": "dod_lennon2", "score": [677, 134]}], "first_map": "dod_railroad2", "note": null}, {"mkey": "QF4", "round": "Quarter-final", "bracket": "upper", "team_a": "icyHOT", "team_b": "ukz", "winner": "icyHOT", "format": "BO3", "series": "2-0", "time": null, "games": [{"map": "dod_armory_b6", "score": [348, 76]}, {"map": "dod_harrington", "score": [372, 71]}], "first_map": "dod_armory_b6", "note": null}, {"mkey": "LF", "round": "Lower final", "bracket": "lower", "team_a": "Best Buds", "team_b": "LATELATELATE", "winner": "Best Buds", "format": "BO3", "series": "2-0", "time": "3:30pm", "games": [{"map": "dod_armory_b6", "score": [168, 160]}, {"map": "dod_harrington", "score": [197, 164]}], "first_map": "dod_armory_b6", "note": null}, {"mkey": "SF1", "round": "Semi-final", "bracket": "upper", "team_a": "G.SKILL", "team_b": "ONLAN THUNDER", "winner": "G.SKILL", "format": "BO3", "series": "2-0", "time": null, "games": [{"map": "dod_armory_b6", "score": [208, 144]}, {"map": "dod_railroad2", "score": [207, 81]}], "first_map": "dod_armory_b6", "note": null}, {"mkey": "SF2", "round": "Semi-final", "bracket": "upper", "team_a": "dicE", "team_b": "icyHOT", "winner": "dicE", "format": "BO3", "series": "2-1", "time": null, "games": [], "first_map": null, "note": "Per-game figures were never filled in for this match — the sheet's second map reads \"idk\" and its scores are placeholders. The series result is real."}, {"mkey": "3RD", "round": "Third place", "bracket": "placement", "team_a": "ONLAN THUNDER", "team_b": "icyHOT", "winner": "ONLAN THUNDER", "format": "BO3", "series": "1-0", "time": "6:00pm", "games": [{"map": "dod_harrington", "score": [263, 239]}], "first_map": "dod_harrington", "note": "Recorded as a best-of-three but settled in one game."}, {"mkey": "F", "round": "Final", "bracket": "upper", "team_a": "G.SKILL", "team_b": "dicE", "winner": "G.SKILL", "format": "BO3", "series": "2-0", "time": null, "games": [{"map": "dod_lennon2", "score": [745, 179]}, {"map": "dod_thunder2", "score": [153, 31]}], "first_map": "dod_lennon2", "note": null}], "bracket_note": "Sunday’s double-elimination bracket, with the maps and scores of every game played. The four play-ins were best-of-one; everything from the lower semi-finals up was best-of-three. Two gaps are the sheet’s, not ours: the third-place match is marked best-of-three but was settled in a single game, and SF2’s per-game figures were never filled in — its series result stands, its game detail does not exist.", "statsPublished": true, "stats_credit": "Jane (@lilajane)", "credits": [{"who": "cK", "what": "tournament director"}, {"who": "seanality", "what": "LAN staff"}, {"who": "chi", "what": "LAN staff"}, {"who": "Mogers", "what": "LAN staff"}, {"who": "ProstaR!", "what": "LAN staff"}, {"who": "Tomfoolery", "what": "LAN staff"}, {"who": "Jane", "what": "compiled every statistic by hand from end-of-match screenshots"}, {"who": "Shmaltz", "what": "covered the cost of the LAN centre"}]}}}</script>
 
 <script>
 // ---- Backend plumbing. Everything else on this page is data baked into the
@@ -4143,50 +3929,6 @@ if (el25) {
     p.appendChild(body);
     bwrap.appendChild(p);
   });
-
-  // Staff panel — what a signed-in admin can change during a live event.
-  // Mirrors lan-web's admin routes; nothing here is wired in the mockup.
-  var CAPS = [
-    ['Teams & rosters', ['Add, rename or remove a team', 'Add and remove players',
-                         'Set a captain', 'Fix a SteamID or display name']],
-    ['Running the day', ['Publish or hold results', 'Post an announcement',
-                         'Seeding and the map veto', 'Schedule and station assignments']],
-    ['Access & record', ['Grant or revoke staff', 'Review the audit log',
-                         'Undo any change', 'Open and close award voting']]
-  ];
-  var caps = document.getElementById('staff-caps');
-  if (caps) {
-    CAPS.forEach(function (c) {
-      var p = el('div', 'panel capcard');
-      p.appendChild(el('div', 'head', c[0]));
-      var b = el('div', 'body');
-      var ul = el('ul');
-      c[1].forEach(function (t) { ul.appendChild(el('li', null, t)); });
-      b.appendChild(ul);
-      p.appendChild(b);
-      caps.appendChild(p);
-    });
-  }
-
-  var AUDIT = [
-    ['19:42', 'nein', 'Set captain', 'b Team → twist'],
-    ['19:31', 'seanality', 'Added player', 'Steve → b Team'],
-    ['18:58', 'cK', 'Published', 'Round 3 results'],
-    ['18:20', 'nein', 'Renamed team', 'yesterdays. → Leftovers']
-  ];
-  var aud = document.getElementById('staff-audit');
-  if (aud) {
-    var th = el('thead'), htr = el('tr');
-    ['Time', 'Who', 'Change', 'Detail'].forEach(function (t) { htr.appendChild(el('th', null, t)); });
-    th.appendChild(htr); aud.appendChild(th);
-    var tb = el('tbody');
-    AUDIT.forEach(function (r) {
-      var tr = el('tr');
-      r.forEach(function (v, i) { tr.appendChild(el('td', i === 0 ? 'map' : null, v)); });
-      tb.appendChild(tr);
-    });
-    aud.appendChild(tb);
-  }
 
   // Player uploads carried over from the LAN site. Credit is the whole point of
   // this section -- the files were filed behind a Discord sign-in -- so the
@@ -5505,21 +5247,21 @@ if (el25) {
 })();
 </script>
 <script>
-// ---- The signed-in states: feedback, the ballots, the staff panel. All three
+// ---- The signed-in states: the ballots and the staff line. Both
 // are the same Discord session, so they render from one subscription to
 // /api/session rather than three guesses. The session is the only thing that
 // decides — nothing here reads a local flag.
 (function () {
   "use strict";
   var WS = window.WS;
-  var fbOut = document.getElementById("fb-out"), fbIn = document.getElementById("fb-in");
-  var form = document.getElementById("fb-form");
-  var result = document.getElementById("fb-result");
-  var opened = Date.now();
+  // The feedback form moved to its own page; an old link to the home page's
+  // form lands there instead.
+  if (location.hash === "#feedback" && !document.getElementById("feedback")) {
+    location.replace("/feedback");
+    return;
+  }
 
   var sOut = document.getElementById("staff-out"), sIn = document.getElementById("staff-in");
-  var sWrap = document.getElementById("staff-signin-wrap");
-  var sDenied = document.getElementById("staff-denied");
   var bOut = document.querySelectorAll(".ballot-out");
   var bIn = document.querySelectorAll(".ballot-in");
 
@@ -5527,7 +5269,6 @@ if (el25) {
     var a = document.getElementById(id);
     if (a) a.href = WS.loginHref(hash);
   }
-  signin("fb-signin", "#feedback");
   signin("staff-signin", "#staff-admin");
 
   // The header's sign-in returns to this page, wherever on it the visitor was.
@@ -5548,67 +5289,17 @@ if (el25) {
     var s = v.s;
     // Only a real answer repaints the header; it keeps the last known state meanwhile.
     if (window.WSHeader && !v.loading && !v.error) window.WSHeader.settle(s);
-    if (fbOut) fbOut.hidden = s.logged_in;
-    if (fbIn) fbIn.hidden = !s.logged_in;
-    WS.identity(document.getElementById("fb-id"), "#feedback", "Sending as", false);
-    WS.sessionError(document.getElementById("fb-session-stat"));
 
     bOut.forEach(function (n) { n.hidden = s.logged_in; });
     bIn.forEach(function (n) { n.hidden = !s.logged_in; });
 
-    // Staff is the one place is_admin decides. An account that isn't on the
-    // list is told so — showing it a door the backend would slam is worse.
+    // Staff is the one place is_admin decides.
     var admin = s.logged_in && s.is_admin;
     document.body.classList.toggle("is-staff", !!admin);
     if (sOut) sOut.hidden = admin;
     if (sIn) sIn.hidden = !admin;
-    if (sWrap) sWrap.hidden = s.logged_in;
-    if (sDenied) sDenied.hidden = !(s.logged_in && !s.is_admin);
-    var nw = document.getElementById("staff-notwho");
-    if (nw) nw.textContent = s.display_name || s.discord_name || "that account";
-    var w = document.getElementById("staff-who");
-    if (w) w.textContent = s.display_name || s.discord_name || "";
   }
   WS.onSession(render);
-
-  function say(kind, text) {
-    if (!result) return;
-    result.className = "hint mt8 formstat" + (kind ? " " + kind : "");
-    result.textContent = text;
-  }
-
-  if (form) form.addEventListener("submit", function (e) {
-    e.preventDefault();
-    var btn = form.querySelector("button[type=submit]");
-    var body = document.getElementById("fb-body");
-    var started = document.getElementById("fb-started");
-    if (started) started.value = String(Math.round((Date.now() - opened) / 1000));
-    if (!body.value.trim()) { say("err", "Nothing written yet."); return; }
-    btn.disabled = true;
-    say("work", "Sending…");
-    WS.postForm("/api/feedback", new FormData(form)).then(function (r) {
-      btn.disabled = false;
-      if (r.ok) {
-        say("ok", "Sent — thanks. Staff read everything; a reply, if one's needed, comes via Discord.");
-        body.value = "";
-      } else if (r.status === 404 || r.status === 405 || r.status === 501) {
-        // The contract this page was wired against has no feedback route. Say
-        // that plainly rather than showing a confirmation for a dropped note.
-        say("err", "The site isn't taking feedback yet — nothing was sent. "
-          + "Say it in the WSDoD Discord and it gets read today.");
-      } else if (r.status === 401 || r.status === 403) {
-        say("err", "Your sign-in didn't carry — nothing was sent. Sign in again and resend.");
-        WS.refresh();
-      } else if (r.status === 429) {
-        say("err", "That's a few too many for one hour — nothing was sent. Try again later.");
-      } else {
-        say("err", WS.detail(r, "Couldn't send that (HTTP " + r.status + "). Nothing was recorded."));
-      }
-    }).catch(function () {
-      btn.disabled = false;
-      say("err", "Couldn't reach the server — nothing was sent.");
-    });
-  });
 })();
 </script>
 <script>

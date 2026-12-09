@@ -1,25 +1,14 @@
-{#- The one footer on every lan-web page, in the static front page's three parts. -#}
-{%- set _home = home or request.base_url -%}
-<div class="site-wrap">
-  <footer class="site-foot">
-    <div class="site-foot-cols">
-      <div class="col">
-        <h2 class="site-foot-h">What this is</h2>
-        <p>The World Series of Day of Defeat, a LAN for competitive DoD 1.3, on the KTP stack.</p>
-      </div>
-      <div class="col">
-        <h2 class="site-foot-h">Elsewhere</h2>
-        <p><a href="https://ktpleague.gg/">KTP league (ktpleague.gg)</a> ·
-          <a href="{{ wsdod_discord }}">WSDoD Discord</a> ·
-          <a href="{{ _home }}#feedback">Feedback</a> ·
-          <a href="https://ktpleague.gg/">KTP — Keep the Practice</a></p>
-      </div>
-      <div class="col">
-        <h2 class="site-foot-h">Support KTP</h2>
-        <p>The servers, the anti-cheat and this site are paid for out of pocket.
-          <a href="https://github.com/sponsors/afraznein">Sponsor the infrastructure</a>.</p>
-      </div>
-    </div>
-    {% include "_sponsor_strip.html" %}
-  </footer>
-</div>
+{#- The one footer on every page, lan-web's and the static build's: one row, as
+    ktpleague.gg's, with the sponsor logos under it when an edition has any. -#}
+<footer class="site-foot">
+  <div class="site-foot-row">
+    <p>The World Series of Day of Defeat, a LAN for competitive DoD 1.3, on the KTP stack.</p>
+    <ul class="site-foot-links">
+      <li><a href="https://ktpleague.gg/">ktpleague.gg</a></li>
+      <li><a href="{{ wsdod_discord }}">Discord</a></li>
+      <li><a href="{{ url_for('feedback') }}">Feedback</a></li>
+      <li><a href="https://github.com/sponsors/afraznein">Sponsor KTP</a></li>
+    </ul>
+  </div>
+  {% include "_sponsor_strip.html" %}
+</footer>

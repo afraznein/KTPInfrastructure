@@ -259,7 +259,7 @@ def test_the_page_hides_a_column_the_pool_does_not_carry_and_says_so(client, sit
 
 def test_the_event_nav_and_the_reports_index_link_the_board():
     tpl = Path(report_stats.__file__).parent / "templates"
-    assert "sec('lan_stats'" in (tpl / "_site_header.html").read_text(encoding="utf-8")
+    assert "('lan_stats', 'Stats', 'stats')" in (tpl / "_site_header.html").read_text(encoding="utf-8")
     assert "url_for('lan_stats')" in (tpl / "match_report_index.html").read_text(encoding="utf-8")
 
 
