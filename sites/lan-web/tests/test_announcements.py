@@ -82,7 +82,7 @@ def test_a_post_is_shown_as_text_never_as_markup(client, site):
 
 def test_an_empty_list_says_so(client, site):
     site.posts = []
-    assert "Nothing has been announced yet" in client.get("/announcements").text
+    assert "Nothing announced yet. The" in client.get("/announcements").text
 
 
 def test_the_public_get_no_staff_controls(client, site):
@@ -90,7 +90,7 @@ def test_the_public_get_no_staff_controls(client, site):
     assert "/admin/announcements" not in page and "?edit=" not in page
     sign_in(client, PLAYER)
     page = client.get("/announcements?edit=1").text
-    assert "/admin/announcements" not in page and "EDIT ANNOUNCEMENT" not in page
+    assert "/admin/announcements" not in page and "Edit announcement" not in page
 
 
 def test_the_shared_header_links_the_list():
@@ -165,7 +165,7 @@ def test_resaving_the_same_words_is_not_an_edit(client, site):
 def test_the_edit_form_is_prefilled_for_staff(client, site):
     sign_in(client, STAFF)
     page = client.get("/announcements?edit=2").text
-    assert "EDIT ANNOUNCEMENT" in page and "/admin/announcements/2/edit" in page
+    assert "Edit announcement" in page and "/admin/announcements/2/edit" in page
     assert 'value="Rule 4.2 changed"' in page
 
 
