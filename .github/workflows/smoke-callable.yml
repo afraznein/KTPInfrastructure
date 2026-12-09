@@ -190,6 +190,8 @@ jobs:
           submodules: recursive
           token: ${{ secrets.ktp_checkout_token || github.token }}
           persist-credentials: false
+          # KTPAMXX's build number is the commit count: generate_headers refuses a shallow clone.
+          fetch-depth: 0
 
       # Metamod headers are vendored in KTPAMXX/third_party/metamod/ since
       # 2026-04-29 (KTPAMXX 2.7.14); no longer needs an external checkout.
