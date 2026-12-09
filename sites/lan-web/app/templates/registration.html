@@ -1,34 +1,29 @@
 {% extends "reg_base.html" %}
 {% set nav = 'teams' %}
-{% block title %}Team registration · {{ edition_name() }} · WSDoD{% endblock %}
+{% block title %}Register a team · {{ edition_name() }} · WSDoD{% endblock %}
 {% block robots %}{% endblock %}
 {% block description %}Register a team for {{ edition_name() }} at the World Series of Day of Defeat.{% endblock %}
 {% block content %}
-<header class="hero">
-  <div class="eyebrow">Team registration · {{ reg.edition_name }}</div>
-  <h1>Team <span class="accent">registration</span></h1>
-  <p class="lede">A captain signs in with Discord and registers the team, then sends each player
-    an invite link. A player is <b>confirmed</b> once they open their link, sign in and confirm
-    their SteamID. Approved teams are listed on the <a href="{{ url_for('teams') }}">Teams page</a>.</p>
-  {% include "_reg_terms.html" %}
+<div class="narrow reg-page">
+<header class="page-heading">
+  <h1>Register a team</h1>
+  {% if mine %}
+  <p class="page-desc" id="mine">You are on <b>{{ mine.team_name }}</b>.</p>
+  {% elif not reg.open %}
+  <p class="page-desc" id="closed">{{ reg.reason }}</p>
+  {% endif %}
+  <p class="page-desc" id="field">{{ reg.edition_name }}.
+    {% if reg.team_cap %}{{ taken }} of {{ reg.team_cap }} places taken{% else %}{{ taken }} team{{ '' if taken == 1 else 's' }} registered{% endif %}{% if pending %}, {{ pending }} of them waiting for staff approval{% endif %}.</p>
+  {% if mine %}
+  <p class="reg-act"><a class="btn" href="{{ url_for('register_team') }}">Manage registration</a></p>
+  {% elif reg.open %}
+  <p class="reg-act"><a class="btn" href="{{ url_for('register_team') }}">Register a team</a>
+    <span class="reg-alt">No team? <a href="{{ url_for('free_agents') }}">List yourself as a free agent</a></span></p>
+  {% endif %}
+  <p class="hint" id="seats">{{ seats.taken }} confirmed player{{ '' if seats.taken == 1 else 's' }} so far.
+    The venue has {{ seats.total }} seats. Each team plays six at a time; substitutes share their team's seats.</p>
 </header>
 
 {% include "_reg_next.html" %}
-
-<section>
-  <div class="sec-head">
-    <h2>Sign up</h2>
-  </div>
-  <p class="prose mt8" id="field"><a href="{{ url_for('teams') }}"><b>{{ approved }}</b> approved team{{ '' if approved == 1 else 's' }}</a> on the Teams page{% if pending %} · {{ pending }} more awaiting staff approval{% endif %}.</p>
-  <p class="prose mt8" id="seats"><b>{{ seats.taken }}</b> confirmed player{{ '' if seats.taken == 1 else 's' }} so far.
-    <span class="hint">The venue has {{ seats.total }} seats. Each team plays six at a time; substitutes share their team's seats.</span></p>
-  {% if mine %}
-  <p class="prose mt8">You are on <b>{{ mine.team_name }}</b>. <a href="{{ url_for('register_team') }}">Manage your registration</a>.</p>
-  {% elif reg.open %}
-  <p class="mt8"><a class="btn" href="{{ url_for('register_team') }}">Register a team</a></p>
-  <p class="hint mt8">No team? <a href="{{ url_for('free_agents') }}">List yourself as a free agent</a>.</p>
-  {% else %}
-  <div class="note-box">{{ reg.reason }}</div>
-  {% endif %}
-</section>
+</div>
 {% endblock %}

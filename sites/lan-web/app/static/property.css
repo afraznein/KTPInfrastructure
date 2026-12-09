@@ -34,10 +34,16 @@ h1 { margin: 16px 0 12px; }
 .lede { color: var(--dim); max-width: 68ch; font-size: var(--text-sm); }
 .lede b { color: var(--text); font-weight: 700; }
 
-.statstrip { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-top: 32px; }
-.stile { background: var(--card); border-radius: var(--radius-xl); padding: 16px; border: 1px solid var(--border); }
-.stile b { display: block; font-size: var(--text-xl); font-weight: 700; color: var(--text);}
-.stile span { display: block; font-size: var(--text-xs); color: var(--faint);}
+/* Registration: the action first, then the steps, which really are a sequence. */
+.reg-page .page-desc + .page-desc { margin-top: 8px; }
+.reg-act { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; margin: 24px 0 16px; }
+.reg-alt { color: var(--muted-foreground); }
+.reg-next h2 { margin: 0 0 16px; }
+.reg-steps { list-style: none; counter-reset: step; display: grid; gap: 12px; font-size: var(--text-base); }
+.reg-steps li { counter-increment: step; display: grid; grid-template-columns: 3ch 1fr; color: var(--foreground); }
+.reg-steps li::before { content: counter(step); color: var(--muted-foreground); }
+.reg-terms, .reg-ac { margin-top: 24px; max-width: 64ch; color: var(--muted-foreground); }
+.reg-ac-links { display: flex; flex-wrap: wrap; gap: 8px 24px; margin-top: 8px; }
 
 section { padding: 40px 0 0; }
 .sec-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 14px; margin-bottom: 16px; }
