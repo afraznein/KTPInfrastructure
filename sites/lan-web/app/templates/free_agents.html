@@ -4,19 +4,15 @@
 {% block robots %}{% endblock %}
 {% block description %}Players without a team for {{ edition_name() }}, and how to list yourself.{% endblock %}
 {% block content %}
-<header class="hero">
-  <div class="eyebrow">Free agents · {{ reg.edition_name }}</div>
-  <h1>Free <span class="accent">agents</span></h1>
-  <p class="lede">Players without a team who want one.
+<div class="page-heading narrow">
+  <h1>Free agents</h1>
+  <p class="page-desc">Players without a team who want one.
     {% if show_contact %}Message them on Discord using the handle on each card.
     {% else %}Captains of approved teams see each player's Discord handle once signed in.{% endif %}
     Staff can place a free agent on a team, which takes them off this list.</p>
-</header>
+</div>
 
 <section>
-  <div class="sec-head">
-    <h2>{{ agents|length }} free agent{{ '' if agents|length == 1 else 's' }}</h2>
-  </div>
   {% if on_team and on_team.is_captain and roster_open %}
   <p class="prose mt8">You captain <b>{{ on_team.team_name }}</b>.
     {% if invite_seat %}<b>Invite to my team</b> on a card makes an invite link for that player; you send it to them.
@@ -47,7 +43,7 @@
           {% else %}
           <form class="mt8" method="post" action="{{ url_for('register_invite_free_agent') }}">
             <input type="hidden" name="agent_id" value="{{ a.id }}">
-            <button class="btn small" type="submit">Invite to my team</button>
+            <button class="btn btn--outline small" type="submit">Invite to my team</button>
           </form>
           {% endif %}
         {% endif %}

@@ -79,7 +79,7 @@ PAGE = {                       # slug, title, description
     "philly-2027": ("", "Philly 2027",
                     "The World Series of Day of Defeat returns to Philadelphia in 2027, "
                     "at TAP Esports Center, Chinatown (924 Cherry St). "
-                    "Team registration is open, for up to 12 teams."),
+                    "Team registration is open."),
     "philly-2026": ("2026", "Philly 2026",
                     "The World Series of Day of Defeat, Philadelphia 2026: "
                     "ten teams, 100 matches, full player stats, brackets and demos."),
@@ -453,6 +453,99 @@ def bake_hero_heading(page_html, ed):
         sys.exit("build: expected exactly one empty #ed-hero to bake the heading into")
     return page_html.replace(ED_HERO, '<div id="ed-hero"><h1>%s</h1></div>'
                              % _esc(ed.get("name") or ed.get("label")), 1)
+
+
+HERO_OPEN = '<header class="hero">'
+ED_SECTION = '<section id="edition" hidden></section>'
+STAGE_STATES = ("done", "now", "next")
+
+
+def weekend_line(stages):
+    """The edition's stages as one ordered line: done, then at most one now, then
+    next. Each stage links to the page that owns it."""
+    states = [st.get("state", "next") for st in stages]
+    if any(s not in STAGE_STATES for s in states):
+        sys.exit("build: a stage's state is one of %s" % ", ".join(STAGE_STATES))
+    if states.count("now") > 1 or states != sorted(states, key=STAGE_STATES.index):
+        sys.exit("build: stages run done, then at most one now, then next")
+    items = []
+    for i, (st, state) in enumerate(zip(stages, states)):
+        name = _esc(st["label"])
+        if st.get("href"):
+            label = '<a class="wl-label" href="%s"%s>%s</a>' % (
+                _esc(st["href"]), ' aria-current="step"' if state == "now" else "", name)
+        else:
+            label = '<span class="wl-label">%s</span>' % name
+        end = " wl-end" if i == len(stages) - 1 else ""
+        track = '<span class="wl-track%s" aria-hidden="true"><i class="wl-dot"></i></span>' % end
+        note = ('<span class="wl-note">%s</span>' % _esc(st["note"])) if st.get("note") else ""
+        items.append('<li class="%s">%s%s%s</li>' % (state, label, track, note))
+    return ('<ol class="wline" aria-label="Where the event stands">\n      %s\n    </ol>'
+            % "\n      ".join(items))
+
+
+def home_hero(ed):
+    out = ['<h1 class="home-title">%s <span class="ed">%s</span></h1>'
+           % (_esc(ed["name"]), _esc(ed["label"]))]
+    if ed.get("lede"):
+        out.append('<p class="home-lede">%s</p>' % _esc(ed["lede"]))
+    acts = []
+    if ed.get("cta"):
+        acts.append('<a class="btn btn--lg" href="%s">%s</a>'
+                    % (_esc(ed["cta"]["href"]), _esc(ed["cta"]["label"])))
+    if ed.get("discord"):
+        acts.append('<a href="%s">Join the Discord</a>' % _esc(ed["discord"]))
+    addr = ed.get("address")
+    if addr:
+        acts.append('<a href="%s" target="_blank" rel="noopener">%s (map)</a>'
+                    % (_esc(addr["map_url"]), _esc(addr["text"])))
+    if acts:
+        out.append('<p class="home-actions">%s</p>' % "\n      ".join(acts))
+    out.append(weekend_line(ed["stages"]))
+    return "\n    " + "\n    ".join(out) + "\n    "
+
+
+def home_body(ed):
+    cols = []
+    if ed.get("settled") or ed.get("unsettled"):
+        rows = "".join('<dt>%s</dt><dd>%s</dd>' % (_esc(r["k"]), _esc(r["v"]))
+                       for r in ed.get("settled") or [])
+        part = ['<h2>What\'s settled</h2>']
+        if rows:
+            part.append('<dl class="dl">%s</dl>' % rows)
+        if ed.get("unsettled"):
+            part.append('<p>%s</p>' % _esc(ed["unsettled"]))
+        cols.append("<div>%s</div>" % "\n      ".join(part))
+    if ed.get("teams_note"):
+        cols.append('<div><h2>Teams so far</h2>\n      <p>%s</p>\n      '
+                    '<p><a href="/teams">All teams</a></p></div>' % _esc(ed["teams_note"]))
+    out = []
+    if cols:
+        out.append('<div class="home-cols">\n    %s\n  </div>' % "\n    ".join(cols))
+    last = ed.get("last_year")
+    if last:
+        out.append('<div class="home-last"><h2>Last year: %s</h2>\n    '
+                   '<p><b>%s</b> won it. %s</p>\n    <p><a href="%s">%s</a></p></div>'
+                   % (_esc(last["label"]), _esc(last["champion"]), _esc(last["summary"]),
+                      _esc(last["href"]), _esc(last["link"])))
+    return "\n  " + "\n  ".join(out) + "\n  "
+
+
+def bake_home(page_html, ed):
+    """An edition with stages (the upcoming one, at the root) gets its masthead,
+    weekend line and facts in the markup, so the page reads whole before any
+    script runs. The edition module leaves a baked masthead alone."""
+    if not ed.get("stages"):
+        return page_html
+    for needle in (HERO_OPEN, ED_HERO, ED_SECTION):
+        if page_html.count(needle) != 1:
+            sys.exit("build: expected exactly one %s to bake the home page into" % needle)
+    page_html = page_html.replace(HERO_OPEN, '<header class="hero hero--home">', 1)
+    page_html = page_html.replace(
+        ED_HERO, '<div id="ed-hero" data-baked>%s</div>' % home_hero(ed), 1)
+    return page_html.replace(
+        ED_SECTION, '<section id="edition" class="home-body" data-baked>%s</section>'
+        % home_body(ed), 1)
 
 
 def add_sponsors(page_html, sponsors, home=True):
@@ -1170,7 +1263,8 @@ def main():
             out = linkify_match_log(out, match_slugs)
         out = add_footer(out)
         out = add_sponsors(out, sponsors[eid]).replace(BACKED_SLOT, "")
-        out = bake_hero_heading(out, editions["editions"][eid])
+        ed = editions["editions"][eid]
+        out = bake_home(out, ed) if ed.get("stages") else bake_hero_heading(out, ed)
         out = add_header(out, eid, editions, {e: v[0] for e, v in PAGE.items()})
 
         # Only this edition's payload. Other editions keep just what the bar

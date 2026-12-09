@@ -36,7 +36,7 @@ def test_the_furthest_along_playoff_match_is_featured(client, watch, stages):
     page = client.get("/watch").text
     head = re.search(r'id="bcast-feature".*?</div>', page, re.S).group(0)
     assert "hidden" not in head.split(">", 1)[0]
-    assert "On the stream · Semifinal 1 · flash · Server 3" in head and "Golf" in head and "Hotel" in head
+    assert "On the stream now: Semifinal 1, flash, Server 3" in head and "Golf" in head and "Hotel" in head
 
 
 def test_several_group_matches_feature_none_until_staff_pin_one(client, watch, fake_db):
@@ -112,7 +112,7 @@ def test_the_newest_reports_are_listed_newest_first(client, watch, monkeypatch):
     page = client.get("/watch").text
     found = re.findall(r'href="/reports/(\w+)/">(A\d) vs', page)
     assert [k for k, _ in found] == ["m7", "m6", "m5", "m4", "m3", "m2"]
-    assert "Past" not in page and "· anzio" in page
+    assert "Past" not in page and '<span class="rl-map">anzio</span>' in page
 
 
 def test_no_reports_yet_points_at_the_reports_page(client, watch):

@@ -222,3 +222,20 @@ details.adm-team[open] > summary.adm-team-sum { margin-bottom: 10px; }
     font-size: 16px; min-height: 40px;
   }
 }
+
+/* ── News: a dated list, newest first ───────────────────────────────── */
+.news-list { list-style: none; margin: 0; padding: 0; }
+.news-list .ann-post { border-top: 1px solid var(--border); padding: var(--space-4) 0; }
+.news-list .ann-post:first-child { border-top: 0; padding-top: 0; }
+.news-list h2 { font-size: var(--text-base); margin: 0 0 var(--space-2); }
+.ann-when { font-size: var(--text-xs); color: var(--muted-foreground); margin: 0 0 var(--space-1); }
+.ann-body { white-space: pre-line; overflow-wrap: anywhere; color: var(--foreground); font-size: var(--text-base); max-width: 64ch; }
+.news-empty { color: var(--muted-foreground); margin: 0; }
+.news-compose { margin-bottom: var(--space-8); }
+.news-compose h2 { font-size: var(--text-base); margin: 0 0 var(--space-3); }
+.news-compose form { display: flex; flex-direction: column; gap: var(--space-2); }
+.news-compose :is(input, textarea) { width: 100%; box-sizing: border-box; }
+.news-error { color: var(--destructive-ink); }
+.news-hint { font-size: var(--text-xs); color: var(--muted-foreground); }
+.news-actions { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: center; margin-top: var(--space-2); font-size: var(--text-xs); }
+.news-actions form { display: inline; }
