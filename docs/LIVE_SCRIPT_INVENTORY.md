@@ -266,7 +266,7 @@ DRIFT 1, TEMPLATED 1, EXTERNAL 5, MATCH 164 (11 of them RETIRED).
 - `/opt/lan-web/app/caching.py` `a6a0f239` = `KTPInfrastructure:sites/lan-web/app/caching.py` @ `7ae7bec9cb` (deployed 2026-12-07 from `ac5c6c60`, read 2026-12-07; new row)
 - `/opt/lan-web/app/captain_reach.py` `1456c966` = `KTPInfrastructure:sites/lan-web/app/captain_reach.py` @ `f1dd1fadd7` (new row; deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07)
 - `/opt/lan-web/app/common.py` `f36b2418` = `KTPInfrastructure:sites/lan-web/app/common.py` @ `8a1372db61` (read 2026-12-06)
-- `/opt/lan-web/app/config.py` `795f90cc` = `KTPInfrastructure:sites/lan-web/app/config.py` @ `13f7e5fdb8` (deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07)
+- `/opt/lan-web/app/config.py` `795f90cc` = `KTPInfrastructure:sites/lan-web/app/config.py` @ `13f7e5fdb8` (deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07); SUPERSEDED by the philly-2027 edition key rename (#1090) until it is deployed and re-read on the host
 - `/opt/lan-web/app/db.py` `4886535f` = `KTPInfrastructure:sites/lan-web/app/db.py` @ `5cc14ecdc0`
 - `/opt/lan-web/app/demos.py` `dd53fe6c` = `KTPInfrastructure:sites/lan-web/app/demos.py` @ `5955fabff6` (deployed 2026-12-07 from `ac5c6c60`, read 2026-12-07)
 - `/opt/lan-web/app/errors.py` `fcb9941b` = `KTPInfrastructure:sites/lan-web/app/errors.py` @ `823a5829f6` (new row; deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07)
@@ -275,7 +275,7 @@ DRIFT 1, TEMPLATED 1, EXTERNAL 5, MATCH 164 (11 of them RETIRED).
 - `/opt/lan-web/app/free_agents.py` `95b55b0f` = `KTPInfrastructure:sites/lan-web/app/free_agents.py` @ `aebff02a6c` (new row; deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07)
 - `/opt/lan-web/app/ics.py` `0e7d64ed` = `KTPInfrastructure:sites/lan-web/app/ics.py` @ `318171e49b` (deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07)
 - `/opt/lan-web/app/identity.py` `c0acaedf` = `KTPInfrastructure:sites/lan-web/app/identity.py` @ `2ad0119394` (new row; deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07)
-- `/opt/lan-web/app/main.py` `bb4d1bc2` = `KTPInfrastructure:sites/lan-web/app/main.py` @ `7ae7bec9cb` (deployed 2026-12-07 from `ac5c6c60`, read 2026-12-07)
+- `/opt/lan-web/app/main.py` `bb4d1bc2` = `KTPInfrastructure:sites/lan-web/app/main.py` @ `7ae7bec9cb` (deployed 2026-12-07 from `ac5c6c60`, read 2026-12-07); SUPERSEDED by the philly-2027 edition key rename (#1090) until it is deployed and re-read on the host
 - `/opt/lan-web/app/mapskip.py` `1f8e8fbd` = `KTPInfrastructure:sites/lan-web/app/mapskip.py` @ `318171e49b` (deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07)
 - `/opt/lan-web/app/match_reports.py` `dfe948a9` = `KTPInfrastructure:sites/lan-web/app/match_reports.py` @ `5955fabff6` (deployed 2026-12-07 from `ac5c6c60`, read 2026-12-07; new row)
 - `/opt/lan-web/app/match_slugs.py` `ff3a4125` = `KTPInfrastructure:sites/lan-web/app/match_slugs.py` @ `a12be3e8f9`
@@ -288,7 +288,7 @@ DRIFT 1, TEMPLATED 1, EXTERNAL 5, MATCH 164 (11 of them RETIRED).
 - `/opt/lan-web/app/placements.py` `bd103845` = `KTPInfrastructure:sites/lan-web/app/placements.py` @ `a12be3e8f9`
 - `/opt/lan-web/app/registration.py` `2296bc13` = `KTPInfrastructure:sites/lan-web/app/registration.py` @ `b4545b48db` (new row; deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07)
 - `/opt/lan-web/app/report_build.py` `2cdac2d6` = `KTPInfrastructure:sites/lan-web/app/report_build.py` @ `1f0cf41b1a` (new row; deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07)
-- `/opt/lan-web/app/report_stats.py` `205792f8` = `KTPInfrastructure:sites/lan-web/app/report_stats.py` @ `1f0cf41b1a` (new row; deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07)
+- `/opt/lan-web/app/report_stats.py` `205792f8` = `KTPInfrastructure:sites/lan-web/app/report_stats.py` @ `1f0cf41b1a` (new row; deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07); SUPERSEDED by the philly-2027 edition key rename (#1090) until it is deployed and re-read on the host
 - `/opt/lan-web/app/result_flags.py` `962c11c9` = `KTPInfrastructure:sites/lan-web/app/result_flags.py` @ `7f40a0ba42` (new row; deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07)
 - `/opt/lan-web/app/roster_history.py` `a7daab82` = `KTPInfrastructure:sites/lan-web/app/roster_history.py` @ `1bcb14fd11` (new row; deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07)
 - `/opt/lan-web/app/schedule.py` `d282d00b` = `KTPInfrastructure:sites/lan-web/app/schedule.py` @ `2e0b09700e` (deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07)
