@@ -282,8 +282,8 @@ BALLOTS = [
             "Minimum halves played: %d" % MIN_HALVES,
             "Sorted by team, then by name",
         ],
-        "how": ("The same floor as Carry Us with the winning company struck out. "
-                "Losing here means the weekend, not a single match — a company that "
+        "how": ("The same floor as Carry Us with the winning team struck out. "
+                "Losing here means the weekend, not a single match — a team that "
                 "lost the final still lost it."),
         "eligible": losing,
         "counts": ["%d struck out on %s" % (len(carry) - len(losing), LOSING_EXCLUDE)],

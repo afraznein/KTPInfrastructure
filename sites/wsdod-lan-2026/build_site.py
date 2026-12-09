@@ -11,9 +11,11 @@ bar as real links. Sections are flat in the source (verified: max nesting depth
 1), so they can be routed by their data-ed attribute without an HTML parser.
 
   dist/index.html          Philly 2027   (the upcoming edition lives at the root)
-  dist/2026/index.html     Philly 2026
+  dist/2026/index.html     Philly 2026, the overview (champion, standings, the final)
+  dist/2026/<tab>/         one page per kind of record (ARCHIVES: results, bracket,
+                           stats, teams, awards, photos, rules)
   dist/2026/match/<slug>/  Philly 2026 match pages
-  dist/2025/index.html     Philly 2025
+  dist/2025/index.html     Philly 2025, the overview, and dist/2025/<tab>/ likewise
   dist/assets/site.css     shared, cached across editions
   dist/assets/site.js
   dist/assets/chrome.css   lan-web's shared sheet (tokens, type, header, footer,
@@ -80,7 +82,7 @@ PAGE = {                       # slug, title, description
                     "Team registration is open."),
     "philly-2026": ("2026", "Philly 2026",
                     "The World Series of Day of Defeat, Philadelphia 2026: "
-                    "ten companies, 100 matches, full player stats, brackets and demos."),
+                    "ten teams, 100 matches, full player stats, brackets and demos."),
     "philly-2025": ("2025", "Philly 2025",
                     "Philly 2025: twelve teams, the Sunday bracket, "
                     "and the player stats Jane compiled by hand."),
@@ -183,14 +185,15 @@ def _url_for(name, **_kw):
     return STATIC_ROUTES[name]
 
 
-def render_header(eid, editions, page_slugs):
+def render_header(eid, editions, page_slugs, path=None):
     """One edition page's header, signed out; the page script paints the session
-    in. editions is the #editions data, page_slugs {edition: slug}."""
+    in. editions is the #editions data, page_slugs {edition: slug}; path is the
+    page's own address when it is not the edition's root (an archive tab)."""
     slug = page_slugs[eid]
     chips = [(page_slugs[o] + "/" if page_slugs[o] else "", editions["editions"][o]["label"], o)
              for o in editions["order"] if o in page_slugs]
     return _template(HEADER_TEMPLATE).render(
-        static_site=True, request=_Request("/" + (slug + "/" if slug else "")), home="/",
+        static_site=True, request=_Request(path or "/" + (slug + "/" if slug else "")), home="/",
         url_for=_url_for, registration_enabled=lambda: True, event_phase=lambda: "register",
         primary_nav="home" if eid == editions["order"][0] else "",
         editions=chips, edition_page=eid).strip() + "\n" + HEADER_SCRIPT + "\n"
@@ -209,12 +212,12 @@ def add_footer(page_html):
     return page_html.replace(FOOTER_SLOT, render_footer())
 
 
-def add_header(page_html, eid, editions, page_slugs):
+def add_header(page_html, eid, editions, page_slugs, path=None):
     """The shared header in its slot, and the edition's status in the archive's
     landmark row."""
     if page_html.count(HEADER_SLOT) != 1:
         sys.exit("build: expected exactly one %s in the page" % HEADER_SLOT)
-    out = page_html.replace(HEADER_SLOT, render_header(eid, editions, page_slugs))
+    out = page_html.replace(HEADER_SLOT, render_header(eid, editions, page_slugs, path))
     return out.replace(STATUS_SLOT, _esc(editions["editions"][eid].get("status") or ""))
 
 
@@ -768,7 +771,7 @@ def build_match_pages(dist, data, editions, sponsors=()):
 
         body = (
             '<div class="wrap">'
-            '<p class="hint mt16"><a href="../../#results">&larr; Results</a></p>'
+            '<p class="hint mt16"><a href="../../results/">&larr; Results</a></p>'
             '<header class="hero" style="padding-top:16px">'
             '<h1>%s <span style="color:var(--faint)">vs</span> %s</h1>'
             '<p class="lede">%s &middot; %s &middot; %s</p>'
@@ -833,6 +836,368 @@ def build_match_pages(dist, data, editions, sponsors=()):
     return slugs
 
 
+# ---------------------------------------------------------------------------
+# The archive editions. Each is an overview that leads with the champion, then
+# one page per kind of record: /2026/results/, /2026/stats/ and so on. The old
+# single page's anchors (/2026/#results, /2025/#ed-teams, any id inside a moved
+# section) forward to the page that now holds them, from a script in the
+# overview's <head>, because a fragment never reaches the server.
+# ---------------------------------------------------------------------------
+
+def _final(ed):
+    return next((m for m in ed.get("bracket") or [] if m.get("round") == "Final"), None)
+
+
+def _series(m):
+    s = (m.get("series") or "").split("-")
+    if len(s) != 2:
+        return None
+    a, b = s
+    return (m["team_a"], a, m["team_b"], b) if m["winner"] == m["team_a"] else (m["team_b"], b, m["team_a"], a)
+
+
+def _rows(pairs):
+    return "".join("<dt>%s</dt><dd>%s</dd>" % (_esc(k), _esc(v)) for k, v in pairs if v)
+
+
+def _staff_line(credits):
+    """'Staff: a (role), b and c.' then one sentence per non-staff credit."""
+    staff, other = [], []
+    for c in credits or []:
+        what = c.get("what") or ""
+        if what == "LAN staff":
+            staff.append(_esc(c["who"]))
+        elif what == "tournament director":
+            staff.insert(0, "%s (tournament director)" % _esc(c["who"]))
+        else:
+            other.append("%s %s." % (_esc(c["who"]), _esc(what)))
+    if not staff and not other:
+        return ""
+    names = (", ".join(staff[:-1]) + " and " + staff[-1]) if len(staff) > 1 else "".join(staff)
+    text = ("Staff: %s." % names if staff else "") + "".join(" " + o for o in other)
+    return '<p class="arc-staff" id="ed-credits">%s</p>\n' % text.strip()
+
+
+def render_overview_data(ed):
+    """A data edition's overview body: standings, the final, how it ran, staff."""
+    rows = "".join("<tr><td>%s</td><td>%s</td></tr>" % (s["place"], _esc(s["team"]))
+                   for s in ed.get("standings") or [])
+    left = ('<div id="ed-results"><h2>Final standings</h2>\n'
+            '<table class="arc-standings"><thead><tr><th scope="col">Place</th>'
+            '<th scope="col">Team</th></tr></thead><tbody>%s</tbody></table>\n' % rows)
+    if ed.get("placings_note"):
+        left += '<p class="arc-more">%s</p>\n' % _esc(ed["placings_note"])
+    left += '<p class="arc-more"><a href="bracket/">Bracket</a> <a href="teams/">Teams</a></p></div>\n'
+
+    right = ""
+    fm = _final(ed)
+    s = _series(fm) if fm else None
+    if s:
+        right += ('<h2>The final</h2>\n<p>%s %s, %s %s%s.</p>\n'
+                  % (_esc(s[0]), s[1], _esc(s[2]), s[3],
+                     ", best of three" if fm.get("format") == "BO3" else ""))
+        if fm.get("games"):
+            right += '<p class="arc-more">%s</p>\n' % ", ".join(
+                "%s %s&ndash;%s" % (_esc(g["map"].replace("dod_", "")), g["score"][0], g["score"][1])
+                for g in fm["games"])
+    right += '<h2>How it ran</h2>\n<dl class="arc-facts" id="ed-record">%s</dl>\n' % _rows([
+        ("Where", ed.get("venue_full") or ed.get("venue")),
+        ("Entry", ed.get("entry_fee")), ("Format", ed.get("format")),
+        ("Backing", ed.get("sponsor_note"))])
+    if ed.get("prize_pool"):
+        place = {1: "First", 2: "Second", 3: "Third"}
+        right += ('<h2>The purse</h2>\n<dl class="arc-facts" id="ed-purse">%s</dl>\n'
+                  % _rows([(place.get(p["place"], "%sth" % p["place"]), p["amount"])
+                           for p in ed["prize_pool"]]))
+    return ('<div class="arc-overview">\n<div>\n%s</div>\n<div>\n%s</div>\n</div>\n%s'
+            % (left, right, _staff_line(ed.get("credits"))))
+
+
+BRACKET_ROUNDS = [  # the edition module's BKT_ROUNDS, so the same CSS draws it
+    ("Play-in", "c-playin", "upper"), ("Quarter-final", "c-qf", "upper"),
+    ("Semi-final", "c-sf", "upper"), ("Final", "c-final", "upper"),
+    ("Lower semi-final", "c-lsf", "lower"), ("Lower final", "c-lf", "lower"),
+    ("Third place", "c-third", "lower"),
+]
+
+
+def _bracket_card(m):
+    s = (m.get("series") or "").split("-")
+    rows = ""
+    for i, name in enumerate((m["team_a"], m["team_b"])):
+        rows += ('<div class="bkt-c%s"><span class="bkt-name">%s</span>%s</div>'
+                 % (" win" if name == m.get("winner") else "", _esc(name),
+                    '<span class="bkt-score">%s</span>' % _esc(s[i]) if len(s) == 2 else ""))
+    if m.get("games"):
+        maps = (m["format"] + " · " if m.get("format") else "") + " · ".join(
+            "%s %s–%s" % ((g.get("map") or "?").replace("dod_", ""), g["score"][0], g["score"][1])
+            for g in m["games"])
+        rows += '<div class="bkt-maps">%s</div>' % _esc(maps)
+    elif m.get("format") or m.get("series"):
+        rows += '<div class="bkt-maps">%s</div>' % _esc(" · ".join(
+            x for x in (m.get("format"), "game detail not recorded" if m.get("note") else None) if x))
+    title = ' title="%s"' % _esc(m["note"]) if m.get("note") else ""
+    return '<div class="bkt-card"%s>%s</div>' % (title, rows)
+
+
+def render_bracket_data(ed):
+    """A data edition's bracket, drawn as the edition module drew it."""
+    body = ""
+    for side in ("upper", "lower"):
+        rounds = [r for r in BRACKET_ROUNDS
+                  if r[2] == side and any(m["round"] == r[0] for m in ed["bracket"])]
+        if not rounds:
+            continue
+        cols = "".join(
+            '<div class="bkt-round %s"><div class="bkt-round-head">%s</div><div class="bkt-body">%s</div></div>'
+            % (cls, _esc(label), "".join('<div class="bkt-m has">%s</div>' % _bracket_card(m)
+                                         for m in ed["bracket"] if m["round"] == label))
+            for label, cls, _side in rounds)
+        body += '<div class="scrollbox"><div class="bkt-tree bkt-%s">%s</div></div>' % (side, cols)
+    if ed.get("bracket_note"):
+        body += '<p class="status-foot">%s</p>' % _esc(ed["bracket_note"])
+    return ('<section id="ed-bracket"><div class="sec-head"><h2>Bracket</h2>'
+            '<span class="meta">Sunday, double elimination</span></div>'
+            '<div class="panel"><div class="body">%s</div></div></section>\n' % body)
+
+
+def render_teams_data(ed):
+    """A data edition's team cards, in finishing order."""
+    teams = sorted(ed.get("teams") or [], key=lambda t: t.get("place") or 99)
+    podium = all(t.get("place") == i + 1 for i, t in enumerate(teams[:3]))
+    cards = ""
+    for i, t in enumerate(teams):
+        medal = (" place-gold", " place-silver", " place-bronze")[i] if podium and i < 3 else ""
+        roster = "".join(
+            '<li><span class="num">%d</span>%s<span class="nm">%s</span></li>'
+            % (n + 1, '<span class="cpt">CPT</span>' if p == t.get("captain") else "", _esc(p))
+            for n, p in enumerate(t["players"]))
+        cards += ('<div class="panel teamcard%s"><div class="head"><b>%s</b>%s</div>'
+                  '<div class="body"><ol class="roster">%s</ol></div>'
+                  '<div class="reg">%d players</div></div>'
+                  % (medal, _esc(t["name"]),
+                     '<span class="n">%s</span>' % _ordinal(t["place"]) if t.get("place") else "",
+                     roster, len(t["players"])))
+    note = ('<p class="status-foot"><b>Rosters:</b> %s</p>' % _esc(ed["roster_note"])
+            if ed.get("roster_note") else "")
+    return ('<section id="ed-teams"><div class="sec-head"><h2>Teams</h2>'
+            '<span class="meta">%d teams in finishing order</span></div>'
+            '<div class="teamgrid%s">%s</div>%s</section>\n'
+            % (len(teams), " podium-lead" if podium else "", cards, note))
+
+
+def _ordinal(n):
+    if 11 <= n % 100 <= 13:
+        return "%dth" % n
+    return "%d%s" % (n, {1: "st", 2: "nd", 3: "rd"}.get(n % 10, "th"))
+
+
+# slug, tab label, page name (None on the overview), sections from the prototype,
+# data blocks the page carries, and a renderer for an edition that ships as data.
+ARCHIVES = {
+    "philly-2026": {
+        "dates": "31 Jul to 2 Aug 2026",
+        "champion": "North Atlantic Treaty Org",
+        "won": "won the World Series of Day of Defeat, beating icyHOT in the final.",
+        "line": [("Friday 31 Jul", "draft, 16 matches", None),
+                 ("Saturday 1 Aug", "groups, 31 matches", "results/"),
+                 ("Sunday 2 Aug", "playoffs, 27 matches", "bracket/"),
+                 ("North Atlantic Treaty Org", "champion", "teams/")],
+        "tabs": [
+            ("", "Overview", None, ("event", "staff-sec"), (), None),
+            ("results", "Results", "Results", ("results",),
+             ("match-teams", "demo-urls", "match-notes"), None),
+            ("bracket", "Bracket", "Bracket", ("bracket",), ("veto-data",), None),
+            ("stats", "Stats", "Player stats", ("stats",),
+             ("lanboard-data", "lan-data", "player-names"), None),
+            ("teams", "Teams", "Teams", ("teams",), (), None),
+            ("awards", "Awards", "Awards", ("awards",), ("awards-data",), None),
+            ("photos", "Photos and demos", "Photos and demos", ("archive",),
+             ("uploads", "match-teams"), None),
+            ("rules", "Rules as played", "Rules as played", ("rules",), (), None),
+        ],
+    },
+    "philly-2025": {
+        "dates": "1 to 3 Aug 2025",
+        "champion": "G.SKILL",
+        "won": "won the World Series of Day of Defeat, beating dicE in the final.",
+        "line": [("Saturday 2 Aug", "group stage", None),
+                 ("Sunday 3 Aug", "double-elimination playoffs", "bracket/"),
+                 ("G.SKILL", "champion", "teams/")],
+        "tabs": [
+            ("", "Overview", None, (), (), render_overview_data),
+            ("bracket", "Bracket", "Bracket", (), (), render_bracket_data),
+            ("teams", "Teams", "Teams", (), (), render_teams_data),
+            ("stats", "Stats", "Player stats", ("stats-25",), ("lan-data-2025",), None),
+        ],
+    },
+}
+
+# An old anchor that named a whole section lands on its page with no fragment:
+# the page IS that section, and scrolling to it would hide the tabs.
+SECTION_ANCHORS = {"teams", "results", "bracket", "stats", "awards", "rules", "archive",
+                   "stats-25", "ed-teams", "ed-bracket"}
+_ID = re.compile(r'\sid="([^"]+)"')
+HERO_BLOCK = re.compile(r'<header class="hero">.*?</header>', re.S)
+
+
+def archive_head(eid, ed, tab, editions_label):
+    """The head every page of an archive shares: the edition and its champion,
+    the finished weekend line on the overview, and the tab row."""
+    arc = ARCHIVES[eid]
+    up = "" if not tab else "../"
+    out = ['<header class="arc-head">',
+           '<div class="arc-title"><h1>%s</h1><span class="arc-dates">%s</span></div>'
+           % (_esc(editions_label), _esc(arc["dates"]))]
+    if not tab:
+        out.append('<p class="arc-champ">%s</p>' % _esc(arc["champion"]))
+        out.append('<p class="arc-won">%s</p>' % _esc(arc["won"]))
+        items = []
+        for stage, what, href in arc["line"]:
+            name = ('<a class="arc-stage" href="%s">%s</a>' % (href, _esc(stage)) if href
+                    else '<span class="arc-stage">%s</span>' % _esc(stage))
+            items.append('<li>%s<span class="arc-what">%s</span></li>' % (name, _esc(what)))
+        out.append('<ol class="arc-line" aria-label="The weekend">%s</ol>' % "".join(items))
+    else:
+        out.append('<p class="arc-won-sm">Won by <a href="../">%s</a></p>' % _esc(arc["champion"]))
+    links = []
+    for slug, label, _name, _secs, blocks, _r in arc["tabs"]:
+        href = up + (slug + "/" if slug else "") or "./"
+        cur = ' aria-current="page"' if slug == tab else ""
+        gate = " data-stats-link" if slug == "stats" else ""
+        links.append('<a href="%s"%s%s>%s</a>' % (href, cur, gate, _esc(label)))
+    out.append('<nav class="arc-tabs" aria-label="%s">%s</nav>' % (_esc(editions_label), "".join(links)))
+    out.append('<div id="ed-hero" hidden></div>')
+    out.append('</header>')
+    return "\n    ".join(out)
+
+
+def anchor_map(pages):
+    """{old id: (tab slug, keep the fragment)} for every id that left the overview."""
+    on_overview = set(_ID.findall(pages[""]))
+    out = {}
+    for tab, body in pages.items():
+        if not tab:
+            continue
+        for i in _ID.findall(body):
+            if i not in on_overview and i not in out:
+                out[i] = (tab, i not in SECTION_ANCHORS)
+    return out
+
+
+def hash_forward_script(amap):
+    """For the overview's <head>: an old /2026/#results link opens /2026/results/."""
+    table = {i: [t + "/", keep] for i, (t, keep) in sorted(amap.items())}
+    return ("<script>(function () { var m = %s, h = location.hash.slice(1), "
+            "t = m[h]; if (t) location.replace(t[0] + (t[1] ? \"#\" + h : \"\")); })();</script>\n"
+            % json.dumps(table, separators=(",", ":")))
+
+
+def _relink(body, tab, here, amap):
+    """An in-page #link whose target moved to another tab follows it there."""
+    def sub(m):
+        i = m.group(1)
+        if i in here or i not in amap:
+            return m.group(0)
+        to = amap[i][0]
+        base = ("../" if tab else "") + (to + "/" if to else "")
+        return 'href="%s#%s"' % (base or "./", i)
+    return re.sub(r'href="#([^"]+)"', sub, body)
+
+
+def build_archive_pages(dist, eid, shell, sections, data, editions, sponsors, match_slugs):
+    """Writes one edition's overview and tab pages; returns [(eid, path, bytes)]."""
+    arc = ARCHIVES[eid]
+    slug = PAGE[eid][0]
+    ed = editions["editions"][eid]
+    label = ed.get("label") or PAGE[eid][1]
+    owned = set(OWNED.get(eid, []))
+    shipped = {b for t in arc["tabs"] for b in t[4]}
+    if owned - shipped:
+        sys.exit("archive: %s owns %s, which no tab carries" % (eid, sorted(owned - shipped)))
+    by_id = {k: s for k, s in sections.items() if isinstance(k, str)}
+    claimed = [s for t in arc["tabs"] for s in t[3]]
+    mine = [k for k, s in by_id.items() if s["eds"] and eid in s["eds"]]
+    if sorted(claimed) != sorted(mine):
+        sys.exit("archive: %s's sections %s, tabs place %s" % (eid, sorted(mine), sorted(claimed)))
+
+    bodies = {}
+    for tab, _label, _name, secs, _blocks, render in arc["tabs"]:
+        out = strip_other_editions(shell, eid)
+        for k, s in sections.items():
+            keep = s["eds"] is None or k in secs
+            out = out.replace("\x00%s\x00" % id(s), s["html"] if keep else "")
+        if render:
+            out = out.replace('<section id="edition" hidden></section>',
+                              '<section id="edition" hidden></section>\n  ' + render(ed), 1)
+        if tab == "results" and match_slugs:
+            out = linkify_match_log(out, match_slugs).replace('<a href="match/', '<a href="../match/')
+        if len(HERO_BLOCK.findall(out)) != 1:
+            sys.exit("archive: expected exactly one <header class=\"hero\"> to replace")
+        out = HERO_BLOCK.sub(lambda _m: archive_head(eid, ed, tab, label), out, count=1)
+        bodies[tab] = out
+    amap = anchor_map(bodies)
+
+    built = []
+    page_slugs = {e: v[0] for e, v in PAGE.items()}
+    for tab, _label, name, _secs, blocks, _render in arc["tabs"]:
+        here = set(_ID.findall(bodies[tab]))
+        out = _relink(bodies[tab], tab, here, amap)
+        out = add_footer(out)
+        out = add_sponsors(out, sponsors, home=not tab).replace(BACKED_SLOT, "")
+        path_url = "/" + slug + "/" + (tab + "/" if tab else "")
+        out = add_header(out, eid, editions, page_slugs, path_url)
+
+        # The edition renders here, not in the edition module: markup is set so
+        # the module leaves the page as built, and the record it would have drawn
+        # from (teams, bracket, standings) stays out of the payload.
+        eds = {"default": eid, "order": editions["order"], "editions": {}}
+        for oid, oed in editions["editions"].items():
+            if oid == eid:
+                eds["editions"][oid] = dict(
+                    {k: v for k, v in oed.items() if not isinstance(v, (list, dict))},
+                    href=None, markup=True)
+            else:
+                eds["editions"][oid] = {
+                    "label": oed.get("label"), "status": oed.get("status"), "markup": False,
+                    "href": ("../" if tab else "") + rel(slug, PAGE[oid][0])}
+        js_blocks = ['<script id="editions" type="application/json">%s</script>'
+                     % json.dumps(eds, ensure_ascii=False, separators=(",", ":"))]
+        for b in blocks:
+            if b in data:
+                payload = data[b].strip()
+                keep = TRIM_KEYS.get(b)
+                if keep is not None:
+                    obj = json.loads(payload)
+                    payload = json.dumps({k: obj[k] for k in keep if k in obj},
+                                         ensure_ascii=False, separators=(",", ":"))
+                js_blocks.append('<script id="%s" type="application/json">%s</script>' % (b, payload))
+
+        base = "../../" if tab else "../"
+        title = "%s · %s · WSDoD" % (name, label) if name else page_title(eid)
+        page = (
+            "<!doctype html>\n<html lang=\"en\">\n<head>\n"
+            "<meta charset=\"utf-8\">\n"
+            "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n"
+            "<title>%s</title>\n"
+            "<meta name=\"description\" content=\"%s\">\n"
+            "%s%s%s"
+            "<link rel=\"stylesheet\" href=\"%sassets/site.css\">\n"
+            "<link rel=\"stylesheet\" href=\"%sassets/chrome.css\">\n"
+            "</head>\n<body data-stats=\"on\" data-edition=\"%s\">\n"
+            "%s\n%s\n<script src=\"%sassets/site.js\"></script>\n"
+            "<script src=\"%sassets/chrome.js\" defer></script>\n</body>\n</html>\n"
+            % (_esc(title), _esc(PAGE[eid][2]),
+               "" if tab else hash_forward_script(amap),
+               head_tags(base, title, PAGE[eid][2], SITE_URL + path_url.lstrip("/")),
+               font_preload(base), base, base, eid, out, "\n".join(js_blocks), base, base))
+        path = os.path.join(dist, slug, *([tab] if tab else []), "index.html")
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        open(path, "w", encoding="utf-8", newline="").write(page)
+        built.append((eid, path, len(page)))
+    return built
+
+
 def main():
     html = open(SRC, encoding="utf-8").read()
 
@@ -886,6 +1251,10 @@ def main():
 
     built = []
     for eid, (slug, title, desc) in PAGE.items():
+        if eid in ARCHIVES:
+            built += build_archive_pages(DIST, eid, shell, sections, data, editions,
+                                         sponsors[eid], match_slugs)
+            continue
         out = strip_other_editions(shell, eid)
         for s in sections.values():
             keep = s["eds"] is None or eid in s["eds"]
