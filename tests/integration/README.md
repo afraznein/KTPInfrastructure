@@ -239,6 +239,24 @@ The last two SKIP until the runner core is build 6070 or later, and name the
 core they found. `KTP_MAPCHANGE_PROBE_FORCE=1` runs them on any core; on an
 older core they must fail.
 
+## Test surface — quit right after a map change
+
+`test_shutdown_after_changelevel.py` boots its own `hlds_linux` (not the
+session server), sends `changelevel`, then sends `quit` as soon as the
+changelevel reply arrives, so the quit lands in the first frames after the
+load. That is the order that crashed a fleet instance at a nightly restart
+(KTPAMXX#211: plugin tasks ran after `Host_ShutdownServer` freed entity data).
+
+| Test | Asserts |
+|------|---------|
+| `test_quit_right_after_changelevel_exits_cleanly` | Over `KTP_QUIT_SMOKE_CYCLES` boots (default 3), the server exits on `quit` within the timeout, is not killed by a signal, and leaves no `/tmp/core.hlds_linux.<its pid>.*`. |
+
+On a runner core older than build 6091 it is a non-strict xfail, because a
+crash there is the bug #211 fixed. It cannot force a task into the exact
+shutdown frame, so a green run lowers the odds of a regression rather than
+proving there is none. If the runner service runs with `ulimit -c 0` no core is
+written; the signal check still catches the crash.
+
 ## Test surface — KTPPracticeMode enter and exit
 
 `test_practice_mode_enter_exit.py` drives the test-mode build's
