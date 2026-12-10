@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import random
 from functools import lru_cache
+from math import comb
 
 from . import event_field
 from .config import edition
@@ -147,13 +148,13 @@ def team_count(scheduled: bool = True) -> int:
 
 
 def active_schedule(n: int | None = None) -> list:
-    """The seed-pairing schedule for the current team count. A 10-team field
-    honors the staff-selected draw (locked/balanced/fairest); every other
-    supported count has a single draw. Falls back to the 10-team layout for
-    preview outside the supported range."""
+    """The seed-pairing schedule for the current team count. A field with
+    searched alternatives (DRAW_OPTIONS) honors the staff-selected draw
+    (locked/balanced/fairest); every other supported count has a single draw.
+    Falls back to the 10-team layout for preview outside the supported range."""
     n = team_count() if n is None else n
-    if n == 10:
-        return DRAW_CHOICES[active_draw_key()]
+    if n in DRAW_OPTIONS:
+        return DRAW_OPTIONS[n][active_draw_key()]
     return schedule_for(n) if field_ok(n) else SCHEDULE_10
 
 # Saturday timetable — (time, label, kind). kind: 'setup' | 'round' | 'break'.
@@ -207,10 +208,10 @@ def seeds_locked() -> bool:
     return field_ok(n) and len(seed_map()) >= n
 
 
-# Alternative 10-team group draws surfaced for staff to weigh against the locked
-# SCHEDULE_10 — both came out of an offline search over all 11,180,820 legal draws
-# and obey the same two rules (no rematch, no top-four before Round 4). They are
-# decision aids only: NOT in SCHEDULES, so materialize_matches() never uses them.
+# Alternative group draws surfaced for staff to weigh against the locked table.
+# Each came out of an exact search over every legal draw for its field size and
+# obeys the same rules (no rematch, no top-four before Round 4, 1v2 last). They
+# are decision aids: NOT in SCHEDULES, and only used once staff set one active.
 SCHEDULE_10_BALANCED = [  # variance 5.80 — keeps all six top-4 clashes + the 1v2 finale
     [(1, 9), (2, 7), (3, 10), (4, 5), (6, 8)],
     [(1, 5), (2, 10), (3, 6), (4, 9), (7, 8)],
@@ -227,64 +228,157 @@ SCHEDULE_10_FAIREST = [  # variance 1.20 — statistical floor; drops the 1v2 an
     [(1, 7), (2, 4), (3, 8), (5, 9), (6, 10)],
     [(1, 3), (2, 6), (4, 5), (7, 10), (8, 9)],
 ]
+SCHEDULE_12_BALANCED = [  # variance 5.83 — the most even draw that keeps all six top-4 clashes
+    [(1, 5), (2, 8), (3, 11), (4, 12), (6, 9), (7, 10)],
+    [(1, 10), (2, 9), (3, 12), (4, 11), (5, 6), (7, 8)],
+    [(1, 12), (2, 11), (3, 6), (4, 7), (5, 10), (8, 9)],
+    [(1, 3), (2, 4), (5, 7), (6, 8), (9, 12), (10, 11)],
+    [(1, 4), (2, 3), (5, 8), (6, 10), (7, 9), (11, 12)],
+    [(1, 2), (3, 4), (5, 9), (6, 7), (8, 11), (10, 12)],
+]
+SCHEDULE_12_FAIREST = [  # variance 0 — every slate 39; keeps 1v2, 3v4, 1v3, 2v4
+    [(1, 5), (2, 8), (3, 7), (4, 6), (9, 10), (11, 12)],
+    [(1, 6), (2, 5), (3, 8), (4, 7), (9, 11), (10, 12)],
+    [(1, 11), (2, 12), (3, 9), (4, 10), (5, 7), (6, 8)],
+    [(1, 3), (2, 4), (5, 10), (6, 9), (7, 12), (8, 11)],
+    [(1, 12), (2, 9), (3, 10), (4, 11), (5, 8), (6, 7)],
+    [(1, 2), (3, 4), (5, 11), (6, 10), (7, 9), (8, 12)],
+]
 
 # Staff-selectable 10-team draws. materialize_matches() + the schedule preview
 # both resolve through active_draw_key(); anything but these keys means 'locked'.
 DRAW_CHOICES = {"locked": SCHEDULE_10, "balanced": SCHEDULE_10_BALANCED, "fairest": SCHEDULE_10_FAIREST}
+# Every field size that has searched alternatives, keyed the same way.
+DRAW_OPTIONS = {
+    10: DRAW_CHOICES,
+    12: {"locked": SCHEDULE_12, "balanced": SCHEDULE_12_BALANCED, "fairest": SCHEDULE_12_FAIREST},
+}
+DRAW_TITLES = {"locked": "Locked draw", "balanced": "Balanced draw", "fairest": "Fairest draw"}
+TOP4_PAIRS = ((1, 2), (1, 3), (1, 4), (2, 3), (2, 4), (3, 4))
 
 
 def active_draw_key() -> str:
-    """Which 10-team draw staff have set active ('locked' default)."""
+    """Which draw staff have set active ('locked' default)."""
     from . import seeding
     k = seeding.get_setting("active_draw", "locked")
     return k if k in DRAW_CHOICES else "locked"
 
 
-def _draw_stats(rounds):
-    """SoS spread + marquee facts for one seed-pairing draw (seeds 1..10)."""
-    opp = {s: [] for s in range(1, 11)}
+def sos_field(n: int) -> bool:
+    """Whether strength of schedule compares across this field: every team plays
+    the same number of games (an even field) and the draw is a real choice
+    (not a full round-robin, where every slate is fixed)."""
+    return field_ok(n) and n % 2 == 0 and group_rounds(n) < n - 1
+
+
+@lru_cache(maxsize=None)
+def draw_count(n: int) -> int:
+    """Ways to give every seed of an even field group_rounds(n) opponents with no rematch: the
+    labelled regular graphs of that degree on n seeds, counted exactly. Ignores
+    the round order, which never changes a slate."""
+    k = group_rounds(n)
+
+    @lru_cache(maxsize=None)
+    def go(need: tuple[int, ...]) -> int:
+        # need[d] = seeds not yet placed that still want d more opponents.
+        d = next((i for i, c in enumerate(need) if c), None)
+        if d is None:
+            return 1
+        rest = list(need)
+        rest[d] -= 1
+        if d == 0:
+            return go(tuple(rest))
+        total = 0
+
+        def pick(cls, left, cur, ways):
+            nonlocal total
+            if left == 0:
+                total += ways * go(tuple(cur))
+                return
+            if cls > k:
+                return
+            for t in range(min(rest[cls], left) + 1):
+                nxt = cur[:]
+                nxt[cls] -= t
+                nxt[cls - 1] += t
+                pick(cls + 1, left - t, nxt, ways * comb(rest[cls], t))
+
+        pick(1, d, rest, 1)
+        return total
+
+    return go(tuple([0] * k + [n]))
+
+
+def _draw_stats(rounds, n: int | None = None):
+    """SoS spread + marquee facts for one seed-pairing draw of an even field."""
+    n = n or max(x for rnd in rounds for p in rnd for x in p)
+    opp = {s: [] for s in range(1, n + 1)}
     for rnd in rounds:
         for a, b in rnd:
             opp[a].append(b); opp[b].append(a)
-    sos = {s: sum(opp[s]) for s in range(1, 11)}
-    mean = sum(sos.values()) / 10
-    top4 = (1, 2, 3, 4)
-    clashes = sum(1 for a in top4 for b in top4 if a < b and b in opp[a])
+    sos = {s: sum(opp[s]) for s in range(1, n + 1)}
+    mean = sum(sos.values()) / n
     return {
-        "variance": sum((v - mean) ** 2 for v in sos.values()) / 10,
+        "variance": sum((v - mean) ** 2 for v in sos.values()) / n,
         "min": min(sos.values()), "max": max(sos.values()),
-        "top4_clashes": clashes, "has_1v2": 2 in opp[1],
+        "top4_clashes": sum(1 for a, b in TOP4_PAIRS if b in opp[a]),
+        "top4_missing": [f"{a} v {b}" for a, b in TOP4_PAIRS if b not in opp[a]],
+        "has_1v2": 2 in opp[1],
     }
 
 
+def even_slates_possible(n: int) -> bool | None:
+    """Whether some draw gives every seed an identical slate; None if not worked out.
+
+    Impossible when the mean slate is odd and there is an odd number of odd seeds:
+    every seed would need an odd count of odd opponents, and summed over the odd
+    seeds that count is twice the odd-v-odd games, so even. Possible where a
+    searched draw for the field already achieves it."""
+    k = group_rounds(n)
+    if (k * (n + 1)) % 2:
+        return False
+    if (k * (n + 1) // 2) % 2 and ((n + 1) // 2) % 2:
+        return False
+    if any(_draw_stats(r, n)["variance"] == 0 for r in DRAW_OPTIONS.get(n, {}).values()):
+        return True
+    return None
+
+
+def _draw_note(key: str, st: dict) -> str:
+    lead = {"locked": "The default.",
+            "balanced": "The most even draw that keeps every top-four game.",
+            "fairest": "The most even draw there is."}[key]
+    if st["max"] == st["min"]:
+        spread = f"Every team's slate is exactly {st['min']}."
+    else:
+        spread = f"Slates run {st['min']} to {st['max']}."
+    if not st["top4_missing"]:
+        marquee = "All six top-four games are played"
+    else:
+        marquee = f"{', '.join(st['top4_missing'])} never happen{'s' if len(st['top4_missing']) == 1 else ''}"
+    finale = ", with 1 v 2 closing the day." if st["has_1v2"] else ", and there is no 1 v 2 finale."
+    return f"{lead} {spread} {marquee}{finale}"
+
+
 def schedule_options():
-    """The locked draw plus the two search alternatives, teams overlaid, for the
-    staff schedule-decision panel. None unless a 10-team field with seeds locked."""
-    if team_count() != 10:
+    """The locked draw plus the two searched alternatives, teams overlaid, for
+    the staff schedule-decision panel. None unless the field has alternatives
+    (DRAW_OPTIONS) and its seeds are locked."""
+    n = team_count()
+    choices = DRAW_OPTIONS.get(n)
+    if not choices:
         return None
     smap = seed_map()
-    if len(smap) < 10:
+    if len(smap) < n:
         return None
     times = round_times()
     active = active_draw_key()
-    defs = [
-        ("locked", "Locked draw",
-         "Every headline game is played and no team draws a slate worse than 37.",
-         SCHEDULE_10),
-        ("balanced", "Balanced draw",
-         "Same marquee shape as the locked draw — all six top-seed clashes, 1 v 2 closing — with "
-         "tighter variance, but it hands one team a 38 slate, the harshest in any option.",
-         SCHEDULE_10_BALANCED),
-        ("fairest", "Fairest draw",
-         "The statistical floor — provably the most even draw of all. The cost: the top-two (1 v 2) and "
-         "the three-vs-four games never happen.",
-         SCHEDULE_10_FAIREST),
-    ]
     out = []
-    for key, title, note, rounds in defs:
+    for key, rounds in choices.items():
+        stats = _draw_stats(rounds, n)
         out.append({
-            "key": key, "title": title, "current": key == active, "note": note,
-            "stats": _draw_stats(rounds),
+            "key": key, "title": DRAW_TITLES[key], "current": key == active,
+            "note": _draw_note(key, stats), "stats": stats, "n": n, "draws": draw_count(n),
             "rounds": [
                 {"n": i, "time": times.get(i), "matches": [
                     {"a": smap[a], "b": smap[b], "top4": a < 5 and b < 5}
@@ -295,48 +389,54 @@ def schedule_options():
     return out
 
 
-def _sos_domain():
-    """The true SoS scale: hardest possible slate (the six lowest other seeds) to
-    easiest (the six highest). Comes out 21..45, centred on the fixed mean of 33.
+def _sos_domain(n: int = 10):
+    """The true SoS scale: hardest possible slate (the k lowest other seeds) to
+    easiest (the k highest), k being the games each team plays.
 
     The bar chart anchors to THIS, not to the observed min/max. Min-max normalising
     pins the toughest slate at 100% and the easiest at 0% however tight the real
-    band is — so a 30..37 spread (i.e. ten near-identical slates) renders as a
-    full-width chasm, and would do so even for a perfectly even draw. Anchoring to
-    the real scale lets the bars show what's actually true: everyone lands near 33.
+    band is — so a tight spread renders as a full-width chasm, and would do so even
+    for a perfectly even draw. Anchoring to the real scale lets the bars show what's
+    actually true: everyone lands near the mean.
     """
+    k = group_rounds(n)
     lo, hi = [], []
-    for s in range(1, 11):
-        others = [x for x in range(1, 11) if x != s]
-        lo.append(sum(sorted(others)[:6]))
-        hi.append(sum(sorted(others)[-6:]))
+    for s in range(1, n + 1):
+        others = [x for x in range(1, n + 1) if x != s]
+        lo.append(sum(others[:k]))
+        hi.append(sum(others[-k:]))
     return min(lo), max(hi)
 
 
 def strength_of_schedule():
-    """Per-seed strength of schedule for the 10-team group draw, teams overlaid.
+    """Per-seed strength of schedule for the group draw, teams overlaid.
 
-    SoS = the sum of a seed's six opponents' seed numbers (lower = a tougher
-    slate). Returns None unless the field is exactly ten with every seed locked:
-    the fairness-audit figures published beside this are derived for the 10-team
-    draw only. Cheap — pure arithmetic over the fixed pairing table."""
-    if team_count() != 10:
+    SoS = the sum of a seed's opponents' seed numbers (lower = a tougher slate).
+    Returns None unless every seed of a field sos_field() accepts is locked.
+    Cheap: arithmetic over the pairing table, plus a cached count of draws."""
+    n = team_count()
+    if not sos_field(n):
         return None
     smap = seed_map()
-    if len(smap) < 10:
+    if len(smap) < n:
         return None
-    opp = {s: [] for s in range(1, 11)}
-    for rnd in active_schedule():
+    rounds = active_schedule(n)
+    opp = {s: [] for s in range(1, n + 1)}
+    for rnd in rounds:
         for a, b in rnd:
             opp[a].append(b); opp[b].append(a)
     rows = [{"seed": s, "team": smap[s], "opponents": sorted(opp[s]), "sos": sum(opp[s])}
-            for s in range(1, 11)]
+            for s in range(1, n + 1)]
     vals = [r["sos"] for r in rows]
     mean = sum(vals) / len(vals)
-    dom_min, dom_max = _sos_domain()
-    stats = _draw_stats(active_schedule())
+    dom_min, dom_max = _sos_domain(n)
+    stats = _draw_stats(rounds, n)
+    options = DRAW_OPTIONS.get(n, {})
     return {
         "rows": rows,
+        "n": n,
+        "games": group_rounds(n),
+        "draws": draw_count(n),
         "mean": mean,
         "variance": sum((v - mean) ** 2 for v in vals) / len(vals),
         "min": min(vals), "max": max(vals),
@@ -347,7 +447,12 @@ def strength_of_schedule():
         # alternatives (which are staff-only and must never be published).
         "top4_clashes": stats["top4_clashes"],
         "has_1v2": stats["has_1v2"],
-        "active_draw": active_draw_key(),
+        "active_draw": active_draw_key() if options else "locked",
+        # Field facts, not comparisons: whether an identical slate for all is
+        # reachable, and whether keeping every top-four game rules it out.
+        "even_possible": even_slates_possible(n),
+        "searched": bool(options),
+        "even_costs_top4": bool(options) and _draw_stats(options["balanced"], n)["variance"] > 0,
     }
 
 
@@ -411,7 +516,7 @@ def materialize_matches(staff_request=None):
                 (ed, rnd_i, smap[a]["id"], smap[b]["id"]),
             ))
     if staff_request is not None:
-        draw = f", draw {active_draw_key()}" if n == 10 else ""
+        draw = f", draw {active_draw_key()}" if n in DRAW_OPTIONS else ""
         stmts.append(admin_audit.stmt_request(staff_request, "schedule_generate", "schedule",
                                               None, f"{n} teams{draw}"))
     db.execute_all(stmts)
