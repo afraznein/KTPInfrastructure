@@ -434,10 +434,10 @@ def test_admin_status_rows_describe_the_running_edition(lite, running):
     sign_in(c, STAFF, "staff")
     html = c.get("/admin").text
     text = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", html))
-    assert "Saturday matches not generated" in text
-    assert "Playoff bracket not generated" in text
+    assert "Group stage · not generated" in text
+    assert "Playoff bracket · not generated" in text
     assert "PUBLIC" not in text
-    assert "Event control · Philly 2027" in text
+    assert "Staff: Philly 2027" in text
 
 
 # ── the migration ─────────────────────────────────────────────────────────

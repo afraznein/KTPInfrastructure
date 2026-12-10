@@ -1,0 +1,64 @@
+{% extends "admin_base.html" %}
+{% block title %}Staff access · {{ edition_name() }} · WSDoD{% endblock %}
+{% block staff_body %}
+  <section class="chapter">
+    <header class="chapter-head">
+      <h1 class="chapter-title">Staff access</h1>
+    </header>
+    <div class="chapter-body">
+
+      <p style="font-size:13px;color:var(--ink-faint);">Everyone listed here can see this page and run every control. <strong>Config</strong> admins are
+         set in the server environment and can't be revoked here — that's the lockout guard.
+         <strong>Master</strong> is the extra authority to tick an award onto the public board. It is granted in the environment
+         but it rides on staff access, so revoking a master's row here <em>does</em> take it away. The <em>last</em> remaining
+         master is refused: that would leave nobody able to publish an award, with no way back through this page.
+         Grants and revocations are recorded in the <a href="{{ url_for('admin_audit_log') }}">staff action log</a>.
+         <strong>Clear row</strong> shows when a config admin also has a leftover row in the table, from before their id went into the
+         environment. It deletes that row and nothing else — their access is unaffected.</p>
+      <table>
+        <tbody>
+        {% for a in admins %}
+          <tr>
+            <td style="width:auto;color:var(--ink);">{{ a.label or '(unnamed)' }}{% if a.team %} <span style="color:var(--ink-faint);">· {{ a.team }}</span>{% endif %}{% if a.is_self %} <span style="color:var(--wsdod-blue);">— you</span>{% endif %}{% if a.is_master %} <span style="font-family:var(--stencil);letter-spacing:.12em;font-size:10px;text-transform:uppercase;color:var(--alert);">master</span>{% endif %}</td>
+            <td style="font-size:12px;color:var(--ink-faint);">discord {{ a.discord_id }}</td>
+            <td style="width:10rem;font-size:12px;">{% if a.source == 'config' %}<span style="color:var(--ink-faint);">config · permanent</span>{% else %}granted on staff page{% if a.granted_at %} <span style="color:var(--ink-faint);">· {{ a.granted_at }}</span>{% endif %}{% endif %}</td>
+            <td style="width:7rem;">
+              {% if a.removable %}
+              <form method="post" action="{{ url_for('admin_revoke') }}" data-confirm="Revoke staff access for {{ a.label or a.discord_id }}?{% if a.is_master %}&#10;&#10;They are a MASTER — this also takes away the authority to publish an award.{% endif %}" style="display:inline;">
+                <input type="hidden" name="discord_id" value="{{ a.discord_id }}"><button type="submit">Revoke</button>
+              </form>
+              {% elif a.stale_row %}
+              <form method="post" action="{{ url_for('admin_clear_stale_row') }}" data-confirm="Clear the leftover staff row for {{ a.label or a.discord_id }}?&#10;&#10;This does NOT revoke anything — they stay staff from the server environment." style="display:inline;">
+                <input type="hidden" name="discord_id" value="{{ a.discord_id }}"><button type="submit">Clear row</button>
+              </form>
+              {% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+
+      <div style="display:flex;flex-wrap:wrap;gap:10px 28px;align-items:flex-end;margin-top:12px;">
+        {% if admin_candidates %}
+        <form method="post" action="{{ url_for('admin_grant') }}" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
+          <label style="font-size:12px;color:var(--ink-soft);">Promote a player&nbsp;
+            <select name="discord_id" required style="margin-left:4px;">
+              {% for c in admin_candidates %}<option value="{{ c.discord_id }}">{{ c.display_name }}{% if c.team %} · {{ c.team }}{% endif %}</option>{% endfor %}
+            </select>
+          </label>
+          <button type="submit" data-confirm="Give this player staff access? They can run every control on this page.">Grant staff</button>
+        </form>
+        {% endif %}
+        <form method="post" action="{{ url_for('admin_grant') }}" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
+          <span style="font-size:12px;color:var(--ink-soft);">or by Discord ID</span>
+          <input name="discord_id" placeholder="discord id" required aria-label="Discord ID to grant staff" style="width:11rem;">
+          <input name="label" placeholder="name (optional)" aria-label="Name for this staff member (optional)" style="width:9rem;">
+          <button type="submit" data-confirm="Give this Discord account staff access? They can run every control on this page.">Grant staff</button>
+        </form>
+      </div>
+      <p style="font-size:12px;color:var(--ink-faint);">The promote list is players whose Discord is linked on a roster. For anyone else, paste their
+         Discord ID (Discord → Settings → Advanced → Developer Mode, then right-click the user → Copy User ID). Access takes effect on their next page load.</p>
+
+    </div>
+  </section>
+{% endblock %}

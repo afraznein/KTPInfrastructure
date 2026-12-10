@@ -125,13 +125,13 @@ def field_not_checked_in(teams: list[dict], drawn: bool) -> int:
     return sum(1 for t in field if not t.get("checked_in_at"))
 
 
-@router.get("/admin", name="admin")
-def admin_home(request: Request):
-    me = auth.require_admin(request)
+def _load_teams(matches: list[dict] | None = None) -> list[dict]:
+    """This edition's teams with their roster rows, each marked pending and scheduled."""
     teams = db.query_all(
         "SELECT id, name, tag, seed, registered_by, approved_at, checked_in_at FROM lan_teams "
         "WHERE edition=%s ORDER BY COALESCE(seed, 999), name", (settings.edition,))
-    matches = sched.get_matches()
+    if matches is None:
+        matches = sched.get_matches()
     scheduled = {i for m in matches for i in (m["team_a_id"], m["team_b_id"])}
     for t in teams:
         t["pending"] = bool(t.get("registered_by")) and not t.get("approved_at")
@@ -141,47 +141,72 @@ def admin_home(request: Request):
             "FROM lan_players WHERE team_id=%s ORDER BY is_captain DESC, is_sub, display_name",
             (t["id"],),
         )
-    admins, admin_candidates = _staff_view(int(me))
+    return teams
+
+
+def _pending_takedowns() -> int:
+    """Zero if the table is not there yet, so the staff page still opens."""
+    try:
+        row = db.query_one("SELECT COUNT(*) AS n FROM lan_photo_removal_requests WHERE status='pending'")
+    except Exception:
+        return 0
+    return int((row or {}).get("n") or 0)
+
+
+@router.get("/admin", name="admin")
+def admin_home(request: Request):
+    """The staff landing page: what needs staff now, the run sheet, the announcement.
+    Rosters and staff access have their own pages."""
+    auth.require_admin(request)
+    matches = sched.get_matches()
+    teams = _load_teams(matches)
     fee = paid.annotate(teams)
     published = {f: seeding.is_published(f) for f in (
         "seeding_results_published", "map_skip_results_published", "schedule_sat_published",
         "schedule_sun_published", "stats_published", "awards_published")}
-    skip_map = mapskip.locked_skip_map()
     run_sheet = admin_runsheet.build(
         reg=reg.status(), teams=len(teams), pending=sum(1 for t in teams if t["pending"]),
         unpaid=fee["unpaid"], checkin_open=checkin_routes.is_open(),
         not_checked_in=field_not_checked_in(teams, drawn=bool(matches)),
-        skip_poll_open=mapskip.poll_is_open(), skip_map=skip_map,
+        skip_poll_open=mapskip.poll_is_open(), skip_map=mapskip.locked_skip_map(),
         seed_poll_open=seeding.poll_is_open(), seeds_locked=sched.seeds_locked(),
         matches=matches, bracket_rows=bracket.get_bracket(),
         champion=placements.bracket_champion(), placements_set=bool(placements.get_placements()),
         stats_published=published["stats_published"], awards_published=published["awards_published"])
     ctx = common.base_ctx(request, "admin")
     ctx.update(
-        teams=teams,
-        total_players=sum(len(t["players"]) for t in teams),
         run_sheet=run_sheet,
-        poll_open=seeding.poll_is_open(),
-        map_skip_poll_open=mapskip.poll_is_open(),
-        skip_map=skip_map,
-        seeds_locked=sched.seeds_locked(),
-        matches_generated=sched.matches_exist(),
-        bracket_generated=bracket.bracket_exists(),
-        admins=admins,
-        admin_candidates=admin_candidates,
+        pending_teams=sum(1 for t in teams if t["pending"]),
+        pending_takedowns=_pending_takedowns(),
         announcement=seeding.get_setting("announcement") or "",
         crosspost_configured=bool(settings.discord_webhook_url),
         crosspost_result=request.query_params.get("dw"),
-        seeding_published=published["seeding_results_published"],
-        map_skip_published=published["map_skip_results_published"],
-        schedule_sat_published=published["schedule_sat_published"],
-        schedule_sun_published=published["schedule_sun_published"],
-        stats_published=published["stats_published"],
+        published=published,
         stats_edition=edition_name(),
-        awards_published=published["awards_published"],
         result_flags=_open_result_flags(),
     )
     return templates.TemplateResponse(request, "admin.html", ctx)
+
+
+@router.get("/admin/rosters", name="admin_rosters")
+def admin_rosters(request: Request):
+    """Every team's roster, editable, and the add-team form."""
+    auth.require_admin(request)
+    teams = _load_teams()
+    ctx = common.base_ctx(request, "admin")
+    ctx.update(teams=teams, total_players=sum(len(t["players"]) for t in teams),
+               stats_edition=edition_name())
+    return templates.TemplateResponse(request, "admin_rosters.html", ctx)
+
+
+@router.get("/admin/staff-access", name="admin_staff_access")
+def admin_staff_access(request: Request):
+    """Who is staff, who is master, and the grant and revoke forms."""
+    me = auth.require_admin(request)
+    admins, admin_candidates = _staff_view(int(me))
+    ctx = common.base_ctx(request, "admin")
+    ctx.update(admins=admins, admin_candidates=admin_candidates)
+    return templates.TemplateResponse(request, "admin_staff_access.html", ctx)
 
 
 @router.post("/admin/publish", name="admin_publish")
@@ -373,7 +398,7 @@ async def admin_grant(request: Request):
          (did, label, int(granter))),
         admin_audit.stmt_request(request, "staff_add", did, None, label),
     ])
-    return RedirectResponse(request.url_for("admin"), status_code=303)
+    return RedirectResponse(request.url_for("admin_staff_access"), status_code=303)
 
 
 @router.post("/admin/staff/remove", name="admin_revoke")
@@ -393,7 +418,7 @@ async def admin_revoke(request: Request):
                                  "and can't be revoked here.")
     prior = db.query_one("SELECT label FROM lan_admins WHERE discord_id=%s", (did,))
     if prior is None:  # nothing to revoke; an audit row here asserts a change that never happened
-        return RedirectResponse(request.url_for("admin"), status_code=303)
+        return RedirectResponse(request.url_for("admin_staff_access"), status_code=303)
     # Master authority rides on staff access, so revoking the last effective one
     # leaves nobody able to publish an award and no web path back. Only that
     # terminal state is refused — every other master stays revocable, and this
@@ -405,7 +430,7 @@ async def admin_revoke(request: Request):
         ("DELETE FROM lan_admins WHERE discord_id=%s", (did,)),
         admin_audit.stmt_request(request, "staff_remove", did, prior["label"], None),
     ])
-    return RedirectResponse(request.url_for("admin"), status_code=303)
+    return RedirectResponse(request.url_for("admin_staff_access"), status_code=303)
 
 
 @router.post("/admin/staff/clear-row", name="admin_clear_stale_row")
@@ -426,12 +451,12 @@ async def admin_clear_stale_row(request: Request):
                                  "control for a web grant.")
     prior = db.query_one("SELECT label FROM lan_admins WHERE discord_id=%s", (did,))
     if prior is None:  # nothing there; a row here would assert a delete that never ran
-        return RedirectResponse(request.url_for("admin"), status_code=303)
+        return RedirectResponse(request.url_for("admin_staff_access"), status_code=303)
     db.execute_all([
         ("DELETE FROM lan_admins WHERE discord_id=%s", (did,)),
         admin_audit.stmt_request(request, "staff_row_clear", did, prior["label"], None),
     ])
-    return RedirectResponse(request.url_for("admin"), status_code=303)
+    return RedirectResponse(request.url_for("admin_staff_access"), status_code=303)
 
 
 @router.post("/admin/team/add", name="admin_team_add")
@@ -453,7 +478,7 @@ async def team_add(request: Request):
         if db.integrity_cause(e) != "name":
             raise
         raise HTTPException(400, f"A team called {name!r} already exists in {settings.edition}.")
-    return RedirectResponse(request.url_for("admin"), status_code=303)
+    return RedirectResponse(request.url_for("admin_rosters"), status_code=303)
 
 
 @router.post("/admin/team/edit", name="admin_team_edit")
@@ -470,7 +495,7 @@ async def team_edit(request: Request):
     prior = db.query_one("SELECT name, tag FROM lan_teams WHERE id=%s AND edition=%s",
                          (team_id, settings.edition))
     if prior is None:  # gone, or another edition's: nothing to change and nothing to record
-        return RedirectResponse(request.url_for("admin"), status_code=303)
+        return RedirectResponse(request.url_for("admin_rosters"), status_code=303)
     before = _team_note(prior["name"], prior["tag"])
     after = _team_note(name, tag)
     stmts = [("UPDATE lan_teams SET name=%s, tag=%s WHERE id=%s AND edition=%s",
@@ -484,7 +509,7 @@ async def team_edit(request: Request):
         if db.integrity_cause(e) != "name":
             raise
         raise HTTPException(400, f"A team called {name!r} already exists in {settings.edition}.")
-    return RedirectResponse(request.url_for("admin"), status_code=303)
+    return RedirectResponse(request.url_for("admin_rosters"), status_code=303)
 
 
 @router.post("/admin/team/delete", name="admin_team_delete")
@@ -497,7 +522,7 @@ async def team_delete(request: Request):
     prior = db.query_one("SELECT name, tag FROM lan_teams WHERE id=%s AND edition=%s",
                          (team_id, settings.edition))
     if prior is None:  # nothing to delete; a row here asserts a change that never happened
-        return RedirectResponse(request.url_for("admin"), status_code=303)
+        return RedirectResponse(request.url_for("admin_rosters"), status_code=303)
     # The roster goes with the team and leaves no trace of its own, so the names
     # are in the row: this is the only record that those players were ever here.
     roster = db.query_all(
@@ -515,7 +540,7 @@ async def team_delete(request: Request):
     except pymysql.err.IntegrityError:
         raise HTTPException(400, f"{prior['name']} is in the schedule or the bracket, so it "
                                  "cannot be deleted. Take it out of the draw first.")
-    return RedirectResponse(request.url_for("admin"), status_code=303)
+    return RedirectResponse(request.url_for("admin_rosters"), status_code=303)
 
 
 @router.post("/admin/player/add", name="admin_player_add")
@@ -561,7 +586,7 @@ async def player_add(request: Request):
             # The edition is in the foreign key too, so a team from a past event refuses here.
             raise HTTPException(400, f"That team is not in {settings.edition}.")
         raise
-    return RedirectResponse(request.url_for("admin"), status_code=303)
+    return RedirectResponse(request.url_for("admin_rosters"), status_code=303)
 
 
 @router.post("/admin/player/edit", name="admin_player_edit")
@@ -583,7 +608,7 @@ async def player_edit(request: Request):
         "SELECT display_name, steam_id, discord_id FROM lan_players WHERE id=%s AND edition=%s",
         (pid, settings.edition))
     if prior is None:  # gone, or another edition's: nothing to change and nothing to record
-        return RedirectResponse(request.url_for("admin"), status_code=303)
+        return RedirectResponse(request.url_for("admin_rosters"), status_code=303)
     stmts = [("UPDATE lan_players SET display_name=%s WHERE id=%s AND edition=%s",
               (display, pid, settings.edition))]
     if prior["display_name"] != display:
@@ -592,7 +617,7 @@ async def player_edit(request: Request):
             _player_note(prior["display_name"], prior["steam_id"], prior["discord_id"]),
             _player_note(display, prior["steam_id"], prior["discord_id"])))
     db.execute_all(stmts)
-    return RedirectResponse(request.url_for("admin"), status_code=303)
+    return RedirectResponse(request.url_for("admin_rosters"), status_code=303)
 
 
 @router.post("/admin/player/delete", name="admin_player_delete")
@@ -606,14 +631,14 @@ async def player_delete(request: Request):
         "SELECT display_name, steam_id, discord_id, paid_at FROM lan_players "
         "WHERE id=%s AND edition=%s", (pid, settings.edition))
     if prior is None:  # nothing to delete; a row here asserts a change that never happened
-        return RedirectResponse(request.url_for("admin"), status_code=303)
+        return RedirectResponse(request.url_for("admin_rosters"), status_code=303)
     db.execute_all([
         ("DELETE FROM lan_players WHERE id=%s AND edition=%s", (pid, settings.edition)),
         admin_audit.stmt_request(request, "player_delete", f"player:{pid}",
                                  _player_note(prior["display_name"], prior["steam_id"],
                                               prior["discord_id"]) + _paid_mark(prior), None),
     ])
-    return RedirectResponse(request.url_for("admin"), status_code=303)
+    return RedirectResponse(request.url_for("admin_rosters"), status_code=303)
 
 
 @router.post("/admin/player/captain", name="admin_player_captain")
@@ -630,7 +655,7 @@ async def player_captain(request: Request):
         "SELECT display_name, is_captain FROM lan_players WHERE id=%s AND team_id=%s "
         "AND edition=%s", (pid, team_id, settings.edition))
     if prior is None or prior["is_captain"]:
-        return RedirectResponse(request.url_for("admin"), status_code=303)
+        return RedirectResponse(request.url_for("admin_rosters"), status_code=303)
     outgoing = db.query_one(
         "SELECT display_name FROM lan_players WHERE team_id=%s AND edition=%s AND is_captain=1",
         (team_id, settings.edition))
@@ -643,7 +668,7 @@ async def player_captain(request: Request):
                                  outgoing["display_name"] if outgoing else None,
                                  prior["display_name"]),
     ])
-    return RedirectResponse(request.url_for("admin"), status_code=303)
+    return RedirectResponse(request.url_for("admin_rosters"), status_code=303)
 
 
 @router.get("/admin/captain-dms", name="admin_captain_dms")

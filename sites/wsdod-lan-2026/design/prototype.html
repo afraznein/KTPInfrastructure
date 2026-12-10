@@ -22,6 +22,7 @@
                      "KTPR is not comparable across days")
    - .rolepill     : the four league positions (neutral — not status)
    - .arc-*        : an archive's head, its tab row and the finished weekend line
+   - .arc-page     : an archive tab's body: flat containers, notes as prose
    - .bkt-maps     : maps-played footer row on bracket cards (veto.json)
    - .field/.fb-id : the upload forms' fields and signed-in line
 
@@ -588,8 +589,6 @@ a.chip { text-decoration: none; display: inline-block; }
   color: var(--faint); font-weight: 400; margin: 16px 0 2px;
 }
 .kt-thanks { border-top: 1px solid var(--rule); margin-top: 16px; padding-top: 12px; }
-/* the view tabs are the next thing after the About panel and read as attached
-   to it without this — they are the board's controls, not part of the essay */
 .kt-about { margin-bottom: 24px; }
 /* the bar is the widest discretionary thing in the row — trimmed so the extra
    HS and Prone columns fit without the board needing a horizontal scrollbar */
@@ -903,6 +902,44 @@ input[type="file"] { font-size: var(--text-xs); }
 .arc-method { font-size: var(--text-sm); color: var(--muted-foreground); max-width: 72ch; margin: 0 0 var(--space-6); }
 .arc-method summary { cursor: pointer; color: var(--foreground); }
 
+/* Inside an archive tab the page is the section: a heading and one sentence,
+   then the record on the page itself. Only objects keep the Canvas surface (a
+   team, a match card, a form); a log, a rules text or a board is not one. */
+.arc-page section { padding-top: var(--space-8); }
+.arc-page .sec-head { display: block; margin-bottom: var(--space-6); }
+.arc-page .sec-head h2 { font-size: var(--text-xl); font-weight: 700; margin: 0; }
+.arc-page .sec-head .meta { display: block; margin-top: var(--space-1); max-width: 64ch;
+  font-size: var(--text-sm); color: var(--muted-foreground); }
+.arc-page section:not(#awards) .panel:not(.teamcard):not(:has(form)) {
+  background: none; border: 0; border-top: 1px solid var(--border); border-radius: 0; }
+.arc-page section:not(#awards) .panel:not(.teamcard):not(:has(form)) > .head,
+.arc-page section:not(#awards) details.panel > summary {
+  padding: var(--space-4) 0 0; font-size: var(--text-base); }
+.arc-page section:not(#awards) details.panel > summary { padding-bottom: var(--space-4); }
+.arc-page section:not(#awards) details.panel[open] > summary { border-bottom: 0; }
+.arc-page section:not(#awards) .panel:not(.teamcard):not(:has(form)) .n,
+.arc-page section:not(#awards) details.panel > summary .n { font-size: var(--text-sm); }
+.arc-page section:not(#awards) .panel:not(.teamcard):not(:has(form)) > .body {
+  padding: var(--space-3) 0 var(--space-6); }
+.arc-page section:not(#awards) details.panel > .body { padding-top: 0; }
+/* Notes read as prose under the record, not as boxes above it. */
+.arc-page .note-box { background: none; padding: 0; border-radius: 0; margin: 0 0 var(--space-6);
+  max-width: 72ch; font-size: var(--text-sm); color: var(--muted-foreground); }
+.arc-page .note-box b, .arc-page .status-foot b { color: var(--foreground); }
+.arc-page .status-foot { font-size: var(--text-sm); color: var(--muted-foreground); max-width: 72ch; }
+.stats-notes { margin-top: var(--space-10); max-width: 72ch; }
+.stats-notes h3 { font-size: var(--text-base); font-weight: 700; margin: 0 0 var(--space-3); }
+/* A captain is a fact about the roster, not an alert: no Signal red. */
+.arc-page .roster .cpt { color: var(--muted-foreground); border-color: var(--border); }
+.arc-page .teamcard .reg { font-size: var(--text-xs); color: var(--muted-foreground); }
+/* The stats boards break out to 1460; their prose keeps the head's left edge. */
+@media (min-width: 1240px) {
+  .arc-page section#stats .stats-body > .status-foot, .arc-page section#stats .stats-notes,
+  .arc-page section#stats-25 > .status-foot, .arc-page section#stats-25 > .arc-credit,
+  .arc-page section#stats-25 > .arc-method {
+    max-width: 72ch; margin-left: calc((100% - var(--shell)) / 2); margin-right: 0; }
+}
+
 @media (max-width: 860px) {
   .arc-overview { grid-template-columns: 1fr; gap: var(--space-8); }
 }
@@ -1064,7 +1101,7 @@ body[data-stats="off"] [data-stats-link] { display: none; }
   <!-- ============================ TEAMS ============================ -->
   <section id="teams" data-ed="philly-2026">
     <div class="sec-head"><h2>Teams</h2>
-      <span class="meta">ten teams in finishing order, rosters as registered</span></div>
+      <span class="meta">Ten teams in finishing order, with rosters as registered.</span></div>
 
     <!-- podium-lead is safe here because the cards are ordered by finish -->
     <div class="teamgrid podium-lead">
@@ -1078,7 +1115,7 @@ body[data-stats="off"] [data-stats-link] { display: none; }
           <li><span class="num">5</span><span class="nm">Sq</span></li>
           <li><span class="num">6</span><span class="nm">Sz</span></li>
         </ol></div>
-        <div class="reg">FINISHED 1st &middot; 6 players</div>
+        <div class="reg">Finished 1st, 6 players</div>
       </div>
 
       <div class="panel teamcard place-silver">
@@ -1091,7 +1128,7 @@ body[data-stats="off"] [data-stats-link] { display: none; }
           <li><span class="num">5</span><span class="nm">sik</span></li>
           <li><span class="num">6</span><span class="nm">vertex</span></li>
         </ol></div>
-        <div class="reg">FINISHED 2nd &middot; 6 players</div>
+        <div class="reg">Finished 2nd, 6 players</div>
       </div>
 
       <div class="panel teamcard place-bronze">
@@ -1104,7 +1141,7 @@ body[data-stats="off"] [data-stats-link] { display: none; }
           <li><span class="num">5</span><span class="nm">player</span></li>
           <li><span class="num">6</span><span class="nm">warchyld[dd]</span></li>
         </ol></div>
-        <div class="reg">FINISHED 3rd &middot; 6 players</div>
+        <div class="reg">Finished 3rd, 6 players</div>
       </div>
 
       <div class="panel teamcard">
@@ -1117,7 +1154,7 @@ body[data-stats="off"] [data-stats-link] { display: none; }
           <li><span class="num">5</span><span class="nm">Patten</span></li>
           <li><span class="num">6</span><span class="nm">tilljim</span></li>
         </ol></div>
-        <div class="reg">FINISHED 4th &middot; 6 players</div>
+        <div class="reg">Finished 4th, 6 players</div>
       </div>
 
       <div class="panel teamcard">
@@ -1130,7 +1167,7 @@ body[data-stats="off"] [data-stats-link] { display: none; }
           <li><span class="num">5</span><span class="nm">jules</span></li>
           <li><span class="num">6</span><span class="nm">mogers</span></li>
         </ol></div>
-        <div class="reg">FINISHED 5th &middot; 6 players</div>
+        <div class="reg">Finished 5th, 6 players</div>
       </div>
 
       <div class="panel teamcard">
@@ -1144,7 +1181,7 @@ body[data-stats="off"] [data-stats-link] { display: none; }
           <li><span class="num">6</span><span class="nm">piff</span></li>
           <li><span class="num">7</span><span class="nm">Polak</span></li>
         </ol></div>
-        <div class="reg">FINISHED 6th &middot; 7 players</div>
+        <div class="reg">Finished 6th, 7 players</div>
       </div>
 
       <div class="panel teamcard">
@@ -1157,7 +1194,7 @@ body[data-stats="off"] [data-stats-link] { display: none; }
           <li><span class="num">5</span><span class="nm">stamp</span></li>
           <li><span class="num">6</span><span class="nm">yayme</span></li>
         </ol></div>
-        <div class="reg">FINISHED 7th &middot; 6 players</div>
+        <div class="reg">Finished 7th, 6 players</div>
       </div>
 
       <div class="panel teamcard">
@@ -1170,7 +1207,7 @@ body[data-stats="off"] [data-stats-link] { display: none; }
           <li><span class="num">5</span><span class="nm">nomis</span></li>
           <li><span class="num">6</span><span class="nm">tokih</span></li>
         </ol></div>
-        <div class="reg">FINISHED 8th &middot; 6 players</div>
+        <div class="reg">Finished 8th, 6 players</div>
       </div>
 
       <div class="panel teamcard">
@@ -1183,7 +1220,7 @@ body[data-stats="off"] [data-stats-link] { display: none; }
           <li><span class="num">5</span><span class="nm">sTarK</span></li>
           <li><span class="num">6</span><span class="nm">Steve</span></li>
         </ol></div>
-        <div class="reg">FINISHED 9th &middot; 6 players</div>
+        <div class="reg">Finished 9th, 6 players</div>
       </div>
 
       <div class="panel teamcard">
@@ -1197,7 +1234,7 @@ body[data-stats="off"] [data-stats-link] { display: none; }
           <li><span class="num">6</span><span class="nm">SirSnipeys</span></li>
           <li><span class="num">7</span><span class="nm">zamp0lit</span></li>
         </ol></div>
-        <div class="reg">FINISHED 10th &middot; 7 players</div>
+        <div class="reg">Finished 10th, 7 players</div>
       </div>
     </div>
 
@@ -1208,7 +1245,7 @@ body[data-stats="off"] [data-stats-link] { display: none; }
   <!-- ============================ RESULTS ============================ -->
   <section id="results" data-ed="philly-2026">
     <div class="sec-head"><h2>Results</h2>
-      <span class="meta">58 tournament matches · verified against HLTV demos</span></div>
+      <span class="meta">58 tournament matches, checked against the HLTV demos.</span></div>
 
     <div class="note-box">
       <b>The record is complete.</b> Standings are verified by staff against captains'
@@ -1221,7 +1258,7 @@ body[data-stats="off"] [data-stats-link] { display: none; }
     </div>
 
     <details class="panel" open>
-      <summary>Saturday match log <span class="n">31 matches · six maps · ~22h of play</span></summary>
+      <summary>Saturday match log <span class="n">31 matches on six maps, about 22 hours of play</span></summary>
       <div class="body scrollbox">
         <table class="logtable">
           <thead><tr><th>№</th><th>Start</th><th>Map</th><th class="r">Length</th><th class="r">Halves</th><th class="r">Demos</th></tr></thead>
@@ -1262,7 +1299,7 @@ body[data-stats="off"] [data-stats-link] { display: none; }
     </details>
 
     <details class="panel">
-      <summary>Sunday match log <span class="n">27 matches · seven maps · finals by evening</span></summary>
+      <summary>Sunday match log <span class="n">27 matches on seven maps, the final by evening</span></summary>
       <div class="body scrollbox">
         <table class="logtable">
           <thead><tr><th>№</th><th>Start</th><th>Map</th><th class="r">Length</th><th class="r">Halves</th><th class="r">Demos</th></tr></thead>
@@ -1310,7 +1347,7 @@ body[data-stats="off"] [data-stats-link] { display: none; }
   <!-- ============================ BRACKET ============================ -->
   <section id="bracket" data-ed="philly-2026">
     <div class="sec-head"><h2>Bracket</h2>
-      <span class="meta">Sunday's playoff as played, then the placement matches</span></div>
+      <span class="meta">Sunday's playoffs as played, then the placement matches.</span></div>
 
     <!-- The Sunday playoff bracket, as played. Structure carried from the
          lan-web bracket page and re-dressed in the olive tokens. Every card
@@ -1322,12 +1359,12 @@ body[data-stats="off"] [data-stats-link] { display: none; }
          come from veto.json's "played" (keyed by mkey) and render as a
          footer row inside each card — 14 of 15 matches have them. -->
     <div class="panel">
-      <div class="head">Sunday playoff bracket <span class="n">single elimination · best-of-three from the quarters · hover a map line for the pick/ban</span></div>
+      <div class="head">Sunday playoff bracket <span class="n">Single elimination, best of three from the quarter-finals. Hover a map line for the picks and bans.</span></div>
       <div class="body">
         <div class="scrollbox">
           <div class="bkt-tree bkt-upper">
             <div class="bkt-round c-playin">
-              <div class="bkt-round-head">Play-in<span>seeds 7–10 · best of one</span></div>
+              <div class="bkt-round-head">Play-in<span>seeds 7–10, best of one</span></div>
               <div class="bkt-body">
                 <div class="bkt-m has" data-mkey="PI2"><!-- W → QF1 -->
                   <div class="bkt-card">
@@ -1354,28 +1391,28 @@ body[data-stats="off"] [data-stats-link] { display: none; }
                   <div class="bkt-card">
                     <div class="bkt-c win"><span class="bkt-seed">1</span><span class="bkt-name" title="icyHOT">icyHOT</span><span class="bkt-score">2</span></div>
                     <div class="bkt-c"><span class="bkt-seed">8</span><span class="bkt-name" title="Price is Right">Price is Right</span><span class="bkt-score">0</span></div>
-                    <div class="bkt-maps">harrington · railroad2_s9a · armory_b6</div>
+                    <div class="bkt-maps">harrington, railroad2_s9a, armory_b6</div>
                   </div>
                 </div>
                 <div class="bkt-m" data-mkey="QF2"><!-- seed:4 v seed:5 -->
                   <div class="bkt-card">
                     <div class="bkt-c win"><span class="bkt-seed">4</span><span class="bkt-name" title="Arrested Development">Arrested Development</span><span class="bkt-score">2</span></div>
                     <div class="bkt-c"><span class="bkt-seed">5</span><span class="bkt-name" title="Best Buds">Best Buds</span><span class="bkt-score">0</span></div>
-                    <div class="bkt-maps">armory_b6 · saints2_b3e · railroad2_s9a</div>
+                    <div class="bkt-maps">armory_b6, saints2_b3e, railroad2_s9a</div>
                   </div>
                 </div>
                 <div class="bkt-m" data-mkey="QF3"><!-- seed:3 v seed:6 -->
                   <div class="bkt-card">
                     <div class="bkt-c win"><span class="bkt-seed">3</span><span class="bkt-name" title="North Atlantic Treaty Org">North Atlantic Treaty Org</span><span class="bkt-score">2</span></div>
                     <div class="bkt-c"><span class="bkt-seed">6</span><span class="bkt-name" title="onLAN thunder">onLAN thunder</span><span class="bkt-score">0</span></div>
-                    <div class="bkt-maps">lennon5_b1 · saints2_b3e · anzio</div>
+                    <div class="bkt-maps">lennon5_b1, saints2_b3e, anzio</div>
                   </div>
                 </div>
                 <div class="bkt-m fed" data-mkey="QF4"><!-- seed:2 v W:PI1 -->
                   <div class="bkt-card">
                     <div class="bkt-c win"><span class="bkt-seed">2</span><span class="bkt-name" title="dicE">dicE</span><span class="bkt-score">2</span></div>
                     <div class="bkt-c"><span class="bkt-seed">7</span><span class="bkt-name" title="NoSoul">NoSoul</span><span class="bkt-score">0</span></div>
-                    <div class="bkt-maps">harrington · railroad2_s9a · lennon5_b1</div>
+                    <div class="bkt-maps">harrington, railroad2_s9a, lennon5_b1</div>
                   </div>
                 </div>
               </div>
@@ -1387,14 +1424,14 @@ body[data-stats="off"] [data-stats-link] { display: none; }
                   <div class="bkt-card">
                     <div class="bkt-c win"><span class="bkt-seed">1</span><span class="bkt-name" title="icyHOT">icyHOT</span><span class="bkt-score">2</span></div>
                     <div class="bkt-c"><span class="bkt-seed">4</span><span class="bkt-name" title="Arrested Development">Arrested Development</span><span class="bkt-score">0</span></div>
-                    <div class="bkt-maps">lennon5_b1 · armory_b6 · anzio</div>
+                    <div class="bkt-maps">lennon5_b1, armory_b6, anzio</div>
                   </div>
                 </div>
                 <div class="bkt-m" data-mkey="SF2"><!-- W:QF3 v W:QF4 -->
                   <div class="bkt-card">
                     <div class="bkt-c win"><span class="bkt-seed">3</span><span class="bkt-name" title="North Atlantic Treaty Org">North Atlantic Treaty Org</span><span class="bkt-score">2</span></div>
                     <div class="bkt-c"><span class="bkt-seed">2</span><span class="bkt-name" title="dicE">dicE</span><span class="bkt-score">1</span></div>
-                    <div class="bkt-maps">thunder2 · lennon5_b1 · saints2_b3e</div>
+                    <div class="bkt-maps">thunder2, lennon5_b1, saints2_b3e</div>
                   </div>
                 </div>
               </div>
@@ -1406,7 +1443,7 @@ body[data-stats="off"] [data-stats-link] { display: none; }
                   <div class="bkt-card">
                     <div class="bkt-c"><span class="bkt-seed">1</span><span class="bkt-name" title="icyHOT">icyHOT</span><span class="bkt-score">0</span></div>
                     <div class="bkt-c win"><span class="bkt-seed">3</span><span class="bkt-name" title="North Atlantic Treaty Org">North Atlantic Treaty Org</span><span class="bkt-score">2</span></div>
-                    <div class="bkt-maps">harrington · anzio · armory_b6</div>
+                    <div class="bkt-maps">harrington, anzio, armory_b6</div>
                   </div>
                   <div class="bkt-champ">&#9733; Champion</div>
                 </div>
@@ -1420,14 +1457,14 @@ body[data-stats="off"] [data-stats-link] { display: none; }
         <div class="scrollbox">
           <div class="bkt-tree bkt-lower">
             <div class="bkt-round">
-              <div class="bkt-round-head">Lower semi-finals<span>quarter-final losers · best of three</span></div>
+              <div class="bkt-round-head">Lower semi-finals<span>quarter-final losers, best of three</span></div>
               <div class="bkt-body">
                 <div class="bkt-m" data-mkey="LS1"><!-- L:QF1 v L:QF2 -->
                   <div class="bkt-tag">QF1 / QF2 losers</div>
                   <div class="bkt-card">
                     <div class="bkt-c"><span class="bkt-seed">8</span><span class="bkt-name" title="Price is Right">Price is Right</span><span class="bkt-score">0</span></div>
                     <div class="bkt-c win"><span class="bkt-seed">5</span><span class="bkt-name" title="Best Buds">Best Buds</span><span class="bkt-score">2</span></div>
-                    <div class="bkt-maps">lennon5_b1 · harrington · railroad2_s9a</div>
+                    <div class="bkt-maps">lennon5_b1, harrington, railroad2_s9a</div>
                   </div>
                 </div>
                 <div class="bkt-m" data-mkey="LS2"><!-- L:QF3 v L:QF4 -->
@@ -1435,7 +1472,7 @@ body[data-stats="off"] [data-stats-link] { display: none; }
                   <div class="bkt-card">
                     <div class="bkt-c win"><span class="bkt-seed">6</span><span class="bkt-name" title="onLAN thunder">onLAN thunder</span><span class="bkt-score">2</span></div>
                     <div class="bkt-c"><span class="bkt-seed">7</span><span class="bkt-name" title="NoSoul">NoSoul</span><span class="bkt-score">0</span></div>
-                    <div class="bkt-maps">railroad2_s9a · saints2_b3e</div>
+                    <div class="bkt-maps">railroad2_s9a, saints2_b3e</div>
                   </div>
                 </div>
               </div>
@@ -1444,7 +1481,7 @@ body[data-stats="off"] [data-stats-link] { display: none; }
               <div class="bkt-round-head">Placement deciders<span>who finished where</span></div>
               <div class="bkt-body">
                 <div class="bkt-m" data-mkey="P34"><!-- L:SF1 v L:SF2 -->
-                  <div class="bkt-tag">3rd–4th · semi-final losers</div>
+                  <div class="bkt-tag">3rd–4th, semi-final losers</div>
                   <div class="bkt-card">
                     <div class="bkt-c"><span class="bkt-seed">4</span><span class="bkt-name" title="Arrested Development">Arrested Development</span><span class="bkt-score">0</span></div>
                     <div class="bkt-c win"><span class="bkt-seed">2</span><span class="bkt-name" title="dicE">dicE</span><span class="bkt-score">1</span></div>
@@ -1452,7 +1489,7 @@ body[data-stats="off"] [data-stats-link] { display: none; }
                   </div>
                 </div>
                 <div class="bkt-m" data-mkey="P56"><!-- W:LS1 v W:LS2 -->
-                  <div class="bkt-tag">5th–6th · lower-semi winners</div>
+                  <div class="bkt-tag">5th–6th, lower-semi winners</div>
                   <div class="bkt-card">
                     <div class="bkt-c"><span class="bkt-seed">5</span><span class="bkt-name" title="Best Buds">Best Buds</span><span class="bkt-score">0</span></div>
                     <div class="bkt-c win"><span class="bkt-seed">6</span><span class="bkt-name" title="onLAN thunder">onLAN thunder</span><span class="bkt-score">1</span></div>
@@ -1460,7 +1497,7 @@ body[data-stats="off"] [data-stats-link] { display: none; }
                   </div>
                 </div>
                 <div class="bkt-m" data-mkey="P78"><!-- L:LS1 v L:LS2 -->
-                  <div class="bkt-tag">7th–8th · lower-semi losers</div>
+                  <div class="bkt-tag">7th–8th, lower-semi losers</div>
                   <div class="bkt-card">
                     <div class="bkt-c"><span class="bkt-seed">8</span><span class="bkt-name" title="Price is Right">Price is Right</span><span class="bkt-score">0</span></div>
                     <div class="bkt-c win"><span class="bkt-seed">7</span><span class="bkt-name" title="NoSoul">NoSoul</span><span class="bkt-score">1</span></div>
@@ -1468,7 +1505,7 @@ body[data-stats="off"] [data-stats-link] { display: none; }
                   </div>
                 </div>
                 <div class="bkt-m" data-mkey="P910"><!-- L:PI1 v L:PI2 -->
-                  <div class="bkt-tag">9th–10th · play-in losers</div>
+                  <div class="bkt-tag">9th–10th, play-in losers</div>
                   <div class="bkt-card">
                     <div class="bkt-c"><span class="bkt-seed">10</span><span class="bkt-name" title="Uncle Rico's Time Machine">Uncle Rico&#x27;s Time Machine</span><span class="bkt-score">0</span></div>
                     <div class="bkt-c win"><span class="bkt-seed">9</span><span class="bkt-name" title="b Team">b Team</span><span class="bkt-score">2</span></div>
@@ -1492,7 +1529,7 @@ body[data-stats="off"] [data-stats-link] { display: none; }
   <!-- season-board:start (generated by lan-stats/inject_season_board.py) -->
   <section id="stats" data-ed="philly-2026">
     <div class="sec-head"><h2>Player stats</h2>
-      <span class="meta">HLStatsX + broadcast HUD &middot; tournament matches only &middot; one grid, three views</span></div>
+      <span class="meta">From HLStatsX and the broadcast HUD, tournament matches only. Notes on how it is scored are under the table.</span></div>
 
     <!-- Same voice as the Awards placeholder (#awards-api's is_staff===false,
          published===false branch) -- the two gated sections should read as
@@ -1501,6 +1538,88 @@ body[data-stats="off"] [data-stats-link] { display: none; }
       public yet — check back once staff have published the board.</p>
 
     <div class="stats-body">
+    <div class="daytabs three" role="group" aria-label="Choose a view">
+      <button class="daytab" id="lb-tab-0" aria-pressed="false">
+        <b>Saturday 1 Aug</b>
+        <span>Group play, 31 matches, rated against Saturday's field</span>
+      </button>
+      <button class="daytab" id="lb-tab-1" aria-pressed="false">
+        <b>Sunday 2 Aug</b>
+        <span>Playoffs and finals, 27 matches, rated against Sunday's field</span>
+      </button>
+      <button class="daytab" id="lb-tab-2" aria-pressed="true">
+        <b>Full weekend</b>
+        <span>All 58 matches, rated against the combined field</span>
+      </button>
+    </div>
+
+    <div class="baseline" id="lb-baseline"></div>
+
+    <div class="filters">
+      <div class="chipgroup" role="group" aria-label="Filter by position">
+        <span class="chiplabel" aria-hidden="true">Position</span>
+        <span class="chipslot" id="lb-rolechips"></span>
+      </div>
+      <div class="chipgroup" role="group" aria-label="Filter by team">
+        <span class="chiplabel" aria-hidden="true">Team</span>
+        <span class="chipslot" id="lb-teamchips"></span>
+      </div>
+      <div class="chipgroup" role="group" aria-label="Filter by style">
+        <span class="chiplabel" aria-hidden="true">Style</span>
+        <span class="chipslot" id="lb-stylechips"></span>
+      </div>
+      <div class="chipgroup" role="group" aria-label="Filter by map">
+        <span class="chiplabel" aria-hidden="true">Map</span>
+        <span class="chipslot" id="lb-mapchips"></span>
+        <span class="chiphint" id="lb-maphint" hidden>per-day only &mdash; map
+          splits aren't recorded across days, so pick Saturday or Sunday to use
+          them</span>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="head" id="lb-head">Leaderboard</div>
+      <div class="body scrollbox">
+        <table class="leader" id="lb-table"></table>
+        <div class="showall"><button class="btn ghost" id="lb-showall" hidden></button></div>
+      </div>
+    </div>
+
+    <p class="status-foot"><b>Positions</b> are the league's four &mdash; Rifle,
+      Heavy, 3rd, Sniper &mdash; finalized with staff after the event (dashed pill =
+      read from class play; solid = named by staff). Click any column header to
+      sort; rank, and the medal colours with it, recompute within whatever view,
+      filter and sort you're looking at. Hover <b>KTPR</b> for what the rating
+      means. Click <b>detail</b> on any row for hitboxes, class spawns, style,
+      the longest streak, prone time and the rest of the ledger. Clan tags are stripped for display
+      &mdash; the full in-game name is on each player cell's title, and a player
+      who re-tagged between days appears under the name they played that day.</p>
+    <p class="status-foot"><b>Counting basis:</b> kills, deaths, K/D, flags, damage,
+      headshot kills and the longest streak are from the match record &mdash; exact, and
+      scoped to match time. The streak is rebuilt from the frag log rather than read off
+      the HUD, which reported it short whenever a run was still going at its last save.
+      Everything marked <span class="srcbadge">HUD</span> &mdash; assists, capture
+      breaks, grenade kills, and the HUD rows in the detail panel &mdash; comes from the
+      broadcast HUD's periodic save, and is pulled in two directions: the save runs
+      whenever the server is up, so <b>warmup and knife rounds can land in the
+      total</b>, while its final write comes before a half ends, so the tail of each
+      half is <b>missing</b> (worth <b>11&ndash;19%</b>, on every player alike). Treat
+      HUD columns as close, not exact. On the weekend view, counts are the two days
+      summed, the streak is the better day's run, and rates are recomputed from the
+      summed totals.</p>
+    <p class="status-foot"><b>Map boards</b> (a map chip on a day view) are rated
+      against that day's baselines with the breaks term omitted &mdash; breaks aren't
+      recorded per map &mdash; and the remaining five weights renormalized; they also
+      drop the per-match and per-half rates, grenade kills, breaks and the detail
+      panel, none of which the per-map rows carry.
+      <b>Weights:</b> kill_exp 0.65, kills 1.0,
+      K/D 3.0, assists 1.0,
+      damage 0.5, flags 0.7,
+      breaks 1.0, break smoothing 0.5.
+      Generated from the published stats by <b>build_season_board.py</b>, so the
+      board and the numbers behind it cannot disagree.</p>
+    <div class="stats-notes">
+    <h3>How the board is made</h3>
     <div class="note-box">
       <b>One formula, three fields.</b> Saturday, Sunday and the full weekend are
       views of one board, and every view is scored by the formula KTPR actually
@@ -1639,87 +1758,7 @@ field counts as pushing rather than failing:</span>
         It is a group effort, and it shows.</p>
       </div>
     </details>
-
-    <div class="daytabs three" role="group" aria-label="Choose a view">
-      <button class="daytab" id="lb-tab-0" aria-pressed="false">
-        <b>Saturday &middot; Aug 1</b>
-        <span>group play &middot; 31 matches &middot; rated against Saturday's field</span>
-      </button>
-      <button class="daytab" id="lb-tab-1" aria-pressed="false">
-        <b>Sunday &middot; Aug 2</b>
-        <span>playoffs &amp; finals &middot; 27 matches &middot; rated against Sunday's field</span>
-      </button>
-      <button class="daytab" id="lb-tab-2" aria-pressed="true">
-        <b>Full weekend</b>
-        <span>all 58 matches &middot; rated against the combined field</span>
-      </button>
     </div>
-
-    <div class="baseline" id="lb-baseline"></div>
-
-    <div class="filters">
-      <div class="chipgroup" role="group" aria-label="Filter by position">
-        <span class="chiplabel" aria-hidden="true">Position</span>
-        <span class="chipslot" id="lb-rolechips"></span>
-      </div>
-      <div class="chipgroup" role="group" aria-label="Filter by team">
-        <span class="chiplabel" aria-hidden="true">Team</span>
-        <span class="chipslot" id="lb-teamchips"></span>
-      </div>
-      <div class="chipgroup" role="group" aria-label="Filter by style">
-        <span class="chiplabel" aria-hidden="true">Style</span>
-        <span class="chipslot" id="lb-stylechips"></span>
-      </div>
-      <div class="chipgroup" role="group" aria-label="Filter by map">
-        <span class="chiplabel" aria-hidden="true">Map</span>
-        <span class="chipslot" id="lb-mapchips"></span>
-        <span class="chiphint" id="lb-maphint" hidden>per-day only &mdash; map
-          splits aren't recorded across days, so pick Saturday or Sunday to use
-          them</span>
-      </div>
-    </div>
-
-    <div class="panel">
-      <div class="head" id="lb-head">Leaderboard</div>
-      <div class="body scrollbox">
-        <table class="leader" id="lb-table"></table>
-        <div class="showall"><button class="btn ghost" id="lb-showall" hidden></button></div>
-      </div>
-    </div>
-
-    <p class="status-foot"><b>Positions</b> are the league's four &mdash; Rifle,
-      Heavy, 3rd, Sniper &mdash; finalized with staff after the event (dashed pill =
-      read from class play; solid = named by staff). Click any column header to
-      sort; rank, and the medal colours with it, recompute within whatever view,
-      filter and sort you're looking at. Hover <b>KTPR</b> for what the rating
-      means. Click <b>detail</b> on any row for hitboxes, class spawns, style,
-      the longest streak, prone time and the rest of the ledger. Clan tags are stripped for display
-      &mdash; the full in-game name is on each player cell's title, and a player
-      who re-tagged between days appears under the name they played that day.</p>
-    <p class="status-foot"><b>Counting basis:</b> kills, deaths, K/D, flags, damage,
-      headshot kills and the longest streak are from the match record &mdash; exact, and
-      scoped to match time. The streak is rebuilt from the frag log rather than read off
-      the HUD, which reported it short whenever a run was still going at its last save.
-      Everything marked <span class="srcbadge">HUD</span> &mdash; assists, capture
-      breaks, grenade kills, and the HUD rows in the detail panel &mdash; comes from the
-      broadcast HUD's periodic save, and is pulled in two directions: the save runs
-      whenever the server is up, so <b>warmup and knife rounds can land in the
-      total</b>, while its final write comes before a half ends, so the tail of each
-      half is <b>missing</b> (worth <b>11&ndash;19%</b>, on every player alike). Treat
-      HUD columns as close, not exact. On the weekend view, counts are the two days
-      summed, the streak is the better day's run, and rates are recomputed from the
-      summed totals.</p>
-    <p class="status-foot"><b>Map boards</b> (a map chip on a day view) are rated
-      against that day's baselines with the breaks term omitted &mdash; breaks aren't
-      recorded per map &mdash; and the remaining five weights renormalized; they also
-      drop the per-match and per-half rates, grenade kills, breaks and the detail
-      panel, none of which the per-map rows carry.
-      <b>Weights</b> kill_exp 0.65 &middot; kills 1.0 &middot;
-      K/D 3.0 &middot; assists 1.0 &middot;
-      damage 0.5 &middot; flags 0.7 &middot;
-      breaks 1.0 &middot; break smoothing 0.5.
-      Generated from the published stats by <b>build_season_board.py</b>, so the
-      board and the numbers behind it cannot disagree.</p>
     <script id="lanboard-data" type="application/json">{"teams":[["North Atlantic Treaty Org","NATO"],["icyHOT","icyHOT"],["dicE","dicE"],["Arrested Development","BLUTH"],["onLAN thunder","FJTM"],["Best Buds","[bb]"],["NoSoul","NoSoul"],["Price is Right","[$]"],["b Team","b Team"],["Uncle Rico's Time Machine","uR[TM]"]],"views":{"08-01":{"label":"Saturday","baseline":{"pool":61,"regulars":61,"role_regulars":{"Heavy":20,"Rifle":21,"3rd":10,"Sniper":10},"own_baseline_roles":["3rd","Heavy","Rifle","Sniper"]},"players":{"iH.hildebrand?":[1.44,"Ace","Sharpshooter"],"[NATO] baiko ＃gubbe.se":[1.266,"Ace","All-rounder"],"iH.seanality":[1.256,"Ace","All-rounder"],"[bb] piff ＃4Monty":[1.241,"Ace","All-rounder"],"****JTM   jules":[1.217,"Ace","Fragger"],"dicE[: :]player":[1.206,"Ace","All-rounder"],"ßℓυ†н | nicholson":[1.195,"Ace","Flagger"],"[bb] bR0M ＃4BIGDAWG":[1.171,"Ace","Flagger"],"dicE[: :]stealthlol＃kingCOOP":[1.147,"Ace","Fragger"],"****JTM   LaNGoNdd<3vt":[1.143,"Veteran","All-rounder"],"ßℓυ†н | p12":[1.143,"Ace","All-rounder"],"****JTM   ian":[1.14,"Veteran","Sharpshooter"],"iH.s i k <3 n a t":[1.138,"Veteran","All-rounder"],"[bb] Polak rides Twist's boat":[1.131,"Veteran","All-rounder"],"ßℓυ†н | TillJim":[1.126,"Veteran","All-rounder"],"****JTM   ddorito":[1.118,"Veteran","All-rounder"],"[NATO] Hub":[1.114,"Veteran","All-rounder"],"NoSo ! arachnid":[1.11,"Veteran","Fragger"],"iH.monday":[1.098,"Veteran","Generalist"],"dicE[: :]m00cat :D":[1.091,"Veteran","All-rounder"],"dicE[: :]element":[1.09,"Veteran","All-rounder"],"NoSo ! Savage¬":[1.083,"Veteran","Flagger"],"iH.kanguhhh?!":[1.08,"Veteran","Generalist"],"iH.vertex":[1.073,"Veteran","Generalist"],"[$] billymanbrewing":[1.07,"Veteran","Flagger"],"[bb] reppoĦ＃tuckitin":[1.054,"Regular","Flagger"],"[NATO] nightmare＃old":[1.049,"Regular","Flagger"],"[NATO] Ho0liii <3 nakk":[1.046,"Regular","Fragger"],"NoSo ! CrankinHawg":[1.045,"Regular","Generalist"],"[NATO] NoName^":[1.044,"Regular","Fragger"],"****JTM   mogers ＃ky":[1.044,"Regular","Support"],"ßℓυ†н | patten":[1.039,"Regular","Fragger"],"[$] nomistizzle":[1.038,"Regular","All-rounder"],"[NATO] Sq =)))":[1.034,"Regular","Flagger"],"****JTM   omenayr 4 jGaleZ":[1.028,"Regular","Flagger"],"dicE[: :]Gorilla[bc] <3Cooper":[1.026,"Regular","Support"],"[$] cory 4 rdk,jkimbro,liah":[1.007,"Regular","Flagger"],"[bb] cK- ＃phillylan2026":[1.003,"Regular","Flagger"],"ßℓυ†н | kroD-":[1.0,"Regular","Flagger"],"[bb] pb_":[0.997,"Regular","All-rounder"],"[$] tokih":[0.997,"Regular","Fragger"],"[bb] 3SidedQuarter＃4 Bobby":[0.969,"Regular","Generalist"],"NoSo ! yayme":[0.961,"Regular","Generalist"],"b.   e p y o n ＃Twistanic":[0.939,"Recruit","Flagger"],"NoSo ! Bausch":[0.938,"Recruit","Support"],"ßℓυ†н | incite[bc]":[0.927,"Recruit","All-rounder"],"b.   hey hi <3 dustbin":[0.925,"Recruit","Flagger"],"NoSo ! Khoi":[0.908,"Recruit","Generalist"],"b.   steve":[0.886,"Recruit","Flagger"],"dicE[: :]warchyld[dd]":[0.868,"Recruit","Generalist"],"uR[TM]* Ke:>^1.de <3 FUN":[0.865,"Recruit","Flagger"],"uR[TM]* HLAH":[0.864,"Recruit","Fragger"],"b.   sTarK_ x_0 <3＃77":[0.851,"Recruit","All-rounder"],"[$] nein_":[0.825,"Recruit","Generalist"],"b.   o[bb]y":[0.82,"Recruit","Flagger"],"uR[TM]* Kevs Dolmetscher":[0.809,"Recruit","Generalist"],"[$] hypnotik_ 0_x":[0.798,"Recruit","Generalist"],"b.   тωὶﮐт":[0.789,"Recruit","Support"],"uR[TM]* Jee＃minou.exe":[0.767,"Recruit","Flagger"],"uR[TM]* zamp0lit":[0.762,"Recruit","Generalist"],"uR[TM]* SirSnipeys":[0.753,"Recruit","Flagger"]}},"08-02":{"label":"Sunday","baseline":{"pool":61,"regulars":45,"role_regulars":{"Heavy":15,"Rifle":16,"3rd":7,"Sniper":7},"own_baseline_roles":["3rd","Heavy","Rifle","Sniper"]},"players":{"[bb] bR0M ＃wetya":[1.365,"Ace","All-rounder"],"iH.seanality":[1.339,"Ace","All-rounder"],"[NATO] baiko ＃gubbe.se":[1.268,"Ace","All-rounder"],"iH.vertex":[1.254,"Ace","All-rounder"],"b.   hey hi <3 dustbin":[1.225,"Ace","All-rounder"],"iH.hildebrand?":[1.216,"Ace","Sharpshooter"],"iH.monday":[1.167,"Ace","All-rounder"],"ßℓυ†н | SilverPlayer":[1.144,"Ace","All-rounder"],"iH.kanguhhh?!":[1.132,"Ace","All-rounder"],"****JTM   jules":[1.127,"Ace","All-rounder"],"[NATO] NoName^":[1.124,"Veteran","Fragger"],"b.   e p y o n":[1.121,"Veteran","Flagger"],"b.   sTarK_ x_0 <3＃77":[1.114,"Veteran","All-rounder"],"ßℓυ†н | patten":[1.111,"Veteran","Fragger"],"dicE[: :]player":[1.104,"Veteran","All-rounder"],"[bb] piff ＃4Monty":[1.102,"Veteran","All-rounder"],"NoSo ! Savage¬":[1.1,"Veteran","All-rounder"],"[bb] Polak":[1.091,"Veteran","Flagger"],"dicE[: :]element":[1.076,"Veteran","All-rounder"],"ßℓυ†н | nicholson":[1.047,"Veteran","Flagger"],"****JTM   LaNGoNdd<3vt":[1.032,"Veteran","Fragger"],"iH.s i k <3 n a t":[1.031,"Veteran","Support"],"****JTM   sp00kyskull <3 s0v":[1.019,"Veteran","Generalist"],"ßℓυ†н | p12 ＃7-33":[1.016,"Veteran","Support"],"dicE[: :]m00cat :D":[1.011,"Veteran","Flagger"],"[bb] cK- ＃phillylan2026":[1.007,"Regular","Generalist"],"NoSo ! Bausch":[0.997,"Regular","Support"],"dicE[: :]stealthlol":[0.995,"Regular","Generalist"],"ßℓυ†н | kroD-":[0.988,"Regular","Flagger"],"[$] cory <3 liah,jkimbro,rdk":[0.987,"Regular","All-rounder"],"****JTM   1337$k337":[0.987,"Regular","Generalist"],"NoSo ! AlleyWayHandies":[0.987,"Regular","Flagger"],"****JTM   ddorito":[0.975,"Regular","Fragger"],"NoSo ! yayme":[0.974,"Regular","Flagger"],"dicE[: :]warchyld[dd]":[0.963,"Regular","Flagger"],"b.   steve":[0.955,"Regular","All-rounder"],"uR[TM]* Ke:>^1.de":[0.94,"Regular","All-rounder"],"[NATO] Sq =)))":[0.931,"Regular","Generalist"],"dicE[: :]Gorilla[bc] ＃6-32":[0.928,"Regular","Generalist"],"uR[TM]* HLAH":[0.922,"Regular","Fragger"],"NoSo ! Khoi":[0.907,"Regular","Flagger"],"NoSo ! arachnid":[0.902,"Regular","Fragger"],"[NATO] nightmare＃old":[0.897,"Regular","Generalist"],"[NATO] Hub":[0.895,"Recruit","Generalist"],"[bb] pb_":[0.887,"Recruit","Generalist"],"****JTM   bonchon":[0.879,"Recruit","Fragger"],"uR[TM]* Kevs Dolmetscher":[0.87,"Recruit","Support"],"[$] billbsod":[0.856,"Recruit","Flagger"],"[NATO] Ho0liii":[0.817,"Recruit","Generalist"],"[$] nomistizzle":[0.812,"Recruit","Support"],"[$] hypnotik_ 0_x":[0.808,"Recruit","Flagger"],"b.   o[bb]y":[0.806,"Recruit","Generalist"],"b.   тωὶﮐт":[0.806,"Recruit","Fragger"],"ßℓυ†н | incite[bc]":[0.794,"Recruit","Generalist"],"[bb] reppoĦ":[0.788,"Recruit","Flagger"],"[bb]3SidedQuarter":[0.781,"Recruit","Generalist"],"uR[TM]* zamp0lit":[0.749,"Recruit","Flagger"],"[$] nein_":[0.743,"Recruit","Support"],"[$] tokih":[0.701,"Recruit","Fragger"],"uR[TM]* Jee ＃22e＃minou":[0.694,"Recruit","Generalist"],"uR[TM]* SirSnipeys":[0.652,"Recruit","Support"]}},"weekend":{"label":"Full weekend","baseline":{"pool":61,"regulars":48,"role_regulars":{"Heavy":16,"Rifle":17,"3rd":7,"Sniper":8},"own_baseline_roles":["3rd","Heavy","Rifle","Sniper"]},"players":[{"n":"iH.hildebrand?","dn":"hildebrand?","tm":"icyHOT","d1":"iH.hildebrand?","d2":"iH.hildebrand?","ktpr":1.329,"tier":"Ace","arch":"Sharpshooter"},{"n":"iH.seanality","dn":"Seanality","tm":"icyHOT","d1":"iH.seanality","d2":"iH.seanality","ktpr":1.289,"tier":"Ace","arch":"All-rounder"},{"n":"[NATO] baiko ＃gubbe.se","dn":"baiko","tm":"North Atlantic Treaty Org","d1":"[NATO] baiko ＃gubbe.se","d2":"[NATO] baiko ＃gubbe.se","ktpr":1.253,"tier":"Ace","arch":"All-rounder"},{"n":"[bb] bR0M ＃wetya","dn":"bR0M","tm":"Best Buds","d1":"[bb] bR0M ＃4BIGDAWG","d2":"[bb] bR0M ＃wetya","ktpr":1.245,"tier":"Ace","arch":"Flagger"},{"n":"****JTM   jules","dn":"jules","tm":"onLAN thunder","d1":"****JTM   jules","d2":"****JTM   jules","ktpr":1.149,"tier":"Ace","arch":"All-rounder"},{"n":"[bb] piff ＃4Monty","dn":"piff","tm":"Best Buds","d1":"[bb] piff ＃4Monty","d2":"[bb] piff ＃4Monty","ktpr":1.148,"tier":"Ace","arch":"All-rounder"},{"n":"iH.vertex","dn":"vertex","tm":"icyHOT","d1":"iH.vertex","d2":"iH.vertex","ktpr":1.133,"tier":"Ace","arch":"Fragger"},{"n":"dicE[: :]player","dn":"player","tm":"dicE","d1":"dicE[: :]player","d2":"dicE[: :]player","ktpr":1.133,"tier":"Ace","arch":"Flagger"},{"n":"dicE[: :]stealthlol","dn":"stealthlol","tm":"dicE","d1":"dicE[: :]stealthlol＃kingCOOP","d2":"dicE[: :]stealthlol","ktpr":1.12,"tier":"Ace","arch":"Fragger"},{"n":"iH.monday","dn":"monday","tm":"icyHOT","d1":"iH.monday","d2":"iH.monday","ktpr":1.111,"tier":"Ace","arch":"Flagger"},{"n":"ßℓυ†н | SilverPlayer","dn":"TillJim","tm":"Arrested Development","d1":"ßℓυ†н | TillJim","d2":"ßℓυ†н | SilverPlayer","ktpr":1.094,"tier":"Veteran","arch":"All-rounder"},{"n":"[bb] Polak","dn":"Polak","tm":"Best Buds","d1":"[bb] Polak rides Twist's boat","d2":"[bb] Polak","ktpr":1.087,"tier":"Veteran","arch":"Flagger"},{"n":"iH.kanguhhh?!","dn":"kanguhhh?!","tm":"icyHOT","d1":"iH.kanguhhh?!","d2":"iH.kanguhhh?!","ktpr":1.086,"tier":"Veteran","arch":"All-rounder"},{"n":"ßℓυ†н | nicholson","dn":"nicholson","tm":"Arrested Development","d1":"ßℓυ†н | nicholson","d2":"ßℓυ†н | nicholson","ktpr":1.084,"tier":"Veteran","arch":"Flagger"},{"n":"ßℓυ†н | patten","dn":"patten","tm":"Arrested Development","d1":"ßℓυ†н | patten","d2":"ßℓυ†н | patten","ktpr":1.075,"tier":"Veteran","arch":"Fragger"},{"n":"****JTM   LaNGoNdd<3vt","dn":"LaNGoNdd","tm":"onLAN thunder","d1":"****JTM   LaNGoNdd<3vt","d2":"****JTM   LaNGoNdd<3vt","ktpr":1.068,"tier":"Veteran","arch":"Generalist"},{"n":"ßℓυ†н | p12 ＃7-33","dn":"p12","tm":"Arrested Development","d1":"ßℓυ†н | p12","d2":"ßℓυ†н | p12 ＃7-33","ktpr":1.063,"tier":"Veteran","arch":"All-rounder"},{"n":"NoSo ! Savage¬","dn":"Savage¬","tm":"NoSoul","d1":"NoSo ! Savage¬","d2":"NoSo ! Savage¬","ktpr":1.059,"tier":"Veteran","arch":"All-rounder"},{"n":"[NATO] NoName^","dn":"NoName^","tm":"North Atlantic Treaty Org","d1":"[NATO] NoName^","d2":"[NATO] NoName^","ktpr":1.053,"tier":"Veteran","arch":"Fragger"},{"n":"dicE[: :]element","dn":"element","tm":"dicE","d1":"dicE[: :]element","d2":"dicE[: :]element","ktpr":1.05,"tier":"Veteran","arch":"All-rounder"},{"n":"iH.s i k <3 n a t","dn":"s i k","tm":"icyHOT","d1":"iH.s i k <3 n a t","d2":"iH.s i k <3 n a t","ktpr":1.046,"tier":"Veteran","arch":"Generalist"},{"n":"dicE[: :]m00cat :D","dn":"m00cat :D","tm":"dicE","d1":"dicE[: :]m00cat :D","d2":"dicE[: :]m00cat :D","ktpr":1.036,"tier":"Veteran","arch":"Flagger"},{"n":"****JTM   sp00kyskull <3 s0v","dn":"mogers","tm":"onLAN thunder","d1":"****JTM   mogers ＃ky","d2":"****JTM   sp00kyskull <3 s0v","ktpr":1.033,"tier":"Veteran","arch":"Generalist"},{"n":"NoSo ! arachnid","dn":"arachnid","tm":"NoSoul","d1":"NoSo ! arachnid","d2":"NoSo ! arachnid","ktpr":1.031,"tier":"Veteran","arch":"Fragger"},{"n":"****JTM   ddorito","dn":"ddorito","tm":"onLAN thunder","d1":"****JTM   ddorito","d2":"****JTM   ddorito","ktpr":1.023,"tier":"Veteran","arch":"All-rounder"},{"n":"****JTM   bonchon","dn":"ian","tm":"onLAN thunder","d1":"****JTM   ian","d2":"****JTM   bonchon","ktpr":1.016,"tier":"Regular","arch":"Fragger"},{"n":"b.   hey hi <3 dustbin","dn":"hey hi","tm":"b Team","d1":"b.   hey hi <3 dustbin","d2":"b.   hey hi <3 dustbin","ktpr":1.005,"tier":"Regular","arch":"Generalist"},{"n":"NoSo ! AlleyWayHandies","dn":"CrankinHawg","tm":"NoSoul","d1":"NoSo ! CrankinHawg","d2":"NoSo ! AlleyWayHandies","ktpr":0.998,"tier":"Regular","arch":"Generalist"},{"n":"****JTM   1337$k337","dn":"omenayr","tm":"onLAN thunder","d1":"****JTM   omenayr 4 jGaleZ","d2":"****JTM   1337$k337","ktpr":0.99,"tier":"Regular","arch":"Generalist"},{"n":"[NATO] Hub","dn":"Hub","tm":"North Atlantic Treaty Org","d1":"[NATO] Hub","d2":"[NATO] Hub","ktpr":0.985,"tier":"Regular","arch":"All-rounder"},{"n":"ßℓυ†н | kroD-","dn":"kroD","tm":"Arrested Development","d1":"ßℓυ†н | kroD-","d2":"ßℓυ†н | kroD-","ktpr":0.981,"tier":"Regular","arch":"Flagger"},{"n":"[bb] cK- ＃phillylan2026","dn":"cK","tm":"Best Buds","d1":"[bb] cK- ＃phillylan2026","d2":"[bb] cK- ＃phillylan2026","ktpr":0.964,"tier":"Regular","arch":"Flagger"},{"n":"[$] cory <3 liah,jkimbro,rdk","dn":"cory?","tm":"Price is Right","d1":"[$] cory 4 rdk,jkimbro,liah","d2":"[$] cory <3 liah,jkimbro,rdk","ktpr":0.961,"tier":"Regular","arch":"Generalist"},{"n":"b.   e p y o n","dn":"e p y o n","tm":"b Team","d1":"b.   e p y o n ＃Twistanic","d2":"b.   e p y o n","ktpr":0.96,"tier":"Regular","arch":"Flagger"},{"n":"[NATO] Sq =)))","dn":"Sq =)))","tm":"North Atlantic Treaty Org","d1":"[NATO] Sq =)))","d2":"[NATO] Sq =)))","ktpr":0.955,"tier":"Regular","arch":"Generalist"},{"n":"NoSo ! yayme","dn":"yayme","tm":"NoSoul","d1":"NoSo ! yayme","d2":"NoSo ! yayme","ktpr":0.954,"tier":"Regular","arch":"Generalist"},{"n":"[$] billbsod","dn":"billbsod","tm":"Price is Right","d1":"[$] billymanbrewing","d2":"[$] billbsod","ktpr":0.953,"tier":"Regular","arch":"Flagger"},{"n":"[NATO] nightmare＃old","dn":"nightmare","tm":"North Atlantic Treaty Org","d1":"[NATO] nightmare＃old","d2":"[NATO] nightmare＃old","ktpr":0.953,"tier":"Regular","arch":"Generalist"},{"n":"dicE[: :]Gorilla[bc] ＃6-32","dn":"Gorilla[bc]","tm":"dicE","d1":"dicE[: :]Gorilla[bc] <3Cooper","d2":"dicE[: :]Gorilla[bc] ＃6-32","ktpr":0.946,"tier":"Regular","arch":"Generalist"},{"n":"[NATO] Ho0liii","dn":"Ho0liii","tm":"North Atlantic Treaty Org","d1":"[NATO] Ho0liii <3 nakk","d2":"[NATO] Ho0liii","ktpr":0.943,"tier":"Regular","arch":"Fragger"},{"n":"NoSo ! Bausch","dn":"Bausch","tm":"NoSoul","d1":"NoSo ! Bausch","d2":"NoSo ! Bausch","ktpr":0.941,"tier":"Regular","arch":"Support"},{"n":"b.   steve","dn":"steve","tm":"b Team","d1":"b.   steve","d2":"b.   steve","ktpr":0.938,"tier":"Regular","arch":"Flagger"},{"n":"[bb] reppoĦ","dn":"reppoĦ","tm":"Best Buds","d1":"[bb] reppoĦ＃tuckitin","d2":"[bb] reppoĦ","ktpr":0.922,"tier":"Regular","arch":"Flagger"},{"n":"dicE[: :]warchyld[dd]","dn":"warchyld[dd]","tm":"dicE","d1":"dicE[: :]warchyld[dd]","d2":"dicE[: :]warchyld[dd]","ktpr":0.921,"tier":"Recruit","arch":"Flagger"},{"n":"[bb] pb_","dn":"pb","tm":"Best Buds","d1":"[bb] pb_","d2":"[bb] pb_","ktpr":0.918,"tier":"Recruit","arch":"Generalist"},{"n":"NoSo ! Khoi","dn":"Khoi","tm":"NoSoul","d1":"NoSo ! Khoi","d2":"NoSo ! Khoi","ktpr":0.915,"tier":"Recruit","arch":"Flagger"},{"n":"b.   sTarK_ x_0 <3＃77","dn":"sTarK_ x_0","tm":"b Team","d1":"b.   sTarK_ x_0 <3＃77","d2":"b.   sTarK_ x_0 <3＃77","ktpr":0.895,"tier":"Recruit","arch":"All-rounder"},{"n":"[bb]3SidedQuarter","dn":"3SidedQuarter","tm":"Best Buds","d1":"[bb] 3SidedQuarter＃4 Bobby","d2":"[bb]3SidedQuarter","ktpr":0.885,"tier":"Recruit","arch":"Generalist"},{"n":"[$] nomistizzle","dn":"nomistizzle","tm":"Price is Right","d1":"[$] nomistizzle","d2":"[$] nomistizzle","ktpr":0.884,"tier":"Recruit","arch":"Support"},{"n":"uR[TM]* Ke:>^1.de","dn":"Ke:>^1.de","tm":"Uncle Rico's Time Machine","d1":"uR[TM]* Ke:>^1.de <3 FUN","d2":"uR[TM]* Ke:>^1.de","ktpr":0.868,"tier":"Recruit","arch":"Generalist"},{"n":"uR[TM]* HLAH","dn":"HLAH","tm":"Uncle Rico's Time Machine","d1":"uR[TM]* HLAH","d2":"uR[TM]* HLAH","ktpr":0.856,"tier":"Recruit","arch":"Fragger"},{"n":"ßℓυ†н | incite[bc]","dn":"incite[bc]","tm":"Arrested Development","d1":"ßℓυ†н | incite[bc]","d2":"ßℓυ†н | incite[bc]","ktpr":0.851,"tier":"Recruit","arch":"Support"},{"n":"[$] tokih","dn":"tokih","tm":"Price is Right","d1":"[$] tokih","d2":"[$] tokih","ktpr":0.842,"tier":"Recruit","arch":"Fragger"},{"n":"uR[TM]* Kevs Dolmetscher","dn":"Kevs Dolmetscher","tm":"Uncle Rico's Time Machine","d1":"uR[TM]* Kevs Dolmetscher","d2":"uR[TM]* Kevs Dolmetscher","ktpr":0.834,"tier":"Recruit","arch":"Generalist"},{"n":"[$] hypnotik_ 0_x","dn":"hypnotik_ 0_x","tm":"Price is Right","d1":"[$] hypnotik_ 0_x","d2":"[$] hypnotik_ 0_x","ktpr":0.797,"tier":"Recruit","arch":"Flagger"},{"n":"b.   o[bb]y","dn":"o[bb]y","tm":"b Team","d1":"b.   o[bb]y","d2":"b.   o[bb]y","ktpr":0.788,"tier":"Recruit","arch":"Flagger"},{"n":"[$] nein_","dn":"nein","tm":"Price is Right","d1":"[$] nein_","d2":"[$] nein_","ktpr":0.772,"tier":"Recruit","arch":"Generalist"},{"n":"b.   тωὶﮐт","dn":"тωὶﮐт","tm":"b Team","d1":"b.   тωὶﮐт","d2":"b.   тωὶﮐт","ktpr":0.768,"tier":"Recruit","arch":"Generalist"},{"n":"uR[TM]* Jee ＃22e＃minou","dn":"Jee","tm":"Uncle Rico's Time Machine","d1":"uR[TM]* Jee＃minou.exe","d2":"uR[TM]* Jee ＃22e＃minou","ktpr":0.736,"tier":"Recruit","arch":"Flagger"},{"n":"uR[TM]* zamp0lit","dn":"zamp0lit","tm":"Uncle Rico's Time Machine","d1":"uR[TM]* zamp0lit","d2":"uR[TM]* zamp0lit","ktpr":0.734,"tier":"Recruit","arch":"Flagger"},{"n":"uR[TM]* SirSnipeys","dn":"SirSnipeys","tm":"Uncle Rico's Time Machine","d1":"uR[TM]* SirSnipeys","d2":"uR[TM]* SirSnipeys","ktpr":0.713,"tier":"Recruit","arch":"Flagger"}]}},"mapKtpr":{"08-01":{"dod_armory_b6":{"iH.hildebrand?":1.971,"iH.monday":1.76,"iH.seanality":1.776,"iH.s i k <3 n a t":1.509,"****JTM   ddorito":1.545,"****JTM   jules":1.446,"****JTM   LaNGoNdd<3vt":1.474,"dicE[: :]player":1.454,"dicE[: :]stealthlol＃kingCOOP":1.578,"****JTM   ian <3 h1sey":1.542,"iH.vertex":1.415,"iH.kanguhhh?!":1.351,"[NATO] NoName^":1.151,"[NATO] baiko":1.255,"dicE[: :]Gorilla[bc] <3Cooper":1.156,"dicE[: :]m00cat :D":1.199,"[NATO] Sq =)))":1.069,"ßℓυ†н | TillJim":1.193,"[bb] piff ＃4Monty":1.129,"dicE[: :]element":1.039,"ßℓυ†н | patten":1.08,"NoSo ! arachnid":1.145,"NoSo ! CrankinHawg":0.999,"[bb] reppoĦ ＃4bigbird":1.067,"ßℓυ†н | kroD-":0.976,"NoSo ! Savage¬":0.91,"ßℓυ†н | nicholson":1.094,"[$] tokih":1.181,"[NATO] Hub":1.025,"****JTM   omenayr.mp3":0.998,"b.   steve":0.847,"****JTM   mogers <3 h1sey":1.078,"[bb] bR0M ＃4petey<3":1.11,"[bb] pb_":0.893,"NoSo ! yayme":0.918,"[$] nomistizzle":0.833,"[bb] cK- ＃phillylan2026":0.684,"[NATO] Ho0liii <3 nakk":1.082,"[NATO] nightmare＃old":0.844,"NoSo ! Bausch":0.767,"uR[TM]* zamp0lit":0.676,"[$] billbsod":0.803,"[$] cory 4 hvk":0.726,"uR[TM]* Ke:>^1.de":0.683,"dicE[: :]warchyld[dd]":1.022,"ßℓυ†н | p12":0.988,"ßℓυ†н | incite[bc]":0.891,"[$] nein_":0.76,"b.   e p y o n":0.766,"NoSo ! Khoi":0.799,"b.   reptaR":0.652,"b.   тωὶﮐт":0.676,"b.   sTarK_ x_0 <3＃77":0.714,"[bb] 3SidedQuarter ＃4 -|Ea|-":0.771,"b.   hey hi":0.65,"uR[TM]* SirSnipeys":0.705,"[$] hypnotik_ 0_x":0.664,"uR[TM]* Jee＃minou.exe":0.654,"uR[TM]* HLAH":0.58,"uR[TM]* Kevs Dolmetscher":0.681},"dod_thunder2":{"iH.hildebrand?":1.738,"dicE[: :]stealthlol＃kingCOOP":1.793,"****JTM   jules":1.652,"****JTM   ian":1.743,"****JTM   omenayr.mp3":1.395,"iH.kanguhhh?!":1.448,"iH.s i k <3 n a t":1.381,"****JTM   ddorito":1.356,"iH.seanality":1.496,"[NATO] Ho0liii <3 nakk":1.321,"[bb] piff ＃4Monty":1.201,"[$] tokih":1.214,"****JTM   LaNGoNdd<3vt":1.312,"dicE[: :]element":1.075,"[NATO] baiko ＃gubbe.se":1.333,"[NATO] Hub":1.034,"[bb] Aderlak // el forko":1.013,"dicE[: :]player":1.133,"dicE[: :]m00cat :D":1.275,"[$] cory 4 hvk":0.993,"[bb] cK- ＃phillylan2026":0.967,"[NATO] nightmare＃old":1.1,"iH.monday":1.102,"[bb] 3SidedQuarter ＃4 -|Ea|-":0.981,"NoSo ! CrankinHawg":0.893,"[bb] reppoĦ ＃4bigbird":0.989,"[$] billbsod":0.923,"NoSo ! Savage¬":0.906,"iH.vertex":0.919,"[NATO] Sq =)))":0.908,"b.   e p y o n":0.89,"ßℓυ†н | p12":0.917,"ßℓυ†н | incite[bc]":0.732,"[$] nomistizzle":0.875,"****JTM   mogers <3 h1sey":1.173,"NoSo ! Bausch":0.875,"dicE[: :]Gorilla[bc] <3Cooper":0.958,"uR[TM]* zamp0lit":0.724,"[NATO] NoName^":0.903,"uR[TM]* HLAH":0.801,"ßℓυ†н | nicholson":0.787,"NoSo ! arachnid":0.951,"ßℓυ†н | TillJim":0.774,"dicE[: :]warchyld[dd]":0.983,"[bb] bR0M ＃4BIGDAWG":0.98,"ßℓυ†н | kroD-":0.787,"b.   sTarK_ x_0 <3＃77":0.63,"b.   hey hi <3 dustbin":0.766,"ßℓυ†н | patten":0.747,"b.   reptaR":0.584,"NoSo ! yayme":0.776,"uR[TM]* Ke:>^1.de":0.59,"b.   steve":0.787,"uR[TM]* SirSnipeys":0.615,"NoSo ! Khoi":0.732,"[$] nein_":0.676,"uR[TM]* Kevs Dolmetscher":0.704,"uR[TM]* Jee＃minou.exe":0.607,"[$] hypnotik_ 0_x":0.85,"b.   тωὶﮐт":0.611},"dod_lennon5_b1":{"[NATO] nightmare＃old":1.767,"[NATO] NoName^":1.711,"[NATO] baiko ＃gubbe.se":1.729,"[$] nomistizzle":1.444,"[NATO] Sq =)))":1.509,"[$] cory 4 hvk":1.246,"dicE[: :]element":1.383,"iH.vertex":1.376,"b.   e p y o n":1.36,"iH.s i k <3 n a t":1.432,"[$] billbsod":1.319,"dicE[: :]player":1.276,"****JTM   ddorito":1.226,"[NATO] Hub":1.305,"iH.hildebrand?":1.498,"b.   reptaR":1.04,"b.   hey hi <3 dustbin":1.264,"iH.seanality":1.291,"NoSo ! Savage¬":1.068,"****JTM   jules":1.13,"uR[TM]* Ke:>^1.de":0.94,"iH.monday":1.185,"NoSo ! arachnid":1.105,"dicE[: :]Gorilla[bc] <3Cooper":0.989,"[$] nein_":1.0,"NoSo ! yayme":1.001,"[bb] piff ＃4Monty":1.061,"dicE[: :]m00cat :D":1.086,"[bb] Polak needs some tox":0.979,"[NATO] Ho0liii <3 nakk":1.073,"****JTM   LaNGoNdd<3vt":0.966,"ßℓυ†н | nicholson":0.982,"iH.kanguhhh?!":1.102,"[bb] pb_":0.858,"****JTM   mogers <3 h1sey":1.097,"****JTM   omenayr.mp3":1.037,"[bb] bR0M ＃4BIGDAWG":1.017,"NoSo ! CrankinHawg":1.033,"****JTM   ian":1.287,"b.   steve":0.977,"ßℓυ†н | incite[bc]":0.88,"dicE[: :]stealthlol＃kingCOOP":1.33,"b.   sTarK_ x_0 <3＃77":0.848,"uR[TM]* SirSnipeys":0.707,"ßℓυ†н | p12":0.976,"dicE[: :]warchyld[dd]":0.868,"[$] hypnotik_ 0_x":0.857,"b.   тωὶﮐт":0.847,"NoSo ! Khoi":0.949,"[bb] reppoĦ ＃4Yaso_":0.811,"ßℓυ†н | patten":1.158,"[$] tokih":0.91,"ßℓυ†н | kroD-":0.761,"uR[TM]* zamp0lit":0.749,"uR[TM]* Kevs Dolmetscher":0.769,"uR[TM]* HLAH":0.869,"uR[TM]* Jee＃minou.exe":0.782,"ßℓυ†н | TillJim":0.759,"[bb] cK- ＃phillylan2026":0.759,"NoSo ! Bausch":0.851},"dod_saints2_b3e":{"****JTM   jules":1.496,"NoSo ! arachnid":1.286,"b.   steve":1.292,"NoSo ! Bausch":1.273,"iH.hildebrand?":1.347,"b.   sTarK_ x_0 <3＃77":1.277,"NoSo ! CrankinHawg":1.231,"ßℓυ†н | kroD-":1.127,"uR[TM]* Ke:>^1.de":1.047,"uR[TM]* HLAH":1.208,"NoSo ! Savage¬":1.108,"****JTM   LaNGoNdd<3vt":1.232,"[bb] piff ＃4Monty":1.131,"ßℓυ†н | p12":1.266,"iH.vertex":0.888,"****JTM   mogers <3h":1.303,"****JTM   ddorito":1.031,"b.   hey hi <3 dustbin":1.148,"ßℓυ†н | nicholson":1.05,"[$] cory 4 swiss":0.913,"****JTM   ian":0.995,"b.   e p y o n":1.05,"[NATO] baiko ＃gubbe.se":1.113,"[NATO] NoName^":0.911,"ßℓυ†н | TillJim":1.043,"b.   reptaR":0.874,"NoSo ! yayme":1.071,"[bb] cK- ＃phillylan2026":0.948,"dicE[: :]Gorilla[bc] <3Cooper":0.956,"dicE[: :]m00cat :D":1.101,"[bb] pb_":0.981,"iH.monday":0.914,"dicE[: :]player":0.867,"b.   тωὶﮐт":1.052,"iH.s i k <3 n a t":0.845,"[NATO] nightmare＃old":0.952,"[bb] Polak":0.999,"iH.seanality":1.136,"uR[TM]* zamp0lit":0.783,"iH.kanguhhh?!":1.02,"[$] nomistizzle":0.823,"[NATO] Hub":0.835,"uR[TM]* Jee＃minou.exe":0.915,"dicE[: :]stealthlol＃kingCOOP":0.885,"****JTM   omenayr 4 jGaleZ":0.912,"[NATO] Sq =)))":0.857,"uR[TM]* Kevs Dolmetscher":0.905,"[NATO] Ho0liii <3 nakk":0.862,"[bb] reppoĦ":0.904,"[$] tokih":0.86,"NoSo ! Khoi":0.961,"uR[TM]* SirSnipeys":0.718,"dicE[: :]element":0.804,"ßℓυ†н | incite[bc]":0.964,"[$] nein_":0.8,"[$] hypnotik_ 0_x":0.742,"ßℓυ†н | patten":1.138,"[$] billbsod":0.694,"[bb] 3SidedQuarter ＃4 -|Ea|-":0.908,"dicE[: :]warchyld[dd]":0.658},"dod_harrington":{"[bb] Polak ty for Coors <3":1.476,"[$] nomistizzle <3 kev":1.351,"[$] billbsod":1.331,"ßℓυ†н | p12":1.375,"uR[TM]* Ke:>^1.de <3 nomis":1.171,"[bb] cK- ＃phillylan2026":1.275,"dicE[: :]element":1.23,"ßℓυ†н | TillJim":1.389,"NoSo ! Savage¬":1.269,"[$] hypnotik_ 0_x":1.211,"ßℓυ†н | nicholson":1.237,"iH.seanality":1.217,"dicE[: :]player":1.268,"[NATO] NoName^":1.151,"[NATO] Hub":1.104,"ßℓυ†н | kroD-":1.145,"iH.vertex":1.144,"ßℓυ†н | patten":1.116,"b.   reptaR":0.951,"[bb] bR0M ＃4BIGDAWG":1.236,"b.   hey hi <3 dustbin":1.092,"[$] cory 4 swiss":1.147,"uR[TM]* SirSnipeys":0.904,"****JTM   omenayr 4 jGaleZ":0.971,"[bb] reppoĦ":1.146,"[bb] pb_":1.111,"[$] tokih":1.092,"dicE[: :]Gorilla[bc] <3Cooper":1.008,"ßℓυ†н | incite[bc]":1.226,"uR[TM]* HLAH":1.043,"iH.monday":1.116,"[$] nein_":1.002,"[NATO] nightmare＃old":1.047,"[NATO] Ho0liii <3 nakk":1.095,"dicE[: :]warchyld[dd]":0.942,"****JTM   LaNGoNdd<3vt":0.924,"****JTM   mogers <3h":1.038,"[NATO] baiko ＃gubbe.se":1.093,"NoSo ! Bausch":0.883,"iH.kanguhhh?!":0.994,"NoSo ! CrankinHawg":1.005,"[NATO] Sq =)))":0.946,"uR[TM]* Kevs Dolmetscher":1.035,"b.   тωὶﮐт":0.892,"b.   sTarK_ x_0 <3＃77":0.81,"iH.s i k <3 n a t":0.972,"uR[TM]* Jee＃minou.exe":0.851,"dicE[: :]m00cat :D":0.929,"uR[TM]* zamp0lit":0.741,"NoSo ! Khoi":0.922,"****JTM   jules":0.86,"b.   e p y o n":0.891,"****JTM   ian":0.759,"NoSo ! yayme":0.982,"iH.hildebrand?":0.934,"[bb] 3SidedQuarter":0.844,"dicE[: :]stealthlol＃kingCOOP":0.83,"NoSo ! arachnid":0.876,"****JTM   ddorito":0.764,"b.   steve":0.663},"dod_anzio":{"[bb] piff ＃4Monty":1.685,"[bb] 3SidedQuarter＃4 Bobby":1.603,"ßℓυ†н | TillJim":1.488,"NoSo ! arachnid":1.517,"ßℓυ†н | kroD-":1.469,"NoSo ! CrankinHawg":1.49,"NoSo ! yayme":1.601,"NoSo ! Bausch":1.332,"****JTM   ian":1.468,"[bb] Polak rides Twist's boat":1.308,"[bb] pb_":1.203,"iH.monday":1.147,"iH.hildebrand?":1.265,"[$] tokih":1.15,"[bb] bR0M ＃4BIGDAWG":1.165,"ßℓυ†н | nicholson":1.205,"****JTM   jules":1.164,"dicE[: :]element":1.157,"[$] nomistizzle":1.012,"NoSo ! Khoi":1.172,"****JTM   ddorito":1.101,"dicE[: :]Gorilla[bc] <3Cooper":1.049,"iH.vertex":1.02,"ßℓυ†н | p12":1.236,"dicE[: :]m00cat :D":1.125,"dicE[: :]player":1.062,"ßℓυ†н | patten":1.241,"iH.kanguhhh?!":1.135,"iH.seanality":1.091,"iH.s i k <3 n a t":1.049,"[bb] reppoĦ＃tuckitin":1.157,"NoSo ! Savage¬":1.073,"****JTM   omenayr 4 jGaleZ":1.007,"[NATO] Hub":0.969,"uR[TM]* Ke:>^1.de <3 FUN":0.823,"ßℓυ†н | incite[bc]":0.838,"[$] cory 4 rdk,jkimbro,liah":0.858,"[NATO] baiko ＃gubbe.se":0.899,"[$] billymanbrewing":0.912,"b.   тωὶﮐт":0.816,"[NATO] Ho0liii <3 nakk":0.937,"b.   hey hi <3 dustbin":0.811,"b.   sTarK_ x_0 <3＃77":0.886,"b.   e p y o n ＃Twistanic":0.83,"[$] nein_":0.862,"uR[TM]* Jee＃minou.exe":0.791,"dicE[: :]stealthlol＃kingCOOP":0.971,"b.   o[bb]y":0.689,"[NATO] NoName^":0.855,"b.   steve":0.752,"uR[TM]* SirSnipeys":0.756,"[NATO] nightmare＃old":0.829,"****JTM   LaNGoNdd<3vt":0.891,"uR[TM]* zamp0lit":0.823,"[NATO] Sq =)))":0.818,"uR[TM]* HLAH":1.048,"uR[TM]* Kevs Dolmetscher":0.801,"****JTM   mogers ＃ky":0.79,"dicE[: :]warchyld[dd]":0.778,"[$] hypnotik_ 0_x":0.726}},"08-02":{"dod_railroad2_s9a":{"iH.vertex":1.671,"iH.seanality":1.801,"iH.hildebrand?":1.621,"****JTM   jules":1.431,"iH.s i k <3 n a t":1.228,"[$] cory? <3 HVK":1.237,"dicE[: :]element":1.037,"****JTM   1337$k337":1.306,"ßℓυ†н | SilverPlayer":1.066,"****JTM   ddorito":1.026,"b.   o[bb]y":0.922,"dicE[: :]player":1.154,"****JTM   LaNGoNdd<3vt":1.125,"iH.monday":1.127,"dicE[: :]stealthlol":1.003,"ßℓυ†н | p12 ＃7-33":1.188,"ßℓυ†н | patten":1.059,"b.   e p y o n":0.94,"b.   steve":0.853,"ßℓυ†н | nicholson":0.976,"b.   hey hi <3 dustbin":1.081,"iH.kanguhhh?! ＃bigsalsa":1.11,"[$] tokih":0.93,"NoSo ! Savage¬":0.89,"dicE[: :]Gorilla[bc] ＃6-32":0.837,"dicE[: :]m00cat :D":0.925,"****JTM   sp00kyskull <3 s0v":1.184,"ßℓυ†н | kroD-":0.783,"NoSo ! Khoi":1.008,"dicE[: :]warchyld[dd]":0.986,"b.   sTarK_ x_0 <3＃77":0.861,"****JTM   bonchon":0.937,"[bb]3SidedQuarter":0.788,"[$] bsooodle":0.9,"[$] nomistizzle <3 icyhot":0.733,"[$] hypnotik_ 0_x":0.821,"NoSo ! yayme":0.807,"NoSo ! Where's Jared":0.868,"b.   тωὶﮐт":0.747,"NoSo ! Bausch":0.793,"[bb] piff ＃4Monty":0.724,"[bb] cK- ＃phillylan2026":0.688,"NoSo ! arachnid":0.805,"[bb] pb_":0.609,"[$] nein_":0.736,"ßℓυ†н | incite[bc]":0.794,"[bb] Polak":0.661,"[bb] reppoĦ":0.628},"dod_armory_b6":{"NoSo ! Savage¬":1.435,"iH.vertex":1.466,"NoSo ! yayme":1.395,"dicE[: :]player":1.249,"dicE[: :]element":1.163,"NoSo ! Bausch":1.344,"NoSo ! AlleyWayHandies":1.208,"iH.kanguhhh?! ＃bigsalsa":1.425,"[bb] Polak ＃Joenzing":1.055,"NoSo ! arachnid":1.32,"ßℓυ†н | patten":1.201,"iH.seanality":1.342,"iH.monday":1.093,"uR[TM]* Kev:>^1.de":0.93,"iH.s i k <3 n a t":1.125,"ßℓυ†н | kroD-":0.95,"ßℓυ†н | TillJim":0.986,"dicE[: :]stealthlol":0.993,"dicE[: :]Gorilla[bc] ＃6-32":1.041,"[$] nomistizzle":0.89,"[bb] piff ＃4Monty":0.994,"dicE[: :]m00cat :D":0.949,"[bb]3SidedQuarter":0.85,"iH.hildebrand?":1.19,"NoSo ! Khoi":1.009,"[$] tokih":0.707,"ßℓυ†н | nicholson":0.776,"[$] cory <3 liah,jkimbro,rdk":0.841,"[bb] cK- ＃phillylan2026":0.81,"ßℓυ†н | incite[bc]":0.76,"[$] nein_":0.773,"uR[TM]* HLAH":0.8,"uR[TM]* SirSnipeys":0.632,"[bb] pb_":0.829,"ßℓυ†н | p12 ＃7-33":0.932,"dicE[: :]warchyld[dd]":0.824,"[$] billbsod":0.867,"[$] hypnotik_ 0_x":0.64,"[bb] reppoĦ＃respectfully":0.731,"uR[TM]* Yjeeeeeeeeeee":0.661,"uR[TM]* zamp0lit":0.657,"uR[TM]* Kevs Dolmetscher":0.805},"dod_lennon5_b1":{"[bb] piff ＃4Monty":1.567,"[bb] cK- ＃phillylan2026":1.493,"[bb] bR0M ＃wetya":1.724,"dicE[: :]element":1.341,"[bb] Polak <3 [$] [$] [$]":1.403,"iH.monday":1.355,"[bb] reppoĦ＃tuckitin":1.295,"[bb] pb_":1.204,"[NATO] baiko ＃gubbe.se":1.435,"dicE[: :]stealthlol":1.165,"iH.vertex":1.117,"****JTM   jules":1.086,"iH.hildebrand?":1.361,"iH.seanality":1.45,"****JTM   ddorito":1.082,"dicE[: :]Gorilla[bc] ＃6-32":1.135,"dicE[: :]player":1.0,"ßℓυ†н | TillJim":0.963,"[NATO] NoName^":1.073,"[NATO] Hub":0.909,"[$] cory <3 liah,jkimbro,rdk":0.914,"****JTM   mogers 4ky <3h":1.093,"iH.kanguhhh?! ＃bigsalsa":0.991,"dicE[: :]m00cat :D":1.106,"[NATO] nightmare＃old":0.886,"[NATO] Sq =)))":0.831,"[$] billbsod":0.86,"ßℓυ†н | kroD-":0.765,"[$] tokih":0.971,"[$] hypnotik_ 0_x":0.77,"iH.s i k <3 n a t":0.993,"ßℓυ†н | incite[bc]":0.779,"ßℓυ†н | p12":0.92,"[$] nein_":0.822,"****JTM   ian":0.802,"ßℓυ†н | patten":1.3,"****JTM   omenayr":0.862,"[$] nomistizzle":0.673,"dicE[: :]warchyld[dd]":0.952,"****JTM   LaNGoNdd<3vt":0.812,"[NATO] Ho0liii <3 nakk":0.921,"ßℓυ†н | nicholson":1.177},"dod_harrington":{"[bb] cK- ＃phillylan2026":1.502,"iH.seanality":1.718,"iH.monday":1.57,"dicE[: :]warchyld[dd]":1.629,"[bb] piff ＃4Monty":1.353,"[bb] Polak <3 [$] [$] [$]":1.479,"dicE[: :]m00cat :D":1.463,"iH.hildebrand?":1.488,"[bb] bR0M ＃wetya":1.415,"iH.vertex":1.2,"iH.kanguhhh?!":1.323,"[bb] pb_":1.225,"iH.s i k <3 n a t":1.251,"dicE[: :]element":1.148,"dicE[: :]stealthlol":1.369,"dicE[: :]Gorilla[bc] <3Cooper":1.028,"NoSo ! Savage¬":1.14,"dicE[: :]player":1.084,"[bb]3SidedQuarter":1.071,"NoSo ! arachnid":1.015,"[$] cory <3 liah,jkimbro,rdk":0.915,"NoSo ! Khoi":0.888,"[NATO] NoName^":0.933,"[$] hypnotik_ 0_x":0.928,"NoSo ! yayme":0.931,"[$] nomistizzle":0.927,"[NATO] Hub":1.086,"[$] nein_":0.799,"[$] billbsod":0.804,"NoSo ! Bausch":0.931,"[NATO] baiko ＃gubbe.se":0.96,"[NATO] Sq =)))":0.934,"[NATO] nightmare＃old":0.795,"NoSo ! CrankinHawg":0.919,"[$] tokih":0.554,"[NATO] Ho0liii <3 nakk":0.684},"dod_saints2_b3e":{"b.   sTarK_ x_0 <3＃77":1.432,"[NATO] NoName^":1.328,"ßℓυ†н | kroD-":1.28,"b.   hey hi <3 dustbin":1.516,"****JTM   LaNGoNdd<3vt":1.219,"b.   steve":1.124,"b.   e p y o n":1.289,"dicE[: :]player":1.1,"uR[TM]* Ke:>^1.de":1.073,"uR[TM]* HLAH":1.163,"ßℓυ†н | TillJim":1.187,"[bb] piff ＃4Monty":1.034,"[bb] bR0M ＃WATUPYOUTUBE":1.273,"ßℓυ†н | nicholson":1.006,"[bb] pb_":0.915,"[bb] cK- ＃phillylan2026":0.892,"[NATO] Hub":1.02,"[NATO] baiko ＃gubbe.se":1.24,"ßℓυ†н | patten":1.263,"****JTM   jules":0.935,"****JTM   ihatealiceglass":0.978,"****JTM   ian":1.023,"[NATO] Sq =)))":0.957,"b.   тωὶﮐт":0.946,"****JTM   ddorito":0.863,"ßℓυ†н | incite[bc]":0.924,"[bb] reppoĦ＃respectfully":0.822,"NoSo ! AlleyWayHandies":0.815,"uR[TM]* Kevs Dolmetscher":1.031,"ßℓυ†н | p12":1.229,"NoSo ! Savage¬":0.793,"dicE[: :]stealthlol":0.768,"NoSo ! arachnid":0.818,"b.   o[bb]y":0.73,"[NATO] Ho0liii":0.827,"[NATO] nightmare＃old":0.984,"dicE[: :]Gorilla[bc] ＃6-32":0.732,"uR[TM]* Jee ＃22e＃minou":0.722,"****JTM   mogers 4ky <3h":0.995,"NoSo ! Bausch":0.787,"dicE[: :]element":0.763,"uR[TM]* zamp0lit":0.739,"uR[TM]* SirSnipeys":0.699,"NoSo ! yayme":0.738,"NoSo ! Khoi":0.722,"[bb]3SidedQuarter":0.693,"dicE[: :]warchyld[dd]":0.691,"dicE[: :]m00cat :D":0.792},"dod_thunder2":{"dicE[: :]element":0.986,"dicE[: :]stealthlol":1.419,"dicE[: :]player":1.156,"dicE[: :]m00cat :D":1.13,"[NATO] NoName^":1.03,"[NATO] nightmare＃old":1.036,"dicE[: :]Gorilla[bc] <3Cooper":0.924,"[NATO] baiko ＃gubbe.se":1.052,"[NATO] Ho0liii <3 nakk":0.809,"[NATO] Sq =)))":0.778,"[NATO] Hub":0.673,"dicE[: :]warchyld[dd]":0.819},"dod_anzio":{"[NATO] NoName^":1.34,"iH.vertex":1.085,"[NATO] Ho0liii":1.141,"[NATO] Hub":1.075,"[NATO] nightmare＃old":1.014,"[NATO] baiko ＃gubbe.se":1.311,"[NATO] Sq =)))":0.97,"iH.hildebrand?":1.092,"iH.kanguhhh?!":0.763,"iH.monday":0.771,"iH.seanality":0.726,"iH.s i k <3 n a t":0.679}}}}</script>
     <script>
 (function () {
@@ -1965,7 +2004,7 @@ field counts as pushing rather than failing:</span>
         state.role = null; state.showAll = false; render();
       }));
       ROLE_ORDER.forEach(function (role) {
-        elRole.appendChild(chip(role + " \u00b7 " + (c[role] || 0), state.role === role, function () {
+        elRole.appendChild(chip(role + " " + (c[role] || 0), state.role === role, function () {
           state.role = state.role === role ? null : role; state.showAll = false; render();
         }));
       });
@@ -1977,7 +2016,7 @@ field counts as pushing rather than failing:</span>
         state.team = null; state.showAll = false; render();
       }));
       TEAMS.forEach(function (t) {
-        var b = chip(t[1] + " \u00b7 " + (c[t[0]] || 0), state.team === t[0], function () {
+        var b = chip(t[1] + " " + (c[t[0]] || 0), state.team === t[0], function () {
           state.team = state.team === t[0] ? null : t[0]; state.showAll = false; render();
         });
         b.title = t[0];
@@ -1991,7 +2030,7 @@ field counts as pushing rather than failing:</span>
         state.arch = null; state.showAll = false; render();
       }));
       ARCH_ORDER.forEach(function (arch) {
-        elStyle.appendChild(chip(arch + " \u00b7 " + (c[arch] || 0), state.arch === arch, function () {
+        elStyle.appendChild(chip(arch + " " + (c[arch] || 0), state.arch === arch, function () {
           state.arch = state.arch === arch ? null : arch; state.showAll = false; render();
         }));
       });
@@ -2068,7 +2107,7 @@ field counts as pushing rather than failing:</span>
         var bar = el("div", "bar"); var i = el("i");
         i.style.width = Math.round(row.hb[k].hits / maxHits * 100) + "%";
         bar.appendChild(i); r.appendChild(bar);
-        r.appendChild(el("span", "ct", row.hb[k].hits + " \u00b7 " + fmt(row.hb[k].damage) + "dmg"));
+        r.appendChild(el("span", "ct", row.hb[k].hits + " hits, " + fmt(row.hb[k].damage) + " damage"));
         c1.appendChild(r);
       });
       grid.appendChild(c1);
@@ -2126,11 +2165,11 @@ field counts as pushing rather than failing:</span>
         if (sk.map) whenBits.push(sk.map);
         if (sk.day) whenBits.push(sk.day);
         if (sk.half) whenBits.push("half " + sk.half);
-        if (whenBits.length) line.appendChild(el("span", "swhen", whenBits.join(" \u00b7 ")));
+        if (whenBits.length) line.appendChild(el("span", "swhen", whenBits.join(", ")));
         sw.appendChild(line);
         if (sk.guns && sk.guns.length) {
           var gl = el("p", "sguns");
-          gl.appendChild(document.createTextNode(sk.guns.join(" \u00b7 ")));
+          gl.appendChild(document.createTextNode(sk.guns.join(", ")));
           sw.appendChild(gl);
         }
         c3.appendChild(sw);
@@ -2326,10 +2365,10 @@ field counts as pushing rather than failing:</span>
       var v = viewData();
       var isFiltered = isMap || state.role !== null || state.team !== null || state.arch !== null;
       elHead.textContent = isFiltered
-        ? v.label + (isMap ? " \u00b7 " + state.map : "") +
-          (state.team !== null ? " \u00b7 " + (TEAM_TAG[state.team] || state.team) : "") +
-          (state.role !== null ? " \u00b7 " + state.role : "") +
-          (state.arch !== null ? " \u00b7 " + state.arch : "") + " \u2014 ranked within this view"
+        ? v.label + (isMap ? ", " + state.map : "") +
+          (state.team !== null ? ", " + (TEAM_TAG[state.team] || state.team) : "") +
+          (state.role !== null ? ", " + state.role : "") +
+          (state.arch !== null ? ", " + state.arch : "") + ", ranked within this view"
         : v.label + " leaderboard \u2014 all tournament matches";
 
       elTable.textContent = "";
@@ -2505,7 +2544,7 @@ field counts as pushing rather than failing:</span>
        it, which is the point. -->
   <section id="stats-25" data-ed="philly-2025">
     <div class="sec-head"><h2>Player stats</h2>
-      <span class="meta">compiled by hand · every match of the weekend</span></div>
+      <span class="meta">Every match of the weekend, compiled by hand.</span></div>
 
     <p class="arc-credit"><b>Jane</b> (@lilajane) compiled these by hand from end-of-match
       screenshots. The 2025 LAN ran no HLStatsX and no broadcast HUD, so this is the only
@@ -2523,11 +2562,11 @@ field counts as pushing rather than failing:</span>
     <div class="daytabs" role="group" aria-label="Choose a stage's board">
       <button class="daytab" id="tab-0-25" aria-pressed="true">
         <b>Group stage</b>
-        <span>Saturday · five rounds · rated against the group-stage field</span>
+        <span>Saturday, five rounds, rated against the group-stage field</span>
       </button>
       <button class="daytab" id="tab-1-25" aria-pressed="false">
         <b>Playoffs</b>
-        <span>Sunday · play-ins to final · rated against the playoff field</span>
+        <span>Sunday, play-ins to the final, rated against the playoff field</span>
       </button>
     </div>
 
@@ -2572,14 +2611,14 @@ field counts as pushing rather than failing:</span>
   <!-- ============================ RULES ============================ -->
   <section id="rules" data-ed="philly-2026">
     <div class="sec-head"><h2>Rules</h2>
-      <span class="meta">as enforced on the weekend · captains held the authoritative copy</span></div>
+      <span class="meta">As enforced on the weekend. Captains held the authoritative copy.</span></div>
 
     <!-- The COMPLETE ruleset, ported verbatim from the original index.html
          (§VI / §VII) — this page is the reusable template for next year's
          event, so the rules carry in full rather than summarised. Wording is
          the original's; only the dressing changed. -->
     <details class="panel">
-      <summary>Rules of engagement <span class="n">match rules · complete text</span></summary>
+      <summary>Rules of engagement <span class="n">the complete text</span></summary>
       <div class="body reglist">
         <h4>1. General conduct</h4>
         <div class="reg"><span class="no">1.1</span><span>LAN admins reserve the right to modify any rules as needed at any time as deemed necessary to the good continuation of the tournament.</span></div>
@@ -2611,7 +2650,7 @@ field counts as pushing rather than failing:</span>
     </details>
 
     <details class="panel">
-      <summary>Code of conduct <span class="n">adult competitors, in good faith · complete text</span></summary>
+      <summary>Code of conduct <span class="n">the complete text</span></summary>
       <div class="body reglist">
         <h4>0. Purpose</h4>
         <div class="reg"><span class="no">&mdash;</span><span>This Code of Conduct exists to ensure a fair, respectful, and enjoyable experience for all participants. As adult competitors, we expect players to uphold the highest standards of integrity, sportsmanship, and professionalism throughout the weekend.</span></div>
@@ -2667,7 +2706,7 @@ field counts as pushing rather than failing:</span>
   <!-- ============================ ARCHIVE ============================ -->
   <section id="archive" data-ed="philly-2026">
     <div class="sec-head"><h2>Photos and demos</h2>
-      <span class="meta">the record of the weekend</span></div>
+      <span class="meta">What people shot and recorded over the weekend.</span></div>
     <div class="twocol">
       <div class="panel">
         <div class="head">Demos</div>
@@ -2736,7 +2775,7 @@ field counts as pushing rather than failing:</span>
     <h3 class="staffsub">Add to the record</h3>
     <div class="twocol">
       <div class="panel">
-        <div class="head">Add a photo <span class="n">15 MB · jpg, png, webp, gif</span></div>
+        <div class="head">Add a photo <span class="n">jpg, png, webp or gif, up to 15 MB</span></div>
         <div class="body">
           <div class="prose" id="pu-out">
             <p>Photos are credited to your Discord account — the same sign-in the
@@ -2765,7 +2804,7 @@ field counts as pushing rather than failing:</span>
       </div>
 
       <div class="panel">
-        <div class="head">Upload a POV demo <span class="n">250 MB · zipped for you</span></div>
+        <div class="head">Upload a POV demo <span class="n">up to 250 MB, zipped for you</span></div>
         <div class="body">
           <div class="prose" id="du-out">
             <p>POV demos are filed against your roster entry, which is why this one
@@ -2850,7 +2889,7 @@ field counts as pushing rather than failing:</span>
 <script id="lan-data-2025" type="application/json">{"days":[{"key":"group","label":"Group stage","avg":{"kd":1.0108,"kph":26.2639,"fph":5.8,"pool":72},"players":[{"n":"seanality","tm":"IcyHot","role":"Rifle","rs":"roster","ktpr":1.58,"m":5,"h":10,"k":331,"d":222,"kd":1.49,"kph":33.1,"fph":8.7,"fl":87},{"n":"vertex","tm":"IcyHot","role":"Rifle","rs":"roster","ktpr":1.57,"m":5,"h":10,"k":332,"d":234,"kd":1.42,"kph":33.2,"fph":5.7,"fl":57},{"n":"dorito","tm":"Thunder","role":"Rifle","rs":"roster","ktpr":1.56,"m":5,"h":10,"k":332,"d":242,"kd":1.37,"kph":33.2,"fph":7.0,"fl":70},{"n":"stealthlol","tm":"dicE","role":"Sniper","rs":"roster","ktpr":1.55,"m":5,"h":10,"k":333,"d":260,"kd":1.28,"kph":33.3,"fph":7.0,"fl":70},{"n":"taylor","tm":"Gskill","role":"Heavy","rs":"roster","ktpr":1.52,"m":5,"h":10,"k":327,"d":263,"kd":1.24,"kph":32.7,"fph":8.0,"fl":80},{"n":"ryanemo","tm":"Thunder","role":"Heavy","rs":"roster","ktpr":1.51,"m":5,"h":10,"k":325,"d":246,"kd":1.32,"kph":32.5,"fph":4.2,"fl":42},{"n":"sik","tm":"IcyHot","role":"3rd","rs":"roster","ktpr":1.49,"m":5,"h":10,"k":313,"d":229,"kd":1.37,"kph":31.3,"fph":5.9,"fl":59},{"n":"greetz","tm":"Gskill","role":"Rifle","rs":"roster","ktpr":1.48,"m":5,"h":10,"k":319,"d":263,"kd":1.21,"kph":31.9,"fph":8.3,"fl":83},{"n":"paintball","tm":"#under","role":"Rifle","rs":"roster","ktpr":1.48,"m":5,"h":10,"k":322,"d":277,"kd":1.16,"kph":32.2,"fph":5.9,"fl":59},{"n":"teamowner","tm":"Gskill","role":"3rd","rs":"roster","ktpr":1.46,"m":5,"h":10,"k":305,"d":222,"kd":1.37,"kph":30.5,"fph":8.5,"fl":85},{"n":"Riveroyster","tm":"ukz","role":"Rifle","rs":"roster","ktpr":1.4,"m":5,"h":10,"k":313,"d":289,"kd":1.08,"kph":31.3,"fph":4.4,"fl":44},{"n":"element","tm":"dicE","role":"Rifle","rs":"roster","ktpr":1.4,"m":5,"h":10,"k":303,"d":268,"kd":1.13,"kph":30.3,"fph":5.5,"fl":55},{"n":"cK","tm":"Thunder","role":"Rifle","rs":"roster","ktpr":1.4,"m":5,"h":10,"k":308,"d":282,"kd":1.09,"kph":30.8,"fph":8.7,"fl":87},{"n":"kroD","tm":"NoGo","role":"Heavy","rs":"roster","ktpr":1.39,"m":5,"h":10,"k":312,"d":289,"kd":1.08,"kph":31.2,"fph":7.0,"fl":70},{"n":"hildebrand","tm":"IcyHot","role":"Sniper","rs":"roster","ktpr":1.39,"m":5,"h":10,"k":286,"d":201,"kd":1.42,"kph":28.6,"fph":7.4,"fl":74},{"n":"gorilla","tm":"dicE","role":"Heavy","rs":"roster","ktpr":1.36,"m":5,"h":10,"k":293,"d":263,"kd":1.11,"kph":29.3,"fph":6.2,"fl":62},{"n":"Nicholson","tm":"ukz","role":"Sniper","rs":"roster","ktpr":1.35,"m":5,"h":10,"k":284,"d":207,"kd":1.37,"kph":28.4,"fph":4.2,"fl":42},{"n":"milo","tm":"Gskill","role":"Heavy","rs":"roster","ktpr":1.35,"m":5,"h":10,"k":281,"d":214,"kd":1.31,"kph":28.1,"fph":7.1,"fl":71},{"n":"motiv","tm":"Gskill","role":"Sniper","rs":"roster","ktpr":1.35,"m":5,"h":10,"k":279,"d":207,"kd":1.35,"kph":27.9,"fph":6.3,"fl":63},{"n":"Vic","tm":"Clinic","role":"Heavy","rs":"roster","ktpr":1.35,"m":5,"h":10,"k":290,"d":262,"kd":1.11,"kph":29.0,"fph":5.7,"fl":57},{"n":"gaul","tm":"Gskill","role":"Rifle","rs":"roster","ktpr":1.34,"m":5,"h":10,"k":297,"d":275,"kd":1.08,"kph":29.7,"fph":7.0,"fl":70},{"n":"Shmaltz","tm":"Clinic","role":"Heavy","rs":"roster","ktpr":1.34,"m":5,"h":10,"k":285,"d":247,"kd":1.15,"kph":28.5,"fph":5.3,"fl":53},{"n":"Savage","tm":"LATE","role":"Rifle","rs":"roster","ktpr":1.34,"m":5,"h":10,"k":283,"d":240,"kd":1.18,"kph":28.3,"fph":5.1,"fl":51},{"n":"jules","tm":"Thunder","role":"Heavy","rs":"roster","ktpr":1.33,"m":5,"h":10,"k":277,"d":213,"kd":1.3,"kph":27.7,"fph":6.3,"fl":63},{"n":"JaGGoN","tm":"Thunder","role":"Sniper","rs":"roster","ktpr":1.32,"m":5,"h":10,"k":267,"d":172,"kd":1.55,"kph":26.7,"fph":5.6,"fl":56},{"n":"Tomfoolery","tm":"Clinic","role":"Rifle","rs":"roster","ktpr":1.31,"m":5,"h":10,"k":271,"d":190,"kd":1.43,"kph":27.1,"fph":4.2,"fl":42},{"n":"dyelife","tm":"dicE","role":"Rifle","rs":"roster","ktpr":1.3,"m":5,"h":10,"k":290,"d":272,"kd":1.07,"kph":29.0,"fph":7.4,"fl":74},{"n":"monday","tm":"IcyHot","role":"Heavy","rs":"roster","ktpr":1.28,"m":5,"h":10,"k":270,"d":232,"kd":1.16,"kph":27.0,"fph":6.2,"fl":62},{"n":"Swave","tm":"Clinic","role":"Rifle","rs":"roster","ktpr":1.27,"m":5,"h":10,"k":297,"d":287,"kd":1.03,"kph":29.7,"fph":5.7,"fl":57},{"n":"The Bear","tm":"soul","role":"Rifle","rs":"roster","ktpr":1.27,"m":5,"h":10,"k":269,"d":239,"kd":1.13,"kph":26.9,"fph":7.0,"fl":70},{"n":"tilljim","tm":"#under","role":"3rd","rs":"roster","ktpr":1.25,"m":5,"h":10,"k":262,"d":227,"kd":1.15,"kph":26.2,"fph":6.2,"fl":62},{"n":"kanguhhh","tm":"IcyHot","role":"Heavy","rs":"roster","ktpr":1.24,"m":5,"h":10,"k":259,"d":219,"kd":1.18,"kph":25.9,"fph":5.0,"fl":50},{"n":"Allen","tm":"Clinic","role":"Sniper","rs":"roster","ktpr":1.22,"m":5,"h":10,"k":294,"d":293,"kd":1.0,"kph":29.4,"fph":6.0,"fl":60},{"n":"devin","tm":"#under","role":"Heavy","rs":"roster","ktpr":1.15,"m":5,"h":10,"k":283,"d":289,"kd":0.98,"kph":28.3,"fph":5.1,"fl":51},{"n":"patten","tm":"#under","role":"Sniper","rs":"roster","ktpr":1.13,"m":5,"h":10,"k":267,"d":206,"kd":1.3,"kph":26.7,"fph":3.2,"fl":32},{"n":"Candyman","tm":"Clinic","role":"3rd","rs":"roster","ktpr":1.12,"m":5,"h":10,"k":267,"d":267,"kd":1.0,"kph":26.7,"fph":8.1,"fl":81},{"n":"k4b00m","tm":"dicE","role":"Heavy","rs":"roster","ktpr":1.12,"m":5,"h":10,"k":260,"d":219,"kd":1.19,"kph":26.0,"fph":3.4,"fl":34},{"n":"mogers","tm":"ukz","role":"Heavy","rs":"roster","ktpr":1.08,"m":5,"h":10,"k":263,"d":268,"kd":0.98,"kph":26.3,"fph":4.7,"fl":47},{"n":"chi","tm":"#under","role":"Rifle","rs":"roster","ktpr":1.05,"m":5,"h":10,"k":258,"d":266,"kd":0.97,"kph":25.8,"fph":5.6,"fl":56},{"n":"chicagolegend","tm":"BestBuds","role":"Rifle","rs":"roster","ktpr":1.03,"m":5,"h":10,"k":247,"d":252,"kd":0.98,"kph":24.7,"fph":5.8,"fl":58},{"n":"tEa","tm":"NoGo","role":"Sniper","rs":"roster","ktpr":1.0,"m":5,"h":10,"k":274,"d":250,"kd":1.1,"kph":27.4,"fph":2.4,"fl":24},{"n":"Bromley","tm":"BestBuds","role":"Rifle","rs":"roster","ktpr":0.99,"m":5,"h":10,"k":253,"d":272,"kd":0.93,"kph":25.3,"fph":5.4,"fl":54},{"n":"jacksonL","tm":"soul","role":"Rifle","rs":"roster","ktpr":0.96,"m":5,"h":10,"k":273,"d":314,"kd":0.87,"kph":27.3,"fph":4.8,"fl":48},{"n":"Piff","tm":"NoGo","role":"3rd","rs":"roster","ktpr":0.95,"m":5,"h":10,"k":261,"d":296,"kd":0.88,"kph":26.1,"fph":5.1,"fl":51},{"n":"stamp","tm":"soul","role":"Heavy","rs":"roster","ktpr":0.93,"m":5,"h":10,"k":255,"d":264,"kd":0.97,"kph":25.5,"fph":3.4,"fl":34},{"n":"3SidedQuarter","tm":"soul","role":"Sniper","rs":"roster","ktpr":0.93,"m":5,"h":10,"k":251,"d":283,"kd":0.89,"kph":25.1,"fph":5.7,"fl":57},{"n":"ProstaR","tm":"ukz","role":"3rd","rs":"roster","ktpr":0.88,"m":5,"h":10,"k":247,"d":286,"kd":0.86,"kph":24.7,"fph":5.8,"fl":58},{"n":"warchyldd","tm":"dicE","role":"3rd","rs":"roster","ktpr":0.87,"m":5,"h":10,"k":236,"d":269,"kd":0.88,"kph":23.6,"fph":9.3,"fl":93},{"n":"Incite","tm":"LATE","role":"Heavy","rs":"roster","ktpr":0.86,"m":5,"h":10,"k":259,"d":317,"kd":0.82,"kph":25.9,"fph":4.7,"fl":47},{"n":"baronn","tm":"#under","role":"Heavy","rs":"roster","ktpr":0.83,"m":5,"h":10,"k":241,"d":289,"kd":0.83,"kph":24.1,"fph":9.3,"fl":93},{"n":"Hopper","tm":"BestBuds","role":"Heavy","rs":"roster","ktpr":0.83,"m":5,"h":10,"k":232,"d":272,"kd":0.85,"kph":23.2,"fph":5.1,"fl":51},{"n":"TheWarWithin","tm":"BestBuds","role":"Sniper","rs":"roster","ktpr":0.81,"m":5,"h":10,"k":255,"d":290,"kd":0.88,"kph":25.5,"fph":3.2,"fl":32},{"n":"shreddies","tm":"soul","role":"3rd","rs":"roster","ktpr":0.77,"m":5,"h":10,"k":232,"d":290,"kd":0.8,"kph":23.2,"fph":8.9,"fl":89},{"n":"Black Hawk","tm":"soul","role":"Heavy","rs":"roster","ktpr":0.76,"m":5,"h":10,"k":219,"d":244,"kd":0.9,"kph":21.9,"fph":3.4,"fl":34},{"n":"hypnotik","tm":"Leftovers","role":"Sniper","rs":"roster","ktpr":0.71,"m":5,"h":10,"k":214,"d":256,"kd":0.84,"kph":21.4,"fph":3.7,"fl":37},{"n":"Cory","tm":"ukz","role":"Rifle","rs":"roster","ktpr":0.7,"m":5,"h":10,"k":219,"d":285,"kd":0.77,"kph":21.9,"fph":7.3,"fl":73},{"n":"Polak","tm":"LATE","role":"Rifle","rs":"roster","ktpr":0.7,"m":5,"h":10,"k":230,"d":309,"kd":0.74,"kph":23.0,"fph":5.7,"fl":57},{"n":"hey hi","tm":"Leftovers","role":"Heavy","rs":"roster","ktpr":0.7,"m":5,"h":10,"k":266,"d":347,"kd":0.77,"kph":26.6,"fph":3.1,"fl":31},{"n":"eman","tm":"ukz","role":"Heavy","rs":"roster","ktpr":0.65,"m":5,"h":10,"k":206,"d":275,"kd":0.75,"kph":20.6,"fph":6.7,"fl":67},{"n":"Epyon","tm":"Leftovers","role":"3rd","rs":"roster","ktpr":0.64,"m":5,"h":10,"k":210,"d":284,"kd":0.74,"kph":21.0,"fph":5.8,"fl":58},{"n":"ddro","tm":"NoGo","role":"Rifle","rs":"roster","ktpr":0.63,"m":5,"h":10,"k":217,"d":305,"kd":0.71,"kph":21.7,"fph":7.7,"fl":77},{"n":"The Godfodder","tm":"BestBuds","role":"Heavy","rs":"roster","ktpr":0.61,"m":5,"h":10,"k":191,"d":248,"kd":0.77,"kph":19.1,"fph":4.0,"fl":40},{"n":"Miller","tm":"LATE","role":"3rd","rs":"roster","ktpr":0.56,"m":5,"h":10,"k":224,"d":351,"kd":0.64,"kph":22.4,"fph":7.9,"fl":79},{"n":"reptaR","tm":"Leftovers","role":"Rifle","rs":"roster","ktpr":0.56,"m":5,"h":10,"k":246,"d":407,"kd":0.6,"kph":24.6,"fph":5.4,"fl":54},{"n":"SirSnipeys","tm":"LATE","role":"Sniper","rs":"roster","ktpr":0.54,"m":5,"h":10,"k":209,"d":327,"kd":0.64,"kph":20.9,"fph":4.6,"fl":46},{"n":"fusioN","tm":"Thunder","role":"3rd","rs":"roster","ktpr":0.52,"m":5,"h":10,"k":176,"d":253,"kd":0.7,"kph":17.6,"fph":8.1,"fl":81},{"n":"Nein","tm":"LATE","role":"Heavy","rs":"roster","ktpr":0.48,"m":5,"h":10,"k":200,"d":305,"kd":0.66,"kph":20.0,"fph":3.3,"fl":33},{"n":"twist","tm":"NoGo","role":"Heavy","rs":"roster","ktpr":0.45,"m":5,"h":10,"k":190,"d":303,"kd":0.63,"kph":19.0,"fph":3.7,"fl":37},{"n":"matthew","tm":"NoGo","role":"Rifle","rs":"roster","ktpr":0.44,"m":5,"h":10,"k":192,"d":320,"kd":0.6,"kph":19.2,"fph":3.8,"fl":38},{"n":"BigBird","tm":"BestBuds","role":"3rd","rs":"roster","ktpr":0.43,"m":5,"h":10,"k":193,"d":340,"kd":0.57,"kph":19.3,"fph":4.3,"fl":43},{"n":"HLAH","tm":"Leftovers","role":"Rifle","rs":"roster","ktpr":0.42,"m":5,"h":10,"k":183,"d":323,"kd":0.57,"kph":18.3,"fph":5.8,"fl":58},{"n":"Khoi","tm":"Leftovers","role":"Rifle","rs":"roster","ktpr":0.41,"m":5,"h":10,"k":202,"d":383,"kd":0.53,"kph":20.2,"fph":5.6,"fl":56}],"maps":{}},{"key":"playoffs","label":"Playoffs","avg":{"kd":0.9399,"kph":24.6028,"fph":5.9819,"pool":72},"players":[{"n":"greetz","tm":"Gskill","role":"Rifle","rs":"roster","ktpr":1.55,"m":6,"h":12,"k":385,"d":293,"kd":1.31,"kph":32.1,"fph":8.0,"fl":96},{"n":"kroD","tm":"NoGo","role":"Heavy","rs":"roster","ktpr":1.5,"m":1,"h":2,"k":64,"d":55,"kd":1.16,"kph":32.0,"fph":11.5,"fl":23},{"n":"element","tm":"dicE","role":"Rifle","rs":"roster","ktpr":1.43,"m":7,"h":14,"k":416,"d":342,"kd":1.22,"kph":29.7,"fph":6.4,"fl":90},{"n":"Shmaltz","tm":"Clinic","role":"Heavy","rs":"roster","ktpr":1.42,"m":3,"h":6,"k":176,"d":142,"kd":1.24,"kph":29.3,"fph":7.3,"fl":44},{"n":"stealthlol","tm":"dicE","role":"Sniper","rs":"roster","ktpr":1.38,"m":7,"h":14,"k":399,"d":330,"kd":1.21,"kph":28.5,"fph":5.8,"fl":81},{"n":"reptaR","tm":"Leftovers","role":"Rifle","rs":"roster","ktpr":1.38,"m":1,"h":2,"k":74,"d":77,"kd":0.96,"kph":37.0,"fph":4.0,"fl":8},{"n":"jules","tm":"Thunder","role":"Heavy","rs":"roster","ktpr":1.34,"m":7,"h":14,"k":379,"d":292,"kd":1.3,"kph":27.1,"fph":6.9,"fl":97},{"n":"vertex","tm":"IcyHot","role":"Rifle","rs":"roster","ktpr":1.33,"m":6,"h":12,"k":342,"d":316,"kd":1.08,"kph":28.5,"fph":5.6,"fl":67},{"n":"taylor","tm":"Gskill","role":"Heavy","rs":"roster","ktpr":1.32,"m":6,"h":12,"k":329,"d":297,"kd":1.11,"kph":27.4,"fph":7.9,"fl":95},{"n":"gaul","tm":"Gskill","role":"Rifle","rs":"roster","ktpr":1.3,"m":6,"h":12,"k":343,"d":324,"kd":1.06,"kph":28.6,"fph":6.3,"fl":75},{"n":"Savage","tm":"LATE","role":"Rifle","rs":"roster","ktpr":1.29,"m":1,"h":2,"k":56,"d":40,"kd":1.4,"kph":28.0,"fph":3.0,"fl":6},{"n":"jacksonL","tm":"soul","role":"Rifle","rs":"roster","ktpr":1.29,"m":3,"h":6,"k":187,"d":187,"kd":1.0,"kph":31.2,"fph":9.5,"fl":57},{"n":"motiv","tm":"Gskill","role":"Sniper","rs":"roster","ktpr":1.27,"m":6,"h":12,"k":304,"d":230,"kd":1.32,"kph":25.3,"fph":6.8,"fl":81},{"n":"monday","tm":"IcyHot","role":"Heavy","rs":"roster","ktpr":1.27,"m":6,"h":12,"k":312,"d":272,"kd":1.15,"kph":26.0,"fph":4.8,"fl":57},{"n":"ryanemo","tm":"Thunder","role":"Heavy","rs":"roster","ktpr":1.25,"m":7,"h":14,"k":373,"d":343,"kd":1.09,"kph":26.6,"fph":4.4,"fl":61},{"n":"seanality","tm":"IcyHot","role":"Rifle","rs":"roster","ktpr":1.24,"m":6,"h":12,"k":310,"d":285,"kd":1.09,"kph":25.8,"fph":8.3,"fl":99},{"n":"tEa","tm":"NoGo","role":"Sniper","rs":"roster","ktpr":1.22,"m":1,"h":2,"k":59,"d":53,"kd":1.11,"kph":29.5,"fph":2.5,"fl":5},{"n":"milo","tm":"Gskill","role":"Heavy","rs":"roster","ktpr":1.21,"m":6,"h":12,"k":295,"d":262,"kd":1.13,"kph":24.6,"fph":6.8,"fl":81},{"n":"Epyon","tm":"Leftovers","role":"3rd","rs":"roster","ktpr":1.18,"m":1,"h":2,"k":54,"d":53,"kd":1.02,"kph":27.0,"fph":6.5,"fl":13},{"n":"dorito","tm":"Thunder","role":"Rifle","rs":"roster","ktpr":1.17,"m":7,"h":14,"k":369,"d":359,"kd":1.03,"kph":26.4,"fph":5.1,"fl":71},{"n":"ddro","tm":"NoGo","role":"Rifle","rs":"roster","ktpr":1.17,"m":1,"h":2,"k":50,"d":47,"kd":1.06,"kph":25.0,"fph":9.0,"fl":18},{"n":"Swave","tm":"Clinic","role":"Rifle","rs":"roster","ktpr":1.16,"m":3,"h":6,"k":180,"d":191,"kd":0.94,"kph":30.0,"fph":6.2,"fl":37},{"n":"Tomfoolery","tm":"Clinic","role":"Rifle","rs":"roster","ktpr":1.15,"m":3,"h":6,"k":138,"d":121,"kd":1.14,"kph":23.0,"fph":4.0,"fl":24},{"n":"paintball","tm":"#under","role":"Rifle","rs":"roster","ktpr":1.14,"m":3,"h":6,"k":163,"d":166,"kd":0.98,"kph":27.2,"fph":5.3,"fl":32},{"n":"JaGGoN","tm":"Thunder","role":"Sniper","rs":"roster","ktpr":1.13,"m":7,"h":14,"k":310,"d":247,"kd":1.26,"kph":22.1,"fph":5.1,"fl":72},{"n":"teamowner","tm":"Gskill","role":"3rd","rs":"roster","ktpr":1.12,"m":6,"h":12,"k":283,"d":265,"kd":1.07,"kph":23.6,"fph":8.8,"fl":106},{"n":"patten","tm":"#under","role":"Sniper","rs":"roster","ktpr":1.12,"m":3,"h":6,"k":130,"d":96,"kd":1.35,"kph":21.7,"fph":5.5,"fl":33},{"n":"hypnotik","tm":"Leftovers","role":"Sniper","rs":"roster","ktpr":1.1,"m":1,"h":2,"k":54,"d":55,"kd":0.98,"kph":27.0,"fph":3.5,"fl":7},{"n":"hildebrand","tm":"IcyHot","role":"Sniper","rs":"roster","ktpr":1.09,"m":6,"h":12,"k":291,"d":284,"kd":1.02,"kph":24.3,"fph":5.9,"fl":71},{"n":"devin","tm":"#under","role":"Heavy","rs":"roster","ktpr":1.07,"m":3,"h":6,"k":146,"d":145,"kd":1.01,"kph":24.3,"fph":6.2,"fl":37},{"n":"stamp","tm":"soul","role":"Heavy","rs":"roster","ktpr":1.05,"m":3,"h":6,"k":150,"d":155,"kd":0.97,"kph":25.0,"fph":5.7,"fl":34},{"n":"k4b00m","tm":"dicE","role":"Heavy","rs":"roster","ktpr":1.05,"m":7,"h":14,"k":324,"d":308,"kd":1.05,"kph":23.1,"fph":4.1,"fl":58},{"n":"Nicholson","tm":"ukz","role":"Sniper","rs":"roster","ktpr":1.0,"m":3,"h":6,"k":155,"d":126,"kd":1.23,"kph":25.8,"fph":1.7,"fl":10},{"n":"Piff","tm":"NoGo","role":"3rd","rs":"roster","ktpr":0.99,"m":1,"h":2,"k":55,"d":63,"kd":0.87,"kph":27.5,"fph":8.0,"fl":16},{"n":"Candyman","tm":"Clinic","role":"3rd","rs":"roster","ktpr":0.97,"m":3,"h":6,"k":155,"d":174,"kd":0.89,"kph":25.8,"fph":11.3,"fl":68},{"n":"dyelife","tm":"dicE","role":"Rifle","rs":"roster","ktpr":0.97,"m":7,"h":14,"k":346,"d":378,"kd":0.92,"kph":24.7,"fph":6.0,"fl":84},{"n":"Cory","tm":"ukz","role":"Rifle","rs":"roster","ktpr":0.96,"m":3,"h":6,"k":159,"d":183,"kd":0.87,"kph":26.5,"fph":4.7,"fl":28},{"n":"Incite","tm":"LATE","role":"Heavy","rs":"roster","ktpr":0.96,"m":1,"h":2,"k":54,"d":59,"kd":0.92,"kph":27.0,"fph":3.0,"fl":6},{"n":"chicagolegend","tm":"BestBuds","role":"Rifle","rs":"roster","ktpr":0.95,"m":1,"h":2,"k":50,"d":56,"kd":0.89,"kph":25.0,"fph":4.5,"fl":9},{"n":"chi","tm":"#under","role":"Rifle","rs":"roster","ktpr":0.95,"m":3,"h":6,"k":129,"d":131,"kd":0.98,"kph":21.5,"fph":5.3,"fl":32},{"n":"sik","tm":"IcyHot","role":"3rd","rs":"roster","ktpr":0.93,"m":6,"h":12,"k":312,"d":311,"kd":1.0,"kph":26.0,"fph":2.8,"fl":34},{"n":"Khoi","tm":"Leftovers","role":"Rifle","rs":"roster","ktpr":0.91,"m":1,"h":2,"k":57,"d":71,"kd":0.8,"kph":28.5,"fph":12.0,"fl":24},{"n":"shreddies","tm":"soul","role":"3rd","rs":"roster","ktpr":0.91,"m":3,"h":6,"k":157,"d":187,"kd":0.84,"kph":26.2,"fph":10.7,"fl":64},{"n":"Riveroyster","tm":"ukz","role":"Rifle","rs":"roster","ktpr":0.91,"m":3,"h":6,"k":145,"d":165,"kd":0.88,"kph":24.2,"fph":5.0,"fl":30},{"n":"matthew","tm":"NoGo","role":"Rifle","rs":"roster","ktpr":0.89,"m":1,"h":2,"k":48,"d":55,"kd":0.87,"kph":24.0,"fph":4.0,"fl":8},{"n":"Allen","tm":"Clinic","role":"Sniper","rs":"roster","ktpr":0.85,"m":3,"h":6,"k":159,"d":201,"kd":0.79,"kph":26.5,"fph":5.5,"fl":33},{"n":"Black Hawk","tm":"soul","role":"Heavy","rs":"roster","ktpr":0.84,"m":3,"h":6,"k":141,"d":167,"kd":0.84,"kph":23.5,"fph":5.7,"fl":34},{"n":"kanguhhh","tm":"IcyHot","role":"Heavy","rs":"roster","ktpr":0.84,"m":6,"h":12,"k":248,"d":270,"kd":0.92,"kph":20.7,"fph":5.4,"fl":65},{"n":"baronn","tm":"#under","role":"Heavy","rs":"roster","ktpr":0.84,"m":3,"h":6,"k":144,"d":173,"kd":0.83,"kph":24.0,"fph":9.2,"fl":55},{"n":"gorilla","tm":"dicE","role":"Heavy","rs":"roster","ktpr":0.83,"m":7,"h":14,"k":326,"d":376,"kd":0.87,"kph":23.3,"fph":4.1,"fl":58},{"n":"SirSnipeys","tm":"LATE","role":"Sniper","rs":"roster","ktpr":0.82,"m":1,"h":2,"k":46,"d":55,"kd":0.84,"kph":23.0,"fph":4.0,"fl":8},{"n":"mogers","tm":"ukz","role":"Heavy","rs":"roster","ktpr":0.82,"m":3,"h":6,"k":144,"d":177,"kd":0.81,"kph":24.0,"fph":4.2,"fl":25},{"n":"cK","tm":"Thunder","role":"Rifle","rs":"roster","ktpr":0.75,"m":7,"h":14,"k":319,"d":408,"kd":0.78,"kph":22.8,"fph":7.9,"fl":110},{"n":"Polak","tm":"LATE","role":"Rifle","rs":"roster","ktpr":0.7,"m":1,"h":2,"k":47,"d":55,"kd":0.85,"kph":23.5,"fph":2.0,"fl":4},{"n":"tilljim","tm":"#under","role":"3rd","rs":"roster","ktpr":0.68,"m":3,"h":6,"k":113,"d":138,"kd":0.82,"kph":18.8,"fph":7.3,"fl":44},{"n":"The Bear","tm":"soul","role":"Rifle","rs":"roster","ktpr":0.68,"m":3,"h":6,"k":127,"d":168,"kd":0.76,"kph":21.2,"fph":8.2,"fl":49},{"n":"3SidedQuarter","tm":"soul","role":"Sniper","rs":"roster","ktpr":0.68,"m":3,"h":6,"k":127,"d":169,"kd":0.75,"kph":21.2,"fph":6.5,"fl":39},{"n":"fusioN","tm":"Thunder","role":"3rd","rs":"roster","ktpr":0.66,"m":7,"h":14,"k":279,"d":363,"kd":0.77,"kph":19.9,"fph":8.2,"fl":115},{"n":"ProstaR","tm":"ukz","role":"3rd","rs":"roster","ktpr":0.66,"m":3,"h":6,"k":135,"d":173,"kd":0.78,"kph":22.5,"fph":2.7,"fl":16},{"n":"Vic","tm":"Clinic","role":"Heavy","rs":"roster","ktpr":0.66,"m":3,"h":6,"k":142,"d":205,"kd":0.69,"kph":23.7,"fph":6.2,"fl":37},{"n":"warchyldd","tm":"dicE","role":"3rd","rs":"roster","ktpr":0.65,"m":7,"h":14,"k":286,"d":385,"kd":0.74,"kph":20.4,"fph":8.1,"fl":113},{"n":"BigBird","tm":"BestBuds","role":"3rd","rs":"roster","ktpr":0.63,"m":1,"h":2,"k":46,"d":68,"kd":0.68,"kph":23.0,"fph":6.0,"fl":12},{"n":"Nein","tm":"LATE","role":"Heavy","rs":"roster","ktpr":0.57,"m":1,"h":2,"k":43,"d":53,"kd":0.81,"kph":21.5,"fph":1.5,"fl":3},{"n":"Hopper","tm":"BestBuds","role":"Heavy","rs":"roster","ktpr":0.57,"m":1,"h":2,"k":42,"d":64,"kd":0.66,"kph":21.0,"fph":4.5,"fl":9},{"n":"twist","tm":"NoGo","role":"Heavy","rs":"roster","ktpr":0.54,"m":1,"h":2,"k":38,"d":57,"kd":0.67,"kph":19.0,"fph":4.5,"fl":9},{"n":"TheWarWithin","tm":"BestBuds","role":"Sniper","rs":"roster","ktpr":0.51,"m":1,"h":2,"k":39,"d":62,"kd":0.63,"kph":19.5,"fph":5.5,"fl":11},{"n":"eman","tm":"ukz","role":"Heavy","rs":"roster","ktpr":0.49,"m":3,"h":6,"k":110,"d":173,"kd":0.64,"kph":18.3,"fph":3.8,"fl":23},{"n":"The Godfodder","tm":"BestBuds","role":"Heavy","rs":"roster","ktpr":0.47,"m":1,"h":2,"k":33,"d":49,"kd":0.67,"kph":16.5,"fph":3.5,"fl":7},{"n":"HLAH","tm":"Leftovers","role":"Rifle","rs":"roster","ktpr":0.46,"m":1,"h":2,"k":37,"d":62,"kd":0.6,"kph":18.5,"fph":16.5,"fl":33},{"n":"Miller","tm":"LATE","role":"3rd","rs":"roster","ktpr":0.43,"m":1,"h":2,"k":38,"d":68,"kd":0.56,"kph":19.0,"fph":5.0,"fl":10},{"n":"hey hi","tm":"Leftovers","role":"Heavy","rs":"roster","ktpr":0.43,"m":1,"h":2,"k":38,"d":68,"kd":0.56,"kph":19.0,"fph":4.0,"fl":8},{"n":"Bromley","tm":"BestBuds","role":"Rifle","rs":"roster","ktpr":0.42,"m":1,"h":2,"k":35,"d":61,"kd":0.57,"kph":17.5,"fph":5.0,"fl":10}],"maps":{}}],"coeff":{"flag":0.25,"div":2.25},"teams":[["IcyHot","icyHOT"],["Thunder","THUNDER"],["dicE","dicE"],["Gskill","gskiLL"],["#under","#under"],["ukz","ukz|"],["NoGo","NoGo"],["Clinic","#clinic"],["LATE","LATE"],["soul","soul!"],["BestBuds","BestBuds"],["Leftovers","Leftovers"]],"credit":{"name":"Jane","discord":"@lilajane","role":"compiled the 2025 statistics by hand"}}</script>
 <script id="awards-data" type="application/json">{"_source":["Category names adapted from the community's WIP awards list in the","DoD LAN 2025 stats workbook. Leaders are computed from lan-stats.json.","NOTHING HERE IS AWARDED -- every row is a proposal for staff to pick","from, and the leader shown is simply who tops that number today.","The \"mortar\" weapon was dropped: DODX slot 0 is the unresolved-weapon bucket and is named mortar, so world and fall deaths land there. DoD 1.3 has no player mortar.","The \"mortar\" weapon was dropped: DODX slot 0 is the unresolved-weapon bucket and is named mortar, so world and fall deaths land there. DoD 1.3 has no player mortar."],"status":"proposed","edition":"philly-2026","decided":[{"slug":"mvp-sat","title":"MVP · Saturday","blurb":"Highest KTPR of the group stage.","status":"proposed","top":[{"who":"hildebrand?","value":"1.440 KTPR","where":"icyHOT","rank":1},{"who":"baiko","value":"1.266 KTPR","where":"North Atlantic Treaty Org","as":"baiko ＃gubbe.se","rank":2},{"who":"Seanality","value":"1.256 KTPR","where":"icyHOT","rank":3},{"who":"piff","value":"1.241 KTPR","where":"Best Buds","as":"piff ＃4Monty","rank":4},{"who":"jules","value":"1.217 KTPR","where":"onLAN thunder","rank":5}],"leader":{"who":"hildebrand?","value":"1.440 KTPR","where":"icyHOT","rank":1}},{"slug":"mvp-sun","title":"MVP · Sunday","blurb":"Highest KTPR of the playoffs.","status":"proposed","top":[{"who":"bR0M","value":"1.365 KTPR","where":"Best Buds","as":"bR0M ＃wetya","rank":1},{"who":"Seanality","value":"1.339 KTPR","where":"icyHOT","rank":2},{"who":"baiko","value":"1.268 KTPR","where":"North Atlantic Treaty Org","as":"baiko ＃gubbe.se","rank":3},{"who":"vertex","value":"1.254 KTPR","where":"icyHOT","rank":4},{"who":"hey hi","value":"1.225 KTPR","where":"b Team","as":"hey hi <3 dustbin","rank":5}],"leader":{"who":"bR0M","value":"1.365 KTPR","where":"Best Buds","as":"bR0M ＃wetya","rank":1}},{"slug":"fragger","title":"The Fragger","blurb":"Most kills across the weekend.","status":"proposed","top":[{"who":"element","value":"750","where":"dicE","rank":1},{"who":"player","value":"684","where":"dicE","rank":2},{"who":"vertex","value":"684","where":"icyHOT","rank":2},{"who":"Savage¬","value":"654","where":"NoSoul","rank":4},{"who":"NoName^","value":"652","where":"North Atlantic Treaty Org","rank":5}],"leader":{"who":"element","value":"750","where":"dicE"}},{"slug":"flagger","title":"The Flagger","blurb":"Most flags across the weekend.","status":"proposed","top":[{"who":"Seanality","value":"159","where":"icyHOT","rank":1},{"who":"billbsod","value":"156","where":"Price is Right","rank":2},{"who":"Khoi","value":"146","where":"NoSoul","rank":3},{"who":"warchyld[dd]","value":"143","where":"dicE","rank":4},{"who":"kroD","value":"136","where":"Arrested Development","as":"kroD-","rank":5},{"who":"hypnotik_ 0_x","value":"136","where":"Price is Right","rank":5}],"leader":{"who":"Seanality","value":"159","where":"icyHOT"}},{"slug":"flags-rate","title":"Touch Grass","blurb":"Most flags per half — and he actually does. The Calebsod award.","status":"proposed","top":[{"who":"Seanality","value":"6.91 / half","where":"icyHOT","rank":1},{"who":"billbsod","value":"6.50 / half","where":"Price is Right","rank":2},{"who":"piff","value":"6.15 / half","where":"Best Buds","as":"piff ＃4Monty","rank":3},{"who":"Khoi","value":"6.08 / half","where":"NoSoul","rank":4},{"who":"kroD","value":"5.67 / half","where":"Arrested Development","as":"kroD-","rank":5},{"who":"hypnotik_ 0_x","value":"5.67 / half","where":"Price is Right","rank":5}],"leader":{"who":"Seanality","value":"6.91 / half","where":"icyHOT"}},{"slug":"kd","title":"K/D Is Life","blurb":"Highest kill/death ratio, 20 halves minimum.","status":"proposed","top":[{"who":"hildebrand?","value":"1.73 K/D","where":"icyHOT","rank":1},{"who":"jules","value":"1.40 K/D","where":"onLAN thunder","rank":2},{"who":"vertex","value":"1.38 K/D","where":"icyHOT","rank":3},{"who":"LaNGoNdd","value":"1.32 K/D","where":"onLAN thunder","rank":4},{"who":"NoName^","value":"1.31 K/D","where":"North Atlantic Treaty Org","rank":5}],"leader":{"who":"hildebrand?","value":"1.73 K/D","where":"icyHOT"}},{"slug":"breaks","title":"Party Pooper","blurb":"Most enemy captures broken up.","status":"proposed","top":[{"who":"nicholson","value":"20","where":"Arrested Development","rank":1},{"who":"TillJim","value":"16","where":"Arrested Development","as":"SilverPlayer","rank":2},{"who":"player","value":"14","where":"dicE","rank":3},{"who":"Hub","value":"12","where":"North Atlantic Treaty Org","rank":4},{"who":"m00cat :D","value":"12","where":"dicE","rank":4}],"leader":{"who":"nicholson","value":"20","where":"Arrested Development"}},{"slug":"assists","title":"The Setup Man","blurb":"Most assists.","status":"proposed","top":[{"who":"p12","value":"144","where":"Arrested Development","as":"p12 ＃7-33","rank":1},{"who":"baiko","value":"131","where":"North Atlantic Treaty Org","as":"baiko ＃gubbe.se","rank":2},{"who":"incite[bc]","value":"131","where":"Arrested Development","rank":2},{"who":"kanguhhh?!","value":"128","where":"icyHOT","rank":4},{"who":"m00cat :D","value":"127","where":"dicE","rank":5}],"leader":{"who":"p12","value":"144","where":"Arrested Development","as":"p12 ＃7-33"}},{"slug":"headshots","title":"Straight Between The Eyes","blurb":"Most headshot kills.","status":"proposed","top":[{"who":"player","value":"141","where":"dicE","rank":1},{"who":"billbsod","value":"133","where":"Price is Right","rank":2},{"who":"jules","value":"132","where":"onLAN thunder","rank":3},{"who":"nein","value":"121","where":"Price is Right","as":"nein_","rank":4},{"who":"nightmare","value":"120","where":"North Atlantic Treaty Org","as":"nightmare＃old","rank":5}],"leader":{"who":"player","value":"141","where":"dicE"}},{"slug":"prone","title":"Carpet Inspector","blurb":"Most time on the deck — someone has to check it. The Milo award.","status":"proposed","top":[{"who":"Kevs Dolmetscher","value":"17:44","where":"Uncle Rico's Time Machine","rank":1},{"who":"incite[bc]","value":"14:53","where":"Arrested Development","rank":2},{"who":"nicholson","value":"12:04","where":"Arrested Development","rank":3},{"who":"omenayr","value":"10:27","where":"onLAN thunder","as":"1337$k337","rank":4},{"who":"bR0M","value":"9:21","where":"Best Buds","as":"bR0M ＃wetya","rank":5}],"leader":{"who":"Kevs Dolmetscher","value":"17:44","where":"Uncle Rico's Time Machine"}},{"slug":"restraining","title":"Restraining Order","blurb":"Most kills on one specific opponent, all weekend. piff and kroD killed each other 130 times.","status":"proposed","top":[{"who":"NoName^","value":"69","where":"North Atlantic Treaty Org · v warchyld[dd]","rank":1},{"who":"piff","value":"68","where":"Best Buds · v kroD","rank":2},{"who":"warchyld[dd]","value":"66","where":"dicE · v Khoi","rank":3},{"who":"player","value":"66","where":"dicE · v Hub","rank":3},{"who":"kroD","value":"62","where":"Arrested Development · v piff","rank":5},{"who":"Hub","value":"62","where":"North Atlantic Treaty Org · v player","rank":5}],"leader":{"rank":1,"who":"NoName^","value":"69","where":"North Atlantic Treaty Org · v warchyld[dd]"},"tied":null},{"slug":"melee","title":"Welcome to Philly","blurb":"Most melee kills all weekend — spade, knife, bayonet and rifle butt. The whole event produced 68 of them.","status":"proposed","top":[{"rank":1,"who":"hey hi","value":"10","where":"b Team","as":"hey hi <3 dustbin"},{"rank":2,"who":"reppoĦ","value":"9","where":"Best Buds"},{"rank":3,"who":"Khoi","value":"6","where":"NoSoul"},{"rank":4,"who":"m00cat :D","value":"5","where":"dicE"},{"rank":5,"who":"ian","value":"3","where":"onLAN thunder","as":"bonchon"},{"rank":5,"who":"Ke:>^1.de","value":"3","where":"Uncle Rico's Time Machine"},{"rank":5,"who":"warchyld[dd]","value":"3","where":"dicE"}],"leader":{"rank":1,"who":"hey hi","value":"10","where":"b Team","as":"hey hi <3 dustbin"},"tied":null}],"positions":{"title":"Best six by position","blurb":"Top KTPR at each position — two rifles, two heavies, a 3rd and a sniper, the way a roster is built.","rows":[{"role":"Rifle #1","who":"vertex","value":"1.254 KTPR","where":"Sun · icyHOT"},{"role":"Heavy #1","who":"piff","value":"1.241 KTPR","where":"Sat · Best Buds"},{"role":"3rd","who":"bR0M","value":"1.365 KTPR","where":"Sun · Best Buds"},{"role":"Rifle #2","who":"nicholson","value":"1.195 KTPR","where":"Sat · Arrested Development"},{"role":"Heavy #2","who":"jules","value":"1.217 KTPR","where":"Sat · onLAN thunder"},{"role":"Sniper","who":"hildebrand?","value":"1.440 KTPR","where":"Sat · icyHOT"}],"status":"proposed"},"single_match":[{"slug":"helping-hand","title":"Helping Hand","blurb":"Most assists in a single match. HUD — the match record has no assists at all.","status":"proposed","top":[{"who":"sTarK_ x_0","value":"23","where":"saints2_b3e · Sat · v Uncle Rico's Time Machine","as":"sTarK_ x_0 <3＃77","rank":1},{"who":"incite[bc]","value":"21","where":"harrington · Sat · v b Team","rank":2},{"who":"s i k","value":"20","where":"lennon5_b1 · Sat · v Arrested Development","as":"s i k <3 n a t","rank":3},{"who":"baiko","value":"20","where":"lennon5_b1 · Sat · v Uncle Rico's Time Machine","as":"baiko ＃gubbe.se","rank":3},{"who":"kanguhhh?!","value":"19","where":"armory_b6 · Sun · v Arrested Development","rank":5}],"leader":{"who":"sTarK_ x_0","value":"23","where":"saints2_b3e · Sat · v Uncle Rico's Time Machine","as":"sTarK_ x_0 <3＃77","ties":1},"tied":null},{"slug":"amazon","title":"Amazon Delivery","blurb":"Most grenade kills in a single match. Match record.","status":"proposed","top":[{"who":"cK","value":"30","where":"lennon5_b1 · Sun · v Price is Right","as":"cK- ＃phillylan2026","rank":1},{"who":"s i k","value":"26","where":"lennon5_b1 · Sat · v Arrested Development","as":"s i k <3 n a t","rank":2},{"who":"vertex","value":"23","where":"harrington · Sun · v Price is Right","rank":3},{"who":"LaNGoNdd","value":"21","where":"armory_b6 · Sat · v b Team","rank":4},{"who":"warchyld[dd]","value":"19","where":"harrington · Sat · v North Atlantic Treaty Org","rank":5},{"who":"TillJim","value":"19","where":"harrington · Sat · v b Team","rank":5}],"leader":{"who":"cK","value":"30","where":"lennon5_b1 · Sun · v Price is Right","as":"cK- ＃phillylan2026","ties":1},"tied":null},{"slug":"benedict","title":"Benedict Arnold","blurb":"Most team kills in a single match. Match record.","status":"proposed","top":[{"who":"Ke:>^1.de","value":"6","where":"armory_b6 · Sat · v icyHOT","rank":1},{"who":"element","value":"5","where":"lennon5_b1 · Sat · v NoSoul","rank":2},{"who":"Hub","value":"5","where":"harrington · Sat · v dicE","rank":2},{"who":"cK","value":"5","where":"harrington · Sat · v NoSoul","as":"cK- ＃phillylan2026","rank":2},{"who":"warchyld[dd]","value":"5","where":"anzio · Sat · v icyHOT","rank":2},{"who":"Gorilla[bc]","value":"5","where":"harrington · Sun · v NoSoul","rank":2}],"leader":{"who":"Ke:>^1.de","value":"6","where":"armory_b6 · Sat · v icyHOT","ties":1},"tied":null},{"slug":"dont-touch","title":"Don't Touch Me","blurb":"Least damage taken in a full match. HUD — the match record logs damage dealt only.","status":"proposed","top":[{"who":"hildebrand?","value":"2,841","where":"thunder2 · Sat · v b Team","rank":1},{"who":"ian","value":"3,844","where":"anzio · Sat · v North Atlantic Treaty Org","as":"bonchon","rank":2},{"who":"arachnid","value":"4,765","where":"armory_b6 · Sun · v Uncle Rico's Time Machine","rank":3},{"who":"jules","value":"4,859","where":"thunder2 · Sat · v Uncle Rico's Time Machine","rank":4},{"who":"LaNGoNdd","value":"5,019","where":"thunder2 · Sat · v Uncle Rico's Time Machine","rank":5}],"leader":{"who":"hildebrand?","value":"2,841","where":"thunder2 · Sat · v b Team","ties":1},"tied":null},{"slug":"hurt-me","title":"Hurt Me Daddy","blurb":"Most deaths in a single match. Match record.","status":"proposed","top":[{"who":"Ke:>^1.de","value":"77","where":"lennon5_b1 · Sat · v North Atlantic Treaty Org","rank":1},{"who":"tokih","value":"76","where":"harrington · Sun · v Best Buds","rank":2},{"who":"billbsod","value":"74","where":"harrington · Sun · v icyHOT","rank":3},{"who":"nomistizzle","value":"73","where":"lennon5_b1 · Sun · v Best Buds","rank":4},{"who":"Jee","value":"72","where":"saints2_b3e · Sun · v b Team","as":"Jee ＃22e＃minou","rank":5}],"leader":{"who":"Ke:>^1.de","value":"77","where":"lennon5_b1 · Sat · v North Atlantic Treaty Org","ties":1},"tied":null},{"slug":"tourist","title":"Difficulty: Tourist","blurb":"Best K/D in a single match, 30-kill minimum. Match record.","status":"proposed","top":[{"who":"hildebrand?","value":"5.15 K/D (67-13)","where":"thunder2 · Sat · v b Team","rank":1},{"who":"stealthlol","value":"2.78 K/D (75-27)","where":"thunder2 · Sat · v Arrested Development","rank":2},{"who":"ian","value":"2.45 K/D (49-20)","where":"thunder2 · Sat · v Uncle Rico's Time Machine","rank":3},{"who":"NoName^","value":"2.27 K/D (75-33)","where":"saints2_b3e · Sun · v dicE","rank":4},{"who":"jules","value":"2.26 K/D (79-35)","where":"railroad2_s9a · Sun · v Best Buds","rank":5}],"leader":{"who":"hildebrand?","value":"5.15 K/D (67-13)","where":"thunder2 · Sat · v b Team"},"tied":null},{"slug":"horizontal","title":"Professional Horizontal","blurb":"Most time prone in a single match. HUD — nothing else measured prone.","status":"proposed","top":[{"who":"Kevs Dolmetscher","value":"4:23","where":"harrington · Sat · v Price is Right","rank":1},{"who":"jules","value":"3:23","where":"railroad2_s9a · Sun · v Best Buds","rank":2},{"who":"bR0M","value":"3:11","where":"lennon5_b1 · Sat · v onLAN thunder","as":"bR0M ＃wetya","rank":3},{"who":"incite[bc]","value":"3:09","where":"lennon5_b1 · Sat · v icyHOT","rank":4},{"who":"Hub","value":"3:08","where":"lennon5_b1 · Sun · v dicE","rank":5}],"leader":{"who":"Kevs Dolmetscher","value":"4:23","where":"harrington · Sat · v Price is Right","ties":1},"tied":null},{"slug":"headhunter","title":"Headhunter","blurb":"Most headshot kills in a single match. Match record.","status":"proposed","top":[{"who":"bR0M","value":"20","where":"anzio · Sat · v b Team","as":"bR0M ＃wetya","rank":1},{"who":"nein","value":"19","where":"railroad2_s9a · Sun · v b Team","as":"nein_","rank":2},{"who":"Ke:>^1.de","value":"19","where":"armory_b6 · Sun · v NoSoul","rank":2},{"who":"element","value":"19","where":"armory_b6 · Sun · v Arrested Development","rank":2},{"who":"jules","value":"18","where":"armory_b6 · Sat · v b Team","rank":5},{"who":"billbsod","value":"18","where":"armory_b6 · Sat · v dicE","rank":5},{"who":"e p y o n","value":"18","where":"thunder2 · Sat · v icyHOT","rank":5},{"who":"m00cat :D","value":"18","where":"harrington · Sun · v NoSoul","rank":5}],"leader":{"who":"bR0M","value":"20","where":"anzio · Sat · v b Team","as":"bR0M ＃wetya","ties":1},"tied":null},{"slug":"sponge","title":"Human Shield","blurb":"Most damage taken in a single match. HUD — the match record logs damage dealt only.","status":"proposed","top":[{"who":"SirSnipeys","value":"13,406","where":"harrington · Sat · v Price is Right","rank":1},{"who":"o[bb]y","value":"12,878","where":"thunder2 · Sat · v icyHOT","rank":2},{"who":"billbsod","value":"12,751","where":"harrington · Sun · v icyHOT","rank":3},{"who":"nein","value":"12,738","where":"harrington · Sun · v icyHOT","as":"nein_","rank":4},{"who":"Ke:>^1.de","value":"12,562","where":"lennon5_b1 · Sat · v North Atlantic Treaty Org","rank":5}],"leader":{"who":"SirSnipeys","value":"13,406","where":"harrington · Sat · v Price is Right","ties":1},"tied":null},{"slug":"one-man","title":"One Man Army","blurb":"Most kills in a single match. Match record.","status":"proposed","top":[{"who":"sTarK_ x_0","value":"86","where":"saints2_b3e · Sun · v Uncle Rico's Time Machine","as":"sTarK_ x_0 <3＃77","rank":1},{"who":"cK","value":"84","where":"harrington · Sun · v Price is Right","as":"cK- ＃phillylan2026","rank":2},{"who":"vertex","value":"83","where":"railroad2_s9a · Sun · v Price is Right","rank":3},{"who":"nomistizzle","value":"80","where":"harrington · Sat · v Uncle Rico's Time Machine","rank":4},{"who":"piff","value":"79","where":"lennon5_b1 · Sun · v Price is Right","as":"piff ＃4Monty","rank":5},{"who":"jules","value":"79","where":"railroad2_s9a · Sun · v Best Buds","rank":5},{"who":"Savage¬","value":"79","where":"armory_b6 · Sun · v Price is Right","rank":5}],"leader":{"who":"sTarK_ x_0","value":"86","where":"saints2_b3e · Sun · v Uncle Rico's Time Machine","as":"sTarK_ x_0 <3＃77","ties":1},"tied":null},{"slug":"damage","title":"Heavy Hitter","blurb":"Most damage dealt in a single match. Match record.","status":"proposed","top":[{"who":"vertex","value":"14,038","where":"railroad2_s9a · Sun · v Price is Right","rank":1},{"who":"cK","value":"13,930","where":"lennon5_b1 · Sun · v Price is Right","as":"cK- ＃phillylan2026","rank":2},{"who":"NoName^","value":"13,816","where":"saints2_b3e · Sun · v dicE","rank":3},{"who":"Savage¬","value":"13,580","where":"armory_b6 · Sun · v Price is Right","rank":4},{"who":"element","value":"13,430","where":"railroad2_s9a · Sun · v NoSoul","rank":5}],"leader":{"who":"vertex","value":"14,038","where":"railroad2_s9a · Sun · v Price is Right","ties":1},"tied":null},{"slug":"streak","title":"On A Tear","blurb":"Longest kill streak in a single match. Match record — rebuilt from the frag log, not read off the HUD.","status":"proposed","top":[{"who":"Seanality","value":"14","where":"thunder2 · Sat · v b Team","rank":1},{"who":"hildebrand?","value":"13","where":"armory_b6 · Sat · v Uncle Rico's Time Machine","rank":2},{"who":"jules","value":"13","where":"thunder2 · Sat · v Uncle Rico's Time Machine","rank":2},{"who":"Polak","value":"12","where":"anzio · Sat · v b Team","rank":4},{"who":"ddorito","value":"11","where":"railroad2_s9a · Sun · v Best Buds","rank":5},{"who":"ian","value":"11","where":"thunder2 · Sat · v Uncle Rico's Time Machine","as":"bonchon","rank":5},{"who":"LaNGoNdd","value":"11","where":"railroad2_s9a · Sun · v NoSoul","rank":5}],"leader":{"who":"Seanality","value":"14","where":"thunder2 · Sat · v b Team","ties":1},"tied":null}],"vote":[{"slug":"rookies","title":"Best Rookie","blurb":"First World Series, played like it wasn't. The Asani award.","status":"proposed"},{"slug":"carry","title":"Carry Us, Daddy","blurb":"Held a team together on their back. The PDX award.","status":"proposed"},{"slug":"losing","title":"Best On A Losing Team","blurb":"The performance that deserved a better result.","status":"proposed"},{"slug":"improved","title":"Most Improved","blurb":"Turned up a different player to last year.","status":"proposed"}],"ballots":[{"slug":"rookies","title":"Best Rookie","blurb":"First World Series, played like it wasn't. The Asani award.","criteria":["Played Philly 2026","Their name does not appear on a 2025 roster","Their SteamID does not appear on a 2025 roster either","Sorted by team, then by name"],"how":"Eligibility is a starting point, not a verdict. SteamID alone is not enough — people play on house machines under whatever account is to hand, so a returning player can turn up with an id 2025 never saw. Name alone is not enough either. A player is a rookie here only when both miss. Staff can add or remove anyone before voting opens.","eligible":[{"name":"p12","team":"Arrested Development","note":null},{"name":"steve","team":"b Team","note":null},{"name":"Ho0liii","team":"North Atlantic Treaty Org","note":null},{"name":"Hub","team":"North Atlantic Treaty Org","note":null},{"name":"nightmare","team":"North Atlantic Treaty Org","note":null},{"name":"NoName^","team":"North Atlantic Treaty Org","note":null},{"name":"Sq =)))","team":"North Atlantic Treaty Org","note":null},{"name":"arachnid","team":"NoSoul","note":null},{"name":"Bausch","team":"NoSoul","note":null},{"name":"yayme","team":"NoSoul","note":null},{"name":"ian","team":"onLAN thunder","note":null},{"name":"billbsod","team":"Price is Right","note":null},{"name":"nomistizzle","team":"Price is Right","note":null},{"name":"tokih","team":"Price is Right","note":null},{"name":"Jee","team":"Uncle Rico's Time Machine","note":null},{"name":"Ke:>^1.de","team":"Uncle Rico's Time Machine","note":null},{"name":"Kevs Dolmetscher","team":"Uncle Rico's Time Machine","note":null},{"name":"zamp0lit","team":"Uncle Rico's Time Machine","note":null}],"counts":["43 returning from 2025"],"status":"proposed"},{"slug":"carry","title":"Carry Us, Daddy","blurb":"Held a team together on their back. The PDX award.","criteria":["Played Philly 2026","Weekend K/D of at least 1.0","K/D is weekend kills over weekend deaths, both days combined","Minimum halves played: 0","Sorted by team, then by name"],"how":"Carrying is not a statistic, so this shortlist is only who finished the weekend above water — the vote decides who was holding a team up. It is derived from the published board: change the stats and this list changes with them.","eligible":[{"name":"nicholson","team":"Arrested Development","note":"1.06 K/D"},{"name":"patten","team":"Arrested Development","note":"1.11 K/D"},{"name":"TillJim","team":"Arrested Development","note":"1.14 K/D"},{"name":"bR0M","team":"Best Buds","note":"1.13 K/D"},{"name":"cK","team":"Best Buds","note":"1.04 K/D"},{"name":"piff","team":"Best Buds","note":"1.17 K/D"},{"name":"Polak","team":"Best Buds","note":"1.19 K/D"},{"name":"element","team":"dicE","note":"1.16 K/D"},{"name":"Gorilla[bc]","team":"dicE","note":"1.01 K/D"},{"name":"m00cat :D","team":"dicE","note":"1.09 K/D"},{"name":"player","team":"dicE","note":"1.22 K/D"},{"name":"stealthlol","team":"dicE","note":"1.18 K/D"},{"name":"hildebrand?","team":"icyHOT","note":"1.73 K/D"},{"name":"kanguhhh?!","team":"icyHOT","note":"1.16 K/D"},{"name":"monday","team":"icyHOT","note":"1.25 K/D"},{"name":"s i k","team":"icyHOT","note":"1.22 K/D"},{"name":"Seanality","team":"icyHOT","note":"1.26 K/D"},{"name":"vertex","team":"icyHOT","note":"1.38 K/D"},{"name":"baiko","team":"North Atlantic Treaty Org","note":"1.15 K/D"},{"name":"nightmare","team":"North Atlantic Treaty Org","note":"1.05 K/D"},{"name":"NoName^","team":"North Atlantic Treaty Org","note":"1.31 K/D"},{"name":"Sq =)))","team":"North Atlantic Treaty Org","note":"1.04 K/D"},{"name":"arachnid","team":"NoSoul","note":"1.15 K/D"},{"name":"CrankinHawg","team":"NoSoul","note":"1.08 K/D"},{"name":"Savage¬","team":"NoSoul","note":"1.22 K/D"},{"name":"yayme","team":"NoSoul","note":"1.02 K/D"},{"name":"ddorito","team":"onLAN thunder","note":"1.20 K/D"},{"name":"ian","team":"onLAN thunder","note":"1.25 K/D"},{"name":"jules","team":"onLAN thunder","note":"1.40 K/D"},{"name":"LaNGoNdd","team":"onLAN thunder","note":"1.32 K/D"},{"name":"mogers","team":"onLAN thunder","note":"1.00 K/D"},{"name":"omenayr","team":"onLAN thunder","note":"1.12 K/D"},{"name":"cory?","team":"Price is Right","note":"1.01 K/D"}],"counts":["61 players on the 2026 board"],"status":"proposed"},{"slug":"losing","title":"Best On A Losing Team","blurb":"The performance that deserved a better result.","criteria":["Played Philly 2026","Weekend K/D of at least 1.0","Not on North Atlantic Treaty Org — they won it, so nobody there was on a losing team","Minimum halves played: 0","Sorted by team, then by name"],"how":"The same floor as Carry Us with the winning team struck out. Losing here means the weekend, not a single match — a team that lost the final still lost it.","eligible":[{"name":"nicholson","team":"Arrested Development","note":"1.06 K/D"},{"name":"patten","team":"Arrested Development","note":"1.11 K/D"},{"name":"TillJim","team":"Arrested Development","note":"1.14 K/D"},{"name":"bR0M","team":"Best Buds","note":"1.13 K/D"},{"name":"cK","team":"Best Buds","note":"1.04 K/D"},{"name":"piff","team":"Best Buds","note":"1.17 K/D"},{"name":"Polak","team":"Best Buds","note":"1.19 K/D"},{"name":"element","team":"dicE","note":"1.16 K/D"},{"name":"Gorilla[bc]","team":"dicE","note":"1.01 K/D"},{"name":"m00cat :D","team":"dicE","note":"1.09 K/D"},{"name":"player","team":"dicE","note":"1.22 K/D"},{"name":"stealthlol","team":"dicE","note":"1.18 K/D"},{"name":"hildebrand?","team":"icyHOT","note":"1.73 K/D"},{"name":"kanguhhh?!","team":"icyHOT","note":"1.16 K/D"},{"name":"monday","team":"icyHOT","note":"1.25 K/D"},{"name":"s i k","team":"icyHOT","note":"1.22 K/D"},{"name":"Seanality","team":"icyHOT","note":"1.26 K/D"},{"name":"vertex","team":"icyHOT","note":"1.38 K/D"},{"name":"arachnid","team":"NoSoul","note":"1.15 K/D"},{"name":"CrankinHawg","team":"NoSoul","note":"1.08 K/D"},{"name":"Savage¬","team":"NoSoul","note":"1.22 K/D"},{"name":"yayme","team":"NoSoul","note":"1.02 K/D"},{"name":"ddorito","team":"onLAN thunder","note":"1.20 K/D"},{"name":"ian","team":"onLAN thunder","note":"1.25 K/D"},{"name":"jules","team":"onLAN thunder","note":"1.40 K/D"},{"name":"LaNGoNdd","team":"onLAN thunder","note":"1.32 K/D"},{"name":"mogers","team":"onLAN thunder","note":"1.00 K/D"},{"name":"omenayr","team":"onLAN thunder","note":"1.12 K/D"},{"name":"cory?","team":"Price is Right","note":"1.01 K/D"}],"counts":["4 struck out on North Atlantic Treaty Org"],"status":"proposed"},{"slug":"improved","title":"Most Improved","blurb":"Turned up a different player to last year.","criteria":["Played Philly 2025 and Philly 2026","2026 weekend K/D higher than their 2025 K/D, by more than 0.00","2025 K/D is group stage and playoffs combined, from Jane's workbook","Matched across years by SteamID on the 2025 roster, then by name","Sorted by team, then by name"],"how":"The one vote category the numbers can narrow. 43 players were at both LANs and 28 of them improved. 3 returning players have no 2025 K/D on record and are not listed: LaNGoNdd, omenayr, sTarK_ x_0. The 2025 workbook records no SteamIDs, so the link to a 2025 K/D is the roster name — where the board used a different name to the roster and nothing corroborates the pair, the player is left off rather than guessed at.","eligible":[{"name":"TillJim","team":"Arrested Development","note":"1.03 → 1.14 K/D"},{"name":"e p y o n","team":"b Team","note":"0.78 → 1.00 K/D"},{"name":"hey hi","team":"b Team","note":"0.73 → 0.89 K/D"},{"name":"o[bb]y","team":"b Team","note":"0.66 → 0.79 K/D"},{"name":"тωὶﮐт","team":"b Team","note":"0.63 → 0.72 K/D"},{"name":"3SidedQuarter","team":"Best Buds","note":"0.84 → 0.91 K/D"},{"name":"bR0M","team":"Best Buds","note":"0.86 → 1.13 K/D"},{"name":"cK","team":"Best Buds","note":"0.91 → 1.04 K/D"},{"name":"piff","team":"Best Buds","note":"0.88 → 1.17 K/D"},{"name":"Polak","team":"Best Buds","note":"0.76 → 1.19 K/D"},{"name":"reppoĦ","team":"Best Buds","note":"0.81 → 0.89 K/D"},{"name":"Gorilla[bc]","team":"dicE","note":"0.97 → 1.01 K/D"},{"name":"player","team":"dicE","note":"1.21 → 1.22 K/D"},{"name":"hildebrand?","team":"icyHOT","note":"1.19 → 1.73 K/D"},{"name":"kanguhhh?!","team":"icyHOT","note":"1.04 → 1.16 K/D"},{"name":"monday","team":"icyHOT","note":"1.16 → 1.25 K/D"},{"name":"s i k","team":"icyHOT","note":"1.16 → 1.22 K/D"},{"name":"vertex","team":"icyHOT","note":"1.23 → 1.38 K/D"},{"name":"baiko","team":"North Atlantic Treaty Org","note":"0.99 → 1.15 K/D"},{"name":"CrankinHawg","team":"NoSoul","note":"0.97 → 1.08 K/D"},{"name":"Khoi","team":"NoSoul","note":"0.57 → 0.71 K/D"},{"name":"Savage¬","team":"NoSoul","note":"1.21 → 1.22 K/D"},{"name":"ddorito","team":"onLAN thunder","note":"1.17 → 1.20 K/D"},{"name":"jules","team":"onLAN thunder","note":"1.30 → 1.40 K/D"},{"name":"mogers","team":"onLAN thunder","note":"0.92 → 1.00 K/D"},{"name":"cory?","team":"Price is Right","note":"0.81 → 1.01 K/D"},{"name":"nein","team":"Price is Right","note":"0.68 → 0.71 K/D"},{"name":"HLAH","team":"Uncle Rico's Time Machine","note":"0.57 → 0.87 K/D"}],"counts":["43 played both LANs"],"status":"proposed"}]}</script>
 <script id="player-names" type="application/json">{"iH.hildebrand?":"hildebrand?","****JTM   jules":"jules","[bb] piff ＃4Monty":"piff","iH.seanality":"Seanality","iH.s i k <3 n a t":"s i k","[bb] Polak rides Twist's boat":"Polak","dicE[: :]player":"player","****JTM   ddorito":"ddorito","dicE[: :]element":"element","iH.monday":"monday","[NATO] NoName^":"NoName^","iH.vertex":"vertex","[$] nomistizzle":"nomistizzle","[NATO] baiko ＃gubbe.se":"baiko","NoSo ! arachnid":"arachnid","NoSo ! Savage¬":"Savage¬","****JTM   ian":"ian","****JTM   LaNGoNdd<3vt":"LaNGoNdd","iH.kanguhhh?!":"kanguhhh?!","NoSo ! CrankinHawg":"CrankinHawg","ßℓυ†н | TillJim":"TillJim","dicE[: :]stealthlol＃kingCOOP":"stealthlol","[NATO] nightmare＃old":"nightmare","[NATO] Hub":"Hub","ßℓυ†н | kroD-":"kroD","[$] cory 4 rdk,jkimbro,liah":"cory?","[bb] pb_":"pb","dicE[: :]Gorilla[bc] <3Cooper":"Gorilla[bc]","ßℓυ†н | nicholson":"nicholson","****JTM   omenayr 4 jGaleZ":"omenayr","dicE[: :]m00cat :D":"m00cat :D","uR[TM]* Ke:>^1.de <3 FUN":"Ke:>^1.de","ßℓυ†н | p12":"p12","[NATO] Sq =)))":"Sq =)))","[$] billymanbrewing":"billbsod","[bb] bR0M ＃4BIGDAWG":"bR0M","[$] tokih":"tokih","NoSo ! yayme":"yayme","[NATO] Ho0liii <3 nakk":"Ho0liii","NoSo ! Bausch":"Bausch","[bb] cK- ＃phillylan2026":"cK","b.   e p y o n ＃Twistanic":"e p y o n","b.   o[bb]y":"o[bb]y","[bb] reppoĦ＃tuckitin":"reppoĦ","b.   hey hi <3 dustbin":"hey hi","ßℓυ†н | patten":"patten","[bb] 3SidedQuarter＃4 Bobby":"3SidedQuarter","****JTM   mogers ＃ky":"mogers","b.   steve":"steve","b.   sTarK_ x_0 <3＃77":"sTarK_ x_0","ßℓυ†н | incite[bc]":"incite[bc]","[$] nein_":"nein","NoSo ! Khoi":"Khoi","uR[TM]* zamp0lit":"zamp0lit","uR[TM]* HLAH":"HLAH","uR[TM]* SirSnipeys":"SirSnipeys","b.   тωὶﮐт":"тωὶﮐт","dicE[: :]warchyld[dd]":"warchyld[dd]","[$] hypnotik_ 0_x":"hypnotik_ 0_x","uR[TM]* Jee＃minou.exe":"Jee","uR[TM]* Kevs Dolmetscher":"Kevs Dolmetscher","[bb] bR0M ＃wetya":"bR0M","b.   e p y o n":"e p y o n","uR[TM]* Ke:>^1.de":"Ke:>^1.de","[bb] Polak":"Polak","ßℓυ†н | SilverPlayer":"TillJim","dicE[: :]stealthlol":"stealthlol","[$] cory <3 liah,jkimbro,rdk":"cory?","****JTM   1337$k337":"omenayr","dicE[: :]Gorilla[bc] ＃6-32":"Gorilla[bc]","NoSo ! AlleyWayHandies":"CrankinHawg","****JTM   bonchon":"ian","****JTM   sp00kyskull <3 s0v":"mogers","[bb]3SidedQuarter":"3SidedQuarter","[bb] reppoĦ":"reppoĦ","[$] billbsod":"billbsod","ßℓυ†н | p12 ＃7-33":"p12","[NATO] Ho0liii":"Ho0liii","uR[TM]* Jee ＃22e＃minou":"Jee"}</script>
-<script id="editions" type="application/json">{"default": "philly-2027", "order": ["philly-2027", "philly-2026", "philly-2025"], "editions": {"philly-2027": {"label": "Philly 2027", "status": "upcoming · registration open", "markup": false, "name": "World Series of Day of Defeat", "city": "Philadelphia", "venue": "TAP Esports Center", "venue_url": "https://www.tapesportscenter.com/locations", "venue_full": "TAP Esports Center (Chinatown), 924 Cherry St, Philadelphia.", "discord": "https://discord.gg/bDw2NmEFj2", "lede": "A three-day Day of Defeat 1.3 LAN, back at TAP Esports Center in Philadelphia's Chinatown.", "cta": {"label": "Register a team", "href": "/registration"}, "address": {"text": "924 Cherry St, Philadelphia", "map_url": "https://www.google.com/maps/search/?api=1&query=924+Cherry+St%2C+Philadelphia%2C+PA+19107"}, "stages": [{"label": "Registration", "note": "open now", "href": "/registration", "state": "now"}, {"label": "Field set", "note": "date to come", "href": "/teams", "state": "next"}, {"label": "Group stage", "note": "Saturday", "href": "/schedule", "state": "next"}, {"label": "Playoffs", "note": "Sunday", "href": "/bracket", "state": "next"}, {"label": "Champion", "state": "next"}], "settled": [{"k": "Venue", "v": "TAP Esports Center, Chinatown"}, {"k": "Teams", "v": "up to 12, with up to 8 players each"}, {"k": "Entry", "v": "a captain registers the team and invites the players"}], "unsettled": "The dates aren't set yet. The Discord hears first, then News.", "teams_note": "A team is listed on the Teams page once its registration is approved.", "feed": "/api/home", "last_year": {"label": "Philly 2026", "href": "/2026/", "champion": "North Atlantic Treaty Org", "summary": "Ten teams, 61 players and 100 matches over three days.", "link": "Results, stats and photos"}}, "philly-2026": {"label": "Philly 2026", "status": "complete — full record below", "markup": true, "statsPublished": true, "city": "Philadelphia", "dates": "31 Jul – 2 Aug 2026", "venue": "TAP Esports Center", "venue_url": "https://www.tapesportscenter.com/"}, "philly-2025": {"label": "Philly 2025", "status": "archive · full record", "markup": false, "name": "Philly 2025", "city": "Philadelphia", "dates": "1–3 August 2025", "venue": "TAP Esports Center", "venue_url": "https://www.tapesportscenter.com/", "venue_full": "TAP Esports Center, 924 Cherry St Basement, Philadelphia, PA", "discord": "https://discord.gg/VqcwF6MSV4", "lede": "Twelve teams on the same basement floor, Friday through Sunday — the first Philadelphia LAN, $250 a team at the door and a cash purse for the top three. G.SKILL took it over dicE in the final.", "entry_fee": "$250 per team (~$42 per player)", "prize_pool": [{"place": 1, "amount": "$3,000 per team"}, {"place": 2, "amount": "$1,800 per team"}, {"place": 3, "amount": "$600 per team"}], "format": "Group stage Saturday, double-elimination bracket Sunday (Bo3). Each team played a minimum of 3-4 matches before elimination.", "sponsor_note": "Shmaltz covered the cost of the LAN centre; additional funds went to the prize pool.", "tournament_director": "cK", "standings": [{"place": 1, "team": "G.SKILL"}, {"place": 2, "team": "dicE"}, {"place": 3, "team": "ONLAN THUNDER"}, {"place": 4, "team": "icyHOT"}, {"place": 5, "team": "soul!"}, {"place": 6, "team": "Under"}, {"place": 7, "team": "Clinic"}, {"place": 7, "team": "ukz"}, {"place": 9, "team": "Best Buds"}, {"place": 10, "team": "LATELATELATE"}, {"place": 11, "team": "NoGo"}, {"place": 12, "team": "Leftovers"}], "standings_note": null, "roster_note": "Rosters and SteamIDs as supplied by staff. LATELATELATE's IDs come from the five players who returned in 2026; Miller did not return and has none on file.", "teams": [{"name": "G.SKILL", "place": 1, "captain": "rolyat", "players": ["rolyat", "milo", "gaul", "motiv", "greetz", "teamowner"]}, {"name": "dicE", "place": 2, "captain": "stealthlol", "players": ["stealthlol", "dyelife", "gorilla", "element", "warchyldd", "k4b00m"]}, {"name": "ONLAN THUNDER", "place": 3, "captain": "LaNGoN", "players": ["LaNGoN", "jules", "omenayr", "dorito", "cK", "fusioN"]}, {"name": "icyHOT", "place": 4, "captain": "kanguhhh", "players": ["kanguhhh", "seanality", "sik", "monday", "vertex", "hildebrand?"]}, {"name": "soul!", "place": 5, "captain": "stamp", "players": ["stamp", "Black Hawk", "The Bear", "jacksonL", "3SidedQuarter", "shreddies"]}, {"name": "Under", "place": 6, "captain": "ihc", "players": ["ihc", "tilljim", "devin", "patten", "baronn", "pb"]}, {"name": "Clinic", "place": 7, "captain": "Tomfoolery", "players": ["Tomfoolery", "Candyman", "Vic", "Dbo", "Shmaltz", "Allen", "Swave"]}, {"name": "ukz", "place": 7, "captain": "ProstaR!", "players": ["ProstaR!", "Cory", "mogers", "Riveroyster", "Nicholson", "eman"]}, {"name": "Best Buds", "place": 9, "captain": "Hopper", "players": ["Hopper", "Bromley", "TheWarWithin", "BigBird", "The Godfodder", "chicagolegend"]}, {"name": "LATELATELATE", "place": 10, "captain": "Nein", "players": ["Nein", "Incite", "SirSnipeys", "Polak", "Savage", "Miller"]}, {"name": "NoGo", "place": 11, "captain": "Khoi", "players": ["Khoi", "ddro", "matthew", "tEa", "twist", "Piff", "kroD"]}, {"name": "Leftovers", "place": 12, "captain": "sTarK x_0", "players": ["sTarK x_0", "HLAH", "hypnotik_", "Epyon", "reptaR", "hey hi"]}], "placings_note": "Seventh and eighth were not separated on the podium — Clinic and ukz are both recorded seventh, as the sheet has it.", "bracket": [{"mkey": "P1", "round": "Play-in", "bracket": "upper", "team_a": "soul!", "team_b": "NoGo", "winner": "soul!", "format": "BO1", "series": "1-0", "time": "11:00am", "games": [{"map": "dod_harrington", "score": [407, 195]}], "first_map": "dod_harrington", "note": null}, {"mkey": "P2", "round": "Play-in", "bracket": "upper", "team_a": "Best Buds", "team_b": "ONLAN THUNDER", "winner": "ONLAN THUNDER", "format": "BO1", "series": "0-1", "time": null, "games": [{"map": "dod_lennon2", "score": [98, 882]}], "first_map": "dod_lennon2", "note": null}, {"mkey": "P3", "round": "Play-in", "bracket": "upper", "team_a": "Clinic", "team_b": "Leftovers", "winner": "Clinic", "format": "BO1", "series": "1-0", "time": null, "games": [{"map": "dod_harrington", "score": [472, 219]}], "first_map": "dod_harrington", "note": null}, {"mkey": "P4", "round": "Play-in", "bracket": "upper", "team_a": "LATELATELATE", "team_b": "ukz", "winner": "ukz", "format": "BO1", "series": "0-1", "time": null, "games": [{"map": "dod_armory_b6", "score": [114, 159]}], "first_map": "dod_armory_b6", "note": null}, {"mkey": "LSF1", "round": "Lower semi-final", "bracket": "lower", "team_a": "NoGo", "team_b": "Best Buds", "winner": "Best Buds", "format": "BO3", "series": "1-2", "time": "12:00pm", "games": [{"map": "dod_lennon2", "score": [466, 402]}, {"map": "dod_railroad2", "score": [111, 128]}, {"map": "dod_thunder2", "score": [99, 100]}], "first_map": "dod_lennon2", "note": null}, {"mkey": "LSF2", "round": "Lower semi-final", "bracket": "lower", "team_a": "Leftovers", "team_b": "LATELATELATE", "winner": "LATELATELATE", "format": "BO3", "series": "0-2", "time": null, "games": [{"map": "dod_harrington", "score": [283, 496]}, {"map": "dod_thunder2", "score": [80, 124]}], "first_map": "dod_harrington", "note": null}, {"mkey": "QF1", "round": "Quarter-final", "bracket": "upper", "team_a": "G.SKILL", "team_b": "soul!", "winner": "G.SKILL", "format": "BO3", "series": "2-0", "time": null, "games": [{"map": "dod_lennon2", "score": [853, 260]}, {"map": "dod_armory_b6", "score": [388, 93]}], "first_map": "dod_lennon2", "note": null}, {"mkey": "QF2", "round": "Quarter-final", "bracket": "upper", "team_a": "Under", "team_b": "ONLAN THUNDER", "winner": "ONLAN THUNDER", "format": "BO3", "series": "1-2", "time": null, "games": [{"map": "dod_armory_b6", "score": [211, 116]}, {"map": "dod_anzio", "score": [327, 406]}, {"map": "dod_lennon2", "score": [311, 341]}], "first_map": "dod_armory_b6", "note": null}, {"mkey": "QF3", "round": "Quarter-final", "bracket": "upper", "team_a": "dicE", "team_b": "Clinic", "winner": "dicE", "format": "BO3", "series": "2-0", "time": null, "games": [{"map": "dod_railroad2", "score": [244, 134]}, {"map": "dod_lennon2", "score": [677, 134]}], "first_map": "dod_railroad2", "note": null}, {"mkey": "QF4", "round": "Quarter-final", "bracket": "upper", "team_a": "icyHOT", "team_b": "ukz", "winner": "icyHOT", "format": "BO3", "series": "2-0", "time": null, "games": [{"map": "dod_armory_b6", "score": [348, 76]}, {"map": "dod_harrington", "score": [372, 71]}], "first_map": "dod_armory_b6", "note": null}, {"mkey": "LF", "round": "Lower final", "bracket": "lower", "team_a": "Best Buds", "team_b": "LATELATELATE", "winner": "Best Buds", "format": "BO3", "series": "2-0", "time": "3:30pm", "games": [{"map": "dod_armory_b6", "score": [168, 160]}, {"map": "dod_harrington", "score": [197, 164]}], "first_map": "dod_armory_b6", "note": null}, {"mkey": "SF1", "round": "Semi-final", "bracket": "upper", "team_a": "G.SKILL", "team_b": "ONLAN THUNDER", "winner": "G.SKILL", "format": "BO3", "series": "2-0", "time": null, "games": [{"map": "dod_armory_b6", "score": [208, 144]}, {"map": "dod_railroad2", "score": [207, 81]}], "first_map": "dod_armory_b6", "note": null}, {"mkey": "SF2", "round": "Semi-final", "bracket": "upper", "team_a": "dicE", "team_b": "icyHOT", "winner": "dicE", "format": "BO3", "series": "2-1", "time": null, "games": [], "first_map": null, "note": "Per-game figures were never filled in for this match — the sheet's second map reads \"idk\" and its scores are placeholders. The series result is real."}, {"mkey": "3RD", "round": "Third place", "bracket": "placement", "team_a": "ONLAN THUNDER", "team_b": "icyHOT", "winner": "ONLAN THUNDER", "format": "BO3", "series": "1-0", "time": "6:00pm", "games": [{"map": "dod_harrington", "score": [263, 239]}], "first_map": "dod_harrington", "note": "Recorded as a best-of-three but settled in one game."}, {"mkey": "F", "round": "Final", "bracket": "upper", "team_a": "G.SKILL", "team_b": "dicE", "winner": "G.SKILL", "format": "BO3", "series": "2-0", "time": null, "games": [{"map": "dod_lennon2", "score": [745, 179]}, {"map": "dod_thunder2", "score": [153, 31]}], "first_map": "dod_lennon2", "note": null}], "bracket_note": "Sunday’s double-elimination bracket, with the maps and scores of every game played. The four play-ins were best-of-one; everything from the lower semi-finals up was best-of-three. Two gaps are the sheet’s, not ours: the third-place match is marked best-of-three but was settled in a single game, and SF2’s per-game figures were never filled in — its series result stands, its game detail does not exist.", "statsPublished": true, "stats_credit": "Jane (@lilajane)", "credits": [{"who": "cK", "what": "tournament director"}, {"who": "seanality", "what": "LAN staff"}, {"who": "chi", "what": "LAN staff"}, {"who": "Mogers", "what": "LAN staff"}, {"who": "ProstaR!", "what": "LAN staff"}, {"who": "Tomfoolery", "what": "LAN staff"}, {"who": "Jane", "what": "compiled every statistic by hand from end-of-match screenshots"}, {"who": "Shmaltz", "what": "covered the cost of the LAN centre"}]}}}</script>
+<script id="editions" type="application/json">{"default": "philly-2027", "order": ["philly-2027", "philly-2026", "philly-2025"], "editions": {"philly-2027": {"label": "Philly 2027", "status": "upcoming · registration open", "markup": false, "name": "World Series of Day of Defeat", "city": "Philadelphia", "venue": "TAP Esports Center", "venue_url": "https://www.tapesportscenter.com/locations", "venue_full": "TAP Esports Center (Chinatown), 924 Cherry St, Philadelphia.", "discord": "https://discord.gg/bDw2NmEFj2", "lede": "A three-day Day of Defeat 1.3 LAN, back at TAP Esports Center in Philadelphia's Chinatown.", "cta": {"label": "Register a team", "href": "/registration"}, "address": {"text": "924 Cherry St, Philadelphia"}, "stages": [{"label": "Registration", "note": "open now", "href": "/registration", "state": "now"}, {"label": "Field set", "note": "date to come", "href": "/teams", "state": "next"}, {"label": "Group stage", "note": "Saturday", "href": "/schedule", "state": "next"}, {"label": "Playoffs", "note": "Sunday", "href": "/bracket", "state": "next"}, {"label": "Champion", "state": "next"}], "settled": [{"k": "Venue", "v": "TAP Esports Center, Chinatown"}, {"k": "Teams", "v": "up to 12, with up to 8 players each"}, {"k": "Entry", "v": "a captain registers the team and invites the players"}], "unsettled": "The dates aren't set yet. The Discord hears first, then News.", "teams_note": "A team is listed on the Teams page once its registration is approved.", "feed": "/api/home", "last_year": {"label": "Philly 2026", "href": "/2026/", "champion": "North Atlantic Treaty Org", "summary": "Ten teams, 61 players and 100 matches over three days.", "link": "Results, stats and photos"}}, "philly-2026": {"label": "Philly 2026", "status": "complete — full record below", "markup": true, "statsPublished": true, "city": "Philadelphia", "dates": "31 Jul – 2 Aug 2026", "venue": "TAP Esports Center", "venue_url": "https://www.tapesportscenter.com/"}, "philly-2025": {"label": "Philly 2025", "status": "archive · full record", "markup": false, "name": "Philly 2025", "city": "Philadelphia", "dates": "1–3 August 2025", "venue": "TAP Esports Center", "venue_url": "https://www.tapesportscenter.com/", "venue_full": "TAP Esports Center, 924 Cherry St Basement, Philadelphia, PA", "discord": "https://discord.gg/VqcwF6MSV4", "lede": "Twelve teams on the same basement floor, Friday through Sunday — the first Philadelphia LAN, $250 a team at the door and a cash purse for the top three. G.SKILL took it over dicE in the final.", "entry_fee": "$250 per team (~$42 per player)", "prize_pool": [{"place": 1, "amount": "$3,000 per team"}, {"place": 2, "amount": "$1,800 per team"}, {"place": 3, "amount": "$600 per team"}], "format": "Group stage Saturday, double-elimination bracket Sunday (Bo3). Each team played a minimum of 3-4 matches before elimination.", "sponsor_note": "Shmaltz covered the cost of the LAN centre; additional funds went to the prize pool.", "tournament_director": "cK", "standings": [{"place": 1, "team": "G.SKILL"}, {"place": 2, "team": "dicE"}, {"place": 3, "team": "ONLAN THUNDER"}, {"place": 4, "team": "icyHOT"}, {"place": 5, "team": "soul!"}, {"place": 6, "team": "Under"}, {"place": 7, "team": "Clinic"}, {"place": 7, "team": "ukz"}, {"place": 9, "team": "Best Buds"}, {"place": 10, "team": "LATELATELATE"}, {"place": 11, "team": "NoGo"}, {"place": 12, "team": "Leftovers"}], "standings_note": null, "roster_note": "Rosters and SteamIDs as supplied by staff. LATELATELATE's IDs come from the five players who returned in 2026; Miller did not return and has none on file.", "teams": [{"name": "G.SKILL", "place": 1, "captain": "rolyat", "players": ["rolyat", "milo", "gaul", "motiv", "greetz", "teamowner"]}, {"name": "dicE", "place": 2, "captain": "stealthlol", "players": ["stealthlol", "dyelife", "gorilla", "element", "warchyldd", "k4b00m"]}, {"name": "ONLAN THUNDER", "place": 3, "captain": "LaNGoN", "players": ["LaNGoN", "jules", "omenayr", "dorito", "cK", "fusioN"]}, {"name": "icyHOT", "place": 4, "captain": "kanguhhh", "players": ["kanguhhh", "seanality", "sik", "monday", "vertex", "hildebrand?"]}, {"name": "soul!", "place": 5, "captain": "stamp", "players": ["stamp", "Black Hawk", "The Bear", "jacksonL", "3SidedQuarter", "shreddies"]}, {"name": "Under", "place": 6, "captain": "ihc", "players": ["ihc", "tilljim", "devin", "patten", "baronn", "pb"]}, {"name": "Clinic", "place": 7, "captain": "Tomfoolery", "players": ["Tomfoolery", "Candyman", "Vic", "Dbo", "Shmaltz", "Allen", "Swave"]}, {"name": "ukz", "place": 7, "captain": "ProstaR!", "players": ["ProstaR!", "Cory", "mogers", "Riveroyster", "Nicholson", "eman"]}, {"name": "Best Buds", "place": 9, "captain": "Hopper", "players": ["Hopper", "Bromley", "TheWarWithin", "BigBird", "The Godfodder", "chicagolegend"]}, {"name": "LATELATELATE", "place": 10, "captain": "Nein", "players": ["Nein", "Incite", "SirSnipeys", "Polak", "Savage", "Miller"]}, {"name": "NoGo", "place": 11, "captain": "Khoi", "players": ["Khoi", "ddro", "matthew", "tEa", "twist", "Piff", "kroD"]}, {"name": "Leftovers", "place": 12, "captain": "sTarK x_0", "players": ["sTarK x_0", "HLAH", "hypnotik_", "Epyon", "reptaR", "hey hi"]}], "placings_note": "Seventh and eighth were not separated on the podium — Clinic and ukz are both recorded seventh, as the sheet has it.", "bracket": [{"mkey": "P1", "round": "Play-in", "bracket": "upper", "team_a": "soul!", "team_b": "NoGo", "winner": "soul!", "format": "BO1", "series": "1-0", "time": "11:00am", "games": [{"map": "dod_harrington", "score": [407, 195]}], "first_map": "dod_harrington", "note": null}, {"mkey": "P2", "round": "Play-in", "bracket": "upper", "team_a": "Best Buds", "team_b": "ONLAN THUNDER", "winner": "ONLAN THUNDER", "format": "BO1", "series": "0-1", "time": null, "games": [{"map": "dod_lennon2", "score": [98, 882]}], "first_map": "dod_lennon2", "note": null}, {"mkey": "P3", "round": "Play-in", "bracket": "upper", "team_a": "Clinic", "team_b": "Leftovers", "winner": "Clinic", "format": "BO1", "series": "1-0", "time": null, "games": [{"map": "dod_harrington", "score": [472, 219]}], "first_map": "dod_harrington", "note": null}, {"mkey": "P4", "round": "Play-in", "bracket": "upper", "team_a": "LATELATELATE", "team_b": "ukz", "winner": "ukz", "format": "BO1", "series": "0-1", "time": null, "games": [{"map": "dod_armory_b6", "score": [114, 159]}], "first_map": "dod_armory_b6", "note": null}, {"mkey": "LSF1", "round": "Lower semi-final", "bracket": "lower", "team_a": "NoGo", "team_b": "Best Buds", "winner": "Best Buds", "format": "BO3", "series": "1-2", "time": "12:00pm", "games": [{"map": "dod_lennon2", "score": [466, 402]}, {"map": "dod_railroad2", "score": [111, 128]}, {"map": "dod_thunder2", "score": [99, 100]}], "first_map": "dod_lennon2", "note": null}, {"mkey": "LSF2", "round": "Lower semi-final", "bracket": "lower", "team_a": "Leftovers", "team_b": "LATELATELATE", "winner": "LATELATELATE", "format": "BO3", "series": "0-2", "time": null, "games": [{"map": "dod_harrington", "score": [283, 496]}, {"map": "dod_thunder2", "score": [80, 124]}], "first_map": "dod_harrington", "note": null}, {"mkey": "QF1", "round": "Quarter-final", "bracket": "upper", "team_a": "G.SKILL", "team_b": "soul!", "winner": "G.SKILL", "format": "BO3", "series": "2-0", "time": null, "games": [{"map": "dod_lennon2", "score": [853, 260]}, {"map": "dod_armory_b6", "score": [388, 93]}], "first_map": "dod_lennon2", "note": null}, {"mkey": "QF2", "round": "Quarter-final", "bracket": "upper", "team_a": "Under", "team_b": "ONLAN THUNDER", "winner": "ONLAN THUNDER", "format": "BO3", "series": "1-2", "time": null, "games": [{"map": "dod_armory_b6", "score": [211, 116]}, {"map": "dod_anzio", "score": [327, 406]}, {"map": "dod_lennon2", "score": [311, 341]}], "first_map": "dod_armory_b6", "note": null}, {"mkey": "QF3", "round": "Quarter-final", "bracket": "upper", "team_a": "dicE", "team_b": "Clinic", "winner": "dicE", "format": "BO3", "series": "2-0", "time": null, "games": [{"map": "dod_railroad2", "score": [244, 134]}, {"map": "dod_lennon2", "score": [677, 134]}], "first_map": "dod_railroad2", "note": null}, {"mkey": "QF4", "round": "Quarter-final", "bracket": "upper", "team_a": "icyHOT", "team_b": "ukz", "winner": "icyHOT", "format": "BO3", "series": "2-0", "time": null, "games": [{"map": "dod_armory_b6", "score": [348, 76]}, {"map": "dod_harrington", "score": [372, 71]}], "first_map": "dod_armory_b6", "note": null}, {"mkey": "LF", "round": "Lower final", "bracket": "lower", "team_a": "Best Buds", "team_b": "LATELATELATE", "winner": "Best Buds", "format": "BO3", "series": "2-0", "time": "3:30pm", "games": [{"map": "dod_armory_b6", "score": [168, 160]}, {"map": "dod_harrington", "score": [197, 164]}], "first_map": "dod_armory_b6", "note": null}, {"mkey": "SF1", "round": "Semi-final", "bracket": "upper", "team_a": "G.SKILL", "team_b": "ONLAN THUNDER", "winner": "G.SKILL", "format": "BO3", "series": "2-0", "time": null, "games": [{"map": "dod_armory_b6", "score": [208, 144]}, {"map": "dod_railroad2", "score": [207, 81]}], "first_map": "dod_armory_b6", "note": null}, {"mkey": "SF2", "round": "Semi-final", "bracket": "upper", "team_a": "dicE", "team_b": "icyHOT", "winner": "dicE", "format": "BO3", "series": "2-1", "time": null, "games": [], "first_map": null, "note": "Per-game figures were never filled in for this match — the sheet's second map reads \"idk\" and its scores are placeholders. The series result is real."}, {"mkey": "3RD", "round": "Third place", "bracket": "placement", "team_a": "ONLAN THUNDER", "team_b": "icyHOT", "winner": "ONLAN THUNDER", "format": "BO3", "series": "1-0", "time": "6:00pm", "games": [{"map": "dod_harrington", "score": [263, 239]}], "first_map": "dod_harrington", "note": "Recorded as a best-of-three but settled in one game."}, {"mkey": "F", "round": "Final", "bracket": "upper", "team_a": "G.SKILL", "team_b": "dicE", "winner": "G.SKILL", "format": "BO3", "series": "2-0", "time": null, "games": [{"map": "dod_lennon2", "score": [745, 179]}, {"map": "dod_thunder2", "score": [153, 31]}], "first_map": "dod_lennon2", "note": null}], "bracket_note": "Sunday’s double-elimination bracket, with the maps and scores of every game played. The four play-ins were best-of-one; everything from the lower semi-finals up was best-of-three. Two gaps are the sheet’s, not ours: the third-place match is marked best-of-three but was settled in a single game, and SF2’s per-game figures were never filled in — its series result stands, its game detail does not exist.", "statsPublished": true, "stats_credit": "Jane (@lilajane)", "credits": [{"who": "cK", "what": "tournament director"}, {"who": "seanality", "what": "LAN staff"}, {"who": "chi", "what": "LAN staff"}, {"who": "Mogers", "what": "LAN staff"}, {"who": "ProstaR!", "what": "LAN staff"}, {"who": "Tomfoolery", "what": "LAN staff"}, {"who": "Jane", "what": "compiled every statistic by hand from end-of-match screenshots"}, {"who": "Shmaltz", "what": "covered the cost of the LAN centre"}]}}}</script>
 
 <script>
 // ---- Backend plumbing. Everything else on this page is data baked into the
@@ -2992,7 +3031,7 @@ field counts as pushing rather than failing:</span>
     node.appendChild(b);
   }
 
-  // "Sending as X · Discord · sign out" — attribution is the point of every
+  // "Sending as X on Discord. Sign out" — attribution is the point of every
   // form on this site, so each one states it and offers the way back out.
   function identity(node, hash, verb, showTeam) {
     if (!node) return;
@@ -3001,9 +3040,9 @@ field counts as pushing rather than failing:</span>
     node.appendChild(document.createTextNode((verb || "Filing as") + " "));
     node.appendChild(el("b", null, s.display_name || s.discord_name || "your account"));
     node.appendChild(document.createTextNode(
-      showTeam && s.team_name ? " · " + s.team_name : " · Discord"));
-    node.appendChild(document.createTextNode(" · "));
-    var out = el("a", null, "sign out");
+      showTeam && s.team_name ? " (" + s.team_name + ")" : " on Discord"));
+    node.appendChild(document.createTextNode(". "));
+    var out = el("a", null, "Sign out");
     out.href = logoutHref(hash);
     node.appendChild(out);
   }
@@ -3184,7 +3223,7 @@ function buildStatsBoard(CFG) {
       state.role = null; state.showAll = false; render();
     }));
     ROLE_ORDER.forEach(function (role) {
-      elRoleChips.appendChild(chip(role + " · " + (counts[role] || 0), state.role === role, function () {
+      elRoleChips.appendChild(chip(role + " " + (counts[role] || 0), state.role === role, function () {
         state.role = role; state.showAll = false; render();
       }));
     });
@@ -3202,7 +3241,7 @@ function buildStatsBoard(CFG) {
       state.team = null; state.showAll = false; render();
     }));
     TEAMS.forEach(function (t) {
-      var b = chip(t[1] + " · " + (counts[t[0]] || 0), state.team === t[0], function () {
+      var b = chip(t[1] + " " + (counts[t[0]] || 0), state.team === t[0], function () {
         state.team = t[0]; state.showAll = false; render();
       });
       b.title = t[0];
@@ -3266,7 +3305,7 @@ function buildStatsBoard(CFG) {
       var bar = el("div", "bar"); var i = el("i");
       i.style.width = Math.round(row.hb[k].hits / maxHits * 100) + "%";
       bar.appendChild(i); r.appendChild(bar);
-      r.appendChild(el("span", "ct", row.hb[k].hits + " · " + fmt(row.hb[k].damage) + "dmg"));
+      r.appendChild(el("span", "ct", row.hb[k].hits + " hits, " + fmt(row.hb[k].damage) + " damage"));
       c1.appendChild(r);
     });
     grid.appendChild(c1);
@@ -3318,11 +3357,11 @@ function buildStatsBoard(CFG) {
       if (sk.map) whenBits.push(sk.map);
       if (sk.day) whenBits.push(sk.day);
       if (sk.half) whenBits.push("half " + sk.half);
-      if (whenBits.length) line.appendChild(el("span", "swhen", whenBits.join(" · ")));
+      if (whenBits.length) line.appendChild(el("span", "swhen", whenBits.join(", ")));
       sw.appendChild(line);
       if (sk.guns && sk.guns.length) {
         var gl = el("p", "sguns");
-        gl.appendChild(document.createTextNode(sk.guns.join(" · ")));
+        gl.appendChild(document.createTextNode(sk.guns.join(", ")));
         sw.appendChild(gl);
       }
       c3.appendChild(sw);
@@ -3499,9 +3538,9 @@ function buildStatsBoard(CFG) {
 
     var filtered = isMap || state.role !== null || state.team !== null;
     elHead.textContent = filtered
-      ? day.label + (isMap ? " · " + state.map : "") +
-        (state.team !== null ? " · " + (TEAM_TAG[state.team] || state.team) : "") +
-        (state.role !== null ? " · " + state.role + " only" : "") + " — ranked within this view"
+      ? day.label + (isMap ? ", " + state.map : "") +
+        (state.team !== null ? ", " + (TEAM_TAG[state.team] || state.team) : "") +
+        (state.role !== null ? ", " + state.role + " only" : "") + ", ranked within this view"
       : day.label + " leaderboard — all tournament matches";
 
     elTable.textContent = "";
@@ -3594,7 +3633,7 @@ function buildStatsBoard(CFG) {
       if (row.pre) {
         tdPr.title = row.pre + " times prone, averaging "
           + (row.pr / row.pre).toFixed(1) + "s each"
-          + (row.prh ? " · " + mmss(row.prh) + " per half" : "");
+          + (row.prh ? ", " + mmss(row.prh) + " per half" : "");
       }
       tr.appendChild(tdPr);
       if (!isMap) {
@@ -3753,7 +3792,7 @@ if (el25) {
       var chosen = seq.filter(function (s) { return s.action !== 'ban'; })
                       .map(function (s) { return s.map; });
       if (!chosen.length) return;
-      line = el('div', 'bkt-maps', chosen.join(' · '));
+      line = el('div', 'bkt-maps', chosen.join(', '));
       line.title = 'Maps selected by veto; the played record for this match is missing.';
       slot.querySelector('.bkt-card').appendChild(line);
     }
@@ -3890,7 +3929,7 @@ if (el25) {
       var cx = el('span', 'ctx');
       cx.appendChild(document.createTextNode(a.leader.where || ''));
       if (a.leader.as) {
-        cx.appendChild(document.createTextNode(' · '));
+        cx.appendChild(document.createTextNode(', '));
         cx.appendChild(el('span', 'alias', 'as ' + a.leader.as));
       }
       l.appendChild(cx);
@@ -3926,7 +3965,7 @@ if (el25) {
           var rw = el('span', 'rw');
           rw.appendChild(document.createTextNode(r.where || ''));
           if (r.as) {
-            rw.appendChild(document.createTextNode(' · '));
+            rw.appendChild(document.createTextNode(', '));
             rw.appendChild(el('span', 'alias', 'as ' + r.as));
           }
           li.appendChild(rw);
@@ -3966,7 +4005,7 @@ if (el25) {
     p.id = 'ballot-' + b.slug;
     var hd = el('div', 'head', b.title);
     var counts = [b.eligible.length + ' eligible'].concat(b.counts || []);
-    hd.appendChild(el('span', 'n', counts.join(' · ')));
+    hd.appendChild(el('span', 'n', counts.join(', ')));
     p.appendChild(hd);
 
     var body = el('div', 'body');
@@ -4100,8 +4139,8 @@ if (el25) {
     ups.demos.forEach(function (d) { if (d.u) who[d.u] = 1; });
     var uc = document.getElementById('pu-count');
     if (uc) {
-      uc.textContent = ups.demos.length + ' demos · ' + Object.keys(who).length
-        + ' players · ' + mb(total);
+      uc.textContent = ups.demos.length + ' demos from ' + Object.keys(who).length
+        + ' players, ' + mb(total);
     }
   }
 })();
@@ -4139,7 +4178,7 @@ if (el25) {
     var cx = el("span", "ctx");
     cx.appendChild(document.createTextNode(w.where || ""));
     if (w.alias) {
-      if (w.where) cx.appendChild(document.createTextNode(" · "));
+      if (w.where) cx.appendChild(document.createTextNode(", "));
       cx.appendChild(el("span", "alias", "as " + w.alias));
     }
     return cx;

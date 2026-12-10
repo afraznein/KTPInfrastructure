@@ -235,7 +235,7 @@ def test_open_flags_show_on_the_staff_page(client, board, monkeypatch):
     assert seen[0]["match"]["a_name"] == "Alpha" and seen[0]["note"] == "it was 90-100"
     from app.templating import templates
     src = templates.env.loader.get_source(templates.env, "admin.html")[0]
-    assert "Results flagged as wrong" in src and "result_flag_resolve" in src
+    assert "Score flagged as wrong" in src and "result_flag_resolve" in src
 
 
 def test_a_missing_flags_table_does_not_break_the_staff_page(board):

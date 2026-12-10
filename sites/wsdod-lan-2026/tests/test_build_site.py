@@ -325,3 +325,32 @@ def test_every_match_address_still_answers(dist):
     results = (dist / "2026" / "results" / "index.html").read_text(encoding="utf-8")
     linked = set(re.findall(r'<a href="\.\./match/([^/"]+)/">', results))
     assert linked == set(slugs.values()), "the match log links every match page from its new home"
+
+
+def test_home_address_opens_the_venue_page(dist):
+    main = _no_scripts((dist / "index.html").read_text(encoding="utf-8"))
+    main = main[main.index("<main"):main.index("</main>")]
+    assert '<a href="/venue">924 Cherry St, Philadelphia</a>' in main
+    assert "google.com/maps" not in main and "(map)" not in main
+
+
+ARCHIVE_PAGES = sorted(p for p in PAGES if p != "index.html")
+
+
+@pytest.mark.parametrize("rel", ARCHIVE_PAGES)
+def test_archive_tabs_state_facts_as_sentences(dist, rel):
+    page = (dist / rel).read_text(encoding="utf-8")
+    assert re.search(r'<body[^>]*\bclass="arc-page"', page)
+    bare = re.sub(r"<!--.*?-->", "", _no_scripts(page), flags=re.S)
+    main = bare[bare.index("<main"):bare.index("</main>")]
+    assert "<h1>" in main, "control: the page has a body to check"
+    assert "&middot;" not in main and "\u00b7" not in main
+    assert "FINISHED" not in main
+
+
+def test_the_stats_notes_follow_the_board(dist):
+    page = (dist / "2026" / "stats" / "index.html").read_text(encoding="utf-8")
+    table, notes = page.index('id="lb-table"'), page.index('class="stats-notes"')
+    assert table < notes
+    assert page.index("One formula, three fields") > table
+    assert page.index('class="daytabs three"') < table, "control: the view switch is above the table"

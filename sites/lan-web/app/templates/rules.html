@@ -7,15 +7,15 @@
     <ol>
       <li><a href="#format">Format</a>{% if schedule_drawn or is_admin %}
         <ol><li><a href="#format-schedule">How the opponents are chosen</a></li><li><a href="#format-standings">How standings are decided</a></li></ol>{% endif %}</li>
-      <li><a href="#rules">Tournament rules</a>
-        <ol><li><a href="#rules-1">1 General conduct and match validity</a></li><li><a href="#rules-2">2 Cheating and fair play</a></li><li><a href="#rules-3">3 Player rules</a></li><li><a href="#rules-4">4 Captain rules</a></li><li><a href="#rules-5">5 Pauses</a></li></ol></li>
-      <li><a href="#conduct">Code of conduct</a>
-        <ol><li><a href="#conduct-0">0 Purpose</a></li><li><a href="#conduct-1">1 Sportsmanship and respect</a></li><li><a href="#conduct-2">2 Fair play</a></li><li><a href="#conduct-3">3 Conduct during matches</a></li><li><a href="#conduct-5">5 Equipment and LAN etiquette</a></li><li><a href="#conduct-6">6 Substance use</a></li><li><a href="#conduct-7">7 Penalties, 8 Agreement</a></li></ol></li>
+      {% for part in rules_doc.parts %}
+      <li><a href="#{{ part.id }}">{{ part.title }}</a>
+        <ol>{% for sec in part.sections %}<li><a href="#{{ sec.anchor }}">{{ sec.title }}</a></li>{% endfor %}</ol></li>
+      {% endfor %}
     </ol>
 {%- endmacro %}
 <div class="page-heading">
   <h1 class="chapter-title">Rules</h1>
-  <p class="page-desc">{{ edition_name() }}. Changes are posted in <a href="{{ url_for('announcements') }}">News</a>.</p>
+  <p class="page-desc">{{ edition_name() }}. Changes are posted in <a href="{{ url_for('announcements') }}">News</a>.{% if is_admin %} <a href="{{ url_for('admin_rules') }}">{{ 'Edit the rules' if rules_editor else 'Rules change log' }}</a>{% endif %}</p>
 </div>
 
 <div class="rules-layout">
@@ -119,101 +119,27 @@
   </section>
   {% endif %}
 
-  <section class="rules-part" id="rules">
-    <h2>Tournament Rules</h2>
+  {#- The rules text comes from the rules editor (rules_text.py); each section's anchor is fixed there. -#}
+  {% for part in rules_doc.parts %}
+  <section class="rules-part" id="{{ part.id }}">
+    <h2>{{ part.title }}</h2>
     <div class="rules-body">
+      {% for sec in part.sections %}
       <div class="rule-section">
-        <h3 id="rules-1">1. General Conduct &amp; Match Validity</h3>
-        <div class="rule"><div class="rule-no">1.1</div><div class="rule-body">LAN admins reserve the right to modify any rules as needed at any time as deemed necessary to the good continuation of the tournament.</div></div>
-        <div class="rule"><div class="rule-no">1.2</div><div class="rule-body">A valid game requires the correct map, the correct KTP league config, and a LAN server. No exceptions.</div></div>
-        <div class="rule"><div class="rule-no">1.3</div><div class="rule-body"><strong>Games vs. matches.</strong> A <em>game</em> is one map — two halves, teams switch sides at the break. A <em>match</em> may be several games (a best-of-three is up to three games, possibly on different maps). Penalties are counted in games.</div></div>
-        <div class="rule"><div class="rule-no">1.4</div><div class="rule-body"><strong>Server crash protocol.</strong> If the server goes down within the first five minutes of a half, the half is restarted in full. After five minutes, the half resumes with the score restored and the clock rounded up to the nearest minute. No substitutions during recovery. Tell a staff member immediately when a crash occurs.</div></div>
-        <div class="rule"><div class="rule-no">1.5</div><div class="rule-body"><strong>Ties &amp; overtime.</strong> A tied game goes immediately to two five-minute overtime halves (sides switch for the second); if still tied, play further five-minute halves until a winner is decided. In a best-of-three, each map must produce a winner. <em>Failure to complete required overtime results in a loss for both teams.</em></div></div>
-        <div class="rule"><div class="rule-no">1.6</div><div class="rule-body"><strong>Map exploits &amp; illegal spots.</strong> Pixel-walking, hanging in or occupying an area only reachable by a pixel walk (e.g., the harrington ladder), wall-glitching to see or shoot through geometry, getting under or above the map, weapon- or grenade-spawning glitches, and any similar unintended-collision exploit are prohibited — suspension and/or forfeiture.</div></div>
-        <div class="rule"><div class="rule-no">1.7</div><div class="rule-body">Seating assignments are final. LAN staff may modify seating as needed for operational reasons.</div></div>
+        <h3 id="{{ sec.anchor }}">{{ sec.title }}</h3>
+        {% for r in sec.rules %}
+        <div class="rule"><div class="rule-no">{{ r.no }}</div><div class="rule-body">{{ r.body|safe }}</div></div>
+        {% endfor %}
       </div>
-      <div class="rule-section">
-        <h3 id="rules-2">2. Cheating &amp; Fair Play</h3>
-        <div class="rule"><div class="rule-no">2.1</div><div class="rule-body">Staff may investigate any player or team for suspicious activity at any time. Any match influenced by a cheater is subject to being overturned or forfeited; cheating is grounds for removal from the event.</div></div>
-        <div class="rule"><div class="rule-no">2.2</div><div class="rule-body"><strong>Prohibited tooling.</strong> Wallhacks, aimbots, visual player-location aids, recoil-control software, target-acquisition software, illegally modified game files, monitor or software crosshairs, and mouse-acceleration programs.</div></div>
-        <div class="rule"><div class="rule-no">2.3</div><div class="rule-body"><strong>Input devices — one physical actuation = one in-game input.</strong> A device may change <em>when</em> a single key registers (its actuation point); it may not multiply one physical action into several inputs, auto-repeat an input, or resolve an input for you. <strong>Rapid Trigger and adjustable actuation are allowed</strong> (one press is still one input). <strong>Prohibited:</strong> "Snap Tap" / SOCD / null-cancel binds; "Rapid Fire," "Turbo," or multi-tap modes; and binding <code>+attack</code> or <code>+duck</code> to the mousewheel (accelerates firing or bypasses stamina). <strong>Naming:</strong> "Rapid Trigger" is the industry-standard term (Wooting, Razer, SteelSeries, Corsair, etc.) for a dynamic reset point on Hall-effect / analog keyboards — distinct from the prohibited "Rapid Fire" / "Turbo" auto-repeat; on the banned side, "Snap Tap" is one brand name and <em>SOCD</em> / null-cancel is the generic.</div></div>
-        <div class="rule"><div class="rule-no">2.4</div><div class="rule-body">Only default game files may be used unless explicitly approved or provided by LAN staff. Approved scoreboard HUDs, ClientScheme/TrackerScheme tweaks, and custom crosshairs are allowed — <strong>except a custom sniper-rifle crosshair, which is not allowed.</strong></div></div>
-        <div class="rule"><div class="rule-no">2.5</div><div class="rule-body">Spectating after a match goes live is considered cheating. Spec hopping is permitted only during a full-map capture or a stuck-player situation.</div></div>
-        <div class="rule"><div class="rule-no">2.6</div><div class="rule-body"><strong>Disputes are handled on-site.</strong> Raise any concern with LAN staff immediately; staff resolve disputes in person during the event and their decision is final.</div></div>
-      </div>
-      <div class="rule-section">
-        <h3 id="rules-3">3. Player Rules</h3>
-        <div class="rule"><div class="rule-no">3.1</div><div class="rule-body">Players must pass file- and cvar-integrity checks (Nein's CVAR checker runs on all LAN servers) and must not interfere with or bypass them.</div></div>
-        <div class="rule"><div class="rule-no">3.2</div><div class="rule-body"><strong>Recording.</strong> Record a POV demo for each half (and each overtime half), take the pre-game screenshot showing a player model from each team, and screenshot the scoreboard at the end of each half. Stay until the match is over; if you crash, rejoin immediately.</div></div>
-        <div class="rule"><div class="rule-no">3.3</div><div class="rule-body"><strong>KTP AntiCheat client (required).</strong><ul><li><strong>Running for the full match.</strong> Every player must have the KTP AntiCheat client (v0.7.5) running for the entire duration of each match — from before the first round through the final round, including overtime. At the LAN it is preloaded on the tournament PCs by event staff.</li><li><strong>No tampering or bypassing.</strong> Do not close, disable, suspend, modify, sandbox, firewall/block, or otherwise interfere with the client, its captures, or its automatic upload.</li><li><strong>Correct identity.</strong> The client must be signed in to your own registered SteamID, and that account must be pre-registered on a US-region Steam ID to log in. Running it under another account, an unregistered account, or not signed in is prohibited. <strong>International players: find Nein on Friday to get your account set up.</strong></li><li><strong>Genuine client only.</strong> Only the official, signed client at the required version may be used — no modified, unsigned, spoofed, or out-of-date builds.</li><li><strong>Missing or incomplete data.</strong> If the client wasn’t running, its data is missing or incomplete, or a player refuses to run it, that match is subject to admin review and may be forfeited or replayed.</li></ul></div></div>
-        <div class="rule"><div class="rule-no">3.4</div><div class="rule-body">Player boosting <strong>is allowed</strong> so long as the destination area is reachable by a single player without a boost. Boosting into glitched or unintended areas is illegal.</div></div>
-        <div class="rule"><div class="rule-no">3.5</div><div class="rule-body">Voice commands are for team communication; excessive use to taunt or "neg" opponents is prohibited.</div></div>
-        <div class="rule"><div class="rule-no">3.6</div><div class="rule-body"><strong>Binds &amp; scripts.</strong> No binding <code>+attack</code> in combination with another action; no automated attack, movement, rapid-fire, auto-recoil, or jump/movement scripts; no cvar, animation, or hand-signal tricks that warp, jitter, or misalign your hitbox. (Input-device features are governed by Rule 2.3.)</div></div>
-      </div>
-      <div class="rule-section">
-        <h3 id="rules-4">4. Captain Rules</h3>
-        <div class="rule"><div class="rule-no">4.1</div><div class="rule-body">Configure your client so end-of-half scoreboards are legible in screenshots, and take one <code>rcon status</code> screenshot per game to prove SteamIDs.</div></div>
-        <div class="rule"><div class="rule-no">4.2</div><div class="rule-body">Verify the opposing roster before the match — names and SteamIDs match the registered team. Once a match is complete you cannot dispute an ineligible player you had the chance to catch beforehand.</div></div>
-        <div class="rule"><div class="rule-no">4.3</div><div class="rule-body">Report final scores with the scoreboard screenshots to LAN staff at the station promptly after each game.</div></div>
-        <div class="rule"><div class="rule-no">4.4</div><div class="rule-body"><strong>Map veto is run live, on-site</strong>, immediately before each best-of-three (and best-of-one play-in/placement decider) at the station — not submitted in advance.</div></div>
-      </div>
-      <div class="rule-section">
-        <h3 id="rules-5">5. Pauses (technical only)</h3>
-        <div class="rule"><div class="rule-no">5.1</div><div class="rule-body"><strong>Technical-pause budget.</strong> Each team has a technical-pause budget enforced by the match plugin: <strong>5 minutes (300 seconds) per team, per match</strong> — not per half. The budget is set once at match start and carries across the halftime side-swap: a team that spends 4:00 in the first half starts the second half with 1:00 remaining. Overtime gets its own separate budget. In a best-of-three, each map is its own match with its own budget.</div></div>
-        <div class="rule"><div class="rule-no">5.2</div><div class="rule-body">The plugin automatically pauses about 30 seconds after any player disconnect unless the affected team cancels it. Teams may also call <code>.tech</code> for a genuine technical issue (disconnect, crash, hardware failure).</div></div>
-        <div class="rule"><div class="rule-no">5.3</div><div class="rule-body">Unpausing requires the opposing team's confirmation, followed by an automatic countdown before play resumes. You are not charged budget while waiting for the opponent to confirm.</div></div>
-        <div class="rule"><div class="rule-no">5.4</div><div class="rule-body">Tactical pauses are disabled — only <code>.tech</code> is available. There are no <code>.pause</code>/<code>.tac</code> pauses.</div></div>
-        <div class="rule"><div class="rule-no">5.5</div><div class="rule-body">Pauses are for real technical problems only. Tactical pausing, stalling an unpause, waiting for players, or false technical claims will result in a warning, suspension, or match forfeiture.</div></div>
-      </div>
+      {% endfor %}
+      {% if part.id == 'rules' %}
       <div class="rules-foot">These tournament rules follow the current KTP ruleset where applicable, with LAN-specific provisions (format, the <code>.tech</code> pause system, ringers, live on-site veto, and on-site disputes) as stated above. Staff decisions are final; captains receive the authoritative copy on the day.</div>
-    </div>
-  </section>
-
-  <section class="rules-part" id="conduct">
-    <h2>Code of Conduct</h2>
-    <div class="rules-body">
-      <div class="rule-section">
-        <h3 id="conduct-0">0. Purpose</h3>
-        <div class="rule"><div class="rule-no">—</div><div class="rule-body">This Code of Conduct exists to ensure a fair, respectful, and enjoyable experience for all participants. As adult competitors, we expect players to uphold the highest standards of integrity, sportsmanship, and professionalism throughout the weekend.</div></div>
-      </div>
-      <div class="rule-section">
-        <h3 id="conduct-1">1. Sportsmanship &amp; Respect</h3>
-        <div class="rule"><div class="rule-no">1.1</div><div class="rule-body">While toxic behavior is common in this community online, let's strive to do better in person. Treat all players, officials, and spectators with respect. <strong>Harassment, abuse, or discriminatory behavior — verbal, written, or physical — will not be tolerated.</strong></div></div>
-        <div class="rule"><div class="rule-no">1.2</div><div class="rule-body">Practice good sportsmanship. Win or lose, do so with dignity. Excessive taunting, gloating, or inflammatory behavior is prohibited. A little is normal in this community — keep it within reason.</div></div>
-        <div class="rule"><div class="rule-no">1.3</div><div class="rule-body">We are all here to have a good time, connect with others, and be competitive. Be considerate of the people around you.</div></div>
-      </div>
-      <div class="rule-section">
-        <h3 id="conduct-2">2. Fair Play</h3>
-        <div class="rule"><div class="rule-no">2.1</div><div class="rule-body"><strong>No cheating or exploiting of any kind.</strong> The LAN follows the KTP rules wherever applicable, including <em>Nein's CVAR checker</em> on all LAN servers.</div></div>
-        <div class="rule"><div class="rule-no">2.2</div><div class="rule-body">Use of third-party software, scripts, exploits, or tampering with game files — outside of approved files submitted to LAN organizers prior to the tournament — is grounds for immediate disqualification.</div></div>
-      </div>
-      <div class="rule-section">
-        <h3 id="conduct-3">3. Conduct During Matches</h3>
-        <div class="rule"><div class="rule-no">3.1</div><div class="rule-body">Follow all match rules and schedules. Be on time and ready to play. Chronic lateness may result in penalties or forfeits. Be responsible for your team and know when your matches take place.</div></div>
-        <div class="rule"><div class="rule-no">3.2</div><div class="rule-body">To keep the tournament on time, matches start no later than <strong>10 minutes</strong> after their scheduled start, regardless of how many players are ready. Teams may choose to forfeit at that time without a full squad. Ringers are not allowed during tournament play except in extenuating circumstances at staff discretion.</div></div>
-        <div class="rule"><div class="rule-no">3.3</div><div class="rule-body">Be mindful of noise levels and behavior so everyone can enjoy the experience.</div></div>
-        <div class="rule"><div class="rule-no">3.4</div><div class="rule-body"><strong>Stream sniping is prohibited.</strong> Using information not available within your (or teammates') point of view for unfair advantage can result in forfeit.</div></div>
-        <div class="rule"><div class="rule-no">3.5</div><div class="rule-body"><strong>TeamSpeak is the sole authorized comms tool.</strong> Using any tool outside of TeamSpeak or in-game voice is prohibited.</div></div>
-        <div class="rule"><div class="rule-no">3.6</div><div class="rule-body">Follow instructions from Tournament Staff. Respect their decisions — their decisions are final.</div></div>
-        <div class="rule"><div class="rule-no">3.7</div><div class="rule-body">Players must use the alias they signed up with, or some variation thereof. <strong>Aliasing is prohibited.</strong></div></div>
-      </div>
-      <div class="rule-section">
-        <h3 id="conduct-5">5. Equipment &amp; LAN Etiquette</h3>
-        <div class="rule"><div class="rule-no">5.7</div><div class="rule-body">Admin access is available on the PCs, but limit changes to those necessary for your peripherals; all changes are subject to staff review. <strong>"Snap Tap" / SOCD null-cancel and "Rapid Fire" / Turbo modes are prohibited (Rule 2.3); Rapid Trigger is fine.</strong> If unsure, ask an official before making changes.</div></div>
-        <div class="rule"><div class="rule-no">5.x</div><div class="rule-body">Handle shared equipment with care, be accountable for your own gear (staff aren't responsible for lost/stolen items), clean up your area, and use the network responsibly.</div></div>
-      </div>
-      <div class="rule-section">
-        <h3 id="conduct-6">6. Substance Use</h3>
-        <div class="rule"><div class="rule-no">6.1</div><div class="rule-body">Maintain control of yourself when consuming substances. Excessive rowdiness can result in expulsion for the remainder of the day. No smoking inside (venue rule); vaping is allowed but keep excessive vaping outside.</div></div>
-      </div>
-      <div class="rule-section">
-        <h3 id="conduct-7">7. Penalties &amp; 8. Agreement</h3>
-        <div class="rule"><div class="rule-no">7.1</div><div class="rule-body">Staff may issue warnings, match/round forfeiture, temporary or permanent removal, or a ban from future events, based on severity and frequency.</div></div>
-        <div class="rule"><div class="rule-no">8.1</div><div class="rule-body">By participating you agree to abide by this Code of Conduct. <em>Ignorance of the rules is not a valid defense.</em></div></div>
-      </div>
+      {% else %}
       <div class="rules-foot">Staff may update these rules before the event; any change is posted in <a href="{{ url_for('announcements') }}">News</a>.</div>
+      {% endif %}
     </div>
   </section>
+  {% endfor %}
 
   </article>
 </div>
