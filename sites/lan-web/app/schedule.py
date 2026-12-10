@@ -7,7 +7,9 @@ which holds the same rules. Team names overlay once seeds lock; until then the
 page shows seed slots, so it generates fine before the poll."""
 from __future__ import annotations
 
+import json
 import random
+import re
 from functools import lru_cache
 from math import comb
 
@@ -688,9 +690,59 @@ def slot_times(n: int | None = None, plan=None) -> dict[int, str]:
     return times
 
 
-def round_times(n: int | None = None, plan=None) -> dict[int, str]:
+def parse_clock(text) -> int | None:
+    """'13:30', '1:30 PM' or '1:30pm' as minutes past midnight; None if it is none of them."""
+    m = re.fullmatch(r"\s*(\d{1,2}):(\d{2})\s*([AaPp][Mm])?\s*", str(text or ""))
+    if not m or int(m[2]) > 59:
+        return None
+    h = int(m[1])
+    if m[3]:
+        if not 1 <= h <= 12:
+            return None
+        h = h % 12 + (12 if m[3].lower() == "pm" else 0)
+    elif h > 23:
+        return None
+    return h * 60 + int(m[2])
+
+
+def _span(label: str) -> tuple[int, int] | None:
+    parts = str(label or "").split(" – ")
+    if len(parts) != 2:
+        return None
+    a, b = parse_clock(parts[0]), parse_clock(parts[1])
+    return None if a is None or b is None else (a, b)
+
+
+def moved_label(label: str, start: int) -> str:
+    """A timetable label moved to start at `start`, keeping its length."""
+    sp = _span(label)
+    if sp is None:
+        return label
+    return f"{_clock(start)} – {_clock(start + sp[1] - sp[0])}"
+
+
+def round_starts_key(ed: str | None = None) -> str:
+    return f"round_starts:{ed or edition()}"
+
+
+def round_starts() -> dict[int, int]:
+    """Staff-set start times, round -> minutes past midnight, for this edition.
+    Unreadable reads as none set, so the timetable still renders."""
+    from . import seeding
+    try:
+        raw = json.loads(seeding.get_setting(round_starts_key()) or "{}")
+    except Exception:
+        return {}
+    if not isinstance(raw, dict):
+        return {}
+    return {int(k): v for k, v in raw.items()
+            if str(k).isdigit() and isinstance(v, int) and 0 <= v < 24 * 60}
+
+
+def round_times(n: int | None = None, plan=None, moved: bool = True) -> dict[int, str]:
     """Group round number -> its timetable label; a round that spills across
-    slots spans from its first slot's start to its last slot's end."""
+    slots spans from its first slot's start to its last slot's end. For the live
+    field a start staff set on /schedule replaces the timetable's."""
     plan = slot_plan(n) if plan is None else plan
     st = slot_times(n, plan)
     span: dict[int, list[int]] = {}
@@ -700,6 +752,23 @@ def round_times(n: int | None = None, plan=None) -> dict[int, str]:
     for rnd, slots in span.items():
         lo, hi = min(slots), max(slots)
         out[rnd] = st[lo] if lo == hi else f"{st[lo].split(' – ')[0]} – {st[hi].split(' – ')[1]}"
+    if n is None and moved:
+        for rnd, start in round_starts().items():
+            if rnd in out:
+                out[rnd] = moved_label(out[rnd], start)
+    return out
+
+
+def display_timetable(plan) -> list[tuple[str, str, str]]:
+    """The live timetable with each moved round's row at its new time."""
+    rt = round_times(plan=plan)
+    base = round_times(plan=plan, moved=False)
+    out = []
+    for time, label, kind in saturday_timetable(plan=plan):
+        rnd = int(label[6:]) if kind == "round" and label[6:].isdigit() and label.startswith("Round ") else None
+        if rnd is not None and rt.get(rnd) and rt[rnd] != base.get(rnd):
+            time, label = rt[rnd], f"{label} (moved)"
+        out.append((time, label, kind))
     return out
 
 
@@ -708,8 +777,19 @@ def match_time(plan, st, rt, rnd: int, seed_a, seed_b):
     if seed_a is not None and seed_b is not None:
         slot = plan.get((rnd, min(seed_a, seed_b), max(seed_a, seed_b)))
         if slot is not None:
-            return st.get(slot)
+            return _with_round_move(plan, st, rt, rnd, st.get(slot))
     return rt.get(rnd)
+
+
+def _with_round_move(plan, st, rt, rnd: int, label):
+    """A slot label shifted by however far staff moved its round's start."""
+    first = min((s for (r, _a, _b), s in plan.items() if r == rnd), default=None)
+    was, now = _span(st.get(first)) if first else None, _span(rt.get(rnd))
+    sp = _span(label)
+    if not (was and now and sp) or was[0] == now[0]:
+        return label
+    d = now[0] - was[0]
+    return f"{_clock(sp[0] + d)} – {_clock(sp[1] + d)}"
 
 
 def team_schedule(team_id: int) -> list[dict]:

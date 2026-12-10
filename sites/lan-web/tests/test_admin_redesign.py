@@ -18,7 +18,11 @@ PLAYER = 155592212300824576
 
 # Exports answer with a file, not a page, so they carry no base to check.
 DOWNLOADS = {"/admin/registration.csv", "/admin/checkin.csv",
-             "/admin/identity/aliases.csv", "/admin/identity/aliases.json"}
+             "/admin/identity/aliases.csv", "/admin/identity/aliases.json",
+             "/admin/export/schedule.csv",
+             "/admin/export/playoffs.csv", "/admin/export/standings.csv",
+             "/admin/export/free-agents.csv", "/admin/export/results-log.csv",
+             "/admin/export/staff-log.csv"}
 
 TEMPLATES = Path(__file__).resolve().parents[1] / "app" / "templates"
 STATIC = Path(__file__).resolve().parents[1] / "app" / "static"
@@ -188,6 +192,7 @@ OLD_ADMIN_ACTIONS = {
     "admin_grant", "admin_revoke", "admin_clear_stale_row",
     "admin_team_add", "admin_team_edit", "admin_team_delete",
     "admin_player_add", "admin_player_edit", "admin_player_delete", "admin_player_captain",
+    "admin_player_move", "admin_team_drop", "admin_player_sub", "admin_team_invite",
 }
 OLD_ADMIN_LINKS = {
     "/admin/registration", "/admin/free-agents", "/admin/identity", "/admin/captain-dms",

@@ -595,7 +595,7 @@ def admin_registration_csv(request: Request):
     auth.require_admin(request)
     teams = reg.admin_teams()
     paid.annotate(teams)
-    body = reg.export_csv(teams)
+    body = reg.export_csv(teams, reg.export_marks())
     return Response(body, media_type="text/csv; charset=utf-8", headers={
         "Content-Disposition": f'attachment; filename="registration-{settings.edition}.csv"',
         "Cache-Control": "no-store"})

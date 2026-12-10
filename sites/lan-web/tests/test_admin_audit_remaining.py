@@ -70,7 +70,9 @@ CASES = [
 
 
 @pytest.mark.parametrize("path,data,action", CASES, ids=[c[2] for c in CASES])
-def test_each_staff_action_writes_one_audit_row(staff, fake_db, path, data, action):
+def test_each_staff_action_writes_one_audit_row(staff, fake_db, path, data, action, monkeypatch):
+    if action == "seeds_compute":  # Lock seeds is refused once matches exist
+        monkeypatch.setattr(sched, "matches_exist", lambda: False)
     r = staff.post(path, data=data, follow_redirects=False)
     assert r.status_code == 303, r.text
     rows = audits(fake_db)

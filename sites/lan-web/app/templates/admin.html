@@ -64,6 +64,14 @@
         </li>
         {% endfor %}
       </ol>
+      <p class="staff-exports">Download as CSV:
+        <a href="{{ url_for('admin_export_schedule') }}">group schedule and results</a> ·
+        <a href="{{ url_for('admin_export_playoffs') }}">playoff series</a> ·
+        <a href="{{ url_for('admin_export_standings') }}">group standings</a> ·
+        <a href="{{ url_for('admin_registration_csv') }}">every player</a> ·
+        <a href="{{ url_for('admin_export_free_agents') }}">free agents</a> ·
+        <a href="{{ url_for('admin_export_results_log') }}">result log</a> ·
+        <a href="{{ url_for('admin_export_staff_log') }}">staff log</a></p>
 
       <h2 id="announcement" style="margin-top:24px;">Announcement <span style="font-size:12px;color:var(--ink-faint);">(shows on every page)</span></h2>
       <p style="font-size:13px;color:var(--ink-faint);margin:0 0 8px;">For news that has to stay readable (fee, close date, a rule change), post it on the <a href="{{ url_for('announcements') }}">News</a> page, which keeps a dated list.</p>
