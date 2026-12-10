@@ -65,6 +65,10 @@ async def poll_submit(request: Request):
 
 @router.get("/seeds", name="seeds")
 def seeds_page(request: Request):
+    return _seeds_view(request)
+
+
+def _seeds_view(request: Request, code: int = 200, **extra):
     teams = _teams_by_id()
     all_ballots = seeding.get_all_ballots()
     poll_open = seeding.poll_is_open()
@@ -109,11 +113,47 @@ def seeds_page(request: Request):
         # Whether Saturday matches are already materialized — drives the
         # "re-generate to apply" note when staff change the active draw.
         matches_generated=sched.matches_exist() if auth.is_admin(request) else False,
+        seed_error="",
+        seed_typed={},
     )
-    return templates.TemplateResponse(request, "seeds.html", ctx)
+    ctx.update(extra)
+    return templates.TemplateResponse(request, "seeds.html", ctx, status_code=code)
 
 
 # ── admin controls (staff only) ──────────────────────────────────────────
+SEEDS_FIXED = "The Saturday matches are already built from these seeds. Seeds can no longer change."
+
+
+def hand_seed_problem(typed: dict[int, int | None], team_ids: list[int]) -> str:
+    """Why a hand-typed seed list cannot be saved, or "" when it is a clean 1..N."""
+    n = len(team_ids)
+    if set(typed) != set(team_ids) or any(v is None for v in typed.values()):
+        return f"Give every team a seed from 1 to {n}."
+    if sorted(typed.values()) != list(range(1, n + 1)):
+        return f"Use each seed 1-{n} exactly once."
+    return ""
+
+
+@router.post("/admin/seeds/set", name="seeds_set")
+async def seeds_set(request: Request):
+    auth.require_admin(request)
+    form = await request.form()
+    teams = _teams_by_id()
+    typed = {tid: parse.as_int(form.get(f"seed_{tid}")) for tid in teams}
+    if seeding.poll_is_open():
+        problem = "Close the vote before setting seeds by hand."
+    elif sched.matches_exist():
+        # The Saturday matches were drawn from the current seeds; renumbering under
+        # them would leave the schedule naming a draw that no longer exists.
+        problem = SEEDS_FIXED
+    else:
+        problem = hand_seed_problem(typed, list(teams))
+    if problem:
+        return _seeds_view(request, code=400, seed_error=problem, seed_typed=typed)
+    seeding.set_by_hand(sorted(teams, key=lambda t: typed[t]), request)
+    return RedirectResponse(url=request.url_for("seeds"), status_code=303)
+
+
 @router.post("/admin/poll/open")
 def poll_open(request: Request):
     auth.require_admin(request)
@@ -131,5 +171,9 @@ def poll_close(request: Request):
 @router.post("/admin/poll/compute")
 def poll_compute(request: Request):
     auth.require_admin(request)
+    if sched.matches_exist():
+        # A drawn team that is no longer seedable would lose its seed and the rest would
+        # renumber under a schedule drawn from the old numbers.
+        return _seeds_view(request, code=400, seed_error=SEEDS_FIXED)
     seeding.compute_and_store(request)
     return RedirectResponse(url=request.url_for("seeds"), status_code=303)

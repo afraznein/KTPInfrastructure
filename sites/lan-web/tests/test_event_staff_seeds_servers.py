@@ -49,6 +49,7 @@ def test_an_open_vote_shows_only_close_and_names_who_has_not_voted(client, drawn
 def test_a_closed_vote_with_ballots_shows_only_lock_and_it_asks(client, drawn, field, staff, monkeypatch):
     from app import schedule as sched
     monkeypatch.setattr(sched, "seeds_locked", lambda: False)
+    monkeypatch.setattr(sched, "matches_exist", lambda: False)  # once drawn, the lock is gone
     voter, *rest = sorted(field["public"])
     seeding.save_ballot(voter, {t: i for i, t in enumerate(rest, 1)})
     page = _seed_page(client)
