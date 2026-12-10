@@ -4,7 +4,7 @@ from fastapi.responses import RedirectResponse
 from starlette.concurrency import run_in_threadpool
 
 from .. import admin_audit, auth, bracket, common, db, event_field, forfeits, notify, parse, result_flags, seeding, standings, stations
-from .. import next_match
+from .. import next_match, weekend
 from .. import schedule as sched
 from ..config import edition
 from ..templating import templates
@@ -37,6 +37,8 @@ def schedule_page(request: Request):
         rounds=rounds,
         timetable=sched.saturday_timetable(plan=plan),
         round_times=sched.round_times(plan=plan),
+        round_states=weekend.round_states(matches, weekend.group_day()),
+        weekend=weekend.stages(ctx["is_admin"], matches),
         comp_maps=sched.map_pool(),
         n_rounds=len(rounds),
         station_count=stations.capacity(),
