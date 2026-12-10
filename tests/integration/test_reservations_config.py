@@ -125,7 +125,11 @@ def _handoff(hlds) -> tuple[dict, str]:
 def _reload(hlds, sf: Path, *, expect_handoff_line: bool) -> tuple[str, str | None]:
     """changelevel and return the RESV (and HANDOFF) config-load lines of the new map."""
     pos = current_log_size(sf)
-    hlds.rcon(f"changelevel {MAP}")
+    try:
+        hlds.rcon(f"changelevel {MAP}")
+    except Exception:
+        # The reply can be lost to the map load itself; the log line below is the real check.
+        pass
     resv = wait_for_log_event(sf, "RESV_CONFIG_LOAD", timeout=scaled(60.0), after_offset=pos)
     ho = None
     if expect_handoff_line:
