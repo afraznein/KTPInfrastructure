@@ -9,7 +9,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.middleware.sessions import SessionMiddleware
 
 from . import caching, errors, legacy_editions, security, site_gate, uploads
-from .routes import report_routes, terms_routes
+from .routes import report_routes, rules_routes, terms_routes
 from .config import edition_label, secret_key_problem, settings
 from .routes import (admin_routes, api_routes, auth_routes, bracket_routes,
                      checkin_routes, demo_routes, extras_routes, free_agent_routes,
@@ -91,6 +91,7 @@ app.include_router(match_routes.router)
 app.include_router(report_routes.router)
 app.include_router(admin_routes.router)
 app.include_router(terms_routes.router)
+app.include_router(rules_routes.router)
 app.include_router(paid_routes.router)
 app.include_router(identity_routes.router)
 app.include_router(announcement_routes.router)
