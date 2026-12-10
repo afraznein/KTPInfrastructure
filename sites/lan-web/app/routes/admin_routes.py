@@ -188,14 +188,32 @@ def admin_home(request: Request):
     return templates.TemplateResponse(request, "admin.html", ctx)
 
 
+ROSTERS_RESULT = "rosters_result"
+
+
+def _rosters_back(request: Request, text: str, ok: bool = True,
+                  team: int | None = None) -> RedirectResponse:
+    """Back to the rosters page with one result line, opened at the team acted on."""
+    request.session[ROSTERS_RESULT] = {"text": text[:300], "ok": bool(ok), "team": team}
+    anchor = f"#team-{team}" if team is not None else ""
+    return RedirectResponse(str(request.url_for("admin_rosters")) + anchor, status_code=303)
+
+
 @router.get("/admin/rosters", name="admin_rosters")
 def admin_rosters(request: Request):
     """Every team's roster, editable, and the add-team form."""
     auth.require_admin(request)
     teams = _load_teams()
+    # The seats reg.roster_used counts (players plus invites still waiting), in one query.
+    waiting = {r["team_id"]: int(r["n"]) for r in db.query_all(
+        "SELECT team_id, COUNT(*) AS n FROM lan_invites WHERE edition=%s AND accepted_at IS NULL "
+        "AND revoked_at IS NULL GROUP BY team_id", (settings.edition,))}
+    for t in teams:
+        t["used"] = len(t["players"]) + waiting.get(t["id"], 0)
     ctx = common.base_ctx(request, "admin")
     ctx.update(teams=teams, total_players=sum(len(t["players"]) for t in teams),
-               stats_edition=edition_name())
+               stats_edition=edition_name(), roster_max=reg.terms().roster_max,
+               result=request.session.pop(ROSTERS_RESULT, None))
     return templates.TemplateResponse(request, "admin_rosters.html", ctx)
 
 
@@ -641,6 +659,68 @@ async def player_delete(request: Request):
                                               prior["discord_id"]) + _paid_mark(prior), None),
     ])
     return RedirectResponse(request.url_for("admin_rosters"), status_code=303)
+
+
+# The seat count read inside an UPDATE of lan_players: MySQL refuses a subquery on the
+# table being updated unless it is materialised as a derived table first.
+_ROOM_FOR_MOVE = (
+    "(SELECT n FROM (SELECT COUNT(*) AS n FROM lan_players WHERE team_id=%s AND edition=%s) "
+    "AS seated) + (SELECT COUNT(*) FROM lan_invites WHERE team_id=%s AND edition=%s "
+    "AND accepted_at IS NULL AND revoked_at IS NULL) < %s")
+
+
+@router.post("/admin/player/move", name="admin_player_move")
+async def player_move(request: Request):
+    """Move one roster row to another team. The row itself moves, so its paid mark,
+    rules acceptance, Steam proof and check-in go with the player."""
+    auth.require_admin(request)
+    f = await request.form()
+    pid = parse.as_int(f.get("player_id"))
+    dest = parse.as_int(f.get("team_id"))
+    if pid is None or dest is None:
+        raise HTTPException(400, "A player id and a team id are required.")
+    p = db.query_one(
+        "SELECT p.display_name, p.team_id, p.is_captain, p.is_sub, t.name AS team_name "
+        "FROM lan_players p JOIN lan_teams t ON t.id = p.team_id AND t.edition = p.edition "
+        "WHERE p.id=%s AND p.edition=%s", (pid, settings.edition))
+    if p is None:
+        return _rosters_back(request, "That player is not on a roster in this edition.", ok=False)
+    to = reg.team(dest)
+    name = p["display_name"] or "?"
+    if to is None:
+        return _rosters_back(request, "Pick a team in this edition.", ok=False, team=p["team_id"])
+    if p["team_id"] == dest:
+        return _rosters_back(request, f"{name} is already on {to['name']}.", ok=False, team=dest)
+    if p["is_captain"]:
+        return _rosters_back(request, f"{name} is the captain of {p['team_name']}. Make someone "
+                                      "else captain first, then move them.", ok=False,
+                             team=p["team_id"])
+    roster_max = reg.terms().roster_max
+    full = f"{to['name']} has no free seat ({roster_max} max, pending invites included)."
+    if reg.roster_used(dest) >= roster_max:
+        return _rosters_back(request, full, ok=False, team=p["team_id"])
+    is_sub = 1 if f.get("is_sub") else 0
+    role = " as a substitute" if is_sub else ""
+    moved = ("id=%s AND edition=%s AND team_id=%s", (pid, settings.edition, dest))
+    try:
+        db.execute_all([
+            reg.team_row_lock(dest),
+            ("UPDATE lan_players SET team_id=%s, is_sub=%s WHERE id=%s AND edition=%s "
+             f"AND team_id=%s AND is_captain=0 AND {_ROOM_FOR_MOVE}",
+             (dest, is_sub, pid, settings.edition, p["team_id"], *reg.roster_room_params(dest))),
+            admin_audit.guarded_stmt_request(
+                request, "player_move", f"player:{pid}", f"{name} on {p['team_name']}",
+                f"{name} on {to['name']}{role}", table="lan_players", where=moved[0],
+                where_params=moved[1]),
+        ])
+    except db.IntegrityError:
+        return _rosters_back(request, f"{name} could not be moved: the database refused it.",
+                             ok=False, team=p["team_id"])
+    if not db.query_one(f"SELECT id FROM lan_players WHERE {moved[0]}", moved[1]):
+        return _rosters_back(request, full, ok=False, team=p["team_id"])
+    return _rosters_back(request, f"Moved {name} from {p['team_name']} to {to['name']}{role}. "
+                                  "Paid mark, rules, Steam proof and check-in went with them.",
+                         team=dest)
 
 
 @router.post("/admin/player/captain", name="admin_player_captain")
