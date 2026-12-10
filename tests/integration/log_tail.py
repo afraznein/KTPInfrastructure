@@ -139,7 +139,7 @@ def current_log_size(serverfiles: Path) -> LogPosition:
 
 def wait_for_log_substring(
     serverfiles: Path,
-    substring: str,
+    substring: "Union[str, tuple[str, ...]]",
     *,
     timeout: float = 5.0,
     poll_interval: float = 0.1,
@@ -158,6 +158,7 @@ def wait_for_log_substring(
     """
     serverfiles = Path(serverfiles).resolve()
     deadline = time.monotonic() + timeout
+    needles = (substring,) if isinstance(substring, str) else tuple(substring)
 
     while time.monotonic() < deadline:
         log = _latest_log_file(serverfiles)
@@ -172,7 +173,7 @@ def wait_for_log_substring(
                 except OSError:
                     continue
                 for line in tail.splitlines():
-                    if substring in line:
+                    if any(n in line for n in needles):
                         return line
         time.sleep(poll_interval)
 

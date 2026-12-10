@@ -6,7 +6,7 @@ play-in vetoes BO1 from the full pool."""
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import RedirectResponse
 
-from .. import admin_audit, auth, common, db, event_field, mapskip, seeding
+from .. import admin_audit, auth, common, config, db, event_field, mapskip, notify, seeding
 from .. import schedule as sched
 from ..templating import templates
 
@@ -110,7 +110,13 @@ def mapskip_page(request: Request):
 @router.post("/admin/mappoll/open")
 def mappoll_open(request: Request):
     auth.require_admin(request)
+    was_open = mapskip.poll_is_open()
     admin_audit.setting_change(request, "mappoll_open", "map_skip_poll_open", "1")
+    if not was_open and config.settings.discord_bot_token:
+        notify.notify_captains(
+            list(_teams_by_id()),
+            f"The map-skip vote for {config.edition_name()} is open. Pick the map to drop at "
+            f"{request.url_for('mappoll')}")
     return RedirectResponse(url=request.url_for("mapskip"), status_code=303)
 
 

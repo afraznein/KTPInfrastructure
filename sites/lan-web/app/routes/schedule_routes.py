@@ -1,4 +1,6 @@
 """Saturday schedule: template view, result reporting, live standings."""
+import json
+
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import RedirectResponse
 from starlette.concurrency import run_in_threadpool
@@ -12,6 +14,15 @@ from ..templating import templates
 router = APIRouter()
 # Well past any real score and inside the INT column.
 SCORE_MAX = 9999
+SCHEDULE_RESULT = "schedule_result"
+
+
+def _schedule_back(request: Request, text: str, ok: bool = True,
+                   rnd: int | None = None) -> RedirectResponse:
+    """Back to /schedule with one result line for staff, at the round acted on."""
+    request.session[SCHEDULE_RESULT] = {"text": text[:300], "ok": bool(ok)}
+    anchor = f"#round-{rnd}" if rnd is not None else ""
+    return RedirectResponse(str(request.url_for("schedule")) + anchor, status_code=303)
 
 
 @router.get("/schedule", name="schedule")
@@ -40,8 +51,9 @@ def _schedule_view(request: Request, echo: dict | None = None, code: int = 200):
     ctx.update(
         matches=matches,
         rounds=rounds,
-        timetable=sched.saturday_timetable(plan=plan),
+        timetable=sched.display_timetable(plan),
         round_times=sched.round_times(plan=plan),
+        result=request.session.pop(SCHEDULE_RESULT, None) if ctx["is_admin"] else None,
         round_states=weekend.round_states(matches, weekend.group_day()),
         weekend=weekend.stages(ctx["is_admin"], matches),
         comp_maps=sched.map_pool(),
@@ -259,3 +271,46 @@ async def set_round_map(request: Request):
     sched.set_round_map(rnd, map_name)
     admin_audit.log_request(request, "schedule_round_map", f"round:{rnd}", None, map_name)
     return RedirectResponse(url=request.url_for("schedule"), status_code=303)
+
+
+@router.post("/admin/schedule/round-time", name="schedule_set_round_time")
+async def set_round_time(request: Request):
+    """Staff: move one group round's start. An empty time puts it back on the
+    timetable. Only that round moves; its match times shift with it."""
+    auth.require_admin(request)
+    f = await request.form()
+    rnd = parse.as_int(f.get("round"))
+    if rnd is None:
+        raise HTTPException(400, "round required")
+    base = sched.round_times(plan=sched.slot_plan(), moved=False)
+    if rnd not in base:
+        return _schedule_back(request, f"There is no Round {rnd} in this draw.", ok=False)
+    current = sched.round_starts()
+    was = sched.moved_label(base[rnd], current[rnd]) if rnd in current else base[rnd]
+    raw = (f.get("start") or "").strip()
+    start = sched.parse_clock(raw) if raw else None
+    if raw and start is None:
+        return _schedule_back(request, f"{raw[:20]!r} is not a time. Type it as 13:30 or "
+                                       "1:30 PM.", ok=False, rnd=rnd)
+    if start is not None and sched.moved_label(base[rnd], start) == base[rnd]:
+        start = None  # the timetable's own time: same as clearing
+    starts = dict(current)
+    if start is None:
+        if rnd not in current:
+            return _schedule_back(request, f"Round {rnd} already runs at its timetable time, "
+                                           f"{base[rnd]}.", ok=False, rnd=rnd)
+        del starts[rnd]
+        now, how = base[rnd], " (back on the timetable)"
+    else:
+        if current.get(rnd) == start:
+            return _schedule_back(request, f"Round {rnd} already starts at that time.",
+                                  ok=False, rnd=rnd)
+        starts[rnd] = start
+        now, how = sched.moved_label(base[rnd], start), ""
+    value = json.dumps({str(k): v for k, v in sorted(starts.items())})
+    db.execute_all([
+        seeding.set_setting_stmt(sched.round_starts_key(), value),
+        admin_audit.stmt_request(request, "schedule_round_time", f"round:{rnd}", was, now),
+    ])
+    return _schedule_back(request, f"Round {rnd} now runs {now}{how}. Its matches moved with "
+                                   "it; post the change in News if teams need telling.", rnd=rnd)

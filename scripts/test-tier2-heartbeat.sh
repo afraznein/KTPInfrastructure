@@ -109,7 +109,7 @@ mk_listeners() {  # $1 = count, $2 = ppid of the first one (default 4242)
     {
         echo "  PID  PPID COMMAND"
         for i in $(seq 1 "$n"); do
-            echo "$((1000 + i)) $ppid /opt/ktp-tier2-runner/actions-runner/bin/Runner.Listener run"
+            echo "$((1000 + i)) $ppid $T/r1/bin/Runner.Listener run"
             ppid=1
         done
     } > "$T/ps-out"
@@ -127,6 +127,31 @@ esac
 EOF
 chmod +x "$T/bin/ps"
 mk_listeners 1
+
+# Runner dirs and a systemctl stub. The first runner is required and starts
+# healthy; the second is optional and absent until a case installs it. An unknown
+# unit answers `inactive`, as the real systemctl does.
+U1="actions.runner.afraznein-KTPInfrastructure.ktp-tier2-neindataatl.service"
+U2="actions.runner.afraznein-KTPInfrastructure.ktp-tier2-neindataatl-2.service"
+mkdir -p "$T/svc"
+cat > "$T/bin/systemctl" <<EOF
+#!/usr/bin/env bash
+cat "$T/svc/\${*: -1}" 2>/dev/null || echo inactive
+EOF
+chmod +x "$T/bin/systemctl"
+mk_svc() { echo "$2" > "$T/svc/$1"; }   # $1 = unit, $2 = is-active answer
+mk_runner() {  # $1 = dir, $2 = age in seconds of its newest job log ("-" = none)
+    mkdir -p "$1/_diag"; rm -f "$1"/_diag/Worker_*.log; touch "$1/.runner"
+    [ "$2" = "-" ] || touch -d "@$(( $(date +%s) - $2 ))" "$1/_diag/Worker_20261210-000000-utc.log"
+}
+mk_runner "$T/r1" 3600; mk_svc "$U1" active
+add_r2_listeners() {  # $1 = count; appends to whatever mk_listeners staged
+    local i
+    for i in $(seq 1 "$1"); do echo "$((2000 + i)) 4343 $T/r2/bin/Runner.Listener run" >> "$T/ps-out"; done
+}
+install_r2() { mk_runner "$T/r2" 3600; mk_svc "$U2" active; mk_listeners 1; add_r2_listeners 1; }
+remove_r2()  { rm -rf "$T/r2" "$T/svc/$U2"; mk_listeners 1; }
+
 mk_parent() { echo "${1:-bash}" > "$T/ps-parent"; }   # what launched us
 mk_parent bash
 
@@ -143,6 +168,7 @@ run_hb_env() {  # env: STATE preloaded by caller
     KTP_TIER2_MARKER="$T/marker" \
     KTP_TIER2_MARKER_PREPROD="$T/marker-preprod" \
     KTP_TIER2_HEARTBEAT_STATE="$T/state" \
+    KTP_TIER2_RUNNERS="${KTP_TIER2_RUNNERS:-ktp-tier2-neindataatl:$T/r1 ktp-tier2-neindataatl-2:$T/r2:optional}" \
     KTP_TIER2_DRIFT_CHECKER="$T/checker" \
     KTP_AGGREGATOR_ENV="$T/agg.env" \
     KTP_AGGREGATOR_PY="$T/bin/py" \
@@ -463,7 +489,7 @@ echo "== 15. other runners on the box are not this runner's duplicates =="
 mk_marker success 3600; mk_checker 0 "in sync"; rm -f "$T/state"
 {
     echo "  PID  PPID COMMAND"
-    echo "1001 4242 /opt/ktp-tier2-runner/actions-runner/bin/Runner.Listener run --startuptype service"
+    echo "1001 4242 $T/r1/bin/Runner.Listener run --startuptype service"
     echo "2001 5252 /opt/ktp-ops-runner/actions-runner/bin/Runner.Listener run --startuptype service"
     echo "3001 6262 /opt/ktp-ci-runner/actions-runner/bin/Runner.Listener run --startuptype service"
 } > "$T/ps-out"
@@ -476,6 +502,88 @@ rm -f "$T/state"
 out="$(KTP_TIER2_LISTENER_PATTERN=Runner.Listener run_hb)"
 check "control: a bare pattern sees all three" "DUPLICATE runner listener" "$(cat "$T/last-payload.json")"
 mk_listeners 1
+
+echo "== 16. a second runner is watched on its own, and only once it exists =="
+# Both runners share the label and the run marker, so the marker stays fresh on
+# runner 1's jobs while runner 2 is dead. Before it is installed it must not page.
+mk_marker success 3600; mk_checker 0 "in sync"; remove_r2; rm -f "$T/state"
+out="$(run_hb)"
+p="$(cat "$T/last-payload.json")"
+check "absent optional runner is healthy"    "$HEALTHY_MARKER" "$p"
+check "and is named as not installed"        "ktp-tier2-neindataatl-2\`: not installed (optional)" "$p"
+check "key unchanged from one runner"        "main=ok,preprod=ok,listeners=1|" "$(cat "$T/state")"
+
+echo "== 16b. installed and healthy: watched, and still green =="
+install_r2; rm -f "$T/state"
+out="$(run_hb)"
+p="$(cat "$T/last-payload.json")"
+check "two healthy runners are healthy"      "$HEALTHY_MARKER" "$p"
+check "runner 2's service is reported"       "ktp-tier2-neindataatl-2\`: service active" "$p"
+check "runner 2's listener counted apart"    "ktp-tier2-neindataatl-2\` listeners: 1 (expected 1)" "$p"
+check "runner 1's count excludes runner 2's" "listeners: 1 (expected 1)" "$p"
+check "a healthy runner adds nothing to key" "main=ok,preprod=ok,listeners=1|" "$(cat "$T/state")"
+
+echo "== 16c. runner 2's service down while the marker is green =="
+mk_svc "$U2" failed
+out="$(run_hb)"
+p="$(cat "$T/last-payload.json")"
+check "headline names the dead runner"       "runner service down: ktp-tier2-neindataatl-2" "$p"
+check "body says what state it is in"        "is **failed**" "$p"
+check "runner 1 still reported healthy"      "ktp-tier2-neindataatl\`: service active" "$p"
+check "key names runner 2's fault"           "ktp-tier2-neindataatl-2[svc=failed]" "$(cat "$T/state")"
+
+echo "== 16d. and its recovery is announced =="
+mk_svc "$U2" active
+out="$(run_hb)"
+check "recovered" "recovered" "$(cat "$T/last-payload.json")"
+
+echo "== 16e. runner 2's listener: absent and duplicate, each counted on its own =="
+mk_listeners 1; rm -f "$T/state"
+out="$(run_hb)"
+check "missing runner 2 listener alerts"     "no runner listener" "$(cat "$T/last-payload.json")"
+check "and the key names it"                 "ktp-tier2-neindataatl-2[listeners=0]" "$(cat "$T/state")"
+mk_listeners 1; add_r2_listeners 2; rm -f "$T/state"
+out="$(run_hb)"
+p="$(cat "$T/last-payload.json")"
+check "duplicate runner 2 listener alerts"   "DUPLICATE runner listener" "$p"
+check "runner 1 is not blamed for it"        "listeners: 1 (expected 1)" "$p"
+mk_listeners 1; add_r2_listeners 1
+
+echo "== 16f. a runner that stops taking jobs, while the other keeps the marker fresh =="
+mk_runner "$T/r2" 400000; rm -f "$T/state"
+out="$(run_hb)"
+p="$(cat "$T/last-payload.json")"
+check "idle runner is named"                 "has not taken a job: ktp-tier2-neindataatl-2" "$p"
+check "the marker is still green"            "main: healthy" "$p"
+check "key records it"                       "ktp-tier2-neindataatl-2[jobs=stale]" "$(cat "$T/state")"
+# Control: same age on runner 1's log and none on runner 2's would alert on runner 1.
+mk_runner "$T/r2" 3600; rm -f "$T/state"
+out="$(run_hb)"
+check "control: a fresh job log is healthy"  "$HEALTHY_MARKER" "$(cat "$T/last-payload.json")"
+
+echo "== 16g. just registered, no job yet: dated from registration, not alerted =="
+mk_runner "$T/r2" -; rm -f "$T/state"
+out="$(run_hb)"
+check "new runner is healthy"                "$HEALTHY_MARKER" "$(cat "$T/last-payload.json")"
+touch -d "@$(( $(date +%s) - 400000 ))" "$T/r2/.runner"; rm -f "$T/state"
+out="$(run_hb)"
+check "but not forever"                      "jobs=stale" "$(cat "$T/state")"
+mk_runner "$T/r2" 3600
+
+echo "== 16h. runner 1's service down outranks the failed leg it causes =="
+mk_marker failure 3600; mk_svc "$U1" inactive; rm -f "$T/state"
+out="$(run_hb)"
+p="$(cat "$T/last-payload.json")"
+check "service is the headline"              "runner service down: ktp-tier2-neindataatl" "$p"
+check "the failed leg still rides along"     "did not succeed" "$p"
+mk_svc "$U1" active
+
+echo "== 16i. uninstalling runner 2 (the rollback) does not page =="
+mk_marker success 3600; install_r2; rm -f "$T/state"
+run_hb >/dev/null
+remove_r2
+out="$(run_hb)"
+check "silent: same healthy key" "state=ok (unchanged)" "$out"
 
 echo
 echo "passed $pass, failed $fail"

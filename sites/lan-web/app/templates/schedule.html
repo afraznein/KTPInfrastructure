@@ -15,6 +15,11 @@
   <input name="map" list="comp-maps" value="{{ rmap or '' }}" placeholder="round map" aria-label="Map for round {{ rnum }}" style="width:8rem;font-size:12px;">
   <button type="submit" style="font-size:11px;">Set round map</button>
 </form>
+<form method="post" action="{{ url_for('schedule_set_round_time') }}" style="display:flex;gap:4px;align-items:center;">
+  <input type="hidden" name="round" value="{{ rnum }}">
+  <input name="start" type="time" aria-label="Start time for round {{ rnum }}" style="font-size:12px;">
+  <button type="submit" style="font-size:11px;">Set start</button>
+</form>
 {% endif %}{% endset %}
       {%- if state == 'done' %}
       <details class="sched-round-block sched-done" id="round-{{ rnum }}">
@@ -94,6 +99,7 @@
       {% if preview %}<div class="preview-banner">Preview: sample data, not real results</div>{% endif %}
       {% include "_form_error.html" %}
       {% include "_result_notices.html" %}
+      {% if result %}<p role="{{ 'status' if result.ok else 'alert' }}" style="color:var({{ '--olive' if result.ok else '--alert' }});">{{ result.text }}</p>{% endif %}
 
     {% if is_admin and matches %}
     <div class="callout sched-staff">

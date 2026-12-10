@@ -383,8 +383,13 @@ async def register_player_remove(request: Request):
     if not (rs := reg.roster_status())["open"]:
         return await _captain_page_off_loop(request, me, rs["reason"], code=400)
     pid = parse.as_int(f.get("player_id"))
-    if pid is not None:
-        team_exit.remove(request, mine["team_id"], pid)
+    gone = team_exit.remove(request, mine["team_id"], pid) if pid is not None else None
+    if gone:
+        await run_in_threadpool(
+            notify.notify_user, gone["discord_id"],
+            f"Your captain took you off **{notify.md(mine['team_name'])}** for "
+            f"{config.edition_name(settings)}. You are free to join another team or list "
+            "yourself as a free agent.")
     return RedirectResponse(request.url_for("register_team"), status_code=303)
 
 
@@ -401,7 +406,13 @@ async def register_withdraw(request: Request):
     if team_exit.in_draw(t["id"]):
         return await _captain_page_off_loop(request, me, "Your team is already seeded or in the draw. "
                                           "Ask staff to withdraw it.", code=400)
+    players = team_exit.roster(t["id"])
     team_exit.withdraw(request, t)
+    if reg.team(t["id"]) is None:
+        await run_in_threadpool(
+            notify.notify_users, [p["discord_id"] for p in players if not p["is_captain"]],
+            f"Your captain withdrew **{notify.md(t['name'])}** from {config.edition_name(settings)}. "
+            "You are free to join another team or list yourself as a free agent.")
     return RedirectResponse(request.url_for("register_team"), status_code=303)
 
 
@@ -437,13 +448,22 @@ async def register_hand_over(request: Request):
         return await _captain_page_off_loop(request, me, rs["reason"], code=400)
     pid = parse.as_int(f.get("player_id"))
     to = db.query_one(
-        "SELECT id, display_name FROM lan_players WHERE id=%s AND team_id=%s AND edition=%s "
+        "SELECT id, display_name, discord_id FROM lan_players WHERE id=%s AND team_id=%s AND edition=%s "
         "AND is_captain=0 AND discord_id IS NOT NULL",
         (pid, mine["team_id"], settings.edition)) if pid is not None else None
     if to is None:
         return await _captain_page_off_loop(request, me, "Pick a player on your roster who has signed in "
                                           "with Discord.", code=400)
     team_exit.hand_over(request, mine["team_id"], mine, to)
+    # The hand-over can lose a race with a leave; only the player who holds it is told.
+    now = db.query_one("SELECT is_captain FROM lan_players WHERE id=%s AND edition=%s",
+                       (to["id"], settings.edition))
+    if now and now["is_captain"]:
+        await run_in_threadpool(
+            notify.notify_user, to["discord_id"],
+            f"**{notify.md(mine['display_name'])}** made you captain of "
+            f"**{notify.md(mine['team_name'])}** for {config.edition_name(settings)}. "
+            f"Manage the team at {request.url_for('register_team')}")
     return RedirectResponse(request.url_for("register_team"), status_code=303)
 
 
@@ -575,7 +595,7 @@ def admin_registration_csv(request: Request):
     auth.require_admin(request)
     teams = reg.admin_teams()
     paid.annotate(teams)
-    body = reg.export_csv(teams)
+    body = reg.export_csv(teams, reg.export_marks())
     return Response(body, media_type="text/csv; charset=utf-8", headers={
         "Content-Disposition": f'attachment; filename="registration-{settings.edition}.csv"',
         "Cache-Control": "no-store"})
