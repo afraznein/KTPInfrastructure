@@ -11,4 +11,6 @@
   `amx_ktp_test_tech_unpause` and asserts the pause cleared.
 - The autouse pre-test reset reads `amx_ktp_test_get_state` and fails any test that
   starts with `p=1`, after unpausing so one leak costs one red test.
+- Dropped test_11's xfail: it passes once it no longer starts paused, and the xfail
+  also swallowed the new guard's setup failure.
 - Corrected the conftest comments that said a paused engine answers no rcon.
