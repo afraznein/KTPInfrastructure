@@ -96,6 +96,14 @@ def recent(limit: int = 50, offset: int = 0, action: str = "", target: str = "",
     )
 
 
+def all_rows(action: str = "", target: str = "") -> list[dict]:
+    """Every row under the page's filter, oldest first, for the export."""
+    where, params = _filter(action, target)
+    return db.query_all(
+        "SELECT id, actor, actor_name, action, target, old_value, new_value, at "
+        f"FROM lan_admin_audit{where} ORDER BY id", tuple(params))
+
+
 def count(action: str = "", target: str = "") -> int:
     where, params = _filter(action, target)
     r = db.query_one(f"SELECT COUNT(*) AS n FROM lan_admin_audit{where}", tuple(params))
@@ -148,6 +156,7 @@ LABELS = {
     "schedule_round_map": "Set a round's map", "schedule_round_time": "Moved a round's start",
     "schedule_set_draw": "Chose the draw",
     "schedule_station": "Set a group match server", "seeds_compute": "Locked seeds",
+    "seeds_set": "Set the seeds by hand",
     "staff_add": "Added staff", "staff_remove": "Removed staff", "staff_row_clear": "Cleared a staff row",
     "station_add": "Added a server", "station_delete": "Deleted a server", "station_edit": "Edited a server",
     "stream_delete": "Deleted a stream", "team_add": "Added a team", "team_approve": "Approved team",

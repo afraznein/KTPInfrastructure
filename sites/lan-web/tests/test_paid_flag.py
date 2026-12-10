@@ -246,3 +246,26 @@ def test_the_export_adds_no_payment_column(client, sdb, cfg, roster):
     header = client.get("/admin/registration.csv").text.split("\n")[0].split(",")
     assert header[-2:] == ["paid", "paid_at"]
     assert [c for c in header if PAYMENT_WORDS.search(c)] == []
+
+
+def test_the_export_says_everything_staff_know_about_each_player(client, sdb, cfg, roster):
+    sdb.execute("UPDATE lan_teams SET approved_at='2027-05-02 10:00:00', approved_by=?", (ADMIN,))
+    sdb.execute("UPDATE lan_players SET accepted_rules_at='2027-05-01 09:00:00', "
+                "checked_in_at='2027-06-11 13:00:00', steam_verified_at='2027-05-01 09:05:00' "
+                "WHERE id=?", (roster["joiner"],))
+    sign_in(client, ADMIN)
+    toggle(client, roster["joiner"])
+    team = sdb.one("SELECT registered_at FROM lan_teams")
+    rows = {r["alias"]: r for r in _export_rows(client)}
+    j = rows["joiner"]
+    assert (j["rules_accepted_at"], j["checked_in_at"], j["steam_verified_at"]) == (
+        "2027-05-01 09:00:00", "2027-06-11 13:00:00", "2027-05-01 09:05:00")
+    assert j["paid_marked_by"] == str(ADMIN)
+    assert (j["team_registered_at"], j["team_approved_at"], j["team_approved_by"]) == (
+        str(team["registered_at"]), "2027-05-02 10:00:00", str(ADMIN))
+    cap = rows["cap"]
+    assert cap["checked_in_at"] == "" and cap["rules_accepted_at"] != "" and cap["paid_marked_by"] == ""
+    # A waiting invite has no player row, so nothing per-player, but its team's times.
+    w = rows["waiting"]
+    assert w["checked_in_at"] == w["rules_accepted_at"] == w["paid_marked_by"] == ""
+    assert w["team_approved_by"] == str(ADMIN)
