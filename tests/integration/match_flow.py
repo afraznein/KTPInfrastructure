@@ -189,7 +189,7 @@ class MatchDriver:
         if baseline is None:
             time.sleep(scaled(0.5))
             return
-        # A paused engine runs no tasks (test_11 leaves one paused), so this
+        # A paused engine runs no tasks (a leaked tech pause), so this
         # warns instead of failing: callers got no wait at all before.
         try:
             wait_for_log_substring(

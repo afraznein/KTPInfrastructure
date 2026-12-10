@@ -171,6 +171,18 @@ def test_8_ktp_match_start_log_message_line(hlds):
 # amx_ktp_test_tech_unpause rcons).
 
 
+@pytest.fixture
+def unpause_after(hlds):
+    """Undo a test's tech pause. The pre-test reset leaves the pause alone, and
+    a paused engine runs no tasks, so a leaked pause silences every later test."""
+    yield
+    driver = MatchDriver(hlds)
+    driver.tech_unpause()
+    assert driver.get_state().is_paused is False, (
+        "teardown: amx_ktp_test_tech_unpause did not clear the pause"
+    )
+
+
 def _await_initial_create_post(relay, *, timeout: float) -> None:
     """Wait for the CREATE POST that fires from task_deferred_discord_fwd
     ~200ms after advance_live (KTPMatchHandler.sma:7414). Tests 10/11 take
@@ -189,7 +201,7 @@ def _await_initial_create_post(relay, *, timeout: float) -> None:
     )
 
 
-def test_10_tech_pause_emits_no_discord_traffic(hlds, discord_relay):
+def test_10_tech_pause_emits_no_discord_traffic(hlds, discord_relay, unpause_after):
     """Negative-path: firing tech pause must NOT cause any Discord POST.
 
     Production pause is HUD-only (KTPMatchHandler.sma:2891 execute_pause
@@ -256,7 +268,7 @@ def test_10_tech_pause_emits_no_discord_traffic(hlds, discord_relay):
     "tracked separately from the HUD/Tier-2-modernization work.",
     strict=False,
 )
-def test_11_tech_unpause_emits_no_discord_traffic(hlds, discord_relay):
+def test_11_tech_unpause_emits_no_discord_traffic(hlds, discord_relay, unpause_after):
     """Sibling to test 10 — unpause must also NOT cause any Discord POST.
 
     Production unpause is HUD-only (KTPMatchHandler.sma:2814 ktp_unpause_now
