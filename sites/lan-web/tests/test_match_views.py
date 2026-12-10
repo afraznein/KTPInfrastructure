@@ -247,9 +247,16 @@ def test_the_bracket_has_a_list_by_round_for_phones(client, playoffs):
     lay = bracket.layout_for(10)
     assert '<section class="bkt-list"' in page
     assert page.count('<li class="bkt-li">') == len(lay["matches"])
-    assert "The full tree is below; it scrolls sideways." in page
+    # The trees sit behind a no-script toggle on a phone, after the list.
+    toggle = page.index('<input type="checkbox" id="bkt-show" class="bkt-show">')
+    assert page.index('<section class="bkt-list"') < toggle < page.index('<div class="bkt-trees">')
+    assert "Show the bracket" in page
+    assert page.index("Championship bracket") > page.index('<div class="bkt-trees">')
+    assert page.index('<div class="bkt-trees">') < page.index("Placement bracket")
     css = re.search(r"@media \(max-width: 700px\) \{(.*?)\}\s*\}", page, re.S).group(1)
     assert ".bkt-list { display:block; }" in css
+    assert ".bkt-trees { display:none; }" in css
+    assert ".bkt-show:checked ~ .bkt-trees { display:block; }" in page
 
 
 def test_the_playoff_rules_fold_away(client, playoffs):
@@ -276,3 +283,11 @@ def test_the_phone_list_holds_every_series_once_for_any_field(client, fake_db, n
     _field(fake_db, n)
     page = client.get("/bracket").text
     assert page.count('<li class="bkt-li">') == len(bracket.layout_for(n)["matches"])
+
+
+def test_team_and_schedule_offer_a_calendar_subscription(client, roster):
+    page = client.get("/team/101").text
+    assert 'href="webcal://testserver/team/101.ics">Subscribe to matches</a>' in page
+    assert 'href="http://testserver/team/101.ics">or download the file</a>' in page
+    page = client.get("/schedule").text
+    assert 'href="webcal://testserver/schedule.ics">Subscribe to the schedule</a>' in page

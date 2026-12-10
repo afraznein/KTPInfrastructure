@@ -27,7 +27,7 @@ def sdb(monkeypatch):
 @pytest.fixture
 def cfg(monkeypatch):
     s = replace(config.settings, edition=NEW, registration_enabled=True, registration_closes="",
-                roster_max=10, team_cap=None, entry_fee="",
+                roster_max=10, team_cap=None, entry_fee="$40 per player",
                 admin_discord_ids=frozenset({ADMIN}))
     for mod in (auth, registration, registration_routes, public, paid):
         monkeypatch.setattr(mod, "settings", s)
@@ -175,7 +175,7 @@ def test_totals_per_team_and_overall(client, sdb, cfg, roster):
     assert by_name == {"Alpha": {"confirmed": 2, "paid": 1, "unpaid": 1},
                        "Bravo": {"confirmed": 1, "paid": 0, "unpaid": 1}}
     page = client.get("/admin/registration").text
-    assert re.search(r"<strong>1</strong> paid · <strong[^>]*>2</strong> unpaid · 3 confirmed", page)
+    assert "Entry fee $40 per player: <strong>1</strong> paid, <strong>2</strong> not paid." in page
 
 
 def test_another_editions_players_stay_out_of_the_totals(client, sdb, cfg, roster):

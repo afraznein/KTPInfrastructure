@@ -170,13 +170,16 @@ def admin_free_agents(request: Request):
                history=roster_history.for_roster([a["steam_id"] for a in agents],
                                                  settings.edition),
                id64_of=roster_history.id64_of,
-               error=request.session.pop("fa_error", None))
+               error=request.session.pop("fa_error", None),
+               done=request.session.pop("fa_done", None))
     return templates.TemplateResponse(request, "admin_free_agents.html", ctx)
 
 
-def _back(request: Request, error: str | None = None) -> RedirectResponse:
+def _back(request: Request, error: str | None = None, done: str | None = None) -> RedirectResponse:
     if error:
         request.session["fa_error"] = error
+    elif done:
+        request.session["fa_done"] = done
     return RedirectResponse(request.url_for("admin_free_agents"), status_code=303)
 
 
@@ -229,15 +232,17 @@ async def admin_free_agent_place(request: Request):
         return _back(request, f"{team['name']} has no free seat ({roster_max} max, "
                               "pending invites included).")
     role = " as a substitute" if is_sub else ""
-    await run_in_threadpool(
+    told = await run_in_threadpool(
         notify.notify_user, agent["discord_id"],
         f"Staff placed you on **{notify.md(team['name'])}**{role} for "
         f"{config.edition_name(settings)}. "
         f"Your team page: {common.outbound_url(request, 'register_team')}")
-    await run_in_threadpool(
+    told_captain = await run_in_threadpool(
         notify.notify_captains, [tid],
         f"Staff placed free agent **{agent['display_name']}** on your roster{role}.")
-    return _back(request)
+    said = ("The player and the captain were told on Discord." if told and told_captain else
+            "Not everyone could be told on Discord; see Captain DMs.")
+    return _back(request, done=f"Placed {agent['display_name']} on {team['name']}{role}. {said}")
 
 
 @router.post("/admin/free-agents/remove", name="admin_free_agent_remove")
@@ -247,10 +252,10 @@ async def admin_free_agent_remove(request: Request):
     aid = parse.as_int(f.get("agent_id"))
     agent = fa.by_id(aid) if aid is not None else None
     if agent is None:
-        return _back(request)
+        return _back(request, "That listing is already gone.")
     db.execute_all([
         ("DELETE FROM lan_free_agents WHERE id=%s AND edition=%s", (aid, settings.edition)),
         admin_audit.stmt_request(request, "free_agent_remove", f"free_agent:{aid}",
                                  agent["display_name"], None),
     ])
-    return _back(request)
+    return _back(request, done=f"Removed {agent['display_name']}'s listing.")

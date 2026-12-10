@@ -12,7 +12,7 @@ from .config import settings
 
 CONFIRMED = "(p.invite_id IS NULL OR i.accepted_at IS NOT NULL)"
 
-_ROWS = ("SELECT p.id, p.team_id, p.paid_at, p.paid_by, "
+_ROWS = ("SELECT p.id, p.team_id, p.display_name, p.paid_at, p.paid_by, "
          f"CASE WHEN {CONFIRMED} THEN 1 ELSE 0 END AS confirmed "
          "FROM lan_players p LEFT JOIN lan_invites i ON i.id = p.invite_id "
          "WHERE p.edition=%s")

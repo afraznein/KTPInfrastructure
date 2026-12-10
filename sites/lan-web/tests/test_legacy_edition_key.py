@@ -64,9 +64,12 @@ def test_a_post_naming_the_retired_key_is_not_redirected():
 
 # ── the migration ─────────────────────────────────────────────────────────
 def _edition_tables():
-    """Every table some migration gives an edition column, read off the files."""
+    """Every table some migration up to 0041 gives an edition column, read off the
+    files. A table created after 0041 never held the old key, so it has nothing to move."""
     tables, current = set(), None
     for f in sorted((ROOT / "migrations").glob("*.sql")):
+        if f.name > MIGRATION.name:
+            continue
         for line in f.read_text(encoding="utf-8").splitlines():
             m = re.search(r"(?:CREATE TABLE(?: IF NOT EXISTS)?|ALTER TABLE)\s+(lan_\w+)", line, re.I)
             if m:

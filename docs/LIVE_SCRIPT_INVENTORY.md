@@ -256,7 +256,7 @@ DRIFT 1, TEMPLATED 1, EXTERNAL 5, MATCH 164 (11 of them RETIRED).
 - `/opt/hlstatsx/scripts/hlstats.pl` `1dfdb069` = `KTPHLStatsX:scripts/hlstats.pl` @ `b2b39a8655` (installed 2026-12-06, read 2026-12-06)
 - `/opt/lan-web/app/__init__.py` `50d47166` = `KTPInfrastructure:sites/lan-web/app/__init__.py` @ `400fc02df7` (new row; deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07)
 - `/opt/lan-web/app/admin_audit.py` `abb2ac84` = `KTPInfrastructure:sites/lan-web/app/admin_audit.py` @ `2ad0119394` (read 2026-12-06); SUPERSEDED by the Staff log action labels until it is deployed and re-read on the host
-- `/opt/lan-web/app/admin_registration_view.py` `4d9babd5` = `KTPInfrastructure:sites/lan-web/app/admin_registration_view.py` @ `fa971d8f29` (deployed 2026-12-07 from `f7f21d9f`, read 2026-12-07)
+- `/opt/lan-web/app/admin_registration_view.py` `4d9babd5` = `KTPInfrastructure:sites/lan-web/app/admin_registration_view.py` @ `fa971d8f29` (deployed 2026-12-07 from `f7f21d9f`, read 2026-12-07); SUPERSEDED by the registration review redesign (result line, kept filter, grouped teams) until it is deployed and re-read on the host
 - `/opt/lan-web/app/admin_runsheet.py` `90a29bce` = `KTPInfrastructure:sites/lan-web/app/admin_runsheet.py` @ `ff550c5b1f` (new row; deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07)
 - `/opt/lan-web/app/announcements.py` `c9462063` = `KTPInfrastructure:sites/lan-web/app/announcements.py` @ `6b0dd4e42d` (new row; deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07)
 - `/opt/lan-web/app/audit.py` `548464d6` = `KTPInfrastructure:sites/lan-web/app/audit.py` @ `7f40a0ba42` (read 2026-12-06)
@@ -273,8 +273,8 @@ DRIFT 1, TEMPLATED 1, EXTERNAL 5, MATCH 164 (11 of them RETIRED).
 - `/opt/lan-web/app/event_field.py` `11d22b76` = `KTPInfrastructure:sites/lan-web/app/event_field.py` @ `b4545b48db` (new row; deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07)
 - `/opt/lan-web/app/forfeits.py` `002b4831` = `KTPInfrastructure:sites/lan-web/app/forfeits.py` @ `7f40a0ba42` (new row; deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07)
 - `/opt/lan-web/app/free_agents.py` `95b55b0f` = `KTPInfrastructure:sites/lan-web/app/free_agents.py` @ `aebff02a6c` (new row; deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07)
-- `/opt/lan-web/app/ics.py` `0e7d64ed` = `KTPInfrastructure:sites/lan-web/app/ics.py` @ `318171e49b` (deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07)
-- `/opt/lan-web/app/identity.py` `c0acaedf` = `KTPInfrastructure:sites/lan-web/app/identity.py` @ `2ad0119394` (new row; deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07)
+- `/opt/lan-web/app/ics.py` `0e7d64ed` = `KTPInfrastructure:sites/lan-web/app/ics.py` @ `318171e49b` (deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07); SUPERSEDED by the event holds and calendar refresh change (#1104) until it is deployed and re-read on the host
+- `/opt/lan-web/app/identity.py` `c0acaedf` = `KTPInfrastructure:sites/lan-web/app/identity.py` @ `2ad0119394` (new row; deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07); SUPERSEDED by the Player identity search (the player list also reads `discord_name`) until it is deployed and re-read on the host
 - `/opt/lan-web/app/main.py` `bb4d1bc2` = `KTPInfrastructure:sites/lan-web/app/main.py` @ `7ae7bec9cb` (deployed 2026-12-07 from `ac5c6c60`, read 2026-12-07); SUPERSEDED by the philly-2027 edition key rename (#1090) until it is deployed and re-read on the host
 - `/opt/lan-web/app/mapskip.py` `1f8e8fbd` = `KTPInfrastructure:sites/lan-web/app/mapskip.py` @ `318171e49b` (deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07)
 - `/opt/lan-web/app/match_reports.py` `dfe948a9` = `KTPInfrastructure:sites/lan-web/app/match_reports.py` @ `5955fabff6` (deployed 2026-12-07 from `ac5c6c60`, read 2026-12-07; new row)
@@ -282,7 +282,7 @@ DRIFT 1, TEMPLATED 1, EXTERNAL 5, MATCH 164 (11 of them RETIRED).
 - `/opt/lan-web/app/match_stats.py` `e9e9648d` = `KTPInfrastructure:sites/lan-web/app/match_stats.py` @ `a12be3e8f9`
 - `/opt/lan-web/app/next_match.py` `3cf5584a` = `KTPInfrastructure:sites/lan-web/app/next_match.py` @ `8e00f30214` (new row; deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07)
 - `/opt/lan-web/app/notify.py` `6bc60ec4` = `KTPInfrastructure:sites/lan-web/app/notify.py` @ `0881b99900` (deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07)
-- `/opt/lan-web/app/paid.py` `bffd2ed0` = `KTPInfrastructure:sites/lan-web/app/paid.py` @ `3de27707df` (new row; deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07)
+- `/opt/lan-web/app/paid.py` `bffd2ed0` = `KTPInfrastructure:sites/lan-web/app/paid.py` @ `3de27707df` (new row; deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07); SUPERSEDED by the registration review redesign (the paid query also reads the player's name) until it is deployed and re-read on the host
 - `/opt/lan-web/app/parse.py` `71f46795` = `KTPInfrastructure:sites/lan-web/app/parse.py` @ `a12be3e8f9`
 - `/opt/lan-web/app/photos.py` `94704e4a` = `KTPInfrastructure:sites/lan-web/app/photos.py` @ `99ed0a1353`
 - `/opt/lan-web/app/placements.py` `bd103845` = `KTPInfrastructure:sites/lan-web/app/placements.py` @ `a12be3e8f9`

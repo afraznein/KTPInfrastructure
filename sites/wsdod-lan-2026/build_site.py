@@ -497,8 +497,7 @@ def home_hero(ed):
         acts.append('<a href="%s">Join the Discord</a>' % _esc(ed["discord"]))
     addr = ed.get("address")
     if addr:
-        acts.append('<a href="%s" target="_blank" rel="noopener">%s (map)</a>'
-                    % (_esc(addr["map_url"]), _esc(addr["text"])))
+        acts.append('<a href="%s">%s</a>' % (_esc(STATIC_ROUTES["venue"]), _esc(addr["text"])))
     if acts:
         out.append('<p class="home-actions">%s</p>' % "\n      ".join(acts))
     out.append(weekend_line(ed["stages"]))
@@ -516,12 +515,23 @@ def home_body(ed):
         if ed.get("unsettled"):
             part.append('<p>%s</p>' % _esc(ed["unsettled"]))
         cols.append("<div>%s</div>" % "\n      ".join(part))
+    feed = ed.get("feed")
     if ed.get("teams_note"):
-        cols.append('<div><h2>Teams so far</h2>\n      <p>%s</p>\n      '
-                    '<p><a href="/teams">All teams</a></p></div>' % _esc(ed["teams_note"]))
+        # The note and the link are what a reader sees until the feed answers,
+        # and all they see if it never does.
+        live = ('<p class="home-count" hidden></p>\n      '
+                '<ul class="home-teams" hidden></ul>\n      ') if feed else ""
+        cols.append('<div%s><h2>Teams so far</h2>\n      %s<p class="home-note">%s</p>\n      '
+                    '<p><a href="/teams">All teams</a></p></div>'
+                    % (' id="home-field" data-feed="%s"' % _esc(feed) if feed else "",
+                       live, _esc(ed["teams_note"])))
     out = []
     if cols:
         out.append('<div class="home-cols">\n    %s\n  </div>' % "\n    ".join(cols))
+    if feed:
+        # Shown only once the feed returns at least one post.
+        out.append('<div class="home-news" id="home-news" hidden><h2>News</h2>\n    '
+                   '<ul></ul>\n    <p><a href="/announcements">All news</a></p></div>')
     last = ed.get("last_year")
     if last:
         out.append('<div class="home-last"><h2>Last year: %s</h2>\n    '
@@ -921,6 +931,12 @@ BRACKET_ROUNDS = [  # the edition module's BKT_ROUNDS, so the same CSS draws it
 ]
 
 
+def _format_words(fmt):
+    """'BO3' -> 'Best of 3'; anything else passes through."""
+    m = re.fullmatch(r"BO(\d+)", fmt or "", re.I)
+    return "Best of %s" % m.group(1) if m else (fmt or "")
+
+
 def _bracket_card(m):
     s = (m.get("series") or "").split("-")
     rows = ""
@@ -928,14 +944,15 @@ def _bracket_card(m):
         rows += ('<div class="bkt-c%s"><span class="bkt-name">%s</span>%s</div>'
                  % (" win" if name == m.get("winner") else "", _esc(name),
                     '<span class="bkt-score">%s</span>' % _esc(s[i]) if len(s) == 2 else ""))
+    fmt = _format_words(m.get("format"))
     if m.get("games"):
-        maps = (m["format"] + " · " if m.get("format") else "") + " · ".join(
+        maps = ", ".join(
             "%s %s–%s" % ((g.get("map") or "?").replace("dod_", ""), g["score"][0], g["score"][1])
             for g in m["games"])
-        rows += '<div class="bkt-maps">%s</div>' % _esc(maps)
-    elif m.get("format") or m.get("series"):
-        rows += '<div class="bkt-maps">%s</div>' % _esc(" · ".join(
-            x for x in (m.get("format"), "game detail not recorded" if m.get("note") else None) if x))
+        rows += '<div class="bkt-maps">%s</div>' % _esc(fmt + ": " + maps if fmt else maps)
+    elif fmt or m.get("series"):
+        rows += '<div class="bkt-maps">%s</div>' % _esc(", ".join(
+            x for x in (fmt, "game detail not recorded" if m.get("note") else None) if x))
     title = ' title="%s"' % _esc(m["note"]) if m.get("note") else ""
     return '<div class="bkt-card"%s>%s</div>' % (title, rows)
 
@@ -957,7 +974,7 @@ def render_bracket_data(ed):
     if ed.get("bracket_note"):
         body += '<p class="status-foot">%s</p>' % _esc(ed["bracket_note"])
     return ('<section id="ed-bracket"><div class="sec-head"><h2>Bracket</h2>'
-            '<span class="meta">Sunday, double elimination</span></div>'
+            '<span class="meta">Played on Sunday, double elimination.</span></div>'
             '<div class="panel"><div class="body">%s</div></div></section>\n' % body)
 
 
@@ -981,7 +998,7 @@ def render_teams_data(ed):
     note = ('<p class="status-foot"><b>Rosters:</b> %s</p>' % _esc(ed["roster_note"])
             if ed.get("roster_note") else "")
     return ('<section id="ed-teams"><div class="sec-head"><h2>Teams</h2>'
-            '<span class="meta">%d teams in finishing order</span></div>'
+            '<span class="meta">%d teams in finishing order.</span></div>'
             '<div class="teamgrid%s">%s</div>%s</section>\n'
             % (len(teams), " podium-lead" if podium else "", cards, note))
 
@@ -1184,7 +1201,7 @@ def build_archive_pages(dist, eid, shell, sections, data, editions, sponsors, ma
             "%s%s%s"
             "<link rel=\"stylesheet\" href=\"%sassets/site.css\">\n"
             "<link rel=\"stylesheet\" href=\"%sassets/chrome.css\">\n"
-            "</head>\n<body data-stats=\"on\" data-edition=\"%s\">\n"
+            "</head>\n<body data-stats=\"on\" data-edition=\"%s\" class=\"arc-page\">\n"
             "%s\n%s\n<script src=\"%sassets/site.js\"></script>\n"
             "<script src=\"%sassets/chrome.js\" defer></script>\n</body>\n</html>\n"
             % (_esc(title), _esc(PAGE[eid][2]),

@@ -143,6 +143,7 @@ def base_ctx(request: Request, active: str = "") -> dict:
         "is_admin": auth.is_admin(request),
         "announcement": announcement,
         "schedule_drawn": drawn,
+        "open_early": _open_early(drawn),
         "auto_refresh": None,  # live pages set seconds; suppressed for admins (mid-edit)
     }
 
@@ -158,17 +159,42 @@ def nav_ctx(request: Request, active: str = "") -> dict:
         except Exception:
             return fallback
 
+    drawn = safe(event_field.schedule_drawn, False)
     return {
         "active_page": active,
         "home": home_url(request),
         "session_user": safe(lambda: auth.session_user(request), None),
         "ident": safe(lambda: auth.current_identity(request), None),
         "is_admin": safe(lambda: auth.is_admin(request), False),
-        "schedule_drawn": safe(event_field.schedule_drawn, False),
+        "schedule_drawn": drawn,
+        "open_early": _open_early(drawn),
     }
 
 
-def held_page(request: Request, ctx: dict, title: str, what: str, tab: str | None = None):
+def open_before_draw() -> list[tuple[str, str, str]]:
+    """Event pages staff have opened ahead of the draw, as (route, label, key) for
+    the header: the two captains' votes, and the check-in desk."""
+    from . import mapskip, seeding
+    from .routes import checkin_routes
+    return ([("seeds", "Seeding", "seeds")] if seeding.poll_is_open() else []) \
+        + ([("mapskip", "Map-skip vote", "mapskip")] if mapskip.poll_is_open() else []) \
+        + ([("checkin", "Check-in", "checkin")] if checkin_routes.is_open() else [])
+
+
+def _open_early(drawn: bool) -> list:
+    if drawn:
+        return []  # the header lists every event page once drawn
+    try:
+        return open_before_draw()
+    except Exception:
+        return []
+
+
+VOTE_NOT_OPEN = "Captains vote here before the draw, once staff open the poll. Nothing to show until then."
+
+
+def held_page(request: Request, ctx: dict, title: str, what: str, tab: str | None = None,
+              note: str = ""):
     """The placeholder an event-weekend page shows the public while the running
     edition has no schedule, or None to render the page as usual.
 
@@ -180,5 +206,5 @@ def held_page(request: Request, ctx: dict, title: str, what: str, tab: str | Non
         ctx["held_for_public"] = True
         return None
     from .templating import templates
-    ctx.update(held_title=title, held_what=what, held_tab=tab)
+    ctx.update(held_title=title, held_what=what, held_tab=tab, held_note=note)
     return templates.TemplateResponse(request, "held.html", ctx)

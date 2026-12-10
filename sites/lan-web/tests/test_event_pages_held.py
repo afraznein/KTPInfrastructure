@@ -127,3 +127,57 @@ def test_map_skip_ballots_are_read_for_the_running_edition_only(sdb, field):
     assert mapskip.get_all_ballots() == {}
     sdb.execute("INSERT INTO lan_map_skip_ballots VALUES (%s, 'dod_avalanche')", (field["approved"],))
     assert mapskip.get_all_ballots() == {field["approved"]: "dod_avalanche"}
+
+
+# The rest of the event-weekend pages are held the same way. The two votes and
+# the check-in desk come before the draw, so each opens when staff open it.
+HELD_TOO = {"/stations": OTHER, "/watch": OTHER,
+            "/checkin": "Staff open check-in when the event starts.",
+            "/seeds": "Captains vote here before the draw, once staff open the poll.",
+            "/mapskip": "Captains vote here before the draw, once staff open the poll."}
+
+
+@pytest.fixture
+def map_ballots(sdb):
+    sdb.conn.execute("CREATE TABLE lan_map_skip_ballots (voting_team_id INTEGER, skip_map TEXT)")
+    sdb.conn.execute("CREATE TABLE lan_streams (id INTEGER, edition TEXT, label TEXT, url TEXT, "
+                     "caster TEXT, live INTEGER, sort_order INTEGER)")
+
+
+@pytest.mark.parametrize("path", sorted(HELD_TOO))
+def test_the_other_event_pages_are_held_too(client, sdb, field, map_ballots, path):
+    _old_event(sdb)
+    r = client.get(path)
+    text = _text(r)
+    assert HELD_TOO[path] in text
+    assert "Old approved" not in text and "Ballots in" not in text and "Tune In" not in text
+    assert re.findall(r"<h1[^>]*>([^<]+)</h1>", r.text.split("<main", 1)[1])  # one plain heading
+
+
+@pytest.mark.parametrize("path", sorted(HELD_TOO))
+def test_staff_get_the_other_event_pages_before_the_draw(client, sdb, field, map_ballots, monkeypatch, path):
+    monkeypatch.setattr(auth, "is_admin", lambda request: True)
+    assert HELD_TOO[path] not in _text(client.get(path))
+
+
+@pytest.mark.parametrize("setting, path, label", [
+    ("poll_open", "/seeds", "Seeding"),
+    ("map_skip_poll_open", "/mapskip", "Map-skip vote"),
+    ("checkin_open:" + NEW, "/checkin", "Check-in"),
+])
+def test_an_open_vote_or_desk_opens_its_page_and_lists_it(client, sdb, field, map_ballots, edition,
+                                                         setting, path, label):
+    teams_page = client.get("/teams")
+    assert f'href="http://testserver{path}"' not in teams_page.text
+    seeding.set_setting(setting, "1")
+    assert HELD_TOO[path] not in _text(client.get(path))
+    nav = _nav(client.get("/teams"))
+    assert f'href="http://testserver{path}">{label}</a>' in nav
+    assert 'href="http://testserver/stations"' not in nav  # only what is open, not the weekend row
+
+
+def test_the_map_skip_vote_counts_the_rounds_this_field_plays(client, sdb, field, map_ballots):
+    seeding.set_setting("map_skip_poll_open", "1")
+    text = _text(client.get("/mapskip"))
+    assert "Saturday runs only 6 matches" not in text
+    assert re.search(r"The group stage plays \d+ rounds, one map each", text)

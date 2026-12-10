@@ -546,17 +546,24 @@ def admin_registration(request: Request):
     flagged = sum(1 for h in history["players"].values()
                   if roster_history.suspended(h["league"]))
     fee = paid.annotate(teams)
+    status = reg.status()
+    view = admin_registration_view
     for t in teams:
         t["short"] = reg.short_of(len(t["players"]))
-    view = admin_registration_view
+        t["flags"] = view.flags(t, history)
+    fee_on = bool(status["entry_fee"])
     show = request.query_params.get("show") or "all"
-    show = show if show in view.SHOWS else "all"
+    show = show if show in view.shows(fee_on) else "all"
     q = (request.query_params.get("q") or "").strip()[:80]
-    ctx.update(reg=reg.status(), teams=view.pick(teams, q, show), all_teams=len(teams), fee=fee,
-               seats=reg.seats(), q=q, show=show, shows=view.SHOWS, when=view.when,
+    picked = view.pick(teams, q, show)
+    ctx.update(reg=status, teams=picked, groups=view.groups(picked), counts=view.counts(teams),
+               all_teams=len(teams), fee=fee, fee_on=fee_on, show_labels=view.SHOW_LABELS,
+               seats=reg.seats(), q=q, show=show, shows=view.shows(fee_on), when=view.when,
                known=view.names(teams), reason_max=view.REASON_MAX, db_clock=view.db_clock(),
                history=history, id64_of=roster_history.id64_of, league_flagged=flagged,
                links=request.session.pop(FLASH, None) or [],
+               result=request.session.pop(view.RESULT, None),
+               opened=parse.as_int(request.query_params.get("open")),
                confirmed=sum(len(t["players"]) for t in teams),
                invited=sum(len(t["invites"]) for t in teams))
     ctx["is_master"] = auth.is_master_admin(request)
@@ -574,8 +581,15 @@ def admin_registration_csv(request: Request):
         "Cache-Control": "no-store"})
 
 
-def _back(request: Request) -> RedirectResponse:
-    return RedirectResponse(request.url_for("admin_registration"), status_code=303)
+def _back(request: Request, f=None, text: str = "", ok: bool = True,
+          anchor: str = "") -> RedirectResponse:
+    """Back to the staff page with the search and filter kept, a result line, and
+    the row that was acted on."""
+    if text:
+        team = parse.as_int(anchor[5:]) if anchor.startswith("team-") else None
+        admin_registration_view.say(request.session, text, ok, team)
+    return RedirectResponse(admin_registration_view.back_url(
+        str(request.url_for("admin_registration")), f, anchor), status_code=303)
 
 
 @router.post("/admin/registration/approve", name="admin_registration_approve")
@@ -587,8 +601,10 @@ async def admin_registration_approve(request: Request):
     if not t or not t["registered_by"]:
         raise HTTPException(400, "No such registered team in this edition.")
     approve = bool(f.get("approve"))
+    here = f"team-{tid}"
     if approve == bool(t["approved_at"]):
-        return _back(request)
+        return _back(request, f, f"Not done: {t['name']} is already "
+                                 f"{'approved' if approve else 'waiting for approval'}.", False, here)
     why = common.clean_text(f.get("reason"), admin_registration_view.REASON_MAX)
     if not approve and not why:
         raise HTTPException(400, "Say why the team goes back to pending; the captain is told.")
@@ -608,8 +624,14 @@ async def admin_registration_approve(request: Request):
     else:
         msg = (f"**{notify.md(t['name'])}** is back to awaiting approval for {edition}. "
                f"Staff gave this reason: {notify.md(why)}")
-    await run_in_threadpool(notify.notify_captains, [tid], msg)
-    return _back(request)
+    told = await run_in_threadpool(notify.notify_captains, [tid], msg)
+    if approve:
+        said = (f"Approved {t['name']}. The captain was told on Discord." if told else
+                f"Approved {t['name']}. The captain could not be told on Discord; see Captain DMs.")
+    else:
+        said = (f"Sent {t['name']} back to waiting. The captain was told your reason." if told else
+                f"Sent {t['name']} back to waiting. The captain could not be told on Discord.")
+    return _back(request, f, said, True, here)
 
 
 @router.post("/admin/registration/rename", name="admin_registration_rename")
@@ -622,8 +644,10 @@ async def admin_registration_rename(request: Request):
         raise HTTPException(400, "No such team in this edition.")
     # The name staff saw on the page: a captain who asks again in between is not confirmed blind.
     seen_name, seen_tag = f.get("pending_name") or "", f.get("pending_tag") or ""
+    here = f"team-{tid}"
     if t["pending_name"] is None or (t["pending_name"], t["pending_tag"] or "") != (seen_name, seen_tag):
-        return _back(request)
+        return _back(request, f, "Not done: that rename request has changed or is gone. Look again.",
+                     False, here)
     confirm = bool(f.get("confirm"))
     was, asked = reg.shown_name(t["name"], t["tag"]), reg.shown_name(seen_name, seen_tag or None)
     where = ("id=%s AND edition=%s AND pending_name=%s AND COALESCE(pending_tag, '')=%s")
@@ -651,7 +675,8 @@ async def admin_registration_rename(request: Request):
         msg = (f"Staff did not accept the new name **{asked}**; your team stays **{was}** "
                f"for {edition}. Ask them if you were not expecting this.")
     await run_in_threadpool(notify.notify_captains, [tid], msg)
-    return _back(request)
+    said = f"Renamed {was} to {asked}." if confirm else f"Kept the name {was}; the rename was turned down."
+    return _back(request, f, said, True, here)
 
 
 @router.post("/admin/registration/invite/resend", name="admin_invite_resend")
@@ -666,7 +691,8 @@ async def admin_invite_resend(request: Request):
         request, "invite_resend", f"invite:{row['id']}", None,
         f"team:{row['team_id']} {row['label']}")])
     _flash(request, row["label"], _invite_url(request, raw))
-    return _back(request)
+    return _back(request, f, f"Made a new link for {row['label']}. The old one stops working.",
+                 True, f"team-{row['team_id']}")
 
 
 @router.post("/admin/registration/invite/remove", name="admin_invite_remove")
@@ -679,11 +705,12 @@ async def admin_invite_remove(request: Request):
         "AND accepted_at IS NULL AND revoked_at IS NULL", (iid, settings.edition)) \
         if iid is not None else None
     if row is None:
-        return _back(request)
+        return _back(request, f, "Not done: that invite is no longer waiting.", False)
     db.execute_all([
         ("UPDATE lan_invites SET revoked_at=NOW(), revoked_by=%s WHERE id=%s "
          "AND accepted_at IS NULL AND revoked_at IS NULL", (int(me), iid)),
         admin_audit.stmt_request(request, "invite_remove", f"invite:{iid}",
                                  f"team:{row['team_id']} {row['label']}", None),
     ])
-    return _back(request)
+    return _back(request, f, f"Removed the invite {row['label']}. Its link stops working.",
+                 True, f"team-{row['team_id']}")
