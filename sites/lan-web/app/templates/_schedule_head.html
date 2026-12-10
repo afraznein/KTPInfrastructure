@@ -4,6 +4,7 @@
   <h1 class="chapter-title">Schedule</h1>
   {% if sched_tab == 'schedule' and not held_tab %}{% set _cal = url_for('schedule_ics')|string %}<span class="sched-ics"><a href="{{ _cal|webcal }}">Subscribe to the schedule</a> <a class="cal-file" href="{{ _cal }}">or download the file</a></span>{% endif %}
 </div>
+{% if not held_tab %}{% include "_weekend_line.html" %}{% endif %}
 <nav class="sched-tabs" aria-label="Schedule">
   <a href="{{ url_for('schedule') }}"{% if sched_tab == 'schedule' %} aria-current="page"{% endif %}>Group stage</a>
   <a href="{{ url_for('bracket') }}"{% if sched_tab == 'bracket' %} aria-current="page"{% endif %}>Playoffs</a>
