@@ -515,12 +515,23 @@ def home_body(ed):
         if ed.get("unsettled"):
             part.append('<p>%s</p>' % _esc(ed["unsettled"]))
         cols.append("<div>%s</div>" % "\n      ".join(part))
+    feed = ed.get("feed")
     if ed.get("teams_note"):
-        cols.append('<div><h2>Teams so far</h2>\n      <p>%s</p>\n      '
-                    '<p><a href="/teams">All teams</a></p></div>' % _esc(ed["teams_note"]))
+        # The note and the link are what a reader sees until the feed answers,
+        # and all they see if it never does.
+        live = ('<p class="home-count" hidden></p>\n      '
+                '<ul class="home-teams" hidden></ul>\n      ') if feed else ""
+        cols.append('<div%s><h2>Teams so far</h2>\n      %s<p class="home-note">%s</p>\n      '
+                    '<p><a href="/teams">All teams</a></p></div>'
+                    % (' id="home-field" data-feed="%s"' % _esc(feed) if feed else "",
+                       live, _esc(ed["teams_note"])))
     out = []
     if cols:
         out.append('<div class="home-cols">\n    %s\n  </div>' % "\n    ".join(cols))
+    if feed:
+        # Shown only once the feed returns at least one post.
+        out.append('<div class="home-news" id="home-news" hidden><h2>News</h2>\n    '
+                   '<ul></ul>\n    <p><a href="/announcements">All news</a></p></div>')
     last = ed.get("last_year")
     if last:
         out.append('<div class="home-last"><h2>Last year: %s</h2>\n    '
