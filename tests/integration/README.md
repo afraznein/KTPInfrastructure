@@ -242,9 +242,10 @@ older core they must fail.
 ## Test surface — quit right after a map change
 
 `test_shutdown_after_changelevel.py` boots its own `hlds_linux` (not the
-session server), sends `changelevel`, then sends `quit` as soon as the
-changelevel reply arrives, so the quit lands in the first frames after the
-load. That is the order that crashed a fleet instance at a nightly restart
+session server), sends `changelevel` over rcon, then types `quit` on the
+server's console as soon as the changelevel reply arrives, so the quit lands in
+the first frames after the load. The engine refuses `quit` over rcon; the
+console is also the path LinuxGSM uses on the fleet. That is the order that crashed a fleet instance at a nightly restart
 (KTPAMXX#211: plugin tasks ran after `Host_ShutdownServer` freed entity data).
 
 | Test | Asserts |
