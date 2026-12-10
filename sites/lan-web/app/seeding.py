@@ -101,6 +101,20 @@ def compute_and_store(staff_request=None):
     return standing, score, weight
 
 
+def set_by_hand(order: list[int], staff_request):
+    """Write a staff-chosen seed order (strongest first) onto lan_teams.seed, the
+    same columns compute_and_store writes, so the draw cannot tell them apart."""
+    from . import admin_audit, db
+    cond, params = event_field.seedable()
+    before = db.query_all(f"SELECT id, seed FROM lan_teams WHERE {cond} ORDER BY seed, id", params)
+    old = ",".join(str(r["id"]) for r in before if r["seed"] is not None) or None
+    stmts = [("UPDATE lan_teams SET seed=NULL WHERE edition=%s", (edition(),))]
+    stmts += [("UPDATE lan_teams SET seed=%s WHERE id=%s", (n, tid)) for n, tid in enumerate(order, 1)]
+    stmts.append(admin_audit.stmt_request(staff_request, "seeds_set", "seeds", old,
+                                          ",".join(str(t) for t in order)))
+    db.execute_all(stmts)
+
+
 # ── poll state (lan_settings) ─────────────────────────────────────────────
 # Event state that belongs to one edition. Each is stored as '<name>:<edition>',
 # so opening the next event starts with every poll closed, nothing drawn and

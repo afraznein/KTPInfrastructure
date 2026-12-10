@@ -153,6 +153,7 @@ LABELS = {
     "schedule_result_after_bracket": "Changed a group result after the playoffs began",
     "schedule_round_map": "Set a round's map", "schedule_set_draw": "Chose the draw",
     "schedule_station": "Set a group match server", "seeds_compute": "Locked seeds",
+    "seeds_set": "Set the seeds by hand",
     "staff_add": "Added staff", "staff_remove": "Removed staff", "staff_row_clear": "Cleared a staff row",
     "station_add": "Added a server", "station_delete": "Deleted a server", "station_edit": "Edited a server",
     "stream_delete": "Deleted a stream", "team_add": "Added a team", "team_approve": "Approved team",
