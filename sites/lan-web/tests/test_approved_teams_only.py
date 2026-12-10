@@ -199,6 +199,7 @@ def test_the_admin_home_marks_a_pending_registration(client, board_db, monkeypat
     board_db.add("SELECT p.discord_id, p.display_name", [])
     board_db.add("FROM lan_players WHERE team_id=%s", [])
     board_db.add("FROM lan_invites WHERE edition=%s", [])
+    board_db.add("FROM lan_admin_audit WHERE action='team_drop'", [])
     as_staff(board_db, client)
     page = re.sub(r"\s+", " ", client.get("/admin/rosters").text)
     assert page.count("PENDING APPROVAL") == 2
