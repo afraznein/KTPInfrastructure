@@ -149,6 +149,7 @@ jobs:
       # Hardcoded (not `${{ vars.X || '...' }}`) because fork PRs cannot read
       # repo-scoped Actions variables — the expression silently falls through
       # to the default on every fork PR. We own the runner; path is canonical.
+      # A second runner swaps in its own tree (scripts/tier2-select-tree.sh).
       KTP_HLDS_SERVERFILES: /opt/ktp-tier2-runner/serverfiles
       # Timeout multiplier. The self-hosted runner shares the data server
       # with 25 HLTV writers + MySQL, so async curl round-trips (Discord
@@ -225,13 +226,20 @@ jobs:
           base="${{ github.event.pull_request.base.sha }}"
           head="${{ github.event.pull_request.head.sha }}"
           if git diff --name-only "$base" "$head" \
-              | grep -qE '^(tests/integration/|tests/smoke/|\.github/workflows/tier2-integration\.yml$|scripts/tier2_skip_baseline\.py$)'; then
+              | grep -qE '^(tests/integration/|tests/smoke/|\.github/workflows/tier2-integration\.yml$|scripts/tier2_skip_baseline\.py$|scripts/tier2-select-tree\.sh$)'; then
             echo "run=1" >> "$GITHUB_OUTPUT"
             echo "Relevant files changed; will run pytest."
           else
             echo "run=0" >> "$GITHUB_OUTPUT"
             echo "::notice::No tests/integration/, tests/smoke/, or workflow changes in this PR; skipping pytest (job still passes so the required check is satisfied)."
           fi
+
+      # Two runners carry the ktp-tier2 label once the second one is installed,
+      # and each must run in its own serverfiles tree. The runner's .env names
+      # the tree; with nothing set this keeps the path above and writes nothing.
+      - name: Select this runner's serverfiles tree
+        if: steps.changes.outputs.run == '1'
+        run: bash scripts/tier2-select-tree.sh
 
       - name: Set up Python
         if: steps.changes.outputs.run == '1'
