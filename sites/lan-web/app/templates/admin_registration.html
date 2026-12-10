@@ -2,143 +2,188 @@
 {% import "_roster_history.html" as rh %}
 {% block title %}Registration · Staff · {{ edition_name() }} · WSDoD{% endblock %}
 {% block staff_body %}
-  <section class="chapter">
-    <header class="chapter-head">
-      <h1 class="chapter-title">Team registration — {{ reg.edition_name }}</h1>
-    </header>
-    <div class="chapter-body">
-      <p><a href="{{ url_for('admin') }}">&larr; Event control</a> ·
-         <a href="{{ url_for('registration') }}">public list</a> ·
-         <a href="{{ url_for('admin_registration_csv') }}">export CSV</a> ·
-         <a href="{{ url_for('admin_steam_check') }}">SteamID check</a></p>
-
-      <table>
-        <tbody>
-          <tr><td>Registration</td><td><strong>{{ 'OPEN' if reg.open else 'closed' }}</strong>{% if not reg.open %} — {{ reg.reason }}{% endif %}
-            {% if reg.bad_close %}<span style="color:var(--alert);"> The close date is set but unreadable, so registration counts as closed.</span>{% endif %}</td></tr>
-          <tr><td>Closes</td><td>{{ when(reg.closes_at) if reg.closes_at else 'not set (no close date)' }}</td></tr>
-          <tr><td>Roster max</td><td>{{ reg.roster_max }} (subs included)</td></tr>
-          <tr><td>Team cap</td><td>{{ reg.team_cap or 'not set' }} · {{ teams|length }} teams in this edition</td></tr>
-          <tr><td>Entry fee</td><td>{{ reg.entry_fee or 'TBA' }}</td></tr>
-          <tr><td>Seats</td><td><strong>{{ seats.taken }}</strong> confirmed players of {{ seats.total }} seats{% if seats.full %} <span style="color:var(--alert);">· full</span>{% endif %} (subs included)</td></tr>
-          <tr><td>Players</td><td>{{ confirmed }} confirmed · {{ invited }} invites not yet accepted</td></tr>
-          <tr><td>Entry fee paid</td><td><strong>{{ fee.paid }}</strong> paid · <strong{% if fee.unpaid %} style="color:var(--alert);"{% endif %}>{{ fee.unpaid }}</strong> unpaid · {{ fee.confirmed }} confirmed</td></tr>
-        </tbody>
-      </table>
-      <p style="font-size:12px;color:var(--ink-faint);">Master staff set these terms, and the event's dates and venue, on
-        {% if is_master %}<a href="{{ url_for('admin_terms') }}">Edition and registration terms</a>{% else %}the Edition and registration terms page{% endif %};
-        the server's environment settings are only the defaults. A registered team is public only once approved.
-        A new link for an invite replaces the old one, which stops working. Approvals, new links, removals and paid marks go in the
-        <a href="{{ url_for('admin_audit_log') }}">staff action log</a>.
-        Paid is a flag staff set by hand once a fee is received off-site; no payment details are kept here.
-        {% if db_clock %}Times below with no zone (registered, approved, paid, link made) are on the database's clock: {{ db_clock }}.{% else %}Times below with no zone (registered, approved, paid, link made) are on the database's clock, whose zone could not be read just now.{% endif %}</p>
-
-      <p style="font-size:12px;color:var(--ink-faint);">Under each confirmed player: earlier LAN teams, league stints, and whether the league
-        has them suspended right now. A league suspension is shown for your decision and blocks nothing here; "unknown" means the league
-        could not say, not that the player is clear.
-        {% if league_flagged %}<strong style="color:var(--alert);">{{ league_flagged }} player{{ '' if league_flagged == 1 else 's' }} on these rosters {{ 'is' if league_flagged == 1 else 'are' }} suspended in the league.</strong>{% endif %}
-        {% if history.league_unavailable %}<span style="color:var(--alert);">The league could not be read for at least one player just now.</span>{% endif %}</p>
-
-      {% if links %}
-      <div style="border:2px dashed var(--olive);padding:10px 14px;margin:14px 0;">
-        <strong>New invite links — shown once, pass them on now</strong>
-        {% for l in links %}<div style="margin-top:6px;font-size:13px;">{{ l.label }}: <code style="word-break:break-all;">{{ l.url }}</code></div>{% endfor %}
-      </div>
-      {% endif %}
-
-      <form method="get" action="{{ url_for('admin_registration') }}" class="reg-find" role="search"
-            style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:16px 0 4px;">
-        <input type="search" name="q" value="{{ q }}" maxlength="80" placeholder="team, player, Discord or SteamID"
-               aria-label="Search teams and players" style="flex:1 1 14rem;min-width:0;">
-        <select name="show" aria-label="Which teams to show">
-          {% for v in shows %}<option value="{{ v }}"{{ ' selected' if v == show }}>{{ {'all': 'All teams', 'pending': 'Awaiting approval', 'approved': 'Approved', 'unpaid': 'With unpaid players'}[v] }}</option>{% endfor %}
-        </select>
-        <button type="submit">Show</button>
-        {% if q or show != 'all' %}<a href="{{ url_for('admin_registration') }}" style="font-size:12px;">clear</a>
-        <span style="font-size:12px;color:var(--ink-faint);">showing {{ teams|length }} of {{ all_teams }} teams</span>{% endif %}
-      </form>
-
-      {% for t in teams %}
-      <h3 style="margin-top:26px;">{{ t.name }}{% if t.tag %} <span style="color:var(--ink-faint);">[{{ t.tag }}]</span>{% endif %}
-        {% if not t.registered_by %}<span style="font-size:12px;color:var(--ink-faint);">staff-added</span>
-        {% elif t.approved_at %}<span style="font-size:12px;color:var(--olive);">APPROVED</span>
-        {% else %}<span style="font-size:12px;color:var(--alert);">PENDING</span>{% endif %}
-        {% if t.short %}<span class="short-badge" title="A team needs {{ t.short.need }} players to be seeded and drawn" style="font-family:var(--stencil);font-size:11px;letter-spacing:.12em;color:var(--alert);white-space:nowrap;">short ({{ t.short.have }} of {{ t.short.need }})</span>{% endif %}
-        {% if t.registered_by and not t.approved_at %}
-        <form method="post" action="{{ url_for('admin_registration_approve') }}" style="display:inline;margin-left:8px;">
-          <input type="hidden" name="team_id" value="{{ t.id }}"><input type="hidden" name="approve" value="1">
-          <button type="submit" style="font-size:11px;">Approve</button>
-        </form>{% endif %}
-      </h3>
-      {% if t.registered_by and t.approved_at %}
-      <details style="font-size:12px;margin:-4px 0 6px;">
-        <summary style="cursor:pointer;color:var(--wsdod-blue);">Unapprove…</summary>
-        <form method="post" action="{{ url_for('admin_registration_approve') }}" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px;"
-              data-confirm="Send {{ t.name }} back to awaiting approval? It leaves the public teams list and the captain is told your reason.">
-          <input type="hidden" name="team_id" value="{{ t.id }}">
-          <input name="reason" required maxlength="{{ reason_max }}" placeholder="reason, sent to the captain"
-                 aria-label="Reason for unapproving {{ t.name }}, sent to the captain" style="flex:1 1 16rem;min-width:0;">
-          <button type="submit" style="font-size:11px;">Unapprove</button>
-        </form>
-      </details>{% endif %}
-      {% if t.pending_name is not none %}<p style="font-size:12px;">Rename asked for: <strong>{{ t.pending_name }}{% if t.pending_tag %} [{{ t.pending_tag }}]{% endif %}</strong>{% if t.pending_name_at %} <span style="color:var(--ink-faint);">({{ when(t.pending_name_at) }})</span>{% endif %}
-        {% for label, val in [('Confirm name', '1'), ('Reject', '')] %}
-        <form method="post" action="{{ url_for('admin_registration_rename') }}" style="display:inline;margin-left:8px;">
-          <input type="hidden" name="team_id" value="{{ t.id }}">
-          <input type="hidden" name="pending_name" value="{{ t.pending_name }}">
-          <input type="hidden" name="pending_tag" value="{{ t.pending_tag or '' }}">
-          {% if val %}<input type="hidden" name="confirm" value="1">{% endif %}
-          <button type="submit" style="font-size:11px;">{{ label }}</button>
-        </form>{% endfor %}</p>{% endif %}
-      {% if t.registered_at %}<p style="font-size:12px;color:var(--ink-faint);">registered {{ when(t.registered_at) }} by {{ known.get(t.registered_by|int) or 'discord ' ~ t.registered_by }}{% if t.approved_at %} · approved {{ when(t.approved_at) }}{% if t.approved_by %} by {{ known.get(t.approved_by|int) or 'discord ' ~ t.approved_by }}{% endif %}{% endif %}</p>{% endif %}
-      <p style="font-size:12px;">Fee: <strong>{{ t.fee.paid }}</strong> paid · <span{% if t.fee.unpaid %} style="color:var(--alert);"{% endif %}>{{ t.fee.unpaid }} unpaid</span> · {{ t.fee.confirmed }} confirmed</p>
-      <table>
-        <thead><tr><th scope="col">Alias</th><th scope="col">Role</th><th scope="col">Status</th><th scope="col">Fee</th><th scope="col">Discord</th><th scope="col">SteamID</th><th scope="col"><span class="sr-only">Action</span></th></tr></thead>
+{#- Every staff form carries the search and filter, so the page comes back where it was. -#}
+{% macro keep() -%}
+  {% if show != 'all' %}<input type="hidden" name="show" value="{{ show }}">{% endif %}
+  {%- if q %}<input type="hidden" name="q" value="{{ q }}">{% endif %}
+{%- endmacro %}
+{% macro who(id) %}{{ known.get(id|int) or 'discord ' ~ id }}{% endmacro %}
+{% macro summary(t) -%}
+  <span class="short-badge-wrap">{% if t.short %}<span class="short-badge" title="A team needs {{ t.short.need }} players to be seeded and drawn">{{ t.short.have }} of {{ reg.roster_max }} players, short of {{ t.short.need }}</span>{% else %}{{ t.players|length }} of {{ reg.roster_max }} players{% endif %}</span>
+  {%- if t.invites %}, {{ t.invites|length }} invited{% endif %}
+  {%- if fee_on %}, {{ t.fee.paid }} paid{% endif %}
+  {%- for fl in t.flags %} <span class="reg-flag">{{ fl }}</span>{% endfor %}
+{%- endmacro %}
+{% macro roster(t) %}
+      <table class="adm-roster reg-roster">
+        <thead><tr><th scope="col">Player</th><th scope="col">Discord</th><th scope="col">SteamID</th>{% if fee_on %}<th scope="col">Fee</th>{% endif %}</tr></thead>
         <tbody>
           {% for p in t.players %}
           {% set h = history.players.get(id64_of(p.steam_id)) if p.steam_id else none %}
-          <tr id="player-{{ p.id }}"><td>{{ p.display_name }}{{ rh.line(h) }}{{ rh.suspension(h) }}</td>
-            <td>{{ 'captain' if p.is_captain else ('sub' if p.is_sub else 'player') }}</td>
-            <td style="color:var(--olive);">confirmed</td>
-            <td>{% if p.confirmed %}
+          <tr id="player-{{ p.id }}"><td><span class="reg-name">{{ p.display_name }}</span> <span class="reg-faint">{{ 'captain' if p.is_captain else ('sub' if p.is_sub else 'player') }}</span>{{ rh.line(h) }}{{ rh.suspension(h) }}</td>
+            <td class="reg-id reg-discord">{{ p.discord_name or '' }} {% if p.discord_id %}<span class="reg-faint">{{ p.discord_id }}</span>{% endif %}</td>
+            <td class="reg-id">{{ p.steam_id or '' }}{% if p.steam_id and not p.steam_verified_at %} <span class="reg-faint">typed, not proven</span>{% endif %}</td>
+            {% if fee_on %}<td>{% if p.confirmed %}
               {% if p.paid_at %}
               <span class="fee-badge fee-paid">Paid</span>
-              <span class="fee-who">{{ when(p.paid_at) }}{% if p.paid_by %} · {{ known.get(p.paid_by|int) or 'discord ' ~ p.paid_by }}{% endif %}</span>
-              <form method="post" action="{{ url_for('admin_player_paid') }}" style="display:inline;"
+              <span class="fee-who">{{ when(p.paid_at) }}{% if p.paid_by %} · {{ who(p.paid_by) }}{% endif %}</span>
+              <form method="post" action="{{ url_for('admin_player_paid') }}" class="reg-inline"
                     data-confirm="Mark {{ p.display_name }} as NOT paid? The paid mark and who set it are cleared (the staff log keeps a record).">
-                <input type="hidden" name="player_id" value="{{ p.id }}">
-                <button type="submit" class="fee-undo" aria-label="Mark {{ p.display_name }} unpaid">undo</button>
+                <input type="hidden" name="player_id" value="{{ p.id }}">{{ keep() }}
+                <button type="submit" class="fee-undo" aria-label="Mark {{ p.display_name }} not paid">undo</button>
               </form>
               {% else %}
-              <span class="fee-badge fee-unpaid">Unpaid</span>
-              <form method="post" action="{{ url_for('admin_player_paid') }}" style="display:inline;">
-                <input type="hidden" name="player_id" value="{{ p.id }}"><input type="hidden" name="paid" value="1">
-                <button type="submit" style="font-size:11px;" aria-label="Mark {{ p.display_name }} paid">Mark paid</button>
+              <span class="fee-badge fee-unpaid">Not paid</span>
+              <form method="post" action="{{ url_for('admin_player_paid') }}" class="reg-inline">
+                <input type="hidden" name="player_id" value="{{ p.id }}"><input type="hidden" name="paid" value="1">{{ keep() }}
+                <button type="submit" class="btn btn--outline btn--sm" aria-label="Mark {{ p.display_name }} paid">Mark paid</button>
               </form>
-              {% endif %}{% endif %}</td>
-            <td style="font-size:12px;">{{ p.discord_name or '' }} {% if p.discord_id %}<span style="color:var(--ink-faint);">{{ p.discord_id }}</span>{% endif %}</td>
-            <td style="font-size:12px;">{{ p.steam_id or '' }}{% if p.steam_id and not p.steam_verified_at %} <span style="color:var(--ink-faint);" title="Typed by a person, not proven by a Steam sign-in">typed</span>{% endif %}</td><td></td></tr>
+              {% endif %}{% endif %}</td>{% endif %}
+          </tr>
+          {% else %}
+          <tr><td colspan="{{ 4 if fee_on else 3 }}" class="reg-faint">No confirmed players yet.</td></tr>
           {% endfor %}
-          {% for i in t.invites %}
-          <tr><td>{{ i.label }}</td>
-            <td>{{ 'sub' if i.is_sub else 'player' }}</td>
-            <td style="color:var(--alert);">invited</td>
-            <td></td>
-            <td style="font-size:12px;color:var(--ink-faint);">link made {{ when(i.sent_at or i.created_at) }}{% if i.send_count > 1 %} · {{ i.send_count }} links{% endif %}</td>
-            <td style="font-size:12px;color:var(--ink-faint);">{{ i.steam_hint or '' }}</td>
-            <td style="white-space:nowrap;">
-              <form method="post" action="{{ url_for('admin_invite_resend') }}" style="display:inline;">
-                <input type="hidden" name="invite_id" value="{{ i.id }}"><button type="submit" style="font-size:11px;">New link</button></form>
-              <form method="post" action="{{ url_for('admin_invite_remove') }}" style="display:inline;" data-confirm="Remove this invite? Its link stops working.">
-                <input type="hidden" name="invite_id" value="{{ i.id }}"><button type="submit" style="font-size:11px;">Remove</button></form>
-            </td></tr>
-          {% endfor %}
-          {% if not t.players and not t.invites %}<tr><td colspan="7" style="color:var(--ink-faint);">Empty roster.</td></tr>{% endif %}
         </tbody>
       </table>
+      {% if t.invites %}
+      <ul class="reg-invites">
+        {% for i in t.invites %}
+        <li><span>Invited: <strong>{{ i.label }}</strong> <span class="reg-faint">{{ 'sub' if i.is_sub else 'player' }}, link made {{ when(i.sent_at or i.created_at) }}{% if i.send_count > 1 %} · {{ i.send_count }} links{% endif %}{% if i.steam_hint %} · {{ i.steam_hint }}{% endif %}</span></span>
+          <span class="reg-actions">
+          <form method="post" action="{{ url_for('admin_invite_resend') }}" class="reg-inline"
+                data-confirm="Make a new link for {{ i.label }}? The old link stops working.">
+            <input type="hidden" name="invite_id" value="{{ i.id }}">{{ keep() }}<button type="submit" class="btn btn--outline btn--sm">New link</button></form>
+          <form method="post" action="{{ url_for('admin_invite_remove') }}" class="reg-inline" data-confirm="Remove this invite? Its link stops working.">
+            <input type="hidden" name="invite_id" value="{{ i.id }}">{{ keep() }}<button type="submit" class="btn btn--outline btn--sm reg-remove">Remove</button></form>
+          </span></li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+{% endmacro %}
+{% macro rename(t) %}
+      <div class="reg-rename">Rename asked for: <strong>{{ t.pending_name }}{% if t.pending_tag %} [{{ t.pending_tag }}]{% endif %}</strong>{% if t.pending_name_at %} <span class="reg-faint">({{ when(t.pending_name_at) }})</span>{% endif %}
+        <span class="reg-actions">
+        {% for label, val in [('Confirm name', '1'), ('Reject', '')] %}
+        <form method="post" action="{{ url_for('admin_registration_rename') }}" class="reg-inline">
+          <input type="hidden" name="team_id" value="{{ t.id }}">
+          <input type="hidden" name="pending_name" value="{{ t.pending_name }}">
+          <input type="hidden" name="pending_tag" value="{{ t.pending_tag or '' }}">
+          {% if val %}<input type="hidden" name="confirm" value="1">{% endif %}{{ keep() }}
+          <button type="submit" class="btn btn--outline btn--sm">{{ label }}</button>
+        </form>{% endfor %}</span></div>
+{% endmacro %}
+{% macro sendback(t) %}
+      <details class="reg-sendback">
+        <summary>Send back to waiting…</summary>
+        <form method="post" action="{{ url_for('admin_registration_approve') }}" class="reg-row"
+              data-confirm="Send {{ t.name }} back to awaiting approval? It leaves the public teams list and the captain is told your reason.">
+          <input type="hidden" name="team_id" value="{{ t.id }}">{{ keep() }}
+          <label class="reg-grow">Reason, sent to the captain
+            <input name="reason" required maxlength="{{ reason_max }}"></label>
+          <button type="submit" class="btn btn--outline btn--sm">Send back</button>
+        </form>
+      </details>
+{% endmacro %}
+{% macro decided(t) %}
+      <details class="reg-team" id="team-{{ t.id }}"{% if opened == t.id %} open{% endif %}>
+        <summary><span class="reg-name">{{ t.name }}</span>{% if t.tag %} <span class="reg-faint">[{{ t.tag }}]</span>{% endif %}
+          <span class="reg-sum">{{ summary(t) }}</span>
+          {% if t.approved_at %}<span class="reg-faint">approved {{ when(t.approved_at) }}{% if t.approved_by %} by {{ who(t.approved_by) }}{% endif %}</span>{% endif %}</summary>
+        {% if t.registered_at %}<p class="reg-meta">registered {{ when(t.registered_at) }} by {{ who(t.registered_by) }}</p>{% endif %}
+        {{ roster(t) }}
+        {% if t.registered_by %}{{ sendback(t) }}{% endif %}
+      </details>
+{% endmacro %}
+  <section class="chapter">
+    <header class="chapter-head">
+      <h1 class="chapter-title">Registration</h1>
+    </header>
+    <div class="chapter-body">
+      <p class="reg-status">{% if reg.open %}Open, {{ 'closes ' ~ when(reg.closes_at) if reg.closes_at else 'no close date' }}.{% else %}Closed: {{ reg.reason or 'registration is not open.' }}{% endif %}
+        {{ counts.teams }} team{{ '' if counts.teams == 1 else 's' }} ({{ counts.approved }} approved, {{ counts.waiting }} waiting{% if counts.staff %}, {{ counts.staff }} added by staff{% endif %}),
+        {{ seats.taken }} confirmed players of {{ seats.total }} seats{% if seats.full %}, full{% endif %}{% if invited %}, {{ invited }} invite{{ '' if invited == 1 else 's' }} not yet accepted{% endif %}.
+        {% if fee_on %}Entry fee {{ reg.entry_fee }}: <strong>{{ fee.paid }}</strong> paid, <strong>{{ fee.unpaid }}</strong> not paid.{% endif %}</p>
+      {% if reg.bad_close %}<p class="reg-error" role="alert">The close date is set but unreadable, so registration counts as closed.</p>{% endif %}
+      {% if league_flagged %}<p class="reg-error">{{ league_flagged }} player{{ '' if league_flagged == 1 else 's' }} on these rosters {{ 'is' if league_flagged == 1 else 'are' }} suspended in the league.</p>{% endif %}
+      {% if history.league_unavailable %}<p class="reg-error">The league could not be read for at least one player just now.</p>{% endif %}
+      <p class="reg-links">
+        {% if is_master %}<a href="{{ url_for('admin_terms') }}">Terms and dates</a>{% endif %}
+        <a href="{{ url_for('registration') }}">Public page</a>
+        <a href="{{ url_for('admin_registration_csv') }}">Export CSV</a>
+        <a href="{{ url_for('admin_steam_check') }}">SteamID check</a></p>
+
+      {% if result %}
+      <p class="reg-result{{ '' if result.ok else ' reg-result-no' }}" role="status">{{ result.text }}
+        {%- if result.ok and result.text.startswith('Approved ') and result.team %} <a href="{{ url_for('admin_registration') }}?open={{ result.team }}#team-{{ result.team }}">Send back</a>{% endif %}</p>
+      {% endif %}
+      {% if links %}
+      <div class="reg-links-box" role="status">
+        <strong>New invite links. They are shown once: copy them now.</strong>
+        {% for l in links %}<div>{{ l.label }}: <code>{{ l.url }}</code></div>{% endfor %}
+      </div>
+      {% endif %}
+
+      {% if show in ('all', 'pending') %}
+      <h2 id="waiting">Waiting for approval ({{ groups.waiting|length }})</h2>
+      {% for t in groups.waiting %}
+      <article class="reg-card" id="team-{{ t.id }}">
+        <h3 class="reg-card-title">{{ t.name }}{% if t.tag %} <span class="reg-faint">[{{ t.tag }}]</span>{% endif %}</h3>
+        {% if t.registered_at %}<p class="reg-meta">registered {{ when(t.registered_at) }} by {{ who(t.registered_by) }}</p>{% endif %}
+        <p class="reg-sum">{{ summary(t) }}</p>
+        {% if t.pending_name is not none %}{{ rename(t) }}{% endif %}
+        {{ roster(t) }}
+        <form method="post" action="{{ url_for('admin_registration_approve') }}" class="reg-approve">
+          <input type="hidden" name="team_id" value="{{ t.id }}"><input type="hidden" name="approve" value="1">{{ keep() }}
+          <button type="submit" class="{{ 'btn' if loop.first else 'btn btn--outline' }}">Approve {{ t.name }}</button>
+        </form>
+      </article>
       {% else %}
-      <p style="color:var(--ink-faint);">{% if all_teams %}No team matches that search.{% else %}No teams in {{ reg.edition_name }} yet.{% endif %}</p>
+      <p class="reg-empty">{% if not all_teams %}No team has registered yet. The public page is <a href="{{ url_for('registration') }}">/registration</a>.{% elif q %}No waiting team matches that search.{% else %}No team is waiting. {{ counts.approved }} approved team{{ '' if counts.approved == 1 else 's' }} {{ 'is' if counts.approved == 1 else 'are' }} below.{% endif %}</p>
       {% endfor %}
+      {% for t in groups.renames %}
+      <article class="reg-card reg-card-small">
+        <h3 class="reg-card-title"><a href="{{ url_for('admin_registration') }}?open={{ t.id }}#team-{{ t.id }}">{{ t.name }}</a>{% if t.tag %} <span class="reg-faint">[{{ t.tag }}]</span>{% endif %}</h3>
+        {{ rename(t) }}
+      </article>
+      {% endfor %}
+      {% endif %}
+
+      <form method="get" action="{{ url_for('admin_registration') }}" class="reg-find" role="search">
+        <input type="search" name="q" value="{{ q }}" maxlength="80" placeholder="team, player, Discord or SteamID"
+               aria-label="Search teams and players">
+        <select name="show" aria-label="Which teams to show">
+          {% for v in shows %}<option value="{{ v }}"{{ ' selected' if v == show }}>{{ show_labels[v] }}</option>{% endfor %}
+        </select>
+        <button type="submit" class="btn btn--outline btn--sm">Show</button>
+        {% if q or show != 'all' %}<a href="{{ url_for('admin_registration') }}">clear</a>
+        <span class="reg-faint">showing {{ teams|length }} of {{ all_teams }} teams</span>{% endif %}
+      </form>
+      {% if all_teams and not teams %}<p class="reg-empty">No team matches that search.</p>{% endif %}
+
+      {% if groups.approved %}
+      <h2 id="approved">Approved ({{ groups.approved|length }})</h2>
+      {% for t in groups.approved %}{{ decided(t) }}{% endfor %}
+      {% endif %}
+      {% if groups.staff %}
+      <h2 id="staff-added">Added by staff ({{ groups.staff|length }})</h2>
+      {% for t in groups.staff %}{{ decided(t) }}{% endfor %}
+      {% endif %}
+
+      <details class="reg-how">
+        <summary>How this page works</summary>
+        <p>Master staff set the terms, and the event's dates and venue, on
+          {% if is_master %}<a href="{{ url_for('admin_terms') }}">Edition and terms</a>{% else %}the Edition and terms page{% endif %};
+          the server's environment settings are only the defaults. The roster maximum is {{ reg.roster_max }} (subs included),
+          the team cap {{ reg.team_cap or 'not set' }}{% if fee_on %}, the entry fee {{ reg.entry_fee }}{% endif %}.
+          A registered team is public only once approved. Approvals, new links, removals and paid marks go in the
+          <a href="{{ url_for('admin_audit_log') }}">Staff log</a>.</p>
+        {% if fee_on %}<p>Paid is a flag staff set by hand once a fee is received off-site; no payment details are kept here.</p>
+        {% else %}<p>Paid marks appear once an entry fee is saved on Edition and terms.</p>{% endif %}
+        <p>Under each confirmed player: earlier LAN teams, league stints, and whether the league
+          has them suspended right now. A league suspension is shown for your decision and blocks nothing here; "unknown" means the league
+          could not say, not that the player is clear.</p>
+        <p>{% if db_clock %}Times with no zone (registered, approved, paid, link made) are on the database's clock: {{ db_clock }}.{% else %}Times with no zone (registered, approved, paid, link made) are on the database's clock, whose zone could not be read just now.{% endif %}</p>
+      </details>
     </div>
   </section>
 {% endblock %}

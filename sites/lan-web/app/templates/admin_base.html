@@ -47,6 +47,7 @@
     </div>
     <div class="staff-group"><span class="tag">Settings</span>
       {{ staff('admin_staff_access', 'Staff access') }}
+      {{ staff('admin_rules', 'Rules text') }}
       {% if is_master_admin(request) %}{{ staff('admin_terms', 'Edition and terms') }}{% endif %}
     </div>
   </div>

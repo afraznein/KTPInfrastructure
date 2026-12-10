@@ -11,6 +11,7 @@
 {%- set _ident = ident if (ident is defined and ident) else none -%}
 {%- set _reg = registration_enabled() -%}
 {%- set _drawn = not _static and schedule_drawn is defined and schedule_drawn -%}
+{%- set _early = open_early if (not _static and not _drawn and open_early is defined) else [] -%}
 {%- if _primary == 'briefing' %}{% set _primary = 'home' %}{% endif -%}
 {%- if request.url.path.startswith('/admin') %}{% set _primary = 'admin' %}{% endif -%}
 {#- Every edition, newest first; the first is the one lan-web's pages belong to. -#}
@@ -21,8 +22,9 @@
 {%- set _edition_here = edition_page if edition_page is defined else _editions[0][2] -%}
 {#- The event-weekend pages hold only an earlier event's results until this
     edition's schedule is drawn, so nobody sees them before then, staff included;
-    staff reach those pages from /admin. -#}
-{%- set _event = [('venue', 'Venue and travel', 'venue'), ('announcements', 'News', 'announcements')] + ([('free_agents', 'Free agents', 'fa')] if _reg else []) + ([
+    staff reach those pages from /admin. A poll or the check-in desk opened
+    before the draw is listed while it is open, so captains can find it. -#}
+{%- set _event = [('venue', 'Venue and travel', 'venue'), ('announcements', 'News', 'announcements')] + ([('free_agents', 'Free agents', 'fa')] if _reg else []) + _early|list + ([
       ('schedule', 'Schedule', 'schedule'), ('bracket', 'Playoffs', 'bracket'),
       ('seeds', 'Seeding', 'seeds'), ('mapskip', 'Map-skip vote', 'mapskip'),
       ('stations', 'Servers', 'stations'), ('watch', 'Watch', 'watch'),

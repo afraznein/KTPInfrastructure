@@ -3,9 +3,78 @@ a Discord id, and the search and filter."""
 from __future__ import annotations
 
 import datetime
+from urllib.parse import urlencode
 
 SHOWS = ("all", "pending", "approved", "unpaid")
 REASON_MAX = 200
+RESULT = "reg_result"
+SHOW_LABELS = {"all": "All teams", "pending": "Waiting for approval", "approved": "Approved",
+               "unpaid": "With players not paid"}
+
+
+def shows(fee_on: bool) -> tuple:
+    """The filters on offer. "Not paid" means nothing until an entry fee is set."""
+    return SHOWS if fee_on else tuple(s for s in SHOWS if s != "unpaid")
+
+
+def say(session, text: str, ok: bool = True, team: int | None = None) -> None:
+    """The one result line the next page load shows, and the team it was about."""
+    session[RESULT] = {"text": text[:300], "ok": bool(ok), "team": team}
+
+
+def back_url(base: str, form=None, anchor: str = "") -> str:
+    """The staff page with the search and filter the form carried, and the row acted on."""
+    keep = []
+    if form is not None:
+        show = form.get("show") or ""
+        if show in SHOWS and show != "all":
+            keep.append(("show", show))
+        q = " ".join(str(form.get("q") or "").split())[:80]
+        if q:
+            keep.append(("q", q))
+    url = base + ("?" + urlencode(keep) if keep else "")
+    return url + (f"#{anchor}" if anchor else "")
+
+
+def waiting(t: dict) -> bool:
+    return bool(t.get("registered_by")) and not t.get("approved_at")
+
+
+def flags(t: dict, history: dict) -> list[str]:
+    """What changes an approval decision, said once on the team's first line."""
+    from . import roster_history
+    out = []
+    hp = history.get("players") or {}
+    rows = [hp.get(roster_history.id64_of(p["steam_id"])) for p in t["players"] if p.get("steam_id")]
+    susp = sum(1 for h in rows if h and roster_history.suspended(h.get("league")))
+    if susp:
+        out.append(f"{susp} suspended in the league")
+    typed = sum(1 for p in t["players"] if p.get("steam_id") and not p.get("steam_verified_at"))
+    if typed:
+        out.append(f"{typed} SteamID{'' if typed == 1 else 's'} typed, not proven")
+    if any(h is not None and h.get("league") is None for h in rows):
+        out.append("league could not be read")
+    return out
+
+
+def groups(teams: list[dict]) -> dict:
+    """Waiting teams first (oldest first, as the query sorts them), then approved,
+    then staff-added. Renames asked for on a team not waiting are queued too."""
+    out = {"waiting": [], "approved": [], "staff": [], "renames": []}
+    for t in teams:
+        if waiting(t):
+            out["waiting"].append(t)
+            continue
+        out["approved" if t.get("registered_by") else "staff"].append(t)
+        if t.get("pending_name") is not None:
+            out["renames"].append(t)
+    return out
+
+
+def counts(teams: list[dict]) -> dict:
+    w = sum(1 for t in teams if waiting(t))
+    a = sum(1 for t in teams if t.get("registered_by") and t.get("approved_at"))
+    return {"teams": len(teams), "waiting": w, "approved": a, "staff": len(teams) - w - a}
 
 
 def when(v) -> str:
