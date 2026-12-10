@@ -10,8 +10,8 @@
       <p style="font-size:13px;color:var(--ink-faint);margin-top:0;">{{ teams|length }} teams · {{ total_players }} players. Teams usually arrive through <a href="{{ url_for('admin_registration') }}">registration</a>; add one here only for a staff-entered team. Open a team to edit it.</p>
       {% if result %}<p role="{{ 'status' if result.ok else 'alert' }}" style="color:var({{ '--olive' if result.ok else '--alert' }});">{{ result.text }}</p>{% endif %}
       {% for t in teams %}
-      <details class="unit-card adm-team" id="team-{{ t.id }}" style="margin-bottom:14px;"{% if t.pending or (result and result.team == t.id) %} open{% endif %}>
-        <summary class="adm-team-sum"><strong>{{ t.name }}</strong>{% if t.tag %} · {{ t.tag }}{% endif %}{% if t.seed %} · seed {{ t.seed }}{% endif %}
+      <details class="unit-card adm-team" style="margin-bottom:14px;"{% if t.pending or (result and result.team == t.id) %} open{% endif %}>
+        <summary class="adm-team-sum" id="team-{{ t.id }}"><strong>{{ t.name }}</strong>{% if t.tag %} · {{ t.tag }}{% endif %}{% if t.seed %} · seed {{ t.seed }}{% endif %}
           <span style="font-size:12px;color:var(--ink-faint);">· {{ t.players|length }} player{{ '' if t.players|length == 1 else 's' }}</span>
           {% if t.pending %}<span style="font-size:12px;color:var(--alert);">· pending approval</span>{% endif %}</summary>
         <div class="unit-tag-strip" style="flex-wrap:wrap;gap:8px;">
