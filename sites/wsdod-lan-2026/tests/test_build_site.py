@@ -354,3 +354,23 @@ def test_the_stats_notes_follow_the_board(dist):
     assert table < notes
     assert page.index("One formula, three fields") > table
     assert page.index('class="daytabs three"') < table, "control: the view switch is above the table"
+
+
+def _filters(page):
+    row = page.split('class="filters filter-row"', 1)[1].split("</div>", 1)[0]
+    return re.findall(r'<span class="filter-label">([^<]+)</span>\s*<select id="([^"]+)">', row)
+
+
+def test_the_stats_filters_are_one_row_of_selects(dist):
+    page = (dist / "2026" / "stats" / "index.html").read_text(encoding="utf-8")
+    assert _filters(page) == [("Position", "lb-rolechips"), ("Team", "lb-teamchips"),
+                              ("Style", "lb-stylechips"), ("Map", "lb-mapchips")]
+    old = (dist / "2025" / "stats" / "index.html").read_text(encoding="utf-8")
+    assert _filters(old) == [("Position", "rolechips-25"), ("Team", "teamchips-25"),
+                             ("Map", "mapchips-25")]
+    for p in (page, old):
+        assert 'class="chipgroup"' not in p and 'class="chipslot"' not in p
+    script = (dist / "assets" / "site.js").read_text(encoding="utf-8")
+    assert 'el("button", "chip"' not in script
+    assert script.count("function fill(sel, allLabel, items, current, onPick)") == 2, \
+        "control: both boards' renderers shipped"

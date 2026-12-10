@@ -148,6 +148,7 @@ LABELS = {
     "player_sub": "Changed a player's substitute mark",
     "player_paid": "Marked paid", "player_unpaid": "Marked not paid",
     "player_rebind_discord": "Changed Discord account", "player_rebind_steam": "Changed SteamID",
+    "player_steam_self": "Player re-proved their SteamID",
     "player_remove": "Captain removed a player", "poll_close": "Closed the seeding vote",
     "poll_open": "Opened the seeding vote", "publish_flag": "Published or hid a page",
     "result_flag": "Flagged a score", "result_flag_resolve": "Resolved a flagged score",
