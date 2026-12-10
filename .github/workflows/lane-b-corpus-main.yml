@@ -77,6 +77,18 @@ on:
       - 'tests/e2e_stats/**'
       - 'build/lane-b/**'
       - '.github/workflows/lane-b-*.yml'
+      # The rest of what the harness unit tests read. Callers in other
+      # repositories skip those tests, so this trigger is their pull-request gate.
+      - '.github/actions/build-ktpamx-laneb/**'
+      - 'config/**'
+      - 'tests/unit/test_accumulation_v3.py'
+      - 'tests/unit/test_life_impact_v4.py'
+      - 'tests/unit/test_momentum_v5.py'
+      - 'tests/unit/test_points_timeline.py'
+      - 'tests/unit/test_lane_b_match_report.py'
+      - 'tests/unit/conftest.py'
+      - 'tests/integration/match_flow.py'
+      - 'tests/source_anchors.py'
   workflow_dispatch:
 
 permissions:
