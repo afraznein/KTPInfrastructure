@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import logging
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit
 
 from fastapi import Request
 from fastapi.exception_handlers import http_exception_handler
@@ -41,11 +41,21 @@ def _signed_out(request: Request) -> bool:
         return True
 
 
-def _page(request: Request, status: int, heading: str, message: str, headers=None):
+def _form_page(request: Request) -> str:
+    """The page a form was posted from, when the browser says and it is ours.
+    The POST address itself would answer a sign-in return with 405."""
+    ref = urlsplit(request.headers.get("referer") or "")
+    if ref.netloc != request.url.netloc:
+        return ""
+    return common.safe_next(ref.path + (f"?{ref.query}" if ref.query else "")) or ""
+
+
+def _page(request: Request, status: int, heading: str, message: str, headers=None, here=None):
     from .templating import templates
     ctx = common.nav_ctx(request)
-    ctx.update(status=status, heading=heading, message=message,
-               here=request.url.path + (f"?{request.url.query}" if request.url.query else ""))
+    if here is None:
+        here = request.url.path + (f"?{request.url.query}" if request.url.query else "")
+    ctx.update(status=status, heading=heading, message=message, here=here)
     return templates.TemplateResponse(request, "error.html", ctx, status_code=status, headers=headers)
 
 
@@ -56,6 +66,13 @@ async def http_error(request: Request, exc: StarletteHTTPException):
     if status in (401, 403) and request.method in ("GET", "HEAD") and _signed_out(request):
         here = request.url.path + (f"?{request.url.query}" if request.url.query else "")
         return RedirectResponse(f"{request.url_for('login')}?next={quote(here, safe='')}", status_code=303)
+    if status in (401, 403) and _signed_out(request):
+        # A form sent after the session lapsed: every guard reads that as "not on a
+        # roster" or "not staff", which sends the player looking for the wrong fix.
+        return _page(request, status, "Your sign-in expired",
+                     "You were signed out before this form was sent, so nothing was saved. "
+                     "Sign in again and you come back to the page; then send it once more.",
+                     headers=getattr(exc, "headers", None), here=_form_page(request))
     heading, message = _PAGES.get(status, ("Request not completed", ""))
     if status == 403 and exc.detail == STAFF_ONLY:
         heading, message = "Staff only", "This page is for WSDoD staff. You are signed in, but not as staff."
