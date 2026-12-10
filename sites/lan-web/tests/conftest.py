@@ -104,9 +104,22 @@ def client():
     return TestClient(app)
 
 
-def _mint(client, session: dict) -> None:
+class _BackdatedSigner(itsdangerous.TimestampSigner):
+    """Signs a minute in the past. The server rejects a cookie whose age is below
+    zero, so a wall clock that steps back between minting and the request would
+    otherwise sign the test user out mid-test."""
+
+    def get_timestamp(self) -> int:
+        return super().get_timestamp() - 60
+
+
+def _signed(session: dict) -> str:
     data = base64.b64encode(json.dumps(session).encode())
-    client.cookies.set("session", itsdangerous.TimestampSigner(settings.secret_key).sign(data).decode())
+    return _BackdatedSigner(settings.secret_key).sign(data).decode()
+
+
+def _mint(client, session: dict) -> None:
+    client.cookies.set("session", _signed(session))
 
 
 def session_of(client) -> dict:
@@ -138,8 +151,4 @@ def prove_steam(client, steam, age: int = 0) -> None:
 def sign_in(client, discord_id, discord_name="nein"):
     """Mint the cookie SessionMiddleware would have written after OAuth, so the
     id arrives as the int the session really stores."""
-    data = base64.b64encode(
-        json.dumps({"discord_id": discord_id, "discord_name": discord_name}).encode()
-    )
-    signed = itsdangerous.TimestampSigner(settings.secret_key).sign(data).decode()
-    client.cookies.set("session", signed)
+    client.cookies.set("session", _signed({"discord_id": discord_id, "discord_name": discord_name}))
