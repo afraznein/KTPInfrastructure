@@ -1,0 +1,14 @@
+{#- The weekend line, compact: the static home page's line (build_site.weekend_line)
+    in one row of labels, brass up to where the event stands. Expects `weekend`. -#}
+{%- if weekend %}
+<ol class="wline wline--compact" aria-label="Where the event stands">
+  {%- for st in weekend %}
+  <li class="{{ st.state }}">
+    {%- if st.route %}<a class="wl-label" href="{{ url_for(st.route) }}"{% if st.state == 'now' %} aria-current="step"{% endif %}>{{ st.label }}</a>
+    {%- else %}<span class="wl-label">{{ st.label }}</span>{% endif %}
+    <span class="wl-track{{ ' wl-end' if loop.last }}" aria-hidden="true"><i class="wl-dot"></i></span>
+    {%- if st.note %}<span class="wl-note">{{ st.note }}</span>{% endif %}
+  </li>
+  {%- endfor %}
+</ol>
+{%- endif %}
