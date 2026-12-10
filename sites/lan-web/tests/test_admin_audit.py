@@ -78,7 +78,8 @@ def filterable(audit_db):
 def test_the_filter_offers_the_actions_that_are_there_with_counts(client, filterable):
     as_staff(filterable, client)
     text = client.get("/admin/audit-log").text
-    assert "award_staff_vote (52)" in text and "staff_add (1)" in text
+    assert '<option value="award_staff_vote">Voted on an award (52)</option>' in text
+    assert '<option value="staff_add">Added staff (1)</option>' in text
 
 
 def test_filtering_by_action_narrows_the_query_not_just_the_page(client, filterable):

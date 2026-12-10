@@ -247,9 +247,16 @@ def test_the_bracket_has_a_list_by_round_for_phones(client, playoffs):
     lay = bracket.layout_for(10)
     assert '<section class="bkt-list"' in page
     assert page.count('<li class="bkt-li">') == len(lay["matches"])
-    assert "The full tree is below; it scrolls sideways." in page
+    # The trees sit behind a no-script toggle on a phone, after the list.
+    toggle = page.index('<input type="checkbox" id="bkt-show" class="bkt-show">')
+    assert page.index('<section class="bkt-list"') < toggle < page.index('<div class="bkt-trees">')
+    assert "Show the bracket" in page
+    assert page.index("Championship bracket") > page.index('<div class="bkt-trees">')
+    assert page.index('<div class="bkt-trees">') < page.index("Placement bracket")
     css = re.search(r"@media \(max-width: 700px\) \{(.*?)\}\s*\}", page, re.S).group(1)
     assert ".bkt-list { display:block; }" in css
+    assert ".bkt-trees { display:none; }" in css
+    assert ".bkt-show:checked ~ .bkt-trees { display:block; }" in page
 
 
 def test_the_playoff_rules_fold_away(client, playoffs):

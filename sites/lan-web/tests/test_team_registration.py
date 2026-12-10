@@ -461,7 +461,7 @@ def test_staff_approve_and_the_team_goes_public(client, sdb, cfg, team_with_invi
     tid = sdb.one("SELECT id FROM lan_teams")["id"]
     sign_in(client, ADMIN, "staff")
     page = client.get("/admin/registration").text
-    assert "PENDING" in page and "rifle" in page and "invited" in page
+    assert "Waiting for approval (1)" in page and "rifle" in page and "Invited:" in page
     assert post(client, "/admin/registration/approve", team_id=str(tid), approve="1").status_code == 303
     t = sdb.one("SELECT approved_at, approved_by FROM lan_teams")
     assert t["approved_at"] and t["approved_by"] == ADMIN

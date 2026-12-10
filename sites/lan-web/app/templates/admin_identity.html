@@ -2,46 +2,72 @@
 {% block title %}Player identity · Staff · {{ edition_name() }} · WSDoD{% endblock %}
 {% block staff_body %}
   <section>
-    <h1 class="chapter-title">Player identity — {{ edition }}</h1>
-    <div>
-      <p><a href="{{ url_for('admin') }}">&larr; Event control</a> ·
-         <a href="{{ url_for('admin_audit_log') }}">staff action log</a></p>
-      <p>Re-bind a player who cannot get into the Discord account they
-        registered with, or who registered the wrong SteamID: they keep their team, paid state and history. An alternate
-        SteamID is for this event only and credits the registered player for anything played on it. The anticheat sees
-        the alternate too, so hand the export to whoever reviews this event's anticheat evidence.</p>
-      <p><a href="{{ url_for('admin_identity_export_csv') }}">Export alternates (CSV)</a> ·
-         <a href="{{ url_for('admin_identity_export_json') }}">Export alternates (JSON)</a></p>
+    <header class="page-heading">
+      <h1 class="chapter-title">Player identity</h1>
+      <p class="page-desc">{% if q %}{{ players | length }} of {{ total }} rostered player{{ '' if total == 1 else 's' }} match “{{ q }}”.{% else %}{{ total }} rostered player{{ '' if total == 1 else 's' }}. Find one to change their SteamID or Discord account.{% endif %}</p>
+    </header>
 
-      <table>
-        <thead><tr><th scope="col">Team</th><th scope="col">Player</th><th scope="col">Discord</th><th scope="col">SteamID</th><th scope="col">Alternates</th><th scope="col"><span class="sr-only">Action</span></th></tr></thead>
+    <form method="get" action="{{ url_for('admin_identity') }}" role="search" class="field">
+      <label for="identity-q">Find a player</label>
+      <input type="search" id="identity-q" name="q" value="{{ q }}" maxlength="80" autocomplete="off">
+      <button type="submit" class="btn btn--outline btn--sm">Search</button>
+      {% if q %}<a href="{{ url_for('admin_identity') }}">Show everyone</a>{% endif %}
+      <p class="hint">Player, team, Discord name or id, or SteamID in any spelling.</p>
+    </form>
+
+    {% if players %}
+    <div class="table-wrap">
+      <table class="table">
+        <thead><tr><th scope="col">Player</th><th scope="col">Team</th><th scope="col">Discord</th><th scope="col">SteamID</th><th scope="col">Alternates</th></tr></thead>
         <tbody>
           {% for p in players %}
-          <tr id="player-{{ p.id }}"><td>{{ p.team }}</td><td>{{ p.display_name }}</td>
-            <td>{{ p.discord_id or '—' }}</td>
+          <tr id="player-{{ p.id }}">
+            <td><a href="{{ url_for('admin_identity_player', player_id=p.id) }}">{{ p.display_name }}</a></td>
+            <td>{{ p.team }}</td>
+            <td>{% if p.discord_id %}{{ p.discord_name or '' }} <span class="hint">{{ p.discord_id }}</span>{% else %}—{% endif %}</td>
             <td>{{ p.steam_id or '—' }}</td>
             <td>{{ p.aliases | join(', ') if p.aliases else '—' }}</td>
-            <td><a href="{{ url_for('admin_identity_player', player_id=p.id) }}">fix</a></td></tr>
-          {% else %}
-          <tr><td colspan="6">No players in {{ edition }}.</td></tr>
-          {% endfor %}
-        </tbody>
-      </table>
-
-      <h3>Alternate SteamIDs, revoked ones included</h3>
-      <table>
-        <thead><tr><th scope="col">Player</th><th scope="col">Alternate</th><th scope="col">Reason</th><th scope="col">Added</th><th scope="col">Revoked</th></tr></thead>
-        <tbody>
-          {% for a in aliases %}
-          <tr><td>{{ a.display_name }} <span>({{ a.team }})</span></td>
-            <td>{{ a.steam_id }}</td><td>{{ a.reason }}</td>
-            <td>{{ a.created_at }} {{ a.created_by_name or a.created_by }}</td>
-            <td>{% if a.revoked_at %}{{ a.revoked_at }} — {{ a.revoke_reason }}{% else %}live{% endif %}</td></tr>
-          {% else %}
-          <tr><td colspan="5">No alternates in {{ edition }}.</td></tr>
+          </tr>
           {% endfor %}
         </tbody>
       </table>
     </div>
+    {% elif q %}
+    <p>No rostered player matches “{{ q }}”.</p>
+    {% else %}
+    <p>No players are rostered in {{ edition_name() }} yet.</p>
+    {% endif %}
+
+    <h2>Alternate SteamIDs</h2>
+    {% if aliases %}
+    <div class="table-wrap">
+      <table class="table">
+        <thead><tr><th scope="col">Player</th><th scope="col">Alternate</th><th scope="col">Reason</th><th scope="col">Added</th><th scope="col">Revoked</th></tr></thead>
+        <tbody>
+          {% for a in aliases %}
+          <tr><td><a href="{{ url_for('admin_identity_player', player_id=a.player_id) }}">{{ a.display_name }}</a> <span class="hint">{{ a.team }}</span></td>
+            <td>{{ a.steam_id }}</td><td>{{ a.reason }}</td>
+            <td>{{ when(a.created_at) }} {{ a.created_by_name or a.created_by }}</td>
+            <td>{% if a.revoked_at %}{{ when(a.revoked_at) }}: {{ a.revoke_reason }}{% else %}live{% endif %}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <p>No alternates in {{ edition_name() }}.</p>
+    {% endif %}
+
+    <p>Give the alternates to whoever reviews anticheat evidence for this event:
+      <a href="{{ url_for('admin_identity_export_csv') }}">Export CSV</a> ·
+      <a href="{{ url_for('admin_identity_export_json') }}">Export JSON</a></p>
+
+    <details>
+      <summary>How this page works</summary>
+      <p>Change the SteamID or Discord account of a player who registered the wrong one or cannot get into it:
+        they keep their team, paid state and history. An alternate SteamID is for this event only, and anything
+        played on it is credited to the registered player.</p>
+      <p>The anticheat sees alternates too, which is why the export exists. Every change here goes in the
+        <a href="{{ url_for('admin_audit_log') }}">Staff log</a>.</p>
+    </details>
   </section>
 {% endblock %}

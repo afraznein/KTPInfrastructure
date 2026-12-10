@@ -160,6 +160,32 @@ def test_the_edition_script_leaves_a_baked_home_alone(dist):
     assert '} else if (!edHero.hasAttribute("data-baked")) {' in js
 
 
+def test_home_degrades_to_the_teams_link_until_the_feed_answers(dist):
+    """The live teams and news are filled by /api/home. Built, the page carries
+    the note and the link, with the live slots empty and hidden."""
+    bare = _no_scripts((dist / "index.html").read_text(encoding="utf-8"))
+    main = bare[bare.index("<main"):bare.index("</main>")]
+    field = re.search(r'<div id="home-field" data-feed="/api/home">(.*?)</div>', main, re.S).group(1)
+    assert '<p class="home-count" hidden></p>' in field
+    assert '<ul class="home-teams" hidden></ul>' in field
+    assert 'class="home-note">A team is listed' in field and '<a href="/teams">All teams</a>' in field
+    news = re.search(r'<div class="home-news" id="home-news" hidden>(.*?)</div>', main, re.S).group(1)
+    assert "<ul></ul>" in news and '<a href="/announcements">All news</a>' in news
+    assert main.index('id="home-field"') < main.index('id="home-news"') < main.index("Last year:")
+    js = (dist / "assets" / "site.js").read_text(encoding="utf-8")
+    assert 'document.getElementById("home-field")' in js and 'credentials: "omit"' in js
+    assert "j.edition !== page" in js and "innerHTML" not in js[js.index('getElementById("home-field")'):]
+
+
+def test_an_edition_without_a_feed_keeps_the_plain_note(build_site):
+    ed = {"teams_note": "Listed once approved."}
+    plain = build_site.home_body(ed)
+    assert "data-feed" not in plain and "home-news" not in plain and "home-count" not in plain
+    assert '<a href="/teams">All teams</a>' in plain
+    live = build_site.home_body({**ed, "feed": "/api/home"})
+    assert 'data-feed="/api/home"' in live and 'id="home-news" hidden' in live
+
+
 def test_the_weekend_line_runs_in_order(build_site):
     line = build_site.weekend_line([
         {"label": "A", "href": "/a", "state": "done"},
@@ -299,3 +325,32 @@ def test_every_match_address_still_answers(dist):
     results = (dist / "2026" / "results" / "index.html").read_text(encoding="utf-8")
     linked = set(re.findall(r'<a href="\.\./match/([^/"]+)/">', results))
     assert linked == set(slugs.values()), "the match log links every match page from its new home"
+
+
+def test_home_address_opens_the_venue_page(dist):
+    main = _no_scripts((dist / "index.html").read_text(encoding="utf-8"))
+    main = main[main.index("<main"):main.index("</main>")]
+    assert '<a href="/venue">924 Cherry St, Philadelphia</a>' in main
+    assert "google.com/maps" not in main and "(map)" not in main
+
+
+ARCHIVE_PAGES = sorted(p for p in PAGES if p != "index.html")
+
+
+@pytest.mark.parametrize("rel", ARCHIVE_PAGES)
+def test_archive_tabs_state_facts_as_sentences(dist, rel):
+    page = (dist / rel).read_text(encoding="utf-8")
+    assert re.search(r'<body[^>]*\bclass="arc-page"', page)
+    bare = re.sub(r"<!--.*?-->", "", _no_scripts(page), flags=re.S)
+    main = bare[bare.index("<main"):bare.index("</main>")]
+    assert "<h1>" in main, "control: the page has a body to check"
+    assert "&middot;" not in main and "\u00b7" not in main
+    assert "FINISHED" not in main
+
+
+def test_the_stats_notes_follow_the_board(dist):
+    page = (dist / "2026" / "stats" / "index.html").read_text(encoding="utf-8")
+    table, notes = page.index('id="lb-table"'), page.index('class="stats-notes"')
+    assert table < notes
+    assert page.index("One formula, three fields") > table
+    assert page.index('class="daytabs three"') < table, "control: the view switch is above the table"

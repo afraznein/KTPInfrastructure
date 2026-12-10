@@ -4,9 +4,10 @@ archive, and the photo takedown request that queues staff work.
 The three GETs are public, so each names the columns it returns — the uploader's
 Discord id and IP are admin-only on the pages and must not travel with them."""
 from fastapi import APIRouter, HTTPException, Request
+from fastapi.responses import JSONResponse
 from starlette.concurrency import run_in_threadpool
 
-from .. import (admin_audit, auth, awards, common, db, demos, match_stats,
+from .. import (admin_audit, auth, awards, caching, common, db, demos, home_feed, match_stats,
                 notify, parse, photos, seeding, stat_awards)
 from ..config import asked_edition, canonical_edition, settings
 from ..config import edition as running_edition
@@ -41,6 +42,36 @@ def api_session(request: Request):
         # own list rather than being mixed into the uploader's fixtures.
         "categories": demos.generic_options() if approved else [],
     }
+
+
+# The answer is the same for every visitor, so a shared cache may hold it briefly.
+HOME_CACHE = f"public, max-age={home_feed.TTL_SECONDS * 2}"
+
+
+@router.get("/api/home", name="api_home")
+def api_home(request: Request):
+    """The home page's live part: the running edition's listed teams, places
+    taken against the cap, and its latest news. A failed read is a 503 the page
+    falls back from, never an empty field that reads as nobody entered."""
+    try:
+        snap = home_feed.snapshot()
+    except Exception:
+        return JSONResponse({"error": "unavailable"}, status_code=503,
+                            headers={"Cache-Control": "no-store"})
+    news_path = request.url_for("announcements").path
+    body = {
+        **{k: snap[k] for k in ("edition", "taken", "cap", "left", "pending")},
+        "teams": [{"name": t["name"], "tag": t["tag"] or None,
+                   "url": request.url_for("team", team_id=t["id"]).path}
+                  for t in snap["teams"]],
+        "news": [{"title": n["title"], "date": n["date"],
+                  "url": f"{news_path}#a{n['id']}"} for n in snap["news"]],
+    }
+    if caching.SESSION_COOKIE in request.cookies:
+        # The session middleware re-issues the cookie on this response, and a
+        # shared copy must never carry it; the cache middleware marks it private.
+        return JSONResponse(body)
+    return JSONResponse(body, headers={"Cache-Control": HOME_CACHE, "Vary": "Cookie"})
 
 
 def _edition_param(raw: str) -> str:

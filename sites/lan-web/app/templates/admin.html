@@ -29,7 +29,7 @@
       <ul class="needs-you">
         {% if pending_teams %}
         <li><strong>{{ pending_teams }}</strong> team{{ '' if pending_teams == 1 else 's' }} waiting for approval
-          <a href="{{ url_for('admin_registration') }}">Review</a></li>
+          <a href="{{ url_for('admin_registration') }}?show=pending">Review</a></li>
         {% endif %}
         {% if pending_takedowns %}
         <li><strong>{{ pending_takedowns }}</strong> photo takedown request{{ '' if pending_takedowns == 1 else 's' }}
