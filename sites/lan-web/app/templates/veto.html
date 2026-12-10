@@ -6,6 +6,7 @@
       <h1 class="chapter-title">Map veto: {{ st.label }}{% if st.ready %}, {{ st.ts_name }} v {{ st.ls_name }}{% endif %}</h1>
     </header>
     <div class="chapter-body">
+      {% include "_form_error.html" %}
       <p class="vt-back"><a href="{{ url_for('bracket') }}">&larr; Bracket</a></p>
 
       {% set team = {'TS': st.ts_name, 'LS': st.ls_name} %}
@@ -41,8 +42,8 @@
           {% elif c.action == 'pick' %}
           <form method="post" action="{{ url_for('veto_act', mkey=st.mkey) }}" class="vt-act"
                 data-confirm="Pick {map} and play it as {side}? Only staff can undo a pick." data-confirm-fill>
-            <select name="map" required aria-label="Map to pick">{% for mp in st.remaining %}<option value="{{ mp }}">{{ mp }}</option>{% endfor %}</select>
-            <select name="side" required aria-label="Your side on that map">{% for sd in st.sides %}<option value="{{ sd }}">{{ sd }}</option>{% endfor %}</select>
+            <select name="map" required aria-label="Map to pick">{% for mp in st.remaining %}<option value="{{ mp }}"{{ ' selected' if echo and echo.map == mp }}>{{ mp }}</option>{% endfor %}</select>
+            <select name="side" required aria-label="Your side on that map">{% for sd in st.sides %}<option value="{{ sd }}"{{ ' selected' if echo and echo.side == sd }}>{{ sd }}</option>{% endfor %}</select>
             <button type="submit" class="btn">Pick</button>
           </form>
           {% else %}
