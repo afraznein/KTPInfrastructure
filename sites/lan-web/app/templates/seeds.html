@@ -3,29 +3,127 @@
 {% set public_heading = "" %}
 {% block title %}Seeding · {{ edition_name() }} · WSDoD{% endblock %}
 {% block staff_tools %}
+  {% if poll_open %}{% set step = 2 %}{% elif seeds_locked %}{% set step = 4 %}{% elif submitted_count %}{% set step = 3 %}{% else %}{% set step = 1 %}{% endif %}
+  {% set waiting = teams.values()|rejectattr('id', 'in', voted)|list %}
   <section class="chapter">
     <header class="chapter-head">
       <h1 class="chapter-title">Seeds</h1>
     </header>
     <div class="chapter-body">
-      <div class="callout">
-        <strong style="display:block;margin-bottom:6px;">Staff controls</strong>
-        <form method="post" action="{{ url_for('poll_open') }}"    style="display:inline;"><button type="submit">Open poll</button></form>
-        <form method="post" action="{{ url_for('poll_close') }}"   style="display:inline;"><button type="submit">Close poll</button></form>
-        <form method="post" action="{{ url_for('poll_compute') }}" style="display:inline;"><button type="submit">Compute &amp; lock seeds</button></form>
-        <div style="margin-top:8px;">
-          <form method="post" action="{{ url_for('admin_publish') }}" style="display:inline;">
-            <input type="hidden" name="flag" value="seeding_results_published">
-            {% if not published %}<input type="hidden" name="publish" value="1">{% endif %}
-            <input type="hidden" name="next" value="{{ request.url.path }}">
-            <button type="submit">{{ 'Unpublish results' if published else 'Publish results to public' }}</button>
-          </form>
-          <span style="font-size:12px;color:{{ 'var(--olive)' if published else 'var(--ink-faint)' }};">
-            {{ 'PUBLIC — captains &amp; public can see the seeds' if published else 'staff-only — hidden from public until you publish' }}</span>
-          <p style="font-size:12px;color:var(--ink-faint);margin:4px 0 0;">Publishing only reveals to the public once the poll is closed.</p>
-        </div>
+      <p class="ev-state-line">
+        {%- if step == 1 %}The vote is not open.
+        {%- elif step == 2 %}The vote is open. {{ submitted_count }} of {{ teams|length }} ballots in.
+        {%- elif step == 3 %}The vote is closed with {{ submitted_count }} of {{ teams|length }} ballots in. Seeds are not locked yet.
+        {%- else %}Seeds are locked. {{ 'Published.' if published else 'Not published: only staff see the seeds.' }}
+        {%- endif %}</p>
+      {% if ident and ident.is_captain and poll_open %}
+      <p><a href="{{ url_for('poll') }}">Vote, or change your team's ballot</a></p>
+      {% endif %}
+
+      <ol class="sd-steps">
+        <li class="sd-step{{ ' is-done' if step > 1 }}{{ ' is-now' if step == 1 }}"{% if step == 1 %} aria-current="step"{% endif %}>
+          <span class="sd-n">1</span>
+          <div class="sd-body">
+            <span class="sd-what">Open the vote</span>
+            {% if step == 1 %}
+            <form method="post" action="{{ url_for('poll_open') }}">
+              <button type="submit" class="btn">Open the vote</button>
+            </form>
+            {% endif %}
+          </div>
+        </li>
+        <li class="sd-step{{ ' is-done' if step > 2 }}{{ ' is-now' if step == 2 }}"{% if step == 2 %} aria-current="step"{% endif %}>
+          <span class="sd-n">2</span>
+          <div class="sd-body">
+            <span class="sd-what">Close the vote</span>
+            {% if step == 2 %}
+            <form method="post" action="{{ url_for('poll_close') }}"
+                  data-confirm="Close the seeding vote? Captains can no longer change a ballot.">
+              <button type="submit" class="btn">Close the vote</button>
+            </form>
+            <p class="sd-waiting">{% if waiting %}Waiting on: {{ waiting|map(attribute='name')|join(', ') }}.{% else %}Every team has voted.{% endif %}</p>
+            {% endif %}
+          </div>
+        </li>
+        <li class="sd-step{{ ' is-done' if step > 3 }}{{ ' is-now' if step == 3 }}"{% if step == 3 %} aria-current="step"{% endif %}>
+          <span class="sd-n">3</span>
+          <div class="sd-body">
+            <span class="sd-what">Lock seeds onto the bracket</span>
+            {% if step == 3 %}
+            <form method="post" action="{{ url_for('poll_compute') }}"
+                  data-confirm="Lock these seeds onto the bracket? The Saturday draw is built from them.">
+              <button type="submit" class="btn">Lock seeds</button>
+            </form>
+            {% endif %}
+          </div>
+        </li>
+        <li class="sd-step{{ ' is-now' if step == 4 }}"{% if step == 4 %} aria-current="step"{% endif %}>
+          <span class="sd-n">4</span>
+          <div class="sd-body">
+            <span class="sd-what">Publish the seeds</span>
+            {% if step == 4 %}
+            <form method="post" action="{{ url_for('admin_publish') }}">
+              <input type="hidden" name="flag" value="seeding_results_published">
+              {% if not published %}<input type="hidden" name="publish" value="1">{% endif %}
+              <input type="hidden" name="next" value="{{ request.url.path }}">
+              <button type="submit" class="{{ 'btn btn--outline btn--sm' if published else 'btn' }}">{{ 'Hide the seeds' if published else 'Publish the seeds' }}</button>
+            </form>
+            <p class="sd-waiting">The same switch is on the <a href="{{ url_for('admin') }}">run sheet</a>.</p>
+            {% endif %}
+          </div>
+        </li>
+      </ol>
+
+      {% if show_results %}
+      <h2 class="ev-h2">Seeds so far</h2>
+      {% if standing %}
+      <p class="ev-hint">{{ 'Published.' if published and not poll_open else 'Only staff see these until they are published.' }} Lower score is stronger.</p>
+      <div class="table-wrap">
+      <table class="table sd-table">
+        <thead><tr><th scope="col">Seed</th><th scope="col">Team</th><th scope="col">Score</th></tr></thead>
+        <tbody>
+        {% for tid in standing %}
+          <tr><td>{{ loop.index }}</td><td>{{ teams[tid].name }}{% if teams[tid].tag %} · {{ teams[tid].tag }}{% endif %}</td><td>{{ '%.2f'|format(score[tid]) }}</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
       </div>
+      {% else %}
+      <p class="ev-empty">No ballots yet. The seeds appear as captains vote.</p>
+      {% endif %}
+
+      {% if submitted %}
+      <h2 class="ev-h2">Ballots</h2>
+      <p class="ev-hint">Staff only. Never published. Each row is one captain's ballot (1 is strongest); ballots are weighted by the voting team's own standing.</p>
+      <div class="table-wrap">
+      <table class="table sd-grid">
+        <thead>
+          <tr><th scope="col">Voter</th>{% for tid, t in teams.items() %}<th scope="col">{{ t.tag or t.name[:4] }}</th>{% endfor %}</tr>
+        </thead>
+        <tbody>
+        {% for v in submitted %}
+          <tr>
+            <th scope="row">{{ teams[v].tag or teams[v].name[:6] }}</th>
+            {% for tid, t in teams.items() %}
+              <td>{% if tid == v %}—{% else %}{{ ballots[v].get(tid, '·') }}{% endif %}</td>
+            {% endfor %}
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      </div>
+      {% endif %}
+      {% elif poll_open %}
+      <p class="ev-hint">Your team is in the vote, so the seeds stay hidden from you until it closes, the same as for every captain.</p>
+      {% endif %}
+
+      <details class="ev-how">
+        <summary>How this page works</summary>
+        <p>Captains rank every other team. The vote is blind while it is open: nobody on a team sees the seeds,
+          staff on a team included. Locking writes the seeds onto the bracket. Publishing shows them to everyone,
+          and only once the vote is closed.</p>
+      </details>
     </div>
   </section>
-  {% with in_shell=true %}{% include public_page %}{% endwith %}
+  {% include "_seeds_draw.html" %}
 {% endblock %}
