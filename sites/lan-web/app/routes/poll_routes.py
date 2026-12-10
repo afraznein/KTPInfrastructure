@@ -121,6 +121,9 @@ def _seeds_view(request: Request, code: int = 200, **extra):
 
 
 # ── admin controls (staff only) ──────────────────────────────────────────
+SEEDS_FIXED = "The Saturday matches are already built from these seeds. Seeds can no longer change."
+
+
 def hand_seed_problem(typed: dict[int, int | None], team_ids: list[int]) -> str:
     """Why a hand-typed seed list cannot be saved, or "" when it is a clean 1..N."""
     n = len(team_ids)
@@ -142,7 +145,7 @@ async def seeds_set(request: Request):
     elif sched.matches_exist():
         # The Saturday matches were drawn from the current seeds; renumbering under
         # them would leave the schedule naming a draw that no longer exists.
-        problem = "The Saturday matches are already built from these seeds. Seeds can no longer change."
+        problem = SEEDS_FIXED
     else:
         problem = hand_seed_problem(typed, list(teams))
     if problem:
@@ -168,5 +171,9 @@ def poll_close(request: Request):
 @router.post("/admin/poll/compute")
 def poll_compute(request: Request):
     auth.require_admin(request)
+    if sched.matches_exist():
+        # A drawn team that is no longer seedable would lose its seed and the rest would
+        # renumber under a schedule drawn from the old numbers.
+        return _seeds_view(request, code=400, seed_error=SEEDS_FIXED)
     seeding.compute_and_store(request)
     return RedirectResponse(url=request.url_for("seeds"), status_code=303)

@@ -49,7 +49,9 @@
           <span class="sd-n">3</span>
           <div class="sd-body">
             <span class="sd-what">Lock seeds onto the bracket</span>
-            {% if step == 3 %}
+            {% if step == 3 and matches_generated %}
+            <p class="sd-waiting">The Saturday matches are already built, so the seeds cannot be recomputed.</p>
+            {% elif step == 3 %}
             <form method="post" action="{{ url_for('poll_compute') }}"
                   data-confirm="Lock these seeds onto the bracket? The Saturday draw is built from them.">
               <button type="submit" class="btn">Lock seeds</button>
