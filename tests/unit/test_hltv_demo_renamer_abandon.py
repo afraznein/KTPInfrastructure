@@ -203,3 +203,40 @@ def test_half_less_names_are_filed_by_the_organizer(h, window_args, friendly):
     hit = next((re.fullmatch(p, name) for p in pats if re.fullmatch(p, name)), None)
     assert hit is not None, f"organizer would skip {name}"
     assert friendly in hit.groups(), f"filed under the wrong host: {hit.groups()}"
+
+
+# -- a 2nd half moved to another server keeps its first server's match id --
+
+def _name(h, match_id, half, friendly):
+    w = h.mod.OpenWindow(hltv_port=27026, match_id=match_id, half=half,
+                         match_type="12man", map="dod_harrington", open_unix=T0)
+    return h.mod.Renamer._build_target_name(w, friendly, _stamp(T0), "dod_harrington", segment=0)
+
+
+def test_a_moved_2nd_half_is_named_and_filed_beside_its_1st_half(h):
+    h1 = _name(h, "1789004811-ATL1", "h1", "ATL1")
+    h2 = _name(h, "1789004811-ATL1", "h2", "DAL2")   # recorded by DAL2's HLTV
+    assert h1 == f"12man_1789004811-ATL1_h1-{_stamp(T0)}-dod_harrington.dem"
+    assert h2 == f"12man_1789004811-ATL1_h2-{_stamp(T0)}-dod_harrington.dem"
+    pats = _BRANCH.findall(ORGANIZER.read_text(encoding="utf-8"))
+    hit = next((re.fullmatch(p, h2) for p in pats if re.fullmatch(p, h2)), None)
+    assert hit is not None and "ATL1" in hit.groups()
+
+
+@pytest.mark.parametrize("match_id, expected", [
+    ("1789004811-ATL1", "ATL1"),
+    ("1.3-6704-CHI5", "CHI5"),
+    ("1789004811-atl1", "atl1"),
+    ("1789004811-ATL6", None),      # not a fleet alias
+    ("1789004811-TEST", None),
+    ("1789004811", None),
+])
+def test_match_id_friendly_suffix(h, match_id, expected):
+    assert h.mod.match_id_friendly_suffix(match_id) == expected
+
+
+def test_an_id_without_an_alias_still_gets_this_hosts(h):
+    assert _name(h, "1789004811-TEST", "h1", "DAL2") == \
+        f"12man_1789004811-TEST-DAL2_h1-{_stamp(T0)}-dod_harrington.dem"
+    assert set(h.mod.KNOWN_FRIENDLIES) >= {"ATL1", "DAL5", "DEN3", "NY1", "CHI5"}
+    assert len(h.mod.KNOWN_FRIENDLIES) == 25
