@@ -71,7 +71,7 @@ def test_the_page_asks_for_the_reason_and_confirms(client, sdb, team):
 @pytest.mark.parametrize("q,shown", [("alp", True), ("CAP", True), ("STEAM_0:1:11111", True), ("zulu", False)])
 def test_search_matches_team_player_and_steamid(client, team, q, shown):
     page = client.get("/admin/registration", params={"q": q}).text
-    assert ('Alpha' in page.split('role="search"', 1)[1]) is shown
+    assert ('id="team-' in page) is shown
     if not shown:
         assert "No team matches that search." in page
 
@@ -108,14 +108,16 @@ def test_the_page_prints_no_raw_timestamps(client, team):
 
 
 # ── the paid mark ──────────────────────────────────────────────────────────
-def test_unpaid_is_an_outline_and_paying_needs_no_prompt(client, team):
+def test_unpaid_is_an_outline_and_paying_needs_no_prompt(client, team, cfg):
+    cfg(entry_fee="$40")
     page = client.get("/admin/registration").text
     assert 'class="fee-badge fee-unpaid"' in page and "Mark paid" in page
     form = re.search(r'<form[^>]*/admin/registration/paid"[^>]*>', page).group(0)
     assert "data-confirm" not in form
 
 
-def test_paid_is_a_filled_badge_with_who_and_when_as_text(client, sdb, team):
+def test_paid_is_a_filled_badge_with_who_and_when_as_text(client, sdb, team, cfg):
+    cfg(entry_fee="$40")
     pid = sdb.one("SELECT id FROM lan_players")["id"]
     assert post(client, "/admin/registration/paid", player_id=str(pid), paid="1").status_code == 303
     page = client.get("/admin/registration").text

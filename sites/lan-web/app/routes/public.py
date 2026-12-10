@@ -10,6 +10,7 @@ from fastapi.responses import JSONResponse, RedirectResponse, Response
 
 from .. import auth, bracket as bkt
 from .. import common, db, demos, ics, match_reports, next_match, registration, roster_history, seeding
+from .. import rules_text
 from .. import terms as terms_mod
 from .. import schedule as sched
 from ..config import edition, settings
@@ -295,6 +296,11 @@ def rules(request: Request):
     # The format follows from the field, so until the schedule is drawn the
     # public sees only what is settled.
     from .. import config
+    ctx["rules_doc"] = rules_text.load(config.settings.edition)[0]
+    try:
+        ctx["rules_editor"] = bool(ctx.get("is_admin")) and auth.is_master_admin(request)
+    except (TypeError, ValueError):
+        ctx["rules_editor"] = False
     t = terms_mod.of(config.settings)
     try:
         ed = terms_mod.edition_record(config.settings.edition)
@@ -308,6 +314,9 @@ def rules(request: Request):
 @router.get("/watch", name="watch")
 def watch(request: Request):
     ctx = common.base_ctx(request, "watch")
+    held = common.held_page(request, ctx, "Watch", "The broadcast")
+    if held:
+        return held
     try:
         ctx["twitch_channel"] = (seeding.get_setting("twitch_channel") or "").strip()
     except Exception:

@@ -7,6 +7,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import RedirectResponse
 
 from .. import admin_audit, auth, common, db, event_field, mapskip, seeding
+from .. import schedule as sched
 from ..templating import templates
 
 router = APIRouter()
@@ -23,6 +24,12 @@ def _require_field_team(ident: dict):
         raise HTTPException(403, "Your team is awaiting staff approval, so it cannot vote yet.")
 
 
+def _group_rounds() -> int:
+    """Rounds the group stage plays for this field (each one map), for the vote's wording."""
+    n = sched.team_count()
+    return sched.group_rounds(n if sched.field_ok(n) else 10)
+
+
 @router.get("/mappoll", name="mappoll")
 def mappoll_form(request: Request):
     ident = auth.require_captain(request)
@@ -34,6 +41,7 @@ def mappoll_form(request: Request):
         pool=mapskip.pool_maps(),
         current=mapskip.get_team_ballot(ident["team_id"]),
         poll_open=mapskip.poll_is_open(),
+        group_rounds=_group_rounds(),
     )
     return templates.TemplateResponse(request, "mappoll.html", ctx)
 
@@ -67,6 +75,12 @@ def mapskip_page(request: Request):
         auth.is_admin(request), poll_open, published, viewer_on_team=bool(ident and ident["team_id"]))
     ordered, counts = mapskip.tally(all_ballots, mapskip.pool_maps())
     ctx = common.base_ctx(request, "mapskip")
+    # The vote comes before the draw, so the page opens with the poll, not with the schedule.
+    if not (poll_open or all_ballots or published):
+        held = common.held_page(request, ctx, "Map-skip vote", "The map-skip vote",
+                                note=common.VOTE_NOT_OPEN)
+        if held:
+            return held
     ctx.update(
         teams=teams,
         ballots=all_ballots if show_results else {},
@@ -82,6 +96,7 @@ def mapskip_page(request: Request):
         show_results=show_results,
         published=published,
         is_admin=auth.is_admin(request),
+        group_rounds=_group_rounds(),
     )
     return templates.TemplateResponse(request, "mapskip.html", ctx)
 
