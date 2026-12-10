@@ -78,6 +78,17 @@ def test_token_unset_shows_the_banner_and_checks_nothing(client, monkeypatch):
     assert calls == []
 
 
+def test_the_banner_points_staff_at_captain_dms_not_at_a_variable(client, monkeypatch):
+    _token(monkeypatch, "")
+    _discord(monkeypatch)
+    sign_in(client, STAFF)
+    banner = client.get("/admin").text.split("data-dm-off", 1)[1].split("</div>", 1)[0]
+    assert "LAN_DISCORD_BOT_TOKEN" not in banner and "style=" not in banner
+    assert '/admin/captain-dms">Captain DMs</a>' in banner
+    page = client.get("/admin/captain-dms").text
+    assert "<code>LAN_DISCORD_BOT_TOKEN</code>" in page  # control: the page that explains it still names it
+
+
 def test_token_set_lists_the_unreachable_captain(client, monkeypatch):
     _token(monkeypatch, "x")
     calls = _discord(monkeypatch)

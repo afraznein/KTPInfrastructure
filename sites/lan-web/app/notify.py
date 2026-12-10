@@ -201,6 +201,15 @@ def notify_user(discord_id, content: str) -> bool:
         return False
 
 
+def notify_users(discord_ids, content: str) -> int:
+    """DM each person once. Returns how many were sent. Never raises."""
+    sent = 0
+    for did in dict.fromkeys(d for d in discord_ids if d):
+        if notify_user(did, content):
+            sent += 1
+    return sent
+
+
 def notify_captains(team_ids, content: str) -> int:
     """DM each given team's captain. Returns how many were sent. Never raises."""
     if not settings.discord_bot_token:

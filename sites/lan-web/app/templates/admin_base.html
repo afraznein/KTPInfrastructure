@@ -2,8 +2,9 @@
 {% block surface %}staff{% endblock %}
 {% block subnav %}
 {% if not dm_bot_configured() %}
-<div class="wrap" role="status" data-dm-off style="margin-top:10px;padding:8px 12px;border-left:3px solid var(--alert);font-size:13px;">
-  Match-call and captain DMs are <strong>off</strong>: <code>LAN_DISCORD_BOT_TOKEN</code> is not set, so no captain is told their match is up.
+<div class="wrap dm-off" role="status" data-dm-off>
+  Captain DMs are <strong>off</strong>, so no captain is told their match is up.
+  A server setting is missing; see <a href="{{ url_for('admin_captain_dms') }}">Captain DMs</a>.
 </div>
 {% endif %}
 {% endblock %}

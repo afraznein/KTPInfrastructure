@@ -96,6 +96,14 @@ def recent(limit: int = 50, offset: int = 0, action: str = "", target: str = "",
     )
 
 
+def all_rows(action: str = "", target: str = "") -> list[dict]:
+    """Every row under the page's filter, oldest first, for the export."""
+    where, params = _filter(action, target)
+    return db.query_all(
+        "SELECT id, actor, actor_name, action, target, old_value, new_value, at "
+        f"FROM lan_admin_audit{where} ORDER BY id", tuple(params))
+
+
 def count(action: str = "", target: str = "") -> int:
     where, params = _filter(action, target)
     r = db.query_one(f"SELECT COUNT(*) AS n FROM lan_admin_audit{where}", tuple(params))
@@ -136,6 +144,8 @@ LABELS = {
     "player_alias_revoke": "Revoked an alternate SteamID", "player_alias_self": "Player changed their alias",
     "player_captain": "Made a player captain", "player_delete": "Removed a player",
     "player_edit": "Edited a player", "player_leave": "Player left a team",
+    "player_move": "Moved a player to another team",
+    "player_sub": "Changed a player's substitute mark",
     "player_paid": "Marked paid", "player_unpaid": "Marked not paid",
     "player_rebind_discord": "Changed Discord account", "player_rebind_steam": "Changed SteamID",
     "player_steam_self": "Player re-proved their SteamID",
@@ -144,12 +154,15 @@ LABELS = {
     "result_flag": "Flagged a score", "result_flag_resolve": "Resolved a flagged score",
     "result_forfeit": "Recorded a forfeit", "schedule_generate": "Built the schedule",
     "schedule_result_after_bracket": "Changed a group result after the playoffs began",
-    "schedule_round_map": "Set a round's map", "schedule_set_draw": "Chose the draw",
+    "schedule_round_map": "Set a round's map", "schedule_round_time": "Moved a round's start",
+    "schedule_set_draw": "Chose the draw",
     "schedule_station": "Set a group match server", "seeds_compute": "Locked seeds",
+    "seeds_set": "Set the seeds by hand",
     "staff_add": "Added staff", "staff_remove": "Removed staff", "staff_row_clear": "Cleared a staff row",
     "station_add": "Added a server", "station_delete": "Deleted a server", "station_edit": "Edited a server",
     "stream_delete": "Deleted a stream", "team_add": "Added a team", "team_approve": "Approved team",
-    "team_delete": "Deleted a team", "team_edit": "Edited a team",
+    "team_delete": "Deleted a team", "team_drop": "Dropped a team (forfeits)",
+    "team_edit": "Edited a team", "team_invite": "Made an invite link for a team",
     "team_rename_confirm": "Accepted a team rename", "team_rename_reject": "Turned down a team rename",
     "team_unapprove": "Sent a team back", "team_withdraw": "Team withdrew",
     "terms_set": "Changed the registration terms", "veto_reset": "Reset a veto", "veto_undo": "Undid a veto step",

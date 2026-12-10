@@ -112,6 +112,9 @@ def test_an_over_long_staff_team_name_is_cut_not_a_500(client, fake_db):
 @pytest.mark.parametrize("score", ["99999999999999999999", "10000"])
 def test_a_score_past_the_column_is_a_400_not_a_500(client, fake_db, score):
     fake_db.add("FROM lan_admins ORDER BY added_at", [{"discord_id": STAFF, "label": "s"}])
+    fake_db.add("FROM lan_players p JOIN lan_teams t ON t.id = p.team_id", None)
+    from test_any_field_pages import _field
+    _field(fake_db, 10)  # the refusal re-renders the schedule page
     sign_in(client, STAFF)
     r = client.post("/schedule/report", data={"match_id": "1", "score_a": score, "score_b": "1"},
                     follow_redirects=False)
