@@ -2,7 +2,7 @@
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import RedirectResponse
 
-from .. import admin_audit, auth, common, db, event_field, parse, seeding
+from .. import admin_audit, auth, common, config, db, event_field, notify, parse, seeding
 from .. import schedule as sched
 from ..registration import min_roster
 from ..templating import templates
@@ -157,7 +157,13 @@ async def seeds_set(request: Request):
 @router.post("/admin/poll/open")
 def poll_open(request: Request):
     auth.require_admin(request)
+    was_open = seeding.poll_is_open()
     admin_audit.setting_change(request, "poll_open", "poll_open", "1")
+    if not was_open and config.settings.discord_bot_token:
+        notify.notify_captains(
+            list(_teams_by_id()),
+            f"The seeding vote for {config.edition_name()} is open. Rank the other teams at "
+            f"{request.url_for('poll')}")
     return RedirectResponse(url=request.url_for("seeds"), status_code=303)
 
 
