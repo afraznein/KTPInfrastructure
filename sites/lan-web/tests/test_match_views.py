@@ -291,3 +291,31 @@ def test_team_and_schedule_offer_a_calendar_subscription(client, roster):
     assert 'href="http://testserver/team/101.ics">or download the file</a>' in page
     page = client.get("/schedule").text
     assert 'href="webcal://testserver/schedule.ics">Subscribe to the schedule</a>' in page
+
+
+# ── the block on the static home, through /api/session ────────────────────
+def test_the_session_carries_the_next_match_for_the_static_home(client, event):
+    sign_in(client, CAPTAIN)
+    nm = client.get("/api/session").json()["next_match"]
+    assert nm["opponent"] == "Team 5" and nm["label"] == "Round 2"
+    assert nm["server"] == 4 and nm["map"] == "dod_flash"
+    assert nm["url"] == "/schedule#match-7" and nm["report"] is True and nm["veto_url"] is None
+
+
+def test_only_the_captain_is_offered_the_report_link(client, event):
+    sign_in(client, PLAYER)
+    assert client.get("/api/session").json()["next_match"]["report"] is False
+
+
+@pytest.mark.parametrize("who", [None, STRANGER])
+def test_the_session_names_no_match_for_someone_on_no_roster(client, event, who):
+    if who:
+        sign_in(client, who)
+    assert client.get("/api/session").json()["next_match"] is None
+
+
+def test_the_session_names_no_match_before_the_schedule_is_released(client, event):
+    event.published = set()
+    sign_in(client, PLAYER)
+    assert client.get("/api/session").json()["next_match"] is None
+    assert "Your next match" not in client.get("/me").text  # control: the page agrees
