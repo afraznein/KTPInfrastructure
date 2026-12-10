@@ -417,6 +417,11 @@ def hlds(request, _discord_ini_setup, _ac_ini_setup, _hud_cvars_setup):
         yield handle
 
 
+# Node ids that started paused. The guard unpauses before failing, so a
+# --reruns retry would otherwise start clean and turn the leak green.
+_PAUSE_LEAKS: set[str] = set()
+
+
 def _fail_if_engine_paused(hlds, nodeid: str) -> None:
     """Fail the starting test if a prior test left the server paused.
 
@@ -428,6 +433,12 @@ def _fail_if_engine_paused(hlds, nodeid: str) -> None:
     """
     from .match_flow import MatchDriver
 
+    if nodeid in _PAUSE_LEAKS:
+        pytest.fail(
+            f"{nodeid} started with the server PAUSED on an earlier attempt; "
+            f"a rerun does not clear a pause leaked by the previous test.",
+            pytrace=False,
+        )
     driver = MatchDriver(hlds)
     try:
         paused = driver.get_state().is_paused
@@ -440,6 +451,7 @@ def _fail_if_engine_paused(hlds, nodeid: str) -> None:
         return
     if not paused:
         return
+    _PAUSE_LEAKS.add(nodeid)
     try:
         driver.tech_unpause()
         still_paused = driver.get_state().is_paused
