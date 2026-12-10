@@ -327,7 +327,7 @@ DRIFT 1, TEMPLATED 1, EXTERNAL 5, MATCH 164 (11 of them RETIRED).
 - `/usr/local/bin/ktp-backup-watchdog.sh` `f45a2d70` = `KTPInfrastructure:scripts/ktp-backup-watchdog.sh` @ `8a24f7ef3b` (installed 2026-12-05, read 2026-12-06)
 - `/usr/local/bin/ktp-corpus-integrity-guard` `244671a3` = `KTPInfrastructure:scripts/ktp-corpus-integrity-guard.sh` @ `e293313d56`
 - `/usr/local/bin/ktp-corpus-offsite.sh` `024385ce` = `KTPInfrastructure:scripts/ktp-corpus-offsite.sh` @ `061f221042`
-- `/usr/local/bin/ktp-credential-carrier-purge.sh` `6d6445ea` = `KTPInfrastructure:scripts/ktp-credential-carrier-purge.sh` @ `b5ed424b25` (installed 2026-12-06, mtime 19:28 ET; read 2026-12-07)
+- `/usr/local/bin/ktp-credential-carrier-purge.sh` `6d6445ea` = `KTPInfrastructure:scripts/ktp-credential-carrier-purge.sh` @ `b5ed424b25` (installed 2026-12-06, mtime 19:28 ET; read 2026-12-07); SUPERSEDED by the second Tier 2 runner's `_work` exclusion until it is installed and re-read on the host
 - `/usr/local/bin/ktp-data-server-health.sh` `9d0bd2f8` = `KTPInfrastructure:scripts/ktp-data-server-health.sh` @ `b5ed424b25` (installed 2026-12-05, read 2026-12-06) SUPERSEDED by the evidence-set grants filter until reinstalled and re-read on the host
 - `/usr/local/bin/ktp-db-offsite.sh` `b17911a5` = `KTPInfrastructure:scripts/ktp-db-offsite.sh` @ `4a1fa4be92`
 - `/usr/local/bin/ktp-demo-cleanup-auto.sh` `c497e819` = `KTPInfrastructure:scripts/ktp-demo-cleanup-auto.sh` @ `b5ed424b25` (installed 2026-12-05, read 2026-12-06)
@@ -356,7 +356,7 @@ DRIFT 1, TEMPLATED 1, EXTERNAL 5, MATCH 164 (11 of them RETIRED).
 - `/usr/local/bin/ktp-spike-digest` `1a053588` = `KTPInfrastructure:scripts/ktp-spike-digest.py` @ `34ad51644c`
 - `/usr/local/bin/ktp-stats-export.py` `7afb2866` = `KTPInfrastructure:scripts/ktp-stats-export.py` @ `ae5485377f` (installed 2026-12-05, read 2026-12-06) SUPERSEDED by c66e0bf2f9's source change until the next install and host read
 - `/usr/local/bin/ktp-systemd-alert` `fb0bd766` = `KTPInfrastructure:scripts/ktp-systemd-alert.py` @ `17d086b926` (installed 2026-12-02)
-- `/usr/local/bin/ktp-tier2-heartbeat.sh` `921c4389` = `KTPInfrastructure:scripts/ktp-tier2-heartbeat.sh` @ `fce44f05f1`
+- `/usr/local/bin/ktp-tier2-heartbeat.sh` `921c4389` = `KTPInfrastructure:scripts/ktp-tier2-heartbeat.sh` @ `fce44f05f1`; SUPERSEDED by the per-runner watch (second tier-2 runner) until it is deployed and re-read on the host
 - `/usr/local/bin/ktp-verify-deploy` `4d0d0759` = `KTPInfrastructure:scripts/ktp-verify-deploy.py` @ `be20af473a` (installed 2026-12-02)
 - `/usr/local/bin/ktp_fleet_topology.py` `0f5f22a6` = `KTPInfrastructure:scripts/ktp_fleet_topology.py` @ `be20af473a` (new row; installed 2026-12-02)
 - `/usr/local/bin/ktp_hostkeys.py` `6676f36d` = `KTPInfrastructure:scripts/ktp_hostkeys.py` @ `939d3f32b9` (installed 2026-12-06, mtime 19:28 ET; read 2026-12-07)
