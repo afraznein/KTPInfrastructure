@@ -1,72 +1,101 @@
 {% extends "admin_base.html" %}
 {% block title %}Captain DMs · Staff · {{ edition_name() }} · WSDoD{% endblock %}
+{% macro ago(s) -%}
+  {%- if s < 90 %}{{ s }} second{{ '' if s == 1 else 's' }} ago{% else %}{{ (s / 60) | round | int }} minutes ago{% endif -%}
+{%- endmacro %}
 {% block staff_body %}
-  <section class="chapter">
-    <header class="chapter-head">
-      <h1 class="chapter-title">Captain DMs — who shares a server with the bot</h1>
-    </header>
-    <div class="chapter-body">
-      <p>Match calls go to each captain by Discord DM. A DM can only land when the bot shares a Discord server with
-        the captain, so anyone listed here will not hear that their match is up.
-        This check asks Discord who is in the bot's servers; it sends nobody a message.</p>
-      <p>Being in a server with the bot is not enough on its own: a captain who has turned off DMs from server
-        members cannot be messaged, and Discord does not say so until a message is tried. Those refusals are listed
-        under <em>Refused DMs</em> once they happen.</p>
+  <section>
+    <header class="page-heading">
+      <h1 class="chapter-title">Captain DMs</h1>
       {% if not configured %}
-      <p>Captain DMs are off, so there is nothing to check yet.</p>
+      <p class="page-desc">Captain DMs are off, so there is nothing to check yet. A server setting is missing:
+        <code>LAN_DISCORD_BOT_TOKEN</code> is not set.</p>
       {% elif roster_failed %}
-      <p data-reach="unknown">Could not read the captain list. Try again shortly.</p>
+      <p class="page-desc" data-reach="unknown">Could not read the captain list. Try again shortly.</p>
       {% else %}
-      <p>{{ reachable }} captain{{ '' if reachable == 1 else 's' }} in a server with the bot.
-        {% if checked_ago is not none %}Checked {{ checked_ago }}s ago.{% endif %}</p>
-      <form method="post" action="{{ url_for('admin_captain_dms_refresh') }}" data-disable-on-submit>
-        <button type="submit">Check again</button>
-        <span style="font-size:12px;color:var(--ink-faint);">At most once every {{ min_refresh }}s.</span>
-      </form>
-      <table>
-        <thead><tr><th scope="col">Team</th><th scope="col">Captain</th><th scope="col">Discord</th><th scope="col">Status</th></tr></thead>
+      {% set captains = reachable + (problems | length) %}
+      <p class="page-desc">The bot can reach {{ reachable }} of {{ captains }} captain{{ '' if captains == 1 else 's' }}.
+        {% if checked_ago is not none %}Checked {{ ago(checked_ago) }}.{% endif %}</p>
+      {% endif %}
+    </header>
+
+    {% if configured and not roster_failed %}
+    <form method="post" action="{{ url_for('admin_captain_dms_refresh') }}" data-disable-on-submit>
+      <button type="submit" class="btn btn--outline btn--sm">Check again</button>
+      <span class="hint">Discord is asked at most once every {{ min_refresh }} seconds.</span>
+    </form>
+
+    <h2>Captains the bot cannot reach</h2>
+    {% if problems %}
+    <div class="table-wrap">
+      <table class="table">
+        <thead><tr><th scope="col">Captain</th><th scope="col">Team</th><th scope="col">Why, and what to do</th></tr></thead>
         <tbody>
           {% for r in problems %}
-          <tr data-reach="{{ r.status }}"><td>{{ r.team }}</td><td>{{ r.display_name }}</td><td>{{ r.discord_id or '—' }}</td>
-            <td>{% if r.status == 'unreachable' %}<strong>Not in a server with the bot</strong>
-              {% elif r.status == 'no_id' %}<strong>No Discord id on the roster</strong>
-              {% else %}Unknown — Discord did not answer{% endif %}</td></tr>
-          {% else %}
-          <tr><td colspan="4">Every captain is in a server with the bot.</td></tr>
-          {% endfor %}
-        </tbody>
-      </table>
-      <h3>Refused DMs (last 48 hours)</h3>
-      <table>
-        <thead><tr><th scope="col">When</th><th scope="col">Captain</th><th scope="col">Discord</th><th scope="col">Discord said</th></tr></thead>
-        <tbody>
-          {% for f in failed %}
-          <tr data-dm-failed="{{ f.discord_id }}"><td>{{ f.failed_at }}</td>
-            <td>{% if f.captain %}{{ f.captain.display_name }} ({{ f.captain.team }}){% else %}—{% endif %}</td>
-            <td>{{ f.discord_id }}</td>
-            <td>{% if f.code == 50007 %}DMs are closed to the bot{% else %}{{ f.detail or 'failed' }}{% endif %}</td></tr>
-          {% else %}
-          <tr><td colspan="4">No DM has been refused.</td></tr>
-          {% endfor %}
-        </tbody>
-      </table>
-      {% endif %}
-      <h3>Channel posts that failed (last 48 hours)</h3>
-      <p>Staff alerts, feedback and photo-removal requests go to Discord channels through the relay, and
-        announcements through a webhook. A post that did not arrive is listed here; repost it by hand.</p>
-      <table>
-        <thead><tr><th scope="col">When</th><th scope="col">Where</th><th scope="col">Message</th><th scope="col">Discord said</th></tr></thead>
-        <tbody>
-          {% for f in post_failed %}
-          <tr data-post-failed="{{ f.route }}"><td>{{ f.failed_at }}</td>
-            <td>{% if f.route == 'webhook' %}Announcement webhook{% else %}Relay, channel {{ f.channel_id or '—' }}{% endif %}</td>
-            <td>{{ f.excerpt or '—' }}</td>
-            <td>{{ f.detail or 'failed' }}</td></tr>
-          {% else %}
-          <tr><td colspan="4">No channel post has failed.</td></tr>
+          <tr data-reach="{{ r.status }}"><td>{{ r.display_name }}{% if r.discord_id %} <span class="hint">{{ r.discord_id }}</span>{% endif %}</td><td>{{ r.team }}</td>
+            <td>{% if r.status == 'unreachable' %}<strong>Not in a Discord server with the bot.</strong> Ask them to join the
+              <a href="{{ wsdod_discord }}">WSDoD Discord</a>.
+              {% elif r.status == 'no_id' %}<strong>No Discord id on the roster.</strong>
+              <a href="{{ url_for('admin_identity') }}?q={{ r.display_name | urlencode }}">Fix on Player identity</a>.
+              {% else %}Not checked: Discord did not answer.{% endif %}</td></tr>
           {% endfor %}
         </tbody>
       </table>
     </div>
+    {% else %}
+    <p>The bot can reach every captain.</p>
+    {% endif %}
+
+    <h2>Refused DMs, last 48 hours</h2>
+    {% if failed %}
+    <div class="table-wrap">
+      <table class="table">
+        <thead><tr><th scope="col">When</th><th scope="col">Captain</th><th scope="col">Discord</th><th scope="col">Discord said</th></tr></thead>
+        <tbody>
+          {% for f in failed %}
+          <tr data-dm-failed="{{ f.discord_id }}"><td>{{ when(f.failed_at) }}</td>
+            <td>{% if f.captain %}{{ f.captain.display_name }} ({{ f.captain.team }}){% else %}—{% endif %}</td>
+            <td>{{ f.discord_id }}</td>
+            <td>{% if f.code == 50007 %}DMs are closed to the bot{% else %}{{ f.detail or 'failed' }}{% endif %}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <p>No DM has been refused.</p>
+    {% endif %}
+    {% endif %}
+
+    <h2>Channel posts that failed, last 48 hours</h2>
+    <p>Not captain DMs: staff alerts, feedback, photo-removal requests and announcements that did not reach their
+      Discord channel. Repost them by hand.</p>
+    {% if post_failed %}
+    <div class="table-wrap">
+      <table class="table">
+        <thead><tr><th scope="col">When</th><th scope="col">Where</th><th scope="col">Message</th><th scope="col">Discord said</th></tr></thead>
+        <tbody>
+          {% for f in post_failed %}
+          <tr data-post-failed="{{ f.route }}"><td>{{ when(f.failed_at) }}</td>
+            <td>{% if f.route == 'webhook' %}Announcement webhook{% else %}Relay, channel {{ f.channel_id or '—' }}{% endif %}</td>
+            <td>{{ f.excerpt or '—' }}</td>
+            <td>{{ f.detail or 'failed' }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <p>No channel post has failed.</p>
+    {% endif %}
+
+    <details>
+      <summary>How this page works</summary>
+      <p>Match calls go to each captain by Discord DM. A DM can only land when the bot shares a Discord server with
+        the captain, so a captain listed above will not hear that their match is up. The check asks Discord who is
+        in the bot's servers; it sends nobody a message.</p>
+      <p>Being in a server with the bot is not enough on its own: a captain who has turned off DMs from server
+        members cannot be messaged, and Discord does not say so until a message is tried. Those show under Refused
+        DMs once they happen.</p>
+      <p>Channel posts go through the relay, and announcements through a webhook. Times are on the database's clock.</p>
+    </details>
   </section>
 {% endblock %}

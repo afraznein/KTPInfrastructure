@@ -1,0 +1,272 @@
+{
+ "parts": [
+  {
+   "id": "rules",
+   "title": "Tournament Rules",
+   "sections": [
+    {
+     "anchor": "rules-1",
+     "title": "1. General Conduct & Match Validity",
+     "rules": [
+      {
+       "no": "1.1",
+       "body": "LAN admins reserve the right to modify any rules as needed at any time as deemed necessary to the good continuation of the tournament."
+      },
+      {
+       "no": "1.2",
+       "body": "A valid game requires the correct map, the correct KTP league config, and a LAN server. No exceptions."
+      },
+      {
+       "no": "1.3",
+       "body": "<strong>Games vs. matches.</strong> A <em>game</em> is one map — two halves, teams switch sides at the break. A <em>match</em> may be several games (a best-of-three is up to three games, possibly on different maps). Penalties are counted in games."
+      },
+      {
+       "no": "1.4",
+       "body": "<strong>Server crash protocol.</strong> If the server goes down within the first five minutes of a half, the half is restarted in full. After five minutes, the half resumes with the score restored and the clock rounded up to the nearest minute. No substitutions during recovery. Tell a staff member immediately when a crash occurs."
+      },
+      {
+       "no": "1.5",
+       "body": "<strong>Ties &amp; overtime.</strong> A tied game goes immediately to two five-minute overtime halves (sides switch for the second); if still tied, play further five-minute halves until a winner is decided. In a best-of-three, each map must produce a winner. <em>Failure to complete required overtime results in a loss for both teams.</em>"
+      },
+      {
+       "no": "1.6",
+       "body": "<strong>Map exploits &amp; illegal spots.</strong> Pixel-walking, hanging in or occupying an area only reachable by a pixel walk (e.g., the harrington ladder), wall-glitching to see or shoot through geometry, getting under or above the map, weapon- or grenade-spawning glitches, and any similar unintended-collision exploit are prohibited — suspension and/or forfeiture."
+      },
+      {
+       "no": "1.7",
+       "body": "Seating assignments are final. LAN staff may modify seating as needed for operational reasons."
+      }
+     ]
+    },
+    {
+     "anchor": "rules-2",
+     "title": "2. Cheating & Fair Play",
+     "rules": [
+      {
+       "no": "2.1",
+       "body": "Staff may investigate any player or team for suspicious activity at any time. Any match influenced by a cheater is subject to being overturned or forfeited; cheating is grounds for removal from the event."
+      },
+      {
+       "no": "2.2",
+       "body": "<strong>Prohibited tooling.</strong> Wallhacks, aimbots, visual player-location aids, recoil-control software, target-acquisition software, illegally modified game files, monitor or software crosshairs, and mouse-acceleration programs."
+      },
+      {
+       "no": "2.3",
+       "body": "<strong>Input devices — one physical actuation = one in-game input.</strong> A device may change <em>when</em> a single key registers (its actuation point); it may not multiply one physical action into several inputs, auto-repeat an input, or resolve an input for you. <strong>Rapid Trigger and adjustable actuation are allowed</strong> (one press is still one input). <strong>Prohibited:</strong> \"Snap Tap\" / SOCD / null-cancel binds; \"Rapid Fire,\" \"Turbo,\" or multi-tap modes; and binding <code>+attack</code> or <code>+duck</code> to the mousewheel (accelerates firing or bypasses stamina). <strong>Naming:</strong> \"Rapid Trigger\" is the industry-standard term (Wooting, Razer, SteelSeries, Corsair, etc.) for a dynamic reset point on Hall-effect / analog keyboards — distinct from the prohibited \"Rapid Fire\" / \"Turbo\" auto-repeat; on the banned side, \"Snap Tap\" is one brand name and <em>SOCD</em> / null-cancel is the generic."
+      },
+      {
+       "no": "2.4",
+       "body": "Only default game files may be used unless explicitly approved or provided by LAN staff. Approved scoreboard HUDs, ClientScheme/TrackerScheme tweaks, and custom crosshairs are allowed — <strong>except a custom sniper-rifle crosshair, which is not allowed.</strong>"
+      },
+      {
+       "no": "2.5",
+       "body": "Spectating after a match goes live is considered cheating. Spec hopping is permitted only during a full-map capture or a stuck-player situation."
+      },
+      {
+       "no": "2.6",
+       "body": "<strong>Disputes are handled on-site.</strong> Raise any concern with LAN staff immediately; staff resolve disputes in person during the event and their decision is final."
+      }
+     ]
+    },
+    {
+     "anchor": "rules-3",
+     "title": "3. Player Rules",
+     "rules": [
+      {
+       "no": "3.1",
+       "body": "Players must pass file- and cvar-integrity checks (Nein's CVAR checker runs on all LAN servers) and must not interfere with or bypass them."
+      },
+      {
+       "no": "3.2",
+       "body": "<strong>Recording.</strong> Record a POV demo for each half (and each overtime half), take the pre-game screenshot showing a player model from each team, and screenshot the scoreboard at the end of each half. Stay until the match is over; if you crash, rejoin immediately."
+      },
+      {
+       "no": "3.3",
+       "body": "<strong>KTP AntiCheat client (required).</strong><ul><li><strong>Running for the full match.</strong> Every player must have the KTP AntiCheat client (v0.7.5) running for the entire duration of each match — from before the first round through the final round, including overtime. At the LAN it is preloaded on the tournament PCs by event staff.</li><li><strong>No tampering or bypassing.</strong> Do not close, disable, suspend, modify, sandbox, firewall/block, or otherwise interfere with the client, its captures, or its automatic upload.</li><li><strong>Correct identity.</strong> The client must be signed in to your own registered SteamID, and that account must be pre-registered on a US-region Steam ID to log in. Running it under another account, an unregistered account, or not signed in is prohibited. <strong>International players: find Nein on Friday to get your account set up.</strong></li><li><strong>Genuine client only.</strong> Only the official, signed client at the required version may be used — no modified, unsigned, spoofed, or out-of-date builds.</li><li><strong>Missing or incomplete data.</strong> If the client wasn’t running, its data is missing or incomplete, or a player refuses to run it, that match is subject to admin review and may be forfeited or replayed.</li></ul>"
+      },
+      {
+       "no": "3.4",
+       "body": "Player boosting <strong>is allowed</strong> so long as the destination area is reachable by a single player without a boost. Boosting into glitched or unintended areas is illegal."
+      },
+      {
+       "no": "3.5",
+       "body": "Voice commands are for team communication; excessive use to taunt or \"neg\" opponents is prohibited."
+      },
+      {
+       "no": "3.6",
+       "body": "<strong>Binds &amp; scripts.</strong> No binding <code>+attack</code> in combination with another action; no automated attack, movement, rapid-fire, auto-recoil, or jump/movement scripts; no cvar, animation, or hand-signal tricks that warp, jitter, or misalign your hitbox. (Input-device features are governed by Rule 2.3.)"
+      }
+     ]
+    },
+    {
+     "anchor": "rules-4",
+     "title": "4. Captain Rules",
+     "rules": [
+      {
+       "no": "4.1",
+       "body": "Configure your client so end-of-half scoreboards are legible in screenshots, and take one <code>rcon status</code> screenshot per game to prove SteamIDs."
+      },
+      {
+       "no": "4.2",
+       "body": "Verify the opposing roster before the match — names and SteamIDs match the registered team. Once a match is complete you cannot dispute an ineligible player you had the chance to catch beforehand."
+      },
+      {
+       "no": "4.3",
+       "body": "Report final scores with the scoreboard screenshots to LAN staff at the station promptly after each game."
+      },
+      {
+       "no": "4.4",
+       "body": "<strong>Map veto is run live, on-site</strong>, immediately before each best-of-three (and best-of-one play-in/placement decider) at the station — not submitted in advance."
+      }
+     ]
+    },
+    {
+     "anchor": "rules-5",
+     "title": "5. Pauses (technical only)",
+     "rules": [
+      {
+       "no": "5.1",
+       "body": "<strong>Technical-pause budget.</strong> Each team has a technical-pause budget enforced by the match plugin: <strong>5 minutes (300 seconds) per team, per match</strong> — not per half. The budget is set once at match start and carries across the halftime side-swap: a team that spends 4:00 in the first half starts the second half with 1:00 remaining. Overtime gets its own separate budget. In a best-of-three, each map is its own match with its own budget."
+      },
+      {
+       "no": "5.2",
+       "body": "The plugin automatically pauses about 30 seconds after any player disconnect unless the affected team cancels it. Teams may also call <code>.tech</code> for a genuine technical issue (disconnect, crash, hardware failure)."
+      },
+      {
+       "no": "5.3",
+       "body": "Unpausing requires the opposing team's confirmation, followed by an automatic countdown before play resumes. You are not charged budget while waiting for the opponent to confirm."
+      },
+      {
+       "no": "5.4",
+       "body": "Tactical pauses are disabled — only <code>.tech</code> is available. There are no <code>.pause</code>/<code>.tac</code> pauses."
+      },
+      {
+       "no": "5.5",
+       "body": "Pauses are for real technical problems only. Tactical pausing, stalling an unpause, waiting for players, or false technical claims will result in a warning, suspension, or match forfeiture."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "conduct",
+   "title": "Code of Conduct",
+   "sections": [
+    {
+     "anchor": "conduct-0",
+     "title": "0. Purpose",
+     "rules": [
+      {
+       "no": "—",
+       "body": "This Code of Conduct exists to ensure a fair, respectful, and enjoyable experience for all participants. As adult competitors, we expect players to uphold the highest standards of integrity, sportsmanship, and professionalism throughout the weekend."
+      }
+     ]
+    },
+    {
+     "anchor": "conduct-1",
+     "title": "1. Sportsmanship & Respect",
+     "rules": [
+      {
+       "no": "1.1",
+       "body": "While toxic behavior is common in this community online, let's strive to do better in person. Treat all players, officials, and spectators with respect. <strong>Harassment, abuse, or discriminatory behavior — verbal, written, or physical — will not be tolerated.</strong>"
+      },
+      {
+       "no": "1.2",
+       "body": "Practice good sportsmanship. Win or lose, do so with dignity. Excessive taunting, gloating, or inflammatory behavior is prohibited. A little is normal in this community — keep it within reason."
+      },
+      {
+       "no": "1.3",
+       "body": "We are all here to have a good time, connect with others, and be competitive. Be considerate of the people around you."
+      }
+     ]
+    },
+    {
+     "anchor": "conduct-2",
+     "title": "2. Fair Play",
+     "rules": [
+      {
+       "no": "2.1",
+       "body": "<strong>No cheating or exploiting of any kind.</strong> The LAN follows the KTP rules wherever applicable, including <em>Nein's CVAR checker</em> on all LAN servers."
+      },
+      {
+       "no": "2.2",
+       "body": "Use of third-party software, scripts, exploits, or tampering with game files — outside of approved files submitted to LAN organizers prior to the tournament — is grounds for immediate disqualification."
+      }
+     ]
+    },
+    {
+     "anchor": "conduct-3",
+     "title": "3. Conduct During Matches",
+     "rules": [
+      {
+       "no": "3.1",
+       "body": "Follow all match rules and schedules. Be on time and ready to play. Chronic lateness may result in penalties or forfeits. Be responsible for your team and know when your matches take place."
+      },
+      {
+       "no": "3.2",
+       "body": "To keep the tournament on time, matches start no later than <strong>10 minutes</strong> after their scheduled start, regardless of how many players are ready. Teams may choose to forfeit at that time without a full squad. Ringers are not allowed during tournament play except in extenuating circumstances at staff discretion."
+      },
+      {
+       "no": "3.3",
+       "body": "Be mindful of noise levels and behavior so everyone can enjoy the experience."
+      },
+      {
+       "no": "3.4",
+       "body": "<strong>Stream sniping is prohibited.</strong> Using information not available within your (or teammates') point of view for unfair advantage can result in forfeit."
+      },
+      {
+       "no": "3.5",
+       "body": "<strong>TeamSpeak is the sole authorized comms tool.</strong> Using any tool outside of TeamSpeak or in-game voice is prohibited."
+      },
+      {
+       "no": "3.6",
+       "body": "Follow instructions from Tournament Staff. Respect their decisions — their decisions are final."
+      },
+      {
+       "no": "3.7",
+       "body": "Players must use the alias they signed up with, or some variation thereof. <strong>Aliasing is prohibited.</strong>"
+      }
+     ]
+    },
+    {
+     "anchor": "conduct-5",
+     "title": "5. Equipment & LAN Etiquette",
+     "rules": [
+      {
+       "no": "5.7",
+       "body": "Admin access is available on the PCs, but limit changes to those necessary for your peripherals; all changes are subject to staff review. <strong>\"Snap Tap\" / SOCD null-cancel and \"Rapid Fire\" / Turbo modes are prohibited (Rule 2.3); Rapid Trigger is fine.</strong> If unsure, ask an official before making changes."
+      },
+      {
+       "no": "5.x",
+       "body": "Handle shared equipment with care, be accountable for your own gear (staff aren't responsible for lost/stolen items), clean up your area, and use the network responsibly."
+      }
+     ]
+    },
+    {
+     "anchor": "conduct-6",
+     "title": "6. Substance Use",
+     "rules": [
+      {
+       "no": "6.1",
+       "body": "Maintain control of yourself when consuming substances. Excessive rowdiness can result in expulsion for the remainder of the day. No smoking inside (venue rule); vaping is allowed but keep excessive vaping outside."
+      }
+     ]
+    },
+    {
+     "anchor": "conduct-7",
+     "title": "7. Penalties & 8. Agreement",
+     "rules": [
+      {
+       "no": "7.1",
+       "body": "Staff may issue warnings, match/round forfeiture, temporary or permanent removal, or a ban from future events, based on severity and frequency."
+      },
+      {
+       "no": "8.1",
+       "body": "By participating you agree to abide by this Code of Conduct. <em>Ignorance of the rules is not a valid defense.</em>"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
