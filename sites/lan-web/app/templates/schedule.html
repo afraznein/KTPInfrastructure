@@ -62,11 +62,12 @@
               </td>
               <td style="width:16rem;">
                 {% if can %}
+                {% set back = echo if echo and echo.form == 'report:' ~ m.id else none %}
                 <form method="post" action="{{ url_for('report_result') }}" style="display:flex;gap:3px;align-items:center;">
                   <input type="hidden" name="match_id" value="{{ m.id }}">
-                  <input type="number" name="score_a" min="0" value="{{ m.score_a if m.score_a is not none else '' }}" style="width:4.5rem;" title="{{ m.a_name }} flag score" aria-label="{{ m.a_name }} flag score" required>
+                  <input type="number" name="score_a" min="0" value="{{ back.score_a if back else (m.score_a if m.score_a is not none else '') }}" style="width:4.5rem;" title="{{ m.a_name }} flag score" aria-label="{{ m.a_name }} flag score" required>
                   <span style="color:var(--ink-faint);">–</span>
-                  <input type="number" name="score_b" min="0" value="{{ m.score_b if m.score_b is not none else '' }}" style="width:4.5rem;" title="{{ m.b_name }} flag score" aria-label="{{ m.b_name }} flag score" required>
+                  <input type="number" name="score_b" min="0" value="{{ back.score_b if back else (m.score_b if m.score_b is not none else '') }}" style="width:4.5rem;" title="{{ m.b_name }} flag score" aria-label="{{ m.b_name }} flag score" required>
                   <button type="submit">{{ 'Edit' if m.status == 'final' else 'Report' }}</button>
                 </form>
                 {% endif %}
@@ -91,6 +92,7 @@
       {% include "_next_match.html" %}
       {% with sched_tab='schedule' %}{% include "_schedule_head.html" %}{% endwith %}
       {% if preview %}<div class="preview-banner">Preview: sample data, not real results</div>{% endif %}
+      {% include "_form_error.html" %}
       {% include "_result_notices.html" %}
 
     {% if is_admin and matches %}

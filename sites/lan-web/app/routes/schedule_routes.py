@@ -16,6 +16,11 @@ SCORE_MAX = 9999
 
 @router.get("/schedule", name="schedule")
 def schedule_page(request: Request):
+    return _schedule_view(request)
+
+
+def _schedule_view(request: Request, echo: dict | None = None, code: int = 200):
+    """The schedule page; `echo` puts a refused form back with what was typed and why."""
     ctx = common.base_ctx(request, "schedule")
     held = common.held_page(request, ctx, "Schedule", "The schedule", tab="schedule")
     if held:
@@ -55,12 +60,15 @@ def schedule_page(request: Request):
         my_team_id=ident["team_id"] if ident else None,
         am_captain=bool(ident and ident["is_captain"]),
         preview=seeding.get_setting("preview_banner") == "1",
-        auto_refresh=60,
+        # A reload would drop the refused form's typed values.
+        auto_refresh=None if echo else 60,
+        echo=echo,
         next_match=next_match.for_ident(ident, ctx["is_admin"], ctx["schedule_drawn"]),
         result_notices=result_flags.notices("schedule", [
             dict(m, ref=m["id"], label=f"Round {m['round']}") for m in matches], ident),
     )
-    return templates.TemplateResponse(request, "schedule.html", ctx)
+    return templates.TemplateResponse(request, "schedule.html", ctx, status_code=code)
+
 
 
 
@@ -76,8 +84,13 @@ async def report(request: Request):
     match_id = parse.as_int(form.get("match_id"))
     sa = parse.bounded(form.get("score_a"), 0, SCORE_MAX)
     sb = parse.bounded(form.get("score_b"), 0, SCORE_MAX)
-    if match_id is None or sa is None or sb is None:
-        raise HTTPException(400, f"Match id and both scores required, as numbers from 0 to {SCORE_MAX}.")
+    if match_id is None:
+        raise HTTPException(400, "Match id required.")
+    echo = {"form": f"report:{match_id}", "score_a": common.typed(form.get("score_a")),
+            "score_b": common.typed(form.get("score_b"))}
+    if sa is None or sb is None:
+        return _schedule_view(request, dict(
+            echo, error=f"Enter both scores as whole numbers from 0 to {SCORE_MAX}."), 400)
     m = db.query_one("SELECT team_a_id, team_b_id FROM lan_schedule WHERE id=%s AND edition=%s",
                      (match_id, edition()))
     if not m:
@@ -94,7 +107,7 @@ async def report(request: Request):
     except sched.ResultsLocked as e:
         raise HTTPException(403, str(e))
     except ValueError as e:
-        raise HTTPException(400, str(e))
+        return _schedule_view(request, dict(echo, error=str(e)), 400)
     if not staff:
         # The score is final on this captain's word, so the other one is told.
         other = m["team_b_id"] if ident["team_id"] == m["team_a_id"] else m["team_a_id"]
@@ -133,10 +146,18 @@ async def result_flag(request: Request):
         raise HTTPException(404, "No such match.")
     if ident["team_id"] not in (m["team_a_id"], m["team_b_id"]):
         raise HTTPException(403, "Only a captain of one of the two teams may flag this result.")
+    problem = ""
     if m["score_a"] is None or m["score_b"] is None:
-        raise HTTPException(400, "No result has been reported for this match yet.")
-    if result_flags.last_reporter(scope, ref) == int(ident["discord_id"]):
-        raise HTTPException(400, "You reported this result. Report it again to correct it.")
+        problem = "No result has been reported for this match yet."
+    elif result_flags.last_reporter(scope, ref) == int(ident["discord_id"]):
+        problem = "You reported this result. Report it again to correct it."
+    if problem:
+        echo = {"form": f"flag:{scope}:{ref}", "error": problem,
+                "note": common.typed(f.get("note"), result_flags.NOTE_MAX)}
+        if scope == "bracket":
+            from .bracket_routes import bracket_view
+            return bracket_view(request, echo, 400)
+        return _schedule_view(request, echo, 400)
     if any(x["scope"] == scope and str(x["ref"]) == ref and x["team_id"] == ident["team_id"]
            for x in result_flags.open_flags()):
         return RedirectResponse(back, status_code=303)  # already with staff; not a second flag
