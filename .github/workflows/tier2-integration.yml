@@ -192,6 +192,7 @@ jobs:
       # Hardcoded (not `${{ vars.X || '...' }}`) because fork PRs cannot read
       # repo-scoped Actions variables — the expression silently falls through
       # to the default on every fork PR. We own the runner; path is canonical.
+      # A second runner swaps in its own tree (scripts/tier2-select-tree.sh).
       KTP_HLDS_SERVERFILES: /opt/ktp-tier2-runner/serverfiles
       # Timeout multiplier. The self-hosted runner shares the data server
       # with 25 HLTV writers + MySQL, so async curl round-trips (Discord
@@ -257,6 +258,13 @@ jobs:
           # an explicit matrix ref.
           ref: ${{ github.event_name == 'schedule' && matrix.target_ref || '' }}
           fetch-depth: 0
+
+      # Two runners carry the ktp-tier2 label once the second one is installed,
+      # and each must run in its own serverfiles tree. The runner's .env names
+      # the tree; with nothing set this keeps the path above and writes nothing.
+      - name: Select this runner's serverfiles tree
+        if: steps.changes.outputs.run == '1'
+        run: bash scripts/tier2-select-tree.sh
 
       - name: Set up Python
         if: steps.changes.outputs.run == '1'

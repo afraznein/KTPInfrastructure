@@ -42,6 +42,7 @@ RELEVANT_FILES = frozenset({
     "tox.ini",
     "scripts/tier2_relevance.py",
     "scripts/tier2_skip_baseline.py",
+    "scripts/tier2-select-tree.sh",
     "scripts/tier2-require-sha.sh",
     "scripts/amxx_version.py",
     "scripts/runner_manifest.py",
