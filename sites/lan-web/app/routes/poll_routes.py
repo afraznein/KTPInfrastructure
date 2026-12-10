@@ -97,6 +97,9 @@ def seeds_page(request: Request):
         show_results=show_results,
         published=published,
         is_admin=auth.is_admin(request),
+        # Staff chase captains by name, so they see who has voted (never how) while the vote is open.
+        voted=sorted(all_ballots) if auth.is_admin(request) else [],
+        seeds_locked=sched.seeds_locked() if auth.is_admin(request) else False,
         # Strength-of-schedule fairness audit — revealed on the same gate as the
         # seeds themselves (it names who each team draws). None until seeds lock.
         sos=sched.strength_of_schedule() if show_results else None,

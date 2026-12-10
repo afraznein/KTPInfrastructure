@@ -2,84 +2,126 @@
 {% set public_page = "_stations_public.html" %}
 {% block title %}Servers · {{ edition_name() }} · WSDoD{% endblock %}
 {% block staff_tools %}
+  {% set n_live = stations|selectattr('status', 'equalto', 'live')|list|length %}
+  {% set n_idle = stations|selectattr('status', 'equalto', 'idle')|list|length %}
+  {% set n_done = stations|length - n_live - n_idle %}
   <section class="chapter">
     <header class="chapter-head">
       <h1 class="chapter-title">Servers</h1>
     </header>
     <div class="chapter-body">
-      <h3 style="margin-top:30px;">Manage stations <span style="font-size:12px;color:var(--ink-faint);">(staff)</span></h3>
-      {% if stations %}
-      <table>
-        <thead><tr><td>Label</td><td>Connect</td><td>Password</td><td>Now playing</td><td>Status</td><td>Ord</td><td></td></tr></thead>
-        <tbody>
-        {% for s in stations %}
-          <tr>
-            <td colspan="7" style="padding:2px 0;">
-              <form method="post" action="{{ url_for('station_edit') }}" style="display:flex;flex-wrap:wrap;gap:5px;align-items:center;">
-                <input type="hidden" name="station_id" value="{{ s.id }}">
-                <input name="label" value="{{ s.label }}" required style="width:8rem;">
-                <input name="connect" value="{{ s.connect or '' }}" placeholder="ip:port" style="width:9.5rem;">
-                <input name="password" value="{{ s.password or '' }}" placeholder="password" style="width:7rem;">
-                <input name="now_playing" value="{{ s.now_playing or '' }}" placeholder="now playing" style="width:11rem;">
-                <select name="status">{% for st in statuses %}<option value="{{ st }}" {{ 'selected' if s.status == st }}>{{ st }}</option>{% endfor %}</select>
-                <input name="sort_order" type="number" value="{{ s.sort_order }}" style="width:3.2rem;">
-                <button type="submit">Save</button>
-                <button type="submit" formaction="{{ url_for('station_delete') }}" formnovalidate data-confirm="Delete {{ s.label }}?">Delete</button>
-              </form>
-            </td>
-          </tr>
-        {% endfor %}
-        </tbody>
-      </table>
-      {% endif %}
-      <h3 style="margin-top:18px;">Add a station</h3>
-      <form method="post" action="{{ url_for('station_add') }}" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
-        <input name="label" placeholder="label (e.g. Server 1)" required style="width:9rem;">
-        <input name="connect" placeholder="ip:port" style="width:9.5rem;">
-        <input name="password" placeholder="password" style="width:7rem;">
-        <input name="now_playing" placeholder="now playing" style="width:11rem;">
-        <select name="status">{% for st in statuses %}<option value="{{ st }}">{{ st }}</option>{% endfor %}</select>
-        <input name="sort_order" type="number" value="0" style="width:3.2rem;">
-        <button type="submit">Add station</button>
-      </form>
+      <p class="ev-state-line">
+        {%- if stations %}{{ stations|length }} server{{ '' if stations|length == 1 else 's' }}. {{ n_live }} live, {{ n_idle }} idle{% if n_done %}, {{ n_done }} done{% endif %}.
+        {%- else %}No servers yet. Add the first one below.{% endif %}</p>
 
-      <h3 style="margin-top:30px;">Caster / streams <span style="font-size:12px;color:var(--ink-faint);">(staff)</span></h3>
-      <form method="post" action="{{ url_for('stream_featured') }}" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:10px;">
-        <label for="featured-server" style="font-size:12px;">Match on the main stream (shown above it on Watch)</label>
-        <select id="featured-server" name="server">
-          <option value="">automatic: the furthest-along live playoff match</option>
-          {% for n in feed_servers %}<option value="{{ n }}"{{ ' selected' if pinned_server == n }}>Server {{ n }}</option>{% endfor %}
-        </select>
-        <button type="submit">Set</button>
+      {% for s in stations %}
+      <form method="post" action="{{ url_for('station_edit') }}" class="sv-row" id="server-{{ s.id }}">
+        <input type="hidden" name="station_id" value="{{ s.id }}">
+        <h2 class="sv-name">{{ s.label }}</h2>
+        <div class="sv-now">
+          <div class="field">
+            <label for="sv-status-{{ s.id }}">Status</label>
+            <select id="sv-status-{{ s.id }}" name="status">{% for st in statuses %}<option value="{{ st }}" {{ 'selected' if s.status == st }}>{{ st }}</option>{% endfor %}</select>
+          </div>
+          <div class="field sv-playing">
+            <label for="sv-now-{{ s.id }}">Now playing</label>
+            <input id="sv-now-{{ s.id }}" name="now_playing" value="{{ s.now_playing or '' }}">
+          </div>
+          <button type="submit" class="btn btn--outline btn--sm">Save</button>
+        </div>
+        <details class="sv-details">
+          <summary>Edit details{% if s.connect %} <span class="sv-connect">connect {{ s.connect }}</span>{% endif %}</summary>
+          <div class="sv-grid">
+            <div class="field"><label for="sv-label-{{ s.id }}">Name</label>
+              <input id="sv-label-{{ s.id }}" name="label" value="{{ s.label }}" required></div>
+            <div class="field"><label for="sv-connect-{{ s.id }}">Connect</label>
+              <input id="sv-connect-{{ s.id }}" name="connect" value="{{ s.connect or '' }}" placeholder="ip:port"></div>
+            <div class="field"><label for="sv-pw-{{ s.id }}">Password</label>
+              <input id="sv-pw-{{ s.id }}" name="password" value="{{ s.password or '' }}"></div>
+            <div class="field"><label for="sv-order-{{ s.id }}">Order</label>
+              <input id="sv-order-{{ s.id }}" name="sort_order" type="number" value="{{ s.sort_order }}"></div>
+          </div>
+          <div class="ev-row">
+            <button type="submit" class="btn btn--outline btn--sm">Save</button>
+            <button type="submit" formaction="{{ url_for('station_delete') }}" formnovalidate class="btn btn--outline btn--sm btn--destructive"
+                    data-confirm="Delete {{ s.label }}?">Delete server</button>
+          </div>
+        </details>
       </form>
-      {% if streams %}
-      <table>
-        <tbody>
-        {% for s in streams %}
-          <tr><td colspan="6" style="padding:2px 0;">
-            <form method="post" action="{{ url_for('stream_edit') }}" style="display:flex;flex-wrap:wrap;gap:5px;align-items:center;">
-              <input type="hidden" name="stream_id" value="{{ s.id }}">
-              <input name="label" value="{{ s.label }}" required style="width:9rem;">
-              <input name="url" value="{{ s.url }}" required style="width:15rem;">
-              <input name="caster" value="{{ s.caster or '' }}" placeholder="caster" style="width:8rem;">
-              <label style="font-size:12px;"><input type="checkbox" name="live" {{ 'checked' if s.live }}> live</label>
-              <input name="sort_order" type="number" value="{{ s.sort_order }}" style="width:3.2rem;">
-              <button type="submit">Save</button>
-              <button type="submit" formaction="{{ url_for('stream_delete') }}" formnovalidate data-confirm="Delete {{ s.label }}?">Delete</button>
-            </form>
-          </td></tr>
-        {% endfor %}
-        </tbody>
-      </table>
-      {% endif %}
-      <form method="post" action="{{ url_for('stream_add') }}" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px;">
-        <input name="label" placeholder="label (e.g. Main stage)" required style="width:9rem;">
-        <input name="url" placeholder="https://twitch.tv/…" required style="width:15rem;">
-        <input name="caster" placeholder="caster" style="width:8rem;">
-        <label style="font-size:12px;"><input type="checkbox" name="live"> live</label>
-        <input name="sort_order" type="number" value="0" style="width:3.2rem;">
-        <button type="submit">Add stream</button>
+      {% endfor %}
+
+      <details class="sv-add"{% if not stations %} open{% endif %}>
+        <summary>Add a server</summary>
+        <form method="post" action="{{ url_for('station_add') }}" class="sv-grid">
+          <div class="field"><label for="sv-add-label">Name</label>
+            <input id="sv-add-label" name="label" placeholder="Server 1" required></div>
+          <div class="field"><label for="sv-add-connect">Connect</label>
+            <input id="sv-add-connect" name="connect" placeholder="ip:port"></div>
+          <div class="field"><label for="sv-add-pw">Password</label>
+            <input id="sv-add-pw" name="password"></div>
+          <div class="field"><label for="sv-add-now">Now playing</label>
+            <input id="sv-add-now" name="now_playing"></div>
+          <div class="field"><label for="sv-add-status">Status</label>
+            <select id="sv-add-status" name="status">{% for st in statuses %}<option value="{{ st }}">{{ st }}</option>{% endfor %}</select></div>
+          <div class="field"><label for="sv-add-order">Order</label>
+            <input id="sv-add-order" name="sort_order" type="number" value="0"></div>
+          <div class="ev-row"><button type="submit" class="btn btn--outline btn--sm">Add server</button></div>
+        </form>
+      </details>
+
+      <h2 class="ev-h2">Streams (shown on Watch)</h2>
+      <form method="post" action="{{ url_for('stream_featured') }}" class="ev-row">
+        <div class="field">
+          <label for="featured-server">Main stream shows</label>
+          <select id="featured-server" name="server">
+            <option value="">automatic: the furthest-along live playoff match</option>
+            {% for n in feed_servers %}<option value="{{ n }}"{{ ' selected' if pinned_server == n }}>Server {{ n }}</option>{% endfor %}
+          </select>
+        </div>
+        <button type="submit" class="btn btn--outline btn--sm">Set</button>
       </form>
+      {% for s in streams %}
+      <form method="post" action="{{ url_for('stream_edit') }}" class="sv-row">
+        <input type="hidden" name="stream_id" value="{{ s.id }}">
+        <div class="sv-grid">
+          <div class="field"><label for="st-label-{{ s.id }}">Name</label>
+            <input id="st-label-{{ s.id }}" name="label" value="{{ s.label }}" required></div>
+          <div class="field"><label for="st-url-{{ s.id }}">Link</label>
+            <input id="st-url-{{ s.id }}" name="url" value="{{ s.url }}" required></div>
+          <div class="field"><label for="st-caster-{{ s.id }}">Caster</label>
+            <input id="st-caster-{{ s.id }}" name="caster" value="{{ s.caster or '' }}"></div>
+          <div class="field"><label for="st-order-{{ s.id }}">Order</label>
+            <input id="st-order-{{ s.id }}" name="sort_order" type="number" value="{{ s.sort_order }}"></div>
+        </div>
+        <div class="ev-row">
+          <label class="sv-check"><input type="checkbox" name="live" {{ 'checked' if s.live }}> Live now</label>
+          <button type="submit" class="btn btn--outline btn--sm">Save</button>
+          <button type="submit" formaction="{{ url_for('stream_delete') }}" formnovalidate class="btn btn--outline btn--sm btn--destructive"
+                  data-confirm="Delete {{ s.label }}?">Delete</button>
+        </div>
+      </form>
+      {% else %}
+      <p class="ev-empty">No streams yet.</p>
+      {% endfor %}
+      <details class="sv-add">
+        <summary>Add a stream</summary>
+        <form method="post" action="{{ url_for('stream_add') }}">
+          <div class="sv-grid">
+            <div class="field"><label for="st-add-label">Name</label>
+              <input id="st-add-label" name="label" placeholder="Main stage" required></div>
+            <div class="field"><label for="st-add-url">Link</label>
+              <input id="st-add-url" name="url" placeholder="https://twitch.tv/…" required></div>
+            <div class="field"><label for="st-add-caster">Caster</label>
+              <input id="st-add-caster" name="caster"></div>
+            <div class="field"><label for="st-add-order">Order</label>
+              <input id="st-add-order" name="sort_order" type="number" value="0"></div>
+          </div>
+          <div class="ev-row">
+            <label class="sv-check"><input type="checkbox" name="live"> Live now</label>
+            <button type="submit" class="btn btn--outline btn--sm">Add stream</button>
+          </div>
+        </form>
+      </details>
     </div>
   </section>
 {% endblock %}

@@ -434,6 +434,70 @@ button.ci-name.is-in:hover { background: var(--accent-ink); }
   .ci-desk form, button.ci-name { width: 100%; }
   button.ci-name { min-height: 44px; text-align: left; }
 }
+
+/* Servers: the public board, kept here so the staff view of the page carries no <style>. */
+.watch-strip { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; margin:0 0 16px; padding:10px 14px; border:1px solid var(--ink-margin); background:rgba(30,58,95,0.05); }
+.watch-tag { font-family:var(--stencil); letter-spacing:.14em; font-size:12px; color:var(--wsdod-blue); }
+.watch-link { font-family:var(--typed); font-size:13.5px; color:var(--ink); text-decoration:none; border-bottom:1px solid var(--ink-margin); padding-bottom:1px; }
+.watch-link.on { color:var(--wsdod-blue); font-weight:700; }
+.watch-caster { color:var(--ink-faint); }
+.watch-dot { display:inline-block; width:8px; height:8px; border-radius:50%; background:var(--alert); margin-right:5px; animation:wpulse 1.4s infinite; }
+@keyframes wpulse { 0%,100%{opacity:1;} 50%{opacity:.35;} }
+.stn-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(240px,1fr)); gap:14px; margin-top:6px; }
+.stn { border:1px solid var(--ink-margin); background:var(--paper); padding:14px 16px; }
+.stn.live { border-color:var(--wsdod-blue); border-left-width:4px; }
+.stn.done { opacity:.7; }
+.stn-top { display:flex; justify-content:space-between; align-items:baseline; gap:8px; }
+.stn-label { font-family:var(--stencil); letter-spacing:.06em; font-size:16px; color:var(--ink); }
+.stn-badge { font-family:var(--typed); font-size:11px; letter-spacing:.16em; text-transform:uppercase; padding:1px 7px; border:1px solid var(--ink-margin); color:var(--ink-soft); }
+.stn-badge.live { background:var(--wsdod-blue); color:var(--paper); border-color:var(--wsdod-blue); }
+.stn-badge.done { color:var(--ink-faint); }
+.stn-now { font-family:var(--typed); font-size:15px; color:var(--ink); margin:10px 0 4px; min-height:1.2em; }
+.stn-now.idle { color:var(--ink-faint); font-style:italic; }
+.stn-meta { font-family:var(--mono); font-size:12.5px; color:var(--ink-soft); }
+.stn-meta .lbl { color:var(--ink-faint); }
+.stn-locked { font-size:12px; color:var(--ink-faint); font-style:italic; }
+.stn-warmup {
+  margin-top:18px; padding:12px 16px;
+  border:1px dashed var(--ink-margin); background:var(--paper);
+  display:flex; flex-wrap:wrap; align-items:baseline; gap:10px 16px;
+}
+.stn-warmup .wu-tag {
+  font-family:var(--typed); font-size:11px; letter-spacing:.16em;
+  text-transform:uppercase; padding:1px 7px;
+  border:1px solid var(--ink-margin); color:var(--ink-soft);
+}
+.stn-warmup .wu-connect { font-family:var(--mono); font-size:13.5px; color:var(--ink); }
+.stn-warmup .wu-note { font-size:12.5px; color:var(--ink-faint); font-style:italic; }
+@media (max-width: 680px) { .stn-grid { grid-template-columns: 1fr; } }
+/* Servers, staff view: what changes each round is in the open; the set-once fields fold away. */
+.sv-row { border-bottom: 1px solid var(--border); padding: var(--space-3) 0; margin: 0; }
+.sv-name { font-size: var(--text-base); margin: 0 0 var(--space-2); }
+.sv-now { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-2) var(--space-3); }
+.sv-now .field, .sv-grid .field { margin: 0; }
+.sv-playing { flex: 1 1 16rem; }
+.sv-playing input { width: 100%; box-sizing: border-box; }
+.sv-details { margin-top: var(--space-2); }
+.sv-details summary, .sv-add summary { cursor: pointer; color: var(--accent-ink); font-size: var(--text-sm); }
+.sv-connect { color: var(--muted-foreground); font-size: var(--text-xs); margin-left: var(--space-2); }
+.sv-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: var(--space-2) var(--space-3); margin: var(--space-2) 0; }
+.sv-grid input, .sv-grid select { width: 100%; box-sizing: border-box; }
+.sv-add { margin: var(--space-4) 0; }
+.sv-check { display: inline-flex; align-items: center; gap: var(--space-1); font-size: var(--text-sm); }
+/* Seeds, staff view: four steps, the current one marked and the only one with a button. */
+.sd-steps { list-style: none; margin: var(--space-4) 0 var(--space-6); padding: 0; }
+.sd-step { display: flex; gap: var(--space-3); padding: var(--space-3) 0; border-bottom: 1px solid var(--border); color: var(--muted-foreground); }
+.sd-n { flex: 0 0 1.75rem; height: 1.75rem; display: inline-flex; align-items: center; justify-content: center;
+  border: 1px solid var(--border); border-radius: var(--radius-full); font-size: var(--text-xs); }
+.sd-body { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
+.sd-body form { margin: 0; }
+.sd-step.is-done .sd-n { background: var(--success); border-color: var(--success); color: var(--primary-foreground); }
+.sd-step.is-now { color: var(--foreground); }
+.sd-step.is-now .sd-n { border-color: var(--event); color: var(--event); }
+.sd-step.is-now .sd-what { font-weight: 700; }
+.sd-waiting { margin: 0; font-size: var(--text-sm); color: var(--foreground); }
+.sd-grid td, .sd-grid th[scope="row"] { text-align: center; }
+@media (max-width: 680px) { .sd-body .btn { width: 100%; } }
 /* Rounds on now and next carry a marker; finished rounds fold to their heading. */
 .sched-mark { font-size: var(--text-xs); font-weight: 700; color: var(--muted-foreground); }
 .sched-mark.now { color: var(--event); }
