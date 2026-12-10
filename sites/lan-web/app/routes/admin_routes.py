@@ -6,11 +6,12 @@ import time
 
 import pymysql
 from fastapi import APIRouter, HTTPException, Request
-from fastapi.responses import RedirectResponse
+from fastapi.responses import RedirectResponse, Response
 from starlette.concurrency import run_in_threadpool
 
 from .. import (admin_audit, admin_registration_view, admin_runsheet, audit, auth, bracket,
-                captain_reach, common, db, mapskip, notify, paid, parse, placements, seeding)
+                captain_reach, common, db, exports, mapskip, notify, paid, parse, placements,
+                seeding)
 from .. import registration as reg
 from .. import schedule as sched
 from ..config import edition_name, settings
@@ -186,6 +187,33 @@ def admin_home(request: Request):
         result_flags=_open_result_flags(),
     )
     return templates.TemplateResponse(request, "admin.html", ctx)
+
+
+def _csv_download(what: str, body: str) -> Response:
+    return Response(body, media_type="text/csv; charset=utf-8", headers={
+        "Content-Disposition": f'attachment; filename="wsdod-{what}-{settings.edition}.csv"',
+        "Cache-Control": "no-store"})
+
+
+@router.get("/admin/export/schedule.csv", name="admin_export_schedule")
+def admin_export_schedule(request: Request):
+    """Staff: every group match with its server, map and result."""
+    auth.require_admin(request)
+    return _csv_download("schedule", exports.schedule_csv())
+
+
+@router.get("/admin/export/playoffs.csv", name="admin_export_playoffs")
+def admin_export_playoffs(request: Request):
+    """Staff: every playoff series with its maps won and winner."""
+    auth.require_admin(request)
+    return _csv_download("playoffs", exports.playoffs_csv())
+
+
+@router.get("/admin/export/standings.csv", name="admin_export_standings")
+def admin_export_standings(request: Request):
+    """Staff: the group standings, in the order the schedule page ranks them."""
+    auth.require_admin(request)
+    return _csv_download("standings", exports.standings_csv())
 
 
 @router.get("/admin/rosters", name="admin_rosters")

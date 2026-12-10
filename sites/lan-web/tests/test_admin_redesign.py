@@ -18,7 +18,9 @@ PLAYER = 155592212300824576
 
 # Exports answer with a file, not a page, so they carry no base to check.
 DOWNLOADS = {"/admin/registration.csv", "/admin/checkin.csv",
-             "/admin/identity/aliases.csv", "/admin/identity/aliases.json"}
+             "/admin/identity/aliases.csv", "/admin/identity/aliases.json",
+             "/admin/export/schedule.csv",
+             "/admin/export/playoffs.csv", "/admin/export/standings.csv"}
 
 TEMPLATES = Path(__file__).resolve().parents[1] / "app" / "templates"
 STATIC = Path(__file__).resolve().parents[1] / "app" / "static"
