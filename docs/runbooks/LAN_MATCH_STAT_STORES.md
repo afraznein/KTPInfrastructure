@@ -2,7 +2,7 @@
 
 lan-web holds per-match player stats in two places, built by two scripts that read different
 sources. This page says which is which, where they disagree, and the order to retire the older
-one without breaking the 2026 record. It is a plan: nothing here has been done yet.
+one without breaking the 2026 record. Step 1 is built (the loader guard); the rest is still a plan.
 
 ## The two stores
 
@@ -57,3 +57,10 @@ one match.
 If the first returns no 2026 row, the guard can be "refuse an edition with a batch". If it
 returns one, key the guard on the edition record instead (for example, refuse any edition
 after the last one with a scoreboard).
+
+Read on 2026-12-10 (production `ktp_lan`, read-only): `lan_report_batches` and
+`lan_match_reports` were both empty, and `lan_matches` held 56 matches, all `philly-2026`
+(1,344 scoreboard rows, none orphaned). No 2026 batch exists, so the guard refuses an edition
+with a batch. Because the batch table is empty until an event's first nightly run, it also
+refuses an edition with no scoreboard yet; otherwise a 2027 file loaded before that first
+batch would pass.
