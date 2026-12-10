@@ -68,8 +68,8 @@ def player(player_id) -> dict | None:
 def players() -> list[dict]:
     """Every player in the current edition, by team, with live alternates."""
     rows = db.query_all(
-        "SELECT p.id, p.team_id, p.display_name, p.discord_id, p.steam_id, t.name AS team "
-        "FROM lan_players p JOIN lan_teams t ON t.id = p.team_id AND t.edition = p.edition "
+        "SELECT p.id, p.team_id, p.display_name, p.discord_id, p.discord_name, p.steam_id, "
+        "t.name AS team FROM lan_players p JOIN lan_teams t ON t.id = p.team_id AND t.edition = p.edition "
         "WHERE p.edition=%s ORDER BY t.name, p.display_name", (settings.edition,))
     live: dict[int, list[str]] = {}
     for a in aliases():
