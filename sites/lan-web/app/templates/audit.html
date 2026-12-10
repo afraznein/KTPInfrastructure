@@ -1,7 +1,7 @@
 {% extends "admin_base.html" %}
 {% block title %}Result audit · {{ edition_name() }} · WSDoD{% endblock %}
 {% macro sc(a, b) -%}{% if a is not none or b is not none %}{{ a if a is not none else '–' }}–{{ b if b is not none else '–' }}{% else %}<span style="color:var(--ink-faint);">none</span>{% endif %}{%- endmacro %}
-{% block content %}
+{% block staff_body %}
   <section class="chapter">
     <header class="chapter-head">
       <h1 class="chapter-title">Result Audit &amp; Undo</h1>

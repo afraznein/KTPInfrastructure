@@ -71,21 +71,25 @@ def test_free_text_tables_wrap_on_phones(tpl):
 STAFF_PAGES = sorted(p for p in TEMPLATES.glob("admin*.html"))
 
 
-def test_staff_links_are_one_scrolling_line_on_phones():
-    phone = phone_blocks((STATIC / "site.css").read_text(encoding="utf-8"))
-    assert re.search(r"nav\.staffnav \.row\s*\{[^}]*flex-wrap:\s*nowrap[^}]*overflow-x:\s*auto", phone)
+def test_staff_sidebar_folds_into_a_drawer_on_phones():
+    css = (STATIC / "site.css").read_text(encoding="utf-8")
+    fold = css.split("@media (max-width: 1023px)", 1)[1]
+    assert re.search(r"nav\.staffnav \.staff-groups \{[^}]*display:\s*none", fold)
+    assert re.search(r"\.staff-drawer-toggle:checked ~ \.staff-groups \{[^}]*display:\s*grid", fold)
+    base = (TEMPLATES / "admin_base.html").read_text(encoding="utf-8")
+    assert 'class="staff-drawer-toggle"' in base and 'for="staff-drawer"' in base
 
 
 def test_admin_roster_rows_stack_on_phones():
     """Make captain, Remove and edit sat off the right edge at 390 px."""
-    assert 'class="adm-roster"' in (TEMPLATES / "admin.html").read_text(encoding="utf-8")
+    assert 'class="adm-roster"' in (TEMPLATES / "admin_rosters.html").read_text(encoding="utf-8")
     phone = phone_blocks((STATIC / "site.css").read_text(encoding="utf-8"))
     assert re.search(r"table\.adm-roster[^{]*\{[^}]*display:\s*block", phone)
 
 
 def test_admin_rosters_collapse_per_team():
     """Every roster open made /admin about 9,000 px tall with eight teams."""
-    html = (TEMPLATES / "admin.html").read_text(encoding="utf-8")
+    html = (TEMPLATES / "admin_rosters.html").read_text(encoding="utf-8")
     assert '<details class="unit-card adm-team"' in html and 'class="adm-team-sum"' in html
 
 

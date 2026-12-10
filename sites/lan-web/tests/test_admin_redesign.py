@@ -179,3 +179,70 @@ def test_player_pages_render_on_the_property_base(client, perm, monkeypatch, pat
     assert r.status_code == 200, (path, r.status_code)
     assert "<h1" in r.text                                  # control: the page body rendered
     assert 'data-base="property"' in r.text and "dossier.css" not in r.text
+
+
+# ── the staff landing and its sidebar ────────────────────────────────────
+# Every form action and link the one long /admin page carried before it was split.
+OLD_ADMIN_ACTIONS = {
+    "admin_announce", "admin_publish", "result_flag_resolve",
+    "admin_grant", "admin_revoke", "admin_clear_stale_row",
+    "admin_team_add", "admin_team_edit", "admin_team_delete",
+    "admin_player_add", "admin_player_edit", "admin_player_delete", "admin_player_captain",
+}
+OLD_ADMIN_LINKS = {
+    "/admin/registration", "/admin/free-agents", "/admin/identity", "/admin/captain-dms",
+    "/admin/audit", "/admin/audit-log", "/admin/photo-requests", "/announcements",
+    "/awards", "/gallery", "/watch", "/stations", "/placements", "/schedule", "/bracket",
+    "/seeds", "/mapskip", "/checkin",
+}
+SPLIT_PAGES = ("admin.html", "admin_rosters.html", "admin_staff_access.html")
+
+
+def _actions(text):
+    return set(re.findall(r"action=\"\{\{ url_for\('([a-z_]+)'", text))
+
+
+def test_the_split_keeps_every_form_action():
+    now = set()
+    for name in SPLIT_PAGES:
+        now |= _actions((TEMPLATES / name).read_text(encoding="utf-8"))
+    assert now == OLD_ADMIN_ACTIONS
+
+
+def _hrefs(html):
+    return {re.sub(r"^http://testserver", "", h) for h in re.findall(r'href="([^"]+)"', html)}
+
+
+def test_every_old_control_is_at_most_two_clicks_from_admin(client, perm):
+    perm.staff_ids.append(STAFF)
+    sign_in(client, STAFF)
+    home = client.get("/admin").text
+    links = _hrefs(home)
+    assert OLD_ADMIN_LINKS <= links, OLD_ADMIN_LINKS - links
+    assert {"/admin/rosters", "/admin/staff-access"} <= links
+    reached = set(re.findall(r'action="http://testserver([^"?]+)', home))
+    for page in ("/admin/rosters", "/admin/staff-access"):
+        reached |= set(re.findall(r'action="http://testserver([^"?]+)', client.get(page).text))
+    assert {"/admin/announce", "/admin/publish", "/admin/staff/add"} <= reached   # control: the probe reads forms
+    # An empty fixture renders no team or admin rows, so the per-row forms are held by the template test above.
+
+
+def test_the_landing_leads_with_the_run_sheet_and_carries_no_roster(client, perm):
+    perm.staff_ids.append(STAFF)
+    sign_in(client, STAFF)
+    home = client.get("/admin").text
+    assert 'id="run-sheet"' in home
+    assert "<table" not in home.split('id="run-sheet"')[0]
+    assert '<details class="unit-card adm-team"' not in home
+    assert "More controls" not in home and "Staff access</h" not in home
+
+
+def test_the_sidebar_marks_the_page_you_are_on(client, perm):
+    perm.staff_ids.append(STAFF)
+    sign_in(client, STAFF)
+    page = client.get("/admin/rosters").text
+    side = page[page.index('<nav class="staffnav"'):page.index("</nav>", page.index('<nav class="staffnav"'))]
+    assert 'aria-current="page">Rosters</a>' in side
+    assert side.count('aria-current="page"') == 1
+    for group in ("Event", "People", "Records", "Settings"):
+        assert f'<span class="tag">{group}</span>' in side

@@ -1,0 +1,84 @@
+{% extends "admin_base.html" %}
+{% block title %}Rosters · {{ edition_name() }} · WSDoD{% endblock %}
+{% block staff_body %}
+  <section class="chapter">
+    <header class="chapter-head">
+      <h1 class="chapter-title">Rosters · {{ stats_edition }}</h1>
+    </header>
+    <div class="chapter-body">
+
+      <p style="font-size:13px;color:var(--ink-faint);margin-top:0;">{{ teams|length }} teams · {{ total_players }} players. Teams usually arrive through <a href="{{ url_for('admin_registration') }}">registration</a>; add one here only for a staff-entered team. Open a team to edit it.</p>
+      {% for t in teams %}
+      <details class="unit-card adm-team" style="margin-bottom:14px;"{% if t.pending %} open{% endif %}>
+        <summary class="adm-team-sum"><strong>{{ t.name }}</strong>{% if t.tag %} · {{ t.tag }}{% endif %}{% if t.seed %} · seed {{ t.seed }}{% endif %}
+          <span style="font-size:12px;color:var(--ink-faint);">· {{ t.players|length }} player{{ '' if t.players|length == 1 else 's' }}</span>
+          {% if t.pending %}<span style="font-size:12px;color:var(--alert);">· pending approval</span>{% endif %}</summary>
+        <div class="unit-tag-strip" style="flex-wrap:wrap;gap:8px;">
+          {% if t.pending %}<a href="{{ url_for('admin_registration') }}" style="font-size:12px;color:var(--alert);">PENDING APPROVAL ·
+            {{ 'kept in the generated schedule until it is regenerated' if t.scheduled else 'not in the seeding, draw or bracket' }}</a>{% endif %}
+          <form method="post" action="{{ url_for('admin_team_edit') }}" style="display:flex;flex-wrap:wrap;gap:4px;align-items:center;">
+            <input type="hidden" name="team_id" value="{{ t.id }}">
+            <input name="name" value="{{ t.name }}" required aria-label="Team name" style="width:9rem;">
+            <input name="tag" value="{{ t.tag or '' }}" placeholder="tag" aria-label="Team tag" style="width:5rem;">
+            <button type="submit">Rename</button>
+          </form>
+          <form method="post" action="{{ url_for('admin_team_delete') }}" data-confirm="Delete {{ t.name }} and its roster?" style="display:inline;">
+            <input type="hidden" name="team_id" value="{{ t.id }}"><button type="submit">Delete team</button>
+          </form>
+        </div>
+        <table class="adm-roster">
+          <tbody>
+          {% for p in t.players %}
+            <tr>
+              <td style="width:auto;color:var(--ink);">{% if p.is_captain %}<strong>CPT</strong> {% elif p.is_sub %}<strong>SUB</strong> {% endif %}{{ p.display_name }}</td>
+              <td style="font-size:12px;color:var(--ink-faint);">discord {{ p.discord_id or '—' }} · steam {{ p.steam_id or '—' }}</td>
+              <td class="adm-acts" style="width:14rem;">
+                {% if not p.is_captain %}
+                <form method="post" action="{{ url_for('admin_player_captain') }}" style="display:inline;"
+                      data-confirm="Make {{ p.display_name }} the captain of {{ t.name }}? The current captain stops being captain.">
+                  <input type="hidden" name="player_id" value="{{ p.id }}"><input type="hidden" name="team_id" value="{{ t.id }}">
+                  <button type="submit">Make captain</button>
+                </form>
+                {% endif %}
+                <form method="post" action="{{ url_for('admin_player_delete') }}" style="display:inline;"
+                      data-confirm="Remove {{ p.display_name }} from {{ t.name }}?{% if p.is_captain %}&#10;&#10;They are the CAPTAIN: name another captain first or the team is left without one.{% endif %}&#10;&#10;Their paid mark goes with them.">
+                  <input type="hidden" name="player_id" value="{{ p.id }}"><button type="submit">Remove</button>
+                </form>
+                <details style="display:inline;">
+                  <summary style="display:inline;cursor:pointer;font-size:12px;color:var(--wsdod-blue);">edit</summary>
+                  <form method="post" action="{{ url_for('admin_player_edit') }}" style="display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-top:5px;">
+                    <input type="hidden" name="player_id" value="{{ p.id }}">
+                    <input name="display_name" value="{{ p.display_name }}" required placeholder="alias" aria-label="Alias for {{ p.display_name }}" style="width:8rem;">
+                    <button type="submit">Save</button>
+                    <a href="{{ url_for('admin_identity_player', player_id=p.id) }}" style="font-size:12px;">SteamID / Discord</a>
+                  </form>
+                </details>
+              </td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+        <form method="post" action="{{ url_for('admin_player_add') }}" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px;">
+          <input type="hidden" name="team_id" value="{{ t.id }}">
+          <input name="display_name" placeholder="alias" required aria-label="New player's alias" style="width:9rem;">
+          <input name="steam_id" placeholder="STEAM_0:1:… (required)" required aria-label="New player's SteamID" style="width:12rem;"
+                 title="Staff override: a SteamID typed here is not proven by a Steam sign-in">
+          <input name="discord_id" placeholder="discord id (optional)" aria-label="New player's Discord ID (optional)" style="width:11rem;">
+          <label style="font-size:12px;"><input type="checkbox" name="is_captain"> captain</label>
+          <label style="font-size:12px;"><input type="checkbox" name="is_sub" value="1"> substitute</label>
+          <button type="submit">Add player</button>
+          <span style="font-size:12px;color:var(--ink-faint);">Staff override: a SteamID typed here is not proven by a Steam sign-in.</span>
+        </form>
+      </details>
+      {% endfor %}
+
+      <h3 style="margin-top:24px;">Add team</h3>
+      <form method="post" action="{{ url_for('admin_team_add') }}" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
+        <input name="name" placeholder="team name" required aria-label="New team name" style="width:14rem;max-width:100%;">
+        <input name="tag" placeholder="tag" aria-label="New team tag" style="width:6rem;">
+        <button type="submit">Add team</button>
+      </form>
+
+    </div>
+  </section>
+{% endblock %}

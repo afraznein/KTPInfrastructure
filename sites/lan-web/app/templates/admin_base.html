@@ -1,27 +1,57 @@
 {% extends "base.html" %}
 {% block surface %}staff{% endblock %}
 {% block subnav %}
-{% macro staff(name, label) -%}
-  {% set here = request.url.path == url_for(name).path %}
-  <a href="{{ url_for(name) }}" class="{{ 'on' if here }}"{% if here %} aria-current="page"{% endif %}>{{ label }}</a>
-{%- endmacro %}
-<nav class="staffnav" aria-label="Staff">
-  <div class="wrap row">
-    <span class="tag">Staff</span>
-    {{ staff('admin', 'Event control') }}
-    {{ staff('admin_registration', 'Registration') }}
-    {{ staff('admin_free_agents', 'Free agents') }}
-    {{ staff('audit_log', 'Result audit') }}
-    {{ staff('admin_audit_log', 'Staff log') }}
-    {{ staff('photo_requests', 'Photo takedowns') }}
-    {{ staff('admin_identity', 'Player identity') }}
-    {{ staff('admin_captain_dms', 'Captain DMs') }}
-    {% if is_master_admin(request) %}{{ staff('admin_terms', 'Edition and terms') }}{% endif %}
-  </div>
-</nav>
 {% if not dm_bot_configured() %}
 <div class="wrap" role="status" data-dm-off style="margin-top:10px;padding:8px 12px;border-left:3px solid var(--alert);font-size:13px;">
   Match-call and captain DMs are <strong>off</strong>: <code>LAN_DISCORD_BOT_TOKEN</code> is not set, so no captain is told their match is up.
 </div>
 {% endif %}
+{% endblock %}
+{% block content %}
+{#- Staff pages put their body in `staff_body`; the sidebar of tools wraps it. Under 1024 px the
+    list folds behind a checkbox, as the site header does, so it opens without a script. -#}
+{% macro staff(name, label) -%}
+  {% set here = request.url.path == url_for(name).path %}
+  <a href="{{ url_for(name) }}" class="{{ 'on' if here }}"{% if here %} aria-current="page"{% endif %}>{{ label }}</a>
+{%- endmacro %}
+<div class="staff-shell">
+<nav class="staffnav" aria-label="Staff">
+  <input type="checkbox" id="staff-drawer" class="staff-drawer-toggle" aria-label="Staff tools">
+  <label class="staff-drawer-label" for="staff-drawer" aria-hidden="true">Staff tools</label>
+  <div class="staff-groups">
+    <div class="staff-group"><span class="tag">Event</span>
+      {{ staff('admin', 'Run sheet') }}
+      {{ staff('checkin', 'Check-in') }}
+      {{ staff('mapskip', 'Map-skip poll') }}
+      {{ staff('seeds', 'Seeds') }}
+      {{ staff('schedule', 'Schedule') }}
+      {{ staff('bracket', 'Playoffs') }}
+      {{ staff('stations', 'Servers') }}
+      {{ staff('placements', 'Placements') }}
+      {{ staff('watch', 'Watch page') }}
+    </div>
+    <div class="staff-group"><span class="tag">People</span>
+      {{ staff('admin_registration', 'Registration') }}
+      {{ staff('admin_rosters', 'Rosters') }}
+      {{ staff('admin_free_agents', 'Free agents') }}
+      {{ staff('admin_identity', 'Player identity') }}
+      {{ staff('admin_captain_dms', 'Captain DMs') }}
+    </div>
+    <div class="staff-group"><span class="tag">Records</span>
+      {{ staff('audit_log', 'Result audit') }}
+      {{ staff('admin_audit_log', 'Staff log') }}
+      {{ staff('awards', 'Awards') }}
+      {{ staff('gallery', 'Photos') }}
+      {{ staff('photo_requests', 'Photo takedowns') }}
+    </div>
+    <div class="staff-group"><span class="tag">Settings</span>
+      {{ staff('admin_staff_access', 'Staff access') }}
+      {% if is_master_admin(request) %}{{ staff('admin_terms', 'Edition and terms') }}{% endif %}
+    </div>
+  </div>
+</nav>
+<div class="staff-main">
+{% block staff_body %}{% endblock %}
+</div>
+</div>
 {% endblock %}
