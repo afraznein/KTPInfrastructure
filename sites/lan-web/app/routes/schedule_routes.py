@@ -1,4 +1,6 @@
 """Saturday schedule: template view, result reporting, live standings."""
+import json
+
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import RedirectResponse
 from starlette.concurrency import run_in_threadpool
@@ -12,10 +14,24 @@ from ..templating import templates
 router = APIRouter()
 # Well past any real score and inside the INT column.
 SCORE_MAX = 9999
+SCHEDULE_RESULT = "schedule_result"
+
+
+def _schedule_back(request: Request, text: str, ok: bool = True,
+                   rnd: int | None = None) -> RedirectResponse:
+    """Back to /schedule with one result line for staff, at the round acted on."""
+    request.session[SCHEDULE_RESULT] = {"text": text[:300], "ok": bool(ok)}
+    anchor = f"#round-{rnd}" if rnd is not None else ""
+    return RedirectResponse(str(request.url_for("schedule")) + anchor, status_code=303)
 
 
 @router.get("/schedule", name="schedule")
 def schedule_page(request: Request):
+    return _schedule_view(request)
+
+
+def _schedule_view(request: Request, echo: dict | None = None, code: int = 200):
+    """The schedule page; `echo` puts a refused form back with what was typed and why."""
     ctx = common.base_ctx(request, "schedule")
     held = common.held_page(request, ctx, "Schedule", "The schedule", tab="schedule")
     if held:
@@ -35,8 +51,9 @@ def schedule_page(request: Request):
     ctx.update(
         matches=matches,
         rounds=rounds,
-        timetable=sched.saturday_timetable(plan=plan),
+        timetable=sched.display_timetable(plan),
         round_times=sched.round_times(plan=plan),
+        result=request.session.pop(SCHEDULE_RESULT, None) if ctx["is_admin"] else None,
         round_states=weekend.round_states(matches, weekend.group_day()),
         weekend=weekend.stages(ctx["is_admin"], matches),
         comp_maps=sched.map_pool(),
@@ -55,12 +72,15 @@ def schedule_page(request: Request):
         my_team_id=ident["team_id"] if ident else None,
         am_captain=bool(ident and ident["is_captain"]),
         preview=seeding.get_setting("preview_banner") == "1",
-        auto_refresh=60,
+        # A reload would drop the refused form's typed values.
+        auto_refresh=None if echo else 60,
+        echo=echo,
         next_match=next_match.for_ident(ident, ctx["is_admin"], ctx["schedule_drawn"]),
         result_notices=result_flags.notices("schedule", [
             dict(m, ref=m["id"], label=f"Round {m['round']}") for m in matches], ident),
     )
-    return templates.TemplateResponse(request, "schedule.html", ctx)
+    return templates.TemplateResponse(request, "schedule.html", ctx, status_code=code)
+
 
 
 
@@ -76,8 +96,13 @@ async def report(request: Request):
     match_id = parse.as_int(form.get("match_id"))
     sa = parse.bounded(form.get("score_a"), 0, SCORE_MAX)
     sb = parse.bounded(form.get("score_b"), 0, SCORE_MAX)
-    if match_id is None or sa is None or sb is None:
-        raise HTTPException(400, f"Match id and both scores required, as numbers from 0 to {SCORE_MAX}.")
+    if match_id is None:
+        raise HTTPException(400, "Match id required.")
+    echo = {"form": f"report:{match_id}", "score_a": common.typed(form.get("score_a")),
+            "score_b": common.typed(form.get("score_b"))}
+    if sa is None or sb is None:
+        return _schedule_view(request, dict(
+            echo, error=f"Enter both scores as whole numbers from 0 to {SCORE_MAX}."), 400)
     m = db.query_one("SELECT team_a_id, team_b_id FROM lan_schedule WHERE id=%s AND edition=%s",
                      (match_id, edition()))
     if not m:
@@ -94,7 +119,7 @@ async def report(request: Request):
     except sched.ResultsLocked as e:
         raise HTTPException(403, str(e))
     except ValueError as e:
-        raise HTTPException(400, str(e))
+        return _schedule_view(request, dict(echo, error=str(e)), 400)
     if not staff:
         # The score is final on this captain's word, so the other one is told.
         other = m["team_b_id"] if ident["team_id"] == m["team_a_id"] else m["team_a_id"]
@@ -133,10 +158,18 @@ async def result_flag(request: Request):
         raise HTTPException(404, "No such match.")
     if ident["team_id"] not in (m["team_a_id"], m["team_b_id"]):
         raise HTTPException(403, "Only a captain of one of the two teams may flag this result.")
+    problem = ""
     if m["score_a"] is None or m["score_b"] is None:
-        raise HTTPException(400, "No result has been reported for this match yet.")
-    if result_flags.last_reporter(scope, ref) == int(ident["discord_id"]):
-        raise HTTPException(400, "You reported this result. Report it again to correct it.")
+        problem = "No result has been reported for this match yet."
+    elif result_flags.last_reporter(scope, ref) == int(ident["discord_id"]):
+        problem = "You reported this result. Report it again to correct it."
+    if problem:
+        echo = {"form": f"flag:{scope}:{ref}", "error": problem,
+                "note": common.typed(f.get("note"), result_flags.NOTE_MAX)}
+        if scope == "bracket":
+            from .bracket_routes import bracket_view
+            return bracket_view(request, echo, 400)
+        return _schedule_view(request, echo, 400)
     if any(x["scope"] == scope and str(x["ref"]) == ref and x["team_id"] == ident["team_id"]
            for x in result_flags.open_flags()):
         return RedirectResponse(back, status_code=303)  # already with staff; not a second flag
@@ -238,3 +271,46 @@ async def set_round_map(request: Request):
     sched.set_round_map(rnd, map_name)
     admin_audit.log_request(request, "schedule_round_map", f"round:{rnd}", None, map_name)
     return RedirectResponse(url=request.url_for("schedule"), status_code=303)
+
+
+@router.post("/admin/schedule/round-time", name="schedule_set_round_time")
+async def set_round_time(request: Request):
+    """Staff: move one group round's start. An empty time puts it back on the
+    timetable. Only that round moves; its match times shift with it."""
+    auth.require_admin(request)
+    f = await request.form()
+    rnd = parse.as_int(f.get("round"))
+    if rnd is None:
+        raise HTTPException(400, "round required")
+    base = sched.round_times(plan=sched.slot_plan(), moved=False)
+    if rnd not in base:
+        return _schedule_back(request, f"There is no Round {rnd} in this draw.", ok=False)
+    current = sched.round_starts()
+    was = sched.moved_label(base[rnd], current[rnd]) if rnd in current else base[rnd]
+    raw = (f.get("start") or "").strip()
+    start = sched.parse_clock(raw) if raw else None
+    if raw and start is None:
+        return _schedule_back(request, f"{raw[:20]!r} is not a time. Type it as 13:30 or "
+                                       "1:30 PM.", ok=False, rnd=rnd)
+    if start is not None and sched.moved_label(base[rnd], start) == base[rnd]:
+        start = None  # the timetable's own time: same as clearing
+    starts = dict(current)
+    if start is None:
+        if rnd not in current:
+            return _schedule_back(request, f"Round {rnd} already runs at its timetable time, "
+                                           f"{base[rnd]}.", ok=False, rnd=rnd)
+        del starts[rnd]
+        now, how = base[rnd], " (back on the timetable)"
+    else:
+        if current.get(rnd) == start:
+            return _schedule_back(request, f"Round {rnd} already starts at that time.",
+                                  ok=False, rnd=rnd)
+        starts[rnd] = start
+        now, how = sched.moved_label(base[rnd], start), ""
+    value = json.dumps({str(k): v for k, v in sorted(starts.items())})
+    db.execute_all([
+        seeding.set_setting_stmt(sched.round_starts_key(), value),
+        admin_audit.stmt_request(request, "schedule_round_time", f"round:{rnd}", was, now),
+    ])
+    return _schedule_back(request, f"Round {rnd} now runs {now}{how}. Its matches moved with "
+                                   "it; post the change in News if teams need telling.", rnd=rnd)

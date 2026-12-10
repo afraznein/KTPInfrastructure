@@ -108,6 +108,11 @@ def clean_text(raw, limit: int) -> str:
     return " ".join((raw or "").split())[:limit]
 
 
+def typed(value, limit: int = 8) -> str:
+    """A refused field's raw text, cut short, to put back in the form it came from."""
+    return str(value or "").strip()[:limit]
+
+
 def registration_ctx(request: Request, **extra) -> dict:
     """Vars every registration and free-agent page needs."""
     from . import registration as reg

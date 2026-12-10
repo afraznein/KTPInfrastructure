@@ -6,7 +6,7 @@ play-in vetoes BO1 from the full pool."""
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import RedirectResponse
 
-from .. import admin_audit, auth, common, db, event_field, mapskip, seeding
+from .. import admin_audit, auth, common, config, db, event_field, mapskip, notify, seeding
 from .. import schedule as sched
 from ..templating import templates
 
@@ -30,20 +30,24 @@ def _group_rounds() -> int:
     return sched.group_rounds(n if sched.field_ok(n) else 10)
 
 
+def _ballot_page(request: Request, ident: dict, current, error: str = "", code: int = 200):
+    ctx = common.base_ctx(request, "mapskip")
+    ctx.update(
+        my_team=_teams_by_id().get(ident["team_id"]),
+        pool=mapskip.pool_maps(),
+        current=current,
+        poll_open=mapskip.poll_is_open(),
+        group_rounds=_group_rounds(),
+        echo={"error": error} if error else None,
+    )
+    return templates.TemplateResponse(request, "mappoll.html", ctx, status_code=code)
+
+
 @router.get("/mappoll", name="mappoll")
 def mappoll_form(request: Request):
     ident = auth.require_captain(request)
-    teams = _teams_by_id()
     _require_field_team(ident)
-    ctx = common.base_ctx(request, "mapskip")
-    ctx.update(
-        my_team=teams.get(ident["team_id"]),
-        pool=mapskip.pool_maps(),
-        current=mapskip.get_team_ballot(ident["team_id"]),
-        poll_open=mapskip.poll_is_open(),
-        group_rounds=_group_rounds(),
-    )
-    return templates.TemplateResponse(request, "mappoll.html", ctx)
+    return _ballot_page(request, ident, mapskip.get_team_ballot(ident["team_id"]))
 
 
 @router.post("/mappoll")
@@ -55,7 +59,8 @@ async def mappoll_submit(request: Request):
     form = await request.form()
     skip_map = (form.get("skip_map") or "").strip()
     if skip_map not in mapskip.pool_maps():
-        raise HTTPException(400, "Pick one map from the pool.")
+        return _ballot_page(request, ident, mapskip.get_team_ballot(ident["team_id"]),
+                            "Pick one map from the pool.", 400)
     mapskip.save_ballot(ident["team_id"], skip_map, submitted_by=ident["discord_id"])
     return RedirectResponse(url=request.url_for("mapskip"), status_code=303)
 
@@ -105,7 +110,13 @@ def mapskip_page(request: Request):
 @router.post("/admin/mappoll/open")
 def mappoll_open(request: Request):
     auth.require_admin(request)
+    was_open = mapskip.poll_is_open()
     admin_audit.setting_change(request, "mappoll_open", "map_skip_poll_open", "1")
+    if not was_open and config.settings.discord_bot_token:
+        notify.notify_captains(
+            list(_teams_by_id()),
+            f"The map-skip vote for {config.edition_name()} is open. Pick the map to drop at "
+            f"{request.url_for('mappoll')}")
     return RedirectResponse(url=request.url_for("mapskip"), status_code=303)
 
 

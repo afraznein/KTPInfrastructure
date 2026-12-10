@@ -107,6 +107,8 @@ def test_a_level_score_is_refused(client, board, who):
         as_staff(board, client)
     else:
         sign_in(client, CAPTAIN)
+    from test_any_field_pages import _field
+    _field(board, 10)  # the refusal re-renders the schedule page
     r = post(client, 100, 100)
     assert r.status_code == 400 and "§1.10" in r.text
     assert board.writes == []
