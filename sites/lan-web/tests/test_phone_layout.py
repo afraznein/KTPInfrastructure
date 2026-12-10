@@ -60,7 +60,7 @@ def test_match_list_stacks_on_phones():
     assert re.search(r"table\.sched-matches thead\s*\{[^}]*display:\s*none", phone)
 
 
-@pytest.mark.parametrize("tpl", ["checkin.html", "team.html", "schedule.html"])
+@pytest.mark.parametrize("tpl", ["_checkin_public.html", "team.html", "schedule.html"])
 def test_free_text_tables_wrap_on_phones(tpl):
     assert "cells-wrap" in (TEMPLATES / tpl).read_text(encoding="utf-8")
     assert re.search(r"table\.cells-wrap\s*\{[^}]*white-space:\s*normal",

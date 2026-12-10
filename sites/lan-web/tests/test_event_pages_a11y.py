@@ -6,7 +6,7 @@ import pytest
 
 from test_staff_a11y_confirms import TEMPLATES, scan
 
-PAGES = [TEMPLATES / "checkin.html", TEMPLATES / "schedule.html", TEMPLATES / "stations.html"]
+PAGES = [TEMPLATES / "_checkin_public.html", TEMPLATES / "schedule.html", TEMPLATES / "stations.html"]
 
 
 def thead_cells(text):

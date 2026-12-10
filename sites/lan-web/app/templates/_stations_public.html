@@ -1,0 +1,95 @@
+  <section class="chapter">
+    {% if not in_shell %}
+    <header class="chapter-head">
+      <h1 class="chapter-title">Servers</h1>
+    </header>
+    {% endif %}
+    <div class="chapter-body">
+      {% if preview %}<div class="preview-banner">Preview — sample data · not real results</div>{% endif %}
+
+      {% if streams %}
+      <div class="watch-strip">
+        <span class="watch-tag">&#9654; WATCH LIVE</span>
+        {% for s in streams %}
+        <a class="watch-link {{ 'on' if s.live }}" href="{{ s.url if (s.url or '').lower().startswith(('https://', 'http://')) else '#' }}" target="_blank" rel="noopener">
+          {% if s.live %}<span class="watch-dot"></span>{% endif %}{{ s.label }}{% if s.caster %} <span class="watch-caster">· {{ s.caster }}</span>{% endif %}
+        </a>
+        {% endfor %}
+      </div>
+      <style>
+        .watch-strip { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; margin:0 0 16px; padding:10px 14px; border:1px solid var(--ink-margin); background:rgba(30,58,95,0.05); }
+        .watch-tag { font-family:var(--stencil); letter-spacing:.14em; font-size:12px; color:var(--wsdod-blue); }
+        .watch-link { font-family:var(--typed); font-size:13.5px; color:var(--ink); text-decoration:none; border-bottom:1px solid var(--ink-margin); padding-bottom:1px; }
+        .watch-link.on { color:var(--wsdod-blue); font-weight:700; }
+        .watch-caster { color:var(--ink-faint); }
+        .watch-dot { display:inline-block; width:8px; height:8px; border-radius:50%; background:var(--alert); margin-right:5px; animation:wpulse 1.4s infinite; }
+        @keyframes wpulse { 0%,100%{opacity:1;} 50%{opacity:.35;} }
+      </style>
+      {% endif %}
+
+      <style>
+        .stn-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(240px,1fr)); gap:14px; margin-top:6px; }
+        .stn { border:1px solid var(--ink-margin); background:var(--paper); padding:14px 16px; }
+        .stn.live { border-color:var(--wsdod-blue); border-left-width:4px; }
+        .stn.done { opacity:.7; }
+        .stn-top { display:flex; justify-content:space-between; align-items:baseline; gap:8px; }
+        .stn-label { font-family:var(--stencil); letter-spacing:.06em; font-size:16px; color:var(--ink); }
+        .stn-badge { font-family:var(--typed); font-size:11px; letter-spacing:.16em; text-transform:uppercase; padding:1px 7px; border:1px solid var(--ink-margin); color:var(--ink-soft); }
+        .stn-badge.live { background:var(--wsdod-blue); color:var(--paper); border-color:var(--wsdod-blue); }
+        .stn-badge.done { color:var(--ink-faint); }
+        .stn-now { font-family:var(--typed); font-size:15px; color:var(--ink); margin:10px 0 4px; min-height:1.2em; }
+        .stn-now.idle { color:var(--ink-faint); font-style:italic; }
+        .stn-meta { font-family:var(--mono); font-size:12.5px; color:var(--ink-soft); }
+        .stn-meta .lbl { color:var(--ink-faint); }
+        .stn-locked { font-size:12px; color:var(--ink-faint); font-style:italic; }
+        .stn-warmup {
+          margin-top:18px; padding:12px 16px;
+          border:1px dashed var(--ink-margin); background:var(--paper);
+          display:flex; flex-wrap:wrap; align-items:baseline; gap:10px 16px;
+        }
+        .stn-warmup .wu-tag {
+          font-family:var(--typed); font-size:11px; letter-spacing:.16em;
+          text-transform:uppercase; padding:1px 7px;
+          border:1px solid var(--ink-margin); color:var(--ink-soft);
+        }
+        .stn-warmup .wu-connect { font-family:var(--mono); font-size:13.5px; color:var(--ink); }
+        .stn-warmup .wu-note { font-size:12.5px; color:var(--ink-faint); font-style:italic; }
+      </style>
+
+      {% if stations %}
+      <div class="stn-grid">
+        {% for s in stations %}
+        <div class="stn {{ s.status }}">
+          <div class="stn-top">
+            <span class="stn-label">{{ s.label }}</span>
+            <span class="stn-badge {{ s.status }}">{{ s.status }}</span>
+          </div>
+          <div class="stn-now {{ 'idle' if not s.now_playing }}">{{ s.now_playing or 'Idle — no match assigned' }}</div>
+          {% if logged_in %}
+            {% if s.connect %}<div class="stn-meta"><span class="lbl">connect</span> {{ s.connect }}</div>{% endif %}
+            {% if is_admin and s.password %}<div class="stn-meta"><span class="lbl">password</span> {{ s.password }}</div>{% endif %}
+          {% elif s.connect %}
+            <div class="stn-locked">Connect info — <a href="{{ url_for('login') }}">sign in</a> to view.</div>
+          {% endif %}
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="pending-note">No stations set up yet.{% if is_admin %} Add your servers below.{% endif %}</div>
+      {% endif %}
+
+      {% if stations and logged_in %}
+      {# Warmup is deliberately NOT a station row: it must stay out of the grid and out of
+         every match dropdown. IP derived from station 1 so it follows an address change. #}
+      <div class="stn-warmup">
+        <span class="wu-tag">Warmup</span>
+        <span class="wu-connect">connect {{ stations[0].connect.split(':')[0] }}:27050</span>
+        <span class="wu-note">Always open &mdash; free play, never part of the match rotation.</span>
+      </div>
+      {% endif %}
+
+      <p style="font-size:13px;color:var(--ink-faint);margin-top:12px;">
+        Connect strings show to signed-in players; server passwords to staff only.</p>
+
+    </div>
+  </section>

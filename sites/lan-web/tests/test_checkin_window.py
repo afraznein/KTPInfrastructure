@@ -200,7 +200,7 @@ def test_staff_see_the_switch_and_the_public_do_not(client, desk):
 # ── phone ────────────────────────────────────────────────────────────────
 def test_the_board_stacks_on_phones_so_the_status_stays_on_screen():
     from test_phone_layout import phone_blocks
-    tpl = (APP / "templates" / "checkin.html").read_text(encoding="utf-8")
+    tpl = (APP / "templates" / "_checkin_public.html").read_text(encoding="utf-8")
     assert 'class="cells-wrap ci-board"' in tpl and 'class="ci-status"' in tpl
     phone = phone_blocks((APP / "static" / "site.css").read_text(encoding="utf-8"))
     assert re.search(r"table\.ci-board[^{]*\{[^}]*display:\s*block", phone)
