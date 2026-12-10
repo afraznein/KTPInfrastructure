@@ -6,6 +6,9 @@
    it folds into a "Staff tools" drawer above the body, opened by a checkbox. */
 .staff-shell { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 28px; align-items: start; }
 .staff-main { min-width: 0; }
+/* The DMs-off notice above every staff page: an error state, so it takes the alert edge. */
+.wrap.dm-off { margin-top: var(--space-3); padding: var(--space-2) var(--space-3);
+  border-left: 3px solid var(--alert); font-size: var(--text-sm); }
 nav.staffnav { position: sticky; top: calc(var(--header-h, 64px) + 12px); margin-top: 16px;
   max-height: calc(100vh - var(--header-h, 64px) - 24px); overflow-y: auto;
   border: 1px solid var(--border); border-radius: var(--radius-xl); background: var(--muted); padding: 10px 8px; }
