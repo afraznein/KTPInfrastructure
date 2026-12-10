@@ -23,6 +23,8 @@ import sys
 RELEVANT_PREFIXES = (
     "tests/integration/",
     "tests/smoke/",
+    # Every tier2 helper, so a new one the workflow starts calling is covered before anyone lists it.
+    "scripts/tier2",
 )
 
 # Single files. The scripts are the ones the workflow runs or the suite imports

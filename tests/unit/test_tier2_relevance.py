@@ -54,6 +54,7 @@ def test_changes_tier2_cannot_see_skip(paths):
     "scripts/tier2_relevance.py",
     "scripts/tier2_skip_baseline.py",
     "scripts/tier2-require-sha.sh",
+    "scripts/tier2-select-tree.sh",
     "scripts/amxx_version.py",
     "scripts/runner_manifest.py",
     "scripts/post-tier2-result.py",
