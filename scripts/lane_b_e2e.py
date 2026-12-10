@@ -138,7 +138,7 @@ def compile_sma(src: Path, out: Path, *, scripting: Path,
     stray CR ends up inside a token.
 
     `extra_sources` are copied next to the main file so sibling `#include`s
-    resolve — KTPMatchHandler needs `ktp_matchhandler_discord.inc` this way.
+    resolve — KTPMatchHandler's `ktp_matchhandler_*.inc` files arrive this way.
 
     `defines` are passed as trailing `NAME=VALUE` arguments, which is how the
     Pawn compiler takes command-line `#define`s. That is the mechanism behind
@@ -200,11 +200,13 @@ def build_test_mode_matchhandler(src_dir: Path, out: Path, *,
     baked-in includes can be stale relative to it.
     """
     sma = src_dir / "KTPMatchHandler.sma"
-    inc = src_dir / "ktp_matchhandler_discord.inc"
     if not sma.is_file():
         raise SystemExit(f"KTPMatchHandler.sma not found under {src_dir}")
+    # Every sibling include, not a named list: a new one otherwise breaks the
+    # compile the day it merges.
+    incs = tuple(sorted(src_dir.glob("*.inc")))
     return compile_sma(sma, out, scripting=scripting,
-                       extra_sources=(inc,) if inc.is_file() else (),
+                       extra_sources=incs,
                        defines=("KTP_TEST_MODE=1",),
                        include_dir=include_dir)
 

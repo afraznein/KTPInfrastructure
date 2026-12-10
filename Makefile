@@ -119,9 +119,15 @@ build: lint-configs build-base
 	@echo "========================================"
 
 # Build base image first
+# KTP_BASE_PREBUILT=1: CI already loaded ktp-base:latest from a cache keyed on build/base/.
 build-base:
+ifeq ($(KTP_BASE_PREBUILT),1)
+	@docker image inspect ktp-base:latest >/dev/null
+	@echo "Using prebuilt ktp-base:latest"
+else
 	@echo "Building base image..."
 	$(COMPOSE) build ktp-base
+endif
 
 # Extract artifacts from built images
 extract-artifacts:
