@@ -498,6 +498,42 @@ button.ci-name.is-in:hover { background: var(--accent-ink); }
 .sd-waiting { margin: 0; font-size: var(--text-sm); color: var(--foreground); }
 .sd-grid td, .sd-grid th[scope="row"] { text-align: center; }
 @media (max-width: 680px) { .sd-body .btn { width: 100%; } }
+/* Placements: the champion's name is the plate, in brass; medal cells use the shared tokens. */
+.pl-champ { margin: var(--space-2) 0 var(--space-4); }
+.pl-champ-label { display: block; font-size: var(--text-sm); color: var(--muted-foreground); }
+.pl-champ-name { font-size: var(--text-3xl); font-weight: 700; color: var(--event); }
+.place-table { width: 100%; }
+.place-rank { width: 3.4rem; text-align: center; font-family: var(--mono); color: var(--ink-soft); }
+.medal-1 .place-rank { background: var(--gold); color: var(--primary-foreground); font-weight: 700; }
+.medal-2 .place-rank { background: var(--silver); color: var(--primary-foreground); font-weight: 700; }
+.medal-3 .place-rank { background: var(--bronze); color: var(--primary-foreground); font-weight: 700; }
+.pl-slots { list-style: none; margin: 0 0 var(--space-3); padding: 0; display: grid; gap: var(--space-2); max-width: var(--shell-narrow); }
+.pl-slot { display: grid; grid-template-columns: 6rem minmax(0, 1fr); align-items: center; gap: var(--space-3); margin: 0; }
+.pl-slot select { width: 100%; box-sizing: border-box; }
+/* Map veto: the turn leads; on a ban turn each remaining map tile is its own button. */
+.vt-back { font-size: var(--text-xs); }
+.vt-meta { color: var(--muted-foreground); margin: 0 0 var(--space-3); }
+.vt-h { font-size: var(--text-base); margin: var(--space-4) 0 var(--space-2); }
+.vt-soft { color: var(--muted-foreground); }
+.vt-turn { border: 1px solid var(--border); border-radius: var(--radius-xl); padding: var(--space-3) var(--space-4); margin: var(--space-3) 0; background: var(--card); }
+.vt-turn.you { border-color: var(--event); }
+.vt-turn .vt-h { margin-top: 0; }
+.vt-act { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; margin: 0; }
+.vt-pool { display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: var(--space-2); margin: var(--space-3) 0; }
+.vt-map { border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--card); padding: var(--space-2) var(--space-3); text-align: left; }
+.vt-map .nm { display: block; font-size: var(--text-sm); font-weight: 700; color: var(--foreground); }
+.vt-map .tag { display: block; font-size: var(--text-xs); color: var(--muted-foreground); }
+button.vt-map { color: var(--foreground); background: var(--background); min-height: 56px; }
+button.vt-map:hover { background: var(--muted); border-color: var(--event); }
+.vt-map.ban .nm { text-decoration: line-through; color: var(--muted-foreground); }
+.vt-map.ban { opacity: .7; }
+.vt-map.pick { border-color: var(--accent-ink); }
+.vt-map.pick .nm { color: var(--accent-ink); }
+.vt-result { border: 1px solid var(--accent-ink); border-radius: var(--radius-xl); padding: var(--space-3) var(--space-4); margin: var(--space-3) 0; }
+.vt-result .vt-h { margin-top: 0; }
+.vt-set { margin: 0; padding-left: 1.4em; }
+.vt-log { font-size: var(--text-xs); color: var(--muted-foreground); padding-left: 1.4em; }
+.vt-staff { margin-top: var(--space-4); }
 /* Rounds on now and next carry a marker; finished rounds fold to their heading. */
 .sched-mark { font-size: var(--text-xs); font-weight: 700; color: var(--muted-foreground); }
 .sched-mark.now { color: var(--event); }

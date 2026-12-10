@@ -7,18 +7,7 @@
     <div class="chapter-body">
       {% if preview %}<div class="preview-banner">Preview — sample data · not real results</div>{% endif %}
 
-      <style>
-        .award { font-family:var(--stencil); letter-spacing:.1em; margin:6px 0; }
-        .award.champ { font-size:26px; color:var(--wsdod-blue); }
-        .award.lower { font-size:17px; color:var(--ink-soft); }
-        .place-table { width:100%; }
-        .place-rank { width:3.4rem; text-align:center; font-family:var(--mono); color:var(--ink-soft); }
-        .medal-1 .place-rank { background:#b8902f; color:var(--paper); font-weight:700; }
-        .medal-2 .place-rank { background:#9aa0a6; color:var(--paper); font-weight:700; }
-        .medal-3 .place-rank { background:#a9743c; color:var(--paper); font-weight:700; }
-      </style>
-
-      {% if champion %}<p class="award champ">&#9733; CHAMPION — {{ champion }}</p>{% endif %}
+      {% if champion %}<p class="pl-champ"><span class="pl-champ-label">Champion</span> <span class="pl-champ-name">{{ champion }}</span></p>{% endif %}
 
       {% if placements %}
       <h3 style="margin-top:18px;">Final standing</h3>
