@@ -288,6 +288,30 @@ ol.run-sheet { list-style: none; margin: 0 0 12px; padding: 0; display: grid; ga
 .rs-gate { font-size: var(--text-xs); color: var(--dim); white-space: nowrap; }
 details.adm-team > summary.adm-team-sum { cursor: pointer; font-size: var(--text-base); color: var(--text); padding: 2px 0; }
 details.adm-team[open] > summary.adm-team-sum { margin-bottom: 10px; }
+/* Free agents: one stacked row per listing, the place control on its own line. */
+.fa-status, .sc-status { font-size: var(--text-sm); color: var(--text); margin: 0 0 var(--space-2); }
+.fa-links { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); font-size: var(--text-sm); margin: 0 0 var(--space-4); }
+.fa-result { font-size: var(--text-sm); padding: 8px 12px; border-left: 3px solid var(--olive, #5a5e3a); background: var(--inset); margin: 0 0 var(--space-4); }
+.fa-result-no, .sc-error { color: var(--red-soft); border-left-color: var(--red-soft); }
+.fa-faint, .sc-faint, .sc-id { font-size: var(--text-xs); color: var(--dim); }
+.fa-typed, .sc-typed { color: var(--red-soft); }
+.fa-list { list-style: none; margin: 0; padding: 0; }
+.fa-row { padding: 12px 0; border-bottom: 1px solid var(--border); display: grid; gap: 4px; font-size: var(--text-sm); }
+.fa-who { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; }
+.fa-name { font-weight: 700; }
+.fa-said { color: var(--text); }
+.fa-notes { white-space: pre-line; color: var(--dim); font-size: var(--text-xs); }
+.fa-act { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: end; margin-top: 4px; }
+.fa-place { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; }
+.fa-field { display: grid; gap: 4px; font-size: var(--text-xs); color: var(--dim); }
+.fa-check { font-size: var(--text-xs); color: var(--dim); align-self: center; }
+.fa-remove { margin-left: auto; }
+.fa-destroy { color: var(--red-soft); }
+.fa-empty { font-size: var(--text-sm); color: var(--dim); }
+.fa-how, .sc-how { margin-top: var(--space-8); font-size: var(--text-sm); color: var(--dim); }
+.fa-how > summary, .sc-how > summary { cursor: pointer; color: var(--accent-ink); }
+.sc-n { font-weight: 400; }
+@media (max-width: 680px) { .fa-remove { margin-left: 0; } .fa-place select { max-width: 100%; } }
 /* The rules editor: one form per section, and the change log under it. */
 details.rules-edit > summary { cursor: pointer; padding: 2px 0; }
 .rules-edit-form { display: grid; gap: 10px; margin-top: 10px; }
