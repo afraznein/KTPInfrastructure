@@ -1,0 +1,58 @@
+  <section class="chapter">
+    {% if not in_shell %}
+    <header class="chapter-head">
+      <h1 class="chapter-title">Servers</h1>
+    </header>
+    {% endif %}
+    <div class="chapter-body">
+      {% if preview %}<div class="preview-banner">Preview — sample data · not real results</div>{% endif %}
+
+      {% if streams %}
+      <div class="watch-strip">
+        <span class="watch-tag">&#9654; WATCH LIVE</span>
+        {% for s in streams %}
+        <a class="watch-link {{ 'on' if s.live }}" href="{{ s.url if (s.url or '').lower().startswith(('https://', 'http://')) else '#' }}" target="_blank" rel="noopener">
+          {% if s.live %}<span class="watch-dot"></span>{% endif %}{{ s.label }}{% if s.caster %} <span class="watch-caster">· {{ s.caster }}</span>{% endif %}
+        </a>
+        {% endfor %}
+      </div>
+      {% endif %}
+
+
+      {% if stations %}
+      <div class="stn-grid">
+        {% for s in stations %}
+        <div class="stn {{ s.status }}">
+          <div class="stn-top">
+            <span class="stn-label">{{ s.label }}</span>
+            <span class="stn-badge {{ s.status }}">{{ s.status }}</span>
+          </div>
+          <div class="stn-now {{ 'idle' if not s.now_playing }}">{{ s.now_playing or 'Idle — no match assigned' }}</div>
+          {% if logged_in %}
+            {% if s.connect %}<div class="stn-meta"><span class="lbl">connect</span> {{ s.connect }}</div>{% endif %}
+            {% if is_admin and s.password %}<div class="stn-meta"><span class="lbl">password</span> {{ s.password }}</div>{% endif %}
+          {% elif s.connect %}
+            <div class="stn-locked">Connect info — <a href="{{ url_for('login') }}">sign in</a> to view.</div>
+          {% endif %}
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="pending-note">No servers yet.</div>
+      {% endif %}
+
+      {% if stations and logged_in %}
+      {# Warmup is deliberately NOT a station row: it must stay out of the grid and out of
+         every match dropdown. IP derived from station 1 so it follows an address change. #}
+      <div class="stn-warmup">
+        <span class="wu-tag">Warmup</span>
+        <span class="wu-connect">connect {{ stations[0].connect.split(':')[0] }}:27050</span>
+        <span class="wu-note">Always open &mdash; free play, never part of the match rotation.</span>
+      </div>
+      {% endif %}
+
+      <p style="font-size:13px;color:var(--ink-faint);margin-top:12px;">
+        Connect strings show to signed-in players; server passwords to staff only.</p>
+
+    </div>
+  </section>

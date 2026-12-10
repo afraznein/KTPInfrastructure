@@ -255,7 +255,7 @@ DRIFT 1, TEMPLATED 1, EXTERNAL 5, MATCH 164 (11 of them RETIRED).
 - `/home/hltvserver/hltv-wrapper.sh` `26f31b0a` = `KTPInfrastructure:scripts/hltv-wrapper.sh` @ `5df1d26d2a`
 - `/opt/hlstatsx/scripts/hlstats.pl` `1dfdb069` = `KTPHLStatsX:scripts/hlstats.pl` @ `b2b39a8655` (installed 2026-12-06, read 2026-12-06)
 - `/opt/lan-web/app/__init__.py` `50d47166` = `KTPInfrastructure:sites/lan-web/app/__init__.py` @ `400fc02df7` (new row; deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07)
-- `/opt/lan-web/app/admin_audit.py` `abb2ac84` = `KTPInfrastructure:sites/lan-web/app/admin_audit.py` @ `2ad0119394` (read 2026-12-06)
+- `/opt/lan-web/app/admin_audit.py` `abb2ac84` = `KTPInfrastructure:sites/lan-web/app/admin_audit.py` @ `2ad0119394` (read 2026-12-06); SUPERSEDED by the Staff log action labels until it is deployed and re-read on the host
 - `/opt/lan-web/app/admin_registration_view.py` `4d9babd5` = `KTPInfrastructure:sites/lan-web/app/admin_registration_view.py` @ `fa971d8f29` (deployed 2026-12-07 from `f7f21d9f`, read 2026-12-07); SUPERSEDED by the registration review redesign (result line, kept filter, grouped teams) until it is deployed and re-read on the host
 - `/opt/lan-web/app/admin_runsheet.py` `90a29bce` = `KTPInfrastructure:sites/lan-web/app/admin_runsheet.py` @ `ff550c5b1f` (new row; deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07)
 - `/opt/lan-web/app/announcements.py` `c9462063` = `KTPInfrastructure:sites/lan-web/app/announcements.py` @ `6b0dd4e42d` (new row; deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07)

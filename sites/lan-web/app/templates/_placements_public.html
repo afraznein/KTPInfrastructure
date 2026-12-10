@@ -1,0 +1,29 @@
+  <section class="chapter">
+    {% if not in_shell %}
+    <header class="chapter-head">
+      <h1 class="chapter-title">Placements</h1>
+    </header>
+    {% endif %}
+    <div class="chapter-body">
+      {% if preview %}<div class="preview-banner">Preview — sample data · not real results</div>{% endif %}
+
+      {% if champion %}<p class="pl-champ"><span class="pl-champ-label">Champion</span> <span class="pl-champ-name">{{ champion }}</span></p>{% endif %}
+
+      {% if placements %}
+      <h3 style="margin-top:18px;">Final standing</h3>
+      <table class="place-table">
+        <tbody>
+        {% for t in placements %}
+          <tr class="{{ 'medal-%d'|format(loop.index) if loop.index <= 3 }}">
+            <td class="place-rank">{{ loop.index }}</td>
+            <td style="width:auto;color:var(--ink);">{{ t.name }}{% if t.tag %} <span style="color:var(--ink-faint);">· {{ t.tag }}</span>{% endif %}</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      {% elif not is_admin %}
+      <div class="pending-note">Final placements post here once the playoffs conclude.{% if champion %} The champion is in — the full standing follows.{% endif %}</div>
+      {% endif %}
+
+    </div>
+  </section>

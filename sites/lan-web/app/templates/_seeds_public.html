@@ -1,0 +1,71 @@
+  <section class="chapter">
+    {% if not in_shell %}
+    <header class="chapter-head">
+      <h1 class="chapter-title">Seeding</h1>
+    </header>
+    {% endif %}
+    <div class="chapter-body">
+
+      <div class="units-meta">
+        <span>Poll: <strong>{{ 'OPEN' if poll_open else 'CLOSED' }}</strong></span>
+        <span>Ballots in: <strong>{{ submitted_count }}/{{ teams|length }}</strong></span>
+      </div>
+
+      {% if ident and ident.is_captain and poll_open %}
+        <p><a href="{{ url_for('poll') }}">→ Submit or revise your team's ballot</a></p>
+      {% endif %}
+
+
+      {% if show_results %}
+        {% if standing %}
+          <h3>Consensus seeds</h3>
+          <table>
+            <thead><tr><td>Seed</td><td>Team</td><td>Score</td></tr></thead>
+            <tbody>
+            {% for tid in standing %}
+              <tr>
+                <td style="color:var(--ink);">{{ loop.index }}</td>
+                <td style="width:auto;color:var(--ink);">{{ teams[tid].name }}{% if teams[tid].tag %} · {{ teams[tid].tag }}{% endif %}</td>
+                <td>{{ '%.2f'|format(score[tid]) }}</td>
+              </tr>
+            {% endfor %}
+            </tbody>
+          </table>
+          <p style="font-size:13px;color:var(--ink-faint);">Lower score = stronger. Seeds shown are the live consensus; staff lock them onto the bracket with “Compute &amp; lock”.</p>
+        {% else %}
+          <div class="pending-note">No ballots yet — standings appear once captains submit.</div>
+        {% endif %}
+
+        {% if is_admin and submitted %}
+          <h3 style="margin-top:28px;">Ballot grid <span style="font-family:var(--stencil);font-size:11px;letter-spacing:.14em;color:var(--wsdod-blue);">· STAFF ONLY — NEVER PUBLISHED</span></h3>
+          <div style="overflow-x:auto;">
+          <table style="font-size:13px;">
+            <thead>
+              <tr><td>voter \ team</td>{% for tid, t in teams.items() %}<td>{{ t.tag or t.name[:4] }}</td>{% endfor %}</tr>
+            </thead>
+            <tbody>
+            {% for v in submitted %}
+              <tr>
+                <td style="color:var(--ink);">{{ teams[v].tag or teams[v].name[:6] }}</td>
+                {% for tid, t in teams.items() %}
+                  <td style="text-align:center;">{% if tid == v %}—{% else %}{{ ballots[v].get(tid, '·') }}{% endif %}</td>
+                {% endfor %}
+              </tr>
+            {% endfor %}
+            </tbody>
+          </table>
+          </div>
+          <p style="font-size:13px;color:var(--ink-faint);">Each row is one captain's ballot (1 = strongest). Ballots are weighted by the submitting team's own standing.</p>
+        {% endif %}
+      {% else %}
+        {% if poll_open %}
+        <div class="pending-note">Voting is <strong>blind</strong> — standings and ballots stay hidden while the poll is open, so no one on a competing team sees results before voting closes.</div>
+        {% else %}
+        <div class="pending-note">The poll is closed. Results are <strong>pending staff review</strong> — they'll appear here once staff publish them.</div>
+        {% endif %}
+      {% endif %}
+
+    </div>
+  </section>
+
+  {% include "_seeds_draw.html" %}

@@ -34,6 +34,16 @@ def is_open() -> bool:
     return seeding.get_setting(open_key(), "0") == "1"
 
 
+def draft_key(ed: str | None = None) -> str:
+    """Per edition, like the desk: a Friday draft is one event's format, not the site's."""
+    return f"draft_pool:{ed or edition()}"
+
+
+def draft_pool_on() -> bool:
+    """Off unless staff turn it on for this edition; 2026's draft is not a given for the next."""
+    return seeding.get_setting(draft_key(), "0") == "1"
+
+
 def require_open() -> None:
     if not is_open():
         raise HTTPException(status_code=409, detail=CLOSED)
@@ -125,7 +135,8 @@ def checkin_page(request: Request):
         t["id"] == ctx["ident"]["team_id"] and t["checked_in_at"] for t in teams)
     # Keeps the flat export list (and its query) out of the public page. The
     # board above is public by design, so this is tidiness, not confidentiality.
-    pool = _draft_pool() if ctx["is_admin"] else []
+    ctx["draft_pool_on"] = ctx["is_admin"] and draft_pool_on()
+    pool = _draft_pool() if ctx["draft_pool_on"] else []
     ctx["draft_pool"] = pool
     # Tab-separated and header-less: pastes straight into Pool!B4 as columns.
     ctx["draft_pool_tsv"] = "\n".join("\t".join(row) for row in pool)
@@ -227,6 +238,16 @@ def checkin_close(request: Request):
     auth.require_admin(request)
     admin_audit.setting_change(request, "checkin_close", open_key(), "0")
     return RedirectResponse(request.url_for("checkin"), status_code=303)
+
+
+@router.post("/admin/checkin/draft-pool", name="checkin_draft_pool")
+async def checkin_draft_pool(request: Request):
+    """Staff: show or hide the draft-pool tool for this edition (on=1 shows it)."""
+    auth.require_admin(request)
+    f = await request.form()
+    on = "1" if f.get("on") == "1" else "0"
+    admin_audit.setting_change(request, "checkin_draft_pool", draft_key(), on)
+    return RedirectResponse(str(request.url_for("checkin")) + "#desk-tools", status_code=303)
 
 
 @router.post("/admin/checkin/reset", name="checkin_reset")

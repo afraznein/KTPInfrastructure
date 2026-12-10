@@ -1,0 +1,44 @@
+  <section class="chapter">
+    {% if not in_shell %}
+    <header class="chapter-head">
+      <h1 class="chapter-title">Check-in</h1>
+    </header>
+    {% endif %}
+    <div class="chapter-body">
+
+{% include "_checkin_me.html" %}
+
+      <h3 style="margin-top:24px;">Check-in board</h3>
+      <style>
+        .ci-names { font-size:12.5px; color:var(--ink-soft); margin-top:5px; line-height:1.7; font-weight:normal; }
+        .ci-names .cpt { font-family:var(--stencil); font-size:9.5px; letter-spacing:.16em; color:var(--alert); }
+        .ci-names .sep { color:var(--ink-faint); padding:0 5px; }
+        .ci-staff { display:flex; flex-wrap:wrap; gap:6px; margin-top:6px; }
+        .ci-staff form { margin:0; }
+        .ci-staff button { font-size:11px; padding:3px 8px; }
+        .ci-staff button.ci-in { border-color:var(--wsdod-blue); color:var(--wsdod-blue); }
+      </style>
+      <table class="cells-wrap ci-board">
+        <thead><tr><th scope="col">Team</th><th scope="col">Present</th><th scope="col">Team status</th></tr></thead>
+        <tbody>
+        {% for t in teams %}
+          <tr>
+            <td style="width:auto;color:var(--ink);">{{ t.name }}{% if t.tag %} · {{ t.tag }}{% endif %}
+              {%- if t.checked_in %}
+              <div class="ci-names">
+                {%- for p in t.checked_in -%}
+                  {%- if not loop.first %}<span class="sep">·</span>{% endif -%}
+                  {% if p.is_captain %}<span class="cpt">CPT</span> {% endif %}{{ p.display_name }}
+                {%- endfor -%}
+              </div>
+              {%- endif %}</td>
+            <td class="ci-present">{{ t.present }}/{{ t.total }}</td>
+            <td class="ci-status" style="color:{{ 'var(--wsdod-blue)' if t.checked_in_at else 'var(--ink-faint)' }};">
+              {{ 'CHECKED IN' if t.checked_in_at else 'not yet' }}</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      <p style="font-size:13px;color:var(--ink-faint);">Each player checks themselves in from their own Discord login; captains confirm the team once the roster is present. A player who cannot can ask staff at the desk.</p>
+    </div>
+  </section>

@@ -91,10 +91,10 @@ def test_confirm_script_fills_the_named_fields_only_when_asked():
 
 def test_the_log_names_the_teams(client, page):
     r = client.get(f"/veto/{MKEY}")
-    log = r.text.split("Veto log", 1)[1]
-    assert TEAM["name"] in log and "ban <strong>anzio</strong>" in log
+    log = r.text.split("So far</h2>", 1)[1]
+    assert TEAM["name"] in log and "banned <strong>anzio</strong>" in log
     assert "<li>TS " not in log
-    assert f"banned · {TEAM['name']}" in r.text
+    assert f"banned by {TEAM['name']}" in r.text
 
 
 def test_only_staff_see_undo_and_it_names_the_step(client, page):
