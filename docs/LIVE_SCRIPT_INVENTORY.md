@@ -356,7 +356,7 @@ DRIFT 1, TEMPLATED 1, EXTERNAL 5, MATCH 164 (11 of them RETIRED).
 - `/usr/local/bin/ktp-spike-digest` `1a053588` = `KTPInfrastructure:scripts/ktp-spike-digest.py` @ `34ad51644c`
 - `/usr/local/bin/ktp-stats-export.py` `7afb2866` = `KTPInfrastructure:scripts/ktp-stats-export.py` @ `ae5485377f` (installed 2026-12-05, read 2026-12-06) SUPERSEDED by c66e0bf2f9's source change until the next install and host read
 - `/usr/local/bin/ktp-systemd-alert` `fb0bd766` = `KTPInfrastructure:scripts/ktp-systemd-alert.py` @ `17d086b926` (installed 2026-12-02)
-- `/usr/local/bin/ktp-tier2-heartbeat.sh` `921c4389` = `KTPInfrastructure:scripts/ktp-tier2-heartbeat.sh` @ `fce44f05f1`
+- `/usr/local/bin/ktp-tier2-heartbeat.sh` `921c4389` = `KTPInfrastructure:scripts/ktp-tier2-heartbeat.sh` @ `fce44f05f1`; SUPERSEDED by the per-runner watch (second tier-2 runner) until it is deployed and re-read on the host
 - `/usr/local/bin/ktp-verify-deploy` `4d0d0759` = `KTPInfrastructure:scripts/ktp-verify-deploy.py` @ `be20af473a` (installed 2026-12-02)
 - `/usr/local/bin/ktp_fleet_topology.py` `0f5f22a6` = `KTPInfrastructure:scripts/ktp_fleet_topology.py` @ `be20af473a` (new row; installed 2026-12-02)
 - `/usr/local/bin/ktp_hostkeys.py` `6676f36d` = `KTPInfrastructure:scripts/ktp_hostkeys.py` @ `939d3f32b9` (installed 2026-12-06, mtime 19:28 ET; read 2026-12-07)
