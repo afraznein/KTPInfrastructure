@@ -498,3 +498,35 @@ def test_strict_preflight_failure_is_persisted_before_exception_exit(tmp_path):
     assert '"strict preflight failed"' in out.read_text()
     assert "GameRules / round-clock preflight" in summary.read_text()
     assert "FAIL" in summary.read_text()
+
+
+def test_harness_unit_tests_skip_callers_and_this_repos_trigger_covers_their_inputs():
+    from fnmatch import fnmatch
+
+    workflow = (ROOT / ".github/workflows/lane-b-stats-e2e.yml").read_text()
+    caller = (ROOT / ".github/workflows/lane-b-corpus-main.yml").read_text()
+    step = workflow.split("      - name: Lane B harness unit tests\n", 1)[1]
+    step = step.split("\n      - name: ", 1)[0]
+    assert ("if: ${{ github.repository == format('{0}/KTPInfrastructure', "
+            "github.repository_owner) }}") in step
+
+    trigger = caller.split("  pull_request:\n", 1)[1].split("  workflow_dispatch:", 1)[0]
+    globs = re.findall(r"^\s+- '([^']+)'$", trigger, re.M)
+
+    def covered(path):
+        return any(fnmatch(path, g) for g in globs)
+
+    # Skipping in callers is only honest while this repo's own PRs still run it.
+    assert not covered("docs/probe.md")
+    mounts = re.findall(r'-v "\$\{PWD\}/([^:]+):/work/', step)
+    assert {"scripts", "sql", "config"} <= set(mounts)
+    for mount in ("scripts", "sql", "config"):
+        assert covered(f"{mount}/probe/x.py"), mount
+    named = re.findall(r"^\s+(tests/\S+)\s*\\?$", step, re.M)
+    assert "tests/e2e_stats" in named
+    for path in named:
+        probe = path if path.endswith(".py") else f"{path}/probe.py"
+        assert covered(probe), path
+    for helper in ("tests/unit/conftest.py", "tests/source_anchors.py",
+                   "tests/integration/match_flow.py"):
+        assert covered(helper), helper
