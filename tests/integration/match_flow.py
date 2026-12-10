@@ -21,11 +21,16 @@ to zero bytes. See KTPMatchHandler/CHANGELOG.md § 0.10.122.
 from __future__ import annotations
 
 import json
+import os
 import re
 import time
 from dataclasses import dataclass
 from enum import IntEnum
+from pathlib import Path
 from typing import Any
+
+from ._timing import LOG_POLL_TIMEOUT, scaled
+from .log_tail import current_log_size, wait_for_log_substring
 
 
 class MatchDriverError(RuntimeError):
@@ -174,8 +179,22 @@ class MatchDriver:
         """PENDING → LIVE for the given half (1=h1, 2=h2, 101+=OT). Fires
         the `ktp_match_start` multi-forward — KTPWitness.amxx records the
         fire to `addons/ktpamx/logs/witness.jsonl`."""
+        sf = os.environ.get("KTP_HLDS_SERVERFILES")
+        baseline = current_log_size(Path(sf)) if sf else None
         out = self._handle.rcon(f"amx_ktp_test_advance_live {int(half)}")
         self._raise_on_error(out, "KTP_TEST_LIVE")
+        # The forward and the live embed go out from a short deferred task.
+        # Return only once it has run, so the next step never races it.
+        if baseline is None:
+            time.sleep(scaled(0.5))
+            return
+        try:
+            wait_for_log_substring(
+                Path(sf), ("event=DEFERRED_FWD_FIRED", "event=MATCH_START_REFUSED"),
+                timeout=LOG_POLL_TIMEOUT, after_offset=baseline,
+            )
+        except TimeoutError as ex:
+            raise MatchDriverError(f"advance_live({half}): deferred forward never ran: {ex}") from ex
 
     def end_match(self, score_team1: int, score_team2: int) -> None:
         """Fires `ktp_match_end` multi-forward + logs `KTP_MATCH_END` for
