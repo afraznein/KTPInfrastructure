@@ -35,7 +35,7 @@
 #     whenever the diff misses the relevance filter, so a change that breaks the
 #     suite indirectly merges green and nothing re-checks it until the nightly.
 #     Push is a non-PR event, so it skips that filter and always runs pytest
-#     (see "Detect relevant changes"); that is deliberate and load-bearing —
+#     (see the `changes` job); that is deliberate and load-bearing —
 #     a push run that cancels the nightly's main leg via the shared concurrency
 #     group must also write the last-run marker the heartbeat watches, or
 #     silencing the nightly would look like a dead runner.
@@ -51,11 +51,18 @@
 # No `paths:` filter on `pull_request:` — workflow fires on every PR to main
 # so the required status check `Tier 2 Integration / integration` always
 # reports back. The job itself decides whether to run pytest based on what
-# actually changed (see "Detect relevant changes" step). This avoids the
+# actually changed (see the `changes` job). This avoids the
 # GitHub-Actions gotcha where a `paths:`-filtered required check is silently
 # skipped on docs-only / scripts-only PRs, leaving the PR un-mergeable
 # without `--admin` override. Same self-skip-pass pattern as
 # `config-tests.yml` (commit `99b0abf`).
+#
+# The decision is made by the `changes` job on a GitHub-hosted runner
+# (scripts/tier2_relevance.py). When it says skip, `integration` itself runs on
+# ubuntu-latest and passes without ever waiting for the self-hosted runner, so a
+# docs-only or lan-web-only PR no longer queues behind real Tier 2 runs. Anything
+# short of an explicit skip from a successful `changes` job, including that job
+# failing, sends `integration` to the self-hosted runner with pytest on.
 
 name: Tier 2 Integration
 
@@ -94,15 +101,51 @@ on:
 permissions:
   contents: read
 
+# A new push to a PR supersedes its older run outright. Non-PR runs get a
+# group of their own, so push/nightly ordering stays with the job-level block.
+concurrency:
+  group: tier2-workflow-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
+  changes:
+    name: Tier 2 relevance
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      skip_tier2: ${{ steps.decide.outputs.skip_tier2 }}
+    steps:
+      - name: Checkout
+        if: github.event_name == 'pull_request'
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Decide
+        id: decide
+        if: github.event_name == 'pull_request'
+        # Non-PR events never get here, so they never emit skip_tier2 and always run.
+        run: |
+          python3 scripts/tier2_relevance.py \
+            --base "${{ github.event.pull_request.base.sha }}" \
+            --head "${{ github.event.pull_request.head.sha }}" \
+            --github-output "$GITHUB_OUTPUT"
+
   integration:
     # Keep the PR check context stable for branch protection. Scheduled runs
     # need the target suffix so their ref is explicit; PR/manual runs
     # remain exactly `Tier 2 Integration / integration`.
     name: ${{ github.event_name == 'schedule' && format('integration ({0})', matrix.target_ref) || 'integration' }}
-    runs-on: [self-hosted, ktp-tier2]
+    needs: changes
+    # Only an explicit skip from `changes` leaves the self-hosted runner; an empty
+    # or missing output (the job failed or was cancelled) runs the real suite.
+    runs-on: ${{ needs.changes.outputs.skip_tier2 && 'ubuntu-latest' || fromJSON('["self-hosted", "ktp-tier2"]') }}
     # This runner is on the production data server; fork code must never reach it.
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    # !cancelled() so a failed `changes` job cannot turn this into a skipped
+    # check, which branch protection would count as passing.
+    if: >-
+      !cancelled() &&
+      (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     timeout-minutes: 30
 
     strategy:
@@ -186,7 +229,21 @@ jobs:
           fi
           echo "Running as $(id -un), uid $(id -u)."
 
+      - name: Decide whether to run the suite
+        id: changes
+        run: |
+          # The diff itself is read by the hosted `changes` job. Skip only on its
+          # explicit say-so from a successful run; every other case runs pytest.
+          if [ "${{ needs.changes.result }}" = "success" ] && [ "${{ needs.changes.outputs.skip_tier2 }}" = "1" ]; then
+            echo "run=0" >> "$GITHUB_OUTPUT"
+            echo "::notice::No change in this PR can affect Tier 2; skipping pytest (job still passes so the required check is satisfied)."
+          else
+            echo "run=1" >> "$GITHUB_OUTPUT"
+            echo "Running Tier 2 (event ${{ github.event_name }}, relevance job ${{ needs.changes.result }})."
+          fi
+
       - name: Checkout
+        if: steps.changes.outputs.run == '1'
         uses: actions/checkout@v6
         with:
           # matrix.target_ref is always the triggering ref except on schedule,
@@ -199,39 +256,7 @@ jobs:
           # cannot be resolved when supplied explicitly. Only schedules need
           # an explicit matrix ref.
           ref: ${{ github.event_name == 'schedule' && matrix.target_ref || '' }}
-          # Need diff against base for relevance detection on PRs.
           fetch-depth: 0
-
-      - name: Detect relevant changes
-        id: changes
-        run: |
-          set -e
-          # Non-PR events (workflow_dispatch / workflow_call / push) always run.
-          # PR events: only run if integration tests, the smoke harness, or
-          # this workflow file itself changed. ALL of tests/smoke/ is in the
-          # filter — the integration conftest imports rcon/server_handle/
-          # parse/asserts from it, so a PR breaking any of those must not
-          # green-by-self-skip (it would then fail every Tier 2 run and all
-          # caller smoke workflows post-merge). The self-hosted runner's
-          # pre-staged serverfiles tree covers everything else Tier 2
-          # exercises; changes to scripts/, docs/, config/, or any other
-          # in-repo path don't invalidate the test surface so skipping
-          # pytest is safe.
-          if [ "${{ github.event_name }}" != "pull_request" ]; then
-            echo "run=1" >> "$GITHUB_OUTPUT"
-            echo "Non-PR event ${{ github.event_name }}; will run pytest."
-            exit 0
-          fi
-          base="${{ github.event.pull_request.base.sha }}"
-          head="${{ github.event.pull_request.head.sha }}"
-          if git diff --name-only "$base" "$head" \
-              | grep -qE '^(tests/integration/|tests/smoke/|\.github/workflows/tier2-integration\.yml$|scripts/tier2_skip_baseline\.py$)'; then
-            echo "run=1" >> "$GITHUB_OUTPUT"
-            echo "Relevant files changed; will run pytest."
-          else
-            echo "run=0" >> "$GITHUB_OUTPUT"
-            echo "::notice::No tests/integration/, tests/smoke/, or workflow changes in this PR; skipping pytest (job still passes so the required check is satisfied)."
-          fi
 
       - name: Set up Python
         if: steps.changes.outputs.run == '1'
