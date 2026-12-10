@@ -39,6 +39,7 @@ STATIC_STEP = "Static page drift"
 # Every named `run:` step in the file. Asserted as a set below so a renamed or
 # added step fails here rather than slipping past the shape check unexamined.
 EXPECTED_RUN_STEPS = {
+    "Forced failure",
     "Seed candidate state",
     AUDIT_STEP,
     RESTART_STEP,
@@ -50,6 +51,7 @@ EXPECTED_RUN_STEPS = {
     "Open or update the issue",
     "Post the pointer",
     "Promote candidate state",
+    "Post the failure",
 }
 
 _RUN_BLOCK = re.compile(r"^(\s*)run: \|\s*$")
