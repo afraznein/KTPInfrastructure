@@ -6,7 +6,7 @@ from fastapi.responses import RedirectResponse
 from starlette.concurrency import run_in_threadpool
 
 from .. import admin_audit, auth, bracket, common, db, forfeits, notify, parse, result_flags, seeding, stations
-from .. import next_match
+from .. import next_match, weekend
 from .. import schedule as sched
 from ..config import edition
 from ..templating import templates
@@ -168,6 +168,7 @@ def bracket_page(request: Request):
         preview=seeding.get_setting("preview_banner") == "1",
         auto_refresh=60,
         next_match=next_match.for_ident(ident, ctx["is_admin"], ctx["schedule_drawn"]),
+        weekend=weekend.stages(ctx["is_admin"], matches),
         result_notices=result_flags.notices("bracket", [
             dict(r, ref=k, label=bracket.BY_KEY.get(k, {}).get("label", k))
             for k, r in db_rows.items()], ident),

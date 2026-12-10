@@ -6,11 +6,15 @@ from __future__ import annotations
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import RedirectResponse, Response
 
-from .. import admin_audit, auth, common, identity, parse
+from .. import admin_audit, admin_registration_view, auth, common, identity, parse
 from ..config import settings
 from ..templating import templates
 
 router = APIRouter()
+
+
+DONE = {"steam": "Changed the SteamID.", "discord": "Changed the Discord account.",
+        "alias_add": "Added the alternate SteamID.", "alias_revoke": "Revoked the alternate SteamID."}
 
 
 def _page(request, player_id: int, error: str | None = None, status: int = 200):
@@ -18,23 +22,43 @@ def _page(request, player_id: int, error: str | None = None, status: int = 200):
     if p is None:
         raise HTTPException(404, "No such player in this edition.")
     ctx = common.base_ctx(request, "admin")
-    ctx.update(p=p, edition=settings.edition, error=error,
+    done = None if error else DONE.get(request.query_params.get("done") or "")
+    ctx.update(p=p, edition=settings.edition, error=error, done=done,
+               when=admin_registration_view.when,
                history=admin_audit.recent(limit=200, target=f"player:{player_id}", exact=True))
     return templates.TemplateResponse(request, "admin_identity_player.html", ctx,
                                       status_code=status)
 
 
-def _back(request, player_id: int):
+def _back(request, player_id: int, done: str):
     return RedirectResponse(
-        str(request.url_for("admin_identity_player", player_id=player_id)), status_code=303)
+        str(request.url_for("admin_identity_player", player_id=player_id)) + f"?done={done}",
+        status_code=303)
+
+
+def _matches(p: dict, q: str, key: str | None) -> bool:
+    """Player, team, Discord name or id, SteamID or a live alternate. A SteamID
+    matches in any spelling, so STEAM_1 finds a player registered as STEAM_0."""
+    hay = [p["display_name"], p["team"], p.get("discord_name"), p["discord_id"], p["steam_id"],
+           *p["aliases"]]
+    if any(q in str(v).lower() for v in hay if v):
+        return True
+    return key is not None and any(
+        v and identity.steam_key(v) == key for v in [p["steam_id"], *p["aliases"]])
 
 
 @router.get("/admin/identity", name="admin_identity")
 def admin_identity(request: Request):
     auth.require_admin(request)
+    q = (request.query_params.get("q") or "").strip()[:80]
+    players = identity.players()
+    shown = players
+    if q:
+        key = identity.steam_key(q) if identity.normalize_steam_id(q).ok else None
+        shown = [p for p in players if _matches(p, q.lower(), key)]
     ctx = common.base_ctx(request, "admin")
-    ctx.update(edition=settings.edition, players=identity.players(),
-               aliases=identity.aliases())
+    ctx.update(edition=settings.edition, players=shown, total=len(players), q=q,
+               aliases=identity.aliases(), when=admin_registration_view.when)
     return templates.TemplateResponse(request, "admin_identity.html", ctx)
 
 
@@ -66,7 +90,7 @@ async def admin_identity_rebind(request: Request):
             raise HTTPException(400, "Re-bind either the SteamID or the Discord account.")
     except identity.Refused as e:
         return _page(request, pid, str(e), 409)
-    return _back(request, pid)
+    return _back(request, pid, field)
 
 
 @router.post("/admin/identity/alias/add", name="admin_identity_alias_add")
@@ -77,7 +101,7 @@ async def admin_identity_alias_add(request: Request):
         identity.add_alias(request, int(me), pid, f.get("steam_id"), f.get("reason"))
     except identity.Refused as e:
         return _page(request, pid, str(e), 409)
-    return _back(request, pid)
+    return _back(request, pid, "alias_add")
 
 
 @router.post("/admin/identity/alias/revoke", name="admin_identity_alias_revoke")
@@ -94,7 +118,7 @@ async def admin_identity_alias_revoke(request: Request):
         if pid is None or identity.player(pid) is None:
             raise HTTPException(404, str(e))
         return _page(request, pid, str(e), 409)
-    return _back(request, pid)
+    return _back(request, pid, "alias_revoke")
 
 
 def _download(body: str, media: str, ext: str) -> Response:

@@ -87,7 +87,7 @@ def test_token_set_lists_the_unreachable_captain(client, monkeypatch):
     assert "data-dm-off" not in r.text
     assert 'data-reach="unreachable"' in r.text and "Baker" in r.text
     assert 'data-reach="no_id"' in r.text and "Charlie" in r.text
-    assert "Able" not in r.text and "1 captain in a server with the bot" in r.text  # control: the reachable one is counted, not listed
+    assert "Able" not in r.text and "The bot can reach 1 of 3 captains" in r.text  # control: the reachable one is counted, not listed
     assert calls                                                     # control: Discord was actually asked
 
 

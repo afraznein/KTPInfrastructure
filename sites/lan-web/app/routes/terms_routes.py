@@ -7,7 +7,7 @@ import datetime
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import RedirectResponse
 
-from .. import admin_audit, auth, common, db, seeding, terms
+from .. import admin_audit, admin_registration_view, auth, common, db, seeding, terms
 from .. import registration as reg
 from ..templating import templates
 
@@ -50,7 +50,8 @@ def _page(request: Request, status_code: int = 200, errors=(), term_form=None, e
     ctx.update(reg=reg.status(), defaults=terms.env_defaults(reg.settings), unreadable=stored is None,
                term_form=term_form, edition_form=edition_form, record=record, errors=list(errors),
                zone=getattr(tz, "key", None) or tz.tzname(None), edition_key=ed,
-               saved=request.query_params.get("saved"), limits=terms)
+               saved=request.query_params.get("saved"), limits=terms,
+               when=admin_registration_view.when)
     return templates.TemplateResponse(request, "admin_terms.html", ctx, status_code=status_code)
 
 

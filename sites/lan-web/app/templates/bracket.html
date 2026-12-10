@@ -162,8 +162,9 @@
         .bkt-srv a, .bkt-li-meta a { display:inline-block; padding:8px 0; }
         .bkt-how { margin:0 0 18px; }
         .bkt-how summary { cursor:pointer; font-size:var(--text-sm); color:var(--accent-ink); padding:8px 0; }
-        /* phones: the same series as a list by round; the tree stays below, scrolling sideways */
-        .bkt-list, .bkt-tree-hint { display:none; }
+        /* phones: the same series as a list by round; the trees open behind "Show the bracket" */
+        .bkt-list, .bkt-show-btn { display:none; }
+        .bkt-show { position:absolute; opacity:0; width:1px; height:1px; pointer-events:none; }
         .bkt-list ol { list-style:none; padding:0; margin:0 0 18px; }
         .bkt-li { border:1px solid var(--ink-margin); border-radius:8px; padding:8px 10px; margin:0 0 10px; }
         .bkt-li-head { font-family:var(--mono); font-size:12px; color:var(--wsdod-blue); margin-bottom:6px; }
@@ -174,7 +175,12 @@
         .bkt-li .bkt-rep button { min-height:40px; }
         @media (max-width: 700px) {
           .bkt-list { display:block; }
-          .bkt-tree-hint { display:block; font-size:13px; color:var(--ink-faint); }
+          .bkt-show-btn { display:inline-block; cursor:pointer; padding:10px 0; color:var(--accent-ink); font-size:var(--text-sm); }
+          .bkt-show:focus-visible + .bkt-show-btn { outline:2px solid var(--accent-ink); outline-offset:2px; }
+          .bkt-show-btn .on, .bkt-show:checked + .bkt-show-btn .off { display:none; }
+          .bkt-show:checked + .bkt-show-btn .on { display:inline; }
+          .bkt-trees { display:none; }
+          .bkt-show:checked ~ .bkt-trees { display:block; }
         }
       </style>
 
@@ -253,8 +259,10 @@
         <ol>{% for m in r.matches %}{{ listmatch(m, is_admin, am_captain, my_team_id) }}{% endfor %}</ol>
         {% endfor %}
       </section>
-      <p class="bkt-tree-hint">The full tree is below; it scrolls sideways.</p>
-
+      {#- On a phone the list above is the bracket; the trees wait behind a toggle that needs no script. -#}
+      <input type="checkbox" id="bkt-show" class="bkt-show">
+      <label for="bkt-show" class="bkt-show-btn"><span class="off">Show the bracket</span><span class="on">Hide the bracket</span></label>
+      <div class="bkt-trees">
       <h3>Championship bracket</h3>
       {% set main = upper_rounds[1:] %}
       <p class="bkt-section-note">{% if playin %}Seeds {{ playin_lo }}–{{ playin_hi }} open in the Play-in — <strong>best-of-one, map decided by live veto from the full pool</strong> (alternating bans, top seed bans first, lower seed picks the side of the map that survives). The {{ playin|length }} winner{{ '' if playin|length == 1 else 's' }} join seeds 1–{{ bye_seeds }} (byes) in the {{ main[0].title }}. {% endif %}From there it's a clean run: {% for r in main %}{{ r.title }}{% if not loop.last %} → {% endif %}{% endfor %}, all BO3. The Final winner takes it all.</p>
@@ -298,6 +306,7 @@
       {{ coltree(tier.rounds, is_admin, am_captain, my_team_id) }}
       {% endfor %}
       {% endif %}
+      </div>{# .bkt-trees #}
 
       {% set settled = placements | selectattr('name') | list %}
       {% if settled %}

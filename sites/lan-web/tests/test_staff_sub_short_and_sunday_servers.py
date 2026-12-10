@@ -64,7 +64,8 @@ def test_the_staff_form_offers_the_box():
 
 # ── the short badge ────────────────────────────────────────────────────────
 def _badge(page):
-    return re.search(r'class="short-badge"[^>]*>short \((\d+) of (\d+)\)', page)
+    return (re.search(r'class="short-badge"[^>]*>short \((\d+) of (\d+)\)', page)
+            or re.search(r'class="short-badge"[^>]*>(\d+) of \d+ players, short of (\d+)', page))
 
 
 def test_the_captain_sees_the_team_is_short(client, lone_team):
@@ -88,7 +89,7 @@ def test_no_badge_once_the_minimum_is_met(staff, cfg, monkeypatch):
     cfg(min_roster=1)
     monkeypatch.setattr(paid, "settings", registration_routes.settings)
     page = staff.get("/admin/registration").text
-    assert "PENDING" in page and _badge(page) is None
+    assert "Waiting for approval (1)" in page and _badge(page) is None
 
 
 # ── the database's clock on the staff registration page ──────────────────

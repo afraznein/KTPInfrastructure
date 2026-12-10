@@ -9,8 +9,8 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import RedirectResponse
 from starlette.concurrency import run_in_threadpool
 
-from .. import (admin_audit, admin_runsheet, audit, auth, bracket, captain_reach, common, db,
-                mapskip, notify, paid, parse, placements, seeding)
+from .. import (admin_audit, admin_registration_view, admin_runsheet, audit, auth, bracket,
+                captain_reach, common, db, mapskip, notify, paid, parse, placements, seeding)
 from .. import registration as reg
 from .. import schedule as sched
 from ..config import edition_name, settings
@@ -333,6 +333,8 @@ def admin_audit_log(request: Request, page: int = 1, action: str = "", target: s
         f_action=action,
         f_target=target,
         filtered=bool(action or target),
+        label=admin_audit.label,
+        when=admin_registration_view.when,
     )
     return templates.TemplateResponse(request, "admin_audit.html", ctx)
 
@@ -689,6 +691,7 @@ def captain_dms(request: Request):
         reachable=sum(1 for r in rows or [] if r["status"] == captain_reach.REACHABLE),
         checked_ago=None if rep["checked_at"] is None else int(time.time() - rep["checked_at"]),
         min_refresh=captain_reach.MIN_REFRESH,
+        when=admin_registration_view.when,
     )
     return templates.TemplateResponse(request, "admin_captain_dms.html", ctx)
 

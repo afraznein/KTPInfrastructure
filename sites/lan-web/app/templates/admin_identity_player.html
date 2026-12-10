@@ -1,71 +1,98 @@
 {% extends "admin_base.html" %}
 {% block title %}Player identity · Staff · {{ edition_name() }} · WSDoD{% endblock %}
 {% block staff_body %}
-  <section>
-    <h1 class="chapter-title">{{ p.display_name }} — {{ p.team }}</h1>
-    <div>
-      <p><a href="{{ url_for('admin_identity') }}">&larr; Player identity</a></p>
-      {% if error %}<p role="alert"><strong>Not done.</strong> {{ error }}</p>{% endif %}
+  <section class="narrow">
+    <header class="page-heading">
+      <h1 class="chapter-title">Player identity</h1>
+      <p class="page-desc">{{ p.display_name }}, {{ p.team }}. <a href="{{ url_for('admin_identity') }}">Find another player</a></p>
+    </header>
+    {% if error %}<p role="alert"><strong>Not done.</strong> {{ error }}</p>
+    {% elif done %}<p role="status">{{ done }} The change is in the staff log.</p>{% endif %}
 
-      <table>
-        <tbody>
-          <tr><td>Discord account</td><td>{{ p.discord_id or '—' }} {% if p.discord_name %}<span>({{ p.discord_name }})</span>{% endif %}</td></tr>
-          <tr><td>Registered SteamID</td><td>{{ p.steam_id or '—' }}</td></tr>
-        </tbody>
-      </table>
+    <dl class="dl">
+      <dt>Discord</dt><dd>{% if p.discord_id %}{{ p.discord_name or '' }} <span class="hint">{{ p.discord_id }}</span>{% else %}none{% endif %}</dd>
+      <dt>SteamID</dt><dd>{{ p.steam_id or 'none' }}</dd>
+    </dl>
 
-      <h3>Re-bind</h3>
-      <p style="font-size:12px;color:var(--ink-faint);">Staff override. A SteamID typed here is not proven by a Steam sign-in, and the
-        <a href="{{ url_for('admin_steam_check') }}">SteamID check</a> will show it as typed.</p>
-      <form method="post" action="{{ url_for('admin_identity_rebind') }}">
-        <input type="hidden" name="player_id" value="{{ p.id }}">
-        <select name="field" required aria-label="Which identity to change">
-          <option value="steam">SteamID</option>
-          <option value="discord">Discord account id</option>
-        </select>
-        <input name="value" required placeholder="new value" aria-label="New value">
-        <input name="reason" required maxlength="255" placeholder="reason (required)" aria-label="Reason (required)">
-        <button type="submit">Re-bind</button>
-      </form>
-
-      <h3>Alternate SteamIDs for {{ edition }}</h3>
-      <table>
-        <thead><tr><th scope="col">Alternate</th><th scope="col">Reason</th><th scope="col">Added</th><th scope="col"><span class="sr-only">Action</span></th></tr></thead>
-        <tbody>
-          {% for a in p.aliases %}
-          <tr><td>{{ a.steam_id }}</td><td>{{ a.reason }}</td>
-            <td>{{ a.created_at }} {{ a.created_by_name or a.created_by }}</td>
-            <td>{% if a.revoked_at %}revoked {{ a.revoked_at }} — {{ a.revoke_reason }}{% else %}
-              <form method="post" action="{{ url_for('admin_identity_alias_revoke') }}">
-                <input type="hidden" name="alias_id" value="{{ a.id }}">
-                <input type="hidden" name="player_id" value="{{ p.id }}">
-                <input name="reason" required maxlength="255" placeholder="reason" aria-label="Reason">
-                <button type="submit">Revoke</button></form>{% endif %}</td></tr>
-          {% else %}
-          <tr><td colspan="4">None.</td></tr>
-          {% endfor %}
-        </tbody>
-      </table>
-      <form method="post" action="{{ url_for('admin_identity_alias_add') }}">
-        <input type="hidden" name="player_id" value="{{ p.id }}">
-        <input name="steam_id" required placeholder="alternate SteamID" aria-label="Alternate SteamID">
-        <input name="reason" required maxlength="255" placeholder="reason (required)" aria-label="Reason (required)">
-        <button type="submit">Add alternate</button>
-      </form>
-
-      <h3>Changes to this player</h3>
-      <table>
-        <thead><tr><th scope="col">When</th><th scope="col">Who</th><th scope="col">Action</th><th scope="col">Was</th><th scope="col">Now</th></tr></thead>
+    <h2>Changes so far</h2>
+    {% if history %}
+    <div class="table-wrap">
+      <table class="table">
+        <thead><tr><th scope="col">When</th><th scope="col">Who</th><th scope="col">Change</th><th scope="col">Was</th><th scope="col">Now</th></tr></thead>
         <tbody>
           {% for r in history %}
-          <tr><td>{{ r.at }}</td><td>{{ r.actor_name or r.actor }}</td>
+          <tr><td>{{ when(r.at) }}</td><td>{{ r.actor_name or r.actor }}</td>
             <td>{{ r.action }}</td><td>{{ r.old_value or '—' }}</td>
             <td>{{ r.new_value or '—' }}</td></tr>
-          {% else %}
-          <tr><td colspan="5">None recorded.</td></tr>
           {% endfor %}
         </tbody>
       </table>
     </div>
+    {% else %}
+    <p>No changes yet.</p>
+    {% endif %}
+
+    <h2>Change SteamID</h2>
+    <form method="post" action="{{ url_for('admin_identity_rebind') }}" data-confirm-fill
+          data-confirm="Change {{ p.display_name }}'s SteamID from {{ p.steam_id or 'none' }} to {value}? Their stats and history follow the new SteamID.">
+      <input type="hidden" name="player_id" value="{{ p.id }}">
+      <input type="hidden" name="field" value="steam">
+      <div class="field"><label for="steam-value">New SteamID</label>
+        <input type="text" id="steam-value" name="value" required autocomplete="off">
+        <p class="hint">A SteamID typed here is not proven by Steam: the <a href="{{ url_for('admin_steam_check') }}">SteamID check</a> shows it as typed.</p></div>
+      <div class="field"><label for="steam-reason">Reason</label>
+        <input type="text" id="steam-reason" name="reason" required maxlength="255">
+        <p class="hint">Kept in the staff log.</p></div>
+      <button type="submit" class="btn btn--outline btn--sm">Change SteamID</button>
+    </form>
+
+    <h2>Change Discord account</h2>
+    <form method="post" action="{{ url_for('admin_identity_rebind') }}" data-confirm-fill
+          data-confirm="Change {{ p.display_name }}'s Discord account from {{ p.discord_id or 'none' }} to {value}? Whoever holds the new account signs in as this player.">
+      <input type="hidden" name="player_id" value="{{ p.id }}">
+      <input type="hidden" name="field" value="discord">
+      <div class="field"><label for="discord-value">New Discord account id</label>
+        <input type="text" id="discord-value" name="value" required inputmode="numeric" autocomplete="off">
+        <p class="hint">The number, not the name: in Discord, right-click the person and Copy User ID.</p></div>
+      <div class="field"><label for="discord-reason">Reason</label>
+        <input type="text" id="discord-reason" name="reason" required maxlength="255">
+        <p class="hint">Kept in the staff log.</p></div>
+      <button type="submit" class="btn btn--outline btn--sm">Change Discord account</button>
+    </form>
+
+    <h2>Alternate SteamIDs for {{ edition_name() }}</h2>
+    <p>For this event only: anything played on an alternate is credited to this player.</p>
+    {% if p.aliases %}
+    <div class="table-wrap">
+      <table class="table">
+        <thead><tr><th scope="col">Alternate</th><th scope="col">Reason</th><th scope="col">Added</th><th scope="col"><span class="sr-only">Action</span></th></tr></thead>
+        <tbody>
+          {% for a in p.aliases %}
+          <tr><td>{{ a.steam_id }}</td><td>{{ a.reason }}</td>
+            <td>{{ when(a.created_at) }} {{ a.created_by_name or a.created_by }}</td>
+            <td>{% if a.revoked_at %}revoked {{ when(a.revoked_at) }}: {{ a.revoke_reason }}{% else %}
+              <form method="post" action="{{ url_for('admin_identity_alias_revoke') }}"
+                    data-confirm="Revoke the alternate {{ a.steam_id }}? Anything played on it after this is no longer credited to {{ p.display_name }}.">
+                <input type="hidden" name="alias_id" value="{{ a.id }}">
+                <input type="hidden" name="player_id" value="{{ p.id }}">
+                <label for="revoke-reason-{{ a.id }}" class="sr-only">Reason for revoking {{ a.steam_id }}</label>
+                <input type="text" id="revoke-reason-{{ a.id }}" name="reason" required maxlength="255">
+                <button type="submit" class="btn btn--outline btn--sm">Revoke</button></form>{% endif %}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <p>No alternates.</p>
+    {% endif %}
+    <form method="post" action="{{ url_for('admin_identity_alias_add') }}">
+      <input type="hidden" name="player_id" value="{{ p.id }}">
+      <div class="field"><label for="alias-steam">Alternate SteamID</label>
+        <input type="text" id="alias-steam" name="steam_id" required autocomplete="off"></div>
+      <div class="field"><label for="alias-reason">Reason</label>
+        <input type="text" id="alias-reason" name="reason" required maxlength="255">
+        <p class="hint">Kept in the staff log.</p></div>
+      <button type="submit" class="btn btn--outline btn--sm">Add alternate</button>
+    </form>
   </section>
 {% endblock %}

@@ -107,3 +107,54 @@ def action_counts() -> list[dict]:
     the filter's options come from the data rather than a constant that drifts."""
     return db.query_all(
         "SELECT action, COUNT(*) AS n FROM lan_admin_audit GROUP BY action ORDER BY action")
+
+
+# What each code reads as on the Staff log. The code stays the filter value and
+# the cell's title, so ?action= links keep working; a code missing here still
+# reads, through label(), as its own words.
+LABELS = {
+    "announce": "Posted an announcement", "announcement_add": "Added an announcement",
+    "announcement_delete": "Deleted an announcement", "announcement_edit": "Edited an announcement",
+    "award_add": "Added an award", "award_close": "Closed an award", "award_delete": "Deleted an award",
+    "award_rename": "Renamed an award", "award_select": "Picked an award winner",
+    "award_staff_vote": "Voted on an award", "award_toggle": "Switched an award on or off",
+    "bracket_generate": "Built the playoff bracket", "bracket_regenerate": "Rebuilt the playoff bracket",
+    "bracket_reset_upstream": "Reset a later playoff series",
+    "bracket_result_after_downstream": "Changed a playoff result after later series",
+    "bracket_station": "Set a playoff server", "captain_hand_over": "Handed over captain",
+    "checkin_close": "Closed check-in", "checkin_open": "Opened check-in",
+    "checkin_reset": "Cleared all check-ins", "checkin_staff": "Checked a player in",
+    "checkin_staff_undo": "Undid a check-in", "edition_set": "Changed the edition record",
+    "featured_server": "Featured a server", "free_agent_place": "Placed a free agent",
+    "free_agent_remove": "Removed a free agent", "invite_remove": "Removed an invite",
+    "invite_resend": "Made a new invite link", "mappoll_close": "Closed the map-skip poll",
+    "mappoll_compute": "Counted the map-skip poll", "mappoll_open": "Opened the map-skip poll",
+    "photo_delete": "Deleted a photo", "photo_request_handled": "Handled a photo takedown",
+    "placements_clear": "Cleared placements", "placements_set": "Set placements",
+    "player_add": "Added a player", "player_alias_add": "Added an alternate SteamID",
+    "player_alias_revoke": "Revoked an alternate SteamID", "player_alias_self": "Player changed their alias",
+    "player_captain": "Made a player captain", "player_delete": "Removed a player",
+    "player_edit": "Edited a player", "player_leave": "Player left a team",
+    "player_paid": "Marked paid", "player_unpaid": "Marked not paid",
+    "player_rebind_discord": "Changed Discord account", "player_rebind_steam": "Changed SteamID",
+    "player_remove": "Captain removed a player", "poll_close": "Closed the seeding vote",
+    "poll_open": "Opened the seeding vote", "publish_flag": "Published or hid a page",
+    "result_flag": "Flagged a score", "result_flag_resolve": "Resolved a flagged score",
+    "result_forfeit": "Recorded a forfeit", "schedule_generate": "Built the schedule",
+    "schedule_result_after_bracket": "Changed a group result after the playoffs began",
+    "schedule_round_map": "Set a round's map", "schedule_set_draw": "Chose the draw",
+    "schedule_station": "Set a group match server", "seeds_compute": "Locked seeds",
+    "staff_add": "Added staff", "staff_remove": "Removed staff", "staff_row_clear": "Cleared a staff row",
+    "station_add": "Added a server", "station_delete": "Deleted a server", "station_edit": "Edited a server",
+    "stream_delete": "Deleted a stream", "team_add": "Added a team", "team_approve": "Approved team",
+    "team_delete": "Deleted a team", "team_edit": "Edited a team",
+    "team_rename_confirm": "Accepted a team rename", "team_rename_reject": "Turned down a team rename",
+    "team_unapprove": "Sent a team back", "team_withdraw": "Team withdrew",
+    "terms_set": "Changed the registration terms", "veto_reset": "Reset a veto", "veto_undo": "Undid a veto step",
+}
+
+
+def label(action) -> str:
+    """The Staff log's words for an action code."""
+    code = str(action or "")
+    return LABELS.get(code) or code.replace("_", " ").capitalize()

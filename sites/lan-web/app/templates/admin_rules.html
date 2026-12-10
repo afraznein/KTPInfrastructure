@@ -1,0 +1,87 @@
+{% extends "admin_base.html" %}
+{% block title %}Rules text · Staff · {{ edition_name() }} · WSDoD{% endblock %}
+{% block staff_body %}
+  <section class="chapter">
+    <header class="chapter-head">
+      <h1 class="chapter-title">Rules text · {{ edition_label }}</h1>
+    </header>
+    <div class="chapter-body">
+      <p style="font-size:13px;color:var(--ink-faint);margin-top:0;">The tournament rules and code of conduct as the <a href="{{ url_for('rules') }}">Rules page</a> shows them.
+        {% if can_edit %}Edit one section at a time; each save is listed in the change log at the foot of this page and in the
+        <a href="{{ url_for('admin_audit_log') }}">staff log</a>. The public page can take up to 30 seconds to show a change.
+        Tell players about a change that matters on the <a href="{{ url_for('announcements') }}">News</a> page.{% else %}Only master staff can edit them; every change is in the change log below.{% endif %}
+        The format section is worked out from the field and is not edited here. Section links (like <code>#rules-3</code>) never change.</p>
+      {% if version == 0 %}<p style="font-size:12px;color:var(--ink-faint);">No one has edited the rules for {{ edition_label }} yet: this is the text the site shipped with.</p>{% endif %}
+
+      {% if saved == 'same' %}<p role="status">Nothing was different, so nothing was saved.</p>
+      {% elif saved %}<p role="status" style="color:var(--olive);"><strong>Saved.</strong> {{ saved }} change{{ '' if saved == '1' else 's' }} recorded.</p>{% endif %}
+      {% if error %}<p role="alert" style="color:var(--alert);"><strong>Not saved.</strong> {{ error }}</p>{% endif %}
+
+      {% if can_edit %}
+      <p style="font-size:12px;color:var(--ink-faint);">Rule text may use <code>&lt;strong&gt;</code>, <code>&lt;em&gt;</code>, <code>&lt;code&gt;</code>,
+        <code>&lt;ul&gt;</code>/<code>&lt;li&gt;</code>, <code>&lt;br&gt;</code> and plain links; any other markup is removed when you save.</p>
+      {% endif %}
+
+      {% for part in doc.parts %}
+      <h2 style="margin-top:24px;">{{ part.title }}</h2>
+      {% for sec in part.sections %}
+      <details class="unit-card rules-edit" id="{{ sec.anchor }}" style="margin-bottom:12px;"{% if sec.anchor == open_anchor %} open{% endif %}>
+        <summary><strong>{{ sec.title }}</strong> <span style="font-size:12px;color:var(--ink-faint);">#{{ sec.anchor }} · {{ sec.rules|length }} rule{{ '' if sec.rules|length == 1 else 's' }}</span></summary>
+        {% set p = posted if posted.get('anchor') == sec.anchor else {} %}
+        {% if can_edit %}
+        {% if unsaved and sec.anchor == open_anchor %}
+        <div class="rules-unsaved" role="note"><strong>Your unsaved text</strong>
+          {% for label, text in unsaved %}<label>{{ label }} <textarea rows="3" readonly style="width:100%;">{{ text }}</textarea></label>{% endfor %}
+        </div>
+        {% endif %}
+        <form method="post" action="{{ url_for('admin_rules_save') }}" class="rules-edit-form" data-disable-on-submit>
+          <input type="hidden" name="anchor" value="{{ sec.anchor }}">
+          <input type="hidden" name="version" value="{{ version }}">
+          <label>Section title <input name="title" value="{{ p.get('title', sec.title) }}" required maxlength="{{ title_max }}" style="width:100%;"></label>
+          {% for r in sec.rules %}
+          <fieldset class="rules-edit-rule">
+            <legend>Rule {{ r.no }}</legend>
+            <label>Number <input name="no_{{ loop.index0 }}" value="{{ p.get('no_' ~ loop.index0, r.no) }}" required maxlength="{{ no_max }}" style="width:6rem;"></label>
+            <label>Text <textarea name="body_{{ loop.index0 }}" rows="4" required maxlength="{{ body_max }}" style="width:100%;">{{ p.get('body_' ~ loop.index0, r.body) }}</textarea></label>
+            <label style="font-size:12px;"><input type="checkbox" name="remove_{{ loop.index0 }}" value="1"{{ ' checked' if p.get('remove_' ~ loop.index0) }}> Remove this rule</label>
+          </fieldset>
+          {% endfor %}
+          <fieldset class="rules-edit-rule">
+            <legend>Add a rule (optional)</legend>
+            <label>Number <input name="no_new" value="{{ p.get('no_new', '') }}" maxlength="{{ no_max }}" style="width:6rem;"></label>
+            <label>Text <textarea name="body_new" rows="3" maxlength="{{ body_max }}" style="width:100%;">{{ p.get('body_new', '') }}</textarea></label>
+          </fieldset>
+          <button type="submit">Save {{ sec.title }}</button>
+        </form>
+        {% else %}
+        {% for r in sec.rules %}
+        <div class="rule"><div class="rule-no">{{ r.no }}</div><div class="rule-body">{{ r.body|safe }}</div></div>
+        {% endfor %}
+        {% endif %}
+      </details>
+      {% endfor %}
+      {% endfor %}
+
+      <h2 id="rules-log" style="margin-top:30px;">Change log</h2>
+      {% if history %}
+      <p style="font-size:12px;color:var(--ink-faint);">Newest first. Who saved, when, the rule, and the text before and after.</p>
+      <ol class="rules-log">
+        {% for h in history %}
+        <li>
+          <strong>{{ {'rules_edit': 'Changed', 'rules_add': 'Added', 'rules_remove': 'Removed', 'rules_retitle': 'Retitled'}.get(h.action, h.action) }}</strong>
+          <code>{{ h.where }}</code> by {{ h.actor_name or h.actor }} <span style="color:var(--ink-faint);font-size:12px;">{{ h.at }}</span>
+          <details><summary style="font-size:12px;">Before and after</summary>
+            <p style="font-size:12px;margin:4px 0 2px;color:var(--ink-faint);">Before</p>
+            <pre class="rules-log-text">{{ h.old_value if h.old_value is not none else '(none)' }}</pre>
+            <p style="font-size:12px;margin:4px 0 2px;color:var(--ink-faint);">After</p>
+            <pre class="rules-log-text">{{ h.new_value if h.new_value is not none else '(removed)' }}</pre>
+          </details>
+        </li>
+        {% endfor %}
+      </ol>
+      {% else %}
+      <p style="font-size:13px;">No changes yet for {{ edition_label }}.</p>
+      {% endif %}
+    </div>
+  </section>
+{% endblock %}

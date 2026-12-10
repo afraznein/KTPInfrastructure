@@ -155,6 +155,7 @@ def test_no_failed_posts_says_so(client, staff_page):
 
 
 def test_the_failed_post_table_scopes_its_column_headers(client, staff_page):
+    staff_page.extend(POSTS)
     sign_in(client, STAFF)
     html = client.get("/admin/captain-dms").text
     head = html[html.index("Channel posts that failed"):]
