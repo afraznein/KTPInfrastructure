@@ -9,7 +9,8 @@ Wire format (verified against KTPReHLDS rehlds/engine/sv_main.cpp):
 
 Multi-packet responses: server sends one A2A_PRINT packet per redirect flush;
 large outputs (e.g. `amx plugins`) span multiple packets. The client drains
-until a short inactivity gap, then concatenates.
+until the reply to an `echo <marker>` it sends after the first packet (loopback
+only), or else a short inactivity gap, then concatenates.
 
 Split packets: when a single flush exceeds the routeable-packet limit
 (~1400 bytes), NET_SendPacket fragments it with the GoldSrc SPLITPACKET
@@ -28,6 +29,8 @@ self-hosted runner, dev laptop.
 
 from __future__ import annotations
 
+import ipaddress
+import secrets
 import socket
 import time
 from dataclasses import dataclass
@@ -59,6 +62,9 @@ class RconClient:
     drain_timeout: float = 0.4
     """Inactivity gap that signals end-of-response. Smaller = faster, but risks
     truncating very-large responses if the server is slow to flush."""
+    end_marker: bool | None = None
+    """End the drain on an echoed marker instead of the inactivity gap.
+    None = only for a loopback host, where datagrams cannot reorder."""
 
     def execute(self, command: str) -> str:
         """Send `command` and return the concatenated server response.
@@ -73,7 +79,7 @@ class RconClient:
             sock.settimeout(self.timeout)
             payload = self._build_rcon_request(challenge, command)
             sock.sendto(payload, (self.host, self.port))
-            output = self._drain_response(sock)
+            output = self._drain_response(sock, challenge)
         finally:
             sock.close()
 
@@ -101,7 +107,15 @@ class RconClient:
         line = f"rcon {challenge} {quoted_pw} {command}\n"
         return PREFIX + line.encode("utf-8") + b"\x00"
 
-    def _drain_response(self, sock: socket.socket) -> str:
+    def _use_end_marker(self) -> bool:
+        if self.end_marker is not None:
+            return self.end_marker
+        try:
+            return ipaddress.ip_address(socket.gethostbyname(self.host)).is_loopback
+        except (OSError, ValueError):
+            return False
+
+    def _drain_response(self, sock: socket.socket, challenge: str | None = None) -> str:
         chunks: list[str] = []
         reasm = _SplitReassembler()
 
@@ -121,8 +135,24 @@ class RconClient:
             if text is not None:
                 chunks.append(text)
 
-        # Subsequent packets: short drain window. Stop when no packet arrives
-        # within drain_timeout — server has nothing left to send.
+        # The server sends a command's whole reply before it reads our next
+        # packet, so a marker echoed after the first reply packet lands after
+        # the last one. Never after a refused password: that would add a failure.
+        marker = None
+        if (
+            challenge is not None
+            and not chunks[0].startswith("Bad rcon_password")
+            and self._use_end_marker()
+        ):
+            marker = f"ktp_rcon_end_{secrets.token_hex(6)}"
+            sock.sendto(
+                self._build_rcon_request(challenge, f"echo {marker}"),
+                (self.host, self.port),
+            )
+
+        # Subsequent packets: short drain window. Stop at the marker, or when
+        # no packet arrives within drain_timeout (a command that never lets
+        # the marker run, such as one that stops the server).
         sock.settimeout(self.drain_timeout)
         while True:
             try:
@@ -130,8 +160,11 @@ class RconClient:
             except socket.timeout:
                 break
             text = reasm.ingest(data)
-            if text is not None:
-                chunks.append(text)
+            if text is None:
+                continue
+            if marker is not None and marker in text:
+                break
+            chunks.append(text)
 
         if reasm.pending:
             raise RconError(
