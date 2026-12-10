@@ -160,6 +160,32 @@ def test_the_edition_script_leaves_a_baked_home_alone(dist):
     assert '} else if (!edHero.hasAttribute("data-baked")) {' in js
 
 
+def test_home_degrades_to_the_teams_link_until_the_feed_answers(dist):
+    """The live teams and news are filled by /api/home. Built, the page carries
+    the note and the link, with the live slots empty and hidden."""
+    bare = _no_scripts((dist / "index.html").read_text(encoding="utf-8"))
+    main = bare[bare.index("<main"):bare.index("</main>")]
+    field = re.search(r'<div id="home-field" data-feed="/api/home">(.*?)</div>', main, re.S).group(1)
+    assert '<p class="home-count" hidden></p>' in field
+    assert '<ul class="home-teams" hidden></ul>' in field
+    assert 'class="home-note">A team is listed' in field and '<a href="/teams">All teams</a>' in field
+    news = re.search(r'<div class="home-news" id="home-news" hidden>(.*?)</div>', main, re.S).group(1)
+    assert "<ul></ul>" in news and '<a href="/announcements">All news</a>' in news
+    assert main.index('id="home-field"') < main.index('id="home-news"') < main.index("Last year:")
+    js = (dist / "assets" / "site.js").read_text(encoding="utf-8")
+    assert 'document.getElementById("home-field")' in js and 'credentials: "omit"' in js
+    assert "j.edition !== page" in js and "innerHTML" not in js[js.index('getElementById("home-field")'):]
+
+
+def test_an_edition_without_a_feed_keeps_the_plain_note(build_site):
+    ed = {"teams_note": "Listed once approved."}
+    plain = build_site.home_body(ed)
+    assert "data-feed" not in plain and "home-news" not in plain and "home-count" not in plain
+    assert '<a href="/teams">All teams</a>' in plain
+    live = build_site.home_body({**ed, "feed": "/api/home"})
+    assert 'data-feed="/api/home"' in live and 'id="home-news" hidden' in live
+
+
 def test_the_weekend_line_runs_in_order(build_site):
     line = build_site.weekend_line([
         {"label": "A", "href": "/a", "state": "done"},
