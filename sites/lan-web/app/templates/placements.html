@@ -7,27 +7,25 @@
       <h1 class="chapter-title">Placements</h1>
     </header>
     <div class="chapter-body">
-      <h3 style="margin-top:26px;">Publish placements <span style="font-size:12px;color:var(--ink-faint);">(staff)</span></h3>
-      <p style="font-size:13px;color:var(--ink-faint);">Pre-filled with a best-effort order from the bracket + group standings — adjust and publish. A blank slot is omitted; each team can be placed only once.</p>
-      <form method="post" action="{{ url_for('placements_set') }}">
-        <table>
-          <tbody>
-          {% for place, sel in slots %}
-            <tr>
-              <td class="place-rank">{{ place }}</td>
-              <td>
-                <select name="place_{{ place }}">
-                  <option value="">—</option>
-                  {% for t in all_teams %}<option value="{{ t.id }}" {{ 'selected' if sel == t.id }}>{{ t.name }}{% if t.tag %} · {{ t.tag }}{% endif %}</option>{% endfor %}
-                </select>
-              </td>
-            </tr>
-          {% endfor %}
-          </tbody>
-        </table>
-        <div style="margin-top:12px;display:flex;gap:10px;align-items:center;">
-          <button type="submit">Publish placements</button>
-          <button type="submit" name="clear" value="1" formnovalidate data-confirm="Clear published placements?">Clear</button>
+      <p class="ev-state-line">{{ 'Published. Everyone sees the order below.' if published else 'Not published. Filled in from the bracket and group standings.' }}</p>
+      <form method="post" action="{{ url_for('placements_set') }}" class="pl-form">
+        <ol class="pl-slots">
+        {% for place, sel in slots %}
+          <li class="field pl-slot">
+            <label for="pl-{{ place }}">Place {{ place }}</label>
+            <select id="pl-{{ place }}" name="place_{{ place }}">
+              <option value="">—</option>
+              {% for t in all_teams %}<option value="{{ t.id }}" {{ 'selected' if sel == t.id }}>{{ t.name }}{% if t.tag %} · {{ t.tag }}{% endif %}</option>{% endfor %}
+            </select>
+          </li>
+        {% endfor %}
+        </ol>
+        <p class="ev-hint">Check the order, then publish. A blank place is left out, and each team can be placed only once.</p>
+        <div class="ev-row">
+          <button type="submit" class="{{ 'btn btn--outline btn--sm' if published else 'btn' }}"
+                  data-confirm="Publish these placements? They show to everyone at once.">{{ 'Publish changes' if published else 'Publish placements' }}</button>
+          <button type="submit" name="clear" value="1" formnovalidate class="btn btn--outline btn--sm btn--destructive"
+                  data-confirm="Clear published placements?">Clear</button>
         </div>
       </form>
     </div>
