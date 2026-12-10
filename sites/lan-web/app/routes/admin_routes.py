@@ -193,9 +193,10 @@ ROSTERS_RESULT = "rosters_result"
 
 
 def _rosters_back(request: Request, text: str, ok: bool = True,
-                  team: int | None = None) -> RedirectResponse:
+                  team: int | None = None, link: str | None = None) -> RedirectResponse:
     """Back to the rosters page with one result line, opened at the team acted on."""
-    request.session[ROSTERS_RESULT] = {"text": text[:300], "ok": bool(ok), "team": team}
+    request.session[ROSTERS_RESULT] = {"text": text[:300], "ok": bool(ok), "team": team,
+                                       "link": link}
     anchor = f"#team-{team}" if team is not None else ""
     return RedirectResponse(str(request.url_for("admin_rosters")) + anchor, status_code=303)
 
@@ -821,6 +822,96 @@ async def player_move(request: Request):
     return _rosters_back(request, f"Moved {name} from {p['team_name']} to {to['name']}{role}. "
                                   "Paid mark, rules, Steam proof and check-in went with them.",
                          team=dest)
+
+
+@router.post("/admin/team/invite", name="admin_team_invite")
+async def team_invite(request: Request):
+    """Staff make an invite link for a team, as its captain would. The link is
+    shown once, here; the captain sees it waiting on their page and can cancel it."""
+    auth.require_admin(request)
+    f = await request.form()
+    team_id = parse.as_int(f.get("team_id"))
+    if team_id is None:
+        raise HTTPException(400, "A team id is required.")
+    t = reg.team(team_id)
+    if t is None:
+        return _rosters_back(request, "That team is not in this edition.", ok=False)
+    if not (rs := reg.roster_status())["open"]:
+        return _rosters_back(request, f"{rs['reason']} An invite link could not be accepted now; "
+                                      "use Add player instead.", ok=False, team=team_id)
+    label = common.clean_text(f.get("label"), 64)
+    if not label:
+        return _rosters_back(request, "Give the player a name so the link can be told apart.",
+                             ok=False, team=team_id)
+    hint = None
+    if (f.get("steam_hint") or "").strip():
+        hint, err = reg.steam_or_error(f.get("steam_hint"))
+        if err:
+            return _rosters_back(request, err, ok=False, team=team_id)
+    if any(i["label"] == label for i in reg.pending_invites(team_id)):
+        return _rosters_back(request, f"{t['name']} already has an invite waiting for {label}. "
+                                      "Its captain can make a new link for it.", ok=False,
+                             team=team_id)
+    roster_max = reg.terms().roster_max
+    full = f"{t['name']} has no free seat ({roster_max} max, pending invites included)."
+    if reg.roster_used(team_id) >= roster_max:
+        return _rosters_back(request, full, ok=False, team=team_id)
+    is_sub = 1 if f.get("is_sub") else 0
+    raw, digest = reg.new_token()
+    db.execute_all([
+        reg.team_row_lock(team_id),
+        ("INSERT INTO lan_invites (edition, team_id, token_hash, label, steam_hint, is_sub, "
+         "created_by, sent_at) "
+         "SELECT edition, id, %s, %s, %s, %s, %s, NOW() FROM lan_teams "
+         f"WHERE id=%s AND edition=%s AND {reg.ROSTER_HAS_ROOM}",
+         (digest, label, hint, is_sub, request.session.get(auth.SESSION_ID), team_id,
+          settings.edition, *reg.roster_room_params(team_id))),
+        admin_audit.guarded_stmt_request(
+            request, "team_invite", f"team:{team_id}", None,
+            f"{label} on {t['name']}{' as a substitute' if is_sub else ''}",
+            table="lan_invites", where="token_hash=%s", where_params=(digest,)),
+    ])
+    if not db.query_one("SELECT id FROM lan_invites WHERE token_hash=%s", (digest,)):
+        return _rosters_back(request, full, ok=False, team=team_id)
+    return _rosters_back(request, f"Invite link for {label} on {t['name']}. Send it to them now: "
+                                  "it is shown only this once.", team=team_id,
+                         link=str(request.url_for("invite_page", token=raw)))
+
+
+@router.post("/admin/player/sub", name="admin_player_sub")
+async def player_sub(request: Request):
+    """Set or clear a player's substitute mark. The form says which, so a stale
+    page or a second click cannot flip it back."""
+    auth.require_admin(request)
+    f = await request.form()
+    pid = parse.as_int(f.get("player_id"))
+    want = parse.as_int(f.get("sub"))
+    if pid is None or want not in (0, 1):
+        raise HTTPException(400, "A player id and sub=0 or sub=1 are required.")
+    p = db.query_one(
+        "SELECT p.display_name, p.team_id, p.is_captain, p.is_sub, t.name AS team_name "
+        "FROM lan_players p JOIN lan_teams t ON t.id = p.team_id AND t.edition = p.edition "
+        "WHERE p.id=%s AND p.edition=%s", (pid, settings.edition))
+    if p is None:
+        return _rosters_back(request, "That player is not on a roster in this edition.", ok=False)
+    name = p["display_name"] or "?"
+    role = "a substitute" if want else "a starter"
+    if p["is_captain"] and want:
+        return _rosters_back(request, f"{name} is the captain of {p['team_name']}, and a captain "
+                                      "cannot also be a substitute.", ok=False, team=p["team_id"])
+    if int(p["is_sub"] or 0) == want:
+        return _rosters_back(request, f"{name} is already {role}.", ok=False, team=p["team_id"])
+    done = ("id=%s AND edition=%s AND is_sub=%s", (pid, settings.edition, want))
+    db.execute_all([
+        ("UPDATE lan_players SET is_sub=%s WHERE id=%s AND edition=%s AND is_sub=%s "
+         "AND (is_captain=0 OR %s=0)", (want, pid, settings.edition, 1 - want, want)),
+        admin_audit.guarded_stmt_request(
+            request, "player_sub", f"player:{pid}", "substitute" if not want else "starter",
+            "substitute" if want else "starter", table="lan_players", where=done[0],
+            where_params=done[1]),
+    ])
+    return _rosters_back(request, f"{name} on {p['team_name']} is now {role}.",
+                         team=p["team_id"])
 
 
 @router.post("/admin/player/captain", name="admin_player_captain")

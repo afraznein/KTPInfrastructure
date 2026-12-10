@@ -8,7 +8,7 @@
     <div class="chapter-body">
 
       <p style="font-size:13px;color:var(--ink-faint);margin-top:0;">{{ teams|length }} teams · {{ total_players }} players. Teams usually arrive through <a href="{{ url_for('admin_registration') }}">registration</a>; add one here only for a staff-entered team. Open a team to edit it.</p>
-      {% if result %}<p role="{{ 'status' if result.ok else 'alert' }}" style="color:var({{ '--olive' if result.ok else '--alert' }});">{{ result.text }}</p>{% endif %}
+      {% if result %}<p role="{{ 'status' if result.ok else 'alert' }}" style="color:var({{ '--olive' if result.ok else '--alert' }});">{{ result.text }}{% if result.link %}<br><code style="user-select:all;word-break:break-all;">{{ result.link }}</code>{% endif %}</p>{% endif %}
       {% for t in teams %}
       <details class="unit-card adm-team" style="margin-bottom:14px;"{% if t.pending or (result and result.team == t.id) %} open{% endif %}>
         <summary class="adm-team-sum" id="team-{{ t.id }}"><strong>{{ t.name }}</strong>{% if t.tag %} · {{ t.tag }}{% endif %}{% if t.seed %} · seed {{ t.seed }}{% endif %}
@@ -47,6 +47,10 @@
                       data-confirm="Make {{ p.display_name }} the captain of {{ t.name }}? The current captain stops being captain.">
                   <input type="hidden" name="player_id" value="{{ p.id }}"><input type="hidden" name="team_id" value="{{ t.id }}">
                   <button type="submit">Make captain</button>
+                </form>
+                <form method="post" action="{{ url_for('admin_player_sub') }}" style="display:inline;">
+                  <input type="hidden" name="player_id" value="{{ p.id }}"><input type="hidden" name="sub" value="{{ 0 if p.is_sub else 1 }}">
+                  <button type="submit">{{ 'Make starter' if p.is_sub else 'Make substitute' }}</button>
                 </form>
                 {% endif %}
                 <form method="post" action="{{ url_for('admin_player_delete') }}" style="display:inline;"
@@ -91,6 +95,14 @@
           <label style="font-size:12px;"><input type="checkbox" name="is_sub" value="1"> substitute</label>
           <button type="submit">Add player</button>
           <span style="font-size:12px;color:var(--ink-faint);">Staff override: a SteamID typed here is not proven by a Steam sign-in.</span>
+        </form>
+        <form method="post" action="{{ url_for('admin_team_invite') }}" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px;">
+          <input type="hidden" name="team_id" value="{{ t.id }}">
+          <input name="label" placeholder="who it is for" required maxlength="64" aria-label="Who the invite for {{ t.name }} is for" style="width:9rem;">
+          <input name="steam_hint" placeholder="SteamID (optional)" aria-label="Their SteamID, if known (optional)" style="width:12rem;">
+          <label style="font-size:12px;"><input type="checkbox" name="is_sub" value="1"> substitute</label>
+          <button type="submit">Make invite link</button>
+          <span style="font-size:12px;color:var(--ink-faint);">The player accepts it with their own Steam sign-in, as from the captain. It holds a seat until used or cancelled.</span>
         </form>
       </details>
       {% endfor %}
