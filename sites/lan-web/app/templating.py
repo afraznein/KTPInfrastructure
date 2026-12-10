@@ -71,6 +71,13 @@ def dm_bot_configured() -> bool:
     return bool(getattr(config.settings, "discord_bot_token", ""))
 
 
+def webcal(url: str) -> str:
+    """A feed URL as a calendar subscription: the same address on the webcal scheme."""
+    scheme, sep, rest = str(url).partition("://")
+    return f"webcal://{rest}" if sep and scheme in ("http", "https") else str(url)
+
+
+templates.env.filters["webcal"] = webcal
 templates.env.globals["team_cap"] = team_cap
 templates.env.globals["dm_bot_configured"] = dm_bot_configured
 templates.env.globals["registration_enabled"] = registration_enabled
