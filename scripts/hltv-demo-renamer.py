@@ -112,6 +112,18 @@ def hltv_port_to_friendly(hltv_port: int) -> Optional[str]:
     return None
 
 
+# Every fleet alias, for recognising a match id that already carries one.
+KNOWN_FRIENDLIES = frozenset(
+    f"{region}{i}" for region in HLTV_PORT_BASE_TO_REGION.values() for i in range(1, 6)
+)
+
+
+def match_id_friendly_suffix(match_id: str) -> Optional[str]:
+    """The fleet alias a match id ends in (`...-ATL1` -> `ATL1`), or None."""
+    tail = match_id.rsplit("-", 1)[-1] if "-" in match_id else ""
+    return tail if tail.upper() in KNOWN_FRIENDLIES else None
+
+
 # ---------------------------------------------------------------------------
 # Log line parsing
 # ---------------------------------------------------------------------------
@@ -716,10 +728,13 @@ class Renamer:
         suffix already baked in (`<timestamp>-<shortHostname>` for standard
         matches; `1.3-<queueId>-<shortHostname>` for 1.3 community 12mans),
         because match_id is also a uniqueness primary key for HLStatsX,
-        Discord embeds, and scoring. We do NOT redundantly append <FRIENDLY>
-        if match_id already ends in `-<friendly>` — earlier renamer versions
-        produced names like `scrim_1777594479-ATL4-ATL4_h1-...` which the
-        organizer's regex (single-host) refused to recognize.
+        Discord embeds, and scoring. We do NOT append <FRIENDLY> when match_id
+        already ends in ANY fleet alias — earlier renamer versions produced
+        names like `scrim_1777594479-ATL4-ATL4_h1-...` which the organizer's
+        regex (single-host) refused to recognize. Any alias, not just this
+        host's: a pickup whose 2nd half moved servers (KTPMatchHandler
+        0.10.200+) keeps its first server's match id, so its h2 is recorded on
+        another host and must still land beside its h1 under that one name.
 
         `omit_half=True` produces the half-less form, used when force-flushing
         a deferred window at abandon time (HLTV never rotated; the file is a
@@ -737,9 +752,8 @@ class Renamer:
             "_",
             window.match_id,
         ]
-        # Append <FRIENDLY> only if match_id doesn't already end with it. See
-        # docstring above for KTPMatchHandler's match_id format convention.
-        if friendly and not window.match_id.endswith("-" + friendly):
+        # Append <FRIENDLY> only if match_id carries no fleet alias already.
+        if friendly and match_id_friendly_suffix(window.match_id) is None:
             parts.extend(["-", friendly])
         # Organizer regex only matches `(_h[12])?` for the half marker. Any
         # other half value (ot1, ot2...) would BREAK the regex and the demo
