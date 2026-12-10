@@ -58,12 +58,12 @@ DAY_KEYS = ["08-01", "08-02"]          # LD.days order in #lan-data
 # Tab faces. The match counts are event facts, not derivable from lan-stats.json
 # (it has no per-day match list) — same numbers the old static tabs carried.
 TABS = [
-    ("08-01", "Saturday &middot; Aug 1",
-     "group play &middot; 31 matches &middot; rated against Saturday's field"),
-    ("08-02", "Sunday &middot; Aug 2",
-     "playoffs &amp; finals &middot; 27 matches &middot; rated against Sunday's field"),
+    ("08-01", "Saturday 1 Aug",
+     "Group play, 31 matches, rated against Saturday's field"),
+    ("08-02", "Sunday 2 Aug",
+     "Playoffs and finals, 27 matches, rated against Sunday's field"),
     ("weekend", "Full weekend",
-     "all 58 matches &middot; rated against the combined field"),
+     "All 58 matches, rated against the combined field"),
 ]
 
 # Final-standings order — the chip row names teams the way the boards do.
@@ -329,7 +329,7 @@ SCRIPT = """(function () {
         state.role = null; state.showAll = false; render();
       }));
       ROLE_ORDER.forEach(function (role) {
-        elRole.appendChild(chip(role + " \\u00b7 " + (c[role] || 0), state.role === role, function () {
+        elRole.appendChild(chip(role + " " + (c[role] || 0), state.role === role, function () {
           state.role = state.role === role ? null : role; state.showAll = false; render();
         }));
       });
@@ -341,7 +341,7 @@ SCRIPT = """(function () {
         state.team = null; state.showAll = false; render();
       }));
       TEAMS.forEach(function (t) {
-        var b = chip(t[1] + " \\u00b7 " + (c[t[0]] || 0), state.team === t[0], function () {
+        var b = chip(t[1] + " " + (c[t[0]] || 0), state.team === t[0], function () {
           state.team = state.team === t[0] ? null : t[0]; state.showAll = false; render();
         });
         b.title = t[0];
@@ -355,7 +355,7 @@ SCRIPT = """(function () {
         state.arch = null; state.showAll = false; render();
       }));
       ARCH_ORDER.forEach(function (arch) {
-        elStyle.appendChild(chip(arch + " \\u00b7 " + (c[arch] || 0), state.arch === arch, function () {
+        elStyle.appendChild(chip(arch + " " + (c[arch] || 0), state.arch === arch, function () {
           state.arch = state.arch === arch ? null : arch; state.showAll = false; render();
         }));
       });
@@ -432,7 +432,7 @@ SCRIPT = """(function () {
         var bar = el("div", "bar"); var i = el("i");
         i.style.width = Math.round(row.hb[k].hits / maxHits * 100) + "%";
         bar.appendChild(i); r.appendChild(bar);
-        r.appendChild(el("span", "ct", row.hb[k].hits + " \\u00b7 " + fmt(row.hb[k].damage) + "dmg"));
+        r.appendChild(el("span", "ct", row.hb[k].hits + " hits, " + fmt(row.hb[k].damage) + " damage"));
         c1.appendChild(r);
       });
       grid.appendChild(c1);
@@ -490,11 +490,11 @@ SCRIPT = """(function () {
         if (sk.map) whenBits.push(sk.map);
         if (sk.day) whenBits.push(sk.day);
         if (sk.half) whenBits.push("half " + sk.half);
-        if (whenBits.length) line.appendChild(el("span", "swhen", whenBits.join(" \\u00b7 ")));
+        if (whenBits.length) line.appendChild(el("span", "swhen", whenBits.join(", ")));
         sw.appendChild(line);
         if (sk.guns && sk.guns.length) {
           var gl = el("p", "sguns");
-          gl.appendChild(document.createTextNode(sk.guns.join(" \\u00b7 ")));
+          gl.appendChild(document.createTextNode(sk.guns.join(", ")));
           sw.appendChild(gl);
         }
         c3.appendChild(sw);
@@ -690,10 +690,10 @@ SCRIPT = """(function () {
       var v = viewData();
       var isFiltered = isMap || state.role !== null || state.team !== null || state.arch !== null;
       elHead.textContent = isFiltered
-        ? v.label + (isMap ? " \\u00b7 " + state.map : "") +
-          (state.team !== null ? " \\u00b7 " + (TEAM_TAG[state.team] || state.team) : "") +
-          (state.role !== null ? " \\u00b7 " + state.role : "") +
-          (state.arch !== null ? " \\u00b7 " + state.arch : "") + " \\u2014 ranked within this view"
+        ? v.label + (isMap ? ", " + state.map : "") +
+          (state.team !== null ? ", " + (TEAM_TAG[state.team] || state.team) : "") +
+          (state.role !== null ? ", " + state.role : "") +
+          (state.arch !== null ? ", " + state.arch : "") + ", ranked within this view"
         : v.label + " leaderboard \\u2014 all tournament matches";
 
       elTable.textContent = "";
@@ -911,7 +911,7 @@ def render(board: dict, names: dict) -> str:
     return f"""{START}
   <section id="stats" data-ed="philly-2026">
     <div class="sec-head"><h2>Player stats</h2>
-      <span class="meta">HLStatsX + broadcast HUD &middot; tournament matches only &middot; one grid, three views</span></div>
+      <span class="meta">From HLStatsX and the broadcast HUD, tournament matches only. Notes on how it is scored are under the table.</span></div>
 
     <!-- Same voice as the Awards placeholder (#awards-api's is_staff===false,
          published===false branch) -- the two gated sections should read as
@@ -920,6 +920,77 @@ def render(board: dict, names: dict) -> str:
       public yet — check back once staff have published the board.</p>
 
     <div class="stats-body">
+    <div class="daytabs three" role="group" aria-label="Choose a view">
+{tabs_html}
+    </div>
+
+    <div class="baseline" id="lb-baseline"></div>
+
+    <div class="filters">
+      <div class="chipgroup" role="group" aria-label="Filter by position">
+        <span class="chiplabel" aria-hidden="true">Position</span>
+        <span class="chipslot" id="lb-rolechips"></span>
+      </div>
+      <div class="chipgroup" role="group" aria-label="Filter by team">
+        <span class="chiplabel" aria-hidden="true">Team</span>
+        <span class="chipslot" id="lb-teamchips"></span>
+      </div>
+      <div class="chipgroup" role="group" aria-label="Filter by style">
+        <span class="chiplabel" aria-hidden="true">Style</span>
+        <span class="chipslot" id="lb-stylechips"></span>
+      </div>
+      <div class="chipgroup" role="group" aria-label="Filter by map">
+        <span class="chiplabel" aria-hidden="true">Map</span>
+        <span class="chipslot" id="lb-mapchips"></span>
+        <span class="chiphint" id="lb-maphint" hidden>per-day only &mdash; map
+          splits aren't recorded across days, so pick Saturday or Sunday to use
+          them</span>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="head" id="lb-head">Leaderboard</div>
+      <div class="body scrollbox">
+        <table class="leader" id="lb-table"></table>
+        <div class="showall"><button class="btn ghost" id="lb-showall" hidden></button></div>
+      </div>
+    </div>
+
+    <p class="status-foot"><b>Positions</b> are the league's four &mdash; Rifle,
+      Heavy, 3rd, Sniper &mdash; finalized with staff after the event (dashed pill =
+      read from class play; solid = named by staff). Click any column header to
+      sort; rank, and the medal colours with it, recompute within whatever view,
+      filter and sort you're looking at. Hover <b>KTPR</b> for what the rating
+      means. Click <b>detail</b> on any row for hitboxes, class spawns, style,
+      the longest streak, prone time and the rest of the ledger. Clan tags are stripped for display
+      &mdash; the full in-game name is on each player cell's title, and a player
+      who re-tagged between days appears under the name they played that day.</p>
+    <p class="status-foot"><b>Counting basis:</b> kills, deaths, K/D, flags, damage,
+      headshot kills and the longest streak are from the match record &mdash; exact, and
+      scoped to match time. The streak is rebuilt from the frag log rather than read off
+      the HUD, which reported it short whenever a run was still going at its last save.
+      Everything marked <span class="srcbadge">HUD</span> &mdash; assists, capture
+      breaks, grenade kills, and the HUD rows in the detail panel &mdash; comes from the
+      broadcast HUD's periodic save, and is pulled in two directions: the save runs
+      whenever the server is up, so <b>warmup and knife rounds can land in the
+      total</b>, while its final write comes before a half ends, so the tail of each
+      half is <b>missing</b> (worth <b>11&ndash;19%</b>, on every player alike). Treat
+      HUD columns as close, not exact. On the weekend view, counts are the two days
+      summed, the streak is the better day's run, and rates are recomputed from the
+      summed totals.</p>
+    <p class="status-foot"><b>Map boards</b> (a map chip on a day view) are rated
+      against that day's baselines with the breaks term omitted &mdash; breaks aren't
+      recorded per map &mdash; and the remaining five weights renormalized; they also
+      drop the per-match and per-half rates, grenade kills, breaks and the detail
+      panel, none of which the per-map rows carry.
+      <b>Weights:</b> kill_exp {k["kill_exp"]}, kills {k["tw_kill"]},
+      K/D {k["tw_kd"]}, assists {k["tw_assist"]},
+      damage {k["tw_damage"]}, flags {k["tw_flag"]},
+      breaks {k["tw_break"]}, break smoothing {k["break_smooth_k"]}.
+      Generated from the published stats by <b>build_season_board.py</b>, so the
+      board and the numbers behind it cannot disagree.</p>
+    <div class="stats-notes">
+    <h3>How the board is made</h3>
     <div class="note-box">
       <b>One formula, three fields.</b> Saturday, Sunday and the full weekend are
       views of one board, and every view is scored by the formula KTPR actually
@@ -1058,76 +1129,7 @@ field counts as pushing rather than failing:</span>
         It is a group effort, and it shows.</p>
       </div>
     </details>
-
-    <div class="daytabs three" role="group" aria-label="Choose a view">
-{tabs_html}
     </div>
-
-    <div class="baseline" id="lb-baseline"></div>
-
-    <div class="filters">
-      <div class="chipgroup" role="group" aria-label="Filter by position">
-        <span class="chiplabel" aria-hidden="true">Position</span>
-        <span class="chipslot" id="lb-rolechips"></span>
-      </div>
-      <div class="chipgroup" role="group" aria-label="Filter by team">
-        <span class="chiplabel" aria-hidden="true">Team</span>
-        <span class="chipslot" id="lb-teamchips"></span>
-      </div>
-      <div class="chipgroup" role="group" aria-label="Filter by style">
-        <span class="chiplabel" aria-hidden="true">Style</span>
-        <span class="chipslot" id="lb-stylechips"></span>
-      </div>
-      <div class="chipgroup" role="group" aria-label="Filter by map">
-        <span class="chiplabel" aria-hidden="true">Map</span>
-        <span class="chipslot" id="lb-mapchips"></span>
-        <span class="chiphint" id="lb-maphint" hidden>per-day only &mdash; map
-          splits aren't recorded across days, so pick Saturday or Sunday to use
-          them</span>
-      </div>
-    </div>
-
-    <div class="panel">
-      <div class="head" id="lb-head">Leaderboard</div>
-      <div class="body scrollbox">
-        <table class="leader" id="lb-table"></table>
-        <div class="showall"><button class="btn ghost" id="lb-showall" hidden></button></div>
-      </div>
-    </div>
-
-    <p class="status-foot"><b>Positions</b> are the league's four &mdash; Rifle,
-      Heavy, 3rd, Sniper &mdash; finalized with staff after the event (dashed pill =
-      read from class play; solid = named by staff). Click any column header to
-      sort; rank, and the medal colours with it, recompute within whatever view,
-      filter and sort you're looking at. Hover <b>KTPR</b> for what the rating
-      means. Click <b>detail</b> on any row for hitboxes, class spawns, style,
-      the longest streak, prone time and the rest of the ledger. Clan tags are stripped for display
-      &mdash; the full in-game name is on each player cell's title, and a player
-      who re-tagged between days appears under the name they played that day.</p>
-    <p class="status-foot"><b>Counting basis:</b> kills, deaths, K/D, flags, damage,
-      headshot kills and the longest streak are from the match record &mdash; exact, and
-      scoped to match time. The streak is rebuilt from the frag log rather than read off
-      the HUD, which reported it short whenever a run was still going at its last save.
-      Everything marked <span class="srcbadge">HUD</span> &mdash; assists, capture
-      breaks, grenade kills, and the HUD rows in the detail panel &mdash; comes from the
-      broadcast HUD's periodic save, and is pulled in two directions: the save runs
-      whenever the server is up, so <b>warmup and knife rounds can land in the
-      total</b>, while its final write comes before a half ends, so the tail of each
-      half is <b>missing</b> (worth <b>11&ndash;19%</b>, on every player alike). Treat
-      HUD columns as close, not exact. On the weekend view, counts are the two days
-      summed, the streak is the better day's run, and rates are recomputed from the
-      summed totals.</p>
-    <p class="status-foot"><b>Map boards</b> (a map chip on a day view) are rated
-      against that day's baselines with the breaks term omitted &mdash; breaks aren't
-      recorded per map &mdash; and the remaining five weights renormalized; they also
-      drop the per-match and per-half rates, grenade kills, breaks and the detail
-      panel, none of which the per-map rows carry.
-      <b>Weights</b> kill_exp {k["kill_exp"]} &middot; kills {k["tw_kill"]} &middot;
-      K/D {k["tw_kd"]} &middot; assists {k["tw_assist"]} &middot;
-      damage {k["tw_damage"]} &middot; flags {k["tw_flag"]} &middot;
-      breaks {k["tw_break"]} &middot; break smoothing {k["break_smooth_k"]}.
-      Generated from the published stats by <b>build_season_board.py</b>, so the
-      board and the numbers behind it cannot disagree.</p>
     <script id="lanboard-data" type="application/json">{payload(board, names)}</script>
     <script>
 {SCRIPT}
