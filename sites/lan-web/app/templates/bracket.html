@@ -227,7 +227,7 @@
       {# Structure preview is public pre-generation; a generated bracket is hidden until published. #}
       {% if show_bracket or not generated %}
 
-      <details class="bkt-how">
+      <details class="bkt-how" id="bkt-how" data-view>
       <summary>How the playoffs work</summary>
       {% if hand_layout %}
       <p class="bkt-section-note">Single elimination — one loss ends your run for the title. The Play-in is best-of-one; the championship rounds are best-of-three:
@@ -260,7 +260,7 @@
         {% endfor %}
       </section>
       {#- On a phone the list above is the bracket; the trees wait behind a toggle that needs no script. -#}
-      <input type="checkbox" id="bkt-show" class="bkt-show">
+      <input type="checkbox" id="bkt-show" class="bkt-show" data-view>
       <label for="bkt-show" class="bkt-show-btn"><span class="off">Show the bracket</span><span class="on">Hide the bracket</span></label>
       <div class="bkt-trees">
       <h3>Championship bracket</h3>

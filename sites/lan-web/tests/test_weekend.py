@@ -67,7 +67,7 @@ def published(monkeypatch):
 def test_the_schedule_marks_now_and_next_and_folds_finished_rounds(client, fake_db, published):
     _played(fake_db)
     html = client.get("/schedule").text
-    assert re.search(r'<details class="sched-round-block sched-done" id="round-1">\s*'
+    assert re.search(r'<details class="sched-round-block sched-done" id="round-1" data-view>\s*'
                      r'<summary class="sched-round"><h3>Round 1', html)
     assert html.count('class="sched-round-block sched-done"') == 1
     assert html.count("</details>") >= 1 and "&lt;/" not in html
