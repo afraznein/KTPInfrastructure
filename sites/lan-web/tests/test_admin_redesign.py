@@ -20,7 +20,9 @@ PLAYER = 155592212300824576
 DOWNLOADS = {"/admin/registration.csv", "/admin/checkin.csv",
              "/admin/identity/aliases.csv", "/admin/identity/aliases.json",
              "/admin/export/schedule.csv",
-             "/admin/export/playoffs.csv", "/admin/export/standings.csv"}
+             "/admin/export/playoffs.csv", "/admin/export/standings.csv",
+             "/admin/export/free-agents.csv", "/admin/export/results-log.csv",
+             "/admin/export/staff-log.csv"}
 
 TEMPLATES = Path(__file__).resolve().parents[1] / "app" / "templates"
 STATIC = Path(__file__).resolve().parents[1] / "app" / "static"
