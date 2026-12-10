@@ -308,6 +308,9 @@ def rules(request: Request):
 @router.get("/watch", name="watch")
 def watch(request: Request):
     ctx = common.base_ctx(request, "watch")
+    held = common.held_page(request, ctx, "Watch", "The broadcast")
+    if held:
+        return held
     try:
         ctx["twitch_channel"] = (seeding.get_setting("twitch_channel") or "").strip()
     except Exception:

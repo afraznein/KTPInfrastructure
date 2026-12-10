@@ -85,8 +85,10 @@ def _event(uid: str, start: str, end: str, summary: str, location: str = "", des
 
 
 def _wrap(name: str, events: list[str]) -> str:
+    # A subscribed calendar re-reads the feed on this interval, so new pairings and times reach it.
     head = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//WSDoD//LAN//EN",
-            "CALSCALE:GREGORIAN", "METHOD:PUBLISH", f"X-WR-CALNAME:{_esc(name)}"]
+            "CALSCALE:GREGORIAN", "METHOD:PUBLISH", f"X-WR-CALNAME:{_esc(name)}",
+            "REFRESH-INTERVAL;VALUE=DURATION:PT1H", "X-PUBLISHED-TTL:PT1H"]
     return "\r\n".join(head + events + ["END:VCALENDAR"]) + "\r\n"
 
 
