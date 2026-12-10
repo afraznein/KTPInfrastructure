@@ -38,7 +38,14 @@ choice — HLStatsX first, HUD only where HLStatsX has no equivalent:
 sums, so it is refused here and the table's CHECK refuses it again.
 
 Delete-then-insert per match, so a reload is a full replacement and a player
-dropped from the build does not linger."""
+dropped from the build does not linger.
+
+The scoreboard is frozen at the editions it already holds. Later editions get
+their per-match numbers from the match reports (lan_report_batches /
+lan_match_reports, /reports/), which take assists from a different source, so a
+second store for the same edition would publish two totals for one match. An
+edition with a report batch, or with no scoreboard yet, is refused.
+See docs/runbooks/LAN_MATCH_STAT_STORES.md."""
 from __future__ import annotations
 
 import json
@@ -80,6 +87,27 @@ def rows_of(m: dict) -> list[tuple]:
     return out
 
 
+def edition_state(edition: str) -> tuple[int, int]:
+    """(report batches, scoreboard matches) already stored for this edition."""
+    row = db.query_one(
+        "SELECT (SELECT COUNT(*) FROM lan_report_batches WHERE edition=%s) AS batches, "
+        "(SELECT COUNT(*) FROM lan_matches WHERE edition=%s) AS matches",
+        (edition, edition))
+    return int(row["batches"]), int(row["matches"])
+
+
+def check_frozen(edition: str) -> None:
+    batches, matches = edition_state(edition)
+    if batches:
+        raise ValueError(f"{edition!r} has {batches} match-report batch(es); its per-match "
+                         "stats live in /reports/, and a scoreboard beside them would "
+                         "publish a second set of numbers")
+    if not matches:
+        raise ValueError(f"{edition!r} has no scoreboard, and the scoreboard takes no new "
+                         "editions; new per-match stats go through the match reports "
+                         "(tools/build_lan_reports.py)")
+
+
 def load(data: dict, dry_run: bool = False, confirm_edition: str = "") -> tuple[int, int]:
     edition = data.get("edition") or ""
     if not edition:
@@ -92,6 +120,8 @@ def load(data: dict, dry_run: bool = False, confirm_edition: str = "") -> tuple[
         raise ValueError("no matches in that file")
 
     prepared = [(m, rows_of(m)) for m in matches]
+    # Before the dry-run return, so a rehearsal shows the refusal the real load would hit.
+    check_frozen(edition)
     if dry_run:
         return len(prepared), sum(len(r) for _, r in prepared)
 

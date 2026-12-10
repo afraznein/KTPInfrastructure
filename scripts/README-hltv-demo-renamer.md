@@ -26,6 +26,7 @@ ktp-demo-cleanup-auto.sh every 30 min    sweeps unmatched root-level auto-*.dem 
    ```
    <matchtype>_<match_id>-<UPPER_FRIENDLY>(_<half>)?-<hltv_ts>-<map>.dem
    ```
+   `-<UPPER_FRIENDLY>` is appended only when the match id does not already end in a fleet alias. KTPMatchHandler bakes its server's alias into the id (`1777498304-ATL1`), so the usual result is `ktp_1777498304-ATL1_h1-...`. A pickup whose 2nd half was moved to another server (KTPMatchHandler 0.10.200+) keeps the first server's id, so its h2 recorded on, say, DAL2 is named `12man_1777498304-ATL1_h2-...` and is filed beside its h1 under ATL1.
 5. Multi-segment matches (HLTV source-reconnect mid-half) get `_part2`, `_part3` ... appended.
 
 ## Install
