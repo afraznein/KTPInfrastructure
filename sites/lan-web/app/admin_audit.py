@@ -144,6 +144,7 @@ LABELS = {
     "player_alias_revoke": "Revoked an alternate SteamID", "player_alias_self": "Player changed their alias",
     "player_captain": "Made a player captain", "player_delete": "Removed a player",
     "player_edit": "Edited a player", "player_leave": "Player left a team",
+    "player_move": "Moved a player to another team",
     "player_paid": "Marked paid", "player_unpaid": "Marked not paid",
     "player_rebind_discord": "Changed Discord account", "player_rebind_steam": "Changed SteamID",
     "player_remove": "Captain removed a player", "poll_close": "Closed the seeding vote",
