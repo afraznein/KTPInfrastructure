@@ -1,0 +1,27 @@
+      {% if notice %}
+        <div class="pending-note" role="alert" style="border-style:solid;border-color:var(--alert);">{{ notice }}</div>
+      {% endif %}
+      {% if not session_user %}
+        <div class="pending-note">Sign in to check in. <a href="{{ url_for('login') }}">Sign in with Discord</a>.</div>
+      {% elif not ident %}
+        <div class="pending-note">Signed in as <strong>{{ session_user.discord_name }}</strong>. Your Discord account is not on a roster. Ask staff at the desk.</div>
+      {% else %}
+        <div class="pending-note" style="border-style:solid;border-color:var(--wsdod-blue);">
+          You are <strong>{{ ident.display_name }}</strong> — {{ ident.team_name }}{% if ident.is_captain %} (captain){% endif %}.
+          {% if my_checkin %}
+          <div class="ci-receipt" style="margin-top:8px;color:var(--ink);">You checked in at <strong>{{ my_checkin }}</strong>.</div>
+          {% endif %}
+          {% if not checkin_open %}
+          <div class="ci-closed" style="margin-top:8px;">Check-in is not open yet. Staff open it when the event starts.</div>
+          {% elif not my_checkin or (ident.is_captain and not my_team_in) %}
+          <div style="margin-top:8px;">
+            {% if not my_checkin %}
+            <form method="post" action="{{ url_for('checkin_me') }}" style="display:inline;"><button type="submit">Check me in</button></form>
+            {% endif %}
+            {% if ident.is_captain and not my_team_in %}
+            <form method="post" action="{{ url_for('checkin_team') }}" style="display:inline;" data-confirm="Confirm your whole team is here and checked in? Only staff can undo this."><button type="submit">Confirm team checked in</button></form>
+            {% endif %}
+          </div>
+          {% endif %}
+        </div>
+      {% endif %}

@@ -1,0 +1,14 @@
+{#- Event-day page: staff get the shell with their tools first, everyone else the public page as before.
+    A page sets `public_page` and fills `staff_tools`; `public_heading = ""` drops the public copy below.
+    `in_shell` tells a partial to drop its h1, since the staff page has one. -#}
+{% extends "admin_base.html" if is_admin else "base.html" %}
+{% block content %}{% if is_admin %}{{ super() }}{% else %}{% include public_page %}{% endif %}{% endblock %}
+{% block staff_body %}
+{% block staff_tools %}{% endblock %}
+{% if public_heading is not defined or public_heading %}
+<section class="ev-public" aria-labelledby="ev-public-h">
+  <h2 id="ev-public-h" class="ev-public-h">{{ public_heading or "What the public sees" }}</h2>
+  {% with is_admin=false, in_shell=true %}{% include public_page %}{% endwith %}
+</section>
+{% endif %}
+{% endblock %}

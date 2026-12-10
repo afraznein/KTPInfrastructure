@@ -1,122 +1,85 @@
-{% extends "base.html" %}
+{% extends "event_staff_base.html" %}
+{% set public_page = "_checkin_public.html" %}
+{#- The staff board already shows who is in; a second copy of it below would say it twice. -#}
+{% set public_heading = "" %}
 {% block title %}Check-in · {{ edition_name() }} · WSDoD{% endblock %}
-{% block content %}
+{% block staff_tools %}
+  {% set ns = namespace(players=0, here=0, full=0) %}
+  {% for t in teams %}
+    {% set ns.players = ns.players + t.total %}{% set ns.here = ns.here + t.present %}
+    {% if t.total and t.present == t.total %}{% set ns.full = ns.full + 1 %}{% endif %}
+  {% endfor %}
+  {% set teams_in = teams|selectattr('checked_in_at')|list|length %}
   <section class="chapter">
     <header class="chapter-head">
       <h1 class="chapter-title">Check-in</h1>
     </header>
     <div class="chapter-body">
-
-      {% if notice %}
-        <div class="pending-note" role="alert" style="border-style:solid;border-color:var(--alert);">{{ notice }}</div>
-      {% endif %}
-      {% if not session_user %}
-        <div class="pending-note">Sign in to check in. <a href="{{ url_for('login') }}">Sign in with Discord</a>.</div>
-      {% elif not ident %}
-        <div class="pending-note">Signed in as <strong>{{ session_user.discord_name }}</strong>, but your Discord isn't linked to a roster yet — see staff.</div>
-      {% else %}
-        <div class="pending-note" style="border-style:solid;border-color:var(--wsdod-blue);">
-          You are <strong>{{ ident.display_name }}</strong> — {{ ident.team_name }}{% if ident.is_captain %} (captain){% endif %}.
-          {% if my_checkin %}
-          <div class="ci-receipt" style="margin-top:8px;color:var(--ink);">You checked in at <strong>{{ my_checkin }}</strong>. You are set for the whole event.</div>
-          {% endif %}
-          {% if not checkin_open %}
-          <div class="ci-closed" style="margin-top:8px;">Check-in is not open yet. Staff open it when the event starts.</div>
-          {% elif not my_checkin or (ident.is_captain and not my_team_in) %}
-          <div style="margin-top:8px;">
-            {% if not my_checkin %}
-            <form method="post" action="{{ url_for('checkin_me') }}" style="display:inline;"><button type="submit">Check me in</button></form>
-            {% endif %}
-            {% if ident.is_captain and not my_team_in %}
-            <form method="post" action="{{ url_for('checkin_team') }}" style="display:inline;" data-confirm="Confirm your whole team is here and checked in? Only staff can undo this."><button type="submit">Confirm team checked in</button></form>
-            {% endif %}
-          </div>
-          {% endif %}
-        </div>
+      {% if ident %}
+      {% include "_checkin_me.html" %}
+      {% elif notice %}
+      <p class="ev-result ev-result--error" role="alert">{{ notice }}</p>
       {% endif %}
 
-      <h3 style="margin-top:24px;">Check-in board</h3>
-      <style>
-        .ci-names { font-size:12.5px; color:var(--ink-soft); margin-top:5px; line-height:1.7; font-weight:normal; }
-        .ci-names .cpt { font-family:var(--stencil); font-size:9.5px; letter-spacing:.16em; color:var(--alert); }
-        .ci-names .sep { color:var(--ink-faint); padding:0 5px; }
-        .ci-staff { display:flex; flex-wrap:wrap; gap:6px; margin-top:6px; }
-        .ci-staff form { margin:0; }
-        .ci-staff button { font-size:11px; padding:3px 8px; }
-        .ci-staff button.ci-in { border-color:var(--wsdod-blue); color:var(--wsdod-blue); }
-      </style>
-      <table class="cells-wrap ci-board">
-        <thead><tr><th scope="col">Team</th><th scope="col">Present</th><th scope="col">Team status</th></tr></thead>
-        <tbody>
-        {% for t in teams %}
-          <tr>
-            <td style="width:auto;color:var(--ink);">{{ t.name }}{% if t.tag %} · {{ t.tag }}{% endif %}
-              {%- if is_admin %}
-              <div class="ci-staff">
-                {%- for p in t.roster %}
-                <form method="post" action="{{ url_for('checkin_staff') }}"
-                      {% if p.checked_in_at %}data-confirm="Take {{ p.display_name }} off the check-in board?"{% endif %}>
-                  <input type="hidden" name="player_id" value="{{ p.id }}">
-                  {% if p.checked_in_at %}<input type="hidden" name="undo" value="1">{% endif %}
-                  <button type="submit" class="{{ 'ci-in' if p.checked_in_at else '' }}"
-                          aria-label="{{ ('Undo check-in for ' if p.checked_in_at else 'Check in ') ~ p.display_name }}">
-                    {{ '✓ ' if p.checked_in_at else '' }}{{ p.display_name }}</button>
-                </form>
-                {%- endfor %}
-              </div>
-              {%- endif %}
-              {%- if t.checked_in %}
-              <div class="ci-names">
-                {%- for p in t.checked_in -%}
-                  {%- if not loop.first %}<span class="sep">·</span>{% endif -%}
-                  {% if p.is_captain %}<span class="cpt">CPT</span> {% endif %}{{ p.display_name }}
-                {%- endfor -%}
-              </div>
-              {%- endif %}</td>
-            <td class="ci-present">{{ t.present }}/{{ t.total }}</td>
-            <td class="ci-status" style="color:{{ 'var(--wsdod-blue)' if t.checked_in_at else 'var(--ink-faint)' }};">
-              {{ 'CHECKED IN' if t.checked_in_at else 'not yet' }}</td>
-          </tr>
-        {% endfor %}
-        </tbody>
-      </table>
-      <p style="font-size:13px;color:var(--ink-faint);">Each player checks themselves in from their own Discord login; captains confirm the team once the roster is present. A player who cannot can ask staff at the desk.</p>
-      {% if is_admin %}<p style="font-size:13px;color:var(--ink-faint);">Staff: press a name to check that player in; press a ticked name to take them off. Each one is logged.</p>{% endif %}
-
-      {% if is_admin %}
-      <div class="pending-note" style="margin-top:24px;">
-        <strong style="font-family:var(--stencil);letter-spacing:.14em;display:block;margin-bottom:4px;">STAFF — CHECK-IN IS {{ 'OPEN' if checkin_open else 'CLOSED' }}</strong>
+      <div class="ev-state" id="desk">
         {% if checkin_open %}
-        Players and captains can check in now. Close it to stop new check-ins; the board keeps everyone already on it.
-        <form method="post" action="{{ url_for('checkin_close') }}" style="margin-top:8px;"><button type="submit">Close check-in</button></form>
+        <p class="ev-state-line">Open. {{ ns.here }} of {{ ns.players }} players here, {{ ns.full }} of {{ teams|length }} teams complete.</p>
+        <form method="post" action="{{ url_for('checkin_close') }}">
+          <button type="submit" class="btn btn--outline btn--sm">Close check-in</button>
+        </form>
         {% else %}
-        Nobody can check in until you open it. Open it when doors open at the event.
-        <form method="post" action="{{ url_for('checkin_open') }}" style="margin-top:8px;"
-              data-confirm="Open check-in for {{ edition_name() }}? Players can check in from this moment."><button type="submit">Open check-in</button></form>
+        <p class="ev-state-line">Closed. Nobody can check in until you open it.{% if ns.here %} {{ ns.here }} of {{ ns.players }} players are still on the board.{% endif %}</p>
+        <form method="post" action="{{ url_for('checkin_open') }}"
+              data-confirm="Open check-in for {{ edition_name() }}? Players can check in from this moment.">
+          <button type="submit" class="btn">Open check-in</button>
+        </form>
         {% endif %}
       </div>
 
-      <div class="pending-note" style="margin-top:24px;">
-        <strong style="font-family:var(--stencil);letter-spacing:.14em;display:block;margin-bottom:4px;">STAFF — DRAFT POOL</strong>
+      <h2 class="ev-h2">Who is here</h2>
+      <p class="ev-hint">Press a name to check that player in. Press a ticked name to take them off. Teams with everyone in are folded.</p>
+      {% for t in teams %}
+      <details class="ci-team" id="team-{{ t.id }}"{% if not (t.total and t.present == t.total) %} open{% endif %}>
+        <summary><span class="ci-team-name">{{ t.name }}{% if t.tag %} · {{ t.tag }}{% endif %}</span>
+          <span class="ci-count">{{ t.present }} of {{ t.total }}{% if t.checked_in_at %}, team confirmed{% endif %}</span></summary>
+        <div class="ci-desk">
+          {%- for p in t.roster %}
+          <form method="post" action="{{ url_for('checkin_staff') }}"
+                {% if p.checked_in_at %}data-confirm="Take {{ p.display_name }} off the check-in board?"{% endif %}>
+            <input type="hidden" name="player_id" value="{{ p.id }}">
+            {% if p.checked_in_at %}<input type="hidden" name="undo" value="1">{% endif %}
+            <button type="submit" class="ci-name{{ ' is-in' if p.checked_in_at }}"
+                    aria-label="{{ ('Undo check-in for ' if p.checked_in_at else 'Check in ') ~ p.display_name }}">
+              {{ '✓ ' if p.checked_in_at }}{{ p.display_name }}{% if p.is_captain %} (captain){% endif %}</button>
+          </form>
+          {%- else %}
+          <p class="ev-empty">No players on this roster.</p>
+          {%- endfor %}
+        </div>
+      </details>
+      {% else %}
+      <p class="ev-empty">No teams in {{ edition_name() }} yet. Approved teams appear here.</p>
+      {% endfor %}
+
+      <h2 class="ev-h2" id="desk-tools">Desk tools</h2>
+      <h3 class="ev-h3">Draft pool</h3>
+      {% if draft_pool_on %}
         {% if draft_pool %}
-        Every checked-in player, formatted for the draft sheet's <strong>Pool</strong> tab
-        (PLAYER · HERE · STATUS · ROLE · STEAM ID · WEAPONS · SRC).
-        Copy, then in the sheet click <strong>Pool!B4</strong> and paste with
-        <strong>Ctrl+Shift+V</strong> (values only — a plain paste drags this page's
-        formatting in and wipes the tab's colour rules).
-        <textarea id="ci-pool" readonly aria-hidden="true" tabindex="-1" aria-label="Draft pool, tab-separated"
-                  style="position:absolute;left:-9999px;width:1px;height:1px;">{{ draft_pool_tsv }}</textarea>
-        <div style="margin-top:8px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;">
-          <button type="button" id="ci-copy">Copy {{ draft_pool|length }} player{{ '' if draft_pool|length == 1 else 's' }}</button>
+        <p class="ev-hint">Every checked-in player, ready for the draft sheet's Pool tab. Copy, then in the sheet click
+          Pool!B4 and paste with Ctrl+Shift+V (values only: a plain paste brings this page's formatting with it and wipes
+          the tab's colour rules). Columns: player, here, status, role, SteamID, weapons, source.</p>
+        <textarea id="ci-pool" class="ci-pool" readonly aria-hidden="true" tabindex="-1" aria-label="Draft pool, tab-separated">{{ draft_pool_tsv }}</textarea>
+        <div class="ev-row">
+          <button type="button" id="ci-copy" class="btn btn--outline btn--sm">Copy {{ draft_pool|length }} player{{ '' if draft_pool|length == 1 else 's' }}</button>
           <a href="{{ url_for('checkin_export') }}">Download .csv</a>
-          <span id="ci-copied" style="font-size:12px;"></span>
+          <span id="ci-copied" class="ev-hint" role="status"></span>
         </div>
         <script nonce="{{ csp_nonce(request) }}">
           function ciCopy() {
             var ta = document.getElementById('ci-pool'), note = document.getElementById('ci-copied');
             function done(ok) {
-              note.textContent = ok ? 'Copied — paste at Pool!B4 with Ctrl+Shift+V.' : 'Copy failed — use Download .csv.';
-              note.style.color = ok ? 'var(--wsdod-blue)' : 'var(--alert)';
+              note.textContent = ok ? 'Copied. Paste at Pool!B4 with Ctrl+Shift+V.' : 'Copy failed. Use Download .csv.';
+              note.className = ok ? 'ev-hint' : 'ev-hint ev-result--error';
             }
             // clipboard API needs a secure context; the venue box may serve plain
             // HTTP, so execCommand stays as the fallback rather than the reverse.
@@ -132,22 +95,35 @@
           document.getElementById('ci-copy').addEventListener('click', ciCopy);
         </script>
         {% else %}
-        <span style="color:var(--ink-faint);">Nobody has checked in yet — the draft pool fills as players arrive.</span>
+        <p class="ev-empty">Nobody has checked in yet. The pool fills as players arrive.</p>
         {% endif %}
-      </div>
-
-      {% set present_total = teams|sum(attribute='present') %}
-      {% set teams_in = teams|selectattr('checked_in_at')|list|length %}
-      <div class="pending-note" style="margin-top:24px;border-style:solid;border-color:var(--alert);">
-        <strong style="font-family:var(--stencil);letter-spacing:.14em;color:var(--alert);display:block;margin-bottom:4px;">STAFF — RESET CHECK-IN</strong>
-        Clears every check-in so the next pass starts fresh — run this between Friday's draft headcount and Saturday group play.
-        Currently <strong>{{ present_total }}</strong> player{{ '' if present_total == 1 else 's' }} and <strong>{{ teams_in }}</strong> team{{ '' if teams_in == 1 else 's' }} checked in.
-        <form method="post" action="{{ url_for('checkin_reset') }}" style="margin-top:8px;"
-              data-confirm="Clear ALL check-ins ({{ present_total }} players, {{ teams_in }} teams)? This cannot be undone.">
-          <button type="submit">Clear all check-ins</button>
+        <form method="post" action="{{ url_for('checkin_draft_pool') }}" class="ev-row">
+          <input type="hidden" name="on" value="0">
+          <button type="submit" class="btn btn--ghost btn--sm">Turn off the draft pool</button>
         </form>
-      </div>
+      {% else %}
+        <p class="ev-hint">Off. Turn it on if {{ edition_name() }} has a Friday draft: it lists every checked-in player for the draft sheet.</p>
+        <form method="post" action="{{ url_for('checkin_draft_pool') }}" class="ev-row">
+          <input type="hidden" name="on" value="1">
+          <button type="submit" class="btn btn--outline btn--sm">Turn on the draft pool</button>
+        </form>
       {% endif %}
+
+      <h3 class="ev-h3">Clear all check-ins</h3>
+      <p class="ev-hint">Clears every check-in so the next pass starts fresh, for example between Friday's headcount and
+        Saturday's group play. Now {{ ns.here }} player{{ '' if ns.here == 1 else 's' }} and {{ teams_in }} team{{ '' if teams_in == 1 else 's' }} are checked in.</p>
+      <form method="post" action="{{ url_for('checkin_reset') }}" class="ev-row"
+            data-confirm="Clear ALL check-ins ({{ ns.here }} players, {{ teams_in }} teams)? This cannot be undone.">
+        <button type="submit" class="btn btn--outline btn--sm btn--destructive">Clear all check-ins</button>
+      </form>
+
+      <details class="ev-how">
+        <summary>How this page works</summary>
+        <p>Each player checks themselves in from their own Discord login, and captains confirm the team once the roster
+          is here. A player who cannot do that asks at the desk, and staff press their name. A player's first check-in
+          time stands; staff check-ins and undos go in the <a href="{{ url_for('admin_audit_log') }}">Staff log</a>.</p>
+        <p>The public page shows the same board without the buttons.</p>
+      </details>
     </div>
   </section>
 {% endblock %}

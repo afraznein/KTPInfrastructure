@@ -32,7 +32,10 @@ PAGES = {"announcements": "announcements.html", "seeds": "seeds.html", "mapskip"
 def test_the_heading_and_tab_title_use_the_nav_label(route, template):
     label = nav_labels()[route]
     html = src(template)
-    assert re.search(r'<h1 class="chapter-title">([^<]+)</h1>', html).group(1) == label
+    # An event-day page keeps its public h1 in its public partial; staff see the sidebar's name.
+    partial = template.replace(".html", "_public.html")
+    public = src(f"_{partial}") if (TEMPLATES / f"_{partial}").exists() else html
+    assert re.search(r'<h1 class="chapter-title">([^<]+)</h1>', public).group(1) == label
     assert "{% block title %}" + label + " · " in html
 
 
@@ -72,7 +75,7 @@ def test_no_page_prints_the_request_clock_as_a_content_date(template):
 
 
 def test_a_captain_confirms_the_team_check_in():
-    html = src("checkin.html")
+    html = src("_checkin_me.html")
     form = re.search(r"<form[^>]*url_for\('checkin_team'\)[^>]*>", html).group(0)
     assert "data-confirm=" in form
 

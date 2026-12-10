@@ -157,6 +157,9 @@ def test_the_other_event_pages_are_held_too(client, sdb, field, map_ballots, pat
 @pytest.mark.parametrize("path", sorted(HELD_TOO))
 def test_staff_get_the_other_event_pages_before_the_draw(client, sdb, field, map_ballots, monkeypatch, path):
     monkeypatch.setattr(auth, "is_admin", lambda request: True)
+    # Staff are always signed in; the staff shell reads who is signed in.
+    monkeypatch.setattr(auth, "current_identity", lambda request: None)
+    sign_in(client, 1)
     assert HELD_TOO[path] not in _text(client.get(path))
 
 
