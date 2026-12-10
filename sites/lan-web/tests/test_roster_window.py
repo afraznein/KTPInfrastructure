@@ -156,11 +156,12 @@ def test_staff_can_approve_a_short_team(client, sdb, cfg):
 
 def test_the_teams_page_marks_a_short_team(client, sdb, field):
     page = client.get("/teams").text
-    assert "short (5 of 6)" in page
-    assert page.count("short (") == 1
+    assert "5 of 6 players" in page
+    assert page.count(" of 6 players") == 1
+    assert "short (" not in page            # short of six before seeding is normal, not an error
 
 
 def test_a_minimum_of_zero_turns_the_gate_and_the_badge_off(client, sdb, cfg, field):
     cfg(min_roster=0)
     assert S.team_count(scheduled=False) == 2
-    assert "short (" not in client.get("/teams").text
+    assert " of 6 players" not in client.get("/teams").text

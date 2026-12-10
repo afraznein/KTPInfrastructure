@@ -8,7 +8,7 @@
             <div class="hist susp">
               <span class="hl">League suspension</span>
               {% if s is none %}<span class="susp-unknown">unknown{% if h.league is none %} (league unavailable){% endif %}</span>
-              {% elif s.active %}<strong class="susp-flag" style="color:var(--alert);">SUSPENDED IN THE LEAGUE</strong>
+              {% elif s.active %}<strong class="susp-flag">SUSPENDED IN THE LEAGUE</strong>
                 {% if s.record == 'historical' %}· historical record (from before the league site){% else %}· current{% endif %}
                 · {% if s.ends_on %}ends {{ s.ends_on }}{% else %}no end date{% endif %}
               {% else %}<span class="susp-none">none in effect</span>{% endif %}

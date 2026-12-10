@@ -73,7 +73,8 @@ def test_the_captain_sees_the_team_is_short(client, lone_team):
 
 
 def test_the_team_page_shows_it_short(client, lone_team):
-    m = _badge(client.get(f"/team/{lone_team}").text)
+    # In khaki, as a count: short of six before seeding is normal, not an error.
+    m = re.search(r'class="team-count">(\d+) of (\d+) players<', client.get(f"/team/{lone_team}").text)
     assert m and m.groups() == ("1", "6")
 
 

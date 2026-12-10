@@ -207,8 +207,8 @@ def roster(event):
 
 def test_the_team_page_marks_the_substitute(client, roster):
     page = client.get("/team/101").text
-    assert re.search(r'<span class="role">SUB</span>\s*<span class="player">bench', page)
-    assert page.count('<span class="role">SUB</span>') == 1
+    assert re.search(r'bench\s*<span class="team-role">sub</span>', page)
+    assert page.count('<span class="team-role">sub</span>') == 1
 
 
 def test_check_in_marks_show_only_while_check_in_is_open(client, roster, monkeypatch):

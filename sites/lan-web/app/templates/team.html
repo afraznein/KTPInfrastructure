@@ -2,100 +2,84 @@
 {% block title %}{{ team.name }} · {{ edition_name() }} · WSDoD{% endblock %}
 {% block description %}{{ team.name }}: roster, schedule and results at {{ edition_name() }}.{% endblock %}
 {% block content %}
-  <section class="chapter">
-    <header class="chapter-head">
-      <h1 class="chapter-title">{{ team.name }}{% if team.tag %} <span style="color:var(--ink-soft);font-size:.7em;">[{{ team.tag }}]</span>{% endif %}</h1>
-      <span class="chapter-stamp">{% if pending %}Awaiting staff approval{% elif team.seed %}Seed {{ team.seed }}{% else %}Not seeded yet{% endif %}{% if wins or losses %} · {{ wins }}–{{ losses }} in the group stage{% endif %}</span>
-    </header>
+<p class="tm-back"><a href="{{ url_for('teams') }}">All teams</a></p>
+<header class="page-heading tm-head">
+  <div>
+    <h1>{{ team.name }}{% if team.tag %} <span class="team-tag">[{{ team.tag }}]</span>{% endif %}</h1>
+    {% if pending %}<p class="page-desc">Awaiting staff approval.</p>
+    {% elif team.seed or wins or losses %}<p class="page-desc">
+      {%- if team.seed %}Seed {{ team.seed }}{% endif %}{% if wins or losses %}{{ ', ' if team.seed }}{{ wins }} win{{ '' if wins == 1 else 's' }}, {{ losses }} loss{{ '' if losses == 1 else 'es' }} in the group stage{% endif %}.</p>{% endif %}
+  </div>
+  {% if not pending %}<a class="tm-ics" href="{{ url_for('team_ics', team_id=team.id) }}">Add matches to calendar</a>{% endif %}
+</header>
 
-    <div class="chapter-body">
-      <style>
-        .tm-back { display:inline-block; font-family:var(--mono); font-size:12px; letter-spacing:.08em; color:var(--ink-soft); margin-bottom:14px; }
-        .tm-sched { width:100%; border-collapse:collapse; margin:4px 0 6px; font-size:13.5px; }
-        .tm-sched th { font-family:var(--stencil); text-transform:uppercase; letter-spacing:.1em; font-size:11px; color:var(--ink-soft);
-          text-align:left; border-bottom:1px solid var(--ink-margin); padding:4px 8px; }
-        .tm-sched td { padding:5px 8px; border-bottom:1px solid var(--ink-margin); color:var(--ink); vertical-align:middle; }
-        .tm-sched tr:hover td { background:var(--paper-2, rgba(0,0,0,.02)); }
-        .tm-rnd { font-family:var(--mono); color:var(--ink-soft); white-space:nowrap; }
-        .tm-tag { color:var(--ink-faint); font-size:.86em; }
-        .tm-srv { font-family:var(--mono); font-size:12px; color:var(--olive); white-space:nowrap; }
-        .tm-score { font-variant-numeric:tabular-nums; white-space:nowrap; }
-        .tm-w { font-family:var(--stencil); letter-spacing:.08em; color:var(--wsdod-blue); font-size:12px; }
-        .tm-l { font-family:var(--stencil); letter-spacing:.08em; color:var(--alert); font-size:12px; }
-        .tm-p { font-family:var(--mono); font-size:11px; color:var(--ink-faint); text-transform:uppercase; }
-        .tm-empty { font-size:13px; color:var(--ink-faint); font-style:italic; }
-        .tm-in { font-family:var(--mono); font-size:11px; color:var(--olive); text-transform:uppercase; margin-left:6px; }
-        .tm-out { font-family:var(--mono); font-size:11px; color:var(--ink-faint); text-transform:uppercase; margin-left:6px; }
-        .tm-links { padding-left:18px; font-size:13.5px; }
-        .tm-links li { margin:4px 0; }
-      </style>
+{% if pending %}
+<p class="callout tm-pending">Staff have not approved this team yet, so only its own players and staff can see this page. <a href="{{ url_for('register_team') }}">Manage the registration</a>.</p>
+{% endif %}
 
-      <a class="tm-back" href="{{ url_for('teams') }}">&larr; All teams</a>
-      {% if pending %}
-      <p class="tm-empty">Staff have not approved this team yet, so only its own players and staff can see this page. <a href="{{ url_for('register_team') }}">Manage the registration</a>.</p>
-      {% else %}
-      <a class="tm-back" href="{{ url_for('team_ics', team_id=team.id) }}" style="margin-left:18px;color:var(--wsdod-blue);">&#43; Add matches to calendar (.ics)</a>
-      {% endif %}
+{% include "_next_match.html" %}
 
-      {% include "_next_match.html" %}
-
-      <h3>Roster{% if short %} <span class="short-badge" title="A team needs {{ short.need }} players to be seeded and drawn" style="font-family:var(--stencil);font-size:11px;letter-spacing:.12em;color:var(--alert);white-space:nowrap;">short ({{ short.have }} of {{ short.need }})</span>{% endif %}</h3>
-      <ol class="unit-roster">
-        {% for p in players %}
-        <li>
-          <span class="num">{{ loop.index }}.</span>
-          {% if p.is_captain %}<span class="role">CPT</span>{% elif p.is_sub %}<span class="role">SUB</span>{% endif %}
-          {% set league_url = profile_urls.get((team.id, p.display_name)) if profile_urls else none %}
-          <span class="player">{% if league_url %}<a href="{{ league_url }}" rel="noopener" title="League profile on ktpleague.gg">{{ p.display_name }}</a>{% else %}{{ p.display_name }}{% endif %}</span>
-          {% if checkin_open %}{% if p.checked_in_at %}<span class="tm-in">checked in</span>{% else %}<span class="tm-out">not checked in</span>{% endif %}{% endif %}
-        </li>
-        {% endfor %}
-      </ol>
-
-      {% macro sched_table(rows, kind) %}
-      <table class="tm-sched cells-wrap">
-        <thead><tr>
-          <th>{{ 'Round' if kind == 'sat' else 'Match' }}</th>
-          {% if kind == 'sat' %}<th>Time</th>{% endif %}
-          <th>Opponent</th><th>Server</th><th>Map</th><th>Score</th><th>Result</th>
-        </tr></thead>
-        <tbody>
-          {% for m in rows %}
-          <tr>
-            <td class="tm-rnd">{{ ('R' ~ m.round) if kind == 'sat' else m.label }}</td>
-            {% if kind == 'sat' %}<td class="tm-rnd">{{ m.time or '' }}</td>{% endif %}
-            <td>{% if m.opponent %}{{ m.opponent }}{% if m.opp_tag %} <span class="tm-tag">[{{ m.opp_tag }}]</span>{% endif %}{% else %}<span class="tm-p">TBD</span>{% endif %}</td>
-            <td class="tm-srv">{% if m.station %}Server {{ m.station }}{% else %}—{% endif %}</td>
-            <td class="tm-srv">{{ m.map or '—' }}</td>
-            <td class="tm-score">{% if m.forfeit %}forfeit{% elif m.status == 'final' or (m.our_score is not none and m.opp_score is not none) %}{{ m.our_score }}–{{ m.opp_score }}{% else %}—{% endif %}</td>
-            <td>{% if m.result == 'W' %}<span class="tm-w">WIN</span>{% elif m.result == 'L' %}<span class="tm-l">LOSS</span>{% elif m.status == 'live' %}<span class="tm-p">live</span>{% else %}<span class="tm-p">—</span>{% endif %}</td>
-          </tr>
-          {% endfor %}
-        </tbody>
-      </table>
-      {% endmacro %}
-
-      <h3 style="margin-top:28px;">Saturday &mdash; group stage</h3>
-      {% if saturday %}{{ sched_table(saturday, 'sat') }}
-      {% elif sat_hidden %}<p class="tm-empty">The Saturday schedule is being finalised by staff — it posts here once published.</p>
-      {% else %}<p class="tm-empty">Saturday matches post here once the group stage is generated.</p>{% endif %}
-
-      <h3 style="margin-top:28px;">Sunday &mdash; playoffs</h3>
-      {% if sunday %}{{ sched_table(sunday, 'sun') }}
-      {% elif sun_hidden %}<p class="tm-empty">The Sunday bracket is being finalised by staff — it posts here once published.</p>
-      {% else %}<p class="tm-empty">Sunday bracket matches appear here once the playoff bracket is seeded.</p>{% endif %}
-
-      {% if not pending %}
-      <h3 style="margin-top:28px;">Match reports &amp; demos</h3>
-      <ul class="tm-links">
-        {% for r in reports %}
-        <li><a href="{{ url_for('match_report_box', match_key=r.match_key) }}">{{ r.team_a }} v {{ r.team_b }}{% if r.map_name %} · {{ r.map_name }}{% endif %}</a></li>
-        {% else %}
-        <li class="tm-empty">No match report for this team yet. They post the night after each day's last match, on the <a href="{{ url_for('match_reports_index') }}">reports page</a>.</li>
-        {% endfor %}
-        <li>{% if demo_count %}<a href="{{ url_for('demos') }}?team={{ team.id }}">{{ demo_count }} demo{{ '' if demo_count == 1 else 's' }} uploaded by this team</a>{% else %}<span class="tm-empty">No demos uploaded by this team yet.</span>{% endif %}</li>
-      </ul>
-      {% endif %}
-    </div>
+<div class="tm-grid">
+  <section class="tm-roster">
+    <h2>Roster</h2>
+    <p class="team-count">{% if short %}{{ short.have }} of {{ short.need }} players{% else %}{{ players|length }} player{{ '' if players|length == 1 else 's' }}{% endif %}</p>
+    <ul class="team-roster">
+      {% for p in players %}
+      {% set league_url = profile_urls.get((team.id, p.display_name)) if profile_urls else none %}
+      <li>{% if league_url %}<a href="{{ league_url }}" rel="noopener" title="League profile on ktpleague.gg">{{ p.display_name }}</a>{% else %}{{ p.display_name }}{% endif %}
+        {%- if p.is_captain %} <span class="team-role">captain</span>{% elif p.is_sub %} <span class="team-role">sub</span>{% endif %}
+        {%- if checkin_open %}{% if p.checked_in_at %} <span class="tm-in">checked in</span>{% else %} <span class="tm-out">not checked in</span>{% endif %}{% endif %}</li>
+      {% endfor %}
+    </ul>
   </section>
+
+  <section class="tm-matches">
+    <h2>Matches</h2>
+    {% macro sched_table(rows, kind) %}
+    <div class="table-wrap">
+    <table class="table tm-sched cells-wrap">
+      <thead><tr>
+        <th>{{ 'Round' if kind == 'sat' else 'Match' }}</th>
+        {% if kind == 'sat' %}<th>Time</th>{% endif %}
+        <th>Opponent</th><th>Server</th><th>Map</th><th>Score</th><th>Result</th>
+      </tr></thead>
+      <tbody>
+        {% for m in rows %}
+        <tr>
+          <td class="tm-num">{{ ('R' ~ m.round) if kind == 'sat' else m.label }}</td>
+          {% if kind == 'sat' %}<td class="tm-num">{{ m.time or '' }}</td>{% endif %}
+          <td>{% if m.opponent %}{{ m.opponent }}{% if m.opp_tag %} <span class="team-tag">[{{ m.opp_tag }}]</span>{% endif %}{% else %}<span class="tm-quiet">to be decided</span>{% endif %}</td>
+          <td class="tm-num">{% if m.station %}Server {{ m.station }}{% else %}<span class="tm-quiet">not set</span>{% endif %}</td>
+          <td>{{ m.map or '' }}</td>
+          <td class="tm-num">{% if m.forfeit %}<span class="tm-forfeit">forfeit</span>{% elif m.status == 'final' or (m.our_score is not none and m.opp_score is not none) %}{{ m.our_score }}-{{ m.opp_score }}{% endif %}</td>
+          <td>{% if m.result == 'W' %}<span class="tm-w">Won</span>{% elif m.result == 'L' %}<span class="tm-l">Lost</span>{% elif m.status == 'live' %}<span class="tm-live">Live</span>{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    {% endmacro %}
+    {% if saturday %}<h3>Group stage, Saturday</h3>{{ sched_table(saturday, 'sat') }}{% endif %}
+    {% if sunday %}<h3>Playoffs, Sunday</h3>{{ sched_table(sunday, 'sun') }}{% endif %}
+    {% if not saturday and not sunday %}
+    <p class="tm-empty">{% if sat_hidden or sun_hidden %}Staff are finalising the schedule. This team's matches show here once it is published.{% else %}This team's matches show here once the schedule is drawn, after registration closes.{% endif %}</p>
+    {% elif not sunday %}
+    <p class="tm-empty">{% if sun_hidden %}Staff are finalising the playoff bracket; it shows here once published.{% else %}Playoff matches show here once the bracket is seeded.{% endif %}</p>
+    {% endif %}
+
+    {% if not pending %}
+    <h3>Match reports and demos</h3>
+    {% if reports or demo_count %}
+    <ul class="tm-links">
+      {% for r in reports %}
+      <li><a href="{{ url_for('match_report_box', match_key=r.match_key) }}">{{ r.team_a }} v {{ r.team_b }}{% if r.map_name %}, {{ r.map_name }}{% endif %}</a></li>
+      {% endfor %}
+      {% if demo_count %}<li><a href="{{ url_for('demos') }}?team={{ team.id }}">{{ demo_count }} demo{{ '' if demo_count == 1 else 's' }} uploaded by this team</a></li>{% endif %}
+    </ul>
+    {% else %}
+    <p class="tm-empty">Match reports post the night after each day's last match, on the <a href="{{ url_for('match_reports_index') }}">reports page</a>; demos show here once the team uploads them.</p>
+    {% endif %}
+    {% endif %}
+  </section>
+</div>
 {% endblock %}
