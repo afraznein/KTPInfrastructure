@@ -208,8 +208,10 @@ def admin_rosters(request: Request):
     waiting = {r["team_id"]: int(r["n"]) for r in db.query_all(
         "SELECT team_id, COUNT(*) AS n FROM lan_invites WHERE edition=%s AND accepted_at IS NULL "
         "AND revoked_at IS NULL GROUP BY team_id", (settings.edition,))}
+    dropped = dropped_team_ids()
     for t in teams:
         t["used"] = len(t["players"]) + waiting.get(t["id"], 0)
+        t["dropped"] = t["id"] in dropped
     ctx = common.base_ctx(request, "admin")
     ctx.update(teams=teams, total_players=sum(len(t["players"]) for t in teams),
                stats_edition=edition_name(), roster_max=reg.terms().roster_max,
@@ -559,8 +561,73 @@ async def team_delete(request: Request):
         ])
     except pymysql.err.IntegrityError:
         raise HTTPException(400, f"{prior['name']} is in the schedule or the bracket, so it "
-                                 "cannot be deleted. Take it out of the draw first.")
+                                 "cannot be deleted. Use Team dropped on the rosters page to "
+                                 "forfeit its remaining matches instead.")
     return RedirectResponse(request.url_for("admin_rosters"), status_code=303)
+
+
+def _other_side(row: dict, team_id: int) -> str:
+    return "b" if row["team_a_id"] == team_id else "a"
+
+
+def _forfeit_remaining(team_id: int, request: Request) -> tuple[int, int, int]:
+    """Every unplayed group match and every playoff series the team is seated in goes
+    to its opponent as a forfeit. Returns (group, playoff, series still waiting on an
+    opponent). A forfeit can seat the team in a later series, so the bracket is re-read
+    until nothing is left to forfeit."""
+    group = 0
+    for m in sched.get_matches():
+        if m["status"] != "final" and team_id in (m["team_a_id"], m["team_b_id"]):
+            sched.record_forfeit(m["id"], _other_side(m, team_id), "forfeit", request)
+            group += 1
+    playoff = 0
+    for _ in range(len(bracket.get_bracket()) + 1):
+        seated = [r for r in bracket.get_bracket() if r["status"] != "final"
+                  and team_id in (r["team_a_id"], r["team_b_id"])]
+        ready = [r for r in seated if r["team_a_id"] and r["team_b_id"]]
+        if not ready:
+            return group, playoff, len(seated)
+        bracket.record_forfeit(ready[0]["mkey"], _other_side(ready[0], team_id), "forfeit", request)
+        playoff += 1
+    return group, playoff, 0
+
+
+def dropped_team_ids() -> set[int]:
+    """Teams staff have marked as dropped; the Staff log row is the only record."""
+    rows = db.query_all("SELECT DISTINCT target FROM lan_admin_audit WHERE action='team_drop'")
+    return {int(r["target"][5:]) for r in rows or []
+            if str(r.get("target") or "").startswith("team:") and r["target"][5:].isdigit()}
+
+
+@router.post("/admin/team/drop", name="admin_team_drop")
+async def team_drop(request: Request):
+    """A team that left mid-event: its unplayed matches become forfeit wins for its
+    opponents. Results it already played stand, and it stays in the tables."""
+    auth.require_admin(request)
+    f = await request.form()
+    team_id = parse.as_int(f.get("team_id"))
+    if team_id is None:
+        raise HTTPException(400, "A team id is required.")
+    t = reg.team(team_id)
+    if t is None:
+        return _rosters_back(request, "That team is not in this edition.", ok=False)
+    if not sched.matches_exist():
+        return _rosters_back(request, f"There is no draw yet, so {t['name']} has no matches to "
+                                      "forfeit. Delete the team instead.", ok=False, team=team_id)
+    try:
+        group, playoff, waiting = _forfeit_remaining(team_id, request)
+    except ValueError as e:
+        return _rosters_back(request, f"Stopped: {e}", ok=False, team=team_id)
+    later = (f" It is still drawn into {waiting} playoff series without an opponent yet; press "
+             "Team dropped again once that opponent is known." if waiting else "")
+    if not (group or playoff):
+        return _rosters_back(request, f"{t['name']} has no unplayed match to forfeit.{later}",
+                             ok=not waiting, team=team_id)
+    done = f"{group} group match{'' if group == 1 else 'es'} and {playoff} playoff series"
+    admin_audit.log_request(request, "team_drop", f"team:{team_id}", None,
+                            f"{t['name']}: {done} forfeited")
+    return _rosters_back(request, f"Dropped {t['name']}: {done} recorded as forfeit wins for "
+                                  f"the opponents.{later}", team=team_id)
 
 
 @router.post("/admin/player/add", name="admin_player_add")
