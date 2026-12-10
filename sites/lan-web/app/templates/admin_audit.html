@@ -1,56 +1,63 @@
 {% extends "admin_base.html" %}
 {% block title %}Staff log · {{ edition_name() }} · WSDoD{% endblock %}
-{% macro val(v) -%}{% if v %}<span style="font-family:var(--mono);font-size:11px;">{{ v }}</span>{% else %}<span style="color:var(--ink-faint);">—</span>{% endif %}{%- endmacro %}
+{% macro val(v) -%}{{ v if v else '—' }}{%- endmacro %}
+{% macro target(t) -%}
+  {%- set m = t.split(':') if t else [] -%}
+  {%- if m | length == 2 and m[1].isdigit() and m[0] == 'team' -%}
+    <a href="{{ url_for('admin_registration') }}#team-{{ m[1] }}">{{ t }}</a>
+  {%- elif m | length == 2 and m[1].isdigit() and m[0] == 'player' -%}
+    <a href="{{ url_for('admin_identity_player', player_id=m[1] | int) }}">{{ t }}</a>
+  {%- else -%}{{ t or '—' }}{%- endif -%}
+{%- endmacro %}
 {% block staff_body %}
-  <section class="chapter">
-    <header class="chapter-head">
-      <h1 class="chapter-title">Staff Action Log</h1>
+  <section>
+    <header class="page-heading">
+      <h1 class="chapter-title">Staff log</h1>
+      <p class="page-desc">Everything staff change, newest first. Match results have their own record with undo:
+        <a href="{{ url_for('audit_log') }}">Result audit</a>.</p>
     </header>
-    <div class="chapter-body">
-      <p style="font-size:13px;color:var(--ink-faint);"><a href="{{ url_for('admin') }}">&larr; Staff</a> — award ticks, retitles and staff grants, newest first.
-         Match results are a separate record with its own undo: <a href="{{ url_for('audit_log') }}">result audit</a>.</p>
 
-      <form method="get" action="{{ url_for('admin_audit_log') }}" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:14px;">
-        <label style="font-size:12px;color:var(--ink-soft);">Action
-          <select name="action" style="margin-left:4px;">
-            <option value="">all</option>
-            {% for a in action_counts %}<option value="{{ a.action }}"{% if a.action == f_action %} selected{% endif %}>{{ a.action }} ({{ a.n }})</option>{% endfor %}
-          </select>
-        </label>
-        <label style="font-size:12px;color:var(--ink-soft);">Target starts with
-          <input name="target" value="{{ f_target }}" placeholder="player: / philly-2026:" style="width:13rem;margin-left:4px;">
-        </label>
-        <button type="submit">Filter</button>
-        {% if filtered %}<a href="{{ url_for('admin_audit_log') }}" style="font-size:12px;">clear</a>{% endif %}
-      </form>
+    <form method="get" action="{{ url_for('admin_audit_log') }}" role="search">
+      <div class="field"><label for="log-action">Action</label>
+        <select id="log-action" name="action">
+          <option value="">All actions</option>
+          {% for a in action_counts %}<option value="{{ a.action }}"{% if a.action == f_action %} selected{% endif %}>{{ label(a.action) }} ({{ a.n }})</option>{% endfor %}
+        </select></div>
+      <div class="field"><label for="log-target">Target starts with</label>
+        <input type="text" id="log-target" name="target" value="{{ f_target }}" maxlength="160">
+        <p class="hint">Like team:12 or player:88.</p></div>
+      <button type="submit" class="btn btn--outline btn--sm">Filter</button>
+      {% if filtered %}<a href="{{ url_for('admin_audit_log') }}">Clear the filter</a>{% endif %}
+    </form>
 
-      {% if rows %}
-      <table>
+    {% if rows %}
+    <div class="table-wrap">
+      <table class="table">
         <thead><tr><th scope="col">When</th><th scope="col">Who</th><th scope="col">Action</th><th scope="col">Target</th><th scope="col">Was</th><th scope="col">Now</th></tr></thead>
         <tbody>
         {% for r in rows %}
           <tr>
-            <td style="font-size:12px;color:var(--ink-faint);white-space:nowrap;">{{ r.at }}</td>
-            <td style="font-size:12px;color:var(--ink-soft);">{{ r.actor_name or r.actor }}</td>
-            <td><span style="font-family:var(--stencil);letter-spacing:.06em;font-size:11px;text-transform:uppercase;color:var(--ink-soft);">{{ r.action }}</span></td>
-            <td style="width:auto;color:var(--ink);font-family:var(--mono);font-size:12px;">{{ r.target or '—' }}</td>
+            <td>{{ when(r.at) }}</td>
+            <td>{{ r.actor_name or r.actor }}</td>
+            <td title="{{ r.action }}">{{ label(r.action) }}</td>
+            <td>{{ target(r.target) }}</td>
             <td>{{ val(r.old_value) }}</td>
             <td>{{ val(r.new_value) }}</td>
           </tr>
         {% endfor %}
         </tbody>
       </table>
-      {% set q = "&action=" ~ f_action|urlencode ~ "&target=" ~ f_target|urlencode %}
-      <p style="font-size:12px;color:var(--ink-faint);margin-top:12px;">
-        Page {{ page }} of {{ pages }} · {{ total }} {% if filtered %}matching {% endif %}entries
-        {% if page > 1 %} · <a href="{{ url_for('admin_audit_log') }}?page={{ page - 1 }}{{ q }}">newer</a>{% endif %}
-        {% if page < pages %} · <a href="{{ url_for('admin_audit_log') }}?page={{ page + 1 }}{{ q }}">older</a>{% endif %}
-      </p>
-      {% elif filtered %}
-      <div class="pending-note">No staff actions match that filter.</div>
-      {% else %}
-      <div class="pending-note">No staff actions recorded yet.</div>
-      {% endif %}
     </div>
+    {% set q = "&action=" ~ f_action|urlencode ~ "&target=" ~ f_target|urlencode %}
+    <p class="hint">
+      Page {{ page }} of {{ pages }} · {{ total }} {% if filtered %}matching {% endif %}entries
+      {% if page > 1 %} · <a href="{{ url_for('admin_audit_log') }}?page={{ page - 1 }}{{ q }}">Newer</a>{% endif %}
+      {% if page < pages %} · <a href="{{ url_for('admin_audit_log') }}?page={{ page + 1 }}{{ q }}">Older</a>{% endif %}
+    </p>
+    {% elif filtered %}
+    <p>Nothing matches that filter.</p>
+    {% else %}
+    <p>Nothing logged yet.</p>
+    {% endif %}
   </section>
 {% endblock %}
