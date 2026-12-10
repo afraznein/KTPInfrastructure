@@ -513,6 +513,14 @@ def _reset_fake_ingest(request):
 # land in a separate list — Discord shows them as a unified "Failed tests"
 # field but the JSON keeps them distinct so future enhancements can split.
 
+def pytest_configure(config):
+    # Report the slowest tests and fixtures on every run so suite time can be
+    # read from the CI log, unless the caller asked for something else.
+    if config.option.durations is None:
+        config.option.durations = 40
+        config.option.durations_min = 0.5
+
+
 def pytest_sessionstart(session):
     """Record session start time on the session object — load-bearing for
     `pytest_sessionfinish`'s duration calculation. Previously we read

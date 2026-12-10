@@ -13,10 +13,11 @@
 {% macro reportform(m) %}
   {% set s = m.slot %}
   {% set need = ((m.best_of or 3) // 2 + 1) %}
+  {% set back = echo if echo and echo.form == 'report:' ~ s.mkey else none %}
   <form class="bkt-rep" method="post" action="{{ url_for('bracket_report') }}">
     <input type="hidden" name="mkey" value="{{ s.mkey }}">
-    <input type="number" name="score_a" min="0" max="{{ need }}" value="{{ s.score_a if s.score_a is not none else '' }}" aria-label="{{ m.top.name }} maps won" title="{{ m.top.name }} maps won" required>
-    <input type="number" name="score_b" min="0" max="{{ need }}" value="{{ s.score_b if s.score_b is not none else '' }}" aria-label="{{ m.bottom.name }} maps won" title="{{ m.bottom.name }} maps won" required>
+    <input type="number" name="score_a" min="0" max="{{ need }}" value="{{ back.score_a if back else (s.score_a if s.score_a is not none else '') }}" aria-label="{{ m.top.name }} maps won" title="{{ m.top.name }} maps won" required>
+    <input type="number" name="score_b" min="0" max="{{ need }}" value="{{ back.score_b if back else (s.score_b if s.score_b is not none else '') }}" aria-label="{{ m.bottom.name }} maps won" title="{{ m.bottom.name }} maps won" required>
     <button type="submit">{{ 'Edit' if s.status == 'final' else 'Report' }}</button>
   </form>
 {% endmacro %}
@@ -105,6 +106,7 @@
     <div class="chapter-body">
       {% include "_next_match.html" %}
       {% with sched_tab='bracket' %}{% include "_schedule_head.html" %}{% endwith %}
+      {% include "_form_error.html" %}
       {% include "_result_notices.html" %}
       {% if preview %}<div class="preview-banner">Preview: sample data, not real results</div>{% endif %}
       <style>

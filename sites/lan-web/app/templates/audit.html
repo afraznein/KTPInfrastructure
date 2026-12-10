@@ -8,7 +8,8 @@
     </header>
     <div class="chapter-body">
       <p style="font-size:13px;color:var(--ink-faint);"><a href="{{ url_for('admin') }}">&larr; Staff</a> — every result report, edit and undo, newest first.
-         <strong>Undo</strong> restores that match to the score shown in the <em>was</em> column.</p>
+         <strong>Undo</strong> restores that match to the score shown in the <em>was</em> column.
+         This page shows the newest 200; <a href="{{ url_for('admin_export_results_log') }}">download the whole log as CSV</a>.</p>
 
       {% if rows %}
       <table>

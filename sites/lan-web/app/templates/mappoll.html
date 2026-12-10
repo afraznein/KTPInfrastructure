@@ -6,6 +6,7 @@
       <h1 class="chapter-title">Map-Skip Ballot</h1>
     </header>
     <div class="chapter-body">
+      {% include "_form_error.html" %}
       {% if not poll_open %}
         <div class="pending-note">
           The map-skip poll is currently <strong>closed</strong>. Tally posts on the

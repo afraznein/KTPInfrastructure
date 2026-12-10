@@ -499,9 +499,6 @@ section.folded > .sec-body { display: none; }
 .baseline .t { font-size: var(--text-xs);   color: var(--faint); }
 .baseline b { color: var(--text); }
 .filters { display: flex; flex-direction: column; gap: 10px; margin-bottom: 16px; }
-.chipgroup { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.chiplabel { font-size: var(--text-xs);   color: var(--faint); min-width: 8ch; }
-.chipslot { display: contents; }
 /* a chip is a <button> in the single-file preview and an <a> on the built
    site, so the anchor needs the button's reset to look identical */
 a.chip { text-decoration: none; display: inline-block; }
@@ -518,6 +515,19 @@ a.chip { text-decoration: none; display: inline-block; }
 .chip[disabled] { opacity: 0.45; cursor: not-allowed; }
 .chip[disabled]:hover { color: var(--dim); border-color: var(--border); }
 .chiphint { font-size: var(--text-xs); color: var(--faint);  }
+/* The stats boards' filters: one row of labelled selects, as the league's tables do. */
+.filter-row { flex-direction: row; flex-wrap: wrap; gap: var(--space-3) var(--space-4); align-items: flex-end; }
+.filter { display: flex; flex-direction: column; gap: var(--space-1); }
+.filter[hidden] { display: none; }
+.filter-label { font-size: var(--text-xs); color: var(--faint); }
+.filter select {
+  font-family: var(--mono); font-size: var(--text-sm); min-width: 16ch;
+  background: var(--inset); color: var(--text); border: 1px solid var(--input);
+  border-radius: var(--radius-md); padding: 6px 10px;
+}
+.filter select:disabled { opacity: 0.45; cursor: not-allowed; }
+.filter-row .chiphint { flex-basis: 100%; margin: 0; }
+@media (max-width: 480px) { .filter { flex: 1 1 100%; } .filter select { width: 100%; } }
 
 .leader { width: 100%; border-collapse: collapse; font-size: var(--text-xs); min-width: 1080px; }
 .leader th, .leader td { padding-right: 9px; }
@@ -1565,26 +1575,18 @@ body[data-stats="off"] [data-stats-link] { display: none; }
 
     <div class="baseline" id="lb-baseline"></div>
 
-    <div class="filters">
-      <div class="chipgroup" role="group" aria-label="Filter by position">
-        <span class="chiplabel" aria-hidden="true">Position</span>
-        <span class="chipslot" id="lb-rolechips"></span>
-      </div>
-      <div class="chipgroup" role="group" aria-label="Filter by team">
-        <span class="chiplabel" aria-hidden="true">Team</span>
-        <span class="chipslot" id="lb-teamchips"></span>
-      </div>
-      <div class="chipgroup" role="group" aria-label="Filter by style">
-        <span class="chiplabel" aria-hidden="true">Style</span>
-        <span class="chipslot" id="lb-stylechips"></span>
-      </div>
-      <div class="chipgroup" role="group" aria-label="Filter by map">
-        <span class="chiplabel" aria-hidden="true">Map</span>
-        <span class="chipslot" id="lb-mapchips"></span>
-        <span class="chiphint" id="lb-maphint" hidden>per-day only &mdash; map
-          splits aren't recorded across days, so pick Saturday or Sunday to use
-          them</span>
-      </div>
+    <div class="filters filter-row">
+      <label class="filter"><span class="filter-label">Position</span>
+        <select id="lb-rolechips"></select></label>
+      <label class="filter"><span class="filter-label">Team</span>
+        <select id="lb-teamchips"></select></label>
+      <label class="filter"><span class="filter-label">Style</span>
+        <select id="lb-stylechips"></select></label>
+      <label class="filter"><span class="filter-label">Map</span>
+        <select id="lb-mapchips"></select></label>
+      <p class="chiphint" id="lb-maphint" hidden>Map boards are per day: map
+        splits aren't recorded across days, so pick Saturday or Sunday to use
+        them.</p>
     </div>
 
     <div class="panel">
@@ -1617,7 +1619,7 @@ body[data-stats="off"] [data-stats-link] { display: none; }
       HUD columns as close, not exact. On the weekend view, counts are the two days
       summed, the streak is the better day's run, and rates are recomputed from the
       summed totals.</p>
-    <p class="status-foot"><b>Map boards</b> (a map chip on a day view) are rated
+    <p class="status-foot"><b>Map boards</b> (a map picked on a day view) are rated
       against that day's baselines with the breaks term omitted &mdash; breaks aren't
       recorded per map &mdash; and the remaining five weights renormalized; they also
       drop the per-match and per-half rates, grenade kills, breaks and the detail
@@ -1987,15 +1989,26 @@ field counts as pushing rather than failing:</span>
         "position by position, within this view only."));
     }
 
-    // ---- filter chips ----
-    function chip(label, pressed, onClick) {
-      var b = el("button", "chip", label);
-      b.setAttribute("aria-pressed", String(pressed));
-      b.addEventListener("click", onClick);
-      return b;
+    // ---- filters: one select per facet, all in one row ----
+    // Each list's counts respect the OTHER filters, so the numbers always
+    // describe what picking would actually show.
+    function fill(sel, allLabel, items, current, onPick) {
+      sel.textContent = "";
+      var all = el("option", null, allLabel);
+      all.value = "";
+      sel.appendChild(all);
+      items.forEach(function (it) {
+        var o = el("option", null, it[1]);
+        o.value = it[0];
+        if (it[0] === current) o.selected = true;
+        sel.appendChild(o);
+      });
+      if (current === null) all.selected = true;
+      sel.onchange = function () {
+        onPick(sel.value === "" ? null : sel.value);
+        state.showAll = false; render();
+      };
     }
-    // Each chip row's counts respect the OTHER filters, so the numbers always
-    // describe what clicking would actually show.
     function counts(skip) {
       var c = {};
       baseRows().forEach(function (r) {
@@ -2008,45 +2021,27 @@ field counts as pushing rather than failing:</span>
       return c;
     }
     function renderRoleChips() {
-      elRole.textContent = "";
       var c = counts("role");
-      elRole.appendChild(chip("All positions", state.role === null, function () {
-        state.role = null; state.showAll = false; render();
-      }));
-      ROLE_ORDER.forEach(function (role) {
-        elRole.appendChild(chip(role + " " + (c[role] || 0), state.role === role, function () {
-          state.role = state.role === role ? null : role; state.showAll = false; render();
-        }));
-      });
+      fill(elRole, "All positions", ROLE_ORDER.map(function (role) {
+        return [role, role + " (" + (c[role] || 0) + ")"];
+      }), state.role, function (v) { state.role = v; });
     }
     function renderTeamChips() {
-      elTeam.textContent = "";
       var c = counts("team");
-      elTeam.appendChild(chip("All teams", state.team === null, function () {
-        state.team = null; state.showAll = false; render();
-      }));
-      TEAMS.forEach(function (t) {
-        var b = chip(t[1] + " " + (c[t[0]] || 0), state.team === t[0], function () {
-          state.team = state.team === t[0] ? null : t[0]; state.showAll = false; render();
-        });
-        b.title = t[0];
-        elTeam.appendChild(b);
-      });
+      fill(elTeam, "All teams", TEAMS.map(function (t) {
+        return [t[0], t[1] + " (" + (c[t[0]] || 0) + ")"];
+      }), state.team, function (v) { state.team = v; });
     }
     function renderStyleChips() {
-      elStyle.textContent = "";
       var c = counts("arch");
-      elStyle.appendChild(chip("All styles", state.arch === null, function () {
-        state.arch = null; state.showAll = false; render();
-      }));
-      ARCH_ORDER.forEach(function (arch) {
-        elStyle.appendChild(chip(arch + " " + (c[arch] || 0), state.arch === arch, function () {
-          state.arch = state.arch === arch ? null : arch; state.showAll = false; render();
-        }));
-      });
+      fill(elStyle, "All styles", ARCH_ORDER.map(function (arch) {
+        return [arch, arch + " (" + (c[arch] || 0) + ")"];
+      }), state.arch, function (v) { state.arch = v; });
+    }
+    function mapItems(maps) {
+      return maps.map(function (m) { return [m, m.replace(/^dod_/, "")]; });
     }
     function renderMapChips() {
-      elMap.textContent = "";
       if (isWeekend()) {
         // Disabled, not hidden: the control would otherwise appear to vanish.
         // Map splits are recorded per day; there is no cross-day aggregation.
@@ -2056,29 +2051,15 @@ field counts as pushing rather than failing:</span>
             if (union.indexOf(m) === -1) union.push(m);
           });
         });
-        var all = chip("All maps", true, function () {});
-        all.disabled = true;
-        elMap.appendChild(all);
-        union.forEach(function (m) {
-          var b = chip(m.replace(/^dod_/, ""), false, function () {});
-          b.disabled = true;
-          b.title = "Map boards are per-day \u2014 pick Saturday or Sunday to see " +
-                    m.replace(/^dod_/, "");
-          elMap.appendChild(b);
-        });
+        fill(elMap, "All maps", mapItems(union), null, function () {});
+        elMap.disabled = true;
         elMapHint.hidden = false;
         return;
       }
+      elMap.disabled = false;
       elMapHint.hidden = true;
-      var maps = Object.keys(LD.days[state.view].maps || {});
-      elMap.appendChild(chip("All maps", state.map === null, function () {
-        state.map = null; state.showAll = false; render();
-      }));
-      maps.forEach(function (m) {
-        elMap.appendChild(chip(m.replace(/^dod_/, ""), state.map === m, function () {
-          state.map = state.map === m ? null : m; state.showAll = false; render();
-        }));
-      });
+      fill(elMap, "All maps", mapItems(Object.keys(LD.days[state.view].maps || {})),
+           state.map, function (v) { state.map = v; });
     }
 
     // ---- cells ----
@@ -2133,7 +2114,7 @@ field counts as pushing rather than failing:</span>
       c2.appendChild(el("p", "hint mt8", "Position: " + row.role + " (" +
         (row.rs === "inferred" ? "read from class play" : "named by staff") + ")"));
       // Style left the board for the detail panel, and its explanation came
-      // with it — the chip row filters on these words, so they still need a
+      // with it — the Style filter uses these words, so they still need a
       // place that says what they mean.
       var sp = el("p", "hint mt8");
       var sbtn = el("button", "sortbtn");
@@ -2582,19 +2563,13 @@ field counts as pushing rather than failing:</span>
 
     <div class="baseline" id="baseline-25"></div>
 
-    <div class="filters">
-      <div class="chipgroup" role="group" aria-label="Filter by position">
-        <span class="chiplabel" aria-hidden="true">Position</span>
-        <span class="chipslot" id="rolechips-25"></span>
-      </div>
-      <div class="chipgroup" role="group" aria-label="Filter by team">
-        <span class="chiplabel" aria-hidden="true">Team</span>
-        <span class="chipslot" id="teamchips-25"></span>
-      </div>
-      <div class="chipgroup" role="group" aria-label="Filter by map">
-        <span class="chiplabel" aria-hidden="true">Map</span>
-        <span class="chipslot" id="mapchips-25"></span>
-      </div>
+    <div class="filters filter-row">
+      <label class="filter"><span class="filter-label">Position</span>
+        <select id="rolechips-25"></select></label>
+      <label class="filter"><span class="filter-label">Team</span>
+        <select id="teamchips-25"></select></label>
+      <label class="filter"><span class="filter-label">Map</span>
+        <select id="mapchips-25"></select></label>
     </div>
 
     <div class="panel">
@@ -3093,7 +3068,7 @@ function buildStatsBoard(CFG) {
   var DATA = CFG.data;
   var COEFF = DATA.coeff || { flag: 0.25, div: 2.25 };
   var ROLE_ORDER = ["Rifle", "Heavy", "3rd", "Sniper"];
-  // final-standings order; short labels keep the chip row on one breath.
+  // final-standings order; short labels keep the Team list narrow.
   // Every player row carries tm (joined steam_id -> player_teams.json).
   var TEAMS = CFG.teams || [
     ["North Atlantic Treaty Org", "NATO"],
@@ -3212,69 +3187,61 @@ function buildStatsBoard(CFG) {
     elBaseline.appendChild(el("span", "hint", "KTPR normalizes every player below against these numbers — and only these."));
   }
 
-  function chip(label, pressed, onClick) {
-    var b = el("button", "chip", label);
-    b.setAttribute("aria-pressed", String(pressed));
-    b.addEventListener("click", onClick);
-    return b;
+  // One select per facet, all in one row.
+  function fill(sel, allLabel, items, current, onPick) {
+    sel.textContent = "";
+    var all = el("option", null, allLabel);
+    all.value = "";
+    sel.appendChild(all);
+    items.forEach(function (it) {
+      var o = el("option", null, it[1]);
+      o.value = it[0];
+      if (it[0] === current) o.selected = true;
+      sel.appendChild(o);
+    });
+    if (current === null) all.selected = true;
+    sel.onchange = function () {
+      onPick(sel.value === "" ? null : sel.value);
+      state.showAll = false; render();
+    };
   }
 
-  // Each chip row's counts respect the OTHER filter, so the numbers always
-  // describe what clicking would actually show.
+  // Each list's counts respect the OTHER filter, so the numbers always
+  // describe what picking would actually show.
   function renderRoleChips(day) {
-    elRoleChips.textContent = "";
     var base = state.map !== null ? day.maps[state.map] : day.players;
     var counts = {};
     base.forEach(function (r) {
       if (state.team !== null && r.tm !== state.team) return;
       counts[r.role] = (counts[r.role] || 0) + 1;
     });
-    elRoleChips.appendChild(chip("All positions", state.role === null, function () {
-      state.role = null; state.showAll = false; render();
-    }));
-    ROLE_ORDER.forEach(function (role) {
-      elRoleChips.appendChild(chip(role + " " + (counts[role] || 0), state.role === role, function () {
-        state.role = role; state.showAll = false; render();
-      }));
-    });
+    fill(elRoleChips, "All positions", ROLE_ORDER.map(function (role) {
+      return [role, role + " (" + (counts[role] || 0) + ")"];
+    }), state.role, function (v) { state.role = v; });
   }
 
   function renderTeamChips(day) {
-    elTeamChips.textContent = "";
     var base = state.map !== null ? day.maps[state.map] : day.players;
     var counts = {};
     base.forEach(function (r) {
       if (state.role !== null && r.role !== state.role) return;
       counts[r.tm] = (counts[r.tm] || 0) + 1;
     });
-    elTeamChips.appendChild(chip("All teams", state.team === null, function () {
-      state.team = null; state.showAll = false; render();
-    }));
-    TEAMS.forEach(function (t) {
-      var b = chip(t[1] + " " + (counts[t[0]] || 0), state.team === t[0], function () {
-        state.team = t[0]; state.showAll = false; render();
-      });
-      b.title = t[0];
-      elTeamChips.appendChild(b);
-    });
+    fill(elTeamChips, "All teams", TEAMS.map(function (t) {
+      return [t[0], t[1] + " (" + (counts[t[0]] || 0) + ")"];
+    }), state.team, function (v) { state.team = v; });
   }
 
   function renderChips(day) {
-    elChips.textContent = "";
-    // A filter offering only "All maps" filters nothing — 2025 records stage
-    // totals, not per-map splits, so the whole group goes away.
-    var group = elChips.closest(".chipgroup");
+    // A filter offering only "All maps" filters nothing: 2025 records stage
+    // totals, not per-map splits, so the whole control goes away.
+    var group = elChips.closest(".filter");
     var haveMaps = Object.keys(day.maps || {}).length > 0;
     if (group) group.hidden = !haveMaps;
-    if (!haveMaps) return;
-    elChips.appendChild(chip("All maps", state.map === null, function () {
-      state.map = null; state.showAll = false; render();
-    }));
-    Object.keys(day.maps).forEach(function (m) {
-      elChips.appendChild(chip(m.replace(/^dod_/, ""), state.map === m, function () {
-        state.map = m; state.showAll = false; render();
-      }));
-    });
+    if (!haveMaps) { elChips.textContent = ""; return; }
+    fill(elChips, "All maps", Object.keys(day.maps).map(function (m) {
+      return [m, m.replace(/^dod_/, "")];
+    }), state.map, function (v) { state.map = v; });
   }
 
   function rolePill(row) {
