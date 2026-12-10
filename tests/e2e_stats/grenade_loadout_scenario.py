@@ -20,6 +20,13 @@ Two legs, each judged from the `[GD]` lines and Loadout's own debug line
      grenade is held until the task has run. Count must be configured - throws.
      1.0.12 and 1.0.13 both refund it.
 
+  c  a measurement, not a regression check: how soon after dod_client_spawn does a
+     count written with dodx_set_grenade_ammo stick? Loadout is switched off for the
+     leg; one bot is killed once per offset (the spawn frame, the next frame, 0.1 s
+     and Loadout's shipped 0.5 s as the control), the drive writes a count different
+     from the class default and reads it back a second later. The shortest offset
+     that sticks is what Loadout's delay could shrink to.
+
 Verdicts: `ok`; `regression` (the leg ran as designed and the count is wrong);
 `not_exercised` (no throw, no respawn, the detonation or throw landed outside the
 window, a production Loadout for leg b). `not_exercised` is never a pass.
@@ -47,6 +54,9 @@ LEG_TIMEOUT = 420.0
 
 _KV = re.compile(r"(\w+)=(-?[0-9.]+)")
 _LOADOUT = re.compile(r"\[KTPGrenadeLoadout\] Player (\d+): (.*)")
+C_OFFSETS = (0.0, -1.0, 0.1, 0.5)
+C_CONTROL = 0.5
+_C_LABEL = {0.0: "spawn frame", -1.0: "next frame", 0.1: "0.1 s", 0.5: "0.5 s"}
 
 
 def _leg(name: str, status: str, detail: str, **extra) -> dict:
@@ -66,6 +76,9 @@ def judge_leg(body: str, leg: str) -> dict:
             if marker in lines[i]:
                 return i
         return -1
+
+    if leg == "c":
+        return judge_leg_c(lines)
 
     begin = first("[GD] BEGIN")
     end = first("[GD] END", max(begin, 0))
@@ -135,6 +148,44 @@ def judge_leg(body: str, leg: str) -> dict:
                 f"{ammo}", **facts)
 
 
+def judge_leg_c(lines: list[str]) -> dict:
+    """Pure: the write-delay measurement from the drive's WRITE and SAMPLE lines."""
+    if not any("[GD] BEGIN leg=c" in l for l in lines) or not any("[GD] END leg=c" in l for l in lines):
+        return _leg("c", "pipeline", "the grenade drive did not log BEGIN..END for leg c")
+    writes = [dict(_KV.findall(l.split("[GD] WRITE", 1)[1])) for l in lines if "[GD] WRITE leg=c" in l]
+    samples = []
+    for line in lines:
+        if "[GD] SAMPLE leg=c" not in line:
+            continue
+        kv = dict(_KV.findall(line.split("[GD] SAMPLE", 1)[1]))
+        samples.append({"offset": float(kv["offset"]), "since_spawn": float(kv["since_spawn"]),
+                        "before": int(kv["before"]), "target": int(kv["target"]),
+                        "ammo": int(kv["ammo"]), "stuck": kv["stuck"] == "1"})
+    for w in writes:
+        if w.get("ok") != "1":
+            return _leg("c", "not_exercised", f"dodx_set_grenade_ammo refused a write: {w}",
+                        samples=samples)
+    if [s["offset"] for s in samples] != list(C_OFFSETS):
+        return _leg("c", "not_exercised",
+                    f"{len(samples)} of {len(C_OFFSETS)} samples were taken", samples=samples)
+    for s in samples:
+        if s["before"] == s["target"]:
+            return _leg("c", "not_exercised",
+                        f"a sample wrote the class default, so it cannot tell: {s}", samples=samples)
+    shortest = next((s["offset"] for s in samples if s["stuck"]), None)
+    facts = {"samples": samples,
+             "shortest_sticking": _C_LABEL[shortest] if shortest is not None else None}
+    table = ", ".join(f"{_C_LABEL[s['offset']]} {'sticks' if s['stuck'] else 'lost'}"
+                      for s in samples)
+    control = next(s for s in samples if s["offset"] == C_CONTROL)
+    if not control["stuck"]:
+        return _leg("c", "regression",
+                    f"a count written {_C_LABEL[C_CONTROL]} after spawn, Loadout's shipped "
+                    f"delay, did not stick ({table})", **facts)
+    return _leg("c", "ok", f"{table}; shortest that sticks: {facts['shortest_sticking']}",
+                **facts)
+
+
 def judge(legs: list[dict]) -> dict:
     statuses = [leg["status"] for leg in legs]
     status = ("regression" if "regression" in statuses
@@ -158,7 +209,7 @@ def _run_leg(handle, log_path: Path, leg: str) -> dict:
 
 def run(handle, log_path: Path) -> dict:
     legs = []
-    for leg in ("a", "b"):
+    for leg in ("a", "b", "c"):
         try:
             legs.append(_run_leg(handle, log_path, leg))
         except Exception as exc:  # noqa: BLE001
