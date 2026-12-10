@@ -403,6 +403,32 @@ blob you are holding.
 relative walk-up from the test file, so they exercise whichever checkout they happen to sit in: a stale tree
 tests its own stale script and passes. `ktp-ac-retention.sh` has no test at all.
 
+### tick-ab-arm.py
+Applies or reverts one arm of the `sys_ticrate` A/B (1500 vs 667) on one named instance, for the
+hit-registration experiment. It edits only that instance's `serverfiles/dod/configs/ab_local.cfg`, which
+`dodserver.cfg` execs after its own `sys_ticrate 1500`, so the arm holds across every `changelevel`.
+Never `distribute/`, and never an rcon set.
+
+- Dry run by default; `--apply` writes. Prints a `LEDGER tick-ab ...` line either way for the board and
+  `NEIN-DEPLOY.md`.
+- The 667 arm is the control file plus one line in the file's own line ending; reverting must md5 back to
+  `--base-md5` (default: the control measured on 2026-12-10). Any other difference refuses.
+- Refuses on an open `ktp_ac_match_index` row for the endpoint (read as `ktp_ro`), on a failed rcon read
+  (never read as 0), on `sv_unlag_estimator` not 0 in the file or live, and from 02:45 to 03:15 ET.
+- rcon is used for cvar reads only, with the password read from the instance's `dodserver.cfg` and never
+  printed. Backup goes to `~/tick-ab-backups/` on the game host, outside the game tree.
+- The value takes effect at the next map change; the 03:00 nightly starts the instance on it.
+
+```bash
+python scripts/tick-ab-arm.py --host denver --port 27015 --arm 667            # dry run
+python scripts/tick-ab-arm.py --host denver --port 27015 --arm 667 --apply    # write
+python scripts/tick-ab-arm.py --host denver --port 27015 --arm 1500 --apply   # revert
+```
+
+**SC-M02 exception.** `tests/config_parse/test_dodserver_cfg.py` pins `sys_ticrate 1500` to `-absgrid`
+in the repo's templates. A 667 arm on a live instance is a ruled exception for the A/B's duration; the
+test reads templates only and is unchanged.
+
 ### deploy-to-fleet.py
 Raw push, no gates — `stage-wave.py` (above) is the normal entry point. Local-to-fleet artifact push as `.new` files; nightly `ktp-scheduled-restart.sh` (above) auto-swaps them in. Closes the local-build → fleet-SCP gap discovered 2026-05-20. No `.example` template needed — the SSH password is resolved from `$KTP_FLEET_SSH_PASSWORD` or `~/.ktp_fleet_ssh_password` (never hardcoded; the pre-2026-05-31 `ktp` value was leaked in this public repo and rotated — do not document credential values here).
 

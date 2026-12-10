@@ -254,7 +254,12 @@ def test_sys_ticrate_matches_the_profiles_launch_flags(label, cfg, sources):
     the Host_FilterTime gate rejects ~31% of grid frames (~690 fps); at 1500
     they all pass (~1000 fps). Without `-absgrid` the gate is the limiter and
     1000 is the setting. Pinning one number for every profile got this wrong
-    in both directions."""
+    in both directions.
+
+    Ruled exception: during the hit-registration tick A/B, instances in the
+    667 arm run `sys_ticrate 667` with `-absgrid`, set per instance in
+    ab_local.cfg by scripts/tick-ab-arm.py. This test reads only the repo's
+    templates, which stay at 1500, so it neither sees nor flags those arms."""
     lines = [(src, toks) for src in sources for toks in _launch_lines(src)]
     if not lines:
         pytest.fail(
