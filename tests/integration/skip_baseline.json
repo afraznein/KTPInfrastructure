@@ -31,6 +31,14 @@
     {
       "nodeid": "tests/integration/test_file_checker_sound_entries.py::test_bare_sound_entries_are_enforced_and_prefixed_ones_are_not",
       "reason": "OWED: needs KTPFileChecker 2.11+ on the runner for the per-map 'N listed, M enforced' coverage line (afraznein/KTPFileChecker#14); ktp_file.amxx is fleet-mirrored and the fleet runs 2.10. Skips with the version it found. Remove when the runner carries 2.11+."
+    },
+    {
+      "nodeid": "tests/integration/test_match_flow_h2_finalize.py::test_reload_finalizes_from_the_saved_base",
+      "reason": "OWED: needs the KTP_TEST_MODE KTPMatchHandler build 0.10.201+ (_ktp_h2b, afraznein/KTPMatchHandler#88) staged on the runner; the stage manifest pin gates it. Remove when that build is staged."
+    },
+    {
+      "nodeid": "tests/integration/test_match_flow_h2_finalize.py::test_reload_without_a_saved_base_refuses_a_result",
+      "reason": "OWED: needs the KTP_TEST_MODE KTPMatchHandler build 0.10.201+ (_ktp_h2b, afraznein/KTPMatchHandler#88) staged on the runner; the stage manifest pin gates it. Remove when that build is staged."
     }
   ]
 }
