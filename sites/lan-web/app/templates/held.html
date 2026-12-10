@@ -16,7 +16,7 @@
       <h1 class="chapter-title">{{ held_title }}</h1>
     </header>
     <div class="chapter-body">
-      <p>Not open yet. {{ held_what }} for {{ edition_name() }} will appear here once the event schedule is set.</p>
+      <p>{% if held_note %}{{ held_note }}{% else %}Not open yet. {{ held_what }} for {{ edition_name() }} will appear here once the event schedule is set.{% endif %}</p>
     </div>
   </section>
   {% endif %}

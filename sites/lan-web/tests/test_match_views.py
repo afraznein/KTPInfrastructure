@@ -283,3 +283,11 @@ def test_the_phone_list_holds_every_series_once_for_any_field(client, fake_db, n
     _field(fake_db, n)
     page = client.get("/bracket").text
     assert page.count('<li class="bkt-li">') == len(bracket.layout_for(n)["matches"])
+
+
+def test_team_and_schedule_offer_a_calendar_subscription(client, roster):
+    page = client.get("/team/101").text
+    assert 'href="webcal://testserver/team/101.ics">Subscribe to matches</a>' in page
+    assert 'href="http://testserver/team/101.ics">or download the file</a>' in page
+    page = client.get("/schedule").text
+    assert 'href="webcal://testserver/schedule.ics">Subscribe to the schedule</a>' in page
