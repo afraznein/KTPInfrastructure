@@ -70,6 +70,7 @@ def test_the_schedule_marks_now_and_next_and_folds_finished_rounds(client, fake_
     assert re.search(r'<details class="sched-round-block sched-done" id="round-1">\s*'
                      r'<summary class="sched-round"><h3>Round 1', html)
     assert html.count('class="sched-round-block sched-done"') == 1
+    assert html.count("</details>") >= 1 and "&lt;/" not in html
     assert re.search(r'id="round-2">\s*<div class="sched-round">\s*<h3>Round 2[^<]*</h3>'
                      r'<span class="sched-mark now">Now</span>', html)
     assert re.search(r'<h3>Round 3[^<]*</h3><span class="sched-mark">Next</span>', html)

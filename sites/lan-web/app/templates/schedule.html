@@ -84,7 +84,7 @@
           {% endfor %}
           </tbody>
         </table>
-      {{ '</details>' if state == 'done' else '</article>' }}
+      {% if state == 'done' %}</details>{% else %}</article>{% endif %}
 {%- endmacro %}
 {% block content %}
   <div id="communique" class="chapter-body sched-page">
