@@ -193,6 +193,8 @@ def test_an_unknown_match_records_nothing(client, desk):
 
 def test_a_captain_still_cannot_report_a_scoreless_result(client, desk):
     desk.add("FROM lan_bracket WHERE edition=%s LIMIT 1", None)
+    from test_any_field_pages import _field
+    _field(desk, 10)  # the refusal re-renders the schedule page
     sign_in(client, CAPTAIN)
     r = client.post("/schedule/report", data={"match_id": "7", "score_a": "", "score_b": ""},
                     follow_redirects=False)

@@ -21,4 +21,10 @@ KTP_TIER2_WATCH_PREPROD=0
 # Count only this runner's listener. A bare `Runner.Listener` also matches every
 # other runner registered on the box and reads as a DUPLICATE alert.
 KTP_TIER2_LISTENER_PATTERN=/opt/ktp-tier2-runner/actions-runner/bin/Runner.Listener
+
+# Every tier-2 runner, as name:dir[:optional]. Each gets its own service, listener
+# and last-job check, because they share one run marker. The second runner is
+# optional: it is skipped until its .runner file exists, so this line can go in
+# before it is installed.
+KTP_TIER2_RUNNERS=ktp-tier2-neindataatl:/opt/ktp-tier2-runner/actions-runner ktp-tier2-neindataatl-2:/opt/ktp-tier2-runner/actions-runner-2:optional
 0 */6 * * *  root  /usr/local/bin/ktp-tier2-heartbeat.sh >> /var/log/ktp-tier2-heartbeat.log 2>&1
