@@ -90,7 +90,7 @@ def test_the_venue_is_spelled_one_way():
     assert hits == []
 
 
-def test_the_staff_row_keeps_the_page_side_padding():
+def test_the_staff_sidebar_sits_beside_the_page_body():
     css = (APP / "static" / "site.css").read_text(encoding="utf-8")
-    rule = re.search(r"nav\.staffnav \.row \{([^}]*)\}", css).group(1)
-    assert "padding-block: 8px" in rule and "padding: 8px 0" not in rule
+    rule = re.search(r"\.staff-shell \{([^}]*)\}", css).group(1)
+    assert "grid-template-columns: 200px" in rule

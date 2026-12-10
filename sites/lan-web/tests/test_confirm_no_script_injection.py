@@ -105,7 +105,7 @@ def test_admin_team_delete_prompt_carries_the_name_as_data(client, fake, name):
     fake.all.append(("FROM lan_teams WHERE edition", [
         {"id": 5, "name": name, "tag": None, "seed": None, "registered_by": None, "approved_at": None}]))
     _as_staff(client, fake)
-    r = client.get("/admin")
+    r = client.get("/admin/rosters")
     assert r.status_code == 200
     page = Page(r.text)
     _no_code_carries(page)
@@ -116,7 +116,7 @@ def test_admin_team_delete_prompt_carries_the_name_as_data(client, fake, name):
 def test_admin_staff_revoke_prompt_carries_the_label_as_data(client, fake, name):
     _as_staff(client, fake, [{"discord_id": STAFF, "label": "staff"},
                              {"discord_id": OTHER, "label": name}])
-    r = client.get("/admin")
+    r = client.get("/admin/staff-access")
     assert r.status_code == 200
     page = Page(r.text)
     _no_code_carries(page)
@@ -128,7 +128,7 @@ def test_master_revoke_prompt_keeps_its_line_breaks(client, fake, monkeypatch):
                         replace(config.settings, master_admin_discord_ids=frozenset({OTHER})))
     _as_staff(client, fake, [{"discord_id": STAFF, "label": "staff"},
                              {"discord_id": OTHER, "label": "Able"}])
-    page = Page(client.get("/admin").text)
+    page = Page(client.get("/admin/staff-access").text)
     assert ("Revoke staff access for Able?\n\nThey are a MASTER — this also takes away "
             "the authority to publish an award.") in page.confirms
 
@@ -138,7 +138,7 @@ def test_the_raw_attribute_is_html_escaped(client, fake):
         {"id": 5, "name": HOSTILE[1], "tag": None, "seed": None, "registered_by": None,
          "approved_at": None}]))
     _as_staff(client, fake)
-    text = client.get("/admin").text
+    text = client.get("/admin/rosters").text
     assert 'data-confirm="Delete O&#39;Brien &lt;img src=x onerror=alert(1)&gt; and its roster?"' in text
 
 

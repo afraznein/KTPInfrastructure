@@ -78,7 +78,9 @@ def admin_page(client, monkeypatch):
 
 
 def test_admin_opens_with_the_run_sheet(admin_page):
-    assert admin_page.index('id="run-sheet"') < admin_page.index('id="event-control"')
+    assert 'id="run-sheet"' in admin_page
+    assert "<table" not in admin_page.split('id="run-sheet"')[0]
+    assert '<details class="unit-card adm-team"' not in admin_page   # rosters have their own page
     assert admin_page.count('aria-current="step"') == 1
 
 

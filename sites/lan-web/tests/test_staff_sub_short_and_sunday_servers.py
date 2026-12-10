@@ -56,7 +56,7 @@ def test_a_captain_cannot_also_be_a_substitute(staff, sdb, lone_team):
 
 def test_the_staff_form_offers_the_box():
     from pathlib import Path
-    tpl = (Path(__file__).resolve().parents[1] / "app" / "templates" / "admin.html").read_text(encoding="utf-8")
+    tpl = (Path(__file__).resolve().parents[1] / "app" / "templates" / "admin_rosters.html").read_text(encoding="utf-8")
     form = re.search(r"<form[^>]*admin_player_add.*?</form>", tpl, re.S).group(0)
     assert 'name="is_sub"' in form and 'name="is_captain"' in form
     assert "{% elif p.is_sub %}<strong>SUB</strong>" in tpl

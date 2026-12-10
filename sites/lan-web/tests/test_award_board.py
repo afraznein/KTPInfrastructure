@@ -248,7 +248,7 @@ def test_both_flags_have_a_toggle_on_the_admin_home(client, board_db, monkeypatc
     page = client.get("/admin").text
     for flag in ("stats_published", "awards_published"):
         assert f'name="flag" value="{flag}"' in page
-    assert "Staff action log" in page
+    assert ">Staff log</a>" in page
 
 
 def _admin_page(client, board_db, monkeypatch):
@@ -259,7 +259,7 @@ def _admin_page(client, board_db, monkeypatch):
     monkeypatch.setattr(bracket, "bracket_exists", lambda: False)
     board_db.add("FROM lan_teams WHERE edition=%s ORDER BY", [])
     board_db.add("SELECT p.discord_id, p.display_name", [])
-    return client.get("/admin").text
+    return client.get("/admin/staff-access").text
 
 
 def test_the_staff_table_marks_a_master(client, board_db, monkeypatch):

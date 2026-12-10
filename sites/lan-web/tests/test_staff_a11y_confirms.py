@@ -103,16 +103,30 @@ class Seeded:
         self.writes.extend(s for s, _ in statements)
 
 
-@pytest.fixture
-def admin_page(client, monkeypatch):
+def _staff_get(client, monkeypatch, path):
     s = Seeded()
     for fn in ("query_one", "query_all", "execute", "execute_all"):
         monkeypatch.setattr(db, fn, getattr(s, fn))
     monkeypatch.setattr(sched, "get_matches", lambda *a: [])
     sign_in(client, STAFF)
-    r = client.get("/admin")
+    r = client.get(path)
     assert r.status_code == 200, r.text[:300]
     return r.text
+
+
+@pytest.fixture
+def admin_page(client, monkeypatch):
+    return _staff_get(client, monkeypatch, "/admin")
+
+
+@pytest.fixture
+def rosters_page(client, monkeypatch):
+    return _staff_get(client, monkeypatch, "/admin/rosters")
+
+
+@pytest.fixture
+def access_page(client, monkeypatch):
+    return _staff_get(client, monkeypatch, "/admin/staff-access")
 
 
 def _form(html, action):
@@ -121,15 +135,15 @@ def _form(html, action):
     return m.group(0)
 
 
-def test_remove_player_asks_and_warns_about_a_captain(admin_page):
-    forms = re.findall(r'<form[^>]*action="[^"]*/admin/player/delete"[^>]*>', admin_page)
+def test_remove_player_asks_and_warns_about_a_captain(rosters_page):
+    forms = re.findall(r'<form[^>]*action="[^"]*/admin/player/delete"[^>]*>', rosters_page)
     assert len(forms) == 2 and all("data-confirm=" in f for f in forms)
     assert any("CAPTAIN" in f and "fixture_cpt" in f for f in forms)
     assert any("Remove fixture_rifle from Fixture Rangers?" in f for f in forms)
 
 
-def test_make_captain_asks_first(admin_page):
-    assert "data-confirm=\"Make fixture_rifle the captain of Fixture Rangers?" in _form(admin_page, "/admin/player/captain")
+def test_make_captain_asks_first(rosters_page):
+    assert "data-confirm=\"Make fixture_rifle the captain of Fixture Rangers?" in _form(rosters_page, "/admin/player/captain")
 
 
 def test_every_publish_toggle_asks_and_names_what_it_shows(admin_page):
@@ -138,10 +152,10 @@ def test_every_publish_toggle_asks_and_names_what_it_shows(admin_page):
     assert any("Publish the Saturday schedule" in f for f in forms)
 
 
-def test_grant_staff_asks_first(admin_page):
-    assert admin_page.count('data-confirm="Give this') >= 1
+def test_grant_staff_asks_first(access_page):
+    assert access_page.count('data-confirm="Give this') >= 1
 
 
-def test_each_roster_is_a_closed_disclosure(admin_page):
-    assert '<details class="unit-card adm-team"' in admin_page
-    assert "fixture_rifle" in admin_page          # still on the page, just folded
+def test_each_roster_is_a_closed_disclosure(rosters_page):
+    assert '<details class="unit-card adm-team"' in rosters_page
+    assert "fixture_rifle" in rosters_page          # still on the page, just folded

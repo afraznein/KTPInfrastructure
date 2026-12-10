@@ -54,7 +54,7 @@ def test_only_staff_reach_the_old_form(client, sdb, field, who):
 
 def test_the_form_no_longer_offers_the_fields_and_links_the_identity_page():
     from pathlib import Path
-    html = (Path(__file__).resolve().parent.parent / "app" / "templates" / "admin.html").read_text(
+    html = (Path(__file__).resolve().parent.parent / "app" / "templates" / "admin_rosters.html").read_text(
         encoding="utf-8")
     start = html.index("url_for('admin_player_edit')")
     form = html[start:html.index("</form>", start)]

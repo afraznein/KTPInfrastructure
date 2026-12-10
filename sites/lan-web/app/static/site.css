@@ -2,15 +2,37 @@
    last). The dossier token names the templates still write inline are aliased in
    chrome.css, so the pages can move over one at a time. */
 /* ── Chrome: section index, staff bar, announcement ─────────────────── */
-nav.staffnav { background: var(--muted); }
-nav.staffnav .row { min-height: 0; padding-block: 8px; gap: 4px 6px; }
-nav.staffnav .tag {
-  font-size: var(--text-xs); color: var(--red-soft);
-  border: 1px solid var(--red); border-radius: var(--radius-md); padding: 1px 7px; margin-right: 6px;
-}
-nav.staffnav a { font-size: var(--text-xs); color: var(--dim); border-radius: var(--radius-full); padding: 3px 11px; white-space: nowrap; }
+/* Staff pages: a sidebar of tools grouped by task beside the page body; under 1024 px
+   it folds into a "Staff tools" drawer above the body, opened by a checkbox. */
+.staff-shell { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 28px; align-items: start; }
+.staff-main { min-width: 0; }
+nav.staffnav { position: sticky; top: calc(var(--header-h, 64px) + 12px); margin-top: 16px;
+  max-height: calc(100vh - var(--header-h, 64px) - 24px); overflow-y: auto;
+  border: 1px solid var(--border); border-radius: var(--radius-xl); background: var(--muted); padding: 10px 8px; }
+nav.staffnav .staff-groups { display: grid; gap: 10px; }
+nav.staffnav .staff-group { display: flex; flex-direction: column; gap: 1px; }
+nav.staffnav .tag { font-size: var(--text-xs); color: var(--faint); text-transform: uppercase; letter-spacing: .08em; padding: 2px 10px; }
+nav.staffnav a { font-size: var(--text-sm); color: var(--dim); border-radius: var(--radius-md); padding: 4px 10px; }
 nav.staffnav a:hover { color: var(--text); }
 nav.staffnav a.on { color: var(--text); background: var(--panel-2); }
+.staff-drawer-toggle, .staff-drawer-label { display: none; }
+@media (max-width: 1023px) {
+  .staff-shell { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  nav.staffnav { position: static; padding: 0; }
+  .staff-drawer-toggle { display: block; position: absolute; opacity: 0; pointer-events: none; width: 1px; height: 1px; }
+  .staff-drawer-label { display: block; cursor: pointer; padding: 10px 14px; font-size: var(--text-sm); color: var(--text); }
+  .staff-drawer-label::after { content: " +"; color: var(--faint); }
+  .staff-drawer-toggle:checked + .staff-drawer-label::after { content: " \2212"; }
+  .staff-drawer-toggle:focus-visible + .staff-drawer-label { outline: 2px solid var(--ring); outline-offset: -2px; }
+  nav.staffnav .staff-groups { display: none; padding: 0 8px 10px; grid-template-columns: 1fr 1fr; }
+  .staff-drawer-toggle:checked ~ .staff-groups { display: grid; }
+  nav.staffnav a { padding: 8px 10px; }
+}
+/* Needs you now: one line per thing waiting, hidden at zero. */
+ul.needs-you { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 6px; }
+ul.needs-you li { padding: 8px 12px; border: 1px solid var(--border); border-left: 4px solid var(--red-soft);
+  border-radius: var(--radius-xl); background: var(--inset); }
+ul.needs-you li > a { margin-left: 8px; }
 
 .announce {
   display: flex; align-items: baseline; gap: 12px; margin-top: 16px;
@@ -216,6 +238,7 @@ ol.run-sheet { list-style: none; margin: 0 0 12px; padding: 0; display: grid; ga
 .rs-state { color: var(--dim); font-size: var(--text-sm); }
 .rs-count { font-size: var(--text-xs); color: var(--red-soft); }
 .rs-go { margin-left: auto; font-size: var(--text-sm); }
+.rs-gate { font-size: var(--text-xs); color: var(--dim); white-space: nowrap; }
 details.adm-team > summary.adm-team-sum { cursor: pointer; font-size: var(--text-base); color: var(--text); padding: 2px 0; }
 details.adm-team[open] > summary.adm-team-sum { margin-bottom: 10px; }
 
@@ -244,9 +267,7 @@ details.adm-team[open] > summary.adm-team-sum { margin-bottom: 10px; }
   table.ci-board td.ci-present::before { content: "Present "; color: var(--faint); }
   table.ci-board td.ci-status::before { content: "Team "; color: var(--faint); }
   nav.secnav a { padding: 7px 11px; }
-  /* Staff: the staff links are one scrolling line, and a roster row stacks so its actions stay on screen. */
-  nav.staffnav .row { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; }
-  nav.staffnav a { padding: 7px 11px; }
+  /* Staff: a roster row stacks so its actions stay on screen. */
   .chapter-body table.adm-roster, table.adm-roster :is(tbody, tr, td) { display: block; width: auto !important; white-space: normal; }
   table.adm-roster tr { padding: 8px 0; border-bottom: 1px solid var(--rule); }
   table.adm-roster tbody tr:last-child { border-bottom: none; }
