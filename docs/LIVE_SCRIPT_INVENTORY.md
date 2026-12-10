@@ -291,7 +291,7 @@ DRIFT 1, TEMPLATED 1, EXTERNAL 5, MATCH 164 (11 of them RETIRED).
 - `/opt/lan-web/app/report_stats.py` `205792f8` = `KTPInfrastructure:sites/lan-web/app/report_stats.py` @ `1f0cf41b1a` (new row; deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07); SUPERSEDED by the philly-2027 edition key rename (#1090) until it is deployed and re-read on the host
 - `/opt/lan-web/app/result_flags.py` `962c11c9` = `KTPInfrastructure:sites/lan-web/app/result_flags.py` @ `7f40a0ba42` (new row; deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07)
 - `/opt/lan-web/app/roster_history.py` `a7daab82` = `KTPInfrastructure:sites/lan-web/app/roster_history.py` @ `1bcb14fd11` (new row; deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07)
-- `/opt/lan-web/app/schedule.py` `d282d00b` = `KTPInfrastructure:sites/lan-web/app/schedule.py` @ `2e0b09700e` (deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07)
+- `/opt/lan-web/app/schedule.py` `d282d00b` = `KTPInfrastructure:sites/lan-web/app/schedule.py` @ `2e0b09700e` (deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07); SUPERSEDED by the strength-of-schedule rework for any even field (twelve-team draws) until it is deployed and re-read on the host
 - `/opt/lan-web/app/security.py` `768fd074` = `KTPInfrastructure:sites/lan-web/app/security.py` @ `62c03e2cd8` (new row; deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07)
 - `/opt/lan-web/app/seeding.py` `efaa6bd3` = `KTPInfrastructure:sites/lan-web/app/seeding.py` @ `b4545b48db` (deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07)
 - `/opt/lan-web/app/sheet.py` `9b833f57` = `KTPInfrastructure:sites/lan-web/app/sheet.py` @ `f36b49e560` (new row; deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07)
@@ -310,7 +310,7 @@ DRIFT 1, TEMPLATED 1, EXTERNAL 5, MATCH 164 (11 of them RETIRED).
 - `/opt/lan-web/tools/backfill_thumbs.py` `79033be3` = `KTPInfrastructure:sites/lan-web/tools/backfill_thumbs.py` @ `a12be3e8f9`
 - `/opt/lan-web/tools/build_lan_reports.py` `83fa9512` = `KTPInfrastructure:sites/lan-web/tools/build_lan_reports.py` @ `af6d83b3c9` (deployed 2026-12-07 from `ac5c6c60`, read 2026-12-07; new row)
 - `/opt/lan-web/tools/lan_admin.py` `a381527f` = `KTPInfrastructure:sites/lan-web/tools/lan_admin.py` @ `d8ed5e7383`
-- `/opt/lan-web/tools/load_match_scoreboard.py` `660f84a9` = `KTPInfrastructure:sites/lan-web/tools/load_match_scoreboard.py` @ `e08d1e73dd` (read 2026-12-06)
+- `/opt/lan-web/tools/load_match_scoreboard.py` `660f84a9` = `KTPInfrastructure:sites/lan-web/tools/load_match_scoreboard.py` @ `e08d1e73dd` (read 2026-12-06); SUPERSEDED by the scoreboard freeze guard (refuses an edition with a report batch or no scoreboard) until it is deployed and re-read on the host
 - `/opt/lan-web/tools/reset_for_event.py` `d0d54b9c` = `KTPInfrastructure:sites/lan-web/tools/reset_for_event.py` @ `7f40a0ba42` (read 2026-12-06)
 - `/opt/lan-web/tools/seed_awards.py` `001bed10` = `KTPInfrastructure:sites/lan-web/tools/seed_awards.py` @ `7f40a0ba42` (read 2026-12-06)
 - `/opt/support-web/app/a2s.py` `e5b7b5ab` = `KTPInfrastructure:services/support-poller/app/a2s.py` @ `be20af473a` (installed 2026-12-02)
@@ -320,7 +320,7 @@ DRIFT 1, TEMPLATED 1, EXTERNAL 5, MATCH 164 (11 of them RETIRED).
 - `/usr/local/bin/amxx_version.py` `14ab2761` = `KTPInfrastructure:scripts/amxx_version.py` @ `fb5615d5a4`
 - `/usr/local/bin/check-hltv-api-drift.py` `7e4840af` = `KTPInfrastructure:scripts/check-hltv-api-drift.py` @ `229b3c339f`
 - `/usr/local/bin/hlstatsx-ingest-monitor.py` `ebf48dfe` = `KTPInfrastructure:scripts/hlstatsx-ingest-monitor.py` @ `c66e0bf2f9` (installed 2026-12-06, read 2026-12-06)
-- `/usr/local/bin/hltv-demo-renamer.py` `ddb60a73` = `KTPInfrastructure:scripts/hltv-demo-renamer.py` @ `b5ed424b25` (installed 2026-12-05, read 2026-12-06)
+- `/usr/local/bin/hltv-demo-renamer.py` `ddb60a73` = `KTPInfrastructure:scripts/hltv-demo-renamer.py` @ `b5ed424b25` (installed 2026-12-05, read 2026-12-06); SUPERSEDED by the moved-match demo naming (#1115) until it is installed and re-read on the host
 - `/usr/local/bin/hltv-restart-all.sh` `976d7a7c` = `KTPInfrastructure:scripts/hltv-restart-all.sh` @ `0d56bb8235` (installed 2026-12-05, read 2026-12-06)
 - `/usr/local/bin/ktp-ac-retention.sh` `51db9c1b` = `KTPInfrastructure:scripts/ktp-ac-retention.sh` @ `0d56bb8235` (installed 2026-12-05, read 2026-12-06)
 - `/usr/local/bin/ktp-alert-routing.sh` `b0a0dd5b` = `KTPInfrastructure:scripts/ktp-alert-routing.sh` @ `90bbe10713`

@@ -189,7 +189,7 @@ def generate(request: Request):
 
 @router.post("/admin/schedule/set-draw", name="schedule_set_draw")
 async def set_draw(request: Request):
-    """Pick which 10-team group draw is active. Only records the preference —
+    """Pick which searched group draw is active. Only records the preference —
     'Generate schedule' still has to run to materialize it into matches."""
     auth.require_admin(request)
     f = await request.form()

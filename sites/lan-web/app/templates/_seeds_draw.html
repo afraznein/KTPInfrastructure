@@ -1,8 +1,7 @@
   {% if sos %}
-  {# Static verdict figures below are the offline result of enumerating all
-     11,180,820 legal 10-team draws (KTPInfrastructure scratch analysis); they
-     are fixed properties of the 10-team format, not per-request values. Only the
-     per-team slate table is computed live from the locked seeds. #}
+  {# Every figure here comes from the field size and the active draw: the count of
+     draws, the mean and the scale are computed per request, and whether an even
+     field is possible is proved by parity or by a searched draw. #}
   <style>
     .sos-lede { font-family: var(--serif); font-size: 18px; line-height: 1.62; color: var(--ink);
                 border-left: 3px solid var(--wsdod-blue); padding-left: 20px; margin: 0 0 28px; max-width: 66ch; }
@@ -59,19 +58,28 @@
       {# Publishes the ACTIVE draw only. The alternative draws and their scores are a
          staff decision and stay staff-side (see the is_admin Options panel) — never
          name them here, and never state this draw's merits by comparison with them. #}
-      <p class="sos-lede">Could Saturday's draw be any fairer? Command put the question to the machine.
-        Every one of the <strong>11,180,820</strong> legal ways to draw this ten-team field &mdash;
-        each team facing six of the other nine, no rematches, no top-four meeting before Round&nbsp;4 &mdash;
-        was enumerated and scored on the evenness of its schedules. A perfectly even field is provably
-        out of reach: no draw in that space gives all ten teams an identical slate. The draw that
-        was selected, and how it scores, is set out below.</p>
+      <p class="sos-lede">Could Saturday's draw be any fairer? There are
+        <strong>{{ '{:,}'.format(sos.draws) }}</strong> ways to draw this {{ sos.n }}-team field &mdash;
+        each team facing {{ sos.games }} of the other {{ sos.n - 1 }}, no rematches &mdash;
+        {% if sos.searched %}and every one of them was searched for the most even schedules, with no top-four
+        meeting before Round&nbsp;4.{% else %}and this one was built to keep the schedules as even as it could,
+        with no top-four meeting before Round&nbsp;4.{% endif %}
+        {% if sos.even_possible == false %}A perfectly even field is provably out of reach: no draw gives all
+        {{ sos.n }} teams an identical slate.
+        {% elif sos.even_possible and sos.even_costs_top4 %}A perfectly even field is possible, every slate exactly
+        {{ '%g'|format(sos.mean) }}, but not while keeping every top-four game.
+        {% elif sos.even_possible %}A perfectly even field is possible, every slate exactly
+        {{ '%g'|format(sos.mean) }}.
+        {% endif %}The draw in use, and how it scores, is set out below.</p>
 
       <div class="sos-callout">
         <h4>The draw, measured</h4>
-        Mean slate strength is fixed at <strong>33</strong> for every possible draw &mdash; only the spread moves.
-        On this one every team lands between <strong>{{ sos.min }}</strong> and <strong>{{ sos.max }}</strong>:
+        Mean slate strength is fixed at <strong>{{ '%g'|format(sos.mean) }}</strong> for every possible draw &mdash; only the spread moves.
+        {% if sos.min == sos.max %}On this one every team's slate is exactly <strong>{{ sos.min }}</strong>, on a
+        scale that runs from {{ sos.dom_min }} to {{ sos.dom_max }}.
+        {% else %}On this one every team lands between <strong>{{ sos.min }}</strong> and <strong>{{ sos.max }}</strong>:
         a gap of {{ sos.max - sos.min }} seed-points across the whole field, on a scale that runs from
-        {{ sos.dom_min }} to {{ sos.dom_max }}. Nobody runs a gauntlet and nobody coasts.
+        {{ sos.dom_min }} to {{ sos.dom_max }}.{% endif %} Nobody runs a gauntlet and nobody coasts.
         {% if sos.top4_clashes == 6 and sos.has_1v2 %}
         Every headline game survives it, too &mdash; all six meetings between the top four seeds are on the card,
         with 1&nbsp;v&nbsp;2 closing the day.
@@ -87,7 +95,7 @@
       <div class="sos-wrap">
       <table class="sos-table">
         <thead>
-          <tr><th>Seed</th><th>Team</th><th>Six opponents (by seed)</th><th class="r">Strength of schedule</th></tr>
+          <tr><th>Seed</th><th>Team</th><th>Opponents (by seed)</th><th class="r">Strength of schedule</th></tr>
         </thead>
         <tbody>
           {% for r in sos.rows %}
@@ -108,19 +116,20 @@
         </tbody>
       </table>
       </div>
-      <p class="sos-foot">Mean 33.0 &middot; range {{ sos.min }}&ndash;{{ sos.max }} on a {{ sos.dom_min }}&ndash;{{ sos.dom_max }} scale.
+      <p class="sos-foot">Mean {{ '%.1f'|format(sos.mean) }} &middot; range {{ sos.min }}&ndash;{{ sos.max }} on a {{ sos.dom_min }}&ndash;{{ sos.dom_max }} scale.
         The bar reads difficulty &mdash; a fuller bar means a tougher draw (facing lower, stronger seeds) &mdash; and is
         drawn against the full range of slates a team <em>could</em> have been dealt, so the bars sit close together
         because the slates genuinely are close together.</p>
 
-      <p class="sos-method"><b>Method.</b> Each captain ranked the other nine teams (1 = strongest); ballots
+      <p class="sos-method"><b>Method.</b> Each captain ranked the other {{ sos.n - 1 }} teams (1 = strongest); ballots
         are weighted by the ranking team's own standing and iterated to a fixed point, so stronger teams' opinions
         carry more weight (lower score = stronger = better seed). A team's strength of schedule is the sum of its
-        six opponents' seed numbers. The audit scored that figure's spread across all ten teams for every legal draw
-        &mdash; subject to the two standing rules, no rematches and no top-four meeting before Round&nbsp;4 &mdash;
-        and the draw was picked to hold that spread tight while keeping the games worth showing up for. Chasing the
-        last of the spread means giving up marquee games, and the difference it would make is smaller than a single
-        map can swing in a best-of-one.</p>
+        {{ sos.games }} opponents' seed numbers. {% if sos.searched %}The search scored that figure's spread across all
+        {{ sos.n }} teams for every legal draw &mdash; subject to the two standing rules, no rematches and no top-four
+        meeting before Round&nbsp;4 &mdash; and the draw was picked to hold that spread tight while keeping the games
+        worth showing up for. Chasing the last of the spread means giving up marquee games, and the difference it
+        would make is smaller than a single map can swing in a best-of-one.{% else %}The draw holds that spread
+        tight under the two standing rules, no rematches and no top-four meeting before Round&nbsp;4.{% endif %}</p>
 
     </div>
   </section>
@@ -128,8 +137,8 @@
 
   {% if is_admin and sched_options %}
   {# Staff-only decision panel — never gated by publish; is_admin only. Compares
-     the locked group draw against the two offline-search alternatives. Choosing
-     one is a follow-up (materialize_matches still uses SCHEDULE_10). #}
+     the locked group draw against the two searched alternatives for this field
+     size; the one set active is what "Generate schedule" materializes. #}
   <style>
     .opt-intro { font-family: var(--typed); font-size: 14px; line-height: 1.55; color: var(--ink-soft);
                  border-left: 3px solid var(--alert); padding-left: 18px; margin: 0 0 24px; max-width: 74ch; }
@@ -186,11 +195,12 @@
     </header>
     <div class="chapter-body">
 
-      <p class="opt-intro">Three legal draws for the ten-team group stage, teams overlaid on the locked seeds.
+      {% set field = sched_options|first %}
+      <p class="opt-intro">Three legal draws for the {{ field.n }}-team group stage, teams overlaid on the locked seeds.
         The <strong>locked</strong> draw is the default; the two alternatives came out of the fairness search over
-        all 11,180,820 draws. Every option obeys both standing rules &mdash; no rematches, no top-four meeting
-        before Round&nbsp;4. Set one active below, then run &ldquo;Generate schedule&rdquo; on the Saturday
-        schedule page to materialize it into the bracket.</p>
+        all {{ '{:,}'.format(field.draws) }} draws. Every option obeys both standing rules &mdash; no rematches, no
+        top-four meeting before Round&nbsp;4. Set one active below, then run &ldquo;Generate schedule&rdquo; on the
+        Saturday schedule page to materialize it into the bracket.</p>
 
       {% set active_opt = sched_options|selectattr('current')|first %}
       <p class="opt-active">Currently set to generate: <strong>{{ active_opt.title }}</strong>.

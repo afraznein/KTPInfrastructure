@@ -50,8 +50,21 @@ grant, so `sudo -n crontab -l -u root` returns "a password is required", which r
 
 These captures are left as captured; the box is what has to change, then a re-capture.
 
-- `data/cron.d/ktp-backup-watchdog`: stale. The box holds md5 `51ed8fe2` (mtime 2026-08-21) and this capture is
-  `188fa830`; no file in the repo matches the box, so re-capturing it needs a read of the file on the host.
+- `data/cron.d/ktp-backup-watchdog`: **the box's copy is broken, and cron has been ignoring it.** Read on the
+  host 2026-12-10: md5 `51ed8fe2` (241 bytes, mtime 2026-08-21) is this capture (`188fa830`, 242 bytes) with
+  the final newline missing, and nothing else different. Ubuntu cron refuses such a file outright:
+  `journalctl -u cron` logs `(*system*ktp-backup-watchdog) ERROR (Missing newline before EOF, this crontab
+  file will be ignored)` at every cron start (2026-11-27 and 2026-12-09 in the current journal), and has
+  run the watchdog 0 times since 2026-11-27 against 2 runs of `ktp-backup.sh` in the same window. It is the
+  only file in the box's `/etc/cron.d` without a final newline. The capture here is the intended file and
+  now has a tracked source, `scripts/cron.d/ktp-backup-watchdog` (same bytes); installing that over the box
+  copy is the fix, then re-check by md5.
+
+- `data/cron.d/ktp-fleet-audit` is gone from the box **on purpose**: the cron was retired 2026-10-05 (the
+  last `/var/log/ktp-fleet-audit.log` write; the file is kept at `/root/ktp-fleet-audit.cron.retired-20261005`)
+  and the weekly audit now runs as `.github/workflows/fleet-audit.yml` on the `ktp-ops` runner. Judge that
+  audit from the workflow's run list, not from the old log or `/var/lib/ktp-audit-state.json`, which
+  outlived the cron.
 
 - `data/cron.d/ktp-demo-retention`: the header says `ktp/draft=180d, 12man/scrim=90d`. The script
   it runs keeps `ktp/` permanently, `draft/` 180 days and `12man/` and `scrim/` 30 days
