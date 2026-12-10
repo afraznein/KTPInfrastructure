@@ -216,6 +216,28 @@ def admin_export_standings(request: Request):
     return _csv_download("standings", exports.standings_csv())
 
 
+@router.get("/admin/export/free-agents.csv", name="admin_export_free_agents")
+def admin_export_free_agents(request: Request):
+    """Staff: everyone on the free-agent list, with the SteamID the public may not see."""
+    auth.require_admin(request)
+    return _csv_download("free-agents", exports.free_agents_csv())
+
+
+@router.get("/admin/export/results-log.csv", name="admin_export_results_log")
+def admin_export_results_log(request: Request):
+    """Staff: every result report, edit and undo this edition, not just the page's newest."""
+    auth.require_admin(request)
+    return _csv_download("results-log", exports.result_log_csv())
+
+
+@router.get("/admin/export/staff-log.csv", name="admin_export_staff_log")
+def admin_export_staff_log(request: Request, action: str = "", target: str = ""):
+    """Staff: the staff log under the same filter as its page."""
+    auth.require_admin(request)
+    return _csv_download("staff-log", exports.staff_log_csv(
+        (action or "").strip()[:48], (target or "").strip()[:160]))
+
+
 @router.get("/admin/rosters", name="admin_rosters")
 def admin_rosters(request: Request):
     """Every team's roster, editable, and the add-team form."""
@@ -296,24 +318,7 @@ async def admin_announce(request: Request):
 @router.get("/admin/audit", name="audit_log")
 def audit_view(request: Request):
     auth.require_admin(request)
-    rows = audit.recent(200)
-    sched_lbl = {str(m["id"]): f"R{m['round']}: {m['a_name']} v {m['b_name']}" for m in sched.get_matches()}
-    brk_lbl = {}
-    for r in bracket.get_bracket():
-        lbl = bracket.BY_KEY.get(r["mkey"], {}).get("label", r["mkey"])
-        brk_lbl[r["mkey"]] = f"{lbl}: {r.get('a_name') or '?'} v {r.get('b_name') or '?'}"
-    team_names = {t["id"]: t["name"] for t in db.query_all("SELECT id, name FROM lan_teams")}
-    ids = {int(r["actor"]) for r in rows if r["actor"]}
-    actor_names = {}
-    if ids:
-        ph = ",".join(["%s"] * len(ids))
-        for p in db.query_all(f"SELECT discord_id, display_name FROM lan_players WHERE discord_id IN ({ph})", tuple(ids)):
-            actor_names[int(p["discord_id"])] = p["display_name"]
-    for r in rows:
-        r["label"] = sched_lbl.get(r["ref"]) if r["scope"] == "schedule" else brk_lbl.get(r["ref"], r["ref"])
-        r["actor_name"] = actor_names.get(int(r["actor"])) if r["actor"] else None
-        r["prev_winner_name"] = team_names.get(r["prev_winner"])
-        r["new_winner_name"] = team_names.get(r["new_winner"])
+    rows = exports.label_result_rows(audit.recent(200))
     ctx = common.base_ctx(request, "admin")
     ctx["rows"] = rows
     return templates.TemplateResponse(request, "audit.html", ctx)

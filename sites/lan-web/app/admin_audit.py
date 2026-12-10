@@ -96,6 +96,14 @@ def recent(limit: int = 50, offset: int = 0, action: str = "", target: str = "",
     )
 
 
+def all_rows(action: str = "", target: str = "") -> list[dict]:
+    """Every row under the page's filter, oldest first, for the export."""
+    where, params = _filter(action, target)
+    return db.query_all(
+        "SELECT id, actor, actor_name, action, target, old_value, new_value, at "
+        f"FROM lan_admin_audit{where} ORDER BY id", tuple(params))
+
+
 def count(action: str = "", target: str = "") -> int:
     where, params = _filter(action, target)
     r = db.query_one(f"SELECT COUNT(*) AS n FROM lan_admin_audit{where}", tuple(params))
