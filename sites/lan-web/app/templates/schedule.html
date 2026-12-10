@@ -5,6 +5,87 @@
   {%- if team -%}<strong>{{ team.name }}</strong> <span style="color:var(--ink-faint);">#{{ seed }}</span>
   {%- else -%}<span style="color:var(--ink-faint);">Seed {{ seed }}</span>{%- endif -%}
 {%- endmacro %}
+{% macro round_block(rnum, group, state) -%}
+{%- set rmap = (group|first).map %}
+{%- set head %}<h3>Round {{ rnum }}{% if round_times.get(rnum) %}, {{ round_times[rnum] }}{% endif %}{% if rmap %}, {{ rmap }}{% endif %}</h3>
+          {%- if state == 'now' %}<span class="sched-mark now">Now</span>{% elif state == 'next' %}<span class="sched-mark">Next</span>{% elif state == 'done' %}<span class="sched-mark">Finished</span>{% endif %}{% endset %}
+{%- set staff_form %}{% if is_admin %}
+<form method="post" action="{{ url_for('schedule_set_round_map') }}" style="display:flex;gap:4px;align-items:center;">
+  <input type="hidden" name="round" value="{{ rnum }}">
+  <input name="map" list="comp-maps" value="{{ rmap or '' }}" placeholder="round map" aria-label="Map for round {{ rnum }}" style="width:8rem;font-size:12px;">
+  <button type="submit" style="font-size:11px;">Set round map</button>
+</form>
+{% endif %}{% endset %}
+      {%- if state == 'done' %}
+      <details class="sched-round-block sched-done" id="round-{{ rnum }}">
+        <summary class="sched-round">{{ head }}</summary>
+          {{ staff_form }}
+      {%- else %}
+      <article class="sched-round-block" id="round-{{ rnum }}">
+        <div class="sched-round">
+          {{ head }}
+          {{ staff_form }}
+        </div>
+      {%- endif %}
+        <table class="sched-matches">
+          <thead>
+            <tr>
+              <th scope="col" style="width:auto;">Match</th>
+              <th scope="col" style="width:5rem;text-align:center;">Score</th>
+              <th scope="col" style="width:7rem;">Server</th>
+              <th scope="col" style="width:13rem;">Report flag score</th>
+            </tr>
+          </thead>
+          <tbody>
+          {% for m in group %}
+            {% set can = is_admin or (not results_locked and am_captain and (my_team_id == m.team_a_id or my_team_id == m.team_b_id)) %}
+            <tr id="match-{{ m.id }}">
+              <td style="width:auto;color:var(--ink);">
+                <span style="{{ 'font-weight:bold;' if m.winner_team_id == m.team_a_id }}">{{ m.a_name }}</span>
+                <span style="color:var(--ink-faint);">v</span>
+                <span style="{{ 'font-weight:bold;' if m.winner_team_id == m.team_b_id }}">{{ m.b_name }}</span>
+              </td>
+              <td class="sm-score" style="width:5rem;text-align:center;">
+                {% if m.forfeit %}<strong class="ff" style="color:var(--alert);">{{ m.forfeit }}</strong>{% elif m.status == 'final' %}{{ m.score_a }}–{{ m.score_b }}{% else %}<span style="color:var(--ink-faint);">pending</span>{% endif %}
+              </td>
+              <td style="width:7rem;">
+                {% if m.station %}{{ m.station }}{% endif %}
+                {% if is_admin %}
+                <form method="post" action="{{ url_for('schedule_set_station') }}" style="display:inline;">
+                  <input type="hidden" name="match_id" value="{{ m.id }}">
+                  <select name="station" data-autosubmit style="font-size:11px;" title="Assign server / station" aria-label="Server for {{ m.a_name }} v {{ m.b_name }}">
+                    <option value="">—</option>
+                    {% for n in range(1, station_count + 1) %}<option value="{{ n }}"{{ ' selected' if m.station == n }}>Server {{ n }}</option>{% endfor %}
+                  </select>
+                </form>
+                {% endif %}
+              </td>
+              <td style="width:16rem;">
+                {% if can %}
+                <form method="post" action="{{ url_for('report_result') }}" style="display:flex;gap:3px;align-items:center;">
+                  <input type="hidden" name="match_id" value="{{ m.id }}">
+                  <input type="number" name="score_a" min="0" value="{{ m.score_a if m.score_a is not none else '' }}" style="width:4.5rem;" title="{{ m.a_name }} flag score" aria-label="{{ m.a_name }} flag score" required>
+                  <span style="color:var(--ink-faint);">–</span>
+                  <input type="number" name="score_b" min="0" value="{{ m.score_b if m.score_b is not none else '' }}" style="width:4.5rem;" title="{{ m.b_name }} flag score" aria-label="{{ m.b_name }} flag score" required>
+                  <button type="submit">{{ 'Edit' if m.status == 'final' else 'Report' }}</button>
+                </form>
+                {% endif %}
+                {% if is_admin %}
+                <form method="post" action="{{ url_for('schedule_forfeit') }}" style="display:flex;gap:3px;align-items:center;margin-top:4px;"
+                      data-confirm="Record this match as not played? The team you pick gets the win, with no score.">
+                  <input type="hidden" name="match_id" value="{{ m.id }}">
+                  <select name="kind" style="font-size:11px;" aria-label="Forfeit or no-show"><option value="forfeit">Forfeit</option><option value="noshow">No-show</option></select>
+                  <select name="winner" style="font-size:11px;" aria-label="Winner" required><option value="">winner…</option><option value="a">{{ m.a_name }}</option><option value="b">{{ m.b_name }}</option></select>
+                  <button type="submit" style="font-size:11px;">Record</button>
+                </form>
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      {% if state == 'done' %}</details>{% else %}</article>{% endif %}
+{%- endmacro %}
 {% block content %}
   <div id="communique" class="chapter-body sched-page">
       {% include "_next_match.html" %}
@@ -63,77 +144,12 @@
       <p style="font-size:13px;color:var(--ink-faint);">Each map is best-of-one. Report the two <strong>flag scores</strong> — the
          higher score wins the map, and a level score is played out in overtime before it is reported. The left box is the team listed first.{% if results_locked %} <strong>The bracket is drawn, so these results are locked; staff correct any that are wrong.</strong>{% endif %}{% if is_admin %} Every match in a round is on the <strong>same map</strong>, set once at the round header; staff also set each match's <strong>server</strong> (1–{{ station_count }}).{% endif %}</p>
       <datalist id="comp-maps">{% for mp in comp_maps %}<option value="{{ mp }}">{% endfor %}</datalist>
-      {% for rnum, group in matches|groupby('round') %}
-      {% set rmap = (group|first).map %}
-      <article class="sched-round-block">
-        <div class="sched-round">
-          <h3>Round {{ rnum }}{% if round_times.get(rnum) %}, {{ round_times[rnum] }}{% endif %}{% if rmap %}, {{ rmap }}{% endif %}</h3>
-          {% if is_admin %}
-          <form method="post" action="{{ url_for('schedule_set_round_map') }}" style="display:flex;gap:4px;align-items:center;">
-            <input type="hidden" name="round" value="{{ rnum }}">
-            <input name="map" list="comp-maps" value="{{ rmap or '' }}" placeholder="round map" aria-label="Map for round {{ rnum }}" style="width:8rem;font-size:12px;">
-            <button type="submit" style="font-size:11px;">Set round map</button>
-          </form>
-          {% endif %}
-        </div>
-        <table class="sched-matches">
-          <thead>
-            <tr>
-              <th scope="col" style="width:auto;">Match</th>
-              <th scope="col" style="width:5rem;text-align:center;">Score</th>
-              <th scope="col" style="width:7rem;">Server</th>
-              <th scope="col" style="width:13rem;">Report flag score</th>
-            </tr>
-          </thead>
-          <tbody>
-          {% for m in group %}
-            {% set can = is_admin or (not results_locked and am_captain and (my_team_id == m.team_a_id or my_team_id == m.team_b_id)) %}
-            <tr id="match-{{ m.id }}">
-              <td style="width:auto;color:var(--ink);">
-                <span style="{{ 'font-weight:bold;' if m.winner_team_id == m.team_a_id }}">{{ m.a_name }}</span>
-                <span style="color:var(--ink-faint);">v</span>
-                <span style="{{ 'font-weight:bold;' if m.winner_team_id == m.team_b_id }}">{{ m.b_name }}</span>
-              </td>
-              <td class="sm-score" style="width:5rem;text-align:center;">
-                {% if m.forfeit %}<strong class="ff" style="color:var(--alert);">{{ m.forfeit }}</strong>{% elif m.status == 'final' %}{{ m.score_a }}–{{ m.score_b }}{% else %}<span style="color:var(--ink-faint);">pending</span>{% endif %}
-              </td>
-              <td style="width:7rem;">
-                {% if m.station %}{{ m.station }}{% endif %}
-                {% if is_admin %}
-                <form method="post" action="{{ url_for('schedule_set_station') }}" style="display:inline;">
-                  <input type="hidden" name="match_id" value="{{ m.id }}">
-                  <select name="station" data-autosubmit style="font-size:11px;" title="Assign server / station" aria-label="Server for {{ m.a_name }} v {{ m.b_name }}">
-                    <option value="">—</option>
-                    {% for n in range(1, station_count + 1) %}<option value="{{ n }}"{{ ' selected' if m.station == n }}>Server {{ n }}</option>{% endfor %}
-                  </select>
-                </form>
-                {% endif %}
-              </td>
-              <td style="width:16rem;">
-                {% if can %}
-                <form method="post" action="{{ url_for('report_result') }}" style="display:flex;gap:3px;align-items:center;">
-                  <input type="hidden" name="match_id" value="{{ m.id }}">
-                  <input type="number" name="score_a" min="0" value="{{ m.score_a if m.score_a is not none else '' }}" style="width:4.5rem;" title="{{ m.a_name }} flag score" aria-label="{{ m.a_name }} flag score" required>
-                  <span style="color:var(--ink-faint);">–</span>
-                  <input type="number" name="score_b" min="0" value="{{ m.score_b if m.score_b is not none else '' }}" style="width:4.5rem;" title="{{ m.b_name }} flag score" aria-label="{{ m.b_name }} flag score" required>
-                  <button type="submit">{{ 'Edit' if m.status == 'final' else 'Report' }}</button>
-                </form>
-                {% endif %}
-                {% if is_admin %}
-                <form method="post" action="{{ url_for('schedule_forfeit') }}" style="display:flex;gap:3px;align-items:center;margin-top:4px;"
-                      data-confirm="Record this match as not played? The team you pick gets the win, with no score.">
-                  <input type="hidden" name="match_id" value="{{ m.id }}">
-                  <select name="kind" style="font-size:11px;" aria-label="Forfeit or no-show"><option value="forfeit">Forfeit</option><option value="noshow">No-show</option></select>
-                  <select name="winner" style="font-size:11px;" aria-label="Winner" required><option value="">winner…</option><option value="a">{{ m.a_name }}</option><option value="b">{{ m.b_name }}</option></select>
-                  <button type="submit" style="font-size:11px;">Record</button>
-                </form>
-                {% endif %}
-              </td>
-            </tr>
-          {% endfor %}
-          </tbody>
-        </table>
-      </article>
+      {% set states = round_states %}
+      {% for rnum, group in matches|groupby('round') if states.get(rnum) != 'done' %}{{ round_block(rnum, group, states.get(rnum)) }}
+      {% endfor %}
+      {% for rnum, group in matches|groupby('round') if states.get(rnum) == 'done' %}
+      {% if loop.first %}<h3 class="sched-done-head">Finished rounds</h3>{% endif %}
+      {{ round_block(rnum, group, 'done') }}
       {% endfor %}
       <h3 style="margin-top:30px;">Standings</h3>
       <table class="standings-sheet cells-wrap">
@@ -156,6 +172,8 @@
 
     {% endif %}
 
+      {#- A link to a match in a finished round opens the round it sits in. -#}
+      <script nonce="{{ csp_nonce(request) }}">(function(){var t=location.hash&&document.getElementById(location.hash.slice(1));var d=t&&t.closest&&t.closest("details.sched-done");if(d){d.open=true;t.scrollIntoView();}})();</script>
       <details class="sched-times">
         <summary>Saturday timetable: check-in, rounds and the food break</summary>
         <table class="table">

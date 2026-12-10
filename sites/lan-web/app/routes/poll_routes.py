@@ -81,6 +81,11 @@ def seeds_page(request: Request):
     else:
         standing, score, weight = [], {}, {}
     ctx = common.base_ctx(request, "seeds")
+    # The vote comes before the draw, so the page opens with the poll, not with the schedule.
+    if not (poll_open or all_ballots or published):
+        held = common.held_page(request, ctx, "Seeding", "The seeding vote", note=common.VOTE_NOT_OPEN)
+        if held:
+            return held
     ctx.update(
         teams=teams,
         standing=standing,

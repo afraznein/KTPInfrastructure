@@ -288,6 +288,15 @@ ol.run-sheet { list-style: none; margin: 0 0 12px; padding: 0; display: grid; ga
 .rs-gate { font-size: var(--text-xs); color: var(--dim); white-space: nowrap; }
 details.adm-team > summary.adm-team-sum { cursor: pointer; font-size: var(--text-base); color: var(--text); padding: 2px 0; }
 details.adm-team[open] > summary.adm-team-sum { margin-bottom: 10px; }
+/* The rules editor: one form per section, and the change log under it. */
+details.rules-edit > summary { cursor: pointer; padding: 2px 0; }
+.rules-edit-form { display: grid; gap: 10px; margin-top: 10px; }
+.rules-edit-form label { display: grid; gap: 4px; font-size: var(--text-sm); }
+.rules-edit-form label:has(> input[type="checkbox"]) { display: block; }
+fieldset.rules-edit-rule { display: grid; gap: 6px; margin: 0; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius-md); }
+ol.rules-log { margin: 0; padding-left: 1.2em; display: grid; gap: 8px; }
+pre.rules-log-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: var(--text-xs); }
+.rules-unsaved { display: grid; gap: 6px; margin: 10px 0; padding: 8px 10px; border-left: 3px solid var(--alert); }
 
 /* ── Narrow screens: wide tables scroll rather than push the page out ─ */
 @media (max-width: 680px) {
@@ -348,6 +357,7 @@ details.adm-team[open] > summary.adm-team-sum { margin-bottom: 10px; }
 /* ── Schedule and Playoffs: one head, two tabs ──────────────────────── */
 .sched-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-2) var(--space-6); margin-bottom: var(--space-4); }
 .sched-ics { font-size: var(--text-sm); }
+.cal-file { font-size: var(--text-xs); color: var(--muted-foreground); margin-left: var(--space-2); }
 .sched-tabs { display: flex; gap: var(--space-1); border-bottom: 1px solid var(--border); margin: 0 0 var(--space-6); }
 .sched-tabs a { padding: var(--space-2) var(--space-3); color: var(--muted-foreground); text-decoration: none; font-size: var(--text-sm); }
 .sched-tabs a:hover { color: var(--foreground); }
@@ -364,3 +374,33 @@ details.adm-team[open] > summary.adm-team-sum { margin-bottom: 10px; }
 .sched-slots { margin: 0 0 var(--space-2); padding-left: 1.6em; }
 .sched-times { margin-top: var(--space-8); }
 .sched-times summary { cursor: pointer; color: var(--accent-ink); font-size: var(--text-sm); }
+/* Rounds on now and next carry a marker; finished rounds fold to their heading. */
+.sched-mark { font-size: var(--text-xs); font-weight: 700; color: var(--muted-foreground); }
+.sched-mark.now { color: var(--event); }
+.sched-done { margin: var(--space-2) 0; border-top: 1px solid var(--border); }
+.sched-done > summary { cursor: pointer; list-style: none; }
+.sched-done > summary::-webkit-details-marker { display: none; }
+.sched-done > summary.sched-round { margin: var(--space-3) 0 var(--space-2); }
+.sched-done > summary h3::before { content: "\25B8\00A0"; color: var(--muted-foreground); }
+.sched-done[open] > summary h3::before { content: "\25BE\00A0"; }
+.sched-done-head { margin: var(--space-8) 0 0; font-size: var(--text-sm); color: var(--muted-foreground); }
+
+/* The weekend line, compact: one row of labels at the head of Schedule and Playoffs.
+   The home page draws the full line (static build); a phone reads the tabs instead. */
+.wline--compact { list-style: none; margin: 0 0 var(--space-4); padding: 0; display: flex; font-size: var(--text-sm); }
+.wline--compact li { flex: 1 1 0; min-width: 0; display: grid; grid-template-columns: auto 1fr; grid-template-areas: "label track" "note note"; align-items: center; column-gap: var(--space-2); }
+.wline--compact li:last-child { flex: none; }
+.wline--compact .wl-label { grid-area: label; font-weight: 700; white-space: nowrap; }
+.wline--compact a.wl-label { color: var(--accent-ink); }
+.wline--compact a.wl-label:hover { color: var(--foreground); }
+.wline--compact span.wl-label { color: var(--muted-foreground); }
+.wline--compact .done .wl-label, .wline--compact .now .wl-label { color: var(--event); }
+.wline--compact .wl-note { grid-area: note; margin-top: 2px; padding-right: var(--space-3); font-size: var(--text-xs); color: var(--muted-foreground); }
+.wline--compact .now .wl-note { color: var(--foreground); }
+.wline--compact .wl-track { grid-area: track; position: relative; height: 2px; margin-right: var(--space-2); background: var(--border); }
+.wline--compact .done .wl-track { background: var(--event); }
+.wline--compact .now .wl-track { background: linear-gradient(to right, var(--event) 50%, var(--border) 50%); }
+.wline--compact .wl-dot { position: absolute; left: 50%; top: 50%; width: 10px; height: 10px; margin: -5px 0 0 -5px; box-sizing: border-box; border-radius: 50%; border: 2px solid var(--border); background: var(--background); }
+.wline--compact .done .wl-dot, .wline--compact .wl-end { display: none; }
+.wline--compact .now .wl-dot { border-color: var(--event); background: var(--event); }
+@media (max-width: 700px) { .wline--compact { display: none; } }

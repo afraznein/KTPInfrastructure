@@ -93,6 +93,13 @@ def _draft_pool() -> list[list[str]]:
 
 @router.get("/checkin", name="checkin")
 def checkin_page(request: Request):
+    ctx = common.base_ctx(request, "checkin")
+    # Check-in can open before the draw, at the door; until then the board is empty.
+    if not is_open():
+        held = common.held_page(request, ctx, "Check-in", "Check-in",
+                                note="Staff open check-in when the event starts. The board appears here then.")
+        if held:
+            return held
     cond, params = event_field.where()
     teams = db.query_all(f"SELECT id, name, tag, checked_in_at FROM lan_teams WHERE {cond} ORDER BY name",
                          params)
@@ -106,7 +113,6 @@ def checkin_page(request: Request):
         t["checked_in"] = [p for p in roster if p["checked_in_at"]]
         t["present"] = len(t["checked_in"])
         t["total"] = len(roster)
-    ctx = common.base_ctx(request, "checkin")
     ctx["teams"] = teams
     ctx["checkin_open"] = is_open()
     ctx["notice"] = CLOSED if request.query_params.get("closed") else ""

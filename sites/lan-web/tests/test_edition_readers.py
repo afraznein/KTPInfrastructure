@@ -60,6 +60,22 @@ def test_the_route_serves_the_dated_calendar_under_the_editions_name(client, rec
     assert "wsdod-philly-2027.ics" in r.headers["content-disposition"]
 
 
+def test_a_subscribed_calendar_is_told_to_refresh(record, fake_db):
+    """A calendar app subscribed to the feed re-reads it, so pairings and times reach it."""
+    record.update(starts_on=D(2027, 8, 7), ends_on=D(2027, 8, 8))
+    fake_db.add("FROM lan_settings WHERE k=%s", None)  # nothing published: the team's feed is empty
+    for cal in (ics.schedule_feed(), ics.team_feed(1, "Team")):
+        head = cal.split("BEGIN:VEVENT", 1)[0]
+        assert "REFRESH-INTERVAL;VALUE=DURATION:PT1H\r\n" in head and "X-PUBLISHED-TTL:PT1H\r\n" in head
+
+
+def test_the_feeds_are_offered_as_subscriptions():
+    from app.templating import webcal
+    assert webcal("https://dodworldseries.com/team/7.ics") == "webcal://dodworldseries.com/team/7.ics"
+    assert webcal("http://testserver/schedule.ics") == "webcal://testserver/schedule.ics"
+    assert webcal("/schedule.ics") == "/schedule.ics"
+
+
 # ── servers ──────────────────────────────────────────────────────────────
 @pytest.mark.parametrize("servers,cap", [(None, 9), (5, 5), (40, 9)])
 def test_matches_at_once_follow_the_editions_servers_capped_by_pcs(record, servers, cap):

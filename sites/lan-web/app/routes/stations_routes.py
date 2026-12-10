@@ -17,6 +17,9 @@ STATUSES = ("idle", "live", "done")
 @router.get("/stations", name="stations")
 def stations_page(request: Request):
     ctx = common.base_ctx(request, "stations")
+    held = common.held_page(request, ctx, "Servers", "The server board")
+    if held:
+        return held
     ctx.update(
         stations=stations.get_stations(),
         statuses=STATUSES,

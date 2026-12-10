@@ -190,7 +190,14 @@ def test_station_and_stream_delete_prompts_carry_labels_as_data(client, fake, na
     assert page.confirms.count(f"Delete {name}?") == 2
 
 
-def test_a_stream_url_that_is_not_http_is_not_linked(client, fake):
+@pytest.fixture
+def drawn(monkeypatch):
+    """/stations and /watch are held for the public until the draw; these read them after it."""
+    from app import event_field
+    monkeypatch.setattr(event_field, "schedule_drawn", lambda: True)
+
+
+def test_a_stream_url_that_is_not_http_is_not_linked(client, fake, drawn):
     fake.all.append(("FROM lan_streams", [
         {"id": 2, "label": "Bad", "url": "javascript:alert(1)", "caster": None, "live": 1,
          "sort_order": 0},
@@ -202,7 +209,7 @@ def test_a_stream_url_that_is_not_http_is_not_linked(client, fake):
 
 
 @pytest.mark.parametrize("name", HOSTILE)
-def test_twitch_channel_is_a_json_string_in_the_script(client, fake, name):
+def test_twitch_channel_is_a_json_string_in_the_script(client, fake, drawn, name):
     fake.one.append(("FROM lan_settings", {"v": name}))
     r = client.get("/watch")
     assert r.status_code == 200
