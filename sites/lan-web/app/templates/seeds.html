@@ -117,6 +117,32 @@
       <p class="ev-hint">Your team is in the vote, so the seeds stay hidden from you until it closes, the same as for every captain.</p>
       {% endif %}
 
+      {% if seed_error %}<p role="alert" class="pending-note">{{ seed_error }}</p>{% endif %}
+      {% if not poll_open and not matches_generated and teams %}
+      <details class="ev-how sd-hand"{% if seed_error %} open{% endif %}>
+        <summary>Set the seeds by hand</summary>
+        <p>For when captains did not vote, or staff decide the order. This replaces any locked seeds
+          and is kept in the Staff log. Once the Saturday matches are built, seeds can no longer change.</p>
+        <form method="post" action="{{ url_for('seeds_set') }}"
+              data-confirm="Save these seeds? They replace any seeds already locked.">
+          <div class="table-wrap">
+          <table class="table sd-table">
+            <thead><tr><th scope="col">Team</th><th scope="col">Seed</th></tr></thead>
+            <tbody>
+            {% for tid, t in teams.items() %}
+              {% set shown = seed_typed.get(tid) if seed_error else t.seed %}
+              <tr><td>{{ t.name }}{% if t.tag %} · {{ t.tag }}{% endif %}</td>
+                <td><input type="number" name="seed_{{ tid }}" min="1" max="{{ teams|length }}" required
+                           value="{{ shown if shown is not none else '' }}" aria-label="Seed for {{ t.name }}"></td></tr>
+            {% endfor %}
+            </tbody>
+          </table>
+          </div>
+          <button type="submit" class="btn btn--outline btn--sm">Save these seeds</button>
+        </form>
+      </details>
+      {% endif %}
+
       <details class="ev-how">
         <summary>How this page works</summary>
         <p>Captains rank every other team. The vote is blind while it is open: nobody on a team sees the seeds,

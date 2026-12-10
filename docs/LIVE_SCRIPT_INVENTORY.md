@@ -293,7 +293,7 @@ DRIFT 1, TEMPLATED 1, EXTERNAL 5, MATCH 164 (11 of them RETIRED).
 - `/opt/lan-web/app/roster_history.py` `a7daab82` = `KTPInfrastructure:sites/lan-web/app/roster_history.py` @ `1bcb14fd11` (new row; deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07)
 - `/opt/lan-web/app/schedule.py` `d282d00b` = `KTPInfrastructure:sites/lan-web/app/schedule.py` @ `2e0b09700e` (deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07); SUPERSEDED by the strength-of-schedule rework for any even field (twelve-team draws) until it is deployed and re-read on the host
 - `/opt/lan-web/app/security.py` `768fd074` = `KTPInfrastructure:sites/lan-web/app/security.py` @ `62c03e2cd8` (new row; deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07)
-- `/opt/lan-web/app/seeding.py` `efaa6bd3` = `KTPInfrastructure:sites/lan-web/app/seeding.py` @ `b4545b48db` (deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07)
+- `/opt/lan-web/app/seeding.py` `efaa6bd3` = `KTPInfrastructure:sites/lan-web/app/seeding.py` @ `b4545b48db` (deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07); SUPERSEDED by staff setting the seeds by hand until it is deployed and re-read on the host
 - `/opt/lan-web/app/sheet.py` `9b833f57` = `KTPInfrastructure:sites/lan-web/app/sheet.py` @ `f36b49e560` (new row; deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07)
 - `/opt/lan-web/app/site_gate.py` `bb2b4b00` = `KTPInfrastructure:sites/lan-web/app/site_gate.py` @ `d8ed5e7383`
 - `/opt/lan-web/app/sponsors.py` `466dc640` = `KTPInfrastructure:sites/lan-web/app/sponsors.py` @ `400fc02df7` (new row; deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07)
