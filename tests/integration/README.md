@@ -239,6 +239,28 @@ The last two SKIP until the runner core is build 6070 or later, and name the
 core they found. `KTP_MAPCHANGE_PROBE_FORCE=1` runs them on any core; on an
 older core they must fail.
 
+## Test surface — match reservations config
+
+`test_reservations_config.py` writes `reservations.ini` into the runner's own
+`addons/ktpamx/configs/` (backing up any existing file and restoring it after),
+changes level so KTPMatchHandler 0.10.200+ re-reads it, and loads feed bodies
+through the test-mode `amx_ktp_test_resv_load`.
+
+| Test | Asserts |
+|------|---------|
+| `test_no_file_means_the_feature_is_off` | No file: `RESV_CONFIG_LOAD status=skip`, and both `ktp_resv_status` and `ktp_handoff_status` report `configured=0`. |
+| `test_fake_values_load_and_no_secret_reaches_the_log` | Fake URLs and secrets load (`url_set=yes secret_set=yes`, `configured=1` on both), and neither secret appears in the AMXX log or any rcon readback. |
+| `test_a_placeholder_secret_is_dropped[...]` | A secret containing PLACEHOLDER (any case) is dropped, so the feature stays off; the URL still loads. |
+| `test_an_active_block_is_held_in_audit_mode` | With `ktp_resv_mode 1`, a loaded block covering now reads back as trusted and active. |
+| `test_a_truncated_feed_keeps_the_last_good_list` | A body without `end` is rejected and the previous blocks stay. |
+
+`ktp_resv_mode` is held at 0 while a file is in place so the fake feed is
+never polled. The pickup gate itself (audit mode logging `RESV_WOULD_REFUSE`
+and still allowing `.12man`/`.scrim`) is not reachable from rcon yet: it runs
+only from the chat commands, their menus and the go-live in `cmd_ready`, and
+`amx_ktp_testmatch` always drives `.ktp`. Covering it needs a test-mode rcon in
+KTPMatchHandler that calls the gate for a given match type.
+
 ## Test surface — quit right after a map change
 
 `test_shutdown_after_changelevel.py` boots its own `hlds_linux` (not the
