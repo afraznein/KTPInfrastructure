@@ -241,6 +241,15 @@ ol.run-sheet { list-style: none; margin: 0 0 12px; padding: 0; display: grid; ga
 .rs-gate { font-size: var(--text-xs); color: var(--dim); white-space: nowrap; }
 details.adm-team > summary.adm-team-sum { cursor: pointer; font-size: var(--text-base); color: var(--text); padding: 2px 0; }
 details.adm-team[open] > summary.adm-team-sum { margin-bottom: 10px; }
+/* The rules editor: one form per section, and the change log under it. */
+details.rules-edit > summary { cursor: pointer; padding: 2px 0; }
+.rules-edit-form { display: grid; gap: 10px; margin-top: 10px; }
+.rules-edit-form label { display: grid; gap: 4px; font-size: var(--text-sm); }
+.rules-edit-form label:has(> input[type="checkbox"]) { display: block; }
+fieldset.rules-edit-rule { display: grid; gap: 6px; margin: 0; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius-md); }
+ol.rules-log { margin: 0; padding-left: 1.2em; display: grid; gap: 8px; }
+pre.rules-log-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: var(--text-xs); }
+.rules-unsaved { display: grid; gap: 6px; margin: 10px 0; padding: 8px 10px; border-left: 3px solid var(--alert); }
 
 /* ── Narrow screens: wide tables scroll rather than push the page out ─ */
 @media (max-width: 680px) {
