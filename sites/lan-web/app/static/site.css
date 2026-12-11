@@ -159,7 +159,7 @@ input[type="file"] { font-family: var(--mono); font-size: var(--text-xs); color:
 .teams-waiting { margin-top: 40px; }
 .teams-waiting > h2 { margin: 0 0 4px; }
 .teams-waiting > .page-desc { margin: 0 0 16px; }
-.team-card--waiting { border-style: dashed; background: transparent; }
+.card.team-card--waiting { border-style: dashed; background: transparent; }
 .team-card--waiting .team-count { margin: 0; }
 .team-unconfirmed { display: inline-block; margin-right: 6px; padding: 0 6px; border: 1px solid var(--border);
   border-radius: var(--radius-md); text-transform: uppercase; letter-spacing: .06em; color: var(--muted-foreground); }
