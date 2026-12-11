@@ -44,6 +44,10 @@ ExecStart=/bin/bash scripts/report_step.sh sync /usr/bin/python3 -m scripts.repo
 # Unbuffered, so a killed step's last progress line reaches the log instead of
 # dying in Python's buffer.
 Environment=PYTHONUNBUFFERED=1
+# /var/lib/ktp-reports, exported as $STATE_DIRECTORY. aggregate keeps a marker of
+# its last run's inputs there and skips a tick whose inputs match, instead of
+# re-reading every report body; without it every tick is a full run.
+StateDirectory=ktp-reports
 
 # Under the timer's 15-minute period, and equal to the per-query subprocess
 # timeout, so the job can no longer outlive its own slowest permitted step. At
