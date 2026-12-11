@@ -38,9 +38,9 @@ def test_teams_and_registration_give_the_same_counts(client, sdb, cfg, monkeypat
     _field(client, sdb, cfg, monkeypatch)
     teams = _text(client.get("/teams").text)
     reg = _text(client.get("/registration").text)
-    assert "3 of 12 places taken, 9 left." in teams
+    # A waiting team is not a confirmed place, but it still holds one under the cap.
+    assert "2 of 12 places confirmed, 1 waiting for approval, 9 left." in teams
     assert "3 confirmed players." in teams and "3 confirmed players so far." in reg
-    assert "1 team is waiting for staff approval and not listed yet." in teams
 
 
 def test_the_cards_drop_the_old_vocabulary_and_inline_styles(client, sdb, cfg, monkeypatch):
@@ -54,7 +54,7 @@ def test_the_cards_drop_the_old_vocabulary_and_inline_styles(client, sdb, cfg, m
 
 def test_every_listed_team_links_its_page_and_keeps_its_roster(client, sdb, cfg, monkeypatch):
     a, b = _field(client, sdb, cfg, monkeypatch)
-    body = _main(client.get("/teams").text)
+    body = _main(client.get("/teams").text).split('id="waiting-h"', 1)[0]
     assert re.search(rf'href="[^"]*/team/{a}">Best Buds</a>', body)
     assert re.search(rf'href="[^"]*/team/{b}">dicE</a>', body)
     assert "Waiting" not in body
@@ -63,7 +63,7 @@ def test_every_listed_team_links_its_page_and_keeps_its_roster(client, sdb, cfg,
 
 def test_without_a_cap_the_page_counts_teams(client, sdb, cfg, monkeypatch):
     _field(client, sdb, cfg, monkeypatch, cap=None)
-    assert "3 teams registered." in client.get("/teams").text
+    assert "2 teams confirmed, 1 waiting for approval." in _text(client.get("/teams").text)
 
 
 def test_the_team_page_carries_no_inline_styles(client, sdb, cfg, monkeypatch):

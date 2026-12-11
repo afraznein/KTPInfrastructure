@@ -54,7 +54,7 @@
     {% if is_admin %}
     <form class="bkt-srv-set" method="post" action="{{ url_for('bracket_set_station') }}">
       <input type="hidden" name="mkey" value="{{ s.mkey }}">
-      <select name="station" data-autosubmit title="Assign server / station">
+      <select name="station" data-autosubmit title="Assign server / station" aria-label="Server for {{ m.top.name }} v {{ m.bottom.name }}">
         <option value="">—</option>
         {% for n in range(1, station_count + 1) %}<option value="{{ n }}"{{ ' selected' if s.station == n }}>Server {{ n }}</option>{% endfor %}
       </select>
@@ -189,7 +189,8 @@
       {% if is_admin and generated %}
       <div class="callout sched-staff">
         <strong>Staff</strong>
-        <form method="post" action="{{ url_for('admin_publish') }}">
+        <form method="post" action="{{ url_for('admin_publish') }}"
+              data-confirm="{{ 'Hide the playoff bracket from the public again?' if schedule_sun_published else 'Publish the playoff bracket for everyone to see?' }}">
           <input type="hidden" name="flag" value="schedule_sun_published">
           {% if not schedule_sun_published %}<input type="hidden" name="publish" value="1">{% endif %}
           <input type="hidden" name="next" value="{{ request.url.path }}">
@@ -217,7 +218,7 @@
       {% if not generated %}
       <div class="pending-note" style="margin-bottom:22px;">
         {% if is_admin and group_complete %}
-        Group stage complete. <form method="post" action="{{ url_for('bracket_generate') }}" style="display:inline;"><button type="submit">Generate playoff bracket</button></form>
+        Group stage complete. <form method="post" action="{{ url_for('bracket_generate') }}" style="display:inline;" data-confirm="Generate the playoff bracket from the group-stage standings?"><button type="submit">Generate playoff bracket</button></form>
         to seed teams into the slots below.
         {% else %}
         Structure shown below. Teams seed in automatically from Saturday's final standings once the group

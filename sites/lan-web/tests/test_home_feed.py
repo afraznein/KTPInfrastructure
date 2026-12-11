@@ -51,8 +51,8 @@ def test_teams_and_the_count_match_what_teams_shows(client, sdb, field):
     assert [t["name"] for t in j["teams"]] == ["Best Buds", "dicE"]
     assert j["teams"][0] == {"name": "Best Buds", "tag": "bb", "url": f"/team/{field['buds']}"}
     assert j["teams"][1]["tag"] is None
-    # The same sentence /teams prints, from the same definitions.
-    assert "3 of 12 places taken, 9 left." in client.get("/teams").text
+    # The same places left /teams prints; /teams counts only listed teams as confirmed.
+    assert "2 of 12 places confirmed, 1 waiting for approval, 9 left." in client.get("/teams").text
 
 
 def test_it_carries_names_only_never_a_roster_or_the_waiting_team(client, sdb, field):

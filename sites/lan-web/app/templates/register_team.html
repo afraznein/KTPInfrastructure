@@ -23,6 +23,10 @@
 </header>
 
 {% if error %}<div class="note-box"><b>Not saved.</b> {{ error }}</div>{% endif %}
+{% if dm_failed %}<div class="note-box" id="dm-failed"><b>Our Discord messages are not reaching you.</b>
+  The last one failed {{ dm_failed }}.
+  Approval, roster and vote news goes to the captain by DM: join the <a href="{{ wsdod_discord }}">WSDoD Discord</a>
+  and allow direct messages from its members.</div>{% endif %}
 
 {% if rules_owed %}
 <section>
@@ -89,7 +93,7 @@
         <div class="field"><label for="display_name">Your player alias</label>
           <input type="text" id="display_name" name="display_name" maxlength="64" required
                  value="{{ form.display_name or session_user.discord_name }}"></div>
-        <div class="field"><label>Your SteamID</label>
+        <div class="field"><span class="field-label">Your SteamID</span>
           <p><b>{{ steam_proof.legacy }}</b> <span class="soft">{{ steam_proof.steam_id64 }} · confirmed by Steam sign-in</span></p>
           <p class="hint">Not your account? Sign out at steamcommunity.com, then
             <a href="{{ url_for('steam_start') }}?next={{ request.url.path|urlencode }}">sign in through Steam again</a>.</p></div>
