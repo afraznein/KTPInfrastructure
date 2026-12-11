@@ -187,6 +187,18 @@ def recent_failures(hours: int = 48) -> list[dict]:
         return []
 
 
+def last_failure(discord_id, hours: int = 48) -> dict | None:
+    """This person's most recent refused DM inside the window, or None. Never raises."""
+    try:
+        from . import db
+        return db.query_one(
+            "SELECT code, detail, failed_at FROM lan_dm_failures WHERE discord_id=%s "
+            "AND failed_at > NOW() - INTERVAL %s HOUR ORDER BY id DESC LIMIT 1",
+            (int(discord_id), int(hours)))
+    except Exception:
+        return None
+
+
 def notify_user(discord_id, content: str) -> bool:
     """DM one person. False when no bot token is set or the DM failed; a failed
     send is recorded for the staff page. Never raises."""
