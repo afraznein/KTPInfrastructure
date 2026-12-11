@@ -4,7 +4,14 @@
   "screenshots. The 2025 LAN ran no HLStatsX and no broadcast HUD, so this",
   "workbook is the only record of 2025 player performance that exists.",
   "Source: DoD LAN 2025 Stats workbook, sheets 'Stats (G)' and 'Stats (P-U)'.",
-  "Figures are taken verbatim; nothing is recomputed."
+  "Figures are taken verbatim; nothing is recomputed.",
+  "steam_id on each row was joined by name from the operator-supplied roster in",
+  "philly-2025.json (link_2025_steam_ids.py); no figure was changed. Five rows use a",
+  "different name from the roster and were matched as aliases on the same team:",
+  "chi = ihc and paintball = pb (Under), taylor = rolyat (G.SKILL), ryanemo = omenayr",
+  "and JaGGoN = LaNGoN (Thunder). Three more differ only by a trailing character:",
+  "hildebrand?, ProstaR!, hypnotik_. Khoi is rostered on NoGo and played for",
+  "Leftovers. Miller's SteamID was cut off the roster paste, so his rows carry null."
  ],
  "credit": {
   "name": "Jane",
@@ -18,6 +25,7 @@
    "players": [
     {
      "name": "seanality",
+     "steam_id": "1:748805",
      "ktpr": 1.58,
      "matches": 5,
      "attendance": 100.0,
@@ -35,6 +43,7 @@
     },
     {
      "name": "vertex",
+     "steam_id": "0:16983",
      "ktpr": 1.57,
      "matches": 5,
      "attendance": 100.0,
@@ -52,6 +61,7 @@
     },
     {
      "name": "dorito",
+     "steam_id": "0:78863",
      "ktpr": 1.56,
      "matches": 5,
      "attendance": 100.0,
@@ -69,6 +79,7 @@
     },
     {
      "name": "stealthlol",
+     "steam_id": "1:1547256",
      "ktpr": 1.55,
      "matches": 5,
      "attendance": 100.0,
@@ -86,6 +97,7 @@
     },
     {
      "name": "taylor",
+     "steam_id": "1:78865",
      "ktpr": 1.52,
      "matches": 5,
      "attendance": 100.0,
@@ -103,6 +115,7 @@
     },
     {
      "name": "ryanemo",
+     "steam_id": "0:741614372",
      "ktpr": 1.51,
      "matches": 5,
      "attendance": 100.0,
@@ -120,6 +133,7 @@
     },
     {
      "name": "sik",
+     "steam_id": "0:2996359",
      "ktpr": 1.49,
      "matches": 5,
      "attendance": 100.0,
@@ -137,6 +151,7 @@
     },
     {
      "name": "greetz",
+     "steam_id": "1:49838985",
      "ktpr": 1.48,
      "matches": 5,
      "attendance": 100.0,
@@ -154,6 +169,7 @@
     },
     {
      "name": "paintball",
+     "steam_id": "0:77934219",
      "ktpr": 1.48,
      "matches": 5,
      "attendance": 100.0,
@@ -171,6 +187,7 @@
     },
     {
      "name": "teamowner",
+     "steam_id": "0:1642552",
      "ktpr": 1.46,
      "matches": 5,
      "attendance": 100.0,
@@ -188,6 +205,7 @@
     },
     {
      "name": "Riveroyster",
+     "steam_id": "0:77131",
      "ktpr": 1.4,
      "matches": 5,
      "attendance": 100.0,
@@ -205,6 +223,7 @@
     },
     {
      "name": "element",
+     "steam_id": "0:8675309",
      "ktpr": 1.4,
      "matches": 5,
      "attendance": 100.0,
@@ -222,6 +241,7 @@
     },
     {
      "name": "cK",
+     "steam_id": "0:32793027",
      "ktpr": 1.4,
      "matches": 5,
      "attendance": 100.0,
@@ -239,6 +259,7 @@
     },
     {
      "name": "kroD",
+     "steam_id": "1:4438710",
      "ktpr": 1.39,
      "matches": 5,
      "attendance": 100.0,
@@ -256,6 +277,7 @@
     },
     {
      "name": "hildebrand",
+     "steam_id": "0:10230748",
      "ktpr": 1.39,
      "matches": 5,
      "attendance": 100.0,
@@ -273,6 +295,7 @@
     },
     {
      "name": "gorilla",
+     "steam_id": "0:8832199",
      "ktpr": 1.36,
      "matches": 5,
      "attendance": 100.0,
@@ -290,6 +313,7 @@
     },
     {
      "name": "Nicholson",
+     "steam_id": "1:64041420",
      "ktpr": 1.35,
      "matches": 5,
      "attendance": 100.0,
@@ -307,6 +331,7 @@
     },
     {
      "name": "milo",
+     "steam_id": "0:3612473",
      "ktpr": 1.35,
      "matches": 5,
      "attendance": 100.0,
@@ -324,6 +349,7 @@
     },
     {
      "name": "motiv",
+     "steam_id": "0:506271",
      "ktpr": 1.35,
      "matches": 5,
      "attendance": 100.0,
@@ -341,6 +367,7 @@
     },
     {
      "name": "Vic",
+     "steam_id": "0:6287",
      "ktpr": 1.35,
      "matches": 5,
      "attendance": 100.0,
@@ -358,6 +385,7 @@
     },
     {
      "name": "gaul",
+     "steam_id": "1:64565",
      "ktpr": 1.34,
      "matches": 5,
      "attendance": 100.0,
@@ -375,6 +403,7 @@
     },
     {
      "name": "Shmaltz",
+     "steam_id": "0:531977444",
      "ktpr": 1.34,
      "matches": 5,
      "attendance": 100.0,
@@ -392,6 +421,7 @@
     },
     {
      "name": "Savage",
+     "steam_id": "0:25429845",
      "ktpr": 1.34,
      "matches": 5,
      "attendance": 100.0,
@@ -409,6 +439,7 @@
     },
     {
      "name": "jules",
+     "steam_id": "1:1699528",
      "ktpr": 1.33,
      "matches": 5,
      "attendance": 100.0,
@@ -426,6 +457,7 @@
     },
     {
      "name": "JaGGoN",
+     "steam_id": "0:74027",
      "ktpr": 1.32,
      "matches": 5,
      "attendance": 100.0,
@@ -443,6 +475,7 @@
     },
     {
      "name": "Tomfoolery",
+     "steam_id": "1:20567065",
      "ktpr": 1.31,
      "matches": 5,
      "attendance": 100.0,
@@ -460,6 +493,7 @@
     },
     {
      "name": "dyelife",
+     "steam_id": "0:76802393",
      "ktpr": 1.3,
      "matches": 5,
      "attendance": 100.0,
@@ -477,6 +511,7 @@
     },
     {
      "name": "monday",
+     "steam_id": "0:11692441",
      "ktpr": 1.28,
      "matches": 5,
      "attendance": 100.0,
@@ -494,6 +529,7 @@
     },
     {
      "name": "Swave",
+     "steam_id": "0:8737017",
      "ktpr": 1.27,
      "matches": 5,
      "attendance": 100.0,
@@ -511,6 +547,7 @@
     },
     {
      "name": "The Bear",
+     "steam_id": "0:1692612",
      "ktpr": 1.27,
      "matches": 5,
      "attendance": 100.0,
@@ -528,6 +565,7 @@
     },
     {
      "name": "tilljim",
+     "steam_id": "0:151174768",
      "ktpr": 1.25,
      "matches": 5,
      "attendance": 100.0,
@@ -545,6 +583,7 @@
     },
     {
      "name": "kanguhhh",
+     "steam_id": "0:90794",
      "ktpr": 1.24,
      "matches": 5,
      "attendance": 100.0,
@@ -562,6 +601,7 @@
     },
     {
      "name": "Allen",
+     "steam_id": "0:454573929",
      "ktpr": 1.22,
      "matches": 5,
      "attendance": 100.0,
@@ -579,6 +619,7 @@
     },
     {
      "name": "devin",
+     "steam_id": "1:31962398",
      "ktpr": 1.15,
      "matches": 5,
      "attendance": 100.0,
@@ -596,6 +637,7 @@
     },
     {
      "name": "patten",
+     "steam_id": "1:93610",
      "ktpr": 1.13,
      "matches": 5,
      "attendance": 100.0,
@@ -613,6 +655,7 @@
     },
     {
      "name": "Candyman",
+     "steam_id": "0:1190626",
      "ktpr": 1.12,
      "matches": 5,
      "attendance": 100.0,
@@ -630,6 +673,7 @@
     },
     {
      "name": "k4b00m",
+     "steam_id": "1:6155141",
      "ktpr": 1.12,
      "matches": 5,
      "attendance": 100.0,
@@ -647,6 +691,7 @@
     },
     {
      "name": "mogers",
+     "steam_id": "0:4492",
      "ktpr": 1.08,
      "matches": 5,
      "attendance": 100.0,
@@ -664,6 +709,7 @@
     },
     {
      "name": "chi",
+     "steam_id": "1:14081672",
      "ktpr": 1.05,
      "matches": 5,
      "attendance": 100.0,
@@ -681,6 +727,7 @@
     },
     {
      "name": "chicagolegend",
+     "steam_id": "1:533098",
      "ktpr": 1.03,
      "matches": 5,
      "attendance": 100.0,
@@ -698,6 +745,7 @@
     },
     {
      "name": "tEa",
+     "steam_id": "1:11268691",
      "ktpr": 1.0,
      "matches": 5,
      "attendance": 100.0,
@@ -715,6 +763,7 @@
     },
     {
      "name": "Bromley",
+     "steam_id": "1:16016464",
      "ktpr": 0.99,
      "matches": 5,
      "attendance": 100.0,
@@ -732,6 +781,7 @@
     },
     {
      "name": "jacksonL",
+     "steam_id": "0:9752180",
      "ktpr": 0.96,
      "matches": 5,
      "attendance": 100.0,
@@ -749,6 +799,7 @@
     },
     {
      "name": "Piff",
+     "steam_id": "1:2052836",
      "ktpr": 0.95,
      "matches": 5,
      "attendance": 100.0,
@@ -766,6 +817,7 @@
     },
     {
      "name": "stamp",
+     "steam_id": "1:18676541",
      "ktpr": 0.93,
      "matches": 5,
      "attendance": 100.0,
@@ -783,6 +835,7 @@
     },
     {
      "name": "3SidedQuarter",
+     "steam_id": "1:10054114",
      "ktpr": 0.93,
      "matches": 5,
      "attendance": 100.0,
@@ -800,6 +853,7 @@
     },
     {
      "name": "ProstaR",
+     "steam_id": "1:3620667",
      "ktpr": 0.88,
      "matches": 5,
      "attendance": 100.0,
@@ -817,6 +871,7 @@
     },
     {
      "name": "warchyldd",
+     "steam_id": "0:281787",
      "ktpr": 0.87,
      "matches": 5,
      "attendance": 100.0,
@@ -834,6 +889,7 @@
     },
     {
      "name": "Incite",
+     "steam_id": "1:51476452",
      "ktpr": 0.86,
      "matches": 5,
      "attendance": 100.0,
@@ -851,6 +907,7 @@
     },
     {
      "name": "baronn",
+     "steam_id": "0:139114027",
      "ktpr": 0.83,
      "matches": 5,
      "attendance": 100.0,
@@ -868,6 +925,7 @@
     },
     {
      "name": "Hopper",
+     "steam_id": "0:104450108",
      "ktpr": 0.83,
      "matches": 5,
      "attendance": 100.0,
@@ -885,6 +943,7 @@
     },
     {
      "name": "TheWarWithin",
+     "steam_id": "0:18675773",
      "ktpr": 0.81,
      "matches": 5,
      "attendance": 100.0,
@@ -902,6 +961,7 @@
     },
     {
      "name": "shreddies",
+     "steam_id": "1:14524361",
      "ktpr": 0.77,
      "matches": 5,
      "attendance": 100.0,
@@ -919,6 +979,7 @@
     },
     {
      "name": "Black Hawk",
+     "steam_id": "1:193523593",
      "ktpr": 0.76,
      "matches": 5,
      "attendance": 100.0,
@@ -936,6 +997,7 @@
     },
     {
      "name": "hypnotik",
+     "steam_id": "0:2221518",
      "ktpr": 0.71,
      "matches": 5,
      "attendance": 100.0,
@@ -953,6 +1015,7 @@
     },
     {
      "name": "Cory",
+     "steam_id": "0:99398",
      "ktpr": 0.7,
      "matches": 5,
      "attendance": 100.0,
@@ -970,6 +1033,7 @@
     },
     {
      "name": "Polak",
+     "steam_id": "1:2312843",
      "ktpr": 0.7,
      "matches": 5,
      "attendance": 100.0,
@@ -987,6 +1051,7 @@
     },
     {
      "name": "hey hi",
+     "steam_id": "0:72967",
      "ktpr": 0.7,
      "matches": 5,
      "attendance": 100.0,
@@ -1004,6 +1069,7 @@
     },
     {
      "name": "eman",
+     "steam_id": "0:198911002",
      "ktpr": 0.65,
      "matches": 5,
      "attendance": 100.0,
@@ -1021,6 +1087,7 @@
     },
     {
      "name": "Epyon",
+     "steam_id": "1:6758404",
      "ktpr": 0.64,
      "matches": 5,
      "attendance": 100.0,
@@ -1038,6 +1105,7 @@
     },
     {
      "name": "ddro",
+     "steam_id": "1:62934",
      "ktpr": 0.63,
      "matches": 5,
      "attendance": 100.0,
@@ -1055,6 +1123,7 @@
     },
     {
      "name": "The Godfodder",
+     "steam_id": "1:4786732",
      "ktpr": 0.61,
      "matches": 5,
      "attendance": 100.0,
@@ -1072,6 +1141,7 @@
     },
     {
      "name": "Miller",
+     "steam_id": null,
      "ktpr": 0.56,
      "matches": 5,
      "attendance": 100.0,
@@ -1089,6 +1159,7 @@
     },
     {
      "name": "reptaR",
+     "steam_id": "1:68033122",
      "ktpr": 0.56,
      "matches": 5,
      "attendance": 100.0,
@@ -1106,6 +1177,7 @@
     },
     {
      "name": "SirSnipeys",
+     "steam_id": "1:10437288",
      "ktpr": 0.54,
      "matches": 5,
      "attendance": 100.0,
@@ -1123,6 +1195,7 @@
     },
     {
      "name": "fusioN",
+     "steam_id": "0:481270",
      "ktpr": 0.52,
      "matches": 5,
      "attendance": 100.0,
@@ -1140,6 +1213,7 @@
     },
     {
      "name": "Nein",
+     "steam_id": "1:25292511",
      "ktpr": 0.48,
      "matches": 5,
      "attendance": 100.0,
@@ -1157,6 +1231,7 @@
     },
     {
      "name": "twist",
+     "steam_id": "0:749715",
      "ktpr": 0.45,
      "matches": 5,
      "attendance": 100.0,
@@ -1174,6 +1249,7 @@
     },
     {
      "name": "matthew",
+     "steam_id": "1:2876702",
      "ktpr": 0.44,
      "matches": 5,
      "attendance": 100.0,
@@ -1191,6 +1267,7 @@
     },
     {
      "name": "BigBird",
+     "steam_id": "1:2034456",
      "ktpr": 0.43,
      "matches": 5,
      "attendance": 100.0,
@@ -1208,6 +1285,7 @@
     },
     {
      "name": "HLAH",
+     "steam_id": "0:237126",
      "ktpr": 0.42,
      "matches": 5,
      "attendance": 100.0,
@@ -1225,6 +1303,7 @@
     },
     {
      "name": "Khoi",
+     "steam_id": "0:123285",
      "ktpr": 0.41,
      "matches": 5,
      "attendance": 100.0,
@@ -1248,6 +1327,7 @@
    "players": [
     {
      "name": "greetz",
+     "steam_id": "1:49838985",
      "ktpr": 1.55,
      "matches": 6,
      "attendance": 86.0,
@@ -1265,6 +1345,7 @@
     },
     {
      "name": "kroD",
+     "steam_id": "1:4438710",
      "ktpr": 1.5,
      "matches": 1,
      "attendance": 14.0,
@@ -1282,6 +1363,7 @@
     },
     {
      "name": "element",
+     "steam_id": "0:8675309",
      "ktpr": 1.43,
      "matches": 7,
      "attendance": 100.0,
@@ -1299,6 +1381,7 @@
     },
     {
      "name": "Shmaltz",
+     "steam_id": "0:531977444",
      "ktpr": 1.42,
      "matches": 3,
      "attendance": 43.0,
@@ -1316,6 +1399,7 @@
     },
     {
      "name": "stealthlol",
+     "steam_id": "1:1547256",
      "ktpr": 1.38,
      "matches": 7,
      "attendance": 100.0,
@@ -1333,6 +1417,7 @@
     },
     {
      "name": "reptaR",
+     "steam_id": "1:68033122",
      "ktpr": 1.38,
      "matches": 1,
      "attendance": 14.0,
@@ -1350,6 +1435,7 @@
     },
     {
      "name": "jules",
+     "steam_id": "1:1699528",
      "ktpr": 1.34,
      "matches": 7,
      "attendance": 100.0,
@@ -1367,6 +1453,7 @@
     },
     {
      "name": "vertex",
+     "steam_id": "0:16983",
      "ktpr": 1.33,
      "matches": 6,
      "attendance": 86.0,
@@ -1384,6 +1471,7 @@
     },
     {
      "name": "taylor",
+     "steam_id": "1:78865",
      "ktpr": 1.32,
      "matches": 6,
      "attendance": 86.0,
@@ -1401,6 +1489,7 @@
     },
     {
      "name": "gaul",
+     "steam_id": "1:64565",
      "ktpr": 1.3,
      "matches": 6,
      "attendance": 86.0,
@@ -1418,6 +1507,7 @@
     },
     {
      "name": "Savage",
+     "steam_id": "0:25429845",
      "ktpr": 1.29,
      "matches": 1,
      "attendance": 14.0,
@@ -1435,6 +1525,7 @@
     },
     {
      "name": "jacksonL",
+     "steam_id": "0:9752180",
      "ktpr": 1.29,
      "matches": 3,
      "attendance": 43.0,
@@ -1452,6 +1543,7 @@
     },
     {
      "name": "motiv",
+     "steam_id": "0:506271",
      "ktpr": 1.27,
      "matches": 6,
      "attendance": 86.0,
@@ -1469,6 +1561,7 @@
     },
     {
      "name": "monday",
+     "steam_id": "0:11692441",
      "ktpr": 1.27,
      "matches": 6,
      "attendance": 86.0,
@@ -1486,6 +1579,7 @@
     },
     {
      "name": "ryanemo",
+     "steam_id": "0:741614372",
      "ktpr": 1.25,
      "matches": 7,
      "attendance": 100.0,
@@ -1503,6 +1597,7 @@
     },
     {
      "name": "seanality",
+     "steam_id": "1:748805",
      "ktpr": 1.24,
      "matches": 6,
      "attendance": 86.0,
@@ -1520,6 +1615,7 @@
     },
     {
      "name": "tEa",
+     "steam_id": "1:11268691",
      "ktpr": 1.22,
      "matches": 1,
      "attendance": 14.0,
@@ -1537,6 +1633,7 @@
     },
     {
      "name": "milo",
+     "steam_id": "0:3612473",
      "ktpr": 1.21,
      "matches": 6,
      "attendance": 86.0,
@@ -1554,6 +1651,7 @@
     },
     {
      "name": "Epyon",
+     "steam_id": "1:6758404",
      "ktpr": 1.18,
      "matches": 1,
      "attendance": 14.0,
@@ -1571,6 +1669,7 @@
     },
     {
      "name": "dorito",
+     "steam_id": "0:78863",
      "ktpr": 1.17,
      "matches": 7,
      "attendance": 100.0,
@@ -1588,6 +1687,7 @@
     },
     {
      "name": "ddro",
+     "steam_id": "1:62934",
      "ktpr": 1.17,
      "matches": 1,
      "attendance": 14.0,
@@ -1605,6 +1705,7 @@
     },
     {
      "name": "Swave",
+     "steam_id": "0:8737017",
      "ktpr": 1.16,
      "matches": 3,
      "attendance": 43.0,
@@ -1622,6 +1723,7 @@
     },
     {
      "name": "Tomfoolery",
+     "steam_id": "1:20567065",
      "ktpr": 1.15,
      "matches": 3,
      "attendance": 43.0,
@@ -1639,6 +1741,7 @@
     },
     {
      "name": "paintball",
+     "steam_id": "0:77934219",
      "ktpr": 1.14,
      "matches": 3,
      "attendance": 43.0,
@@ -1656,6 +1759,7 @@
     },
     {
      "name": "JaGGoN",
+     "steam_id": "0:74027",
      "ktpr": 1.13,
      "matches": 7,
      "attendance": 100.0,
@@ -1673,6 +1777,7 @@
     },
     {
      "name": "teamowner",
+     "steam_id": "0:1642552",
      "ktpr": 1.12,
      "matches": 6,
      "attendance": 86.0,
@@ -1690,6 +1795,7 @@
     },
     {
      "name": "patten",
+     "steam_id": "1:93610",
      "ktpr": 1.12,
      "matches": 3,
      "attendance": 43.0,
@@ -1707,6 +1813,7 @@
     },
     {
      "name": "hypnotik",
+     "steam_id": "0:2221518",
      "ktpr": 1.1,
      "matches": 1,
      "attendance": 14.0,
@@ -1724,6 +1831,7 @@
     },
     {
      "name": "hildebrand",
+     "steam_id": "0:10230748",
      "ktpr": 1.09,
      "matches": 6,
      "attendance": 86.0,
@@ -1741,6 +1849,7 @@
     },
     {
      "name": "devin",
+     "steam_id": "1:31962398",
      "ktpr": 1.07,
      "matches": 3,
      "attendance": 43.0,
@@ -1758,6 +1867,7 @@
     },
     {
      "name": "stamp",
+     "steam_id": "1:18676541",
      "ktpr": 1.05,
      "matches": 3,
      "attendance": 43.0,
@@ -1775,6 +1885,7 @@
     },
     {
      "name": "k4b00m",
+     "steam_id": "1:6155141",
      "ktpr": 1.05,
      "matches": 7,
      "attendance": 100.0,
@@ -1792,6 +1903,7 @@
     },
     {
      "name": "Nicholson",
+     "steam_id": "1:64041420",
      "ktpr": 1.0,
      "matches": 3,
      "attendance": 43.0,
@@ -1809,6 +1921,7 @@
     },
     {
      "name": "Piff",
+     "steam_id": "1:2052836",
      "ktpr": 0.99,
      "matches": 1,
      "attendance": 14.0,
@@ -1826,6 +1939,7 @@
     },
     {
      "name": "Candyman",
+     "steam_id": "0:1190626",
      "ktpr": 0.97,
      "matches": 3,
      "attendance": 43.0,
@@ -1843,6 +1957,7 @@
     },
     {
      "name": "dyelife",
+     "steam_id": "0:76802393",
      "ktpr": 0.97,
      "matches": 7,
      "attendance": 100.0,
@@ -1860,6 +1975,7 @@
     },
     {
      "name": "Cory",
+     "steam_id": "0:99398",
      "ktpr": 0.96,
      "matches": 3,
      "attendance": 43.0,
@@ -1877,6 +1993,7 @@
     },
     {
      "name": "Incite",
+     "steam_id": "1:51476452",
      "ktpr": 0.96,
      "matches": 1,
      "attendance": 14.0,
@@ -1894,6 +2011,7 @@
     },
     {
      "name": "chicagolegend",
+     "steam_id": "1:533098",
      "ktpr": 0.95,
      "matches": 1,
      "attendance": 14.0,
@@ -1911,6 +2029,7 @@
     },
     {
      "name": "chi",
+     "steam_id": "1:14081672",
      "ktpr": 0.95,
      "matches": 3,
      "attendance": 43.0,
@@ -1928,6 +2047,7 @@
     },
     {
      "name": "sik",
+     "steam_id": "0:2996359",
      "ktpr": 0.93,
      "matches": 6,
      "attendance": 86.0,
@@ -1945,6 +2065,7 @@
     },
     {
      "name": "Khoi",
+     "steam_id": "0:123285",
      "ktpr": 0.91,
      "matches": 1,
      "attendance": 14.0,
@@ -1962,6 +2083,7 @@
     },
     {
      "name": "shreddies",
+     "steam_id": "1:14524361",
      "ktpr": 0.91,
      "matches": 3,
      "attendance": 43.0,
@@ -1979,6 +2101,7 @@
     },
     {
      "name": "Riveroyster",
+     "steam_id": "0:77131",
      "ktpr": 0.91,
      "matches": 3,
      "attendance": 43.0,
@@ -1996,6 +2119,7 @@
     },
     {
      "name": "matthew",
+     "steam_id": "1:2876702",
      "ktpr": 0.89,
      "matches": 1,
      "attendance": 14.0,
@@ -2013,6 +2137,7 @@
     },
     {
      "name": "Allen",
+     "steam_id": "0:454573929",
      "ktpr": 0.85,
      "matches": 3,
      "attendance": 43.0,
@@ -2030,6 +2155,7 @@
     },
     {
      "name": "Black Hawk",
+     "steam_id": "1:193523593",
      "ktpr": 0.84,
      "matches": 3,
      "attendance": 43.0,
@@ -2047,6 +2173,7 @@
     },
     {
      "name": "kanguhhh",
+     "steam_id": "0:90794",
      "ktpr": 0.84,
      "matches": 6,
      "attendance": 86.0,
@@ -2064,6 +2191,7 @@
     },
     {
      "name": "baronn",
+     "steam_id": "0:139114027",
      "ktpr": 0.84,
      "matches": 3,
      "attendance": 43.0,
@@ -2081,6 +2209,7 @@
     },
     {
      "name": "gorilla",
+     "steam_id": "0:8832199",
      "ktpr": 0.83,
      "matches": 7,
      "attendance": 100.0,
@@ -2098,6 +2227,7 @@
     },
     {
      "name": "SirSnipeys",
+     "steam_id": "1:10437288",
      "ktpr": 0.82,
      "matches": 1,
      "attendance": 14.0,
@@ -2115,6 +2245,7 @@
     },
     {
      "name": "mogers",
+     "steam_id": "0:4492",
      "ktpr": 0.82,
      "matches": 3,
      "attendance": 43.0,
@@ -2132,6 +2263,7 @@
     },
     {
      "name": "cK",
+     "steam_id": "0:32793027",
      "ktpr": 0.75,
      "matches": 7,
      "attendance": 100.0,
@@ -2149,6 +2281,7 @@
     },
     {
      "name": "Polak",
+     "steam_id": "1:2312843",
      "ktpr": 0.7,
      "matches": 1,
      "attendance": 14.0,
@@ -2166,6 +2299,7 @@
     },
     {
      "name": "tilljim",
+     "steam_id": "0:151174768",
      "ktpr": 0.68,
      "matches": 3,
      "attendance": 43.0,
@@ -2183,6 +2317,7 @@
     },
     {
      "name": "The Bear",
+     "steam_id": "0:1692612",
      "ktpr": 0.68,
      "matches": 3,
      "attendance": 43.0,
@@ -2200,6 +2335,7 @@
     },
     {
      "name": "3SidedQuarter",
+     "steam_id": "1:10054114",
      "ktpr": 0.68,
      "matches": 3,
      "attendance": 43.0,
@@ -2217,6 +2353,7 @@
     },
     {
      "name": "fusioN",
+     "steam_id": "0:481270",
      "ktpr": 0.66,
      "matches": 7,
      "attendance": 100.0,
@@ -2234,6 +2371,7 @@
     },
     {
      "name": "ProstaR",
+     "steam_id": "1:3620667",
      "ktpr": 0.66,
      "matches": 3,
      "attendance": 43.0,
@@ -2251,6 +2389,7 @@
     },
     {
      "name": "Vic",
+     "steam_id": "0:6287",
      "ktpr": 0.66,
      "matches": 3,
      "attendance": 43.0,
@@ -2268,6 +2407,7 @@
     },
     {
      "name": "warchyldd",
+     "steam_id": "0:281787",
      "ktpr": 0.65,
      "matches": 7,
      "attendance": 100.0,
@@ -2285,6 +2425,7 @@
     },
     {
      "name": "BigBird",
+     "steam_id": "1:2034456",
      "ktpr": 0.63,
      "matches": 1,
      "attendance": 14.0,
@@ -2302,6 +2443,7 @@
     },
     {
      "name": "Nein",
+     "steam_id": "1:25292511",
      "ktpr": 0.57,
      "matches": 1,
      "attendance": 14.0,
@@ -2319,6 +2461,7 @@
     },
     {
      "name": "Hopper",
+     "steam_id": "0:104450108",
      "ktpr": 0.57,
      "matches": 1,
      "attendance": 14.0,
@@ -2336,6 +2479,7 @@
     },
     {
      "name": "twist",
+     "steam_id": "0:749715",
      "ktpr": 0.54,
      "matches": 1,
      "attendance": 14.0,
@@ -2353,6 +2497,7 @@
     },
     {
      "name": "TheWarWithin",
+     "steam_id": "0:18675773",
      "ktpr": 0.51,
      "matches": 1,
      "attendance": 14.0,
@@ -2370,6 +2515,7 @@
     },
     {
      "name": "eman",
+     "steam_id": "0:198911002",
      "ktpr": 0.49,
      "matches": 3,
      "attendance": 43.0,
@@ -2387,6 +2533,7 @@
     },
     {
      "name": "The Godfodder",
+     "steam_id": "1:4786732",
      "ktpr": 0.47,
      "matches": 1,
      "attendance": 14.0,
@@ -2404,6 +2551,7 @@
     },
     {
      "name": "HLAH",
+     "steam_id": "0:237126",
      "ktpr": 0.46,
      "matches": 1,
      "attendance": 14.0,
@@ -2421,6 +2569,7 @@
     },
     {
      "name": "Miller",
+     "steam_id": null,
      "ktpr": 0.43,
      "matches": 1,
      "attendance": 14.0,
@@ -2438,6 +2587,7 @@
     },
     {
      "name": "hey hi",
+     "steam_id": "0:72967",
      "ktpr": 0.43,
      "matches": 1,
      "attendance": 14.0,
@@ -2455,6 +2605,7 @@
     },
     {
      "name": "Bromley",
+     "steam_id": "1:16016464",
      "ktpr": 0.42,
      "matches": 1,
      "attendance": 14.0,

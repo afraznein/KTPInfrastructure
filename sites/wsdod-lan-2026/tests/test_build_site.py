@@ -308,6 +308,12 @@ def test_2025_is_philly_2025_with_one_short_note(dist):
         assert text.count("note-box") <= 1, p
     stats = (dist / "2025" / "stats" / "index.html").read_text(encoding="utf-8")
     assert "How these numbers were made" in stats and "Jane" in stats
+    # The rows link to their player through the roster's SteamIDs; the ids stay off the page.
+    assert '"people":[' in stats
+    assert "detailRow25" in (dist / "assets" / "site.js").read_text(encoding="utf-8")
+    roster = json.loads((SITE / "lan-stats" / "philly-2025.json").read_text(encoding="utf-8"))
+    ids = [p["steam_id"] for t in roster["teams"] for p in t["players"] if p.get("steam_id")]
+    assert ids and not [i for i in ids if i in stats]
     # The edition module leaves a built page alone; the record is in the markup.
     assert _edition_data(first, "philly-2025")["markup"] is True
     assert "teams" not in _edition_data(first, "philly-2025")
