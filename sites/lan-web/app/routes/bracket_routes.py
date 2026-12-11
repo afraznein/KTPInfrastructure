@@ -22,6 +22,11 @@ def _champ(row):
 
 @router.get("/bracket", name="bracket")
 def bracket_page(request: Request):
+    return bracket_view(request)
+
+
+def bracket_view(request: Request, echo: dict | None = None, code: int = 200):
+    """The bracket page; `echo` puts a refused form back with what was typed and why."""
     ctx = common.base_ctx(request, "bracket")
     held = common.held_page(request, ctx, "Playoffs", "The playoff bracket", tab="bracket")
     if held:
@@ -172,8 +177,11 @@ def bracket_page(request: Request):
         result_notices=result_flags.notices("bracket", [
             dict(r, ref=k, label=bracket.BY_KEY.get(k, {}).get("label", k))
             for k, r in db_rows.items()], ident),
+        echo=echo,
     )
-    return templates.TemplateResponse(request, "bracket.html", ctx)
+    if echo:
+        ctx["auto_refresh"] = None  # a reload would drop the refused form's typed values
+    return templates.TemplateResponse(request, "bracket.html", ctx, status_code=code)
 
 
 @router.post("/bracket/report", name="bracket_report")
@@ -189,8 +197,10 @@ async def report(request: Request):
     # and the negative.
     sa = parse.bounded(form.get("score_a"), 0, 99)
     sb = parse.bounded(form.get("score_b"), 0, 99)
+    echo = {"form": f"report:{mkey}", "score_a": common.typed(form.get("score_a")),
+            "score_b": common.typed(form.get("score_b"))}
     if sa is None or sb is None:
-        raise HTTPException(400, "Both series scores required, as whole numbers.")
+        return bracket_view(request, dict(echo, error="Enter both series scores as whole numbers."), 400)
     row = db.query_one("SELECT team_a_id, team_b_id FROM lan_bracket WHERE mkey=%s AND edition=%s",
                        (mkey, edition()))
     if not row:
@@ -207,7 +217,7 @@ async def report(request: Request):
     except bracket.SeriesLocked as e:
         raise HTTPException(403, str(e))
     except ValueError as e:
-        raise HTTPException(400, str(e))
+        return bracket_view(request, dict(echo, error=str(e)), 400)
     if not staff:
         other = row["team_b_id"] if ident["team_id"] == row["team_a_id"] else row["team_a_id"]
         await run_in_threadpool(result_flags.tell_other_captain, "bracket", mkey, other,

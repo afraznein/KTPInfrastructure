@@ -500,6 +500,9 @@ def home_hero(ed):
         acts.append('<a href="%s">%s</a>' % (_esc(STATIC_ROUTES["venue"]), _esc(addr["text"])))
     if acts:
         out.append('<p class="home-actions">%s</p>' % "\n      ".join(acts))
+    if ed.get("feed"):
+        # Filled from /api/session for a rostered player once the schedule is out.
+        out.append('<aside class="next-match" id="home-next" aria-label="Your next match" hidden></aside>')
     out.append(weekend_line(ed["stages"]))
     return "\n    " + "\n    ".join(out) + "\n    "
 
