@@ -74,12 +74,29 @@
         <p>Rosters are locked, so your alias can no longer be changed here. If it is wrong, ask staff.</p>
         {% else %}
         <p style="font-size:13px;color:var(--ink-faint);">This is the name shown on your team's roster, the check-in board and match reports.
-          You can change it {% if alias_until %}until rosters lock on <strong>{{ alias_until }}</strong>{% else %}until staff lock rosters{% endif %}; each change is logged.
-          Your SteamID can only be changed by staff; if the one above is wrong, ask them.</p>
+          You can change it {% if alias_until %}until rosters lock on <strong>{{ alias_until }}</strong>{% else %}until staff lock rosters{% endif %}; each change is logged.</p>
         <form method="post" action="{{ url_for('me_alias') }}" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
           <input name="display_name" value="{{ ident.display_name }}" maxlength="{{ alias_max }}" required aria-label="Your alias" style="flex:1;min-width:12rem;">
           <button type="submit">Save alias</button>
         </form>
+        {% endif %}
+
+        <h3 style="margin-top:24px;">Your SteamID</h3>
+        {% if steam_saved %}<p role="status" style="color:var(--olive);">SteamID saved from your Steam sign-in.</p>{% endif %}
+        {% if steam_error %}<p role="alert" style="color:var(--alert);">{{ steam_error }}</p>
+        {% elif steam_failed %}<p role="alert" style="color:var(--alert);">Steam sign-in was not confirmed. Nothing was saved. Try again.</p>{% endif %}
+        {% if alias_locked %}
+        <p>Rosters are locked, so your SteamID can no longer be changed here. If it is wrong, ask staff.</p>
+        {% elif steam_proof %}
+        <p>Steam confirmed <strong><code>{{ steam_proof.legacy }}</code></strong> for this Discord account.</p>
+        <form method="post" action="{{ url_for('me_steam') }}"
+              data-confirm="Replace your SteamID {{ ident.steam_id or 'none' }} with {{ steam_proof.legacy }}? Matches are credited to the new one from now on.">
+          <button type="submit">Use this SteamID</button>
+        </form>
+        {% else %}
+        <p style="font-size:13px;color:var(--ink-faint);">If the SteamID above is wrong, or was entered by staff, sign in through Steam with the right account
+          and save it here {% if alias_until %}until rosters lock on <strong>{{ alias_until }}</strong>{% else %}until staff lock rosters{% endif %}. Each change is logged.</p>
+        <p><a class="btn" href="{{ url_for('steam_start') }}?next={{ request.url.path|urlencode }}">Re-prove SteamID through Steam</a></p>
         {% endif %}
       {% endif %}
     </div>

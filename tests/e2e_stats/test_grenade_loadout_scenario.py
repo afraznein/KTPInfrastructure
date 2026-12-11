@@ -86,3 +86,51 @@ def test_ini_sets_every_class_to_the_configured_count():
     rows = [r for r in g.INI.splitlines() if r and not r.startswith(";")]
     assert len(rows) == 23
     assert all(r.endswith(f"= {g.CONFIGURED}") for r in rows)
+
+
+def _c(stuck=(False, False, True, True), ok="1", samples=4):
+    lines = ["[GD] BEGIN leg=c samples=4 read_after=1.00 bot=5"]
+    for i, (off, st) in enumerate(zip(("0.00", "-1.00", "0.10", "0.50"), stuck)):
+        if i >= samples:
+            break
+        lines.append(f"[GD] WRITE leg=c sample={i} offset={off} since_spawn=0.000 before=2 target=1 ok={ok}")
+        lines.append(f"[GD] SAMPLE leg=c sample={i} offset={off} since_spawn=1.010 before=2 "
+                     f"target=1 ammo={1 if st else 2} stuck={1 if st else 0}")
+    lines.append("[GD] END leg=c")
+    return "\n".join(lines)
+
+
+def test_leg_c_reports_the_shortest_offset_that_sticks():
+    v = g.judge_leg(_c(), "c")
+    assert v["status"] == "ok"
+    assert v["shortest_sticking"] == "0.1 s"
+    assert "spawn frame lost" in v["detail"] and "next frame lost" in v["detail"]
+
+
+def test_leg_c_spawn_frame_sticking_is_still_ok():
+    v = g.judge_leg(_c(stuck=(True, True, True, True)), "c")
+    assert v["status"] == "ok" and v["shortest_sticking"] == "spawn frame"
+
+
+def test_leg_c_control_lost_is_regression():
+    assert g.judge_leg(_c(stuck=(True, True, True, False)), "c")["status"] == "regression"
+
+
+def test_leg_c_short_run_is_not_exercised():
+    assert g.judge_leg(_c(samples=3), "c")["status"] == "not_exercised"
+
+
+def test_leg_c_refused_write_is_not_exercised():
+    assert g.judge_leg(_c(ok="0"), "c")["status"] == "not_exercised"
+
+
+def test_leg_c_without_end_is_pipeline():
+    body = _c().replace("[GD] END leg=c", "")
+    assert g.judge_leg(body, "c")["status"] == "pipeline"
+
+
+def test_run_drives_all_three_legs(monkeypatch, tmp_path):
+    seen = []
+    monkeypatch.setattr(g, "_run_leg", lambda h, p, leg: seen.append(leg) or g._leg(leg, "ok", ""))
+    g.run(None, tmp_path / "log")
+    assert seen == ["a", "b", "c"]

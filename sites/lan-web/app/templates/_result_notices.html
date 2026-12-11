@@ -9,7 +9,7 @@
               data-confirm="Tell staff this result is wrong? The score stays as it is until staff change it.">
           <input type="hidden" name="scope" value="{{ n.scope }}">
           <input type="hidden" name="ref" value="{{ n.ref }}">
-          <input name="note" maxlength="240" placeholder="What should it be? (optional)" aria-label="What should the score be" style="flex:1;min-width:12rem;">
+          <input name="note" maxlength="240" value="{{ echo.note if echo and echo.form == 'flag:' ~ n.scope ~ ':' ~ n.ref else '' }}" placeholder="What should it be? (optional)" aria-label="What should the score be" style="flex:1;min-width:12rem;">
           <button type="submit">Flag to staff</button>
         </form>
         {% endif %}

@@ -6,11 +6,12 @@ import time
 
 import pymysql
 from fastapi import APIRouter, HTTPException, Request
-from fastapi.responses import RedirectResponse
+from fastapi.responses import RedirectResponse, Response
 from starlette.concurrency import run_in_threadpool
 
 from .. import (admin_audit, admin_registration_view, admin_runsheet, audit, auth, bracket,
-                captain_reach, common, db, mapskip, notify, paid, parse, placements, seeding)
+                captain_reach, common, db, exports, mapskip, notify, paid, parse, placements,
+                seeding)
 from .. import registration as reg
 from .. import schedule as sched
 from ..config import edition_name, settings
@@ -188,14 +189,84 @@ def admin_home(request: Request):
     return templates.TemplateResponse(request, "admin.html", ctx)
 
 
+ROSTERS_RESULT = "rosters_result"
+
+
+def _rosters_back(request: Request, text: str, ok: bool = True,
+                  team: int | None = None, link: str | None = None) -> RedirectResponse:
+    """Back to the rosters page with one result line, opened at the team acted on."""
+    request.session[ROSTERS_RESULT] = {"text": text[:300], "ok": bool(ok), "team": team,
+                                       "link": link}
+    anchor = f"#team-{team}" if team is not None else ""
+    return RedirectResponse(str(request.url_for("admin_rosters")) + anchor, status_code=303)
+
+
+def _csv_download(what: str, body: str) -> Response:
+    return Response(body, media_type="text/csv; charset=utf-8", headers={
+        "Content-Disposition": f'attachment; filename="wsdod-{what}-{settings.edition}.csv"',
+        "Cache-Control": "no-store"})
+
+
+@router.get("/admin/export/schedule.csv", name="admin_export_schedule")
+def admin_export_schedule(request: Request):
+    """Staff: every group match with its server, map and result."""
+    auth.require_admin(request)
+    return _csv_download("schedule", exports.schedule_csv())
+
+
+@router.get("/admin/export/playoffs.csv", name="admin_export_playoffs")
+def admin_export_playoffs(request: Request):
+    """Staff: every playoff series with its maps won and winner."""
+    auth.require_admin(request)
+    return _csv_download("playoffs", exports.playoffs_csv())
+
+
+@router.get("/admin/export/standings.csv", name="admin_export_standings")
+def admin_export_standings(request: Request):
+    """Staff: the group standings, in the order the schedule page ranks them."""
+    auth.require_admin(request)
+    return _csv_download("standings", exports.standings_csv())
+
+
+@router.get("/admin/export/free-agents.csv", name="admin_export_free_agents")
+def admin_export_free_agents(request: Request):
+    """Staff: everyone on the free-agent list, with the SteamID the public may not see."""
+    auth.require_admin(request)
+    return _csv_download("free-agents", exports.free_agents_csv())
+
+
+@router.get("/admin/export/results-log.csv", name="admin_export_results_log")
+def admin_export_results_log(request: Request):
+    """Staff: every result report, edit and undo this edition, not just the page's newest."""
+    auth.require_admin(request)
+    return _csv_download("results-log", exports.result_log_csv())
+
+
+@router.get("/admin/export/staff-log.csv", name="admin_export_staff_log")
+def admin_export_staff_log(request: Request, action: str = "", target: str = ""):
+    """Staff: the staff log under the same filter as its page."""
+    auth.require_admin(request)
+    return _csv_download("staff-log", exports.staff_log_csv(
+        (action or "").strip()[:48], (target or "").strip()[:160]))
+
+
 @router.get("/admin/rosters", name="admin_rosters")
 def admin_rosters(request: Request):
     """Every team's roster, editable, and the add-team form."""
     auth.require_admin(request)
     teams = _load_teams()
+    # The seats reg.roster_used counts (players plus invites still waiting), in one query.
+    waiting = {r["team_id"]: int(r["n"]) for r in db.query_all(
+        "SELECT team_id, COUNT(*) AS n FROM lan_invites WHERE edition=%s AND accepted_at IS NULL "
+        "AND revoked_at IS NULL GROUP BY team_id", (settings.edition,))}
+    dropped = dropped_team_ids()
+    for t in teams:
+        t["used"] = len(t["players"]) + waiting.get(t["id"], 0)
+        t["dropped"] = t["id"] in dropped
     ctx = common.base_ctx(request, "admin")
     ctx.update(teams=teams, total_players=sum(len(t["players"]) for t in teams),
-               stats_edition=edition_name())
+               stats_edition=edition_name(), roster_max=reg.terms().roster_max,
+               result=request.session.pop(ROSTERS_RESULT, None))
     return templates.TemplateResponse(request, "admin_rosters.html", ctx)
 
 
@@ -268,24 +339,7 @@ async def admin_announce(request: Request):
 @router.get("/admin/audit", name="audit_log")
 def audit_view(request: Request):
     auth.require_admin(request)
-    rows = audit.recent(200)
-    sched_lbl = {str(m["id"]): f"R{m['round']}: {m['a_name']} v {m['b_name']}" for m in sched.get_matches()}
-    brk_lbl = {}
-    for r in bracket.get_bracket():
-        lbl = bracket.BY_KEY.get(r["mkey"], {}).get("label", r["mkey"])
-        brk_lbl[r["mkey"]] = f"{lbl}: {r.get('a_name') or '?'} v {r.get('b_name') or '?'}"
-    team_names = {t["id"]: t["name"] for t in db.query_all("SELECT id, name FROM lan_teams")}
-    ids = {int(r["actor"]) for r in rows if r["actor"]}
-    actor_names = {}
-    if ids:
-        ph = ",".join(["%s"] * len(ids))
-        for p in db.query_all(f"SELECT discord_id, display_name FROM lan_players WHERE discord_id IN ({ph})", tuple(ids)):
-            actor_names[int(p["discord_id"])] = p["display_name"]
-    for r in rows:
-        r["label"] = sched_lbl.get(r["ref"]) if r["scope"] == "schedule" else brk_lbl.get(r["ref"], r["ref"])
-        r["actor_name"] = actor_names.get(int(r["actor"])) if r["actor"] else None
-        r["prev_winner_name"] = team_names.get(r["prev_winner"])
-        r["new_winner_name"] = team_names.get(r["new_winner"])
+    rows = exports.label_result_rows(audit.recent(200))
     ctx = common.base_ctx(request, "admin")
     ctx["rows"] = rows
     return templates.TemplateResponse(request, "audit.html", ctx)
@@ -541,8 +595,73 @@ async def team_delete(request: Request):
         ])
     except pymysql.err.IntegrityError:
         raise HTTPException(400, f"{prior['name']} is in the schedule or the bracket, so it "
-                                 "cannot be deleted. Take it out of the draw first.")
+                                 "cannot be deleted. Use Team dropped on the rosters page to "
+                                 "forfeit its remaining matches instead.")
     return RedirectResponse(request.url_for("admin_rosters"), status_code=303)
+
+
+def _other_side(row: dict, team_id: int) -> str:
+    return "b" if row["team_a_id"] == team_id else "a"
+
+
+def _forfeit_remaining(team_id: int, request: Request) -> tuple[int, int, int]:
+    """Every unplayed group match and every playoff series the team is seated in goes
+    to its opponent as a forfeit. Returns (group, playoff, series still waiting on an
+    opponent). A forfeit can seat the team in a later series, so the bracket is re-read
+    until nothing is left to forfeit."""
+    group = 0
+    for m in sched.get_matches():
+        if m["status"] != "final" and team_id in (m["team_a_id"], m["team_b_id"]):
+            sched.record_forfeit(m["id"], _other_side(m, team_id), "forfeit", request)
+            group += 1
+    playoff = 0
+    for _ in range(len(bracket.get_bracket()) + 1):
+        seated = [r for r in bracket.get_bracket() if r["status"] != "final"
+                  and team_id in (r["team_a_id"], r["team_b_id"])]
+        ready = [r for r in seated if r["team_a_id"] and r["team_b_id"]]
+        if not ready:
+            return group, playoff, len(seated)
+        bracket.record_forfeit(ready[0]["mkey"], _other_side(ready[0], team_id), "forfeit", request)
+        playoff += 1
+    return group, playoff, 0
+
+
+def dropped_team_ids() -> set[int]:
+    """Teams staff have marked as dropped; the Staff log row is the only record."""
+    rows = db.query_all("SELECT DISTINCT target FROM lan_admin_audit WHERE action='team_drop'")
+    return {int(r["target"][5:]) for r in rows or []
+            if str(r.get("target") or "").startswith("team:") and r["target"][5:].isdigit()}
+
+
+@router.post("/admin/team/drop", name="admin_team_drop")
+async def team_drop(request: Request):
+    """A team that left mid-event: its unplayed matches become forfeit wins for its
+    opponents. Results it already played stand, and it stays in the tables."""
+    auth.require_admin(request)
+    f = await request.form()
+    team_id = parse.as_int(f.get("team_id"))
+    if team_id is None:
+        raise HTTPException(400, "A team id is required.")
+    t = reg.team(team_id)
+    if t is None:
+        return _rosters_back(request, "That team is not in this edition.", ok=False)
+    if not sched.matches_exist():
+        return _rosters_back(request, f"There is no draw yet, so {t['name']} has no matches to "
+                                      "forfeit. Delete the team instead.", ok=False, team=team_id)
+    try:
+        group, playoff, waiting = _forfeit_remaining(team_id, request)
+    except ValueError as e:
+        return _rosters_back(request, f"Stopped: {e}", ok=False, team=team_id)
+    later = (f" It is still drawn into {waiting} playoff series without an opponent yet; press "
+             "Team dropped again once that opponent is known." if waiting else "")
+    if not (group or playoff):
+        return _rosters_back(request, f"{t['name']} has no unplayed match to forfeit.{later}",
+                             ok=not waiting, team=team_id)
+    done = f"{group} group match{'' if group == 1 else 'es'} and {playoff} playoff series"
+    admin_audit.log_request(request, "team_drop", f"team:{team_id}", None,
+                            f"{t['name']}: {done} forfeited")
+    return _rosters_back(request, f"Dropped {t['name']}: {done} recorded as forfeit wins for "
+                                  f"the opponents.{later}", team=team_id)
 
 
 @router.post("/admin/player/add", name="admin_player_add")
@@ -641,6 +760,158 @@ async def player_delete(request: Request):
                                               prior["discord_id"]) + _paid_mark(prior), None),
     ])
     return RedirectResponse(request.url_for("admin_rosters"), status_code=303)
+
+
+# The seat count read inside an UPDATE of lan_players: MySQL refuses a subquery on the
+# table being updated unless it is materialised as a derived table first.
+_ROOM_FOR_MOVE = (
+    "(SELECT n FROM (SELECT COUNT(*) AS n FROM lan_players WHERE team_id=%s AND edition=%s) "
+    "AS seated) + (SELECT COUNT(*) FROM lan_invites WHERE team_id=%s AND edition=%s "
+    "AND accepted_at IS NULL AND revoked_at IS NULL) < %s")
+
+
+@router.post("/admin/player/move", name="admin_player_move")
+async def player_move(request: Request):
+    """Move one roster row to another team. The row itself moves, so its paid mark,
+    rules acceptance, Steam proof and check-in go with the player."""
+    auth.require_admin(request)
+    f = await request.form()
+    pid = parse.as_int(f.get("player_id"))
+    dest = parse.as_int(f.get("team_id"))
+    if pid is None or dest is None:
+        raise HTTPException(400, "A player id and a team id are required.")
+    p = db.query_one(
+        "SELECT p.display_name, p.team_id, p.is_captain, p.is_sub, t.name AS team_name "
+        "FROM lan_players p JOIN lan_teams t ON t.id = p.team_id AND t.edition = p.edition "
+        "WHERE p.id=%s AND p.edition=%s", (pid, settings.edition))
+    if p is None:
+        return _rosters_back(request, "That player is not on a roster in this edition.", ok=False)
+    to = reg.team(dest)
+    name = p["display_name"] or "?"
+    if to is None:
+        return _rosters_back(request, "Pick a team in this edition.", ok=False, team=p["team_id"])
+    if p["team_id"] == dest:
+        return _rosters_back(request, f"{name} is already on {to['name']}.", ok=False, team=dest)
+    if p["is_captain"]:
+        return _rosters_back(request, f"{name} is the captain of {p['team_name']}. Make someone "
+                                      "else captain first, then move them.", ok=False,
+                             team=p["team_id"])
+    roster_max = reg.terms().roster_max
+    full = f"{to['name']} has no free seat ({roster_max} max, pending invites included)."
+    if reg.roster_used(dest) >= roster_max:
+        return _rosters_back(request, full, ok=False, team=p["team_id"])
+    is_sub = 1 if f.get("is_sub") else 0
+    role = " as a substitute" if is_sub else ""
+    moved = ("id=%s AND edition=%s AND team_id=%s", (pid, settings.edition, dest))
+    try:
+        db.execute_all([
+            reg.team_row_lock(dest),
+            ("UPDATE lan_players SET team_id=%s, is_sub=%s WHERE id=%s AND edition=%s "
+             f"AND team_id=%s AND is_captain=0 AND {_ROOM_FOR_MOVE}",
+             (dest, is_sub, pid, settings.edition, p["team_id"], *reg.roster_room_params(dest))),
+            admin_audit.guarded_stmt_request(
+                request, "player_move", f"player:{pid}", f"{name} on {p['team_name']}",
+                f"{name} on {to['name']}{role}", table="lan_players", where=moved[0],
+                where_params=moved[1]),
+        ])
+    except db.IntegrityError:
+        return _rosters_back(request, f"{name} could not be moved: the database refused it.",
+                             ok=False, team=p["team_id"])
+    if not db.query_one(f"SELECT id FROM lan_players WHERE {moved[0]}", moved[1]):
+        return _rosters_back(request, full, ok=False, team=p["team_id"])
+    return _rosters_back(request, f"Moved {name} from {p['team_name']} to {to['name']}{role}. "
+                                  "Paid mark, rules, Steam proof and check-in went with them.",
+                         team=dest)
+
+
+@router.post("/admin/team/invite", name="admin_team_invite")
+async def team_invite(request: Request):
+    """Staff make an invite link for a team, as its captain would. The link is
+    shown once, here; the captain sees it waiting on their page and can cancel it."""
+    auth.require_admin(request)
+    f = await request.form()
+    team_id = parse.as_int(f.get("team_id"))
+    if team_id is None:
+        raise HTTPException(400, "A team id is required.")
+    t = reg.team(team_id)
+    if t is None:
+        return _rosters_back(request, "That team is not in this edition.", ok=False)
+    if not (rs := reg.roster_status())["open"]:
+        return _rosters_back(request, f"{rs['reason']} An invite link could not be accepted now; "
+                                      "use Add player instead.", ok=False, team=team_id)
+    label = common.clean_text(f.get("label"), 64)
+    if not label:
+        return _rosters_back(request, "Give the player a name so the link can be told apart.",
+                             ok=False, team=team_id)
+    hint = None
+    if (f.get("steam_hint") or "").strip():
+        hint, err = reg.steam_or_error(f.get("steam_hint"))
+        if err:
+            return _rosters_back(request, err, ok=False, team=team_id)
+    if any(i["label"] == label for i in reg.pending_invites(team_id)):
+        return _rosters_back(request, f"{t['name']} already has an invite waiting for {label}. "
+                                      "Its captain can make a new link for it.", ok=False,
+                             team=team_id)
+    roster_max = reg.terms().roster_max
+    full = f"{t['name']} has no free seat ({roster_max} max, pending invites included)."
+    if reg.roster_used(team_id) >= roster_max:
+        return _rosters_back(request, full, ok=False, team=team_id)
+    is_sub = 1 if f.get("is_sub") else 0
+    raw, digest = reg.new_token()
+    db.execute_all([
+        reg.team_row_lock(team_id),
+        ("INSERT INTO lan_invites (edition, team_id, token_hash, label, steam_hint, is_sub, "
+         "created_by, sent_at) "
+         "SELECT edition, id, %s, %s, %s, %s, %s, NOW() FROM lan_teams "
+         f"WHERE id=%s AND edition=%s AND {reg.ROSTER_HAS_ROOM}",
+         (digest, label, hint, is_sub, request.session.get(auth.SESSION_ID), team_id,
+          settings.edition, *reg.roster_room_params(team_id))),
+        admin_audit.guarded_stmt_request(
+            request, "team_invite", f"team:{team_id}", None,
+            f"{label} on {t['name']}{' as a substitute' if is_sub else ''}",
+            table="lan_invites", where="token_hash=%s", where_params=(digest,)),
+    ])
+    if not db.query_one("SELECT id FROM lan_invites WHERE token_hash=%s", (digest,)):
+        return _rosters_back(request, full, ok=False, team=team_id)
+    return _rosters_back(request, f"Invite link for {label} on {t['name']}. Send it to them now: "
+                                  "it is shown only this once.", team=team_id,
+                         link=str(request.url_for("invite_page", token=raw)))
+
+
+@router.post("/admin/player/sub", name="admin_player_sub")
+async def player_sub(request: Request):
+    """Set or clear a player's substitute mark. The form says which, so a stale
+    page or a second click cannot flip it back."""
+    auth.require_admin(request)
+    f = await request.form()
+    pid = parse.as_int(f.get("player_id"))
+    want = parse.as_int(f.get("sub"))
+    if pid is None or want not in (0, 1):
+        raise HTTPException(400, "A player id and sub=0 or sub=1 are required.")
+    p = db.query_one(
+        "SELECT p.display_name, p.team_id, p.is_captain, p.is_sub, t.name AS team_name "
+        "FROM lan_players p JOIN lan_teams t ON t.id = p.team_id AND t.edition = p.edition "
+        "WHERE p.id=%s AND p.edition=%s", (pid, settings.edition))
+    if p is None:
+        return _rosters_back(request, "That player is not on a roster in this edition.", ok=False)
+    name = p["display_name"] or "?"
+    role = "a substitute" if want else "a starter"
+    if p["is_captain"] and want:
+        return _rosters_back(request, f"{name} is the captain of {p['team_name']}, and a captain "
+                                      "cannot also be a substitute.", ok=False, team=p["team_id"])
+    if int(p["is_sub"] or 0) == want:
+        return _rosters_back(request, f"{name} is already {role}.", ok=False, team=p["team_id"])
+    done = ("id=%s AND edition=%s AND is_sub=%s", (pid, settings.edition, want))
+    db.execute_all([
+        ("UPDATE lan_players SET is_sub=%s WHERE id=%s AND edition=%s AND is_sub=%s "
+         "AND (is_captain=0 OR %s=0)", (want, pid, settings.edition, 1 - want, want)),
+        admin_audit.guarded_stmt_request(
+            request, "player_sub", f"player:{pid}", "substitute" if not want else "starter",
+            "substitute" if want else "starter", table="lan_players", where=done[0],
+            where_params=done[1]),
+    ])
+    return _rosters_back(request, f"{name} on {p['team_name']} is now {role}.",
+                         team=p["team_id"])
 
 
 @router.post("/admin/player/captain", name="admin_player_captain")
