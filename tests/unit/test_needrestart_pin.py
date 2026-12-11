@@ -27,6 +27,13 @@ PINNED = [
     "hltv-api.service",
     "ktp-file-distributor.service",
     "hltv-demo-renamer.service",
+    # Operator ruling 2026-12-11: the web apps, the profile aggregator and the CI runners wait too.
+    "lan-web.service",
+    "hud-observer.service",
+    "hud-observer-web.service",
+    "ktp-profile-aggregator.service",
+    "actions.runner.afraznein-KTPInfrastructure.ktp-ci-neindataatl.service",
+    "actions.runner.afraznein-KTPInfrastructure.ktp-tier2-neindataatl-2.service",
 ]
 # Neighbours that share a prefix with a pinned unit and must still restart normally.
 NOT_PINNED = [
@@ -40,6 +47,12 @@ NOT_PINNED = [
     "nginx-debug.service",
     "ktp-ac-api-old.service",
     "ssh.service",
+    "lan-web-old.service",
+    "hud-observer-old.service",
+    "ktp-profile-aggregator-old.service",
+    "actions.runner.service",
+    "ktp-frag-diag-tail.service",
+    "vsftpd.service",
 ]
 
 # needrestart's own selection: the first override_rc regex that matches decides, default restart.
@@ -66,7 +79,8 @@ def test_file_is_lf_only() -> None:
 
 def test_every_statement_is_an_override_to_zero() -> None:
     code = [l for l in DROPIN.read_text(encoding="utf-8").splitlines() if l and not l.startswith("#")]
-    assert len(code) == len(_patterns()) == len(PINNED) - 1  # both hltv@ instances share one pattern
+    # hltv@, hud-observer and the runners each cover two of the listed units with one pattern.
+    assert len(code) == len(_patterns()) == len(PINNED) - 3
 
 
 def test_adds_to_override_rc_instead_of_replacing_it() -> None:

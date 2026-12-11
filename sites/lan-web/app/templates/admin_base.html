@@ -15,6 +15,10 @@
   {% set here = request.url.path == url_for(name).path %}
   <a href="{{ url_for(name) }}" class="{{ 'on' if here }}"{% if here %} aria-current="page"{% endif %}>{{ label }}</a>
 {%- endmacro %}
+{#- A public page drops the sidebar, so its link says so before it is followed. -#}
+{% macro public(name, label) -%}
+  <a href="{{ url_for(name) }}" class="staff-out" aria-label="{{ label }} (opens the public page)" title="Opens the public page">{{ label }}<span class="staff-out-icon" aria-hidden="true">&#8599;</span></a>
+{%- endmacro %}
 <div class="staff-shell">
 <nav class="staffnav" aria-label="Staff">
   <input type="checkbox" id="staff-drawer" class="staff-drawer-toggle" aria-label="Staff tools">
@@ -23,13 +27,9 @@
     <div class="staff-group"><span class="tag">Event</span>
       {{ staff('admin', 'Run sheet') }}
       {{ staff('checkin', 'Check-in') }}
-      {{ staff('mapskip', 'Map-skip poll') }}
       {{ staff('seeds', 'Seeds') }}
-      {{ staff('schedule', 'Schedule') }}
-      {{ staff('bracket', 'Playoffs') }}
       {{ staff('stations', 'Servers') }}
       {{ staff('placements', 'Placements') }}
-      {{ staff('watch', 'Watch page') }}
     </div>
     <div class="staff-group"><span class="tag">People</span>
       {{ staff('admin_registration', 'Registration') }}
@@ -42,14 +42,20 @@
     <div class="staff-group"><span class="tag">Records</span>
       {{ staff('audit_log', 'Result audit') }}
       {{ staff('admin_audit_log', 'Staff log') }}
-      {{ staff('awards', 'Awards') }}
-      {{ staff('gallery', 'Photos') }}
       {{ staff('photo_requests', 'Photo takedowns') }}
     </div>
     <div class="staff-group"><span class="tag">Settings</span>
       {{ staff('admin_staff_access', 'Staff access') }}
       {{ staff('admin_rules', 'Rules text') }}
       {% if is_master_admin(request) %}{{ staff('admin_terms', 'Edition and terms') }}{% endif %}
+    </div>
+    <div class="staff-group staff-group--public"><span class="tag">Public pages</span>
+      {{ public('schedule', 'Schedule') }}
+      {{ public('bracket', 'Playoffs') }}
+      {{ public('mapskip', 'Map-skip poll') }}
+      {{ public('watch', 'Watch page') }}
+      {{ public('awards', 'Awards') }}
+      {{ public('gallery', 'Photos') }}
     </div>
   </div>
 </nav>

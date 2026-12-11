@@ -42,6 +42,7 @@ async def auth_callback(request: Request):
         return RedirectResponse(failed, status_code=303)
     request.session[auth.SESSION_ID] = discord_id
     request.session[auth.SESSION_NAME] = profile.get("global_name") or profile.get("username")
+    free_agents.refresh_name(discord_id, request.session[auth.SESSION_NAME])
     dest = common.safe_next(request.session.pop(SESSION_NEXT, "")) or str(request.url_for("me_page"))
     return RedirectResponse(url=dest)
 

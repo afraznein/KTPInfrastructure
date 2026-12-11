@@ -35,6 +35,20 @@ def clean_notes(raw) -> str:
     return "\n".join(out).strip()[:NOTES_MAX]
 
 
+def refresh_name(discord_id, name) -> None:
+    """Keep the Discord name captains see current: it is copied at listing time
+    and a player can rename on Discord at any point after. Never raises."""
+    name = " ".join(str(name or "").split())[:64]
+    if not name:
+        return
+    try:
+        db.execute("UPDATE lan_free_agents SET discord_name=%s WHERE discord_id=%s AND edition=%s "
+                   "AND (discord_name IS NULL OR discord_name<>%s)",
+                   (name, int(discord_id), settings.edition, name))
+    except Exception:
+        pass
+
+
 def mine(discord_id) -> dict | None:
     return db.query_one(
         "SELECT id, display_name, steam_id, steam_verified_at, show_steam, role, experience, "
