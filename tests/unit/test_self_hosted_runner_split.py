@@ -52,8 +52,10 @@ def _self_hosted_labels(text: str) -> list[str]:
     labels = []
     for value in _runs_on_values(text):
         value = re.sub(r"\s#.*", "", value)
-        quoted = [q for e in re.findall(r"\$\{\{(.*?)\}\}", value, re.S)
-                  for q in re.findall(r"'([^']+)'", e)]
+        # Tokenised, so a fromJSON('["self-hosted", "x"]') literal yields its labels.
+        quoted = [t for e in re.findall(r"\$\{\{(.*?)\}\}", value, re.S)
+                  for q in re.findall(r"'([^']+)'", e)
+                  for t in re.findall(r"[A-Za-z0-9_.-]+", q)]
         value = re.sub(r"\$\{\{.*?\}\}", " ", value, flags=re.S)
         for tok in re.findall(r"[A-Za-z0-9_.-]+", value) + quoted:
             if tok not in _NOT_LABELS and not _GITHUB_HOSTED.match(tok):
@@ -70,6 +72,7 @@ def test_the_label_parser_sees_every_spelling_of_runs_on() -> None:
         "quoted scalar": '    runs-on: "ktp-ops"\n',
         "group mapping": "    runs-on:\n      group: data\n      labels: [ktp-ops]\n",
         "expression": "    runs-on: ${{ inputs.x && 'ktp-ops' || 'ubuntu-latest' }}\n",
+        "fromJSON list": "    runs-on: ${{ inputs.x && 'ubuntu-latest' || fromJSON('[\"self-hosted\", \"ktp-ops\"]') }}\n",
     }
     for name, text in spellings.items():
         assert "ktp-ops" in _self_hosted_labels(text), name
