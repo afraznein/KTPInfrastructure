@@ -1,8 +1,9 @@
 """The public announcements list and the staff forms that keep it."""
 from fastapi import APIRouter, HTTPException, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import RedirectResponse
 
-from .. import admin_audit, announcements, auth, common, db, parse
+from .. import admin_audit, announcements, auth, common, config, db, notify, parse
 from ..config import edition
 from ..templating import templates
 
@@ -13,9 +14,27 @@ def _page(request: Request, status_code: int = 200, **extra):
     ctx = common.base_ctx(request, "announcements")
     ctx["posts"] = announcements.recent()
     ctx.update(editing=None, error="", draft={"title": "", "body": ""},
-               title_max=announcements.TITLE_MAX, body_max=announcements.BODY_MAX)
+               title_max=announcements.TITLE_MAX, body_max=announcements.BODY_MAX,
+               crosspost_configured=bool(config.settings.discord_webhook_url),
+               crosspost_result=request.query_params.get("dw"))
     ctx.update(extra)
     return templates.TemplateResponse(request, "announcements.html", ctx, status_code=status_code)
+
+
+def discord_text(title: str, body: str, url: str, limit: int = 1900) -> str:
+    """The post as Discord shows it: typed text escaped, cut to fit one message
+    with room for the announce prefix, and the link kept whole."""
+    head, tail = f"**{notify.md(title)}**\n", f"\n{url}"
+    room = limit - len(head) - len(tail) - 1
+    out, used = [], 0
+    for ch in body:
+        e = notify.md(ch)
+        if used + len(e) > room:
+            out.append("\u2026")
+            break
+        out.append(e)
+        used += len(e)
+    return head + "".join(out) + tail
 
 
 def _post_or_404(post_id: int) -> dict:
@@ -52,7 +71,12 @@ async def announcement_add(request: Request):
         admin_audit.stmt_request(request, "announcement_add", f"announcement:{title}",
                                  None, announcements.as_logged(title, body)),
     ])
-    return RedirectResponse(request.url_for("announcements"), status_code=303)
+    target = str(request.url_for("announcements"))
+    if f.get("crosspost") and config.settings.discord_webhook_url:
+        ok = await run_in_threadpool(notify.post_announcement,
+                                     discord_text(title, body, target))
+        target += "?dw=ok" if ok else "?dw=fail"
+    return RedirectResponse(target, status_code=303)
 
 
 @router.post("/admin/announcements/{post_id}/edit", name="announcement_edit")

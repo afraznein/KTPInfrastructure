@@ -248,7 +248,7 @@ def test_the_bracket_has_a_list_by_round_for_phones(client, playoffs):
     assert '<section class="bkt-list"' in page
     assert page.count('<li class="bkt-li">') == len(lay["matches"])
     # The trees sit behind a no-script toggle on a phone, after the list.
-    toggle = page.index('<input type="checkbox" id="bkt-show" class="bkt-show">')
+    toggle = page.index('<input type="checkbox" id="bkt-show" class="bkt-show" data-view>')
     assert page.index('<section class="bkt-list"') < toggle < page.index('<div class="bkt-trees">')
     assert "Show the bracket" in page
     assert page.index("Championship bracket") > page.index('<div class="bkt-trees">')
@@ -261,7 +261,7 @@ def test_the_bracket_has_a_list_by_round_for_phones(client, playoffs):
 
 def test_the_playoff_rules_fold_away(client, playoffs):
     page = client.get("/bracket").text
-    assert '<details class="bkt-how">' in page and "How the playoffs work" in page
+    assert '<details class="bkt-how" id="bkt-how" data-view>' in page and "How the playoffs work" in page
 
 
 def test_a_bracket_score_box_says_whose_score_it_is(client, playoffs, monkeypatch):
@@ -291,3 +291,31 @@ def test_team_and_schedule_offer_a_calendar_subscription(client, roster):
     assert 'href="http://testserver/team/101.ics">or download the file</a>' in page
     page = client.get("/schedule").text
     assert 'href="webcal://testserver/schedule.ics">Subscribe to the schedule</a>' in page
+
+
+# ── the block on the static home, through /api/session ────────────────────
+def test_the_session_carries_the_next_match_for_the_static_home(client, event):
+    sign_in(client, CAPTAIN)
+    nm = client.get("/api/session").json()["next_match"]
+    assert nm["opponent"] == "Team 5" and nm["label"] == "Round 2"
+    assert nm["server"] == 4 and nm["map"] == "dod_flash"
+    assert nm["url"] == "/schedule#match-7" and nm["report"] is True and nm["veto_url"] is None
+
+
+def test_only_the_captain_is_offered_the_report_link(client, event):
+    sign_in(client, PLAYER)
+    assert client.get("/api/session").json()["next_match"]["report"] is False
+
+
+@pytest.mark.parametrize("who", [None, STRANGER])
+def test_the_session_names_no_match_for_someone_on_no_roster(client, event, who):
+    if who:
+        sign_in(client, who)
+    assert client.get("/api/session").json()["next_match"] is None
+
+
+def test_the_session_names_no_match_before_the_schedule_is_released(client, event):
+    event.published = set()
+    sign_in(client, PLAYER)
+    assert client.get("/api/session").json()["next_match"] is None
+    assert "Your next match" not in client.get("/me").text  # control: the page agrees

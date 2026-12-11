@@ -6,6 +6,7 @@
       <h1 class="chapter-title">Awards</h1>
     </header>
     <div class="chapter-body">
+      {% include "_form_error.html" %}
       <style>
         .awd { border:1px solid var(--ink-margin); padding:14px 16px; margin-bottom:14px; background:var(--paper); }
         .awd-top { display:flex; justify-content:space-between; align-items:baseline; gap:10px; flex-wrap:wrap; }
@@ -43,7 +44,7 @@
           <input type="hidden" name="award_id" value="{{ a.id }}">
           <select name="target_id" required>
             <option value="">— choose —</option>
-            {% for o in a.options %}<option value="{{ o.id }}" {{ 'selected' if a.my_vote == o.id }}>{{ o.label }}</option>{% endfor %}
+            {% for o in a.options %}<option value="{{ o.id }}" {{ 'selected' if (echo.target_id if echo and echo.form == 'award:' ~ a.id else a.my_vote) == o.id }}>{{ o.label }}</option>{% endfor %}
           </select>
           <button type="submit">{{ 'Change vote' if a.my_vote else 'Cast vote' }}</button>
           {% if a.my_vote %}<span style="font-size:12px;color:var(--olive);">your vote is in</span>{% endif %}
