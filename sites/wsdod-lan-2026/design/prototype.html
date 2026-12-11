@@ -357,7 +357,7 @@ section.folded > .sec-body { display: none; }
 .scoretable th { text-align: left; color: var(--faint); font-weight: 400; font-size: var(--text-xs);   padding: 6px 12px 6px 0; border-bottom: 1px solid var(--border); }
 .scoretable td { padding: 8px 12px 8px 0; border-bottom: 1px solid var(--rule); color: var(--dim); }
 .scoretable tr:last-child td { border-bottom: none; }
-.scoretable td.r, .scoretable th.r { text-align: right; padding-right: 0; font-variant-numeric: tabular-nums; }
+.scoretable td.r, .scoretable th.r { text-align: right; padding-right: 0; padding-left: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .scoretable tr.m1 td { color: var(--gold); font-weight: 700; }
 /* a half with no figure at all — kept dim even on the gold row, so a match
    abandoned at the break can't read as a nil score for that half. */
@@ -402,7 +402,7 @@ section.folded > .sec-body { display: none; }
    with pseudo-elements), re-dressed in the olive tokens. Connections follow
    bracket.json's source_a/source_b (W:QF2 = winner of QF2) — never team names. */
 .bkt-tree { display: flex; align-items: stretch; padding: 4px 0 8px; }
-.bkt-round { display: flex; flex-direction: column; flex: 1; min-width: 244px; }
+.bkt-round { display: flex; flex-direction: column; flex: 1; min-width: 228px; }
 .bkt-round + .bkt-round { margin-left: 36px; }
 .bkt-round-head { flex: none; text-align: center; font-size: var(--text-xs);   color: var(--dim); border-bottom: 1px solid var(--border); padding-bottom: 5px; margin-bottom: 8px; }
 .bkt-round-head span { display: block; font-size: var(--text-xs);  text-transform: none; color: var(--faint); }
@@ -477,6 +477,18 @@ section.folded > .sec-body { display: none; }
 .bkt-tag { font-size: var(--text-xs);   color: var(--faint); margin-bottom: 4px; }
 .bkt-sub { font-size: var(--text-xs);   color: var(--dim); font-weight: 400; margin: 24px 0 10px; }
 .bkt-sub span { display: block;  text-transform: none; color: var(--faint); }
+/* Phones read the bracket round by round, as the live bracket does: the columns
+   stack, the connectors and spacer cells go, and nothing scrolls sideways. */
+@media (max-width: 760px) {
+  .bkt-tree { flex-direction: column; }
+  .bkt-round { min-width: 0; }
+  .bkt-round + .bkt-round { margin-left: 0; margin-top: var(--space-6); }
+  .bkt-round-head { text-align: left; }
+  .bkt-m.empty { display: none; }
+  .bkt-m { padding: 4px 0; }
+  .bkt-tree .bkt-m::before, .bkt-tree .bkt-m::after { content: none !important; }
+  .bkt-lower .bkt-card { max-width: none; }
+}
 
 /* ---- stats: day boards ---- */
 .daytabs { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 16px; }
@@ -716,6 +728,8 @@ details.panel[open] > summary::after { content: "\2013"; }
    rank-less fallback rows. */
 .runners li > .shortlist { grid-column: 2 / -1; margin-top: 5px; }
 .runners .shortlist li::before { counter-increment: none; }
+/* a match page's veto steps count from 1, not from the runner-up's 2 */
+.runners.veto { counter-reset: rn 0; }
 /* The best six reads as a roster: rifle heavy 3rd / rifle heavy sniper. Three
    fixed columns, because auto-fit would reflow it to 2 or 4 and break the
    pairing the layout is there to show. Capped and centred so six slots don't
@@ -891,8 +905,10 @@ input[type="file"] { font-size: var(--text-xs); }
 .arc-line li:last-child .arc-stage { color: var(--event); }
 
 .arc-tabs { display: flex; gap: var(--space-6); margin-top: var(--space-8);
-  border-bottom: 1px solid var(--border); overflow-x: auto; scrollbar-width: thin; }
-.arc-tabs a { flex: none; padding: var(--space-3) 0; margin-bottom: -1px; white-space: nowrap;
+  box-shadow: inset 0 -1px var(--border); overflow-x: auto; scrollbar-width: thin; }
+/* The rule is an inset shadow, not a border, so the tab underline can cover it
+   without hanging 1px out of the strip and raising a vertical scrollbar. */
+.arc-tabs a { flex: none; padding: var(--space-3) 0; white-space: nowrap;
   font-size: var(--text-sm); color: var(--muted-foreground); text-decoration: none;
   border-bottom: 2px solid transparent; }
 .arc-tabs a:hover { color: var(--foreground); }

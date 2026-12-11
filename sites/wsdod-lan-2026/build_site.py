@@ -720,10 +720,11 @@ def _veto_list(steps, ts_name, ls_name):
         actor = ts_name if st["actor"] == "TS" else ls_name
         word = VETO_ACTION_WORD.get(st["action"], st["action"])
         side = (" · " + _esc(st["side"])) if st.get("side") else ""
-        rows.append('<li><span class="rn">%s</span> %s <b>%s</b>%s</li>'
+        # One span per grid column: loose text would become grid items of its own.
+        rows.append('<li><span class="rn">%s</span><span class="rv">%s <b>%s</b>%s</span></li>'
                     % (_esc(actor), word, _esc(st["map"]), side))
     return ('<div class="panel"><div class="head">Veto sequence</div><div class="body">'
-            '<ol class="runners tied">%s</ol></div></div>' % "".join(rows))
+            '<ol class="runners tied veto">%s</ol></div></div>' % "".join(rows))
 
 
 def _demo_list(urls):
@@ -765,6 +766,7 @@ def build_match_pages(dist, data, editions, sponsors=()):
                   % (len(missing_extras), missing_extras))
 
     DAY_NAME = {"sat": "Saturday", "sun": "Sunday"}
+    page_slugs = {e: v[0] for e, v in PAGE.items()}
 
     built = 0
     for mid, slug in slugs.items():
@@ -783,7 +785,7 @@ def build_match_pages(dist, data, editions, sponsors=()):
                      % _esc(note["why"])) if note else ""
 
         body = (
-            '<div class="wrap">'
+            '<main id="main"><div class="wrap">'
             '<p class="hint mt16"><a href="../../results/">&larr; Results</a></p>'
             '<header class="hero" style="padding-top:16px">'
             '<h1>%s <span style="color:var(--faint)">vs</span> %s</h1>'
@@ -799,13 +801,11 @@ def build_match_pages(dist, data, editions, sponsors=()):
             '%s'
             '<div class="panel mt16"><div class="head">Demos</div><div class="body">%s</div></div>'
             '<section style="padding-top:32px"><div class="sec-head"><h2>Scoreboard</h2></div>'
-            '<div id="match-scoreboard"><p class="formstat work">Loading…</p></div></section>'
+            '<div id="match-scoreboard" class="scrollbox"><p class="formstat work">Loading…</p></div></section>'
             '<section style="padding-top:32px"><div class="sec-head"><h2>Records</h2>'
             '<span class="meta">this match\'s own single-match candidates</span></div>'
             '<div id="match-awards"></div></section>'
-            '<footer class="mt16" style="padding:24px 0"><p class="hint">'
-            'WSDoD Philly 2026 &middot; <a href="../../../">dodworldseries.com</a></p></footer>'
-            '</div>'
+            '</div></main>'
             % (_esc(teams[0]), _esc(teams[1]), _esc(ex["map"]), day, _esc(ex["round"]),
                note_html, _points_table(teams, ex.get("points")),
                _score_table(teams, ex["score"]),
@@ -822,12 +822,16 @@ def build_match_pages(dist, data, editions, sponsors=()):
             "%s"
             "<link rel=\"stylesheet\" href=\"../../../assets/site.css\">\n"
             "<link rel=\"stylesheet\" href=\"../../../assets/chrome.css\">\n"
-            "</head>\n<body data-match-key=\"%s\">\n"
-            "%s\n"
-            "<script src=\"../../../assets/site.js\"></script>\n</body>\n</html>\n"
+            "</head>\n<body data-match-key=\"%s\" class=\"match-page\">\n"
+            "%s%s\n%s"
+            "<script src=\"../../../assets/site.js\"></script>\n"
+            "<script src=\"../../../assets/chrome.js\" defer></script>\n</body>\n</html>\n"
             % (_esc(title), _esc(desc),
                head_tags("../../../", title, desc, "%s%s/%s/" % (SITE_URL, MATCH_DIR, slug)),
-               font_preload("../../../"), mid, body)
+               font_preload("../../../"), mid,
+               render_header("philly-2026", editions, page_slugs,
+                             "/%s/%s/" % (MATCH_DIR, slug)),
+               body, render_footer())
         )
 
         page = add_sponsors(page, sponsors, home=False)
