@@ -151,6 +151,16 @@ header.hero .home-title {
   display: flex; flex-wrap: wrap; align-items: center; gap: 12px 32px;
   margin: 24px 0 0; font-size: var(--text-sm);
 }
+/* A rostered player's next match, the same block lan-web's pages carry. */
+.next-match {
+  margin: 32px 0 0; max-width: 60ch; padding: 16px 24px;
+  background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-xl);
+}
+.next-match[hidden] { display: none; }
+.next-match-tag { font-size: var(--text-xs); color: var(--muted-foreground); }
+.next-match-what { margin: 4px 0; font-size: var(--text-base); overflow-wrap: anywhere; }
+.next-match-facts { margin: 0; display: flex; flex-wrap: wrap; gap: 4px 16px; color: var(--muted-foreground); }
+.next-match-act { margin: 12px 0 0; display: flex; flex-wrap: wrap; gap: 8px 24px; }
 
 /* The weekend line: the event's run of stages, brass up to where it stands now.
    Desktop reads it across; a phone reads it down. */
@@ -6001,6 +6011,48 @@ if (el25) {
       show(j);
     })
     .catch(function () { /* the built note and link stay */ });
+})();
+</script>
+<script>
+// ---- "Your next match" on the home page, as lan-web's own pages show it. The
+// session answer carries it only for a rostered player once staff release the
+// schedule, so for everyone else the slot stays hidden.
+(function () {
+  "use strict";
+  var box = document.getElementById("home-next");
+  var WS = window.WS;
+  if (!box || !WS || !WS.onSession) return;
+
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text !== undefined) e.textContent = text;
+    return e;
+  }
+  function link(href, text) { var a = el("a", null, text); a.href = href; return a; }
+
+  WS.onSession(function (v) {
+    var nm = v && v.s && v.s.next_match;
+    while (box.firstChild) box.removeChild(box.firstChild);
+    box.hidden = !nm;
+    if (!nm) return;
+    box.appendChild(el("span", "next-match-tag", "Your next match"));
+    var what = el("p", "next-match-what");
+    what.appendChild(el("b", null, nm.stage + " " + nm.label));
+    what.appendChild(document.createTextNode(" against "));
+    what.appendChild(el("b", null, nm.opponent || "an opponent still to be decided"));
+    box.appendChild(what);
+    var facts = el("p", "next-match-facts");
+    if (nm.time) facts.appendChild(el("span", null, nm.time + " (allotted)"));
+    facts.appendChild(el("span", null, nm.server ? "Server " + nm.server : "Server not set yet"));
+    facts.appendChild(el("span", null, nm.map ? "Map " + nm.map : "Map not set yet"));
+    box.appendChild(facts);
+    // Plain links: the hero's one button stays the edition's own.
+    var act = el("p", "next-match-act");
+    act.appendChild(link(nm.url, nm.report ? "Report the score" : "See the match"));
+    if (nm.veto_url) act.appendChild(link(nm.veto_url, "Map veto"));
+    box.appendChild(act);
+  });
 })();
 </script>
 </body>

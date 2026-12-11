@@ -356,6 +356,18 @@ def test_the_stats_notes_follow_the_board(dist):
     assert page.index('class="daytabs three"') < table, "control: the view switch is above the table"
 
 
+def test_home_has_a_hidden_next_match_slot_filled_from_the_session(dist):
+    main = (dist / "index.html").read_text(encoding="utf-8")
+    slot = re.findall(r'<aside class="next-match" id="home-next"[^>]*>', main)
+    assert len(slot) == 1 and " hidden" in slot[0]
+    assert main.index('id="home-next"') < main.index('class="wline"'), "above the weekend line"
+    for rel in ("2026/index.html", "2025/index.html"):
+        assert 'id="home-next"' not in (dist / rel).read_text(encoding="utf-8")
+    js = (dist / "assets" / "site.js").read_text(encoding="utf-8")
+    block = js[js.index('getElementById("home-next")'):]
+    assert "v.s.next_match" in block and 'class="btn' not in block and '"btn' not in block
+
+
 def _filters(page):
     row = page.split('class="filters filter-row"', 1)[1].split("</div>", 1)[0]
     return re.findall(r'<span class="filter-label">([^<]+)</span>\s*<select id="([^"]+)">', row)

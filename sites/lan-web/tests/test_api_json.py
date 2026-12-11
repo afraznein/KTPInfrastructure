@@ -16,7 +16,7 @@ IDENT = {"player_id": 1, "discord_id": DID, "discord_name": "nein", "display_nam
 SIGNED_OUT = {"logged_in": False, "discord_id": None, "discord_name": None, "linked": False,
               "display_name": None, "team_id": None, "team_name": None, "is_captain": False,
               "is_admin": False, "is_owner": False, "can_post_photos": False,
-              "matches": [], "categories": []}
+              "matches": [], "categories": [], "next_match": None}
 
 
 @pytest.fixture
