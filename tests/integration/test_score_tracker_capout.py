@@ -22,8 +22,11 @@ Three cases:
     engine       -- the bonus is already in the score since the last flip; skip.
     nogamerules  -- gamerules forced unavailable; skip before deciding anything.
 
-Not covered: that DoD's game DLL logs the line at timelimit intermission, before
-changelevel, in a real match. Only the format is taken from the binary.
+A fourth case lets a real mp_timelimit expire with no match running. KTPAMXX
+drops every logevent once the game DLL's first pfnChangeLevel latches the map
+change, so the handler's entry line (1.1.8+) must land before KTPMatchHandler's
+PFN_CHANGELEVEL_FIRED, both read from the same log in write order. Not covered:
+a capout inside the last two seconds (needs players), and a live match.
 
 Environment:
     - KTPScoreTracker.amxx TEST-MODE build (1.1.7+, KTP_TEST_MODE=1), staged with
@@ -36,13 +39,15 @@ from __future__ import annotations
 
 import os
 import re
+import time
 from pathlib import Path
 
 import pytest
 
 from . import _stage_manifest
 from ._timing import WITNESS_TIMEOUT
-from .log_tail import current_log_size, wait_for_log_substring
+from ._timing import scaled
+from .log_tail import LogPosition, _logs_dir, current_log_size, wait_for_log_substring
 
 PLUGIN = "KTPScoreTracker.amxx"
 DISPLAY_NAME = "KTP Score Tracker"
@@ -55,6 +60,9 @@ _MANIFEST_VERSION = _stage_manifest.expected_version(
 )
 _STALE_ENTRY = _stage_manifest.as_tuple(_MANIFEST_VERSION) < _stage_manifest.as_tuple(FLOOR)
 EXPECTED_KTPSCORETRACKER_VERSION = FLOOR if _STALE_ENTRY else _MANIFEST_VERSION
+
+HANDLER_LINE_FLOOR = "1.1.8"
+BOOT_MAP = "dod_anzio"
 
 ALLIES, AXIS = 1, 2
 TEST_BONUS = 7
@@ -176,3 +184,95 @@ def test_capout_skipped_when_gamerules_unavailable(hlds, score_tracker):
     assert out["after"] == out["before"], f"score changed with gamerules unavailable: {out}"
     assert out["done"] == 0, out
     _expect_log(sf, baseline, "Capout check skipped: gamerules unavailable at intermission")
+
+
+def _lines_since(sf: Path, baseline: LogPosition) -> list[str]:
+    """Every ktpamx log line written after `baseline`, across per-map rotation, in order."""
+    logs = sorted(_logs_dir(sf).glob("L*.log"), key=lambda p: p.stat().st_mtime)
+    out: list[str] = []
+    started = baseline.path is None
+    for path in logs:
+        start = 0
+        if not started:
+            if path.name != baseline.path:
+                continue
+            started, start = True, baseline.size
+        with path.open("rb") as fh:
+            fh.seek(start)
+            out.extend(fh.read().decode("utf-8", errors="replace").splitlines())
+    return out
+
+
+def _engine_log_sizes(sf: Path) -> dict[str, int]:
+    return {p.name: p.stat().st_size for p in (sf / "dod" / "logs").glob("L*.log")}
+
+
+def _engine_log_has(sf: Path, before: dict[str, int], needle: str) -> bool | None:
+    """Whether the game's own log gained `needle` since `before`; None if there is no log."""
+    logs = list((sf / "dod" / "logs").glob("L*.log"))
+    if not logs:
+        return None
+    for p in logs:
+        with p.open("rb") as fh:
+            fh.seek(before.get(p.name, 0))
+            if needle in fh.read().decode("utf-8", errors="replace"):
+                return True
+    return False
+
+
+def _restore_timelimit(hlds, saved: str | None) -> None:
+    try:
+        hlds.rcon(f"mp_timelimit {saved if saved is not None else 999}")
+    except Exception:
+        pass  # a map load can swallow it; the caller retries once rcon answers
+
+
+def test_real_timelimit_final_scores_reaches_handler_before_changelevel(hlds, score_tracker):
+    """A real timelimit: the game DLL's own Final Scores must reach the handler before
+    the first pfnChangeLevel, or capout recovery can never run in a match."""
+    if _stage_manifest.as_tuple(score_tracker) < _stage_manifest.as_tuple(HANDLER_LINE_FLOOR):
+        pytest.skip(f"runner KTPScoreTracker is {score_tracker}; the ST_CAPOUT_HANDLER entry "
+                    f"line needs {HANDLER_LINE_FLOOR}+. OWED: stage the test-mode build.")
+    sf = _serverfiles()
+    if sf is None:
+        pytest.skip("needs KTP_HLDS_SERVERFILES to read the plugin log")
+
+    saved = _cvar(hlds, "mp_timelimit")
+    baseline = current_log_size(sf)
+    engine_before = _engine_log_sizes(sf)
+    hlds.rcon("mp_timelimit 0.05")
+    try:
+        wait_for_log_substring(sf, "event=PFN_CHANGELEVEL_FIRED", timeout=scaled(90.0),
+                               after_offset=baseline)
+    except TimeoutError:
+        pytest.fail("mp_timelimit expired but the game DLL never called pfnChangeLevel "
+                    "within the timeout: no intermission on an empty server?", pytrace=False)
+    finally:
+        # Restore before the next map loads, or it ends at once as well.
+        _restore_timelimit(hlds, saved)
+
+    lines = _lines_since(sf, baseline)
+    fired = next(i for i, l in enumerate(lines) if "event=PFN_CHANGELEVEL_FIRED" in l)
+    handler = [i for i, l in enumerate(lines) if "ST_CAPOUT_HANDLER" in l]
+    in_dll_log = _engine_log_has(sf, engine_before, "Final Scores")
+    evidence = "\n".join(l for l in lines[: fired + 3]
+                         if "ST_CAPOUT" in l or "PFN_CHANGELEVEL" in l)
+
+    try:
+        assert handler, (
+            f"Final Scores never reached logevent_final_scores before the map change "
+            f"(engine log has Final Scores: {in_dll_log}). If True, the game DLL logs it "
+            f"after the changelevel latch and capout recovery cannot run in a real match.\n"
+            f"{evidence}")
+        assert handler[0] < fired, (
+            f"the first ST_CAPOUT_HANDLER came after PFN_CHANGELEVEL_FIRED, so KTPMatchHandler "
+            f"has already read the scores when recovery runs:\n{evidence}")
+        decision = next((l for l in lines[handler[0]:fired] if "ST_CAPOUT_DECISION" in l), "")
+        assert "reason=not_live" in decision, (
+            f"no match was running, so the handler must skip as not_live:\n{evidence}")
+    finally:
+        hlds.wait_ready(timeout=scaled(60.0), poll_interval=0.5)
+        _restore_timelimit(hlds, saved)
+        hlds.rcon(f"changelevel {BOOT_MAP}")
+        time.sleep(2)
+        hlds.wait_ready(timeout=scaled(60.0), poll_interval=0.5)
