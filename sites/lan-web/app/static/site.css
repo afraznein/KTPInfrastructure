@@ -18,6 +18,11 @@ nav.staffnav .tag { font-size: var(--text-xs); color: var(--faint); text-transfo
 nav.staffnav a { font-size: var(--text-sm); color: var(--dim); border-radius: var(--radius-md); padding: 4px 10px; }
 nav.staffnav a:hover { color: var(--text); }
 nav.staffnav a.on { color: var(--text); background: var(--panel-2); }
+/* Links that leave the staff shell for a public page: grouped last, underlined, with an arrow. */
+nav.staffnav .staff-group--public { margin-top: 6px; padding-top: 8px; border-top: 1px solid var(--border); }
+nav.staffnav a.staff-out { text-decoration: underline; text-decoration-color: var(--border); text-underline-offset: 3px; }
+nav.staffnav a.staff-out:hover { color: var(--text); text-decoration-color: currentColor; }
+nav.staffnav .staff-out-icon { display: inline-block; margin-left: 4px; font-size: var(--text-xs); }
 .staff-drawer-toggle, .staff-drawer-label { display: none; }
 @media (max-width: 1023px) {
   .staff-shell { grid-template-columns: minmax(0, 1fr); gap: 0; }
