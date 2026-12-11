@@ -23,21 +23,45 @@ def _require_seeded_team(teams: dict, ident: dict):
                                  f"and at least {min_roster()} players.")
 
 
-@router.get("/poll", name="poll")
-def poll_form(request: Request):
-    ident = auth.require_captain(request)
-    teams = _teams_by_id()
-    _require_seeded_team(teams, ident)
+def _ballot_page(request: Request, ident: dict, teams: dict, current: dict,
+                 error: str = "", code: int = 200):
     others = [t for t in teams.values() if t["id"] != ident["team_id"]]
     ctx = common.base_ctx(request, "seeds")
     ctx.update(
         my_team=teams.get(ident["team_id"]),
         others=others,
-        current=seeding.get_team_ballot(ident["team_id"]),
+        current=current,
         n=len(others),
         poll_open=seeding.poll_is_open(),
+        error=error,
     )
-    return templates.TemplateResponse(request, "poll.html", ctx)
+    return templates.TemplateResponse(request, "poll.html", ctx, status_code=code)
+
+
+def ballot_problem(ranks: dict[int, int], others: list[int]) -> str:
+    """What is wrong with a ballot, in the captain's terms, or "" when it is a clean 1..N."""
+    n = len(others)
+    used: dict[int, int] = {}
+    for tid in others:
+        if tid in ranks:
+            used[ranks[tid]] = used.get(ranks[tid], 0) + 1
+    twice = sorted(r for r, k in used.items() if k > 1)
+    if twice:
+        return (f"Rank {twice[0]} is used more than once. Use each rank 1-{n} exactly once; "
+                "your other choices are kept below.")
+    if any(tid not in ranks for tid in others) or set(ranks) - set(others):
+        return f"Give every team a rank from 1 to {n}; your other choices are kept below."
+    if sorted(ranks.values()) != list(range(1, n + 1)):
+        return f"Use each rank 1-{n} exactly once; your other choices are kept below."
+    return ""
+
+
+@router.get("/poll", name="poll")
+def poll_form(request: Request):
+    ident = auth.require_captain(request)
+    teams = _teams_by_id()
+    _require_seeded_team(teams, ident)
+    return _ballot_page(request, ident, teams, seeding.get_team_ballot(ident["team_id"]))
 
 
 @router.post("/poll")
@@ -56,9 +80,9 @@ async def poll_submit(request: Request):
     teams = _teams_by_id()
     _require_seeded_team(teams, ident)
     others = [tid for tid in teams if tid != ident["team_id"]]
-    # must rank every other team exactly once with a clean 1..N permutation
-    if set(ranks) != set(others) or sorted(ranks.values()) != list(range(1, len(others) + 1)):
-        raise HTTPException(400, "Rank every other team exactly once, 1..N with no repeats.")
+    if problem := ballot_problem(ranks, others):
+        # Re-show the ballot as typed: one duplicate should not cost the other choices.
+        return _ballot_page(request, ident, teams, ranks, error=problem, code=400)
     seeding.save_ballot(ident["team_id"], ranks, submitted_by=ident["discord_id"])
     return RedirectResponse(url=request.url_for("seeds"), status_code=303)
 
