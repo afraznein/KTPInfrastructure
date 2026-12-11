@@ -58,8 +58,8 @@
 # The reason this workflow withholds --alert-discord has gone with the cron.
 # That flag is passed only by scripts/ktp-fleet-audit.sh, the wrapper the cron
 # ran, so nothing passes it anywhere now and there is no double-post left to
-# avoid. This workflow's one-line notice and the issue it points at are the whole
-# Discord output. Adding --alert-discord here is a real decision about alert
+# avoid. This workflow's one-line notice and the issue it points at are the
+# Discord output, plus the `alert` job's notice when the run itself failed. Adding --alert-discord here is a real decision about alert
 # volume, not the cleanup this paragraph once implied.
 #
 # The -ci suffix on the state files below is kept deliberately. The retired
@@ -98,6 +98,10 @@ on:
         description: "Collect and triage, but open no issue and post nothing"
         type: boolean
         default: true
+      force_failure:
+        description: "Fail collect before it touches any host, to prove the failure alert (needs dry_run false)"
+        type: boolean
+        default: false
 
 permissions: {}
 
@@ -118,6 +122,12 @@ jobs:
       needs_triage: ${{ steps.gate.outputs.needs_triage }}
       reason: ${{ steps.gate.outputs.reason }}
     steps:
+      - name: Forced failure
+        if: ${{ inputs.force_failure == true }}
+        run: |
+          echo "force_failure set: failing before any host is touched." >&2
+          exit 1
+
       - uses: actions/checkout@v6
         with:
           fetch-depth: 1
@@ -527,3 +537,49 @@ jobs:
         run: |
           set -euo pipefail
           bash scripts/fleet-audit-state.sh promote "$GITHUB_RUN_ID"
+
+  alert:
+    name: Failure notice
+    needs: [collect, triage, notify, promote]
+    # A red run used to post nothing, so a broken audit looked like a quiet week.
+    # Fires on a failed or cancelled job; a skipped one is a clean week. Not when
+    # notify already posted, so one run never posts twice. A dry run posts nothing.
+    if: >-
+      always()
+      && (github.event_name == 'schedule' || inputs.dry_run == false)
+      && needs.notify.result != 'success'
+      && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled'))
+    runs-on: [self-hosted, ktp-ops]
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Post the failure
+        env:
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          COLLECT: ${{ needs.collect.result }}
+          TRIAGE: ${{ needs.triage.result }}
+          NOTIFY: ${{ needs.notify.result }}
+          PROMOTE: ${{ needs.promote.result }}
+        run: |
+          set -euo pipefail
+          failed=""
+          for pair in "collect:$COLLECT" "triage:$TRIAGE" "notify:$NOTIFY" "promote:$PROMOTE"; do
+            case "${pair#*:}" in
+              failure|cancelled) failed="${failed:+$failed, }${pair%%:*} (${pair#*:})" ;;
+            esac
+          done
+          # Same relay and config as notify; nothing here touches audit state.
+          . /etc/ktp/audit.env
+          payload="$(jq -nc \
+            --arg c "$KTP_ALERT_CHANNEL" \
+            --arg f "$failed" \
+            --arg u "$RUN_URL" \
+            '{channelId: $c,
+              embeds: [{title: "Fleet audit run failed",
+                        description: ("Failed: " + $f + "\n\n" + $u),
+                        color: 15158332}]}')"
+          curl -fsS -X POST "$KTP_RELAY_URL" \
+            -H "X-Relay-Auth: $KTP_RELAY_SECRET" \
+            -H 'Content-Type: application/json' \
+            -d "$payload" >/dev/null
+          echo "Posted failure notice: $failed"

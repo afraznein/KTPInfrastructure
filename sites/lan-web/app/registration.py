@@ -422,25 +422,40 @@ def admin_teams() -> list[dict]:
 
 # ── export ───────────────────────────────────────────────────────────────
 EXPORT_HEADER = ["edition", "team", "tag", "team_status", "role", "status", "alias",
-                 "discord_name", "discord_id", "steam_id", "paid", "paid_at"]
+                 "discord_name", "discord_id", "steam_id", "steam_verified_at",
+                 "rules_accepted_at", "checked_in_at", "team_registered_at", "team_approved_at",
+                 "team_approved_by", "paid_marked_by", "paid", "paid_at"]
 
 
-def export_csv(teams: list[dict]) -> str:
+def export_marks() -> dict:
+    """Per player id, the timestamps the roster read leaves out: rules accepted, checked in."""
+    rows = db.query_all("SELECT id, accepted_rules_at, checked_in_at FROM lan_players "
+                        "WHERE edition=%s", (settings.edition,)) or []
+    return {r["id"]: r for r in rows}
+
+
+def export_csv(teams: list[dict], marks: dict | None = None) -> str:
     """Expects paid.annotate to have run on `teams`; paid is blank for anyone not yet confirmed."""
+    marks = marks or {}
     buf = io.StringIO()
     w = csv.writer(buf, lineterminator="\n")
     w.writerow(EXPORT_HEADER)
     for t in teams:
         tstat = "approved" if (t["approved_at"] or not t["registered_by"]) else "pending"
         base = [settings.edition, t["name"], t["tag"], tstat]
+        team_times = [t.get("registered_at"), t.get("approved_at"), t.get("approved_by")]
         for p in t["players"]:
             role = "captain" if p["is_captain"] else ("sub" if p["is_sub"] else "player")
             confirmed = p.get("confirmed")
             paid = ("yes" if p.get("paid_at") else "no") if confirmed else None
+            m = marks.get(p["id"]) or {}
             w.writerow([safe_cell(v) for v in base + [role, "confirmed", p["display_name"],
-                        p["discord_name"], p["discord_id"], p["steam_id"], paid,
+                        p["discord_name"], p["discord_id"], p["steam_id"], p.get("steam_verified_at"),
+                        m.get("accepted_rules_at"), m.get("checked_in_at")] + team_times + [
+                        p.get("paid_by") if confirmed else None, paid,
                         p.get("paid_at") if confirmed else None]])
         for i in t["invites"]:
             w.writerow([safe_cell(v) for v in base + ["sub" if i["is_sub"] else "player", "invited",
-                        i["label"], None, None, i["steam_hint"], None, None]])
+                        i["label"], None, None, i["steam_hint"], None, None, None] + team_times + [
+                        None, None, None]])
     return buf.getvalue()

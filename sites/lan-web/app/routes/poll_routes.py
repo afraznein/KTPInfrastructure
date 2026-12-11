@@ -2,7 +2,7 @@
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import RedirectResponse
 
-from .. import admin_audit, auth, common, db, event_field, parse, seeding
+from .. import admin_audit, auth, common, config, db, event_field, notify, parse, seeding
 from .. import schedule as sched
 from ..registration import min_roster
 from ..templating import templates
@@ -23,21 +23,45 @@ def _require_seeded_team(teams: dict, ident: dict):
                                  f"and at least {min_roster()} players.")
 
 
-@router.get("/poll", name="poll")
-def poll_form(request: Request):
-    ident = auth.require_captain(request)
-    teams = _teams_by_id()
-    _require_seeded_team(teams, ident)
+def _ballot_page(request: Request, ident: dict, teams: dict, current: dict,
+                 error: str = "", code: int = 200):
     others = [t for t in teams.values() if t["id"] != ident["team_id"]]
     ctx = common.base_ctx(request, "seeds")
     ctx.update(
         my_team=teams.get(ident["team_id"]),
         others=others,
-        current=seeding.get_team_ballot(ident["team_id"]),
+        current=current,
         n=len(others),
         poll_open=seeding.poll_is_open(),
+        error=error,
     )
-    return templates.TemplateResponse(request, "poll.html", ctx)
+    return templates.TemplateResponse(request, "poll.html", ctx, status_code=code)
+
+
+def ballot_problem(ranks: dict[int, int], others: list[int]) -> str:
+    """What is wrong with a ballot, in the captain's terms, or "" when it is a clean 1..N."""
+    n = len(others)
+    used: dict[int, int] = {}
+    for tid in others:
+        if tid in ranks:
+            used[ranks[tid]] = used.get(ranks[tid], 0) + 1
+    twice = sorted(r for r, k in used.items() if k > 1)
+    if twice:
+        return (f"Rank {twice[0]} is used more than once. Use each rank 1-{n} exactly once; "
+                "your other choices are kept below.")
+    if any(tid not in ranks for tid in others) or set(ranks) - set(others):
+        return f"Give every team a rank from 1 to {n}; your other choices are kept below."
+    if sorted(ranks.values()) != list(range(1, n + 1)):
+        return f"Use each rank 1-{n} exactly once; your other choices are kept below."
+    return ""
+
+
+@router.get("/poll", name="poll")
+def poll_form(request: Request):
+    ident = auth.require_captain(request)
+    teams = _teams_by_id()
+    _require_seeded_team(teams, ident)
+    return _ballot_page(request, ident, teams, seeding.get_team_ballot(ident["team_id"]))
 
 
 @router.post("/poll")
@@ -56,15 +80,19 @@ async def poll_submit(request: Request):
     teams = _teams_by_id()
     _require_seeded_team(teams, ident)
     others = [tid for tid in teams if tid != ident["team_id"]]
-    # must rank every other team exactly once with a clean 1..N permutation
-    if set(ranks) != set(others) or sorted(ranks.values()) != list(range(1, len(others) + 1)):
-        raise HTTPException(400, "Rank every other team exactly once, 1..N with no repeats.")
+    if problem := ballot_problem(ranks, others):
+        # Re-show the ballot as typed: one duplicate should not cost the other choices.
+        return _ballot_page(request, ident, teams, ranks, error=problem, code=400)
     seeding.save_ballot(ident["team_id"], ranks, submitted_by=ident["discord_id"])
     return RedirectResponse(url=request.url_for("seeds"), status_code=303)
 
 
 @router.get("/seeds", name="seeds")
 def seeds_page(request: Request):
+    return _seeds_view(request)
+
+
+def _seeds_view(request: Request, code: int = 200, **extra):
     teams = _teams_by_id()
     all_ballots = seeding.get_all_ballots()
     poll_open = seeding.poll_is_open()
@@ -109,15 +137,57 @@ def seeds_page(request: Request):
         # Whether Saturday matches are already materialized — drives the
         # "re-generate to apply" note when staff change the active draw.
         matches_generated=sched.matches_exist() if auth.is_admin(request) else False,
+        seed_error="",
+        seed_typed={},
     )
-    return templates.TemplateResponse(request, "seeds.html", ctx)
+    ctx.update(extra)
+    return templates.TemplateResponse(request, "seeds.html", ctx, status_code=code)
 
 
 # ── admin controls (staff only) ──────────────────────────────────────────
+SEEDS_FIXED = "The Saturday matches are already built from these seeds. Seeds can no longer change."
+
+
+def hand_seed_problem(typed: dict[int, int | None], team_ids: list[int]) -> str:
+    """Why a hand-typed seed list cannot be saved, or "" when it is a clean 1..N."""
+    n = len(team_ids)
+    if set(typed) != set(team_ids) or any(v is None for v in typed.values()):
+        return f"Give every team a seed from 1 to {n}."
+    if sorted(typed.values()) != list(range(1, n + 1)):
+        return f"Use each seed 1-{n} exactly once."
+    return ""
+
+
+@router.post("/admin/seeds/set", name="seeds_set")
+async def seeds_set(request: Request):
+    auth.require_admin(request)
+    form = await request.form()
+    teams = _teams_by_id()
+    typed = {tid: parse.as_int(form.get(f"seed_{tid}")) for tid in teams}
+    if seeding.poll_is_open():
+        problem = "Close the vote before setting seeds by hand."
+    elif sched.matches_exist():
+        # The Saturday matches were drawn from the current seeds; renumbering under
+        # them would leave the schedule naming a draw that no longer exists.
+        problem = SEEDS_FIXED
+    else:
+        problem = hand_seed_problem(typed, list(teams))
+    if problem:
+        return _seeds_view(request, code=400, seed_error=problem, seed_typed=typed)
+    seeding.set_by_hand(sorted(teams, key=lambda t: typed[t]), request)
+    return RedirectResponse(url=request.url_for("seeds"), status_code=303)
+
+
 @router.post("/admin/poll/open")
 def poll_open(request: Request):
     auth.require_admin(request)
+    was_open = seeding.poll_is_open()
     admin_audit.setting_change(request, "poll_open", "poll_open", "1")
+    if not was_open and config.settings.discord_bot_token:
+        notify.notify_captains(
+            list(_teams_by_id()),
+            f"The seeding vote for {config.edition_name()} is open. Rank the other teams at "
+            f"{request.url_for('poll')}")
     return RedirectResponse(url=request.url_for("seeds"), status_code=303)
 
 
@@ -131,5 +201,9 @@ def poll_close(request: Request):
 @router.post("/admin/poll/compute")
 def poll_compute(request: Request):
     auth.require_admin(request)
+    if sched.matches_exist():
+        # A drawn team that is no longer seedable would lose its seed and the rest would
+        # renumber under a schedule drawn from the old numbers.
+        return _seeds_view(request, code=400, seed_error=SEEDS_FIXED)
     seeding.compute_and_store(request)
     return RedirectResponse(url=request.url_for("seeds"), status_code=303)
