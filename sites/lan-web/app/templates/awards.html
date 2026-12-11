@@ -42,7 +42,7 @@
         {% if can_vote and a.is_open %}
         <form method="post" action="{{ url_for('award_vote') }}" style="display:flex;gap:6px;align-items:center;margin-top:10px;flex-wrap:wrap;">
           <input type="hidden" name="award_id" value="{{ a.id }}">
-          <select name="target_id" required>
+          <select name="target_id" required aria-label="Your vote for {{ a.title }}">
             <option value="">— choose —</option>
             {% for o in a.options %}<option value="{{ o.id }}" {{ 'selected' if (echo.target_id if echo and echo.form == 'award:' ~ a.id else a.my_vote) == o.id }}>{{ o.label }}</option>{% endfor %}
           </select>
@@ -87,9 +87,9 @@
       {% if is_admin %}
       <h3 style="margin-top:24px;">Add an award <span style="font-size:12px;color:var(--ink-faint);">(staff)</span></h3>
       <form method="post" action="{{ url_for('award_add') }}" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
-        <input name="title" placeholder="e.g. Tournament MVP" required style="width:14rem;">
-        <select name="kind"><option value="player">player award</option><option value="team">team award</option></select>
-        <input name="sort_order" type="number" value="0" style="width:3.2rem;" title="sort order">
+        <input name="title" placeholder="e.g. Tournament MVP" required style="width:14rem;" aria-label="Award title">
+        <select name="kind" aria-label="Award kind"><option value="player">player award</option><option value="team">team award</option></select>
+        <input name="sort_order" type="number" value="0" style="width:3.2rem;" title="sort order" aria-label="Sort order">
         <button type="submit">Add award</button>
       </form>
       <p style="font-size:12px;color:var(--ink-faint);">Open a category for voting, then close it to reveal the tally publicly. Player awards list every rostered player; team awards list teams.</p>

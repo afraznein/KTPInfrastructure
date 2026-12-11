@@ -64,7 +64,8 @@
           <div class="sd-body">
             <span class="sd-what">Publish the seeds</span>
             {% if step == 4 %}
-            <form method="post" action="{{ url_for('admin_publish') }}">
+            <form method="post" action="{{ url_for('admin_publish') }}"
+                  data-confirm="{{ 'Hide the seeds from the public again?' if published else 'Publish the seeds for everyone to see?' }}">
               <input type="hidden" name="flag" value="seeding_results_published">
               {% if not published %}<input type="hidden" name="publish" value="1">{% endif %}
               <input type="hidden" name="next" value="{{ request.url.path }}">

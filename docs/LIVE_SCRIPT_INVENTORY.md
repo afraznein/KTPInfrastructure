@@ -209,6 +209,26 @@ Still `SUPERSEDED` after the read, because the box still holds the pinned blob a
 - `ktp-stats-export.py` (`7afb2866`, the blob at `ae5485377f`).
 - `ktp-tier2-stack-drift.py` (`a7e12155`, the blob at `d8ed5e7383`).
 
+## Rows re-pinned by a host read, 2026-12-11
+
+Every row that carried `SUPERSEDED` was hashed read-only with `md5sum` on 2026-12-11, after the
+2026-12-10 lan-web deploys and the `ktp-install` runs of 2026-12-07 and 2026-12-10, and checked against
+`ktp-install --report`. Controls: a nonexistent path under `/opt/lan-web/app` reported missing, and
+`/etc/hostname` hashed.
+
+Where the live md5 equals the blob at `main`, the row now pins the last commit to touch that path and
+carries no token. That closed 24 rows: 17 lan-web app modules (among them `seeding.py`, `audit.py`,
+`registration.py` and `admin_audit.py`, which #1136 and #1148 had marked), `tools/load_match_scoreboard.py`,
+and `hltv-demo-renamer.py`, `ktp-credential-carrier-purge.sh`, `ktp-data-server-health.sh`,
+`ktp-stats-export.py`, `ktp-tier2-heartbeat.sh` and `ktp-tier2-stack-drift.py`.
+
+Still `SUPERSEDED` after the read:
+
+- `templating.py`: the box holds the blob at `cd880e3aff`; #1158 changed it on 2026-12-11 and has not
+  been deployed. The row now pins what the box holds.
+- `ktp-render-banlist.sh`: still `ee15a778`, the blob at `9be28f370f`. The 1024-row cap install is held
+  until AdminAudit 2.11.0 is on all 24 game servers.
+
 ## ktp-backup.sh: how the box differs from the example
 
 `/opt/ktp-backup.sh` is a hand-edited descendant of the 2026-08 example, not a filled copy of the
@@ -247,7 +267,7 @@ DRIFT 1, TEMPLATED 1, EXTERNAL 5, MATCH 164 (11 of them RETIRED).
 | `/opt/hud-observer/backend/src/app.ts` | `93f7d7d6` | EXTERNAL | — | KTPHudObserver, maintained upstream by a collaborator; md5 re-read 2026-12-02 (was `b8e5e0c3`), not compared with upstream since |
 | `/opt/ktp-tier2-runner/actions-runner/runsvc.sh` | `54a82414` | EXTERNAL | — | GitHub Actions runner; md5 re-read 2026-12-02 (was `aa5d79f1`) |
 | `/opt/hlstatsx/scripts/selftest-getproperties.pl` | `ef4e9542` | MATCH | `KTPHLStatsX:scripts/selftest-getproperties.pl` @ `7ca69892b4` | an older version than the repo's tip |
-| `/usr/local/bin/ktp-tier2-stack-drift.py` | `a7e12155` | MATCH | `KTPInfrastructure:scripts/ktp-tier2-stack-drift.py` @ `d8ed5e7383` | reinstalled 2026-12-02 with #966 (pinned host keys); SUPERSEDED by #984's source change until the next reinstall and host read |
+| `/usr/local/bin/ktp-tier2-stack-drift.py` | `3b9d88a6` | MATCH | `KTPInfrastructure:scripts/ktp-tier2-stack-drift.py` @ `4451c81445` | full md5 `3b9d88a6ac4abe927b2d2586646200e6`; installed 2026-12-10 12:41 ET by `ktp-install` from `a461f5e1b3`, read 2026-12-11 |
 
 <details><summary>113 files match the tip of their source</summary>
 
@@ -255,45 +275,45 @@ DRIFT 1, TEMPLATED 1, EXTERNAL 5, MATCH 164 (11 of them RETIRED).
 - `/home/hltvserver/hltv-wrapper.sh` `26f31b0a` = `KTPInfrastructure:scripts/hltv-wrapper.sh` @ `5df1d26d2a`
 - `/opt/hlstatsx/scripts/hlstats.pl` `1dfdb069` = `KTPHLStatsX:scripts/hlstats.pl` @ `b2b39a8655` (installed 2026-12-06, read 2026-12-06)
 - `/opt/lan-web/app/__init__.py` `50d47166` = `KTPInfrastructure:sites/lan-web/app/__init__.py` @ `400fc02df7` (new row; deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07)
-- `/opt/lan-web/app/admin_audit.py` `abb2ac84` = `KTPInfrastructure:sites/lan-web/app/admin_audit.py` @ `2ad0119394` (read 2026-12-06); SUPERSEDED by the Staff log action labels until it is deployed and re-read on the host; SUPERSEDED by the staff CSV exports (log, registration and free-agent columns) until it is deployed and re-read on the host
-- `/opt/lan-web/app/admin_registration_view.py` `4d9babd5` = `KTPInfrastructure:sites/lan-web/app/admin_registration_view.py` @ `fa971d8f29` (deployed 2026-12-07 from `f7f21d9f`, read 2026-12-07); SUPERSEDED by the registration review redesign (result line, kept filter, grouped teams) until it is deployed and re-read on the host
+- `/opt/lan-web/app/admin_audit.py` `b776ee53` = `KTPInfrastructure:sites/lan-web/app/admin_audit.py` @ `b855141790` (deployed 2026-12-10, read 2026-12-11)
+- `/opt/lan-web/app/admin_registration_view.py` `59d4cd8a` = `KTPInfrastructure:sites/lan-web/app/admin_registration_view.py` @ `8a3e95001b` (deployed 2026-12-10, read 2026-12-11)
 - `/opt/lan-web/app/admin_runsheet.py` `90a29bce` = `KTPInfrastructure:sites/lan-web/app/admin_runsheet.py` @ `ff550c5b1f` (new row; deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07)
 - `/opt/lan-web/app/announcements.py` `c9462063` = `KTPInfrastructure:sites/lan-web/app/announcements.py` @ `6b0dd4e42d` (new row; deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07)
-- `/opt/lan-web/app/audit.py` `548464d6` = `KTPInfrastructure:sites/lan-web/app/audit.py` @ `7f40a0ba42` (read 2026-12-06); SUPERSEDED by the staff CSV exports (log, registration and free-agent columns) until it is deployed and re-read on the host
+- `/opt/lan-web/app/audit.py` `db70eb50` = `KTPInfrastructure:sites/lan-web/app/audit.py` @ `2797587ddd` (deployed 2026-12-10, read 2026-12-11)
 - `/opt/lan-web/app/auth.py` `02905a07` = `KTPInfrastructure:sites/lan-web/app/auth.py` @ `c3a2650776` (read 2026-12-06)
 - `/opt/lan-web/app/awards.py` `c8b7ffc0` = `KTPInfrastructure:sites/lan-web/app/awards.py` @ `7f40a0ba42` (read 2026-12-06)
 - `/opt/lan-web/app/bracket.py` `6a44f26c` = `KTPInfrastructure:sites/lan-web/app/bracket.py` @ `fa971d8f29` (deployed 2026-12-07 from `f7f21d9f`, read 2026-12-07)
-- `/opt/lan-web/app/caching.py` `a6a0f239` = `KTPInfrastructure:sites/lan-web/app/caching.py` @ `7ae7bec9cb` (deployed 2026-12-07 from `ac5c6c60`, read 2026-12-07; new row); SUPERSEDED by the /venue page (#1100) adding venue to the public cache list, until it is deployed and re-read on the host
+- `/opt/lan-web/app/caching.py` `689b8a18` = `KTPInfrastructure:sites/lan-web/app/caching.py` @ `f269674cf1` (deployed 2026-12-10, read 2026-12-11)
 - `/opt/lan-web/app/captain_reach.py` `1456c966` = `KTPInfrastructure:sites/lan-web/app/captain_reach.py` @ `f1dd1fadd7` (new row; deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07)
-- `/opt/lan-web/app/common.py` `f36b2418` = `KTPInfrastructure:sites/lan-web/app/common.py` @ `8a1372db61` (read 2026-12-06); SUPERSEDED by the schedule tabs change (`held_page` gains a `tab` argument) until it is deployed and re-read on the host; SUPERSEDED by the refused-form echo (`typed` helper) until it is deployed and re-read on the host
-- `/opt/lan-web/app/config.py` `795f90cc` = `KTPInfrastructure:sites/lan-web/app/config.py` @ `13f7e5fdb8` (deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07); SUPERSEDED by the philly-2027 edition key rename (#1090) until it is deployed and re-read on the host
+- `/opt/lan-web/app/common.py` `3db4920e` = `KTPInfrastructure:sites/lan-web/app/common.py` @ `2beb56c87a` (deployed 2026-12-10, read 2026-12-11)
+- `/opt/lan-web/app/config.py` `9380d401` = `KTPInfrastructure:sites/lan-web/app/config.py` @ `1683afa601` (deployed 2026-12-10, read 2026-12-11)
 - `/opt/lan-web/app/db.py` `4886535f` = `KTPInfrastructure:sites/lan-web/app/db.py` @ `5cc14ecdc0`
 - `/opt/lan-web/app/demos.py` `dd53fe6c` = `KTPInfrastructure:sites/lan-web/app/demos.py` @ `5955fabff6` (deployed 2026-12-07 from `ac5c6c60`, read 2026-12-07)
-- `/opt/lan-web/app/errors.py` `fcb9941b` = `KTPInfrastructure:sites/lan-web/app/errors.py` @ `823a5829f6` (new row; deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07); SUPERSEDED by the lapsed-sign-in page for a form post until it is deployed and re-read on the host
+- `/opt/lan-web/app/errors.py` `943d64ef` = `KTPInfrastructure:sites/lan-web/app/errors.py` @ `b305a0a143` (deployed 2026-12-10, read 2026-12-11)
 - `/opt/lan-web/app/event_field.py` `11d22b76` = `KTPInfrastructure:sites/lan-web/app/event_field.py` @ `b4545b48db` (new row; deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07)
 - `/opt/lan-web/app/forfeits.py` `002b4831` = `KTPInfrastructure:sites/lan-web/app/forfeits.py` @ `7f40a0ba42` (new row; deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07)
-- `/opt/lan-web/app/free_agents.py` `95b55b0f` = `KTPInfrastructure:sites/lan-web/app/free_agents.py` @ `aebff02a6c` (new row; deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07)
-- `/opt/lan-web/app/ics.py` `0e7d64ed` = `KTPInfrastructure:sites/lan-web/app/ics.py` @ `318171e49b` (deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07); SUPERSEDED by the event holds and calendar refresh change (#1104) until it is deployed and re-read on the host
-- `/opt/lan-web/app/identity.py` `c0acaedf` = `KTPInfrastructure:sites/lan-web/app/identity.py` @ `2ad0119394` (new row; deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07); SUPERSEDED by the Player identity search (the player list also reads `discord_name`) until it is deployed and re-read on the host
-- `/opt/lan-web/app/main.py` `bb4d1bc2` = `KTPInfrastructure:sites/lan-web/app/main.py` @ `7ae7bec9cb` (deployed 2026-12-07 from `ac5c6c60`, read 2026-12-07); SUPERSEDED by the philly-2027 edition key rename (#1090) until it is deployed and re-read on the host
+- `/opt/lan-web/app/free_agents.py` `95b55b0f` = `KTPInfrastructure:sites/lan-web/app/free_agents.py` @ `aebff02a6c` (new row; deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07); SUPERSEDED by this PR's free-agent name refresh until it is deployed and re-read on the host
+- `/opt/lan-web/app/ics.py` `2186aef9` = `KTPInfrastructure:sites/lan-web/app/ics.py` @ `cd880e3aff` (deployed 2026-12-10, read 2026-12-11)
+- `/opt/lan-web/app/identity.py` `2984cf21` = `KTPInfrastructure:sites/lan-web/app/identity.py` @ `05f2331845` (deployed 2026-12-10, read 2026-12-11)
+- `/opt/lan-web/app/main.py` `0f5f998c` = `KTPInfrastructure:sites/lan-web/app/main.py` @ `9f797049f5` (deployed 2026-12-10, read 2026-12-11)
 - `/opt/lan-web/app/mapskip.py` `1f8e8fbd` = `KTPInfrastructure:sites/lan-web/app/mapskip.py` @ `318171e49b` (deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07)
 - `/opt/lan-web/app/match_reports.py` `dfe948a9` = `KTPInfrastructure:sites/lan-web/app/match_reports.py` @ `5955fabff6` (deployed 2026-12-07 from `ac5c6c60`, read 2026-12-07; new row)
 - `/opt/lan-web/app/match_slugs.py` `ff3a4125` = `KTPInfrastructure:sites/lan-web/app/match_slugs.py` @ `a12be3e8f9`
 - `/opt/lan-web/app/match_stats.py` `e9e9648d` = `KTPInfrastructure:sites/lan-web/app/match_stats.py` @ `a12be3e8f9`
 - `/opt/lan-web/app/next_match.py` `3cf5584a` = `KTPInfrastructure:sites/lan-web/app/next_match.py` @ `8e00f30214` (new row; deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07)
-- `/opt/lan-web/app/notify.py` `6bc60ec4` = `KTPInfrastructure:sites/lan-web/app/notify.py` @ `0881b99900` (deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07); SUPERSEDED by the roster and poll DMs (withdraw, removal, hand-over, vote open) until it is deployed and re-read on the host
-- `/opt/lan-web/app/paid.py` `bffd2ed0` = `KTPInfrastructure:sites/lan-web/app/paid.py` @ `3de27707df` (new row; deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07); SUPERSEDED by the registration review redesign (the paid query also reads the player's name) until it is deployed and re-read on the host
+- `/opt/lan-web/app/notify.py` `949f1820` = `KTPInfrastructure:sites/lan-web/app/notify.py` @ `08aafe5862` (deployed 2026-12-10, read 2026-12-11); SUPERSEDED by this PR's captain DM-failure note until it is deployed and re-read on the host
+- `/opt/lan-web/app/paid.py` `45b6635d` = `KTPInfrastructure:sites/lan-web/app/paid.py` @ `8a3e95001b` (deployed 2026-12-10, read 2026-12-11)
 - `/opt/lan-web/app/parse.py` `71f46795` = `KTPInfrastructure:sites/lan-web/app/parse.py` @ `a12be3e8f9`
 - `/opt/lan-web/app/photos.py` `94704e4a` = `KTPInfrastructure:sites/lan-web/app/photos.py` @ `99ed0a1353`
 - `/opt/lan-web/app/placements.py` `bd103845` = `KTPInfrastructure:sites/lan-web/app/placements.py` @ `a12be3e8f9`
-- `/opt/lan-web/app/registration.py` `2296bc13` = `KTPInfrastructure:sites/lan-web/app/registration.py` @ `b4545b48db` (new row; deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07); SUPERSEDED by the staff CSV exports (log, registration and free-agent columns) until it is deployed and re-read on the host
+- `/opt/lan-web/app/registration.py` `458fba25` = `KTPInfrastructure:sites/lan-web/app/registration.py` @ `2797587ddd` (deployed 2026-12-10, read 2026-12-11)
 - `/opt/lan-web/app/report_build.py` `2cdac2d6` = `KTPInfrastructure:sites/lan-web/app/report_build.py` @ `1f0cf41b1a` (new row; deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07)
-- `/opt/lan-web/app/report_stats.py` `205792f8` = `KTPInfrastructure:sites/lan-web/app/report_stats.py` @ `1f0cf41b1a` (new row; deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07); SUPERSEDED by the philly-2027 edition key rename (#1090) until it is deployed and re-read on the host
+- `/opt/lan-web/app/report_stats.py` `7d3cf3a1` = `KTPInfrastructure:sites/lan-web/app/report_stats.py` @ `1683afa601` (deployed 2026-12-10, read 2026-12-11)
 - `/opt/lan-web/app/result_flags.py` `962c11c9` = `KTPInfrastructure:sites/lan-web/app/result_flags.py` @ `7f40a0ba42` (new row; deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07)
 - `/opt/lan-web/app/roster_history.py` `a7daab82` = `KTPInfrastructure:sites/lan-web/app/roster_history.py` @ `1bcb14fd11` (new row; deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07)
-- `/opt/lan-web/app/schedule.py` `d282d00b` = `KTPInfrastructure:sites/lan-web/app/schedule.py` @ `2e0b09700e` (deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07); SUPERSEDED by the strength-of-schedule rework for any even field (twelve-team draws) until it is deployed and re-read on the host
+- `/opt/lan-web/app/schedule.py` `1a26ce38` = `KTPInfrastructure:sites/lan-web/app/schedule.py` @ `3559a5d348` (deployed 2026-12-10, read 2026-12-11)
 - `/opt/lan-web/app/security.py` `768fd074` = `KTPInfrastructure:sites/lan-web/app/security.py` @ `62c03e2cd8` (new row; deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07)
-- `/opt/lan-web/app/seeding.py` `efaa6bd3` = `KTPInfrastructure:sites/lan-web/app/seeding.py` @ `b4545b48db` (deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07); SUPERSEDED by staff setting the seeds by hand until it is deployed and re-read on the host
+- `/opt/lan-web/app/seeding.py` `a9e3398f` = `KTPInfrastructure:sites/lan-web/app/seeding.py` @ `3f02161baa` (deployed 2026-12-10, read 2026-12-11)
 - `/opt/lan-web/app/sheet.py` `9b833f57` = `KTPInfrastructure:sites/lan-web/app/sheet.py` @ `f36b49e560` (new row; deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07)
 - `/opt/lan-web/app/site_gate.py` `bb2b4b00` = `KTPInfrastructure:sites/lan-web/app/site_gate.py` @ `d8ed5e7383`
 - `/opt/lan-web/app/sponsors.py` `466dc640` = `KTPInfrastructure:sites/lan-web/app/sponsors.py` @ `400fc02df7` (new row; deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07)
@@ -301,8 +321,8 @@ DRIFT 1, TEMPLATED 1, EXTERNAL 5, MATCH 164 (11 of them RETIRED).
 - `/opt/lan-web/app/stat_awards.py` `9f223b0f` = `KTPInfrastructure:sites/lan-web/app/stat_awards.py` @ `a12be3e8f9`
 - `/opt/lan-web/app/stations.py` `01951a8c` = `KTPInfrastructure:sites/lan-web/app/stations.py` @ `318171e49b` (deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07)
 - `/opt/lan-web/app/steam_openid.py` `c68f7ae4` = `KTPInfrastructure:sites/lan-web/app/steam_openid.py` @ `9f2b13d197` (new row; deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07)
-- `/opt/lan-web/app/team_exit.py` `b7b970b7` = `KTPInfrastructure:sites/lan-web/app/team_exit.py` @ `2ad0119394` (new row; deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07); SUPERSEDED by the roster and poll DMs (withdraw, removal, hand-over, vote open) until it is deployed and re-read on the host
-- `/opt/lan-web/app/templating.py` `abb1fae8` = `KTPInfrastructure:sites/lan-web/app/templating.py` @ `7ae7bec9cb` (deployed 2026-12-07 from `ac5c6c60`, read 2026-12-07) SUPERSEDED by the LAN site shared layer (#1089) until it is deployed and re-read on the host
+- `/opt/lan-web/app/team_exit.py` `808292fc` = `KTPInfrastructure:sites/lan-web/app/team_exit.py` @ `08aafe5862` (deployed 2026-12-10, read 2026-12-11)
+- `/opt/lan-web/app/templating.py` `f0e4b2d9` = `KTPInfrastructure:sites/lan-web/app/templating.py` @ `cd880e3aff` (deployed 2026-12-10, read 2026-12-11); SUPERSEDED by the 2026-12-11 screenshot-pass fixes (#1158) until they are deployed and re-read on the host
 - `/opt/lan-web/app/terms.py` `781887b1` = `KTPInfrastructure:sites/lan-web/app/terms.py` @ `db7ddaddd2` (new row; deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07)
 - `/opt/lan-web/app/uploads.py` `37ce51ce` = `KTPInfrastructure:sites/lan-web/app/uploads.py` @ `2ad0119394` (new row; deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07)
 - `/opt/lan-web/app/veto.py` `655d8814` = `KTPInfrastructure:sites/lan-web/app/veto.py` @ `68c5d84b0a` (deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07)
@@ -310,7 +330,7 @@ DRIFT 1, TEMPLATED 1, EXTERNAL 5, MATCH 164 (11 of them RETIRED).
 - `/opt/lan-web/tools/backfill_thumbs.py` `79033be3` = `KTPInfrastructure:sites/lan-web/tools/backfill_thumbs.py` @ `a12be3e8f9`
 - `/opt/lan-web/tools/build_lan_reports.py` `83fa9512` = `KTPInfrastructure:sites/lan-web/tools/build_lan_reports.py` @ `af6d83b3c9` (deployed 2026-12-07 from `ac5c6c60`, read 2026-12-07; new row)
 - `/opt/lan-web/tools/lan_admin.py` `a381527f` = `KTPInfrastructure:sites/lan-web/tools/lan_admin.py` @ `d8ed5e7383`
-- `/opt/lan-web/tools/load_match_scoreboard.py` `660f84a9` = `KTPInfrastructure:sites/lan-web/tools/load_match_scoreboard.py` @ `e08d1e73dd` (read 2026-12-06); SUPERSEDED by the scoreboard freeze guard (refuses an edition with a report batch or no scoreboard) until it is deployed and re-read on the host
+- `/opt/lan-web/tools/load_match_scoreboard.py` `de28030f` = `KTPInfrastructure:sites/lan-web/tools/load_match_scoreboard.py` @ `faf421c9c1` (deployed 2026-12-10, read 2026-12-11)
 - `/opt/lan-web/tools/reset_for_event.py` `d0d54b9c` = `KTPInfrastructure:sites/lan-web/tools/reset_for_event.py` @ `7f40a0ba42` (read 2026-12-06)
 - `/opt/lan-web/tools/seed_awards.py` `001bed10` = `KTPInfrastructure:sites/lan-web/tools/seed_awards.py` @ `7f40a0ba42` (read 2026-12-06)
 - `/opt/support-web/app/a2s.py` `e5b7b5ab` = `KTPInfrastructure:services/support-poller/app/a2s.py` @ `be20af473a` (installed 2026-12-02)
@@ -320,15 +340,15 @@ DRIFT 1, TEMPLATED 1, EXTERNAL 5, MATCH 164 (11 of them RETIRED).
 - `/usr/local/bin/amxx_version.py` `14ab2761` = `KTPInfrastructure:scripts/amxx_version.py` @ `fb5615d5a4`
 - `/usr/local/bin/check-hltv-api-drift.py` `7e4840af` = `KTPInfrastructure:scripts/check-hltv-api-drift.py` @ `229b3c339f`
 - `/usr/local/bin/hlstatsx-ingest-monitor.py` `ebf48dfe` = `KTPInfrastructure:scripts/hlstatsx-ingest-monitor.py` @ `c66e0bf2f9` (installed 2026-12-06, read 2026-12-06)
-- `/usr/local/bin/hltv-demo-renamer.py` `ddb60a73` = `KTPInfrastructure:scripts/hltv-demo-renamer.py` @ `b5ed424b25` (installed 2026-12-05, read 2026-12-06); SUPERSEDED by the moved-match demo naming (#1115) until it is installed and re-read on the host
+- `/usr/local/bin/hltv-demo-renamer.py` `63096d0a` = `KTPInfrastructure:scripts/hltv-demo-renamer.py` @ `4da22aac7b` (installed 2026-12-10 12:41 ET by `ktp-install` from `a461f5e1b3`, read 2026-12-11)
 - `/usr/local/bin/hltv-restart-all.sh` `976d7a7c` = `KTPInfrastructure:scripts/hltv-restart-all.sh` @ `0d56bb8235` (installed 2026-12-05, read 2026-12-06)
 - `/usr/local/bin/ktp-ac-retention.sh` `51db9c1b` = `KTPInfrastructure:scripts/ktp-ac-retention.sh` @ `0d56bb8235` (installed 2026-12-05, read 2026-12-06)
 - `/usr/local/bin/ktp-alert-routing.sh` `b0a0dd5b` = `KTPInfrastructure:scripts/ktp-alert-routing.sh` @ `90bbe10713`
 - `/usr/local/bin/ktp-backup-watchdog.sh` `f45a2d70` = `KTPInfrastructure:scripts/ktp-backup-watchdog.sh` @ `8a24f7ef3b` (installed 2026-12-05, read 2026-12-06)
 - `/usr/local/bin/ktp-corpus-integrity-guard` `244671a3` = `KTPInfrastructure:scripts/ktp-corpus-integrity-guard.sh` @ `e293313d56`
 - `/usr/local/bin/ktp-corpus-offsite.sh` `024385ce` = `KTPInfrastructure:scripts/ktp-corpus-offsite.sh` @ `061f221042`
-- `/usr/local/bin/ktp-credential-carrier-purge.sh` `6d6445ea` = `KTPInfrastructure:scripts/ktp-credential-carrier-purge.sh` @ `b5ed424b25` (installed 2026-12-06, mtime 19:28 ET; read 2026-12-07); SUPERSEDED by the second Tier 2 runner's `_work` exclusion until it is installed and re-read on the host
-- `/usr/local/bin/ktp-data-server-health.sh` `9d0bd2f8` = `KTPInfrastructure:scripts/ktp-data-server-health.sh` @ `b5ed424b25` (installed 2026-12-05, read 2026-12-06) SUPERSEDED by the evidence-set grants filter until reinstalled and re-read on the host
+- `/usr/local/bin/ktp-credential-carrier-purge.sh` `d61fab69` = `KTPInfrastructure:scripts/ktp-credential-carrier-purge.sh` @ `3d69fe2a3d` (installed 2026-12-10 16:23 ET by `ktp-install` from `5119e2ecd4`, read 2026-12-11)
+- `/usr/local/bin/ktp-data-server-health.sh` `0611eb90` = `KTPInfrastructure:scripts/ktp-data-server-health.sh` @ `fe973daeaa` (installed 2026-12-07 22:46 ET by `ktp-install` from `ac5c6c601b`, read 2026-12-11)
 - `/usr/local/bin/ktp-db-offsite.sh` `b17911a5` = `KTPInfrastructure:scripts/ktp-db-offsite.sh` @ `4a1fa4be92`
 - `/usr/local/bin/ktp-demo-cleanup-auto.sh` `c497e819` = `KTPInfrastructure:scripts/ktp-demo-cleanup-auto.sh` @ `b5ed424b25` (installed 2026-12-05, read 2026-12-06)
 - `/usr/local/bin/ktp-demo-offsite.sh` `7bfe04b2` = `KTPInfrastructure:scripts/ktp-demo-offsite.sh` @ `465c4e32dd`
@@ -350,13 +370,13 @@ DRIFT 1, TEMPLATED 1, EXTERNAL 5, MATCH 164 (11 of them RETIRED).
 - `/usr/local/bin/ktp-organize-hltv-demos.sh` `18050bf4` = `KTPInfrastructure:scripts/ktp-organize-hltv-demos.sh` @ `930c5434a0`
 - `/usr/local/bin/ktp-perf-rollup` `01eced80` = `KTPInfrastructure:scripts/ktp-perf-rollup.py` @ `be20af473a` (installed 2026-12-02)
 - `/usr/local/bin/ktp-precache-audit` `0ec4859f` = `KTPInfrastructure:scripts/precache_audit.py` @ `be20af473a` (installed 2026-12-02)
-- `/usr/local/bin/ktp-render-banlist.sh` `ee15a778` = `KTPInfrastructure:scripts/ktp-render-banlist.sh` @ `9be28f370f` (installed 2026-12-04, read 2026-12-06) SUPERSEDED by the 1024-row cap refusal until reinstalled and re-read on the host
+- `/usr/local/bin/ktp-render-banlist.sh` `ee15a778` = `KTPInfrastructure:scripts/ktp-render-banlist.sh` @ `9be28f370f` (installed 2026-12-04, read 2026-12-06, unchanged on the 2026-12-11 read) SUPERSEDED by the 1024-row cap refusal until reinstalled and re-read on the host; that install is held until AdminAudit 2.11.0 is on all 24 game servers
 - `/usr/local/bin/ktp-restore-test.sh` `5da906c6` = `KTPInfrastructure:scripts/ktp-restore-test.sh` @ `e6646c7fa0`
 - `/usr/local/bin/ktp-soak-verify` `41b4fdac` = `KTPInfrastructure:scripts/ktp-soak-verify.py` @ `c99b8c3924` (installed 2026-12-05, read 2026-12-06)
 - `/usr/local/bin/ktp-spike-digest` `1a053588` = `KTPInfrastructure:scripts/ktp-spike-digest.py` @ `34ad51644c`
-- `/usr/local/bin/ktp-stats-export.py` `7afb2866` = `KTPInfrastructure:scripts/ktp-stats-export.py` @ `ae5485377f` (installed 2026-12-05, read 2026-12-06) SUPERSEDED by c66e0bf2f9's source change until the next install and host read
+- `/usr/local/bin/ktp-stats-export.py` `0d8cad98` = `KTPInfrastructure:scripts/ktp-stats-export.py` @ `c66e0bf2f9` (installed 2026-12-10 12:41 ET by `ktp-install` from `a461f5e1b3`, read 2026-12-11)
 - `/usr/local/bin/ktp-systemd-alert` `fb0bd766` = `KTPInfrastructure:scripts/ktp-systemd-alert.py` @ `17d086b926` (installed 2026-12-02)
-- `/usr/local/bin/ktp-tier2-heartbeat.sh` `921c4389` = `KTPInfrastructure:scripts/ktp-tier2-heartbeat.sh` @ `fce44f05f1`; SUPERSEDED by the per-runner watch (second tier-2 runner) until it is deployed and re-read on the host
+- `/usr/local/bin/ktp-tier2-heartbeat.sh` `4a0fd711` = `KTPInfrastructure:scripts/ktp-tier2-heartbeat.sh` @ `7d258b8284` (installed 2026-12-10 17:52 ET by `ktp-install` from `4a80d6fd87` (#1149), read 2026-12-11)
 - `/usr/local/bin/ktp-verify-deploy` `4d0d0759` = `KTPInfrastructure:scripts/ktp-verify-deploy.py` @ `be20af473a` (installed 2026-12-02)
 - `/usr/local/bin/ktp_fleet_topology.py` `0f5f22a6` = `KTPInfrastructure:scripts/ktp_fleet_topology.py` @ `be20af473a` (new row; installed 2026-12-02)
 - `/usr/local/bin/ktp_hostkeys.py` `6676f36d` = `KTPInfrastructure:scripts/ktp_hostkeys.py` @ `939d3f32b9` (installed 2026-12-06, mtime 19:28 ET; read 2026-12-07)

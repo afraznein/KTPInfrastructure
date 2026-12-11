@@ -104,7 +104,8 @@
     {% if is_admin and matches %}
     <div class="callout sched-staff">
       <strong>Staff</strong>
-      <form method="post" action="{{ url_for('admin_publish') }}">
+      <form method="post" action="{{ url_for('admin_publish') }}"
+            data-confirm="{{ 'Hide the Saturday schedule from the public again?' if schedule_sat_published else 'Publish the Saturday schedule for everyone to see?' }}">
         <input type="hidden" name="flag" value="schedule_sat_published">
         {% if not schedule_sat_published %}<input type="hidden" name="publish" value="1">{% endif %}
         <input type="hidden" name="next" value="{{ request.url.path }}">
@@ -125,7 +126,8 @@
       </div>
       {% elif is_admin %}
       <div class="callout sched-staff">
-        Seeds are locked. <form method="post" action="{{ url_for('schedule_generate') }}" style="display:inline;">
+        Seeds are locked. <form method="post" action="{{ url_for('schedule_generate') }}" style="display:inline;"
+        data-confirm="Generate the Saturday matches from the locked seeds and the active draw?">
         <button type="submit">Generate Saturday matches</button></form>
       </div>
       {% endif %}
