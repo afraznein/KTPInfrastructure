@@ -297,7 +297,7 @@ def test_the_guarded_callers_of_the_module_are_the_expected_ones():
     # Pinned so a detection that quietly matches nothing cannot pass the test below.
     assert set(_guarded_callers()) == {
         "deploy-to-fleet.py", "stage-wave.py", "ktp-wave-ledger.py",
-        "ktp-verify-deploy.py", "deploy-restart-script.py"}
+        "ktp-verify-deploy.py", "deploy-restart-script.py", "tick-ab-arm.py"}
 
 
 @pytest.mark.parametrize("name", sorted(_guarded_callers()))

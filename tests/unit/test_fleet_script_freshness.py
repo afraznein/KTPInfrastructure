@@ -69,6 +69,7 @@ GUARDED = {
     "deploy-restart-script.py": "replaces the nightly restart script on every game host",
     "stage-runner.py": "stages artifacts onto the Tier-2 runner",
     "sync-runner-stack.py": "overwrites the Tier-2 runner stack",
+    "tick-ab-arm.py": "writes one instance's sys_ticrate arm into its ab_local.cfg",
     "install-game-files-manifest.py":
         "replaces the manifest every AC client is checked against; a copy predating "
         "the severity gate would install a widening and report success",
