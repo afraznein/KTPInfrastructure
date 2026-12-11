@@ -14,7 +14,8 @@
     <header class="page-heading">
       <h1 class="chapter-title">Staff log</h1>
       <p class="page-desc">Everything staff change, newest first. Match results have their own record with undo:
-        <a href="{{ url_for('audit_log') }}">Result audit</a>.</p>
+        <a href="{{ url_for('audit_log') }}">Result audit</a>.
+        <a href="{{ url_for('admin_export_staff_log') }}?action={{ f_action|urlencode }}&amp;target={{ f_target|urlencode }}">Download as CSV</a>{% if filtered %} (this filter){% endif %}.</p>
     </header>
 
     <form method="get" action="{{ url_for('admin_audit_log') }}" role="search">

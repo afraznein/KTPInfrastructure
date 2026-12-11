@@ -71,34 +71,41 @@ def receipt_time(stamp) -> str:
 POOL_COLUMNS = ["PLAYER", "HERE", "STATUS", "ROLE", "STEAM ID", "WEAPONS", "SRC"]
 
 
-def _draft_pool() -> list[list[str]]:
-    """Checked-in players as Pool-tab rows — the Friday draft pool.
+def _checked_in() -> list[dict]:
+    """Checked-in players, sorted on the real name, so the formula guard can't reorder anyone.
 
-    Team-agnostic on purpose: Friday drafts players, so the roster they arrived
-    on is noise here. Sorted on the real name, so the formula guard can't reorder
-    anyone. Read in its own connection from the board's, so a check-in landing
-    mid-render can leave this one name ahead — harmless at LAN scale.
-
-    WEAPONS is blank: lan_players has no such column. It ships anyway to keep the
-    block aligned with the sheet — drop it and every later column lands one left."""
+    Read in its own connection from the board's, so a check-in landing mid-render
+    can leave this one name ahead: harmless at LAN scale."""
     rows = db.query_all(
-        "SELECT display_name, steam_id, is_captain FROM lan_players "
+        "SELECT display_name, steam_id, is_captain, team_id FROM lan_players "
         "WHERE checked_in_at IS NOT NULL AND edition=%s", (edition(),)
     )
     clean = [r for r in rows if (r["display_name"] or "").strip()]
     clean.sort(key=lambda r: r["display_name"].strip().casefold())
+    return clean
+
+
+def _pool_row(r: dict) -> list[str]:
     return [
-        [
-            safe_cell(r["display_name"].strip()),
-            "TRUE",
-            "IN",
-            "CAPTAIN" if r["is_captain"] else "PLAYER",
-            safe_cell((r["steam_id"] or "").strip()),
-            "",
-            "SITE",
-        ]
-        for r in clean
+        safe_cell(r["display_name"].strip()),
+        "TRUE",
+        "IN",
+        "CAPTAIN" if r["is_captain"] else "PLAYER",
+        safe_cell((r["steam_id"] or "").strip()),
+        "",
+        "SITE",
     ]
+
+
+def _draft_pool() -> list[list[str]]:
+    """Checked-in players as Pool-tab rows: the Friday draft pool.
+
+    Team-agnostic on purpose: Friday drafts players, so the roster they arrived
+    on is noise on the clipboard block. The CSV adds it as a last column.
+
+    WEAPONS is blank: lan_players has no such column. It ships anyway to keep the
+    block aligned with the sheet: drop it and every later column lands one left."""
+    return [_pool_row(r) for r in _checked_in()]
 
 
 @router.get("/checkin", name="checkin")
@@ -154,9 +161,12 @@ def checkin_export(request: Request):
     # Default CRLF terminator on purpose: it keeps CR in csv's quoting triggers,
     # so a name with an interior CR can't split into two rows.
     w = csv.writer(buf)
-    w.writerow(POOL_COLUMNS)
-    for row in _draft_pool():
-        w.writerow(row)
+    # TEAM goes last so the sheet's B:H block keeps its place on import.
+    w.writerow(POOL_COLUMNS + ["TEAM"])
+    teams = {t["id"]: t["name"] for t in db.query_all(
+        "SELECT id, name FROM lan_teams WHERE edition=%s", (edition(),)) or []}
+    for r in _checked_in():
+        w.writerow(_pool_row(r) + [safe_cell(teams.get(r["team_id"], ""))])
     return Response(
         # BOM so Excel reads it as UTF-8 on a double-click; Sheets ignores it.
         content="\ufeff" + buf.getvalue(),

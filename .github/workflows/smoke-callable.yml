@@ -353,6 +353,25 @@ jobs:
                 ./amxxpc /work/${SRC} ${INCLUDES_ARG} -o/output/${BASENAME}.amxx"
           echo "ARTIFACT_HOST_PATH=/tmp/under-test/${BASENAME}.amxx" >> "$GITHUB_ENV"
 
+      # The build toolchain image is only Ubuntu packages, so it is safe in a cache
+      # that fork PRs can read; never add a layer holding a third-party binary here.
+      - name: Restore build toolchain image (cpp_module)
+        id: base_cache
+        if: ${{ inputs.use_base_image && inputs.under_test_kind == 'cpp_module' }}
+        uses: actions/cache/restore@v4
+        with:
+          path: /tmp/ktp-base-image.tar
+          key: ktp-base-${{ runner.os }}-${{ hashFiles('KTPInfrastructure/build/base/**') }}
+
+      - name: Load build toolchain image (cpp_module)
+        if: ${{ steps.base_cache.outputs.cache-hit == 'true' }}
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          docker load -i /tmp/ktp-base-image.tar
+          rm -f /tmp/ktp-base-image.tar
+          echo "KTP_BASE_PREBUILT=1" >> "$GITHUB_ENV"
+
       - name: Build C++ module
         if: ${{ inputs.use_base_image && inputs.under_test_kind == 'cpp_module' }}
         working-directory: KTPInfrastructure
@@ -364,7 +383,7 @@ jobs:
             exit 2
           fi
           export KTP_PROJECT_ROOT="$(cd .. && pwd)"
-          make build-base "$TARGET" VERSION="$VERSION"
+          make build-base "$TARGET" VERSION="$VERSION" KTP_BASE_PREBUILT="${KTP_BASE_PREBUILT:-0}"
           ARTIFACT="${{ inputs.artifact_host_path }}"
           if [ -z "$ARTIFACT" ]; then
             echo "::error::cpp_module path requires `artifact_host_path` input"
@@ -375,6 +394,19 @@ jobs:
             exit 1
           fi
           echo "ARTIFACT_HOST_PATH=$ARTIFACT" >> "$GITHUB_ENV"
+
+      - name: Export build toolchain image for the cache (cpp_module)
+        if: ${{ inputs.use_base_image && inputs.under_test_kind == 'cpp_module' && steps.base_cache.outputs.cache-hit != 'true' }}
+        continue-on-error: true
+        run: docker save ktp-base:latest -o /tmp/ktp-base-image.tar
+
+      - name: Save build toolchain image (cpp_module)
+        if: ${{ inputs.use_base_image && inputs.under_test_kind == 'cpp_module' && steps.base_cache.outputs.cache-hit != 'true' }}
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: /tmp/ktp-base-image.tar
+          key: ${{ steps.base_cache.outputs.cache-primary-key }}
 
       - name: Build smoke overlay image
         if: ${{ inputs.use_base_image }}

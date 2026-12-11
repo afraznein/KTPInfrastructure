@@ -12,11 +12,18 @@
   <div class="card news-compose" id="post-form">
     <h2>{{ 'Edit announcement' if editing else 'New announcement' }}</h2>
     {% if error %}<p role="alert" class="news-error">{{ error }}</p>{% endif %}
+    {% if crosspost_result == 'ok' %}<p role="status" class="news-hint">Posted to Discord.</p>
+    {% elif crosspost_result == 'fail' %}<p role="alert" class="news-error">Saved here, but the Discord post <strong>failed</strong>. It is listed on Captain DMs; post it by hand if it matters.</p>
+    {% endif %}
     <form method="post" action="{{ url_for('announcement_edit', post_id=editing) if editing else url_for('announcement_add') }}">
       <label>Title
         <input name="title" value="{{ draft.title }}" maxlength="{{ title_max }}" required></label>
       <label>Text <span class="news-hint">(plain text; line breaks are kept)</span>
         <textarea name="body" rows="6" maxlength="{{ body_max }}" required>{{ draft.body }}</textarea></label>
+      {% if not editing %}
+      <label class="news-hint"><input type="checkbox" name="crosspost" value="1"{{ ' checked' if crosspost_configured else ' disabled' }}>
+        Also post to Discord{% if not crosspost_configured %} (off: the Discord webhook is not set){% endif %}</label>
+      {% endif %}
       <div class="news-actions">
         <button type="submit">{{ 'Save changes' if editing else 'Post' }}</button>
         {% if editing %}<a href="{{ url_for('announcements') }}">Cancel</a>{% endif %}

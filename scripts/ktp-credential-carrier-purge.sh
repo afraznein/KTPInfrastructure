@@ -74,6 +74,7 @@ EXCLUDE_PATHS=(
     /opt/ktp-lan-archive                              # curated LAN event archive
     /opt/ktp-infra                                    # git-tracked; tier-2 CI fixtures live here
     /opt/ktp-tier2-runner/actions-runner/_work        # runner checkouts + Python toolcache
+    /opt/ktp-tier2-runner/actions-runner-2/_work      # same, second tier-2 runner (skipped while absent)
     /var/backups                                      # owned by dpkg-db-backup.timer
     /etc/console-setup                                # cached fonts/keymaps
     /root/netcode-backups                             # rollback pins; also covered by the *-backups rule below

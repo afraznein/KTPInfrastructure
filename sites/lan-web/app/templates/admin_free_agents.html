@@ -11,7 +11,8 @@
       <p class="fa-status">{% if agents %}{{ agents|length }} listed, {{ room }} team{{ '' if room == 1 else 's' }} {{ 'has' if room == 1 else 'have' }} room.
         {% endif %}Captains can invite a free agent from their own page; place someone here only when asked.</p>
       <p class="fa-links"><a href="{{ url_for('free_agents') }}">Public list</a>
-        <a href="{{ url_for('admin_registration') }}">Registration</a></p>
+        <a href="{{ url_for('admin_registration') }}">Registration</a>
+        <a href="{{ url_for('admin_export_free_agents') }}">Download as CSV</a></p>
 
       {% if error %}<p class="fa-result fa-result-no" role="status"><strong>Not done.</strong> {{ error }}</p>
       {% elif done %}<p class="fa-result" role="status">{{ done }}</p>{% endif %}
