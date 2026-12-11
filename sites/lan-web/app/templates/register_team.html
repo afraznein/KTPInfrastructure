@@ -23,6 +23,10 @@
 </header>
 
 {% if error %}<div class="note-box"><b>Not saved.</b> {{ error }}</div>{% endif %}
+{% if dm_failed %}<div class="note-box" id="dm-failed"><b>Our Discord messages are not reaching you.</b>
+  The last one failed {{ dm_failed }}.
+  Approval, roster and vote news goes to the captain by DM: join the <a href="{{ wsdod_discord }}">WSDoD Discord</a>
+  and allow direct messages from its members.</div>{% endif %}
 
 {% if rules_owed %}
 <section>
