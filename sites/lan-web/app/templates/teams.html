@@ -6,22 +6,24 @@
   <div>
     <h1>Teams</h1>
     {% set cap = team_cap() %}
+    {% set nw = waiting|length %}
     <p class="page-desc" id="field">
-      {%- if cap %}{{ taken }} of {{ cap }} places taken, {{ [cap - taken, 0]|max }} left.
-      {%- else %}{{ taken }} team{{ '' if taken == 1 else 's' }} registered.{% endif %}
-      {{ players }} confirmed player{{ '' if players == 1 else 's' }}.
-      {%- if pending %} {{ pending }} team{{ ' is' if pending == 1 else 's are' }} waiting for staff approval and not listed yet.{% endif %}</p>
+      {%- if cap %}{{ listed }} of {{ cap }} places confirmed
+      {%- if nw %}, {{ nw }} waiting for approval{% endif %}, {{ [cap - taken, 0]|max }} left.
+      {%- else %}{{ listed }} team{{ '' if listed == 1 else 's' }} confirmed
+      {%- if nw %}, {{ nw }} waiting for approval{% endif %}.{% endif %}
+      {{ players }} confirmed player{{ '' if players == 1 else 's' }}.</p>
   </div>
   {% if reg_open %}<a class="btn" href="{{ url_for('registration') }}">Register a team</a>{% endif %}
 </header>
 
-{% if not teams %}
+{% if not teams and not waiting %}
 <div class="empty">
   <h2>No teams yet</h2>
   <p>Captains register their teams and invite their players. A team is listed here
     once staff approve its registration.</p>
 </div>
-{% else %}
+{% elif teams %}
 <ul class="team-grid">
   {% for team in teams %}
   <li class="card card--sm team-card">
@@ -37,5 +39,21 @@
   </li>
   {% endfor %}
 </ul>
+{% endif %}
+
+{% if waiting %}
+<section class="teams-waiting" aria-labelledby="waiting-h">
+  <h2 id="waiting-h">Waiting for approval</h2>
+  <p class="page-desc">Registered but not confirmed. These teams are not in the event until staff
+    approve them, and they are not counted in the places confirmed above.</p>
+  <ul class="team-grid">
+    {% for team in waiting %}
+    <li class="card card--sm team-card team-card--waiting">
+      <h3 class="card-title">{{ team.name }}{% if team.tag %} <span class="team-tag">[{{ team.tag }}]</span>{% endif %}</h3>
+      <p class="team-count"><span class="team-unconfirmed">Not confirmed</span> {{ team.players }} player{{ '' if team.players == 1 else 's' }}</p>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
 {% endif %}
 {% endblock %}
