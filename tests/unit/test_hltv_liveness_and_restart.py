@@ -110,7 +110,9 @@ def box(tmp_path):
         FAKE_UNITS=" ".join(PORTS), FAKE_BOUND=" ".join(PORTS), FAKE_INACTIVE="",
         FAKE_JOURNAL_DIR=str(d["journal"]), FAKE_CURL_LOG=str(tmp_path / "curl.log"),
         KTP_RELAY_CONF=str(conf), KTP_HLTV_LIVENESS_STATE_DIR=str(d["state"]),
-        HLTV_CONFIG_DIR=str(d["configs"]), HLTV_DEMO_DIR=str(d["demos"]),
+        # as_posix: the script writes this dir into a hand-built JSON string, and a
+        # Windows path's backslashes are invalid JSON escapes there.
+        HLTV_CONFIG_DIR=str(d["configs"]), HLTV_DEMO_DIR=d["demos"].as_posix(),
         SETTLE_SECONDS="0", POLL_SECONDS="0", CONNECT_WAIT_SECONDS="0",
         HLTV_RESTART_STATE=str(tmp_path / "restart.state"),
         KTP_ALERT_SPOOL_DIR=str(tmp_path / "spool"),
@@ -143,7 +145,7 @@ def run(box, script):
 def payloads(box):
     if not box["curl_log"].exists():
         return []
-    return [json.loads(p) for p in box["curl_log"].read_text().split(RS) if p.strip()]
+    return [json.loads(p) for p in box["curl_log"].read_text(encoding="utf-8").split(RS) if p.strip()]
 
 
 def liveness_twice(box):
@@ -607,7 +609,7 @@ def test_a_clean_restart_leaves_a_digest_line_instead_of_a_post(box):
         pytest.skip("the spool line is written with jq")
     restart_journal(box)
     run(box, RESTART)
-    (line,) = [json.loads(l) for l in box["spool"].read_text().splitlines() if l.strip()]
+    (line,) = [json.loads(l) for l in box["spool"].read_text(encoding="utf-8").splitlines() if l.strip()]
     assert line["producer"] == "hltv-restart-all"
     assert line["severity"] == "info"
     assert f"{len(PORTS)}/{len(PORTS)}" in line["text"]
