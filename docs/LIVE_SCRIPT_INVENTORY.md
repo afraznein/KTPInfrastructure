@@ -269,7 +269,7 @@ DRIFT 1, TEMPLATED 1, EXTERNAL 5, MATCH 164 (11 of them RETIRED).
 - `/opt/lan-web/app/config.py` `795f90cc` = `KTPInfrastructure:sites/lan-web/app/config.py` @ `13f7e5fdb8` (deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07); SUPERSEDED by the philly-2027 edition key rename (#1090) until it is deployed and re-read on the host
 - `/opt/lan-web/app/db.py` `4886535f` = `KTPInfrastructure:sites/lan-web/app/db.py` @ `5cc14ecdc0`
 - `/opt/lan-web/app/demos.py` `dd53fe6c` = `KTPInfrastructure:sites/lan-web/app/demos.py` @ `5955fabff6` (deployed 2026-12-07 from `ac5c6c60`, read 2026-12-07)
-- `/opt/lan-web/app/errors.py` `fcb9941b` = `KTPInfrastructure:sites/lan-web/app/errors.py` @ `823a5829f6` (new row; deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07)
+- `/opt/lan-web/app/errors.py` `fcb9941b` = `KTPInfrastructure:sites/lan-web/app/errors.py` @ `823a5829f6` (new row; deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07); SUPERSEDED by the lapsed-sign-in page for a form post until it is deployed and re-read on the host
 - `/opt/lan-web/app/event_field.py` `11d22b76` = `KTPInfrastructure:sites/lan-web/app/event_field.py` @ `b4545b48db` (new row; deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07)
 - `/opt/lan-web/app/forfeits.py` `002b4831` = `KTPInfrastructure:sites/lan-web/app/forfeits.py` @ `7f40a0ba42` (new row; deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07)
 - `/opt/lan-web/app/free_agents.py` `95b55b0f` = `KTPInfrastructure:sites/lan-web/app/free_agents.py` @ `aebff02a6c` (new row; deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07)

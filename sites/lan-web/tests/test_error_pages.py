@@ -82,3 +82,35 @@ def test_a_crash_shows_a_500_page_to_a_browser(boom, shell):
 def test_a_crash_under_the_api_stays_json(boom, shell):
     r = boom.get("/api/__test_boom", headers=HTML)
     assert r.status_code == 500 and r.json() == {"detail": "Internal Server Error"}
+
+
+def _signin_next(html):
+    import html as _h
+    import re
+    body = html.split("Back to the home page", 1)[1]
+    href = _h.unescape(re.search(r'href="([^"]*/login\?next=[^"]*)"', body).group(1))
+    return parse_qs(urlsplit(href).query).get("next", [""])[0]
+
+
+@pytest.mark.parametrize("path, form", [
+    ("/register/rules", {"accept_rules": "1"}),
+    ("/admin/team/add", {"name": "Team"}),
+])
+def test_a_form_sent_after_the_session_lapsed_says_so_and_returns_to_the_form(client, shell, path, form):
+    r = client.post(path, data=form, follow_redirects=False,
+                    headers={**HTML, "referer": "http://testserver/register?tab=roster"})
+    assert r.status_code in (401, 403) and _h1(r.text) == "Your sign-in expired"
+    assert "Not on a roster" not in r.text and "not as staff" not in r.text
+    assert _signin_next(r.text) == "/register?tab=roster"
+
+
+def test_a_lapsed_form_from_another_site_does_not_return_there(client, shell):
+    r = client.post("/register/rules", data={}, follow_redirects=False,
+                    headers={**HTML, "referer": "https://elsewhere.example/register"})
+    assert _h1(r.text) == "Your sign-in expired" and _signin_next(r.text) == ""
+
+
+def test_a_signed_in_player_off_every_roster_still_hears_that(client, shell):
+    sign_in(client, 7, "someone")
+    r = client.post("/register/rules", data={"accept_rules": "1"}, headers=HTML, follow_redirects=False)
+    assert r.status_code == 403 and _h1(r.text) != "Your sign-in expired"
