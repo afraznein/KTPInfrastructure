@@ -66,6 +66,11 @@ def test_registration_says_how_it_works(client, sdb, upcoming):
     page = client.get("/registration").text
     assert "How it works" in page and "Staff approve the team." in page
     assert f'href="{DISCORD}"' in page
+    # Each step is a grid row; anything not inside its one span becomes a cell of its own.
+    steps = re.search(r'<ol class="reg-steps">(.*?)</ol>', page, re.S).group(1)
+    items = re.findall(r"<li>(.*?)</li>", steps, re.S)
+    assert len(items) == 3 and all(re.fullmatch(r"<span>.*</span>", i, re.S) for i in items)
+    assert '>Teams</a>, and photo' in items[2]
 
 
 def test_the_captain_page_says_how_it_works(client, sdb, upcoming):

@@ -1,11 +1,12 @@
 <section class="reg-next">
   <h2>How it works</h2>
   <ol class="reg-steps">
-    <li>The captain signs in with Discord and registers the team.</li>
-    <li>Each player opens their invite link, signs in and confirms their SteamID.</li>
-    <li>Staff approve the team. It then shows on <a href="{{ url_for('teams') }}">Teams</a>, and photo
+    {#- One span per step: each li is a grid, and a bare link would become a cell of its own. #}
+    <li><span>The captain signs in with Discord and registers the team.</span></li>
+    <li><span>Each player opens their invite link, signs in and confirms their SteamID.</span></li>
+    <li><span>Staff approve the team. It then shows on <a href="{{ url_for('teams') }}">Teams</a>, and photo
       and demo uploads, award votes and free agents' Discord handles open to it.
-      A new team name shows once staff confirm it.</li>
+      A new team name shows once staff confirm it.</span></li>
   </ol>
   {% include "_reg_terms.html" %}
   <p class="reg-ac">Before the event, every player sets up the KTP AntiCheat client and runs it for the

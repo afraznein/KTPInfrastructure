@@ -285,13 +285,28 @@ def test_the_phone_list_holds_every_series_once_for_any_field(client, fake_db, n
     assert page.count('<li class="bkt-li">') == len(bracket.layout_for(n)["matches"])
 
 
-def test_team_and_schedule_offer_a_calendar_subscription(client, roster):
+def test_team_and_schedule_offer_a_calendar_subscription(client, roster, monkeypatch):
+    from app import ics
+    import datetime
+    dated = ics.Days("philly-2027", "Philly 2027", "", datetime.date(2027, 6, 12),
+                     datetime.date(2027, 6, 13), ())
+    monkeypatch.setattr(ics, "days", lambda: dated)  # the edition's dates are recorded
     page = client.get("/team/101").text
     assert 'href="webcal://testserver/team/101.ics">Subscribe to matches</a>' in page
     assert 'href="http://testserver/team/101.ics">or download the file</a>' in page
     page = client.get("/schedule").text
     assert 'href="webcal://testserver/schedule.ics">Subscribe to the schedule</a>' in page
 
+
+def test_no_calendar_is_offered_before_the_dates_are_set(client, roster, monkeypatch):
+    """The feeds 404 until the edition has dates, so the pages must not link them."""
+    from app import ics
+    monkeypatch.setattr(ics, "days", lambda: None)
+    assert client.get("/schedule.ics").status_code == 404           # control: the feed is absent
+    for path in ("/team/101", "/schedule"):
+        page = client.get(path).text
+        assert ".ics" not in page and "Subscribe to" not in page, path
+    assert "Group stage" in client.get("/schedule").text              # control: the page rendered
 
 # ── the block on the static home, through /api/session ────────────────────
 def test_the_session_carries_the_next_match_for_the_static_home(client, event):

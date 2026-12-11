@@ -57,6 +57,12 @@ def announcements_page(request: Request):
     return _page(request)
 
 
+@router.get("/news", include_in_schema=False)
+def news_redirect(request: Request):
+    """The header labels the page News, so its address is a reasonable guess."""
+    return RedirectResponse(request.url_for("announcements").path, status_code=301)
+
+
 @router.post("/admin/announcements/add", name="announcement_add")
 async def announcement_add(request: Request):
     actor = auth.require_admin(request)

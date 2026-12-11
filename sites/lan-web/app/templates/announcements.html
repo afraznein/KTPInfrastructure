@@ -21,7 +21,7 @@
       <label>Text <span class="news-hint">(plain text; line breaks are kept)</span>
         <textarea name="body" rows="6" maxlength="{{ body_max }}" required>{{ draft.body }}</textarea></label>
       {% if not editing %}
-      <label class="news-hint"><input type="checkbox" name="crosspost" value="1"{{ ' checked' if crosspost_configured else ' disabled' }}>
+      <label class="check news-hint"><input type="checkbox" name="crosspost" value="1"{{ ' checked' if crosspost_configured else ' disabled' }}>
         Also post to Discord{% if not crosspost_configured %} (off: the Discord webhook is not set){% endif %}</label>
       {% endif %}
       <div class="news-actions">
