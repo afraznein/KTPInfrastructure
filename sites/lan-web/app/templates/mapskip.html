@@ -32,11 +32,12 @@
       <div class="pending-note" style="border-style:solid;border-color:var(--wsdod-blue);">
         <strong style="font-family:var(--stencil);letter-spacing:.14em;color:var(--wsdod-blue);display:block;margin-bottom:6px;">STAFF CONTROLS</strong>
         <form method="post" action="{{ url_for('mappoll_open') }}"    style="display:inline;"><button type="submit">Open poll</button></form>
-        <form method="post" action="{{ url_for('mappoll_close') }}"   style="display:inline;"><button type="submit">Close poll</button></form>
-        <form method="post" action="{{ url_for('mappoll_compute') }}" style="display:inline;"><button type="submit">Compute &amp; lock skip map</button></form>
+        <form method="post" action="{{ url_for('mappoll_close') }}"   style="display:inline;" data-confirm="Close the map-skip vote? Captains can no longer change a ballot."><button type="submit">Close poll</button></form>
+        <form method="post" action="{{ url_for('mappoll_compute') }}" style="display:inline;" data-confirm="Compute and lock the skipped map from the ballots in?"><button type="submit">Compute &amp; lock skip map</button></form>
         <p style="font-size:13px;color:var(--ink-faint);margin:8px 0 0;">A tie resolves to pool order — break the tie, then re-compute.</p>
         <div style="margin-top:8px;">
-          <form method="post" action="{{ url_for('admin_publish') }}" style="display:inline;">
+          <form method="post" action="{{ url_for('admin_publish') }}" style="display:inline;"
+                data-confirm="{{ 'Hide the map-skip result from the public again?' if published else 'Publish the map-skip result for everyone to see?' }}">
             <input type="hidden" name="flag" value="map_skip_results_published">
             {% if not published %}<input type="hidden" name="publish" value="1">{% endif %}
             <input type="hidden" name="next" value="{{ request.url.path }}">

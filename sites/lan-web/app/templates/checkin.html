@@ -24,7 +24,8 @@
       <div class="ev-state" id="desk">
         {% if checkin_open %}
         <p class="ev-state-line">Open. {{ ns.here }} of {{ ns.players }} players here, {{ ns.full }} of {{ teams|length }} teams complete.</p>
-        <form method="post" action="{{ url_for('checkin_close') }}">
+        <form method="post" action="{{ url_for('checkin_close') }}"
+              data-confirm="Close check-in? Players can no longer check themselves in.">
           <button type="submit" class="btn btn--outline btn--sm">Close check-in</button>
         </form>
         {% else %}
