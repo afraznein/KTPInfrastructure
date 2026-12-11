@@ -292,7 +292,7 @@ DRIFT 1, TEMPLATED 1, EXTERNAL 5, MATCH 164 (11 of them RETIRED).
 - `/opt/lan-web/app/errors.py` `943d64ef` = `KTPInfrastructure:sites/lan-web/app/errors.py` @ `b305a0a143` (deployed 2026-12-10, read 2026-12-11)
 - `/opt/lan-web/app/event_field.py` `11d22b76` = `KTPInfrastructure:sites/lan-web/app/event_field.py` @ `b4545b48db` (new row; deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07)
 - `/opt/lan-web/app/forfeits.py` `002b4831` = `KTPInfrastructure:sites/lan-web/app/forfeits.py` @ `7f40a0ba42` (new row; deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07)
-- `/opt/lan-web/app/free_agents.py` `95b55b0f` = `KTPInfrastructure:sites/lan-web/app/free_agents.py` @ `aebff02a6c` (new row; deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07)
+- `/opt/lan-web/app/free_agents.py` `95b55b0f` = `KTPInfrastructure:sites/lan-web/app/free_agents.py` @ `aebff02a6c` (new row; deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07); SUPERSEDED by this PR's free-agent name refresh until it is deployed and re-read on the host
 - `/opt/lan-web/app/ics.py` `2186aef9` = `KTPInfrastructure:sites/lan-web/app/ics.py` @ `cd880e3aff` (deployed 2026-12-10, read 2026-12-11)
 - `/opt/lan-web/app/identity.py` `2984cf21` = `KTPInfrastructure:sites/lan-web/app/identity.py` @ `05f2331845` (deployed 2026-12-10, read 2026-12-11)
 - `/opt/lan-web/app/main.py` `0f5f998c` = `KTPInfrastructure:sites/lan-web/app/main.py` @ `9f797049f5` (deployed 2026-12-10, read 2026-12-11)
@@ -301,7 +301,7 @@ DRIFT 1, TEMPLATED 1, EXTERNAL 5, MATCH 164 (11 of them RETIRED).
 - `/opt/lan-web/app/match_slugs.py` `ff3a4125` = `KTPInfrastructure:sites/lan-web/app/match_slugs.py` @ `a12be3e8f9`
 - `/opt/lan-web/app/match_stats.py` `e9e9648d` = `KTPInfrastructure:sites/lan-web/app/match_stats.py` @ `a12be3e8f9`
 - `/opt/lan-web/app/next_match.py` `3cf5584a` = `KTPInfrastructure:sites/lan-web/app/next_match.py` @ `8e00f30214` (new row; deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07)
-- `/opt/lan-web/app/notify.py` `949f1820` = `KTPInfrastructure:sites/lan-web/app/notify.py` @ `08aafe5862` (deployed 2026-12-10, read 2026-12-11)
+- `/opt/lan-web/app/notify.py` `949f1820` = `KTPInfrastructure:sites/lan-web/app/notify.py` @ `08aafe5862` (deployed 2026-12-10, read 2026-12-11); SUPERSEDED by this PR's captain DM-failure note until it is deployed and re-read on the host
 - `/opt/lan-web/app/paid.py` `45b6635d` = `KTPInfrastructure:sites/lan-web/app/paid.py` @ `8a3e95001b` (deployed 2026-12-10, read 2026-12-11)
 - `/opt/lan-web/app/parse.py` `71f46795` = `KTPInfrastructure:sites/lan-web/app/parse.py` @ `a12be3e8f9`
 - `/opt/lan-web/app/photos.py` `94704e4a` = `KTPInfrastructure:sites/lan-web/app/photos.py` @ `99ed0a1353`
