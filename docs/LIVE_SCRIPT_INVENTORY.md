@@ -251,7 +251,7 @@ DRIFT 1, TEMPLATED 1, EXTERNAL 5, MATCH 164 (11 of them RETIRED).
 
 <details><summary>113 files match the tip of their source</summary>
 
-- `/etc/needrestart/conf.d/50-ktp-no-auto-restart.conf` `8518a2da` = `KTPInfrastructure:ops/data-server/needrestart/conf.d/50-ktp-no-auto-restart.conf` @ `fe293f20db`
+- `/etc/needrestart/conf.d/50-ktp-no-auto-restart.conf` `8518a2da` = `KTPInfrastructure:ops/data-server/needrestart/conf.d/50-ktp-no-auto-restart.conf` @ `fe293f20db` SUPERSEDED (#1166 adds units; re-pin after install)
 - `/home/hltvserver/hltv-wrapper.sh` `26f31b0a` = `KTPInfrastructure:scripts/hltv-wrapper.sh` @ `5df1d26d2a`
 - `/opt/hlstatsx/scripts/hlstats.pl` `1dfdb069` = `KTPHLStatsX:scripts/hlstats.pl` @ `b2b39a8655` (installed 2026-12-06, read 2026-12-06)
 - `/opt/lan-web/app/__init__.py` `50d47166` = `KTPInfrastructure:sites/lan-web/app/__init__.py` @ `400fc02df7` (new row; deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07)
