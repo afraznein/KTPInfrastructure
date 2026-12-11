@@ -215,6 +215,29 @@ both. The HLStatsX daemon is a single Perl process that ingests logs for the who
 fleet, so any perl or libmysqlclient upgrade bounces it, and log lines sent during the
 restart are lost. `hlstatsx-ingest-monitor.service` is deliberately not pinned.
 
+On 2026-12-11 the operator ruled that security packages keep installing unattended
+but no KTP unit restarts on its own. Two gaps were left:
+
+- **A package restarts its own daemon.** needrestart's override only covers
+  needrestart. The mysql-server upgrade at 06:09 ET on 2026-12-08 restarted MySQL
+  through its own maintainer script (`invoke-rc.d mysql restart`).
+  `/usr/sbin/policy-rc.d` (tracked copy: `ops/data-server/policy-rc.d/policy-rc.d`)
+  reads the same drop-in and answers 101 to start, stop, restart and upgrade for
+  those units. `invoke-rc.d` then exits 0, so the upgrade completes and the old
+  daemon keeps running. `status`, `reload` and `rotate` are still allowed.
+  For MySQL that means the preinst stop is skipped, the postinst's temporary
+  server sees `ibdata1` locked and skips its root-auth step with a warning, and
+  the restart is skipped. To let apt restart them during a supervised upgrade:
+  `KTP_ALLOW_SERVICE_RESTART=1 apt-get upgrade`.
+- **Units missing from the list.** `lan-web`, `hud-observer`, `hud-observer-web`,
+  `ktp-profile-aggregator` and the `actions.runner.*` CI runners were restarted by a
+  libc upgrade at 06:22 ET on 2026-12-09. They are now in the drop-in.
+
+`ktp-pending-restarts.timer` (08:00 ET) runs `needrestart -b` and posts to the
+ops-daily channel when deferred units, a newer kernel or microcode, or
+`/run/reboot-required` are waiting: on each change, weekly while unchanged, and
+once when it clears. A HUD restart re-mints pseudonym tokens, so pick its time too.
+
 ## Measuring disk through a symlink
 
 `/var/www/fastdl/demos` is a symlink. `du -sh` does not follow it and reports

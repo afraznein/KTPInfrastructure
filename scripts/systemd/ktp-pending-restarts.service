@@ -1,0 +1,18 @@
+# Not installed by this file; install steps are in the PR that adds it.
+[Unit]
+Description=Post when the data server has deferred service restarts or a reboot waiting
+Documentation=https://github.com/afraznein/KTPInfrastructure/blob/main/docs/runbooks/DATA_SERVER_CONFIG_TRAPS.md
+After=network-online.target
+Wants=network-online.target
+# Exit 2 means the check could not look and 1 means it could not post; both should reach someone.
+OnFailure=ktp-systemd-alert@%n.service
+
+[Service]
+Type=oneshot
+StateDirectory=ktp-pending-restarts
+StateDirectoryMode=0750
+ExecStart=/usr/bin/python3 /usr/local/bin/ktp-pending-restarts.py
+# needrestart scans every process's mappings; oneshot has no start timeout by default.
+TimeoutStartSec=15min
+Nice=10
+IOSchedulingClass=idle
