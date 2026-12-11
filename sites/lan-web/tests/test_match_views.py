@@ -248,7 +248,7 @@ def test_the_bracket_has_a_list_by_round_for_phones(client, playoffs):
     assert '<section class="bkt-list"' in page
     assert page.count('<li class="bkt-li">') == len(lay["matches"])
     # The trees sit behind a no-script toggle on a phone, after the list.
-    toggle = page.index('<input type="checkbox" id="bkt-show" class="bkt-show">')
+    toggle = page.index('<input type="checkbox" id="bkt-show" class="bkt-show" data-view>')
     assert page.index('<section class="bkt-list"') < toggle < page.index('<div class="bkt-trees">')
     assert "Show the bracket" in page
     assert page.index("Championship bracket") > page.index('<div class="bkt-trees">')
@@ -261,7 +261,7 @@ def test_the_bracket_has_a_list_by_round_for_phones(client, playoffs):
 
 def test_the_playoff_rules_fold_away(client, playoffs):
     page = client.get("/bracket").text
-    assert '<details class="bkt-how">' in page and "How the playoffs work" in page
+    assert '<details class="bkt-how" id="bkt-how" data-view>' in page and "How the playoffs work" in page
 
 
 def test_a_bracket_score_box_says_whose_score_it_is(client, playoffs, monkeypatch):

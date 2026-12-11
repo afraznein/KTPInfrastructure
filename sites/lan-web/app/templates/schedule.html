@@ -22,7 +22,7 @@
 </form>
 {% endif %}{% endset %}
       {%- if state == 'done' %}
-      <details class="sched-round-block sched-done" id="round-{{ rnum }}">
+      <details class="sched-round-block sched-done" id="round-{{ rnum }}" data-view>
         <summary class="sched-round">{{ head }}</summary>
           {{ staff_form }}
       {%- else %}
@@ -182,7 +182,7 @@
 
       {#- A link to a match in a finished round opens the round it sits in. -#}
       <script nonce="{{ csp_nonce(request) }}">(function(){var t=location.hash&&document.getElementById(location.hash.slice(1));var d=t&&t.closest&&t.closest("details.sched-done");if(d){d.open=true;t.scrollIntoView();}})();</script>
-      <details class="sched-times">
+      <details class="sched-times" id="sched-times" data-view>
         <summary>Saturday timetable: check-in, rounds and the food break</summary>
         <table class="table">
           <tbody>
