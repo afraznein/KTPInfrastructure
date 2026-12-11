@@ -380,6 +380,23 @@ def public_teams() -> list[dict]:
     return rows
 
 
+def waiting_teams() -> list[dict]:
+    """Registrations staff have not approved yet, for /teams: name, tag and player
+    count only, no roster. A team staff sent back stays off it until re-approved;
+    a withdrawn team is deleted, so it is never here."""
+    rows = db.query_all(
+        "SELECT t.id, t.name, t.tag, (SELECT COUNT(*) FROM lan_players p "
+        "WHERE p.team_id = t.id AND p.edition = t.edition) AS players "
+        "FROM lan_teams t WHERE t.edition=%s AND t.registered_by IS NOT NULL "
+        "AND t.approved_at IS NULL ORDER BY t.id", (settings.edition,))
+    if not rows:
+        return []
+    sent_back = {r["target"] for r in db.query_all(
+        "SELECT DISTINCT target FROM lan_admin_audit WHERE action='team_unapprove'")}
+    return [{"name": r["name"], "tag": r["tag"], "players": int(r["players"])}
+            for r in rows if f"team:{r['id']}" not in sent_back]
+
+
 def min_roster() -> int:
     return getattr(settings, "min_roster", 6)
 
