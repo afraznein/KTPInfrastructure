@@ -28,6 +28,7 @@ CREATE TABLE lan_players (
   discord_id INTEGER, steam_id TEXT, is_captain INTEGER DEFAULT 0, is_sub INTEGER DEFAULT 0,
   checked_in_at TEXT, invite_id INTEGER);
 CREATE TABLE lan_invites (id INTEGER PRIMARY KEY, accepted_at TEXT);
+CREATE TABLE IF NOT EXISTS lan_admin_audit (id INTEGER PRIMARY KEY AUTOINCREMENT, action TEXT, target TEXT);
 CREATE TABLE lan_demos (
   id INTEGER PRIMARY KEY AUTOINCREMENT, edition TEXT NOT NULL DEFAULT 'philly-2026', team_id INTEGER, schedule_id INTEGER,
   bracket_mkey TEXT, category TEXT, uploaded_at TEXT, stored_name TEXT);
@@ -176,7 +177,12 @@ def _text(resp):
 @pytest.mark.parametrize("path", ["/teams", "/checkin", "/demos"])
 def test_public_pages_list_no_pending_registration(client, field, path):
     sched.materialize_matches()  # /demos shows the public a placeholder until the draw
-    text = _text(client.get(path))
+    html = client.get(path).text
+    if path == "/teams":  # listed only as waiting, with no roster or link
+        assert "Pending" in html.split('id="waiting-h"', 1)[1]
+        assert "captain " + str(field["pending"]) not in html
+        html = html.split('id="waiting-h"', 1)[0]
+    text = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", html))
     assert "Approved" in text
     assert "Staff 1" in text
     assert "Pending" not in text
