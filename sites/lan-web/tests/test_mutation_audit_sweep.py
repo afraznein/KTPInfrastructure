@@ -179,6 +179,23 @@ def test_deleting_a_player_is_recorded(staff, staff_db):
     assert len(staff_db.txns) == 1 and len(staff_db.txns[0]) == 2
 
 
+def test_removing_a_captain_with_teammates_is_refused(staff, staff_db):
+    _player(staff_db, {"display_name": "cpt", "steam_id": "STEAM_0:0:1", "discord_id": ME,
+                       "team_id": 3, "is_captain": 1})
+    staff_db.add("SELECT 1 FROM lan_players WHERE team_id", {"1": 1})
+    r = post(staff, "/admin/player/delete", player_id="7")
+    assert r.status_code == 400 and "captain first" in r.text
+    assert staff_db.writes == []
+
+
+def test_removing_a_captain_who_is_alone_on_the_team_goes_ahead(staff, staff_db):
+    _player(staff_db, {"display_name": "cpt", "steam_id": "STEAM_0:0:1", "discord_id": ME,
+                       "team_id": 3, "is_captain": 1})
+    staff_db.add("SELECT 1 FROM lan_players WHERE team_id", None)
+    assert post(staff, "/admin/player/delete", player_id="7").status_code == 303
+    assert one_audit(staff_db)[2] == "player_delete"
+
+
 def test_deleting_a_player_that_is_not_there_writes_nothing(staff, staff_db):
     _player(staff_db, None)
     assert post(staff, "/admin/player/delete", player_id="7").status_code == 303
