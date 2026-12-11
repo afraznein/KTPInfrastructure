@@ -18,6 +18,10 @@ def _can_act(st, ident, is_admin) -> bool:
 
 @router.get("/veto/{mkey}", name="veto")
 def veto_page(request: Request, mkey: str):
+    return _veto_view(request, mkey)
+
+
+def _veto_view(request: Request, mkey: str, echo: dict | None = None, code: int = 200):
     st = veto.get_state(mkey)
     if st is None:
         raise HTTPException(404, "No such match.")
@@ -33,8 +37,9 @@ def veto_page(request: Request, mkey: str):
         # whoever is waiting auto-refreshes to watch the veto fill in; the party
         # on the clock does NOT (so a refresh can't wipe a half-made selection).
         auto_refresh=(6 if (st.get("ready") and not st["complete"] and not my_turn) else None),
+        echo=echo,
     )
-    return templates.TemplateResponse(request, "veto.html", ctx)
+    return templates.TemplateResponse(request, "veto.html", ctx, status_code=code)
 
 
 @router.post("/veto/{mkey}/act", name="veto_act")
@@ -55,7 +60,8 @@ async def veto_act(request: Request, mkey: str):
     try:
         veto.act(mkey, by, (f.get("map") or "").strip() or None, f.get("side"))
     except ValueError as e:
-        raise HTTPException(400, str(e))
+        return _veto_view(request, mkey, {"error": str(e), "map": common.typed(f.get("map"), 48),
+                                          "side": common.typed(f.get("side"), 16)}, 400)
     return RedirectResponse(request.url_for("veto", mkey=mkey), status_code=303)
 
 

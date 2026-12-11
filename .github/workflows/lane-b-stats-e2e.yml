@@ -727,7 +727,13 @@ jobs:
       # to `corpus`'s determinism claim rather than `full`'s. It was full-only,
       # which is how `assert report["schema_version"] == 8` sat red on main for
       # a day with nothing that fires on a merge able to see it.
+      #
+      # Runs only when the caller is this repository. It mounts nothing but this
+      # repository's own tree, so a caller's pull request cannot move its result;
+      # here it still runs on every trigger, and lane-b-corpus-main.yml runs it on
+      # pull requests that touch what it reads and on every merge to main.
       - name: Lane B harness unit tests
+        if: ${{ github.repository == format('{0}/KTPInfrastructure', github.repository_owner) }}
         run: |
           docker run --rm --network none \
             -v "${PWD}/.github:/work/.github:ro" \

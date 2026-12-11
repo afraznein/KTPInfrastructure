@@ -41,6 +41,21 @@ def api_session(request: Request):
         # Draft/scrim/12-man demos belong to no bracket match, so they are their
         # own list rather than being mixed into the uploader's fixtures.
         "categories": demos.generic_options() if approved else [],
+        # The static home shows it as lan-web's pages do, under the same publish gates.
+        "next_match": _next_match(request) if ident else None,
+    }
+
+
+def _next_match(request: Request) -> dict | None:
+    from .auth_routes import _next_match as block
+    nm = block(request)
+    if not nm:
+        return None
+    return {
+        **{k: nm[k] for k in ("stage", "label", "opponent", "time", "server", "map")},
+        "url": f"{request.url_for(nm['page']).path}#{nm['anchor']}",
+        "report": bool(nm["report"]),
+        "veto_url": request.url_for("veto", mkey=nm["veto"]).path if nm["veto"] else None,
     }
 
 

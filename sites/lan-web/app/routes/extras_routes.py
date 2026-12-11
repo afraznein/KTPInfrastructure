@@ -26,6 +26,10 @@ PHOTOS_PER_ACCOUNT = 60
 # ── awards ───────────────────────────────────────────────────────────────
 @router.get("/awards", name="awards")
 def awards_page(request: Request):
+    return _awards_view(request)
+
+
+def _awards_view(request: Request, echo: dict | None = None, code: int = 200):
     ctx = common.base_ctx(request, "awards")
     held = common.held_page(request, ctx, "Awards", "Award voting")
     if held:
@@ -47,8 +51,8 @@ def awards_page(request: Request):
         })
     ctx.update(awards=items, is_admin=is_admin,
                can_vote=ident is not None, logged_in=ctx["session_user"] is not None,
-               awaiting_approval=ident is None and ctx["ident"] is not None)
-    return templates.TemplateResponse(request, "awards.html", ctx)
+               awaiting_approval=ident is None and ctx["ident"] is not None, echo=echo)
+    return templates.TemplateResponse(request, "awards.html", ctx, status_code=code)
 
 
 @router.post("/awards/vote", name="award_vote")
@@ -61,12 +65,16 @@ async def award_vote(request: Request):
     f = await request.form()
     aid = parse.as_int(f.get("award_id"))
     tid = parse.as_int(f.get("target_id"))
-    if aid is None or tid is None:
-        raise HTTPException(400, "An award id and a target id are required.")
+    if aid is None:
+        raise HTTPException(400, "An award id is required.")
+    if tid is None:
+        return _awards_view(request, {"form": f"award:{aid}",
+                                      "error": "Choose who gets your vote."}, 400)
     try:
         awards.cast_vote(aid, ident["discord_id"], tid)
     except (KeyError, ValueError) as e:
-        raise HTTPException(400, str(e))
+        msg = e.args[0] if e.args else str(e)
+        return _awards_view(request, {"form": f"award:{aid}", "error": msg, "target_id": tid}, 400)
     return RedirectResponse(request.url_for("awards"), status_code=303)
 
 

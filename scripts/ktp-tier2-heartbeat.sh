@@ -56,6 +56,13 @@
 # transitions only (no chat spam while persistently down), relay creds from
 # /etc/ktp/discord-relay.conf.
 #
+# And, per tier-2 runner (KTP_TIER2_RUNNERS), its systemd unit state and how
+# long since it last started a job. Two runners share one label and one run
+# marker, so the marker stays fresh while either of them works; only a
+# per-runner check sees the other one die. A runner marked optional is skipped
+# until it is registered, so declaring the second one ahead of its install does
+# not page.
+#
 # Install (on the data server):
 #   sudo cp scripts/ktp-tier2-heartbeat.sh /usr/local/bin/
 #   sudo cp scripts/ktp-tier2-stack-drift.py /usr/local/bin/
@@ -67,12 +74,25 @@ MARKER="${KTP_TIER2_MARKER:-/opt/ktp-tier2-runner/tier2-last-run.json}"
 WATCH_PREPROD="${KTP_TIER2_WATCH_PREPROD:-1}"
 MARKER_PREPROD="${KTP_TIER2_MARKER_PREPROD:-$(dirname "$MARKER")/tier2-last-run-preprod.json}"
 STATE="${KTP_TIER2_HEARTBEAT_STATE:-/var/lib/ktp-tier2-heartbeat.state}"
-# Counts the tier-2 runner's own listener by its full path, so other runners
+# Every tier-2 runner on this box, as `name:dir[:optional]`. They share one
+# label, so GitHub hands a job to whichever is idle and the run marker below
+# cannot say which runner is dead; each one is watched on its own. An optional
+# runner is watched only once its `.runner` file exists, so declaring one before
+# it is installed costs nothing.
+RUNNERS="${KTP_TIER2_RUNNERS:-ktp-tier2-neindataatl:/opt/ktp-tier2-runner/actions-runner ktp-tier2-neindataatl-2:/opt/ktp-tier2-runner/actions-runner-2:optional}"
+UNIT_PREFIX="${KTP_TIER2_UNIT_PREFIX:-actions.runner.afraznein-KTPInfrastructure.}"
+WATCH_SERVICE="${KTP_TIER2_WATCH_SERVICE:-1}"
+WATCH_RUNNER_JOBS="${KTP_TIER2_WATCH_RUNNER_JOBS:-1}"
+# Per runner, not per suite: with two runners on one queue a quiet day can leave
+# one of them idle for longer than the marker's window without anything wrong.
+RUNNER_MAX_AGE_SECONDS="${KTP_TIER2_RUNNER_MAX_AGE:-259200}"
+# Counts each runner's own listener by its full path, so other runners
 # registered on this box (ops, install) are not read as duplicates of it. The
-# assertion is "the number we expect", not "at most one".
+# assertion is "the number we expect", not "at most one". The two overrides
+# below apply to the FIRST runner only; every other runner expects one.
 WATCH_LISTENERS="${KTP_TIER2_WATCH_LISTENERS:-1}"
 EXPECTED_LISTENERS="${KTP_TIER2_EXPECTED_LISTENERS:-1}"
-LISTENER_PATTERN="${KTP_TIER2_LISTENER_PATTERN:-/opt/ktp-tier2-runner/actions-runner/bin/Runner.Listener}"
+LISTENER_PATTERN="${KTP_TIER2_LISTENER_PATTERN:-}"
 # 36h: nightly cadence (24h) + a full skipped day of margin before we cry wolf.
 MAX_AGE_SECONDS="${KTP_TIER2_MAX_AGE:-129600}"
 MAX_AGE_SECONDS_PREPROD="${KTP_TIER2_MAX_AGE_PREPROD:-$MAX_AGE_SECONDS}"
@@ -242,39 +262,127 @@ if [ -x "$AGG_PY" ] && [ -f "$DRIFT_CHECKER" ]; then
     fi
 fi
 
-# ── Runner listener count — the double-dispatch tripwire ─────────────────────
-# Both directions are faults, and neither is visible upstream: MORE than
-# expected means two workers are racing the same job (and the loser's failure
-# gets blamed on whatever PR it was carrying), FEWER means the runner is not
-# listening at all — which the marker checks above only notice 36h later.
+# ── Per-runner checks: listener count, service state, last job ──────────────
+# Listener count is the double-dispatch tripwire. Both directions are faults,
+# and neither is visible upstream: MORE than expected means two workers are
+# racing the same job (and the loser's failure gets blamed on whatever PR it was
+# carrying), FEWER means the runner is not listening at all — which the marker
+# checks above only notice 36h later.
 #
-# This overrides the headline rather than joining the body, because a duplicate
-# listener MANUFACTURES the failures the other checks report: reading "a leg
-# failed" first sends you to bisect a PR that was never at fault.
-listener_state="ok"
-listener_n="$EXPECTED_LISTENERS"
-listener_detail="listeners: not watched (KTP_TIER2_WATCH_LISTENERS=0)"
-if [ "$WATCH_LISTENERS" = "1" ]; then
+# A listener count overrides the headline rather than joining the body, because
+# a duplicate listener MANUFACTURES the failures the other checks report:
+# reading "a leg failed" first sends you to bisect a PR that was never at fault.
+#
+# The service and last-job checks exist because the marker is shared: a second
+# runner can die and the marker stays fresh on the first one's runs.
+count_listeners() {  # $1 = pattern; sets lst_n and lst_ps
     # pgrep cannot print the PPID column that names an orphan.
     # shellcheck disable=SC2009
-    listener_ps="$(ps -eo pid,ppid,args 2>/dev/null | grep -F "$LISTENER_PATTERN" | grep -v grep || true)"
-    if [ -z "$listener_ps" ]; then
-        listener_n=0
-    else
-        listener_n="$(printf '%s\n' "$listener_ps" | wc -l | tr -d ' ')"
+    lst_ps="$(ps -eo pid,ppid,args 2>/dev/null | grep -F "$1" | grep -v grep || true)"
+    if [ -z "$lst_ps" ]; then lst_n=0; else lst_n="$(printf '%s\n' "$lst_ps" | wc -l | tr -d ' ')"; fi
+}
+# Newest per-job worker log; the runner writes one at the start of every job it
+# takes. A runner that has never taken one is dated from its registration.
+last_job_epoch() {  # $1 = runner dir
+    local newest
+    # shellcheck disable=SC2012
+    newest="$(ls -t "$1"/_diag/Worker_*.log 2>/dev/null | head -1 || true)"
+    [ -n "$newest" ] || newest="$1/.runner"
+    stat -c %Y "$newest" 2>/dev/null || echo 0
+}
+
+listener_state="ok"
+listener_detail="listeners: not watched (KTP_TIER2_WATCH_LISTENERS=0)"
+listener_key=""
+runner_down=""
+runner_idle=""
+runner_key=""
+runner_detail=""
+first=1
+for entry in $RUNNERS; do
+    r_name="${entry%%:*}"; rest="${entry#*:}"
+    r_dir="${rest%%:*}"
+    r_opt=0; [ "$rest" != "$r_dir" ] && [ "${rest#*:}" = "optional" ] && r_opt=1
+    r_label="runner \`$r_name\`"
+    if [ "$r_opt" = "1" ] && [ ! -e "$r_dir/.runner" ]; then
+        runner_detail="$runner_detail"$'\n'"$r_label: not installed (optional) — not watched."
+        first=0; continue
     fi
-    if [ "$listener_n" -eq "$EXPECTED_LISTENERS" ]; then
-        listener_detail="listeners: $listener_n (expected $EXPECTED_LISTENERS)."
-    elif [ "$listener_n" -gt "$EXPECTED_LISTENERS" ]; then
-        listener_state="duplicate"
-        listener_detail="listeners: **$listener_n** running, expected $EXPECTED_LISTENERS — two workers can answer the same job."$'\n'"A \`PPID 1\` line below is a re-parented orphan that outlived a \`systemctl restart\`; kill that pid, then restart the unit."$'\n'"\`\`\`"$'\n'"$listener_ps"$'\n'"\`\`\`"
-    else
-        listener_state="absent"
-        listener_detail="listeners: **$listener_n** running, expected $EXPECTED_LISTENERS — nothing is listening for jobs."
+    r_problems=""
+    r_line=""
+
+    if [ "$WATCH_LISTENERS" = "1" ]; then
+        if [ "$first" = "1" ]; then
+            r_pat="${LISTENER_PATTERN:-$r_dir/bin/Runner.Listener}"; r_exp="$EXPECTED_LISTENERS"; r_pfx=""
+        else
+            r_pat="$r_dir/bin/Runner.Listener"; r_exp=1; r_pfx="$r_label "
+        fi
+        count_listeners "$r_pat"
+        if [ "$lst_n" -eq "$r_exp" ]; then
+            l_line="${r_pfx}listeners: $lst_n (expected $r_exp)."
+        elif [ "$lst_n" -gt "$r_exp" ]; then
+            listener_state="duplicate"
+            l_line="${r_pfx}listeners: **$lst_n** running, expected $r_exp — two workers can answer the same job."$'\n'"A \`PPID 1\` line below is a re-parented orphan that outlived a \`systemctl restart\`; kill that pid, then restart the unit."$'\n'"\`\`\`"$'\n'"$lst_ps"$'\n'"\`\`\`"
+        else
+            # Duplicate elsewhere outranks absence here: it is the louder cause.
+            [ "$listener_state" = "duplicate" ] || listener_state="absent"
+            l_line="${r_pfx}listeners: **$lst_n** running, expected $r_exp — nothing is listening for jobs."
+        fi
+        # The first runner's count keeps its historical key so an upgrade alone
+        # does not read as a transition.
+        if [ "$first" = "1" ]; then
+            listener_key=",listeners=$lst_n"
+        elif [ "$lst_n" -ne "$r_exp" ]; then
+            r_problems="$r_problems;listeners=$lst_n"
+        fi
+        if [ "$first" = "1" ]; then listener_detail="$l_line"; else r_line="$r_line"$'\n'"$l_line"; fi
     fi
+
+    if [ "$WATCH_SERVICE" = "1" ]; then
+        r_unit="${UNIT_PREFIX}${r_name}.service"
+        # svc.sh records the unit it installed; trust that over the naming rule.
+        if [ -s "$r_dir/.service" ]; then r_unit="$(head -1 "$r_dir/.service" | tr -d '[:space:]')"; fi
+        r_active="$(systemctl is-active "$r_unit" 2>/dev/null | head -1 || true)"
+        [ -n "$r_active" ] || r_active="unknown"
+        if [ "$r_active" = "active" ]; then
+            r_line="$r_line"$'\n'"$r_label: service active."
+        else
+            runner_down="$runner_down $r_name"
+            r_problems="$r_problems;svc=$r_active"
+            r_line="$r_line"$'\n'"$r_label: service \`$r_unit\` is **$r_active** — this runner takes no jobs."
+        fi
+    fi
+
+    if [ "$WATCH_RUNNER_JOBS" = "1" ]; then
+        r_last="$(last_job_epoch "$r_dir")"
+        is_epoch "$r_last" || r_last=0
+        r_age=$(( now - r_last ))
+        if [ "$r_last" -eq 0 ]; then
+            runner_idle="$runner_idle $r_name"
+            r_problems="$r_problems;jobs=none"
+            r_line="$r_line"$'\n'"$r_label: no job log and no \`.runner\` under \`$r_dir\` — is this the runner's directory?"
+        elif [ "$r_age" -gt "$RUNNER_MAX_AGE_SECONDS" ]; then
+            runner_idle="$runner_idle $r_name"
+            r_problems="$r_problems;jobs=stale"
+            r_line="$r_line"$'\n'"$r_label: last job started $((r_age / 3600))h ago (threshold $((RUNNER_MAX_AGE_SECONDS / 3600))h) — the other runner may be taking all of them."
+        else
+            r_line="$r_line"$'\n'"$r_label: last job started $((r_age / 3600))h ago."
+        fi
+    fi
+
+    [ -z "$r_problems" ] || runner_key="$runner_key,$r_name[${r_problems#;}]"
+    runner_detail="$runner_detail$r_line"
+    first=0
+done
+detail="$listener_detail$runner_detail"$'\n'"$detail"
+if [ "$listener_state" != "ok" ]; then
+    state="listeners"
+elif [ -n "$runner_down" ]; then
+    # A stopped service is why a marker goes stale, so it leads.
+    state="runner_down"
+elif [ -n "$runner_idle" ] && { [ "$state" = "ok" ] || [ "$state" = "drift" ]; }; then
+    state="runner_idle"
 fi
-detail="$listener_detail"$'\n'"$detail"
-[ "$listener_state" = "ok" ] || state="listeners"
 
 # State-file key names EVERY input that can change independently: main marker
 # state, preprod marker state, drift flag. A single combined "state" bucket
@@ -284,7 +392,7 @@ detail="$listener_detail"$'\n'"$detail"
 # class of bug the drift check below already had to be pulled out of.
 key="main=$main_state,preprod=$preprod_state"
 [ "$drifted" = "1" ] && key="$key,drift=1"
-[ "$WATCH_LISTENERS" = "1" ] && key="$key,listeners=$listener_n"
+key="$key$listener_key$runner_key"
 
 # State file is "<key>|<epoch of last alert>". Older files hold a bare
 # single-value state (pre-two-marker); those never match the new key format,
@@ -328,6 +436,12 @@ case "$state" in
                 title="🚨 KTP Tier 2 — no runner listener"
             fi
             desc="$detail"; color=15548997 ;;
+    runner_down)
+            title="🚨 KTP Tier 2 — runner service down:${runner_down}"
+            desc="$detail"; color=15548997 ;;
+    runner_idle)
+            title="⚠️ KTP Tier 2 — runner has not taken a job:${runner_idle}"
+            desc="$detail"; color=16763904 ;;
     # Say the suite passed. `drift` is only reachable from state=ok, so this is
     # always true here — and after a red spell the state goes failed → drift
     # without passing through ok, so nothing else ever announces the recovery.
