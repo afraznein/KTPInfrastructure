@@ -38,6 +38,12 @@ def recent(limit: int = 200) -> list[dict]:
     )
 
 
+def all_rows() -> list[dict]:
+    """The running edition's whole result log, oldest first."""
+    return db.query_all(
+        "SELECT * FROM lan_result_audit WHERE edition=%s ORDER BY id", (edition(),))
+
+
 def undo(audit_id: int, actor, staff_request=None) -> None:
     """Restore the match/series to the prior state captured in this audit row.
 

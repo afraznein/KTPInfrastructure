@@ -5,32 +5,16 @@
       "reason": "Unconditional @pytest.mark.skip (SKIP_REASON_9C): KTPMatchHandler builds its relay auth header once at plugin_init, so a runtime secret rotation cannot be exercised end to end. The auth-rejection path is covered by the FakeRelay smokes in test_fake_relay.py."
     },
     {
-      "nodeid": "tests/integration/test_map_change_plugin_state.py::test_map_change_inside_task_keeps_next_map_init_task[changelevel]",
-      "reason": "Gated on the runner core: needs KTPAMXX build 6070+ (#202 + #203) and the runner runs 6062. Remove when the runner stack is re-synced after the fleet activates that core."
-    },
-    {
-      "nodeid": "tests/integration/test_map_change_plugin_state.py::test_map_change_inside_task_keeps_next_map_init_task[map]",
-      "reason": "Gated on the runner core: needs KTPAMXX build 6070+ (#202 + #203) and the runner runs 6062. Remove when the runner stack is re-synced after the fleet activates that core."
-    },
-    {
-      "nodeid": "tests/integration/test_map_change_plugin_state.py::test_precache_state_survives_to_plugin_init_on_two_later_maps",
-      "reason": "Gated on the runner core: needs KTPAMXX build 6070+ (#202 + #203) and the runner runs 6062. Remove when the runner stack is re-synced after the fleet activates that core."
-    },
-    {
-      "nodeid": "tests/integration/test_practice_mode_match_cancel.py::test_match_cancelled_before_live_restores_the_timelimit",
-      "reason": "OWED: needs the KTP_TEST_MODE KTPPracticeMode build 1.4.12+ (amx_ktp_prac_test_enter/_exit/_state and the handoff watch from afraznein/KTPPracticeMode#12) staged on the runner with scripts/stage-runner.py. Skips until then; once the manifest records 1.4.12+ a missing command fails instead. Remove when that build is staged."
-    },
-    {
-      "nodeid": "tests/integration/test_reapi_hookchain_lifetime.py::test_precache_hook_fires_once_per_rcon_after_two_map_changes",
-      "reason": "Gated on the runner core: needs KTPAMXX build 6070+ (#202) for a plugin_precache hook to reach plugin_init, and the runner runs 6062. Remove when the runner stack is re-synced after the fleet activates that core."
-    },
-    {
-      "nodeid": "tests/integration/test_admin_ban_reconnect.py::test_in_game_ban_is_refused_on_reconnect",
-      "reason": "OWED: Tier 2 has no client with a SteamID (bots skip the join check), so the reconnect needs the KTP_TEST_MODE KTPAdminAudit build with amx_ktp_audit_test_ban/_join/_unban (2.11.1+test, afraznein/KTPAdminAudit#16) staged on the runner, and KTPAdminAudit moved to PLUGINS_TESTMODE in scripts/ktp-tier2-stack-drift.py so the sync does not overwrite it. Skips at whichever gate it reaches first. Remove when that build is staged."
-    },
-    {
       "nodeid": "tests/integration/test_file_checker_sound_entries.py::test_bare_sound_entries_are_enforced_and_prefixed_ones_are_not",
       "reason": "OWED: needs KTPFileChecker 2.11+ on the runner for the per-map 'N listed, M enforced' coverage line (afraznein/KTPFileChecker#14); ktp_file.amxx is fleet-mirrored and the fleet runs 2.10. Skips with the version it found. Remove when the runner carries 2.11+."
+    },
+    {
+      "nodeid": "tests/integration/test_match_flow_h2_finalize.py::test_reload_finalizes_from_the_saved_base",
+      "reason": "OWED: needs the KTP_TEST_MODE KTPMatchHandler build 0.10.201+ (_ktp_h2b, afraznein/KTPMatchHandler#88) staged on the runner; the stage manifest pin gates it. Remove when that build is staged."
+    },
+    {
+      "nodeid": "tests/integration/test_match_flow_h2_finalize.py::test_reload_without_a_saved_base_refuses_a_result",
+      "reason": "OWED: needs the KTP_TEST_MODE KTPMatchHandler build 0.10.201+ (_ktp_h2b, afraznein/KTPMatchHandler#88) staged on the runner; the stage manifest pin gates it. Remove when that build is staged."
     }
   ]
 }

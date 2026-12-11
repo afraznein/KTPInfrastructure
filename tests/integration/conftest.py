@@ -54,9 +54,8 @@ from ._timing import scaled
 from .fake_ingest import FakeIngest
 from .fake_relay import FakeRelay
 
-# How long the pre-test reset waits for a frozen engine to start answering rcon
-# again. Comfortably clears the observed ~45s recovery after the tech-pause
-# xfail; scaled by KTP_TEST_TIMEOUT_MULTIPLIER like every other timeout here.
+# How long the pre-test reset keeps retrying an unanswered rcon; scaled by
+# KTP_TEST_TIMEOUT_MULTIPLIER like every other timeout here.
 _RESET_SETTLE_SECONDS = 60.0
 
 
@@ -418,6 +417,55 @@ def hlds(request, _discord_ini_setup, _ac_ini_setup, _hud_cvars_setup):
         yield handle
 
 
+# Node ids that started paused. The guard unpauses before failing, so a
+# --reruns retry would otherwise start clean and turn the leak green.
+_PAUSE_LEAKS: set[str] = set()
+
+
+def _fail_if_engine_paused(hlds, nodeid: str) -> None:
+    """Fail the starting test if a prior test left the server paused.
+
+    `amx_ktp_test_reset` does not touch the pause. A paused engine still answers
+    rcon but never advances game time, so no AMXX task runs: deferred Discord
+    POSTs never fire, and every "no Discord traffic" assertion passes whether or
+    not the code under test is correct. Unpauses before failing so one leak
+    costs one red test, not every test after it.
+    """
+    from .match_flow import MatchDriver
+
+    if nodeid in _PAUSE_LEAKS:
+        pytest.fail(
+            f"{nodeid} started with the server PAUSED on an earlier attempt; "
+            f"a rerun does not clear a pause leaked by the previous test.",
+            pytrace=False,
+        )
+    driver = MatchDriver(hlds)
+    try:
+        paused = driver.get_state().is_paused
+    except Exception as ex:
+        warnings.warn(
+            f"could not read pause state before {nodeid}: {ex}",
+            RuntimeWarning,
+            stacklevel=2,
+        )
+        return
+    if not paused:
+        return
+    _PAUSE_LEAKS.add(nodeid)
+    try:
+        driver.tech_unpause()
+        still_paused = driver.get_state().is_paused
+    except Exception as ex:  # report the leak even if recovery fails
+        still_paused = f"unknown ({ex})"
+    pytest.fail(
+        f"{nodeid} started with the server PAUSED (amx_ktp_test_get_state p=1): "
+        f"the previous test paused it and never unpaused. Its assertions would "
+        f"run against a frozen engine where no task fires. Unpaused here; "
+        f"still paused after recovery: {still_paused}.",
+        pytrace=False,
+    )
+
+
 @pytest.fixture(autouse=True)
 def _reset_match_state(request):
     """Auto-fired before every test: clear match-flow state machine via
@@ -437,38 +485,32 @@ def _reset_match_state(request):
     # Pre-test reset — handle the case where a prior test left the state
     # machine partway through.
     #
-    # RETRY rather than best-effort-once. A prior test can leave the ENGINE
-    # frozen — tech-pause whose unpause rcon the paused engine cannot service
-    # (the accepted xfail in test_match_flow_logs) — and a frozen engine answers
-    # no rcon at all, so this reset times out and the swallowed exception hands
-    # the NEXT test an unresponsive server. That is not hypothetical: it is
-    # deterministic, and it was showing up as three separately-filed "flaky"
-    # tests (12man/draft/ktp_ot "got 0 POSTs" — a frozen engine posts nothing)
-    # plus a setup TimeoutError, none of which name the pause.
-    #
-    # Waiting here keeps the cost inside the reset instead of spreading it
-    # across whatever runs next.
+    # RETRY rather than best-effort-once: right after a changelevel or restart
+    # the server can miss an rcon or two, and the swallowed exception would hand
+    # the next test a half-loaded server.
     hlds = request.getfixturevalue("hlds")
     deadline = time.monotonic() + scaled(_RESET_SETTLE_SECONDS)
+    reset_ok = False
     while True:
         try:
             hlds.rcon("amx_ktp_test_reset")
+            reset_ok = True
             break
         except Exception:
             if time.monotonic() >= deadline:
-                # Still deliberately non-fatal: the test itself gives a better
-                # error than a fixture abort. But say so — silence here is what
-                # made the pause side effect look like unrelated flakes.
+                # Non-fatal: the test itself gives a better error than a
+                # fixture abort, but say so rather than stay silent.
                 warnings.warn(
                     f"server did not answer amx_ktp_test_reset within "
                     f"{scaled(_RESET_SETTLE_SECONDS):.0f}s before "
-                    f"{request.node.nodeid} — it is most likely still frozen "
-                    f"from a prior tech-pause; results below are suspect.",
+                    f"{request.node.nodeid}; results below are suspect.",
                     RuntimeWarning,
                     stacklevel=2,
                 )
                 break
             time.sleep(0.5)
+    if reset_ok:
+        _fail_if_engine_paused(hlds, request.node.nodeid)
     yield
     # Post-test reset is intentionally omitted — leaves state visible to
     # an operator inspecting a failed-test server. Pre-test reset on the
@@ -512,6 +554,14 @@ def _reset_fake_ingest(request):
 # "…and N more" sentinel. Errors (collection failures, fixture errors)
 # land in a separate list — Discord shows them as a unified "Failed tests"
 # field but the JSON keeps them distinct so future enhancements can split.
+
+def pytest_configure(config):
+    # Report the slowest tests and fixtures on every run so suite time can be
+    # read from the CI log, unless the caller asked for something else.
+    if config.option.durations is None:
+        config.option.durations = 40
+        config.option.durations_min = 0.5
+
 
 def pytest_sessionstart(session):
     """Record session start time on the session object — load-bearing for
