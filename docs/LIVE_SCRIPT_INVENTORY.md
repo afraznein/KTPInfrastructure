@@ -306,7 +306,7 @@ DRIFT 1, TEMPLATED 1, EXTERNAL 5, MATCH 164 (11 of them RETIRED).
 - `/opt/lan-web/app/parse.py` `71f46795` = `KTPInfrastructure:sites/lan-web/app/parse.py` @ `a12be3e8f9`
 - `/opt/lan-web/app/photos.py` `94704e4a` = `KTPInfrastructure:sites/lan-web/app/photos.py` @ `99ed0a1353`
 - `/opt/lan-web/app/placements.py` `bd103845` = `KTPInfrastructure:sites/lan-web/app/placements.py` @ `a12be3e8f9`
-- `/opt/lan-web/app/registration.py` `458fba25` = `KTPInfrastructure:sites/lan-web/app/registration.py` @ `2797587ddd` (deployed 2026-12-10, read 2026-12-11)
+- `/opt/lan-web/app/registration.py` `458fba25` = `KTPInfrastructure:sites/lan-web/app/registration.py` @ `2797587ddd` (deployed 2026-12-10, read 2026-12-11); SUPERSEDED by this PR's /teams waiting-list section until it is deployed and re-read on the host
 - `/opt/lan-web/app/report_build.py` `2cdac2d6` = `KTPInfrastructure:sites/lan-web/app/report_build.py` @ `1f0cf41b1a` (new row; deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07)
 - `/opt/lan-web/app/report_stats.py` `7d3cf3a1` = `KTPInfrastructure:sites/lan-web/app/report_stats.py` @ `1683afa601` (deployed 2026-12-10, read 2026-12-11)
 - `/opt/lan-web/app/result_flags.py` `962c11c9` = `KTPInfrastructure:sites/lan-web/app/result_flags.py` @ `7f40a0ba42` (new row; deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07)
