@@ -155,3 +155,179 @@ def test_rows_without_a_session_are_scored_on_what_they_have():
     rows += [half(p, f"m{i}", 2) for p in range(2, 8) for i in range(5)]
     wo.zscores(rows, min_prior=4)
     assert rows[0]["z_own_sess_jitter"] is None and rows[0]["score"] is not None
+
+
+def _zscores_reference(rows, min_prior):
+    """The leave-one-out as first written: rebuild the others' list for every member."""
+    import math
+    import statistics
+    from collections import defaultdict
+    by_player, by_map = defaultdict(list), defaultdict(list)
+    for r in rows:
+        by_player[r["player_id"]].append(r)
+        by_map[r["map"]].append(r)
+    for metric in wo.CORE + wo.NET:
+        league_vals = [r[metric] for r in rows if r[metric] is not None]
+        league_sd = statistics.pstdev(league_vals) if len(league_vals) > 1 else 0.0
+        for group, tag in ((by_player, "own"), (by_map, "map")):
+            for members in group.values():
+                for r in members:
+                    others = [o[metric] for o in members if o is not r and o[metric] is not None]
+                    v = r[metric]
+                    r[f"z_{tag}_{metric}"] = None
+                    r[f"n_{tag}_{metric}"] = len(others)
+                    if v is None or len(others) < min_prior:
+                        continue
+                    mu, n, sd = statistics.fmean(others), len(others), statistics.pstdev(others)
+                    if tag == "own":
+                        sd = math.sqrt((n * sd * sd + wo.PSEUDO * league_sd * league_sd) / (n + wo.PSEUDO))
+                    r[f"z_{tag}_{metric}"] = (v - mu) / sd if sd > 1e-9 else 0.0
+                    r[f"mu_{tag}_{metric}"] = mu
+
+
+def _random_rows(n, seed):
+    import random
+    rnd = random.Random(seed)
+    rows = []
+    for i in range(n):
+        r = half(rnd.randrange(n // 12 + 1), f"m{i}", 1 + i % 2, map=f"dod_{rnd.randrange(5)}")
+        for k in wo.CORE + wo.NET:
+            # Large offsets with small spread are where a naive sum of squares cancels.
+            r[k] = None if rnd.random() < 0.15 else 5000.0 + rnd.gauss(0, 0.5) if k == "ping_avg" else rnd.gauss(10, 3)
+        rows.append(r)
+    # A constant metric in one group, so the zero-spread branch is exercised.
+    for r in rows:
+        if r["player_id"] == 0:
+            r["deaths"] = 7.0
+    return rows
+
+
+def test_linear_zscores_match_the_quadratic_original():
+    import copy
+    import pytest
+    rows = _random_rows(1500, 7)
+    ref = copy.deepcopy(rows)
+    wo.zscores(rows, min_prior=4)
+    _zscores_reference(ref, min_prior=4)
+    checked = 0
+    for a, b in zip(rows, ref):
+        for k, v in b.items():
+            if k.startswith(("z_", "n_", "mu_")):
+                assert k in a, k
+                if v is None:
+                    assert a[k] is None, k
+                else:
+                    assert a[k] == pytest.approx(v, rel=1e-7, abs=1e-7), (k, a[k], v)
+                    checked += 1
+        assert set(k for k in a if k.startswith(("z_", "n_", "mu_"))) == \
+               set(k for k in b if k.startswith(("z_", "n_", "mu_")))
+    assert checked > 50000  # the comparison was not vacuous
+
+
+def test_zscores_are_linear_in_the_season():
+    # The quadratic version took minutes at this size and grew past the unit's 30-minute limit.
+    import time
+    rows = _random_rows(20000, 3)
+    t = time.monotonic()
+    wo.zscores(rows, min_prior=4)
+    assert time.monotonic() - t < 30
+
+
+class FakeDb:
+    """Stands in for wo.q: answers the halves, settle and detail queries from fixed rows."""
+
+    def __init__(self, halves, detail, settle="2026-12-04 06:00:00"):
+        self.halves, self.detail, self.settle = halves, detail, settle
+        self.detail_batches = []
+
+    def __call__(self, sql, db, label=None):
+        if "FROM ktp_match_stats s" in sql:
+            return [list(r) for r in self.halves]
+        if sql.startswith("SELECT DATE_SUB(NOW()"):
+            return [[self.settle]]
+        if "ktp_ac_weapon_fires" in sql:
+            asked = [m for m in {r[1] for r in self.detail} | {h[0] for h in self.halves} if f"'{m}'" in sql]
+            self.detail_batches.append(sorted(asked))
+            return [list(r) for r in self.detail if r[1] in asked]
+        if "ktp_net_intervals" in sql:
+            return []
+        raise AssertionError(sql[:80])
+
+
+def _h(mid, h, pid, steam, end):
+    return (mid, str(h), "0", "dod_anzio", "3", "2026-11-29 20:00:00", end, str(pid), f"n{pid}", f"n{pid}",
+            "10", "8", "3", "1200", steam, "NULL", "NULL", "NULL", "NULL")
+
+
+HALVES = [_h("old", 1, 1, "1:111", "2026-11-29 20:30:00"), _h("old", 2, 1, "1:111", "2026-11-29 21:00:00"),
+          _h("new", 1, 1, "1:111", "2026-12-06 20:30:00")]
+DETAIL = [("f", "old", "1", "steam_0:1:111", "200", "100", "60"), ("p", "old", "1", "1", "45.5", "3.2", "NULL"),
+          ("f", "old", "2", "STEAM_0:1:111", "100", "40", "20"),
+          ("f", "new", "1", "STEAM_0:1:111", "300", "150", "90"), ("p", "new", "1", "1", "50.0", "1.0", "NULL")]
+
+
+def test_detail_attaches_to_its_half_and_player(monkeypatch):
+    fake = FakeDb(HALVES, DETAIL)
+    monkeypatch.setattr(wo, "q", fake)
+    rows = {(r["match_id"], r["half"]): r for r in wo.load("hlstatsx", "2026-09-13")}
+    # Steam ids compare case-insensitively, as the collated SQL join did.
+    assert rows[("old", 1)]["shots"] == 200 and rows[("old", 1)]["on_target"] == 0.5 and rows[("old", 1)]["reg"] == 0.6
+    assert rows[("old", 1)]["ping_avg"] == 45.5
+    assert rows[("old", 2)]["shots"] == 100 and rows[("old", 2)]["ping_avg"] is None
+    assert rows[("new", 1)]["k100"] == 100 * 10 / 300
+
+
+def test_cache_keeps_settled_matches_and_rereads_the_rest(monkeypatch, tmp_path):
+    cache = tmp_path / "detail-cache.tsv"
+    first = FakeDb(HALVES, DETAIL)
+    monkeypatch.setattr(wo, "q", first)
+    before = wo.load("hlstatsx", "2026-09-13", cache_path=str(cache))
+    assert first.detail_batches == [["new", "old"]]
+    cached = wo.load_cache(str(cache))
+    assert set(cached) == {"old"}  # "new" ended after the settle cutoff
+    assert len(cached["old"]) == 3
+
+    second = FakeDb(HALVES, DETAIL)
+    monkeypatch.setattr(wo, "q", second)
+    after = wo.load("hlstatsx", "2026-09-13", cache_path=str(cache))
+    assert second.detail_batches == [["new"]]
+    key = lambda rs: sorted((r["match_id"], r["half"], r["shots"], r["ping_avg"]) for r in rs)
+    assert key(after) == key(before)
+
+
+def test_a_cache_from_another_version_is_ignored(monkeypatch, tmp_path):
+    cache = tmp_path / "detail-cache.tsv"
+    cache.write_text("# weekly_outliers detail cache v0\nm\told\n", encoding="utf-8", newline="\n")
+    fake = FakeDb(HALVES, DETAIL)
+    monkeypatch.setattr(wo, "q", fake)
+    wo.load("hlstatsx", "2026-09-13", cache_path=str(cache))
+    assert fake.detail_batches == [["new", "old"]]
+    assert cache.read_text(encoding="utf-8").startswith(wo.CACHE_HEADER + "\n")
+
+
+def test_detail_is_read_in_batches_and_each_batch_is_kept(monkeypatch, tmp_path):
+    halves = [_h(f"m{i:02d}", 1, 1, "1:111", "2026-11-01 21:00:00") for i in range(5)]
+    detail = [("f", f"m{i:02d}", "1", "STEAM_0:1:111", "10", "5", "1") for i in range(5)]
+    fake = FakeDb(halves, detail)
+    calls = []
+
+    def dies_on_third(sql, db, label=None):
+        if "ktp_ac_weapon_fires" in sql:
+            calls.append(1)
+            if len(calls) == 3:
+                raise SystemExit("mysql failed (killed)")
+        return fake(sql, db, label)
+
+    monkeypatch.setattr(wo, "q", dies_on_third)
+    cache = tmp_path / "c.tsv"
+    try:
+        wo.load_detail("hlstatsx", "2026-09-13", wo.TYPES, {f"m{i:02d}": True for i in range(5)}, str(cache), batch=2)
+    except SystemExit:
+        pass
+    assert fake.detail_batches == [["m00", "m01"], ["m02", "m03"]]
+    assert set(wo.load_cache(str(cache))) == {"m00", "m01", "m02", "m03"}
+
+
+def test_detail_sql_quotes_match_ids():
+    sql = wo.detail_sql(["a'b", "c\\d"], "2026-09-13")
+    assert "'a''b'" in sql and "'c\\\\d'" in sql

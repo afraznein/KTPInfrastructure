@@ -50,6 +50,11 @@ some servers. AC timestamps are UTC while ktp_matches/net/latency are server-loc
 windows are converted with CONVERT_TZ(.., 'SYSTEM', '+00:00'), which needs no tz tables and
 follows DST per date.
 
+Shots, traced, registered and ping are the expensive part (millions of AC fire rows and a full
+read of the MyISAM latency table), and a finished match's values never change. They are read per
+batch of matches, and with --cache a match that ended more than SETTLE_DAYS ago is read once and
+kept, so a weekly run queries only the matches it has not seen. Delete the cache to rebuild it.
+
 Runs on the data server; MySQL over the local socket, no credentials (public repository).
 Read-only. Exits 1 when any half in the window scores at or above --alert-z, so a systemd
 OnFailure can carry it to Discord like hlstatsx-ingest-monitor does; a report nobody opens
@@ -57,14 +62,17 @@ is the failure this exists to fix.
 
     weekly_outliers.py [--since 2026-09-13] [--window-days 7] [--min-prior 4]
                        [--alert-z 3.0] [--top 15] [--out report.md] [--tsv all.tsv]
+                       [--cache detail-cache.tsv]
 """
 from __future__ import annotations
 
 import argparse
 import math
 import statistics
+import os
 import subprocess
 import sys
+import time
 from collections import defaultdict
 
 TYPES = "(0,1,2,4)"  # official, scrim, 12-man, official; --types narrows it
@@ -74,13 +82,18 @@ NET = ["ping_avg", "ping_sd", "jit_share", "lat_share", "drop_share", "rewind_sh
        "sess_jitter", "sess_lat_max", "sess_loss_max", "sess_drop_pct"]
 
 
-def q(sql: str, db: str) -> list[list[str]]:
+def q(sql: str, db: str, label: str | None = None) -> list[list[str]]:
+    t0 = time.monotonic()
     proc = subprocess.run(["mysql", "-N", "--batch", "--raw", "--default-character-set=utf8mb4",
                            db, "-e", sql], capture_output=True, text=True)
     if proc.returncode:
         # The server's one-line reason, not a 60-line SQL dump: a journal reader needs the former.
         raise SystemExit(f"mysql failed ({proc.returncode}): {proc.stderr.strip().splitlines()[-1] if proc.stderr.strip() else 'no stderr'}")
-    return [line.split("\t") for line in proc.stdout.splitlines() if line]
+    rows = [line.split("\t") for line in proc.stdout.splitlines() if line]
+    if label:
+        # The journal is the only place a slow week shows where its time went.
+        print(f"weekly outliers: {label}: {len(rows)} rows in {time.monotonic() - t0:.1f}s", file=sys.stderr)
+    return rows
 
 
 def num(x: str) -> float | None:
@@ -88,9 +101,9 @@ def num(x: str) -> float | None:
 
 
 def halves_sql(since: str, types: str = TYPES) -> str:
-    # One row per (match, half, player): stats + shots/traced/registered + ping.
-    # Net and rewind shares come from a second query keyed by player NAME, because the
-    # worst-of columns store names, not ids.
+    # One row per (match, half, player): stats + engine session counters. Shots, traced,
+    # registered and ping come from detail_sql per batch of matches; net and rewind shares
+    # from net_sql, keyed by player NAME because the worst-of columns store names, not ids.
     return f"""
 WITH m AS (
   SELECT match_id, half, match_type, map_name, server_id, start_time, end_time,
@@ -107,18 +120,6 @@ WITH m AS (
   FROM ktp_match_players a JOIN (SELECT player_id, MAX(joined_at) joined_at FROM ktp_match_players GROUP BY 1) b
     ON b.player_id = a.player_id AND b.joined_at = a.joined_at
   GROUP BY 1
-), fires AS (
-  SELECT m.match_id, m.half, f.steam_id,
-         COUNT(*) shots, SUM(f.hitgroup IS NOT NULL) traced,
-         SUM(f.hitgroup IS NOT NULL AND EXISTS (
-             SELECT 1 FROM ktp_ac_weapon_hits h
-             WHERE h.match_id = f.match_id AND h.attacker_steam_id = f.steam_id
-               AND h.weapon_id = f.weapon_id
-               AND ABS(CAST(h.hit_at_ms AS SIGNED) - CAST(f.ts_ms AS SIGNED)) <= 100)) registered
-  FROM m JOIN ktp_ac_weapon_fires f
-    ON f.match_id = m.match_id COLLATE utf8mb4_0900_ai_ci
-   AND f.fired_at_utc BETWEEN m.s_utc AND m.e_utc
-  GROUP BY 1,2,3
 ), sess AS (
   -- The engine's own per-client counters (KTP-ReHLDS net_session, ingested since 09-21):
   -- latency, jitter, loss and drops for the whole connection that ENDED in this match.
@@ -135,27 +136,113 @@ WITH m AS (
     JOIN (SELECT match_id, player_id, MIN(steam_id) steam_id FROM ktp_match_players GROUP BY 1,2) pl
       ON pl.match_id = m.match_id AND s.steam_id = CONCAT('STEAM_0:', pl.steam_id)
   ) x WHERE rn = 1
-), ping AS (
-  SELECT m.match_id, m.half, l.playerId player_id, AVG(l.ping) ping_avg, STDDEV(l.ping) ping_sd
-  FROM m JOIN hlstats_Events_Latency l
-    ON l.serverId = m.server_id AND l.eventTime BETWEEN m.start_time AND m.end_time
-  GROUP BY 1,2,3
 )
-SELECT m.match_id, m.half, m.match_type, m.map_name, m.server_id, m.start_time, s.player_id, p.player_name,
-       COALESCE(lt.player_name, p.player_name) latest_name,
-       s.kills, s.deaths, s.headshots, s.damage,
-       fi.shots, fi.traced, fi.registered, pg.ping_avg, pg.ping_sd,
+SELECT m.match_id, m.half, m.match_type, m.map_name, m.server_id, m.start_time, m.end_time,
+       s.player_id, p.player_name, COALESCE(lt.player_name, p.player_name) latest_name,
+       s.kills, s.deaths, s.headshots, s.damage, p.steam_id,
        se.jitter_avg_ms, se.latency_max_ms, se.loss_max, se.drop_pct
 FROM ktp_match_stats s
 JOIN m ON m.match_id = s.match_id AND m.half = s.half
 JOIN p ON p.match_id = s.match_id AND p.player_id = s.player_id
 LEFT JOIN latest lt ON lt.player_id = s.player_id
-LEFT JOIN fires fi ON fi.match_id = m.match_id AND fi.half = m.half
-                  AND fi.steam_id = CONCAT('STEAM_0:', p.steam_id) COLLATE utf8mb4_0900_ai_ci
-LEFT JOIN ping pg ON pg.match_id = m.match_id AND pg.half = m.half AND pg.player_id = s.player_id
 LEFT JOIN sess se ON se.match_id = m.match_id AND se.player_id = s.player_id
 ORDER BY m.start_time, m.half, s.player_id
 """
+
+
+def sql_str(v: str) -> str:
+    return "'" + v.replace("\\", "\\\\").replace("'", "''") + "'"
+
+
+def detail_sql(match_ids: list[str], since: str, types: str = TYPES) -> str:
+    # Per (match, half): the AC fires per shooter and the scoreboard ping per player, for a
+    # batch of matches only. Rows: f, match, half, steam_id, shots, traced, registered
+    #                               p, match, half, player_id, ping_avg, ping_sd, NULL
+    ids = ",".join(sql_str(m) for m in match_ids)
+    return f"""
+WITH m AS (
+  SELECT match_id, half, server_id, start_time, end_time,
+         CONVERT_TZ(start_time,'SYSTEM','+00:00') s_utc, CONVERT_TZ(end_time,'SYSTEM','+00:00') e_utc
+  FROM ktp_matches WHERE match_id IN ({ids}) AND match_type IN {types}
+   AND start_time >= '{since}' AND end_time IS NOT NULL
+)
+SELECT 'f', m.match_id, m.half, f.steam_id,
+       COUNT(*) shots, SUM(f.hitgroup IS NOT NULL) traced,
+       SUM(f.hitgroup IS NOT NULL AND EXISTS (
+           SELECT 1 FROM ktp_ac_weapon_hits h
+           WHERE h.match_id = f.match_id AND h.attacker_steam_id = f.steam_id
+             AND h.weapon_id = f.weapon_id
+             AND ABS(CAST(h.hit_at_ms AS SIGNED) - CAST(f.ts_ms AS SIGNED)) <= 100)) registered
+FROM m JOIN ktp_ac_weapon_fires f
+  ON f.match_id = m.match_id COLLATE utf8mb4_0900_ai_ci
+ AND f.fired_at_utc BETWEEN m.s_utc AND m.e_utc
+GROUP BY m.match_id, m.half, f.steam_id
+UNION ALL
+SELECT 'p', m.match_id, m.half, l.playerId, AVG(l.ping), STDDEV(l.ping), NULL
+FROM m JOIN hlstats_Events_Latency l
+  ON l.serverId = m.server_id AND l.eventTime BETWEEN m.start_time AND m.end_time
+GROUP BY m.match_id, m.half, l.playerId
+"""
+
+
+CACHE_HEADER = "# weekly_outliers detail cache v1"
+SETTLE_DAYS = 3   # AC fires and hits can ingest after the match; older than this is final
+BATCH = 100       # matches per detail query: one MyISAM read of the latency table each
+
+
+def load_cache(path: str | None) -> dict[str, list[list[str]]]:
+    """{match_id: [detail rows]} for every match the cache marks complete. A missing file or
+    another version's header is an empty cache, never an error."""
+    if not path or not os.path.exists(path):
+        return {}
+    rows: dict[str, list[list[str]]] = defaultdict(list)
+    done: set[str] = set()
+    with open(path, encoding="utf-8", newline="") as fh:
+        if fh.readline().rstrip("\n") != CACHE_HEADER:
+            return {}
+        for line in fh:
+            r = line.rstrip("\n").split("\t")
+            if r[0] == "m" and len(r) == 2:
+                done.add(r[1])
+            elif r[0] in ("f", "p") and len(r) == 7:
+                rows[r[1]].append(r)
+    return {m: rows.get(m, []) for m in done}
+
+
+def save_cache(path: str, cache: dict[str, list[list[str]]]) -> None:
+    tmp = f"{path}.tmp"
+    with open(tmp, "w", encoding="utf-8", newline="\n") as fh:
+        fh.write(CACHE_HEADER + "\n")
+        for mid in sorted(cache):
+            fh.write(f"m\t{mid}\n")
+            for r in cache[mid]:
+                fh.write("\t".join(r) + "\n")
+    os.replace(tmp, path)
+
+
+def load_detail(db: str, since: str, types: str, wanted: dict[str, bool],
+                cache_path: str | None = None, batch: int = BATCH) -> list[list[str]]:
+    """Detail rows for every match in `wanted` ({match_id: settled}). Cached matches are not
+    queried; the rest are read BATCH at a time, and settled ones are added to the cache after
+    each batch, so a run killed half way still keeps what it read."""
+    cache = load_cache(cache_path)
+    out = [r for m in wanted if m in cache for r in cache[m]]
+    todo = sorted(m for m in wanted if m not in cache)
+    print(f"weekly outliers: detail for {len(wanted)} matches, {len(wanted) - len(todo)} cached, "
+          f"{len(todo)} to read", file=sys.stderr)
+    for i in range(0, len(todo), batch):
+        chunk = todo[i:i + batch]
+        got = q(detail_sql(chunk, since, types), db, f"detail batch {i // batch + 1}")
+        out += got
+        if cache_path:
+            by_match: dict[str, list[list[str]]] = {m: [] for m in chunk if wanted[m]}
+            for r in got:
+                if r[1] in by_match:
+                    by_match[r[1]].append(r)
+            if by_match:
+                cache.update(by_match)
+                save_cache(cache_path, cache)
+    return out
 
 
 def net_sql(since: str, types: str = TYPES) -> str:
@@ -199,7 +286,7 @@ MATCH = ["drops_win", "maxunlag_win", "loss_worst", "jitter_worst"]
 
 def load_matches(db: str, since: str) -> list[dict]:
     out = []
-    for r in q(matches_sql(since), db):
+    for r in q(matches_sql(since), db, "matches"):
         mid, mt, map_name, start, ep, win, dr, drmax, mu, lo, ji, lc = r
         out.append({"match_id": mid, "match_type": int(mt), "map": map_name, "start": start, "server": ep,
                     "windows": int(win), "drops_win": float(dr), "drops_max": float(drmax),
@@ -231,11 +318,27 @@ def match_anomalies(matches: list[dict], cutoff: str, flag_z: float = 2.0) -> li
     return sorted(flagged, key=lambda x: -x["net_score"])
 
 
-def load(db: str, since: str, types: str = TYPES) -> list[dict]:
+def load(db: str, since: str, types: str = TYPES, cache_path: str | None = None) -> list[dict]:
+    halves = q(halves_sql(since, types), db, "halves")
+    settle = q(f"SELECT DATE_SUB(NOW(), INTERVAL {SETTLE_DAYS} DAY)", db)[0][0]
+    wanted: dict[str, bool] = {}
+    for r in halves:
+        mid, end = r[0], r[6]
+        wanted[mid] = wanted.get(mid, True) and end < settle
+    fires: dict[tuple, tuple] = {}
+    ping: dict[tuple, tuple] = {}
+    for kind, mid, half, key, a, b, c in load_detail(db, since, types, wanted, cache_path):
+        if kind == "f":
+            # The join this replaced compared steam ids under a case-insensitive collation.
+            fires[(mid, int(half), key.upper())] = (a, b, c)
+        else:
+            ping[(mid, int(half), key)] = (a, b)
     rows = []
-    for r in q(halves_sql(since, types), db):
-        (mid, half, mtype, map_name, sid, start, pid, name, latest_name, k, d, hs, dmg, shots, traced, reg,
-         ping_avg, ping_sd, sess_jitter, sess_lat_max, sess_loss_max, sess_drop_pct) = r
+    for r in halves:
+        (mid, half, mtype, map_name, sid, start, _end, pid, name, latest_name, k, d, hs, dmg, steam,
+         sess_jitter, sess_lat_max, sess_loss_max, sess_drop_pct) = r
+        shots, traced, reg = fires.get((mid, int(half), f"STEAM_0:{steam}".upper()), (None, None, None))
+        ping_avg, ping_sd = ping.get((mid, int(half), pid), (None, None))
         k, d, hs, dmg = int(k), int(d), int(hs), int(dmg)
         shots, traced, reg = num(shots), num(traced), num(reg)
         rows.append({
@@ -256,7 +359,7 @@ def load(db: str, since: str, types: str = TYPES) -> list[dict]:
     # worst-of shares, keyed by (match, half, name)
     totals: dict[tuple, int] = defaultdict(int)
     share: dict[tuple, int] = defaultdict(int)
-    for src, mid, half, n, gauge, name in q(net_sql(since, types), db):
+    for src, mid, half, n, gauge, name in q(net_sql(since, types), db, "net"):
         key = (mid, int(half), gauge)
         totals[key] += int(n)
         if name and name != "NULL":
@@ -431,24 +534,36 @@ def zscores(rows: list[dict], min_prior: int) -> None:
         league_sd = statistics.pstdev(league_vals) if len(league_vals) > 1 else 0.0
         for group, tag in ((by_player, "own"), (by_map, "map")):
             for members in group.values():
-                for r in members:
-                    others = [o[metric] for o in members if o is not r and o[metric] is not None]
-                    v = r[metric]
-                    r[f"z_{tag}_{metric}"] = None
-                    r[f"n_{tag}_{metric}"] = len(others)
-                    if v is None or len(others) < min_prior:
-                        continue
-                    mu = statistics.fmean(others)
-                    n = len(others)
-                    sd = statistics.pstdev(others)
-                    if tag == "own":
-                        sd = math.sqrt((n * sd * sd + PSEUDO * league_sd * league_sd) / (n + PSEUDO))
-                    r[f"z_{tag}_{metric}"] = (v - mu) / sd if sd > 1e-9 else 0.0
-                    r[f"mu_{tag}_{metric}"] = mu
+                _leave_one_out(members, metric, tag, min_prior, league_sd)
     for r in rows:
         zs = [abs(r[f"z_own_{m}"]) for m in CORE if r.get(f"z_own_{m}") is not None]
         r["score"] = max(zs) if zs else None
         r["driver"] = (max(CORE, key=lambda m: abs(r.get(f"z_own_{m}") or 0)) if zs else None)
+
+
+def _leave_one_out(members: list[dict], metric: str, tag: str, min_prior: int, league_sd: float) -> None:
+    """z of each member against the others' mean and population sd, from the group's sums.
+    Rebuilding the others' list per member was quadratic in the group: a map's season of
+    halves made it the bulk of a run that grew past its 30-minute limit."""
+    vals = [r[metric] for r in members if r[metric] is not None]
+    # Shifted by the group mean so the sum of squares does not cancel away the variance.
+    c = statistics.fmean(vals) if vals else 0.0
+    s1 = math.fsum(v - c for v in vals)
+    s2 = math.fsum((v - c) ** 2 for v in vals)
+    for r in members:
+        v = r[metric]
+        n = len(vals) - (v is not None)
+        r[f"z_{tag}_{metric}"] = None
+        r[f"n_{tag}_{metric}"] = n
+        if v is None or n < min_prior:
+            continue
+        d = v - c
+        mu_c = (s1 - d) / n
+        sd = math.sqrt(max((s2 - d * d) / n - mu_c * mu_c, 0.0))
+        if tag == "own":
+            sd = math.sqrt((n * sd * sd + PSEUDO * league_sd * league_sd) / (n + PSEUDO))
+        r[f"z_{tag}_{metric}"] = (d - mu_c) / sd if sd > 1e-9 else 0.0
+        r[f"mu_{tag}_{metric}"] = mu_c + c
 
 
 def fmt(v, nd=1):
@@ -616,6 +731,7 @@ def main() -> int:
     ap.add_argument("--top", type=int, default=15)
     ap.add_argument("--out", help="write the markdown report here instead of stdout")
     ap.add_argument("--tsv", help="also dump every scored row with all z columns")
+    ap.add_argument("--cache", help="keep finished matches' shots and ping here, so the next run does not re-read them")
     ap.add_argument("--match", help="score only this match's halves (still ranked against the full baseline)")
     ap.add_argument("--types", default="0,1,2,4", help="ktp_matches.match_type values to include (0/4 official, 1 scrim, 2 12-man)")
     ap.add_argument("--change-days", type=int, default=14, help="window for the short-term movers section")
@@ -627,7 +743,7 @@ def main() -> int:
         return pick_server(a.db, a.since, [n.strip() for n in a.pick_server.split(",") if n.strip()])
 
     types = "(" + ",".join(str(int(t)) for t in a.types.split(",")) + ")"
-    rows = load(a.db, a.since, types)
+    rows = load(a.db, a.since, types, a.cache)
     if not rows:
         print("no halves since", a.since, "for types", types, file=sys.stderr)
         return 2
