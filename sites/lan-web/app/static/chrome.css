@@ -231,7 +231,6 @@ nav.site-nav {
   color: var(--foreground); background: var(--muted);
 }
 .site-links > a.on, .site-menu > summary.on { color: var(--foreground); box-shadow: inset 0 -2px 0 var(--primary); }
-.site-links > a.staff { color: var(--destructive-ink); }
 .site-links > a.site-cta { margin-left: auto; color: var(--primary-foreground); background: var(--primary); }
 .site-links > a.site-cta:hover { background: var(--primary-hover); color: var(--primary-foreground); }
 .site-links > a.site-cta.on { box-shadow: none; }

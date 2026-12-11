@@ -71,6 +71,16 @@ def dm_bot_configured() -> bool:
     return bool(getattr(config.settings, "discord_bot_token", ""))
 
 
+def calendar_ready() -> bool:
+    """Whether the .ics feeds have anything to serve. Until the edition's dates are
+    recorded they answer 404, so the pages do not offer them."""
+    from . import ics
+    try:
+        return ics.days() is not None
+    except Exception:
+        return False
+
+
 def webcal(url: str) -> str:
     """A feed URL as a calendar subscription: the same address on the webcal scheme."""
     scheme, sep, rest = str(url).partition("://")
@@ -82,6 +92,7 @@ templates.env.globals["team_cap"] = team_cap
 templates.env.globals["dm_bot_configured"] = dm_bot_configured
 templates.env.globals["registration_enabled"] = registration_enabled
 templates.env.globals["event_phase"] = event_phase
+templates.env.globals["calendar_ready"] = calendar_ready
 templates.env.globals["edition_name"] = lambda: config.edition_name()
 templates.env.globals["is_master_admin"] = auth.is_master_admin
 # The invite the static home page links, so both halves of the site send people to one server.

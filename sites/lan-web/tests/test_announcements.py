@@ -45,6 +45,12 @@ def audits(fdb):
 
 
 # ── the public list ──────────────────────────────────────────────────────
+def test_news_is_the_announcements_page(client, site):
+    r = client.get("/news", follow_redirects=False)
+    assert r.status_code == 301 and r.headers["location"] == "/announcements"
+    assert client.get("/news").status_code == 200                # control: the target renders
+
+
 def test_the_list_is_public_and_dated_on_the_venue_clock(client, site):
     r = client.get("/announcements")
     assert r.status_code == 200

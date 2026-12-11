@@ -10,7 +10,7 @@
     {% elif team.seed or wins or losses %}<p class="page-desc">
       {%- if team.seed %}Seed {{ team.seed }}{% endif %}{% if wins or losses %}{{ ', ' if team.seed }}{{ wins }} win{{ '' if wins == 1 else 's' }}, {{ losses }} loss{{ '' if losses == 1 else 'es' }} in the group stage{% endif %}.</p>{% endif %}
   </div>
-  {% if not pending %}{% set _cal = url_for('team_ics', team_id=team.id)|string %}
+  {% if not pending and calendar_ready() %}{% set _cal = url_for('team_ics', team_id=team.id)|string %}
   <span class="tm-ics"><a href="{{ _cal|webcal }}">Subscribe to matches</a> <a class="cal-file" href="{{ _cal }}">or download the file</a></span>{% endif %}
 </header>
 
