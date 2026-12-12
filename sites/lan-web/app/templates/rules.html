@@ -113,6 +113,7 @@
         <div class="rule"><div class="rule-no">Dates</div><div class="rule-body">{% if known.starts_on %}{{ known.starts_on.strftime('%d %b %Y') }}{% if known.ends_on and known.ends_on != known.starts_on %} to {{ known.ends_on.strftime('%d %b %Y') }}{% endif %}{% else %}To be announced{% endif %}</div></div>
         {% if known.venue %}<div class="rule"><div class="rule-no">Venue</div><div class="rule-body">{{ known.venue }}</div></div>{% endif %}
         <div class="rule"><div class="rule-no">Teams</div><div class="rule-body">{% if known.team_cap %}Up to {{ known.team_cap }} teams{% else %}Team cap to be announced{% endif %}, up to {{ known.roster_max }} players each, substitutes included.</div></div>
+        <div class="rule" id="map-pool"><div class="rule-no">Maps</div><div class="rule-body">{% if known.maps %}{{ known.maps|join(', ') }}{% else %}Map pool to be announced{% endif %}</div></div>
         <div class="rule"><div class="rule-no">Format</div><div class="rule-body">The format is set once the field is: how many groups, rounds and playoff places depends on how many teams register. It is posted here and in <a href="{{ url_for('announcements') }}">News</a> when the schedule is drawn. Last year's format is in the <a href="/2026/">2026 archive</a>.</div></div>
       </div>
     </div>

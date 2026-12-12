@@ -18,6 +18,7 @@ from __future__ import annotations
 from .config import edition
 
 SIDES = ["Allies", "Axis"]
+POOL_UNSET = "The map pool has not been announced yet, so the veto cannot start."
 
 
 def pool_maps() -> list[str]:
@@ -121,6 +122,8 @@ def act(mkey: str, by_discord, mapname, side):
         raise ValueError("This veto isn't ready yet.")
     if st["complete"]:
         raise ValueError("This veto is already complete.")
+    if not st["seq"]:
+        raise ValueError(POOL_UNSET)
     cur = st["current"]
     action = cur["action"]
     if action == "decider":

@@ -139,6 +139,25 @@ def test_a_discord_error_body_is_not_a_500(client, monkeypatch):
     assert "discord_id" not in r.headers.get("set-cookie", "")
 
 
+@pytest.mark.parametrize("step", ["token", "profile"])
+def test_discord_unreachable_during_sign_in_is_not_a_500(client, monkeypatch, step):
+    import httpx
+
+    async def token(_request):
+        if step == "token":
+            raise httpx.ConnectError("connection refused")
+        return {"access_token": "t"}
+
+    async def get(path, token=None):
+        raise httpx.ConnectTimeout("timed out")
+
+    monkeypatch.setattr(auth_routes.auth.oauth.discord, "authorize_access_token", token)
+    monkeypatch.setattr(auth_routes.auth.oauth.discord, "get", get)
+    r = client.get("/auth/callback", follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"].endswith("/me?signin=failed")
+    assert "Discord sign-in did not complete" in client.get(r.headers["location"]).text
+
+
 # ── form integers ────────────────────────────────────────────────────────
 @pytest.mark.parametrize("raw", ["x", "1.5", "\u0663", ""])
 def test_station_sort_order_junk_is_zero_not_a_500(raw):

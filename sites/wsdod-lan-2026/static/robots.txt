@@ -7,3 +7,5 @@ Disallow: /invite/
 Disallow: /login
 Disallow: /logout
 Disallow: /me
+
+Sitemap: https://dodworldseries.com/sitemap.xml

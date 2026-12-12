@@ -93,9 +93,26 @@ def test_the_live_group_plan_never_books_more_matches_than_servers(record, monke
 
 
 # ── the map pool ─────────────────────────────────────────────────────────
-def test_with_no_pool_recorded_the_2026_list_stands(record):
-    assert S.map_pool() == S.COMP_MAPS
-    assert veto.pool_maps() == S.COMP_MAPS and mapskip.pool_maps() == S.COMP_MAPS
+def test_with_no_pool_recorded_no_list_is_offered(record):
+    assert S.map_pool() == []
+    assert veto.pool_maps() == [] and mapskip.pool_maps() == []
+
+
+def _settled_rules(client, fake_db):
+    fake_db.add("FROM lan_schedule m JOIN lan_teams t ON t.id = m.team_a_id", None)
+    page = client.get("/rules").text
+    return page.split('id="map-pool"', 1)[1].split("</div></div>", 1)[0]
+
+
+def test_with_no_pool_the_rules_say_it_is_to_be_announced(client, record, fake_db):
+    row = _settled_rules(client, fake_db)
+    assert "Map pool to be announced" in row and "harrington" not in row
+
+
+def test_a_recorded_pool_is_listed_on_the_rules(client, record, fake_db):
+    record["map_pool"] = "dod_flash,dod_anzio"
+    row = _settled_rules(client, fake_db)
+    assert "flash, anzio" in row and "to be announced" not in row
 
 
 def test_the_editions_pool_replaces_it_in_order_without_the_dod_prefix(record):
@@ -109,4 +126,4 @@ def test_an_unreadable_record_keeps_every_reader_working(fake_db):
     def boom(_p):
         raise RuntimeError("down")
     fake_db.add("FROM lan_editions WHERE edition=%s", boom)
-    assert S.map_pool() == S.COMP_MAPS and stations.capacity() == 9
+    assert S.map_pool() == [] and stations.capacity() == 9

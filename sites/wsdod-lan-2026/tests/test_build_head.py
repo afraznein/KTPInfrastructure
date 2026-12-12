@@ -98,6 +98,7 @@ def test_robots_txt_ships_and_keeps_crawlers_off_staff_and_sign_in_paths(dist):
     rules = [line.split(":", 1)[1].strip() for line in robots.splitlines() if line.startswith("Disallow:")]
     assert {"/admin", "/api/", "/invite/", "/login"} <= set(rules)
     assert "/" not in rules and "" not in rules
+    assert "Sitemap: https://dodworldseries.com/sitemap.xml" in robots.splitlines()
 
 
 def test_the_register_link_needs_no_script_and_no_page_carries_a_noscript(dist):
