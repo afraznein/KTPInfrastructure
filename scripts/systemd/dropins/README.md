@@ -73,3 +73,32 @@ about. A unit whose stdout is its report keeps its own record under its `StateDi
 [`../../../docs/runbooks/UNIT_RUN_RECORDS.md`](../../../docs/runbooks/UNIT_RUN_RECORDS.md) has the
 convention and the one unit-file line (`TimeoutStartSec=`) without which a wedged `Type=oneshot`
 never fails and so never reaches either path.
+
+## `10-after-time-sync.conf`: wait for a synced clock at boot
+
+Not an alert drop-in. The Xen host starts this VM's emulated RTC on US Eastern time and the guest
+reads it as UTC, so every boot runs 4 h (EDT) or 5 h (EST) slow until chrony steps the clock, about
+8 s in. Anything that started first stamps its log lines, rows and `ActiveEnterTimestamp` hours
+early. The real fix is the provider setting the domain's RTC to UTC; this is the guest-side guard.
+
+Each of these units gets `Wants=` + `After=time-sync.target`. That only means *synced* once
+`chrony-wait.service` is enabled: it runs `chronyc waitsync` until the remaining correction is under
+0.1 s and gives up at `TimeoutStartSec=180`. A give-up still reaches the target and these units
+start anyway, because nothing here uses `Requires=`. Calendar timers already order after
+`time-sync.target` on their own, so they need no drop-in.
+
+```bash
+sudo systemctl enable chrony-wait.service    # without this the drop-ins order against nothing
+```
+
+Install with `install -m 644`, not a `cp` from a Windows mount: systemd warns about an executable
+drop-in.
+
+Verify at the next boot:
+
+```bash
+systemctl show mysql -p After --value | tr ' ' '\n' | grep -c time-sync.target   # 1
+journalctl -b -u chrony-wait -o short-iso --no-pager                              # finished, not timed out
+journalctl -b -u chrony | grep -E 'wrong by|stepped'                              # the step time
+systemctl show mysql -p ActiveEnterTimestamp                                      # after the step
+```

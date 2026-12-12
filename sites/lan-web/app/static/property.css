@@ -74,7 +74,7 @@ section { padding: 40px 0 0; }
 
 
 .field { margin-bottom: 18px; }
-.field label {
+.field label, .field .field-label {
   display: block; font-size: var(--text-sm); font-weight: 400;
   color: var(--foreground); margin-bottom: 8px;
 }

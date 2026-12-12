@@ -15,11 +15,13 @@ StateDirectory=ktp-weekly-outliers
 # where a half scored at or above --alert-z. Exit 2 (no official halves) and a crash leave
 # last week's latest.md in place, and copying that under today's date re-dated a stale
 # report as this week's. Only the records wrapper sees that run now, which is correct.
-ExecStart=/usr/local/bin/ktp-run-record.sh /bin/sh -c '/usr/local/bin/weekly_outliers.py --out /var/lib/ktp-weekly-outliers/latest.md --tsv /var/lib/ktp-weekly-outliers/latest.tsv; rc=$?; case $rc in 0|1) cp /var/lib/ktp-weekly-outliers/latest.md "/var/lib/ktp-weekly-outliers/week-$(date +%%F).md" ;; esac; exit $rc'
+ExecStart=/usr/local/bin/ktp-run-record.sh /bin/sh -c '/usr/local/bin/weekly_outliers.py --out /var/lib/ktp-weekly-outliers/latest.md --tsv /var/lib/ktp-weekly-outliers/latest.tsv --cache /var/lib/ktp-weekly-outliers/detail-cache.tsv; rc=$?; case $rc in 0|1) cp /var/lib/ktp-weekly-outliers/latest.md "/var/lib/ktp-weekly-outliers/week-$(date +%%F).md" ;; esac; exit $rc'
 # Weekly, so the whole season of runs is ~57 files at the default horizon.
 # Type=oneshot disables the start timeout BY DEFAULT: without this line a report wedged on
 # MySQL never fails, never fires OnFailure and leaves nothing. It pages the whole season's
 # halves and z-scores them, so this is generous on purpose.
+# The first run after --cache was added reads the whole season's detail; later runs read
+# only matches not yet cached, and a killed run keeps every batch it finished.
 TimeoutStartSec=30min
 # Exits 1 when a half scores at or above the alert threshold. That fails the unit, which
 # fires the existing ktp-systemd-alert OnFailure wiring -- the same delivery path as

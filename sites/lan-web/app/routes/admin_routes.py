@@ -749,10 +749,14 @@ async def player_delete(request: Request):
     if pid is None:
         raise HTTPException(400, "A player id is required.")
     prior = db.query_one(
-        "SELECT display_name, steam_id, discord_id, paid_at FROM lan_players "
+        "SELECT display_name, steam_id, discord_id, paid_at, team_id, is_captain FROM lan_players "
         "WHERE id=%s AND edition=%s", (pid, settings.edition))
     if prior is None:  # nothing to delete; a row here asserts a change that never happened
         return RedirectResponse(request.url_for("admin_rosters"), status_code=303)
+    if prior.get("is_captain") and db.query_one(
+            "SELECT 1 FROM lan_players WHERE team_id=%s AND edition=%s AND id<>%s LIMIT 1",
+            (prior.get("team_id"), settings.edition, pid)):
+        raise HTTPException(400, "That player is the captain. Make another player captain first.")
     db.execute_all([
         ("DELETE FROM lan_players WHERE id=%s AND edition=%s", (pid, settings.edition)),
         admin_audit.stmt_request(request, "player_delete", f"player:{pid}",

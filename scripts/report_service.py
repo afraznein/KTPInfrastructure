@@ -342,13 +342,14 @@ def since_arg(value: str) -> str:
     return value
 
 
-def latest_publishable_reports(db: LocalMysql, since: str) -> list[dict]:
-    """Latest publishable report per in-season match: one with an official-type
-    half that started on or after `since`. Without this, a report written outside
-    generate's discovery (an explicit match id, a manual test) is pooled into the
-    season aggregates."""
+def _latest_publishable_in_scope(db: LocalMysql, since: str,
+                                 column: str) -> list[str]:
+    """`column` of the latest publishable report per in-season match: one with
+    an official-type half that started on or after `since`. Without this, a
+    report written outside generate's discovery (an explicit match id, a manual
+    test) is pooled into the season aggregates."""
     out = db.sql(
-        f"SELECT {match_scope_columns('r')}, r.report "
+        f"SELECT {match_scope_columns('r')}, {column} "
         "FROM ktp_match_reports r "
         "JOIN (SELECT match_id, MAX(id) AS id FROM ktp_match_reports "
         "      WHERE publishable = 1 GROUP BY match_id) latest "
@@ -358,14 +359,108 @@ def latest_publishable_reports(db: LocalMysql, since: str) -> list[dict]:
     for ln in out.splitlines()[1:]:
         if not ln.strip():
             continue
-        start, official, body = ln.split("\t", 2)
+        start, official, value = ln.split("\t", 2)
         verdict = classify(start, official, since)
         if verdict == IN_SCOPE:
-            kept.append(json.loads(body))
+            kept.append(value)
         else:
             held[verdict] = held.get(verdict, 0) + 1
     print_held(held, since)
     return kept
+
+
+def latest_publishable_ids(db: LocalMysql, since: str) -> list[int]:
+    """Ids of the reports aggregate pools, in the order it pools them. Reads no
+    report body, so it is cheap enough to run on every tick."""
+    return [int(v) for v in _latest_publishable_in_scope(db, since, "r.id")]
+
+
+def latest_publishable_reports(db: LocalMysql, since: str) -> list[dict]:
+    """Same set as latest_publishable_ids, bodies parsed, in one query."""
+    return [json.loads(v)
+            for v in _latest_publishable_in_scope(db, since, "r.report")]
+
+
+FETCH_CHUNK = 200
+
+
+def fetch_reports(db: LocalMysql, ids: list[int]) -> list[dict]:
+    """Report bodies for `ids`, returned in the order of `ids`.
+
+    The order is load-bearing: build_aggregates breaks sort ties by first
+    appearance, so a reordered list can change the payload sha."""
+    bodies: dict[int, str] = {}
+    for at in range(0, len(ids), FETCH_CHUNK):
+        chunk = ids[at:at + FETCH_CHUNK]
+        out = db.sql(
+            "SELECT id, report FROM ktp_match_reports WHERE id IN ("
+            + ", ".join(str(int(i)) for i in chunk) + ")")
+        for ln in out.splitlines()[1:]:
+            if not ln.strip():
+                continue
+            rid, body = ln.split("\t", 1)
+            bodies[int(rid)] = body
+    missing = [i for i in ids if i not in bodies]
+    if missing:
+        raise RuntimeError(f"reports vanished between reads: {missing[:10]}")
+    return [json.loads(bodies[i]) for i in ids]
+
+
+# Bump when the marker's inputs change shape, so an old marker cannot match.
+AGGREGATE_MARKER_VERSION = "1"
+AGGREGATE_MARKER_NAME = "aggregate.marker"
+
+
+def aggregator_code_digest(scripts_dir: Path | None = None) -> str:
+    """sha256 over every module in scripts/, so a deploy that changes how
+    aggregates are built forces one full run. Coarser than the import graph on
+    purpose: an unrelated change costs one extra run, a missed one costs a
+    stale season."""
+    root = scripts_dir or Path(__file__).resolve().parent
+    h = hashlib.sha256()
+    for path in sorted(root.glob("*.py")):
+        h.update(path.name.encode("utf-8") + b"\0")
+        h.update(hashlib.sha256(path.read_bytes()).digest())
+    return h.hexdigest()
+
+
+def aggregate_marker(ids: list[int], since: str, code_digest: str) -> str:
+    """Everything the aggregate output is a function of, short of the bodies.
+    Report rows are append-only, so a changed or new report is a new id."""
+    h = hashlib.sha256()
+    h.update(f"v{AGGREGATE_MARKER_VERSION}\n{since}\n{code_digest}\n"
+             .encode("utf-8"))
+    h.update(",".join(str(i) for i in ids).encode("ascii"))
+    return h.hexdigest()
+
+
+def marker_path(state_dir: str | None) -> Path | None:
+    # systemd joins several StateDirectory= entries with ':'; ours is the first.
+    if not state_dir:
+        return None
+    return Path(state_dir.split(":", 1)[0]) / AGGREGATE_MARKER_NAME
+
+
+def read_marker(path: Path | None) -> str | None:
+    if path is None:
+        return None
+    try:
+        return path.read_text(encoding="ascii").strip() or None
+    except (OSError, UnicodeDecodeError):
+        return None
+
+
+def write_marker(path: Path | None, marker: str) -> None:
+    """Best effort: a marker that cannot be written only costs a full run."""
+    if path is None:
+        return
+    tmp = path.with_name(path.name + ".tmp")
+    try:
+        tmp.write_bytes(marker.encode("ascii") + b"\n")
+        os.replace(tmp, path)
+    except OSError as exc:
+        print(f"WARNING: could not record the aggregate marker at {path}: "
+              f"{exc}; the next tick will run in full")
 
 
 def explicit_scope_warnings(db: LocalMysql, match_ids: list[str]) -> list[str]:
@@ -660,10 +755,21 @@ def build_aggregates(reports: list[dict]) -> dict[str, dict]:
 
 def cmd_aggregate(args: argparse.Namespace) -> int:
     db = LocalMysql()
-    reports = latest_publishable_reports(db, args.since)
-    if not reports:
+    ids = latest_publishable_ids(db, args.since)
+    if not ids:
         print("no publishable reports; nothing to aggregate")
         return 0
+    path = marker_path(getattr(args, "state_dir", None))
+    marker = aggregate_marker(ids, args.since, aggregator_code_digest())
+    if path is None:
+        print("no state directory: aggregating in full every run")
+    elif getattr(args, "force", False):
+        print("--force: aggregating in full")
+    elif read_marker(path) == marker:
+        print(f"inputs unchanged since the last aggregate ({len(ids)} reports); "
+              "nothing to do")
+        return 0
+    reports = fetch_reports(db, ids)
     from datetime import datetime, timezone
     generated_at = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
     for kind, payload in build_aggregates(reports).items():
@@ -691,6 +797,7 @@ def cmd_aggregate(args: argparse.Namespace) -> int:
         )
         print(f"  {kind}: wrote revision {int(last_rev) + 1} "
               f"({payload['source_report_count']} reports)")
+    write_marker(path, marker)
     return 0
 
 
@@ -787,6 +894,13 @@ def main(argv: list[str] | None = None) -> int:
     # its floor pools pre-season test reports into the published season.
     agg.add_argument("--since", type=since_arg, required=True,
                      help="only pool reports whose match start_time >= this")
+    agg.add_argument("--state-dir", default=os.environ.get("STATE_DIRECTORY"),
+                     help="where the last run's input marker is kept; a run "
+                          "whose inputs match it reads no report body. "
+                          "Default: $STATE_DIRECTORY (systemd StateDirectory=). "
+                          "Unset: every run is a full run")
+    agg.add_argument("--force", action="store_true",
+                     help="aggregate in full even if the inputs are unchanged")
     imp = sub.add_parser("import-mmr",
                          help="insert a prebuilt mmr_openskill payload built by CI")
     imp.add_argument("payload", type=Path,

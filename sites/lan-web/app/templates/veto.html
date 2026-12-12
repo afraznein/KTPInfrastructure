@@ -1,6 +1,8 @@
-{% extends "base.html" %}
+{#- Event-day page: staff get it inside the staff shell, everyone else the public page. -#}
+{% extends "admin_base.html" if is_admin else "base.html" %}
 {% block title %}Map veto · {{ edition_name() }} · WSDoD{% endblock %}
-{% block content %}
+{% block content %}{% if is_admin %}{{ super() }}{% else %}{{ self.staff_body() }}{% endif %}{% endblock %}
+{% block staff_body %}
   <section class="chapter">
     <header class="chapter-head">
       <h1 class="chapter-title">Map veto: {{ st.label }}{% if st.ready %}, {{ st.ts_name }} v {{ st.ls_name }}{% endif %}</h1>
