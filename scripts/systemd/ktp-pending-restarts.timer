@@ -1,0 +1,12 @@
+# Not installed by this file; install steps are in the PR that adds it.
+[Unit]
+Description=Daily check for deferred service restarts on the data server
+
+[Timer]
+# apt-daily-upgrade fires at 06:00 with up to an hour of jitter, so 08:00 ET sees that morning's upgrades.
+OnCalendar=*-*-* 08:00:00 America/New_York
+RandomizedDelaySec=300
+Persistent=true
+
+[Install]
+WantedBy=timers.target

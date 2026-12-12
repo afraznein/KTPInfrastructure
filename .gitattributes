@@ -60,6 +60,8 @@ requirements.txt text eol=lf
 *.rules text eol=lf
 # GRUB fixtures are parsed by bash/awk in tests; a CRLF line breaks the menu and grubenv parsing.
 tests/fixtures/grub_default_kernel/** text eol=lf
+# Captured rsync listings are read by bash in tests; a CRLF line puts \r on every file name.
+tests/fixtures/backup_watchdog/** text eol=lf
 
 # Entries live one file per change in changelog.d/ precisely because every PR
 # used to insert its section at the same offset under `## [Unreleased]`, which
@@ -86,3 +88,4 @@ scripts/data/*.txt text eol=lf
 build/lane-b/gamedll/*.so binary
 # new_bot waypoint files are packed binary; the generated one must stay byte-identical to `encode`.
 *.wpt binary
+ops/data-server/policy-rc.d/policy-rc.d text eol=lf

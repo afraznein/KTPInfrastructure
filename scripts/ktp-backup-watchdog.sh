@@ -23,7 +23,7 @@ BACKUP_DIR="${KTP_BACKUP_DIR:-/opt/backups}"
 CONF="${KTP_BACKUP_RELAY_CONF:-/etc/ktp/discord-relay.conf}"
 OFFSITE_CONF="${KTP_OFFSITE_CONF:-/etc/ktp/offsite.conf}"
 OFFSITE_TIMEOUT="${KTP_OFFSITE_CHECK_TIMEOUT:-300}"
-MAX_AGE_HOURS=192          # weekly schedule + 24h grace
+MAX_AGE_HOURS="${KTP_BACKUP_MAX_AGE_HOURS:-192}"   # weekly schedule + 24h grace
 DATABASES="hlstatsx hlstatsx_lan ktp_lan"
 
 problems=()
@@ -109,33 +109,50 @@ else
         done
     done
 
-    # Shell-less targets (the storage box) cannot run `[ -f ]`, so rsync's own dry-run
-    # compares the newest dumps: any itemized file line is missing or differs in size/mtime.
+    # Shell-less targets (the storage box) cannot run `[ -f ]`: list the directory and judge each
+    # newest dump by presence, size and mtime. Not `rsync -ani`, whose itemize lines include
+    # permission-only differences (644 there, 600 here), which read as missing dumps.
     if [ -n "${KTP_OFFSITE_RSYNC_HOSTS:-}" ]; then
         rsync_dir="${KTP_OFFSITE_RSYNC_DB_DIR:-${KTP_OFFSITE_DB_DIR:-}}"
-        newest_list=$(mktemp)
-        for db in $DATABASES; do
-            newest=$(ls -t "$BACKUP_DIR"/${db}_[0-9]*.sql.gz 2>/dev/null | head -1)
-            [ -n "$newest" ] && basename "$newest" >> "$newest_list"
-        done
         if [ -z "${KTP_OFFSITE_RSYNC_RSH:-}" ] || [ -z "$rsync_dir" ]; then
             problems+=("rsync-only offsite targets are configured without KTP_OFFSITE_RSYNC_RSH or a destination dir, so their copies were NOT checked.")
-        elif [ -s "$newest_list" ]; then
+        else
             for H in $KTP_OFFSITE_RSYNC_HOSTS; do
-                out=$(timeout --kill-after=10 "$OFFSITE_TIMEOUT" rsync -ani -e "$KTP_OFFSITE_RSYNC_RSH" \
-                      --files-from="$newest_list" "$BACKUP_DIR/" "$H:$rsync_dir/" 2>&1)
+                out=$(timeout --kill-after=10 "$OFFSITE_TIMEOUT" rsync --list-only -e "$KTP_OFFSITE_RSYNC_RSH" \
+                      "$H:$rsync_dir/" 2>&1)
                 rc=$?
                 if [ "$rc" -ne 0 ]; then
                     problems+=("Offsite target \`${H##*@}\` (rsync-only) did not answer (rsync exit $rc) -- cannot confirm the newest dumps arrived.")
                     continue
                 fi
-                while read -r _item name; do
-                    [ -n "${name:-}" ] || continue
-                    problems+=("Newest dump \`$name\` is missing or incomplete on \`${H##*@}\`.")
-                done <<< "$(printf '%s\n' "$out" | grep -E '^[<>ch.*][fL]' || true)"
+                declare -A remote=()
+                while read -r perms rsize rday rtime rname; do
+                    case "$perms" in -*) ;; *) continue ;; esac   # regular files only
+                    [ -n "${rname:-}" ] || continue
+                    # Size carries digit separators (2,015,175,193); the time is client-local.
+                    repoch=$(date -d "${rday//\//-} $rtime" +%s 2>/dev/null) || repoch=""
+                    remote["$rname"]="${rsize//[^0-9]/} $repoch"
+                done <<< "$out"
+                for db in $DATABASES; do
+                    newest=$(ls -t "$BACKUP_DIR"/${db}_[0-9]*.sql.gz 2>/dev/null | head -1)
+                    [ -n "$newest" ] || continue   # already reported by check 2
+                    base=$(basename "$newest")
+                    if [ -z "${remote[$base]+x}" ]; then
+                        problems+=("Newest dump \`$base\` is NOT on \`${H##*@}\`.")
+                        continue
+                    fi
+                    read -r rsize repoch <<< "${remote[$base]}"
+                    lsize=$(stat -c %s "$newest")
+                    lepoch=$(stat -c %Y "$newest")
+                    if [ "$rsize" != "$lsize" ]; then
+                        problems+=("Newest dump \`$base\` on \`${H##*@}\` is ${rsize} bytes, here ${lsize} -- incomplete or a different file.")
+                    elif [ -z "$repoch" ] || [ $(( repoch > lepoch ? repoch - lepoch : lepoch - repoch )) -gt 1 ]; then
+                        problems+=("Newest dump \`$base\` on \`${H##*@}\` has mtime $(date -d "@${repoch:-0}" '+%F %T' 2>/dev/null), here $(date -d "@$lepoch" '+%F %T') -- not the copy taken here.")
+                    fi
+                done
+                unset remote
             done
         fi
-        rm -f "$newest_list"
     fi
 fi
 

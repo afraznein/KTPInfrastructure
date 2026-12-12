@@ -1,0 +1,3 @@
+.f...p..... hlstatsx_20261206_030001.sql.gz
+.f...p..... hlstatsx_lan_20261206_030001.sql.gz
+.f...p..... ktp_lan_20261206_030001.sql.gz
