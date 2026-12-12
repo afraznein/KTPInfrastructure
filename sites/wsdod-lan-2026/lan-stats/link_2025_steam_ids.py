@@ -42,8 +42,9 @@ SOURCE_NOTE = [
     "different name from the roster and were matched as aliases on the same team:",
     "chi = ihc and paintball = pb (Under), taylor = rolyat (G.SKILL), ryanemo = omenayr",
     "and JaGGoN = LaNGoN (Thunder). Three more differ only by a trailing character:",
-    "hildebrand?, ProstaR!, hypnotik_. Khoi is rostered on NoGo and played for",
-    "Leftovers. Miller's SteamID was cut off the roster paste, so his rows carry null.",
+    "hildebrand?, ProstaR!, hypnotik_. Khoi was entered on NoGo's roster but filled",
+    "in for Leftovers after a last-minute withdrawal, so the sheet has him there.",
+    "Miller's SteamID was cut off the roster paste, so his rows carry null.",
 ]
 
 
