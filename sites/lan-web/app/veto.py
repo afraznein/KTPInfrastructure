@@ -122,7 +122,8 @@ def act(mkey: str, by_discord, mapname, side):
         raise ValueError("This veto isn't ready yet.")
     if st["complete"]:
         raise ValueError("This veto is already complete.")
-    if not st["seq"]:
+    # Not complete and no step to take: the sequence is empty because the pool is.
+    if not st.get("current"):
         raise ValueError(POOL_UNSET)
     cur = st["current"]
     action = cur["action"]

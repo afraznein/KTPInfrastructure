@@ -16,7 +16,7 @@
       <div class="pending-note">This match format doesn't use a map veto.</div>
       {% elif not st.ready %}
       <div class="pending-note">Both teams must be decided before the veto can start. Check back once the feeding matches are final.</div>
-      {% elif not st.seq %}
+      {% elif not st.complete and not st.current %}
       <div class="pending-note" id="pool-unset">The map pool has not been announced yet, so the veto cannot start.</div>
       {% else %}
 
