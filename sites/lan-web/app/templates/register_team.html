@@ -70,7 +70,7 @@
   {% if not reg.open %}
   <div class="note-box">{{ reg.reason }}</div>
   {% elif cap_reached %}
-  <div class="note-box">Registration is full.</div>
+  {% with cap = reg.team_cap %}{% include "_field_full.html" %}{% endwith %}
   {% else %}
   <div class="panel measure">
     <div class="head">Your team</div>

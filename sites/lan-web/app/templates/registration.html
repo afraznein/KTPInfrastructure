@@ -5,6 +5,7 @@
 {% block description %}Register a team for {{ edition_name() }} at the World Series of Day of Defeat.{% endblock %}
 {% block content %}
 <div class="narrow reg-page">
+{% set full = reg.team_cap and taken >= reg.team_cap %}
 <header class="page-heading">
   <h1>Register a team</h1>
   {% if mine %}
@@ -16,6 +17,8 @@
     {% if reg.team_cap %}{{ taken }} of {{ reg.team_cap }} places taken{% else %}{{ taken }} team{{ '' if taken == 1 else 's' }} registered{% endif %}{% if pending %}, {{ pending }} of them waiting for staff approval{% endif %}.</p>
   {% if mine %}
   <p class="reg-act"><a class="btn" href="{{ url_for('register_team') }}">Manage registration</a></p>
+  {% elif reg.open and full %}
+  {% with cap = reg.team_cap %}{% include "_field_full.html" %}{% endwith %}
   {% elif reg.open %}
   <p class="reg-act"><a class="btn" href="{{ url_for('register_team') }}">Register a team</a>
     <span class="reg-alt">No team? <a href="{{ url_for('free_agents') }}">List yourself as a free agent</a></span></p>
