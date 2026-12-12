@@ -465,7 +465,7 @@ async def register_hand_over(request: Request):
             notify.notify_user, to["discord_id"],
             f"**{notify.md(mine['display_name'])}** made you captain of "
             f"**{notify.md(mine['team_name'])}** for {config.edition_name(settings)}. "
-            f"Manage the team at {request.url_for('register_team')}")
+            f"Manage the team at {common.discord_url(request, 'register_team')}")
     return RedirectResponse(request.url_for("register_team"), status_code=303)
 
 

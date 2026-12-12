@@ -1,0 +1,25 @@
+--- a/lan-web
++++ b/lan-web
+@@ -1,9 +1,22 @@
++# http context (this file is included inside http{}). Its own log for the nightly traffic
++# count: no query string ($uri), and only the referrer's host, so no OAuth code, SteamID
++# return or invite link from a referring page reaches the disk. ?src= is kept on its own.
++map $http_referer $lanweb_referer_host {
++    default "";
++    "~*^[a-z][a-z0-9+.-]*://(?:[^/?#@]*@)?([^/?#:]+)" $1;
++}
++log_format lanweb_insights '$time_iso8601 $remote_addr "$request_method $uri" $status '
++                           '$body_bytes_sent "$arg_src" "$lanweb_referer_host" '
++                           '"$http_user_agent" "$host"';
++
+ server {
+     server_name dodworldseries.com www.dodworldseries.com;
+ 
+     # demo/photo uploads (demos capped 250M in-app)
+     client_max_body_size 300M;
+ 
++    access_log /var/log/nginx/dodworldseries.access.log lanweb_insights;
++
+     # canonicalize www -> apex (keeps OAuth cookie/redirect on one host)
+     if ($host = www.dodworldseries.com) { return 301 https://dodworldseries.com$request_uri; }
+ 

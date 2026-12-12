@@ -56,7 +56,7 @@ def test_the_new_captain_is_told_with_a_link(client, sdb, team, dms):
     assert post(client, "/register/captain", player_id=str(team["player"])).status_code == 303
     assert len(dms) == 1
     did, text = dms[0]
-    assert did == PLAYER and "made you captain of **Alpha**" in text and "/register" in text
+    assert did == PLAYER and "made you captain of **Alpha**" in text and "/register?src=discord" in text
 
 
 def test_a_hand_over_that_did_not_land_tells_nobody(client, sdb, team, dms, monkeypatch):
@@ -95,13 +95,13 @@ def staff(client, fake_db, monkeypatch):
 def test_opening_the_seeding_vote_tells_each_seedable_captain(staff, fake_db):
     assert staff.post("/admin/poll/open", follow_redirects=False).status_code == 303
     (ids, text), = staff.sent
-    assert ids == [7, 9] and "seeding vote" in text and "/poll" in text
+    assert ids == [7, 9] and "seeding vote" in text and "/poll?src=discord" in text
 
 
 def test_opening_the_map_skip_vote_tells_each_captain_in_the_field(staff, fake_db):
     assert staff.post("/admin/mappoll/open", follow_redirects=False).status_code == 303
     (ids, text), = staff.sent
-    assert ids == [7] and "map-skip vote" in text and "/mappoll" in text
+    assert ids == [7] and "map-skip vote" in text and "/mappoll?src=discord" in text
 
 
 @pytest.mark.parametrize("path,key", [("/admin/poll/open", "poll_open"),

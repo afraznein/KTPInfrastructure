@@ -8,7 +8,7 @@ from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.sessions import SessionMiddleware
 
-from . import caching, errors, legacy_editions, security, site_gate, uploads
+from . import caching, errors, legacy_editions, security, site_gate, source_tags, uploads
 from .routes import report_routes, rules_routes, terms_routes
 from .config import edition_label, secret_key_problem, settings
 from .routes import (admin_routes, api_routes, auth_routes, bracket_routes,
@@ -16,7 +16,7 @@ from .routes import (admin_routes, api_routes, auth_routes, bracket_routes,
                      mappoll_routes, match_routes, placements_routes, poll_routes, public,
                      registration_routes, schedule_routes, stations_routes, steam_routes,
                      veto_routes)
-from .routes import announcement_routes, identity_routes, paid_routes
+from .routes import announcement_routes, identity_routes, insights_routes, paid_routes
 
 _key_problem = secret_key_problem(settings)
 if _key_problem:
@@ -36,6 +36,7 @@ app = FastAPI(title=f"WSDoD LAN {settings.edition_name or edition_label(settings
 errors.install(app)
 app.add_middleware(security.NoSniffMiddleware)
 app.add_middleware(legacy_editions.LegacyEditionRedirectMiddleware)
+app.add_middleware(source_tags.SourceTagRedirectMiddleware)
 
 # Session cookie carries the Discord identity + OAuth state. Secure-only in prod
 # (TLS terminated at nginx); lax so the OAuth top-level redirect carries it back.
@@ -90,6 +91,7 @@ app.include_router(steam_routes.router)
 app.include_router(match_routes.router)
 app.include_router(report_routes.router)
 app.include_router(admin_routes.router)
+app.include_router(insights_routes.router)
 app.include_router(terms_routes.router)
 app.include_router(rules_routes.router)
 app.include_router(paid_routes.router)
