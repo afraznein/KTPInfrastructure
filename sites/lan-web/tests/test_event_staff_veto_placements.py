@@ -76,3 +76,21 @@ def test_the_public_champion_is_a_brass_name_with_a_plain_label(client, drawn, f
     assert '<span class="pl-champ-label">Champion</span> <span class="pl-champ-name">Staff 1</span>' in html
     assert "CHAMPION" not in html and "<style" not in html
     assert not any(h in CSS.read_text(encoding="utf-8") for h in HEX)
+
+
+def test_staff_get_the_veto_inside_the_staff_shell(client, page):
+    sign_in(client, STAFF, "staff")
+    r = client.get(f"/veto/{MKEY}")
+    assert r.status_code == 200
+    assert 'class="staff-shell"' in r.text and '<nav class="staffnav"' in r.text
+    main = r.text[r.text.index('<div class="staff-main">'):]
+    assert "/admin/veto/QF1/reset" in main  # the staff tools sit in the shell's body
+    assert len(re.findall(r"<h1[^>]*>", r.text)) == 1
+
+
+def test_a_captain_gets_the_veto_without_the_shell(client, page):
+    sign_in(client, CAPTAIN, "cap")
+    r = client.get(f"/veto/{MKEY}")
+    assert r.status_code == 200 and "Your turn: ban a map" in r.text  # control: the page rendered
+    assert "staff-shell" not in r.text and "staffnav" not in r.text
+    assert len(re.findall(r"<h1[^>]*>", r.text)) == 1

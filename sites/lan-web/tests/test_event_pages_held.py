@@ -18,6 +18,8 @@ def _no_roster_minimum(monkeypatch):
     """These fields are teams without players; the seeding minimum is held in test_roster_window."""
     from app import registration
     monkeypatch.setattr(registration, "min_roster", lambda: 0)
+    # /teams' waiting list reads the staff log, which these fields do not carry.
+    monkeypatch.setattr(registration, "waiting_teams", lambda: [])
 
 HELD = ["/schedule", "/bracket", "/placements", "/awards", "/gallery", "/demos"]
 # Schedule and Playoffs share one head and say when the schedule will exist.

@@ -33,6 +33,7 @@ def pages(client, fake_db, monkeypatch, cfg):
     fake_db.add("FROM lan_announcements", [])
     monkeypatch.setattr(reg, "public_teams", lambda: [])
     monkeypatch.setattr(reg, "pending_count", lambda: 0)
+    monkeypatch.setattr(reg, "waiting_teams", lambda: [])
     monkeypatch.setattr(reg, "team_count", lambda: 0)
     monkeypatch.setattr(reg, "seats", lambda: {"taken": 0, "total": 72, "full": False})
     monkeypatch.setattr(match_reports, "access", lambda request: (False, False))

@@ -174,9 +174,15 @@ def _text(resp):
 
 
 @pytest.mark.parametrize("path", ["/teams", "/checkin", "/demos"])
-def test_public_pages_list_no_pending_registration(client, field, path):
+def test_public_pages_list_no_pending_registration(client, sdb, field, path):
+    sdb.conn.execute("CREATE TABLE IF NOT EXISTS lan_admin_audit (id INTEGER PRIMARY KEY, action TEXT, target TEXT)")
     sched.materialize_matches()  # /demos shows the public a placeholder until the draw
-    text = _text(client.get(path))
+    html = client.get(path).text
+    if path == "/teams":  # listed only as waiting, with no roster or link
+        assert "Pending" in html.split('id="waiting-h"', 1)[1]
+        assert "captain " + str(field["pending"]) not in html
+        html = html.split('id="waiting-h"', 1)[0]
+    text = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", html))
     assert "Approved" in text
     assert "Staff 1" in text
     assert "Pending" not in text
