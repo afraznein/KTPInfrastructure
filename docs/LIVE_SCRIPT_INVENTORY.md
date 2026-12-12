@@ -271,7 +271,7 @@ DRIFT 1, TEMPLATED 1, EXTERNAL 5, MATCH 164 (11 of them RETIRED).
 
 <details><summary>113 files match the tip of their source</summary>
 
-- `/etc/needrestart/conf.d/50-ktp-no-auto-restart.conf` `8518a2da` = `KTPInfrastructure:ops/data-server/needrestart/conf.d/50-ktp-no-auto-restart.conf` @ `fe293f20db` SUPERSEDED (#1166 adds units; re-pin after install)
+- `/etc/needrestart/conf.d/50-ktp-no-auto-restart.conf` `a81208b8` = `KTPInfrastructure:ops/data-server/needrestart/conf.d/50-ktp-no-auto-restart.conf` @ `b01411c52b` (installed 2026-12-11 from `4506329c96` via ktp-install, read 2026-12-11)
 - `/home/hltvserver/hltv-wrapper.sh` `26f31b0a` = `KTPInfrastructure:scripts/hltv-wrapper.sh` @ `5df1d26d2a`
 - `/opt/hlstatsx/scripts/hlstats.pl` `1dfdb069` = `KTPHLStatsX:scripts/hlstats.pl` @ `b2b39a8655` (installed 2026-12-06, read 2026-12-06)
 - `/opt/lan-web/app/__init__.py` `50d47166` = `KTPInfrastructure:sites/lan-web/app/__init__.py` @ `400fc02df7` (new row; deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07)
@@ -344,7 +344,7 @@ DRIFT 1, TEMPLATED 1, EXTERNAL 5, MATCH 164 (11 of them RETIRED).
 - `/usr/local/bin/hltv-restart-all.sh` `976d7a7c` = `KTPInfrastructure:scripts/hltv-restart-all.sh` @ `0d56bb8235` (installed 2026-12-05, read 2026-12-06)
 - `/usr/local/bin/ktp-ac-retention.sh` `51db9c1b` = `KTPInfrastructure:scripts/ktp-ac-retention.sh` @ `0d56bb8235` (installed 2026-12-05, read 2026-12-06)
 - `/usr/local/bin/ktp-alert-routing.sh` `b0a0dd5b` = `KTPInfrastructure:scripts/ktp-alert-routing.sh` @ `90bbe10713`
-- `/usr/local/bin/ktp-backup-watchdog.sh` `f45a2d70` = `KTPInfrastructure:scripts/ktp-backup-watchdog.sh` @ `8a24f7ef3b` (installed 2026-12-05, read 2026-12-06); SUPERSEDED by this PR's dump-file check until it is installed and re-read on the host
+- `/usr/local/bin/ktp-backup-watchdog.sh` `2f022674` = `KTPInfrastructure:scripts/ktp-backup-watchdog.sh` @ `378333a881` (installed 2026-12-11 from `4506329c96` via ktp-install, read 2026-12-11)
 - `/usr/local/bin/ktp-corpus-integrity-guard` `244671a3` = `KTPInfrastructure:scripts/ktp-corpus-integrity-guard.sh` @ `e293313d56`
 - `/usr/local/bin/ktp-corpus-offsite.sh` `024385ce` = `KTPInfrastructure:scripts/ktp-corpus-offsite.sh` @ `061f221042`
 - `/usr/local/bin/ktp-credential-carrier-purge.sh` `d61fab69` = `KTPInfrastructure:scripts/ktp-credential-carrier-purge.sh` @ `3d69fe2a3d` (installed 2026-12-10 16:23 ET by `ktp-install` from `5119e2ecd4`, read 2026-12-11)
