@@ -447,7 +447,8 @@ def test_the_public_list_shows_only_this_editions_approved_teams(client, sdb, cf
     client.cookies.clear()
     page = client.get("/teams").text
     assert "StaffAdded" in page
-    assert "LastYear" not in page and "Pending" not in page
+    assert "LastYear" not in page
+    assert "Pending" not in page.split('id="waiting-h"', 1)[0]  # only in the waiting section
     # /registration is for signing up; it counts the field and links the list.
     page = client.get("/registration").text
     assert "StaffAdded" not in page and 'href="http://testserver/teams"' in page

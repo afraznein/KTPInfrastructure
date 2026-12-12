@@ -54,7 +54,7 @@
                 </form>
                 {% endif %}
                 <form method="post" action="{{ url_for('admin_player_delete') }}" style="display:inline;"
-                      data-confirm="Remove {{ p.display_name }} from {{ t.name }}?{% if p.is_captain %}&#10;&#10;They are the CAPTAIN: name another captain first or the team is left without one.{% endif %}&#10;&#10;Their paid mark goes with them.">
+                      data-confirm="Remove {{ p.display_name }} from {{ t.name }}?{% if p.is_captain %}&#10;&#10;They are the CAPTAIN: while anyone else is on the team, make one of them captain first.{% endif %}&#10;&#10;Their paid mark goes with them.">
                   <input type="hidden" name="player_id" value="{{ p.id }}"><button type="submit">Remove</button>
                 </form>
                 <details style="display:inline;">
