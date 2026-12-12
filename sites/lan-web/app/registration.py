@@ -460,10 +460,9 @@ def pending_count() -> int:
 
 def admin_teams() -> list[dict]:
     rows = db.query_all(
-        "SELECT t.id, t.name, t.tag, t.registered_by, t.registered_at, t.approved_at, t.approved_by, "
-        f"t.pending_name, t.pending_tag, t.pending_name_at, {sent_back_sql()} AS sent_back "
-        "FROM lan_teams t WHERE t.edition=%s "
-        "ORDER BY t.approved_at IS NOT NULL, t.registered_at, t.name",
+        "SELECT id, name, tag, registered_by, registered_at, approved_at, approved_by, "
+        f"pending_name, pending_tag, pending_name_at, {sent_back_sql('lan_teams')} AS sent_back "
+        "FROM lan_teams WHERE edition=%s ORDER BY approved_at IS NOT NULL, registered_at, name",
         (settings.edition,))
     for t in rows:
         t["players"] = players(t["id"])

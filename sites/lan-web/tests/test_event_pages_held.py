@@ -21,6 +21,14 @@ def _no_roster_minimum(monkeypatch):
     # /teams' waiting list reads the staff log, which these fields do not carry.
     monkeypatch.setattr(registration, "waiting_teams", lambda: [])
 
+
+@pytest.fixture(autouse=True)
+def _staff_log(request):
+    """The place count reads the staff log for sent-back teams; an empty one sends none back."""
+    if "sdb" in request.fixturenames:
+        request.getfixturevalue("sdb").conn.execute(
+            "CREATE TABLE IF NOT EXISTS lan_admin_audit (id INTEGER PRIMARY KEY, action TEXT, target TEXT)")
+
 HELD = ["/schedule", "/bracket", "/placements", "/awards", "/gallery", "/demos"]
 # Schedule and Playoffs share one head and say when the schedule will exist.
 PLACEHOLDER = {"/schedule": "The schedule is drawn once registration closes and teams are seeded.",

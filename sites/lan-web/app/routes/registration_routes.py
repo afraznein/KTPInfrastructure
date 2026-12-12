@@ -589,7 +589,7 @@ def admin_registration(request: Request):
                confirmed=sum(len(t["players"]) for t in teams),
                invited=sum(len(t["invites"]) for t in teams))
     ctx["is_master"] = auth.is_master_admin(request)
-    ctx["places"] = reg.team_count()
+    ctx["places"] = sum(1 for t in teams if not t.get("sent_back"))
     ctx["field_full"] = bool(status["team_cap"]) and ctx["places"] >= status["team_cap"]
     return templates.TemplateResponse(request, "admin_registration.html", ctx)
 
@@ -650,19 +650,19 @@ async def admin_registration_approve(request: Request):
     else:
         stmt = ("UPDATE lan_teams SET approved_at=NULL, approved_by=NULL WHERE id=%s AND edition=%s",
                 (tid, settings.edition))
-    action = "team_approve" if approve else "team_unapprove"
     old_new = ("approved" if not approve else "pending", "approved" if approve else f"pending: {why}")
     if needs_place:
         # Written only if the guarded approval above took effect.
         audit = admin_audit.guarded_stmt_request(
-            request, action, f"team:{tid}", *old_new, table="lan_teams",
+            request, "team_approve", f"team:{tid}", *old_new, table="lan_teams",
             where="id=%s AND edition=%s AND approved_by=%s AND approved_at IS NOT NULL",
             where_params=(tid, settings.edition, int(me)))
         db.execute_all([*reg.team_cap_lock(), stmt, audit])
         if not (reg.team(tid) or {}).get("approved_at"):
             return full()
     else:
-        db.execute_all([stmt, admin_audit.stmt_request(request, action, f"team:{tid}", *old_new)])
+        db.execute_all([stmt, admin_audit.stmt_request(
+            request, "team_approve" if approve else "team_unapprove", f"team:{tid}", *old_new)])
     edition = config.edition_name(settings)
     if approve:
         msg = (f"**{notify.md(t['name'])}** is approved for {edition} and now listed on the public "
