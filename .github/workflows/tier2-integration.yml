@@ -217,7 +217,7 @@ jobs:
       KTP_EXPECTED_MATCHHANDLER_VERSION: ${{ inputs.matchhandler_version || '' }}
       # The reviewed KTPMatchHandler commit. One value, read by the checkout AND
       # asserted by the build, so the build cannot certify a different tree.
-      KTP_MATCHHANDLER_SHA: d2b44daec083f9c77eaadac9b032afbdae3668d2
+      KTP_MATCHHANDLER_SHA: 61d2039e7fb069c3ce73cd6126e9dc9b86d1586a
 
     steps:
       # Pull-request code runs here. A root runner would hand it the whole data
