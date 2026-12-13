@@ -16,13 +16,7 @@ What this drives, on the runner's own serverfiles tree only:
   - an active block in audit mode (`ktp_resv_mode 1`), loaded through the
     test-mode `amx_ktp_test_resv_load` feed reader.
 
-What it does NOT reach: the pickup gate itself. `resv_gate` runs from the
-`.12man`/`.scrim` chat commands, their menus, and the go-live in `cmd_ready`.
-None of those is reachable from rcon for a 12man or scrim: the test-mode
-setup/advance rcons bypass `cmd_ready`, and `amx_ktp_testmatch` always drives
-`.ktp`, which the gate passes before it looks at any block. Proving "audit
-logs RESV_WOULD_REFUSE and still allows the pickup" needs a test-mode rcon in
-KTPMatchHandler that calls the gate for a given type and prints its answer.
+The pickup gate itself (`resv_gate`) is driven in test_reservations_gate.py.
 
 `ktp_resv_mode` is held at 0 while a file is in place, so a fake feed_url is
 never polled (a failed poll posts a stale-feed embed to the session relay that
