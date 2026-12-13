@@ -375,7 +375,7 @@ DRIFT 1, TEMPLATED 1, EXTERNAL 5, MATCH 204 (11 of them RETIRED).
 - `/opt/lan-web/app/routes/veto_routes.py` `2dd8bfbe` = `KTPInfrastructure:sites/lan-web/app/routes/veto_routes.py` @ `2beb56c87a` (deployed late 2026-12-12 ET from `5cb152d78c`, read the same night; new row)
 - `/opt/lan-web/app/rules_text.py` `bddc43c8` = `KTPInfrastructure:sites/lan-web/app/rules_text.py` @ `9f797049f5` (deployed late 2026-12-12 ET from `5cb152d78c`, read the same night; new row)
 - `/opt/lan-web/app/schedule.py` `293c1cd0` = `KTPInfrastructure:sites/lan-web/app/schedule.py` @ `d7c290e33d` (deployed late 2026-12-12 ET from `5cb152d78c`, read the same night)
-- `/opt/lan-web/app/security.py` `768fd074` = `KTPInfrastructure:sites/lan-web/app/security.py` @ `62c03e2cd8` (new row; deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07)
+- `/opt/lan-web/app/security.py` `768fd074` = `KTPInfrastructure:sites/lan-web/app/security.py` @ `62c03e2cd8` (new row; deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07) SUPERSEDED by the inline-style CSP change until the next lan-web deploy and a read on the host
 - `/opt/lan-web/app/seeding.py` `a9e3398f` = `KTPInfrastructure:sites/lan-web/app/seeding.py` @ `3f02161baa` (deployed 2026-12-10, read 2026-12-11)
 - `/opt/lan-web/app/sheet.py` `9b833f57` = `KTPInfrastructure:sites/lan-web/app/sheet.py` @ `f36b49e560` (new row; deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07)
 - `/opt/lan-web/app/site_gate.py` `bb2b4b00` = `KTPInfrastructure:sites/lan-web/app/site_gate.py` @ `d8ed5e7383`
@@ -386,7 +386,7 @@ DRIFT 1, TEMPLATED 1, EXTERNAL 5, MATCH 204 (11 of them RETIRED).
 - `/opt/lan-web/app/stations.py` `01951a8c` = `KTPInfrastructure:sites/lan-web/app/stations.py` @ `318171e49b` (deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07)
 - `/opt/lan-web/app/steam_openid.py` `c68f7ae4` = `KTPInfrastructure:sites/lan-web/app/steam_openid.py` @ `9f2b13d197` (new row; deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07)
 - `/opt/lan-web/app/team_exit.py` `808292fc` = `KTPInfrastructure:sites/lan-web/app/team_exit.py` @ `08aafe5862` (deployed 2026-12-10, read 2026-12-11)
-- `/opt/lan-web/app/templating.py` `adfd5d99` = `KTPInfrastructure:sites/lan-web/app/templating.py` @ `d7c290e33d` (deployed late 2026-12-12 ET from `5cb152d78c`, read the same night)
+- `/opt/lan-web/app/templating.py` `adfd5d99` = `KTPInfrastructure:sites/lan-web/app/templating.py` @ `d7c290e33d` (deployed late 2026-12-12 ET from `5cb152d78c`, read the same night) SUPERSEDED by the inline-style CSP change until the next lan-web deploy and a read on the host
 - `/opt/lan-web/app/terms.py` `781887b1` = `KTPInfrastructure:sites/lan-web/app/terms.py` @ `db7ddaddd2` (new row; deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07)
 - `/opt/lan-web/app/uploads.py` `37ce51ce` = `KTPInfrastructure:sites/lan-web/app/uploads.py` @ `2ad0119394` (new row; deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07)
 - `/opt/lan-web/app/veto.py` `d8cea009` = `KTPInfrastructure:sites/lan-web/app/veto.py` @ `f0aa6f2495` (deployed late 2026-12-12 ET from `5cb152d78c`, read the same night)

@@ -3,50 +3,6 @@
 {% block description %}Watch {{ edition_name() }} live: the broadcast, every server feed and what is on it.{% endblock %}
 {% block content %}
 
-<style>
-  /* Watch: the stream first, then the servers as one table. Red is only for "live". */
-  .watch-main { margin: 0 0 var(--space-10); }
-  .watch-main h2, .watch-servers h2 { margin: 0 0 var(--space-2); }
-  .watch-chan { font-size: var(--text-sm); font-weight: 400; color: var(--muted-foreground); margin-left: var(--space-2); }
-  .bcast-feature { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 0 0 var(--space-3); font-size: var(--text-base); }
-  .bcast-feature .bf-label { font-size: var(--text-xs); color: var(--destructive-ink); }
-  .bcast-feature .bf-score { padding: 0 6px; }
-  .bcast-screen { position: relative; aspect-ratio: 16 / 9; background: var(--muted); border: 1px solid var(--border); border-radius: var(--radius-xl); overflow: hidden; }
-  .bcast-screen > #twitch-embed,
-  .bcast-screen > #twitch-embed iframe { position: absolute; inset: 0; width: 100%; height: 100%; }
-  .bcast-standby { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; gap: var(--space-1); padding: var(--space-6); }
-  .bcast-standby .standby-stamp { font-size: var(--text-xl); font-weight: 700; color: var(--foreground); }
-  .bcast-standby .standby-note { color: var(--muted-foreground); }
-
-  .watch-servers .page-desc { margin-bottom: var(--space-4); }
-  .feed-status-line { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: var(--text-xs); color: var(--muted-foreground); margin: 0 0 var(--space-2); }
-  .feed-status-line .warn { color: var(--destructive-ink); }
-  .watch-table td { vertical-align: top; }
-  .watch-table .r { text-align: right; }
-  .feed-name { color: var(--foreground); font-weight: 700; }
-  .feed-connect { display: block; font-size: var(--text-xs); color: var(--muted-foreground); }
-  .feed-badge { display: inline-flex; align-items: center; gap: 6px; font-size: var(--text-xs); color: var(--muted-foreground); margin-left: var(--space-2); }
-  .feed-badge .lamp { width: 7px; height: 7px; border-radius: 50%; background: var(--border); }
-  .feed-card.on-air .feed-badge { color: var(--destructive-ink); }
-  .feed-card.on-air .feed-badge .lamp { background: var(--destructive); }
-  .feed-match .fm-label { display: block; font-size: var(--text-xs); color: var(--muted-foreground); }
-  .feed-match a, .bcast-feature a { color: inherit; }
-  .feed-score { white-space: nowrap; }
-  .feed-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); justify-content: flex-end; }
-  .copy-ack { font-size: var(--text-xs); color: var(--accent-ink); visibility: hidden; }
-  .copy-ack.show { visibility: visible; }
-  .report-list { list-style: none; margin: 0 0 var(--space-2); padding: 0; }
-  .report-list li { padding: var(--space-1) 0; border-bottom: 1px solid var(--border); }
-  .report-list .rl-map { font-size: var(--text-xs); color: var(--muted-foreground); }
-  @media (max-width: 640px) {
-    .watch-table thead { display: none; }
-    .watch-table, .watch-table tbody, .watch-table tr, .watch-table td { display: block; }
-    .watch-table tr { padding: var(--space-3) 0; border-bottom: 1px solid var(--border); }
-    .watch-table td { border: 0; padding: 2px 0; }
-    .watch-table .r { text-align: left; }
-    .feed-actions { justify-content: flex-start; padding-top: var(--space-2); }
-  }
-</style>
 
 {% macro side(s) %}{% if s.url %}<a href="{{ s.url }}">{{ s.name }}</a>{% else %}{{ s.name }}{% endif %}{% endmacro %}
 {% macro score(v) %}{{ v if v is not none else '–' }}{% endmacro %}

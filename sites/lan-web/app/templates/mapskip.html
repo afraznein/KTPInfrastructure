@@ -22,30 +22,30 @@
       {% endif %}
 
       {% if locked and show_results %}
-        <div class="pending-note" style="border-style:solid;border-color:var(--alert);">
-          <strong style="font-family:var(--stencil);letter-spacing:.14em;color:var(--alert);">LOCKED — SATURDAY SKIP MAP:</strong>
+        <div class="pending-note u-bsolid u-bc-alert">
+          <strong class="u-stencil u-ls14 u-alert">LOCKED — SATURDAY SKIP MAP:</strong>
           {{ locked }}
         </div>
       {% endif %}
 
       {% if is_admin %}
-      <div class="pending-note" style="border-style:solid;border-color:var(--wsdod-blue);">
-        <strong style="font-family:var(--stencil);letter-spacing:.14em;color:var(--wsdod-blue);display:block;margin-bottom:6px;">STAFF CONTROLS</strong>
-        <form method="post" action="{{ url_for('mappoll_open') }}"    style="display:inline;"><button type="submit">Open poll</button></form>
-        <form method="post" action="{{ url_for('mappoll_close') }}"   style="display:inline;" data-confirm="Close the map-skip vote? Captains can no longer change a ballot."><button type="submit">Close poll</button></form>
-        <form method="post" action="{{ url_for('mappoll_compute') }}" style="display:inline;" data-confirm="Compute and lock the skipped map from the ballots in?"><button type="submit">Compute &amp; lock skip map</button></form>
-        <p style="font-size:13px;color:var(--ink-faint);margin:8px 0 0;">A tie resolves to pool order — break the tie, then re-compute.</p>
-        <div style="margin-top:8px;">
-          <form method="post" action="{{ url_for('admin_publish') }}" style="display:inline;"
+      <div class="pending-note u-bsolid u-bc-blue">
+        <strong class="u-stencil u-ls14 u-blue u-block u-mb6">STAFF CONTROLS</strong>
+        <form method="post" action="{{ url_for('mappoll_open') }}"    class="u-inline"><button type="submit">Open poll</button></form>
+        <form method="post" action="{{ url_for('mappoll_close') }}"   class="u-inline" data-confirm="Close the map-skip vote? Captains can no longer change a ballot."><button type="submit">Close poll</button></form>
+        <form method="post" action="{{ url_for('mappoll_compute') }}" class="u-inline" data-confirm="Compute and lock the skipped map from the ballots in?"><button type="submit">Compute &amp; lock skip map</button></form>
+        <p class="u-fs13 u-faint u-m8-0-0">A tie resolves to pool order — break the tie, then re-compute.</p>
+        <div class="u-mt8">
+          <form method="post" action="{{ url_for('admin_publish') }}" class="u-inline"
                 data-confirm="{{ 'Hide the map-skip result from the public again?' if published else 'Publish the map-skip result for everyone to see?' }}">
             <input type="hidden" name="flag" value="map_skip_results_published">
             {% if not published %}<input type="hidden" name="publish" value="1">{% endif %}
             <input type="hidden" name="next" value="{{ request.url.path }}">
             <button type="submit">{{ 'Unpublish results' if published else 'Publish results to public' }}</button>
           </form>
-          <span style="font-size:12px;color:{{ 'var(--olive)' if published else 'var(--ink-faint)' }};">
+          <span class="u-fs12 {{ 'u-olive' if published else 'u-faint' }}">
             {{ 'PUBLIC — the skip map &amp; tally are visible' if published else 'staff-only — hidden from public until you publish' }}</span>
-          <p style="font-size:12px;color:var(--ink-faint);margin:4px 0 0;">Publishing only reveals to the public once the poll is closed.</p>
+          <p class="u-fs12 u-faint u-m4-0-0">Publishing only reveals to the public once the poll is closed.</p>
         </div>
       </div>
       {% endif %}
@@ -54,34 +54,35 @@
         {% if total %}
           <h3>Tally</h3>
           <table>
-            <thead><tr><td>Map</td><td>Votes</td><td style="width:auto;">Share</td></tr></thead>
+            <thead><tr><td>Map</td><td>Votes</td><td class="u-wauto">Share</td></tr></thead>
             <tbody>
             {% for m in ordered %}
               <tr>
-                <td style="color:var(--ink);">{{ m }}{% if loop.first and counts[m] > 0 %} <span style="color:var(--alert);font-family:var(--stencil);font-size:12px;letter-spacing:.1em;">LEADING</span>{% endif %}</td>
+                <td class="u-ink">{{ m }}{% if loop.first and counts[m] > 0 %} <span class="u-alert u-stencil u-fs12 u-ls10">LEADING</span>{% endif %}</td>
                 <td>{{ counts[m] }}</td>
-                <td style="width:auto;">
-                  <span style="display:inline-block;height:12px;background:var(--wsdod-blue);
-                               width:{{ (counts[m] / total * 220)|round|int if total else 0 }}px;"></span>
+                <td class="u-wauto">
+                  {% set w = (counts[m] / total * 220)|round|int if total else 0 %}
+                  <span class="skip-bar skip-w{{ w }}"></span>
+                  <style nonce="{{ csp_nonce(request) }}">.skip-w{{ w }} { width:{{ w }}px !important; }</style>
                 </td>
               </tr>
             {% endfor %}
             </tbody>
           </table>
-          <p style="font-size:13px;color:var(--ink-faint);">Most-voted map is skipped on Saturday. Staff lock it with “Compute &amp; lock”.</p>
+          <p class="u-fs13 u-faint">Most-voted map is skipped on Saturday. Staff lock it with “Compute &amp; lock”.</p>
         {% else %}
           <div class="pending-note">No ballots yet — the tally appears once captains submit.</div>
         {% endif %}
 
         {% if submitted %}
-          <h3 style="margin-top:28px;">Ballots</h3>
-          <table style="font-size:13px;">
-            <thead><tr><td>Team</td><td style="width:auto;">Voted to skip</td></tr></thead>
+          <h3 class="u-mt28">Ballots</h3>
+          <table class="u-fs13">
+            <thead><tr><td>Team</td><td class="u-wauto">Voted to skip</td></tr></thead>
             <tbody>
             {% for v in submitted %}
               <tr>
-                <td style="color:var(--ink);">{{ teams[v].name }}{% if teams[v].tag %} · {{ teams[v].tag }}{% endif %}</td>
-                <td style="width:auto;">{{ ballots[v] }}</td>
+                <td class="u-ink">{{ teams[v].name }}{% if teams[v].tag %} · {{ teams[v].tag }}{% endif %}</td>
+                <td class="u-wauto">{{ ballots[v] }}</td>
               </tr>
             {% endfor %}
             </tbody>

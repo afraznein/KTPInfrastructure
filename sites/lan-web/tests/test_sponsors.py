@@ -2,6 +2,7 @@
 
 The logo here is a placeholder drawn for the test, not anyone's mark."""
 import dataclasses
+from types import SimpleNamespace
 import importlib.util
 import json
 from pathlib import Path
@@ -112,14 +113,16 @@ def _use(monkeypatch, site_dir):
 
 
 def _strip_html():
-    return templates.env.get_template("_sponsor_strip.html").render()
+    request = SimpleNamespace(state=SimpleNamespace())
+    return templates.env.get_template("_sponsor_strip.html").render(request=request)
 
 
 def test_lan_web_strip_renders_from_the_built_list(build_site, tmp_path, monkeypatch):
     _use(monkeypatch, _built(tmp_path, build_site, SAMPLE))
     html = _strip_html()
     assert 'class="sponsor-strip"' in html and 'href="https://example.com/"' in html
-    assert "mask-image:url(data:image/svg+xml;base64," in html
+    assert 'mask-image:url("data:image/svg+xml;base64,' in html and "aspect-ratio:120/40" in html
+    assert "style=" not in html
     assert "A Person" not in html
 
 

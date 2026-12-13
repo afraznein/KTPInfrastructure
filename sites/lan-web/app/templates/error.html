@@ -13,7 +13,7 @@
         {% if status in (401, 403) and not session_user %} · <a href="{{ url_for('login') }}?next={{ here|urlencode }}">Sign in with Discord</a>{% endif %}
         · <a href="{{ wsdod_discord }}">Ask in the WSDoD Discord</a>
       </p>
-      <p style="color:var(--ink-faint);font-size:12px;">Error {{ status }}</p>
+      <p class="u-faint u-fs12">Error {{ status }}</p>
     </div>
   </section>
 {% endblock %}

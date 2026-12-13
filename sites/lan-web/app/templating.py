@@ -3,6 +3,7 @@ from pathlib import Path
 
 from fastapi.templating import Jinja2Templates
 from jinja2 import pass_context
+from markupsafe import Markup
 
 from . import auth, caching, config, security, terms
 
@@ -33,6 +34,30 @@ def _url_for_versioned(context, name, /, **path_params):
 
 templates.env.globals["url_for"] = _url_for_versioned
 templates.env.globals["csp_nonce"] = security.nonce
+
+
+def css_url(value) -> Markup:
+    """A CSS url() for a <style> block, where HTML escaping does not apply.
+    Escaping "<" keeps a value from closing the element."""
+    s = str(value)
+    for ch, esc in (("\\", "\\\\"), ('"', '\\"'), ("\n", "\\a "), ("\r", "\\d "),
+                    ("\f", "\\c "), ("<", "\\3c ")):
+        s = s.replace(ch, esc)
+    return Markup(f'url("{s}")')
+
+
+def css_num(value, default) -> Markup:
+    """A number for a <style> block; anything else falls back to the default."""
+    try:
+        n = float(value or default)
+    except (TypeError, ValueError):
+        n = float(default)
+    return Markup(f"{n:g}")
+
+
+# Globals, not filters: the static build compiles this footer in an env of its own.
+templates.env.globals["css_url"] = css_url
+templates.env.globals["css_num"] = css_num
 
 
 def team_cap():

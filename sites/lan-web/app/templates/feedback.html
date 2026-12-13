@@ -12,7 +12,7 @@
   <div class="card">
     <form method="post" action="{{ url_for('api_feedback') }}" id="fb-form">
       {#- Honeypot: off-screen rather than display:none, which some bots skip. A filled value is dropped with a 200. #}
-      <div style="position:absolute;left:-9999px" aria-hidden="true">
+      <div class="u-offscreen" aria-hidden="true">
         <label for="fb-website">Website</label>
         <input id="fb-website" name="website" type="text" tabindex="-1" autocomplete="off">
       </div>

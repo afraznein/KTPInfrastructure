@@ -24,38 +24,38 @@
             <tbody>
             {% for tid in standing %}
               <tr>
-                <td style="color:var(--ink);">{{ loop.index }}</td>
-                <td style="width:auto;color:var(--ink);">{{ teams[tid].name }}{% if teams[tid].tag %} · {{ teams[tid].tag }}{% endif %}</td>
+                <td class="u-ink">{{ loop.index }}</td>
+                <td class="u-wauto u-ink">{{ teams[tid].name }}{% if teams[tid].tag %} · {{ teams[tid].tag }}{% endif %}</td>
                 <td>{{ '%.2f'|format(score[tid]) }}</td>
               </tr>
             {% endfor %}
             </tbody>
           </table>
-          <p style="font-size:13px;color:var(--ink-faint);">Lower score = stronger. Seeds shown are the live consensus; staff lock them onto the bracket with “Compute &amp; lock”.</p>
+          <p class="u-fs13 u-faint">Lower score = stronger. Seeds shown are the live consensus; staff lock them onto the bracket with “Compute &amp; lock”.</p>
         {% else %}
           <div class="pending-note">No ballots yet — standings appear once captains submit.</div>
         {% endif %}
 
         {% if is_admin and submitted %}
-          <h3 style="margin-top:28px;">Ballot grid <span style="font-family:var(--stencil);font-size:11px;letter-spacing:.14em;color:var(--wsdod-blue);">· STAFF ONLY — NEVER PUBLISHED</span></h3>
-          <div style="overflow-x:auto;">
-          <table style="font-size:13px;">
+          <h3 class="u-mt28">Ballot grid <span class="u-stencil u-fs11 u-ls14 u-blue">· STAFF ONLY — NEVER PUBLISHED</span></h3>
+          <div class="u-oxauto">
+          <table class="u-fs13">
             <thead>
               <tr><td>voter \ team</td>{% for tid, t in teams.items() %}<td>{{ t.tag or t.name[:4] }}</td>{% endfor %}</tr>
             </thead>
             <tbody>
             {% for v in submitted %}
               <tr>
-                <td style="color:var(--ink);">{{ teams[v].tag or teams[v].name[:6] }}</td>
+                <td class="u-ink">{{ teams[v].tag or teams[v].name[:6] }}</td>
                 {% for tid, t in teams.items() %}
-                  <td style="text-align:center;">{% if tid == v %}—{% else %}{{ ballots[v].get(tid, '·') }}{% endif %}</td>
+                  <td class="u-tc">{% if tid == v %}—{% else %}{{ ballots[v].get(tid, '·') }}{% endif %}</td>
                 {% endfor %}
               </tr>
             {% endfor %}
             </tbody>
           </table>
           </div>
-          <p style="font-size:13px;color:var(--ink-faint);">Each row is one captain's ballot (1 = strongest). Ballots are weighted by the submitting team's own standing.</p>
+          <p class="u-fs13 u-faint">Each row is one captain's ballot (1 = strongest). Ballots are weighted by the submitting team's own standing.</p>
         {% endif %}
       {% else %}
         {% if poll_open %}

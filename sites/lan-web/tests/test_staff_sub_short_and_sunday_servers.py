@@ -64,8 +64,8 @@ def test_the_staff_form_offers_the_box():
 
 # ── the short badge ────────────────────────────────────────────────────────
 def _badge(page):
-    return (re.search(r'class="short-badge"[^>]*>short \((\d+) of (\d+)\)', page)
-            or re.search(r'class="short-badge"[^>]*>(\d+) of \d+ players, short of (\d+)', page))
+    return (re.search(r'class="short-badge[^"]*"[^>]*>short \((\d+) of (\d+)\)', page)
+            or re.search(r'class="short-badge[^"]*"[^>]*>(\d+) of \d+ players, short of (\d+)', page))
 
 
 def test_the_captain_sees_the_team_is_short(client, lone_team):

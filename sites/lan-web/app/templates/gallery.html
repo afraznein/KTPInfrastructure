@@ -6,27 +6,6 @@
       <h1 class="chapter-title">Photos</h1>
     </header>
     <div class="chapter-body">
-      <style>
-        .dz { display:block; border:2px dashed var(--khaki); background:rgba(90,94,58,0.06);
-              padding:26px 18px; text-align:center; cursor:pointer; transition:.12s; position:relative; }
-        .dz:hover { border-color:var(--wsdod-blue); background:rgba(30,58,95,0.06); }
-        .dz.over { border-color:var(--wsdod-blue); background:rgba(30,58,95,0.12); border-style:solid; }
-        .dz.has { border-style:solid; border-color:var(--olive); }
-        .dz-stamp { font-family:var(--stencil); letter-spacing:.18em; font-size:20px; color:var(--ink-soft); text-transform:uppercase; }
-        .dz.over .dz-stamp, .dz.has .dz-stamp { color:var(--wsdod-blue); }
-        .dz-sub { font-family:var(--typed); font-size:12px; color:var(--ink-faint); margin-top:6px; }
-        .dz-file { font-family:var(--mono); font-size:13px; color:var(--olive-dark); margin-top:10px; font-weight:700; }
-        .dz-prev { margin-top:10px; }
-        .dz-prev img { max-height:120px; border:1px solid var(--ink-margin); }
-        .gal-fields { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-top:12px; }
-        .gal-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); gap:12px; margin-top:8px; }
-        .gal-card { border:1px solid var(--ink-margin); background:var(--paper); padding:6px; }
-        .gal-card a { display:block; }
-        .gal-card img { width:100%; height:170px; object-fit:cover; display:block; background:var(--paper-2,#0001); }
-        .gal-cap { font-family:var(--typed); font-size:12.5px; color:var(--ink-soft); padding:6px 4px 2px; }
-        .gal-meta { font-family:var(--mono); font-size:11px; color:var(--ink-faint); padding:2px 4px; line-height:1.4; }
-        .gal-del { margin-top:4px; }
-      </style>
 
       {% if can_upload %}
       <h3>Add a photo</h3>
@@ -39,10 +18,10 @@
           <div class="dz-prev" id="dzprev"></div>
         </label>
         <div class="gal-fields">
-          <input name="caption" placeholder="caption — optional" style="width:16rem;" aria-label="Caption">
+          <input name="caption" placeholder="caption — optional" class="u-w16" aria-label="Caption">
           <button type="submit">Upload</button>
         </div>
-        <p style="font-size:12.5px;color:var(--ink-soft);margin-top:8px;">
+        <p class="u-fs12-5 u-soft u-mt8">
           Posting as <strong>{{ session_user.discord_name }}</strong>. Uploads are logged to your Discord account and IP for moderation.
         </p>
       </form>
@@ -85,7 +64,7 @@
       <div class="pending-note"><a href="{{ url_for('login') }}">Sign in via Discord</a> to post photos. Anyone may view.</div>
       {% endif %}
 
-      <h3 style="margin-top:24px;">Gallery</h3>
+      <h3 class="u-mt24">Gallery</h3>
       {% if photos %}
       <div class="gal-grid">
         {% for p in photos %}

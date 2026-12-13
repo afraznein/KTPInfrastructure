@@ -12,18 +12,6 @@
 
       {% if may_upload %}
       <h3>Upload a demo</h3>
-      <style>
-        .dz { display:block; border:2px dashed var(--khaki); background:rgba(90,94,58,0.06);
-              padding:26px 18px; text-align:center; cursor:pointer; transition:.12s; position:relative; }
-        .dz:hover { border-color:var(--wsdod-blue); background:rgba(30,58,95,0.06); }
-        .dz.over { border-color:var(--wsdod-blue); background:rgba(30,58,95,0.12); border-style:solid; }
-        .dz.has { border-style:solid; border-color:var(--olive); }
-        .dz-stamp { font-family:var(--stencil); letter-spacing:.18em; font-size:20px; color:var(--ink-soft); text-transform:uppercase; }
-        .dz.over .dz-stamp, .dz.has .dz-stamp { color:var(--wsdod-blue); }
-        .dz-sub { font-family:var(--typed); font-size:12px; color:var(--ink-faint); margin-top:6px; }
-        .dz-file { font-family:var(--mono); font-size:13px; color:var(--olive-dark); margin-top:10px; font-weight:700; }
-        .demo-fields { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-top:12px; }
-      </style>
       <form method="post" action="{{ url_for('demo_upload') }}" enctype="multipart/form-data" id="demoform">
         <label class="dz" id="dz" for="demofile">
           <input id="demofile" type="file" name="file" accept=".dem,.zip" required hidden>
@@ -33,15 +21,15 @@
         </label>
         <div class="demo-fields">
           {% if my_matches %}
-          <select name="match" style="width:15rem;" aria-label="Match this demo is from">
+          <select name="match" class="u-w15" aria-label="Match this demo is from">
             <option value="">— attach to a match (optional) —</option>
             {% for mm in my_matches %}<option value="{{ mm.value }}">{{ mm.label }}</option>{% endfor %}
           </select>
           {% endif %}
-          <input name="note" placeholder="note — optional" style="width:12rem;" aria-label="Note">
+          <input name="note" placeholder="note — optional" class="u-w12" aria-label="Note">
           <button type="submit">Upload</button>
         </div>
-        <p style="font-size:12.5px;color:var(--ink-soft);margin-top:10px;line-height:1.55;">
+        <p class="u-fs12-5 u-soft u-mt10 u-lh155">
           Signed in as <strong>{{ session_user.discord_name }}</strong> — this upload is filed under your registered alias
           <strong>{{ ident.display_name }}</strong> ({{ ident.team_name }}). An unzipped <strong>.dem</strong> is
           auto-zipped for you; an already-zipped demo is stored as-is. Either way it's attributed to your alias.
@@ -80,16 +68,16 @@
       <div class="pending-note"><a href="{{ url_for('login') }}">Sign in via Discord</a> to upload. Anyone may download.</div>
       {% endif %}
 
-      <h3 style="margin-top:26px;">Archive</h3>
+      <h3 class="u-mt26">Archive</h3>
       {% if teams %}
-      <form method="get" style="margin-bottom:10px;">
-        <label style="font-size:12px;color:var(--ink-soft);">Filter by team&nbsp;
+      <form method="get" class="u-mb10">
+        <label class="u-fs12 u-soft">Filter by team&nbsp;
           <select name="team" data-autosubmit>
             <option value="">All teams</option>
             {% for t in teams %}<option value="{{ t.id }}" {{ 'selected' if filter_team == t.id }}>{{ t.name }}</option>{% endfor %}
           </select>
         </label>
-        {% if filter_team %}<a href="{{ url_for('demos') }}" style="font-size:12px;margin-left:8px;">clear</a>{% endif %}
+        {% if filter_team %}<a href="{{ url_for('demos') }}" class="u-fs12 u-ml8">clear</a>{% endif %}
       </form>
       {% endif %}
       {% if demos %}
@@ -98,14 +86,14 @@
         <tbody>
         {% for d in demos %}
           <tr>
-            <td style="color:var(--ink);">{{ d.alias }}</td>
-            <td style="width:auto;">{{ d.original_filename }}{% if d.note %} <span style="color:var(--ink-faint);">· {{ d.note }}</span>{% endif %}
-              {% if is_admin %}<div style="font-family:var(--mono);font-size:11px;color:var(--ink-faint);">&#9873; discord {{ d.uploaded_by or '—' }} · {{ d.uploaded_ip or 'no ip' }}</div>{% endif %}</td>
+            <td class="u-ink">{{ d.alias }}</td>
+            <td class="u-wauto">{{ d.original_filename }}{% if d.note %} <span class="u-faint">· {{ d.note }}</span>{% endif %}
+              {% if is_admin %}<div class="u-mono u-fs11 u-faint">&#9873; discord {{ d.uploaded_by or '—' }} · {{ d.uploaded_ip or 'no ip' }}</div>{% endif %}</td>
             <td>{{ d.team_name or '—' }}</td>
-            <td style="font-size:12px;">{% if d.match_label %}<span style="color:var(--olive);">{{ d.match_label }}</span>{% else %}<span style="color:var(--ink-faint);">—</span>{% endif %}</td>
+            <td class="u-fs12">{% if d.match_label %}<span class="u-olive">{{ d.match_label }}</span>{% else %}<span class="u-faint">—</span>{% endif %}</td>
             <td>{{ fmtsize(d.size_bytes) }}</td>
-            <td style="font-size:12px;color:var(--ink-faint);">{{ d.uploaded_at }}</td>
-            <td>{% if d.stored_name %}<a href="{{ url_for('demos_download', demo_id=d.id) }}">download</a>{% else %}<span style="color:var(--ink-faint);">processing</span>{% endif %}</td>
+            <td class="u-fs12 u-faint">{{ d.uploaded_at }}</td>
+            <td>{% if d.stored_name %}<a href="{{ url_for('demos_download', demo_id=d.id) }}">download</a>{% else %}<span class="u-faint">processing</span>{% endif %}</td>
           </tr>
         {% endfor %}
         </tbody>

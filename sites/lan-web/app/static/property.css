@@ -121,3 +121,7 @@ input:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
   .check input[type="checkbox"] { width: 20px; height: 20px; flex: none; }
   .signout button { padding: 6px 2px; }
 }
+
+/* The register page loads no site.css; this was a style="" attribute there. */
+.short-badge.reg-short { font-family: var(--stencil) !important; font-size: 11px !important; letter-spacing: .12em !important;
+  color: var(--alert) !important; white-space: nowrap !important; }

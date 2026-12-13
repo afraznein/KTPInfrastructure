@@ -1,15 +1,15 @@
 {# Scores someone else reported for this captain's team, with a way to tell staff one is wrong. #}
 {% for n in result_notices or [] %}
-      <div class="callout result-notice" style="margin-bottom:10px;">
+      <div class="callout result-notice u-mb10">
         <strong>{{ n.label }}:</strong> {{ n.a_name }} <strong>{{ n.score_a }}–{{ n.score_b }}</strong> {{ n.b_name }} was reported by the other side and stands as final.
         {% if n.flagged %}
-        <span style="color:var(--alert);">You flagged this to staff. They will find you.</span>
+        <span class="u-alert">You flagged this to staff. They will find you.</span>
         {% else %}
-        <form method="post" action="{{ url_for('result_flag') }}" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px;"
+        <form method="post" action="{{ url_for('result_flag') }}" class="u-flex u-wrap u-g6 u-aic u-mt6"
               data-confirm="Tell staff this result is wrong? The score stays as it is until staff change it.">
           <input type="hidden" name="scope" value="{{ n.scope }}">
           <input type="hidden" name="ref" value="{{ n.ref }}">
-          <input name="note" maxlength="240" value="{{ echo.note if echo and echo.form == 'flag:' ~ n.scope ~ ':' ~ n.ref else '' }}" placeholder="What should it be? (optional)" aria-label="What should the score be" style="flex:1;min-width:12rem;">
+          <input name="note" maxlength="240" value="{{ echo.note if echo and echo.form == 'flag:' ~ n.scope ~ ':' ~ n.ref else '' }}" placeholder="What should it be? (optional)" aria-label="What should the score be" class="u-flex1 u-minw12">
           <button type="submit">Flag to staff</button>
         </form>
         {% endif %}

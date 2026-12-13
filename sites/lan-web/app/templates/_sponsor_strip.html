@@ -1,10 +1,15 @@
 {% set logos = sponsor_logos() %}
 {% if logos %}
+<style nonce="{{ csp_nonce(request) }}">
+  {%- for s in logos %}
+  .sp-logo-{{ loop.index }} { aspect-ratio:{{ css_num(s.width, 3) }}/{{ css_num(s.height, 1) }}; -webkit-mask-image:{{ css_url(s.logo) }}; mask-image:{{ css_url(s.logo) }}; }
+  {%- endfor %}
+</style>
 <ul class="sponsor-strip" aria-label="Sponsors">
   {% for s in logos %}
   <li>
     {% if s.link %}<a href="{{ s.link }}" target="_blank" rel="noopener noreferrer" aria-label="{{ s.name }}">{% else %}<span role="img" aria-label="{{ s.name }}">{% endif %}
-      <span class="sp-logo" aria-hidden="true" style="aspect-ratio:{{ s.width or 3 }}/{{ s.height or 1 }};-webkit-mask-image:url({{ s.logo }});mask-image:url({{ s.logo }})"></span>
+      <span class="sp-logo sp-logo-{{ loop.index }}" aria-hidden="true"></span>
     {% if s.link %}</a>{% else %}</span>{% endif %}
   </li>
   {% endfor %}
