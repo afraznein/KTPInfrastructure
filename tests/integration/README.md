@@ -255,11 +255,27 @@ through the test-mode `amx_ktp_test_resv_load`.
 | `test_a_truncated_feed_keeps_the_last_good_list` | A body without `end` is rejected and the previous blocks stay. |
 
 `ktp_resv_mode` is held at 0 while a file is in place so the fake feed is
-never polled. The pickup gate itself (audit mode logging `RESV_WOULD_REFUSE`
-and still allowing `.12man`/`.scrim`) is not reachable from rcon yet: it runs
-only from the chat commands, their menus and the go-live in `cmd_ready`, and
-`amx_ktp_testmatch` always drives `.ktp`. Covering it needs a test-mode rcon in
-KTPMatchHandler that calls the gate for a given match type.
+never polled. The pickup gate itself is covered by `test_reservations_gate.py`,
+below.
+
+## Test surface — match reservations pickup gate
+
+`test_reservations_gate.py` loads a fake feed with `amx_ktp_test_resv_load`,
+pins the gate's clock with `amx_ktp_test_resv_now`, and asks the real
+`resv_gate` through the test-mode `amx_ktp_test_resv_gate <12man|scrim>` (the
+same call the `.12man`/`.scrim` command and menu make first). It skips when the
+pinned KTPMatchHandler has no such rcon, and when the runner has its own
+`reservations.ini` configured (a live poll could replace the fake list).
+
+| Test | Asserts |
+|------|---------|
+| `test_a_reserved_window_blocks_a_pickup` | `ktp_resv_mode 2`, block covering now: `.12man` and a scrim with no booked player are refused, each with `RESV_REFUSED` naming the type and block. |
+| `test_an_expired_reservation_allows_a_pickup` | Same feed shape with the block over: refused one second before `end` (control), allowed at `end` and after it, and the block never reaches the log. |
+| `test_audit_mode_logs_but_allows` | `ktp_resv_mode 1`, block covering now: `.12man` is allowed, `RESV_WOULD_REFUSE` is logged, one "would refuse" notice reaches the default Discord channel, and no `RESV_REFUSED` is written. |
+
+Not covered: the go-live gate in `cmd_ready` (its refusal tears down a pending
+match this harness does not build), and a scrim let in by a booked player
+(needs a client with a real SteamID on Allies or Axis).
 
 ## Test surface — quit right after a map change
 
