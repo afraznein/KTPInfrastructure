@@ -2,12 +2,12 @@
 {% block title %}Staff · {{ edition_name() }} · WSDoD{% endblock %}
 {# publish gate toggle — reveal to / hide from the public, reversible #}
 {% macro pubtoggle(flag, published, what) %}
-  <span style="color:{{ 'var(--olive)' if published else 'var(--ink-faint)' }};font-family:var(--stencil);letter-spacing:.06em;font-size:11px;">{{ 'PUBLIC' if published else 'STAFF-ONLY' }}</span>
-  <form method="post" action="{{ url_for('admin_publish') }}" style="display:inline;margin-left:4px;"
+  <span class="pub-state {{ 'u-olive' if published else 'u-faint' }}">{{ 'PUBLIC' if published else 'STAFF-ONLY' }}</span>
+  <form method="post" action="{{ url_for('admin_publish') }}" class="u-inline u-ml4"
         data-confirm="{{ ('Hide the ' ~ what ~ ' from the public again?') if published else ('Publish the ' ~ what ~ ' for everyone to see?') }}">
     <input type="hidden" name="flag" value="{{ flag }}">
     {% if not published %}<input type="hidden" name="publish" value="1">{% endif %}
-    <button type="submit" style="font-size:11px;">{{ 'Unpublish' if published else 'Publish' }}</button>
+    <button type="submit" class="u-fs11">{{ 'Unpublish' if published else 'Publish' }}</button>
   </form>
 {% endmacro %}
 {% block staff_body %}
@@ -26,7 +26,7 @@
 
       {% set stalls = stalled and (stalled.stale_invites or stalled.short) %}
       {% if result_flags or pending_teams or pending_takedowns or stalls %}
-      <h2 id="needs-you" style="margin-top:0;">Needs you now</h2>
+      <h2 id="needs-you" class="u-mt0">Needs you now</h2>
       <ul class="needs-you">
         {% if pending_teams %}
         <li><strong>{{ pending_teams }}</strong> team{{ '' if pending_teams == 1 else 's' }} waiting for approval{% if stalled and stalled.oldest_waiting_h is not none %}, the oldest for {{ hours(stalled.oldest_waiting_h) }}{% endif %}
@@ -48,17 +48,17 @@
         <li class="needs-flag"><strong>Score flagged as wrong:</strong>
           <a href="{{ url_for('bracket' if f.scope == 'bracket' else 'schedule') }}">{{ 'Series' if f.scope == 'bracket' else 'Group match' }} {{ f.ref }}</a>,
           {{ f.match.a_name or '?' }} v {{ f.match.b_name or '?' }},
-          stands as {{ f.match.score_a }}–{{ f.match.score_b }}{% if f.match.score_a != f.score_a or f.match.score_b != f.score_b %} <span style="color:var(--ink-faint);">(was {{ f.score_a }}–{{ f.score_b }} when flagged)</span>{% endif %}.
-          Flagged by {{ f.flagged_name or f.flagged_by }} <span style="color:var(--ink-faint);font-size:12px;">{{ f.created_at }}</span>{% if f.note %}: {{ f.note }}{% endif %}
-          <form method="post" action="{{ url_for('result_flag_resolve') }}" style="display:inline;">
-            <input type="hidden" name="flag_id" value="{{ f.id }}"><button type="submit" style="font-size:11px;">Mark resolved</button></form></li>
+          stands as {{ f.match.score_a }}–{{ f.match.score_b }}{% if f.match.score_a != f.score_a or f.match.score_b != f.score_b %} <span class="u-faint">(was {{ f.score_a }}–{{ f.score_b }} when flagged)</span>{% endif %}.
+          Flagged by {{ f.flagged_name or f.flagged_by }} <span class="u-faint u-fs12">{{ f.created_at }}</span>{% if f.note %}: {{ f.note }}{% endif %}
+          <form method="post" action="{{ url_for('result_flag_resolve') }}" class="u-inline">
+            <input type="hidden" name="flag_id" value="{{ f.id }}"><button type="submit" class="u-fs11">Mark resolved</button></form></li>
         {% endfor %}
       </ul>
-      {% if result_flags %}<p style="font-size:13px;color:var(--ink-faint);margin:0 0 8px;">A flagged score stands until you change it on the page linked; then mark the flag resolved. Both are in the <a href="{{ url_for('admin_audit_log') }}">staff log</a>.</p>{% endif %}
+      {% if result_flags %}<p class="u-fs13 u-faint u-m0-0-8">A flagged score stands until you change it on the page linked; then mark the flag resolved. Both are in the <a href="{{ url_for('admin_audit_log') }}">staff log</a>.</p>{% endif %}
       {% endif %}
 
-      <h2 id="run-sheet"{% if not (result_flags or pending_teams or pending_takedowns or stalls) %} style="margin-top:0;"{% endif %}>Run sheet</h2>
-      <p style="font-size:13px;color:var(--ink-faint);margin:0 0 8px;">The weekend in order. The marked step is where the event is now;
+      <h2 id="run-sheet"{% if not (result_flags or pending_teams or pending_takedowns or stalls) %} class="u-mt0"{% endif %}>Run sheet</h2>
+      <p class="u-fs13 u-faint u-m0-0-8">The weekend in order. The marked step is where the event is now;
         each links to the page that moves it on. Event pages stay hidden from the public until the schedule is drawn, so work from here.</p>
       <ol class="run-sheet">
         {% for s in run_sheet %}
@@ -82,27 +82,27 @@
         <a href="{{ url_for('admin_export_results_log') }}">result log</a> ·
         <a href="{{ url_for('admin_export_staff_log') }}">staff log</a></p>
 
-      <h2 id="announcement" style="margin-top:24px;">Announcement <span style="font-size:12px;color:var(--ink-faint);">(shows on every page)</span></h2>
-      <p style="font-size:13px;color:var(--ink-faint);margin:0 0 8px;">For news that has to stay readable (fee, close date, a rule change), post it on the <a href="{{ url_for('announcements') }}">News</a> page, which keeps a dated list.</p>
-      <form method="post" action="{{ url_for('admin_announce') }}" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;"
+      <h2 id="announcement" class="u-mt24">Announcement <span class="u-fs12 u-faint">(shows on every page)</span></h2>
+      <p class="u-fs13 u-faint u-m0-0-8">For news that has to stay readable (fee, close date, a rule change), post it on the <a href="{{ url_for('announcements') }}">News</a> page, which keeps a dated list.</p>
+      <form method="post" action="{{ url_for('admin_announce') }}" class="u-flex u-wrap u-g8 u-aic"
             data-disable-on-submit>
         <input name="announcement" value="{{ announcement }}" maxlength="240"
                placeholder="e.g. Round 2 begins in 10 minutes — report to your station" aria-label="Announcement text"
-               style="flex:1 1 18rem;min-width:0;max-width:100%;">
+               class="announce-input">
         <button type="submit">{{ 'Update' if announcement else 'Post' }}</button>
         {% if announcement %}<button type="submit" data-clear-field="announcement">Clear</button>{% endif %}
-        <label style="font-size:12px;white-space:nowrap;{{ '' if crosspost_configured else 'color:var(--ink-faint);' }}">
+        <label class="u-fs12 u-nowrap{{ '' if crosspost_configured else ' u-faint' }}">
           <input type="checkbox" name="crosspost" value="1" checked{{ '' if crosspost_configured else ' disabled' }}>
           Also post to Discord</label>
       </form>
       {% if crosspost_result == 'ok' %}
-      <p style="font-size:12px;color:var(--wsdod-blue);">Posted to Discord.</p>
+      <p class="u-fs12 u-blue">Posted to Discord.</p>
       {% elif crosspost_result == 'fail' %}
-      <p style="font-size:12px;color:var(--alert);">Saved to the site, but the Discord post <strong>failed</strong> — check the webhook and repost if it matters.</p>
+      <p class="u-fs12 u-alert">Saved to the site, but the Discord post <strong>failed</strong> — check the webhook and repost if it matters.</p>
       {% elif crosspost_result == 'skip' %}
-      <p style="font-size:12px;color:var(--alert);">Text unchanged — <strong>nothing was posted</strong> to Discord. Edit the wording to repost.</p>
+      <p class="u-fs12 u-alert">Text unchanged — <strong>nothing was posted</strong> to Discord. Edit the wording to repost.</p>
       {% endif %}
-      <p style="font-size:12px;color:var(--ink-faint);">Leave empty and submit to take the strip down. Keep it short — it sits above the index on every page.
+      <p class="u-fs12 u-faint">Leave empty and submit to take the strip down. Keep it short — it sits above the index on every page.
         {% if crosspost_configured %}Cross-posting pings the announce role; re-saving unchanged text won't post again.{% else %}Discord cross-posting is off — set <code>LAN_DISCORD_WEBHOOK_URL</code> to enable it.{% endif %}</p>
 
     </div>

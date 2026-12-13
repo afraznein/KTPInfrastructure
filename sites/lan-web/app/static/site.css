@@ -580,3 +580,75 @@ button.vt-map:hover { background: var(--muted); border-color: var(--event); }
 .wline--compact .done .wl-dot, .wline--compact .wl-end { display: none; }
 .wline--compact .now .wl-dot { border-color: var(--event); background: var(--event); }
 @media (max-width: 700px) { .wline--compact { display: none; } }
+
+/* ── What these pages used to write as style="" ─────────────────────── */
+/* Same values as the attributes, marked !important so they still outrank every page rule the way
+   an inline style did; :not([hidden]) keeps [hidden] winning, as it did over inline display.
+   Folding the 11 and 13 px sizes into the six-size scale is a visual change of its own. */
+.u-aic { align-items: center !important; }
+.u-alert { color: var(--alert) !important; }
+.u-blue { color: var(--wsdod-blue) !important; }
+.u-faint { color: var(--ink-faint) !important; }
+.u-ink { color: var(--ink) !important; }
+.u-olive { color: var(--olive) !important; }
+.u-soft { color: var(--ink-soft) !important; }
+.u-pointer { cursor: pointer !important; }
+.u-block:not([hidden]) { display: block !important; }
+.u-flex:not([hidden]) { display: flex !important; }
+.u-inline:not([hidden]) { display: inline !important; }
+.u-wrap { flex-wrap: wrap !important; }
+.u-fs11 { font-size: 11px !important; }
+.u-fs12 { font-size: 12px !important; }
+.u-fs13 { font-size: 13px !important; }
+.u-italic { font-style: italic !important; }
+.u-bold { font-weight: bold !important; }
+.u-g3 { gap: 3px !important; }
+.u-g4 { gap: 4px !important; }
+.u-g6 { gap: 6px !important; }
+.u-g8 { gap: 8px !important; }
+.u-ls08 { letter-spacing: .08em !important; }
+.u-m0-0-8 { margin: 0 0 8px !important; }
+.u-m4-0-2 { margin: 4px 0 2px !important; }
+.u-my2 { margin: 2px 0 !important; }
+.u-mb4 { margin-bottom: 4px !important; }
+.u-mb16 { margin-bottom: 16px !important; }
+.u-mb22 { margin-bottom: 22px !important; }
+.u-mb24 { margin-bottom: 24px !important; }
+.u-ml4 { margin-left: 4px !important; }
+.u-mt0 { margin-top: 0 !important; }
+.u-mt4 { margin-top: 4px !important; }
+.u-mt5 { margin-top: 5px !important; }
+.u-mt8 { margin-top: 8px !important; }
+.u-mt10 { margin-top: 10px !important; }
+.u-mt12 { margin-top: 12px !important; }
+.u-mt18 { margin-top: 18px !important; }
+.u-mt24 { margin-top: 24px !important; }
+.u-mt30 { margin-top: 30px !important; }
+.u-mt32 { margin-top: 32px !important; }
+.u-maxwfull { max-width: 100% !important; }
+.u-tc { text-align: center !important; }
+.u-nowrap { white-space: nowrap !important; }
+.u-w3-2 { width: 3.2rem !important; }
+.u-w4-5 { width: 4.5rem !important; }
+.u-w5 { width: 5rem !important; }
+.u-w6 { width: 6rem !important; }
+.u-w7 { width: 7rem !important; }
+.u-w8 { width: 8rem !important; }
+.u-w9 { width: 9rem !important; }
+.u-w10 { width: 10rem !important; }
+.u-w11 { width: 11rem !important; }
+.u-w12 { width: 12rem !important; }
+.u-w13 { width: 13rem !important; }
+.u-w14 { width: 14rem !important; }
+.u-w16 { width: 16rem !important; }
+.u-wauto { width: auto !important; }
+.u-wfull { width: 100% !important; }
+.u-pick { user-select: all !important; word-break: break-all !important; }
+.pub-state { font-family: var(--stencil) !important; letter-spacing: .06em !important; font-size: 11px !important; }
+.staff-master { font-family: var(--stencil) !important; letter-spacing: .12em !important; font-size: 10px !important; text-transform: uppercase !important; color: var(--alert) !important; }
+.staff-grant:not([hidden]) { display: flex !important; flex-wrap: wrap !important; gap: 10px 28px !important; align-items: flex-end !important; margin-top: 12px !important; }
+.announce-input { flex: 1 1 18rem !important; min-width: 0 !important; max-width: 100% !important; }
+.me-alias { flex: 1 !important; min-width: 12rem !important; }
+.bkt-final { font-size: 14px !important; column-count: 2 !important; max-width: 540px !important; }
+details.adm-team { margin-bottom: 14px !important; }
+details.rules-edit { margin-bottom: 12px !important; }
