@@ -36,10 +36,10 @@
   </div>
   {% if m.slot %}
     {% set s = m.slot %}
-    {% if s.forfeit %}<div class="bkt-srv bkt-ff" style="color:var(--alert);letter-spacing:.08em;"><strong>{{ s.forfeit|upper }}</strong></div>{% endif %}
+    {% if s.forfeit %}<div class="bkt-srv bkt-ff u-alert u-ls08"><strong>{{ s.forfeit|upper }}</strong></div>{% endif %}
     {% if s.station %}<div class="bkt-srv">Server {{ s.station }}</div>{% endif %}
     {% if m.map %}<div class="bkt-srv">{{ m.map }}</div>{% endif %}
-    {% if s.team_a_id and s.team_b_id %}<div class="bkt-srv"><a href="{{ url_for('veto', mkey=s.mkey) }}" style="color:var(--wsdod-blue);">{% if m.map %}map veto{% else %}run map veto{% endif %} &rsaquo;</a></div>{% endif %}
+    {% if s.team_a_id and s.team_b_id %}<div class="bkt-srv"><a href="{{ url_for('veto', mkey=s.mkey) }}" class="u-blue">{% if m.map %}map veto{% else %}run map veto{% endif %} &rsaquo;</a></div>{% endif %}
     {% set ready = s.team_a_id and s.team_b_id %}
     {% if can_report(m, is_admin, am_captain, my_team_id) %}{{ reportform(m) }}{% endif %}
     {% if is_admin and ready %}
@@ -70,7 +70,7 @@
     <div class="bkt-li-head">{{ m.label }}{% if m.time %} · {{ m.time }}{% endif %} · Best of {{ m.best_of or 3 }}</div>
     <div class="bkt-card-list">{{ competitor(m.top) }}{{ competitor(m.bottom) }}</div>
     <div class="bkt-li-meta">
-      {% if s and s.forfeit %}<strong style="color:var(--alert);letter-spacing:.08em;">{{ s.forfeit|upper }}</strong>{% endif %}
+      {% if s and s.forfeit %}<strong class="u-alert u-ls08">{{ s.forfeit|upper }}</strong>{% endif %}
       {% if s and s.station %}<span>Server {{ s.station }}</span>{% endif %}
       {% if m.map %}<span>{{ m.map }}</span>{% endif %}
       {% if s and s.team_a_id and s.team_b_id %}<a href="{{ url_for('veto', mkey=s.mkey) }}">{% if m.map %}map veto{% else %}run map veto{% endif %} &rsaquo;</a>{% endif %}
@@ -212,13 +212,13 @@
       {% endif %}
 
       {% if generated and not show_bracket %}
-      <div class="pending-note" style="margin-bottom:22px;">The Sunday bracket is being finalised by staff. It posts here once published.</div>
+      <div class="pending-note u-mb22">The Sunday bracket is being finalised by staff. It posts here once published.</div>
       {% endif %}
 
       {% if not generated %}
-      <div class="pending-note" style="margin-bottom:22px;">
+      <div class="pending-note u-mb22">
         {% if is_admin and group_complete %}
-        Group stage complete. <form method="post" action="{{ url_for('bracket_generate') }}" style="display:inline;" data-confirm="Generate the playoff bracket from the group-stage standings?"><button type="submit">Generate playoff bracket</button></form>
+        Group stage complete. <form method="post" action="{{ url_for('bracket_generate') }}" class="u-inline" data-confirm="Generate the playoff bracket from the group-stage standings?"><button type="submit">Generate playoff bracket</button></form>
         to seed teams into the slots below.
         {% else %}
         Structure shown below. Teams seed in automatically from Saturday's final standings once the group
@@ -234,16 +234,16 @@
       <summary>How the playoffs work</summary>
       {% if hand_layout %}
       <p class="bkt-section-note">Single elimination — one loss ends your run for the title. The Play-in is best-of-one; the championship rounds are best-of-three:
-         <b>Play-in 11:00–12:00</b> → <b>Quarterfinals 12:00–3:00</b> → <span style="color:var(--alert);">buffer 3:00–3:30</span> → <b>Semifinals 3:30–6:30</b> → <span style="color:var(--alert);">🍔 food break 6:30–7:30</span> → <b>Placement finals 7:30–8:30</b> → <b>Final 8:30–11:30</b>.
+         <b>Play-in 11:00–12:00</b> → <b>Quarterfinals 12:00–3:00</b> → <span class="u-alert">buffer 3:00–3:30</span> → <b>Semifinals 3:30–6:30</b> → <span class="u-alert">🍔 food break 6:30–7:30</span> → <b>Placement finals 7:30–8:30</b> → <b>Final 8:30–11:30</b>.
       {% else %}
       <p class="bkt-section-note">Single elimination — one loss ends your run for the title. {% if playin %}The Play-in is best-of-one; {% endif %}the championship rounds are best-of-three:
-         {% for time, label, kind in sunday_timetable if not label.startswith('Placement') %}{% if not loop.first %} → {% endif %}{% if kind == 'break' %}<span style="color:var(--alert);">{{ label|lower }} {{ time }}</span>{% else %}<b>{{ label }} {{ time }}</b>{% endif %}{% endfor %}.
+         {% for time, label, kind in sunday_timetable if not label.startswith('Placement') %}{% if not loop.first %} → {% endif %}{% if kind == 'break' %}<span class="u-alert">{{ label|lower }} {{ time }}</span>{% else %}<b>{{ label }} {{ time }}</b>{% endif %}{% endfor %}.
          {% for time, label, kind in sunday_timetable if label.startswith('Placement') %}Placement matches fill free stations {{ time }}.{% endfor %}
       {% endif %}
          Every match is allotted a <b>full hour per map</b>, so a best-of-three books three hours and finishes early if it ends in two.
          Eliminated teams keep playing in the placement bracket below for final standing.</p>
 
-      <p class="bkt-section-note"><span style="color:var(--alert);"><b>These are allotted times, not guaranteed start times.</b></span>
+      <p class="bkt-section-note"><span class="u-alert"><b>These are allotted times, not guaranteed start times.</b></span>
          If the best-of-threes in a round all end 2–0, we start the next round <b>early</b> — but only once every team in it is in the building.
          Keep <b>Discord on your phone with notifications on</b> and check it if you step out; a round moving up is announced there and in the banner at the top of this site.</p>
       </details>
@@ -295,7 +295,7 @@
         {% endfor %}
       </div>
 
-      <h3 style="margin-top:32px;">Placement bracket (3rd–{{ n_teams }}th)</h3>
+      <h3 class="u-mt32">Placement bracket (3rd–{{ n_teams }}th)</h3>
       {% if hand_layout %}
       <p class="bkt-section-note">Runs in parallel on spare servers — never feeds the title. Eliminated teams keep playing to settle every place.
          The play-in losers settle the bottom; the four QF losers play a lower semifinal, then off for 5/6 and 7/8; the two SF losers play for 3/4.
@@ -305,7 +305,7 @@
       <p class="bkt-section-note">Runs in parallel on free stations as soon as both teams are known — never feeds the title. Each round of losers is re-seeded strongest against weakest and played down to an exact place.
          {% if placement_bo3 %}The <strong>quarterfinal losers' first round is best-of-three</strong>; every other placement match is best-of-one.{% else %}Every placement match is best-of-one.{% endif %}</p>
       {% for tier in consolation_tiers %}
-      <h4 style="margin-top:18px;">{{ tier.title }}</h4>
+      <h4 class="u-mt18">{{ tier.title }}</h4>
       {{ coltree(tier.rounds, is_admin, am_captain, my_team_id) }}
       {% endfor %}
       {% endif %}
@@ -313,16 +313,16 @@
 
       {% set settled = placements | selectattr('name') | list %}
       {% if settled %}
-      <h3 style="margin-top:32px;">Final standings</h3>
-      <ol class="bkt-final" style="font-size:14px;column-count:2;max-width:540px;">
+      <h3 class="u-mt32">Final standings</h3>
+      <ol class="bkt-final">
         {% for p in placements %}
-        <li style="margin:2px 0;{{ 'color:var(--ink-faint);font-style:italic;' if not p.name }}">{{ p.name or 'TBD' }}</li>
+        <li class="u-my2{{ ' u-faint u-italic' if not p.name }}">{{ p.name or 'TBD' }}</li>
         {% endfor %}
       </ol>
       {% endif %}
 
       {% endif %}{# show_bracket or not generated #}
-      <p class="sched-note" style="margin-top:24px;">Box scores for each match are in the <a href="{{ url_for('match_reports_index') }}">match reports</a>, posted the night after each day's last match.</p>
+      <p class="sched-note u-mt24">Box scores for each match are in the <a href="{{ url_for('match_reports_index') }}">match reports</a>, posted the night after each day's last match.</p>
     </div>
   </section>
 {% endblock %}

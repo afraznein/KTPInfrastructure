@@ -7,30 +7,30 @@
     </header>
     <div class="chapter-body">
 
-      <p style="font-size:13px;color:var(--ink-faint);margin-top:0;">{{ teams|length }} teams · {{ total_players }} players. Teams usually arrive through <a href="{{ url_for('admin_registration') }}">registration</a>; add one here only for a staff-entered team. Open a team to edit it.</p>
-      {% if result %}<p role="{{ 'status' if result.ok else 'alert' }}" style="color:var({{ '--olive' if result.ok else '--alert' }});">{{ result.text }}{% if result.link %}<br><code style="user-select:all;word-break:break-all;">{{ result.link }}</code>{% endif %}</p>{% endif %}
+      <p class="u-fs13 u-faint u-mt0">{{ teams|length }} teams · {{ total_players }} players. Teams usually arrive through <a href="{{ url_for('admin_registration') }}">registration</a>; add one here only for a staff-entered team. Open a team to edit it.</p>
+      {% if result %}<p role="{{ 'status' if result.ok else 'alert' }}" class="{{ 'u-olive' if result.ok else 'u-alert' }}">{{ result.text }}{% if result.link %}<br><code class="u-pick">{{ result.link }}</code>{% endif %}</p>{% endif %}
       {% for t in teams %}
-      <details class="unit-card adm-team" style="margin-bottom:14px;"{% if t.pending or (result and result.team == t.id) %} open{% endif %}>
+      <details class="unit-card adm-team"{% if t.pending or (result and result.team == t.id) %} open{% endif %}>
         <summary class="adm-team-sum" id="team-{{ t.id }}"><strong>{{ t.name }}</strong>{% if t.tag %} · {{ t.tag }}{% endif %}{% if t.seed %} · seed {{ t.seed }}{% endif %}
-          <span style="font-size:12px;color:var(--ink-faint);">· {{ t.players|length }} player{{ '' if t.players|length == 1 else 's' }}</span>
-          {% if t.pending %}<span style="font-size:12px;color:var(--alert);">· pending approval</span>{% endif %}</summary>
-        <div class="unit-tag-strip" style="flex-wrap:wrap;gap:8px;">
-          {% if t.pending %}<a href="{{ url_for('admin_registration') }}" style="font-size:12px;color:var(--alert);">PENDING APPROVAL ·
+          <span class="u-fs12 u-faint">· {{ t.players|length }} player{{ '' if t.players|length == 1 else 's' }}</span>
+          {% if t.pending %}<span class="u-fs12 u-alert">· pending approval</span>{% endif %}</summary>
+        <div class="unit-tag-strip u-wrap u-g8">
+          {% if t.pending %}<a href="{{ url_for('admin_registration') }}" class="u-fs12 u-alert">PENDING APPROVAL ·
             {{ 'kept in the generated schedule until it is regenerated' if t.scheduled else 'not in the seeding, draw or bracket' }}</a>{% endif %}
-          <form method="post" action="{{ url_for('admin_team_edit') }}" style="display:flex;flex-wrap:wrap;gap:4px;align-items:center;">
+          <form method="post" action="{{ url_for('admin_team_edit') }}" class="u-flex u-wrap u-g4 u-aic">
             <input type="hidden" name="team_id" value="{{ t.id }}">
-            <input name="name" value="{{ t.name }}" required aria-label="Team name" style="width:9rem;">
-            <input name="tag" value="{{ t.tag or '' }}" placeholder="tag" aria-label="Team tag" style="width:5rem;">
+            <input name="name" value="{{ t.name }}" required aria-label="Team name" class="u-w9">
+            <input name="tag" value="{{ t.tag or '' }}" placeholder="tag" aria-label="Team tag" class="u-w5">
             <button type="submit">Rename</button>
           </form>
           {% if t.scheduled %}
-          <form method="post" action="{{ url_for('admin_team_drop') }}" style="display:inline;"
+          <form method="post" action="{{ url_for('admin_team_drop') }}" class="u-inline"
                 data-confirm="{{ t.name }} has dropped out? Every match it has not played, group and playoff, is recorded as a forfeit win for its opponent. Results it already played stand.">
             <input type="hidden" name="team_id" value="{{ t.id }}"><button type="submit">Team dropped</button>
           </form>
-          {% if t.dropped %}<span style="font-size:12px;color:var(--alert);">DROPPED · press again if it is drawn into a new playoff series</span>{% endif %}
+          {% if t.dropped %}<span class="u-fs12 u-alert">DROPPED · press again if it is drawn into a new playoff series</span>{% endif %}
           {% else %}
-          <form method="post" action="{{ url_for('admin_team_delete') }}" data-confirm="Delete {{ t.name }} and its roster?" style="display:inline;">
+          <form method="post" action="{{ url_for('admin_team_delete') }}" data-confirm="Delete {{ t.name }} and its roster?" class="u-inline">
             <input type="hidden" name="team_id" value="{{ t.id }}"><button type="submit">Delete team</button>
           </form>
           {% endif %}
@@ -39,43 +39,43 @@
           <tbody>
           {% for p in t.players %}
             <tr>
-              <td style="width:auto;color:var(--ink);">{% if p.is_captain %}<strong>CPT</strong> {% elif p.is_sub %}<strong>SUB</strong> {% endif %}{{ p.display_name }}</td>
-              <td style="font-size:12px;color:var(--ink-faint);">discord {{ p.discord_id or '—' }} · steam {{ p.steam_id or '—' }}</td>
-              <td class="adm-acts" style="width:14rem;">
+              <td class="u-wauto u-ink">{% if p.is_captain %}<strong>CPT</strong> {% elif p.is_sub %}<strong>SUB</strong> {% endif %}{{ p.display_name }}</td>
+              <td class="u-fs12 u-faint">discord {{ p.discord_id or '—' }} · steam {{ p.steam_id or '—' }}</td>
+              <td class="adm-acts u-w14">
                 {% if not p.is_captain %}
-                <form method="post" action="{{ url_for('admin_player_captain') }}" style="display:inline;"
+                <form method="post" action="{{ url_for('admin_player_captain') }}" class="u-inline"
                       data-confirm="Make {{ p.display_name }} the captain of {{ t.name }}? The current captain stops being captain.">
                   <input type="hidden" name="player_id" value="{{ p.id }}"><input type="hidden" name="team_id" value="{{ t.id }}">
                   <button type="submit">Make captain</button>
                 </form>
-                <form method="post" action="{{ url_for('admin_player_sub') }}" style="display:inline;">
+                <form method="post" action="{{ url_for('admin_player_sub') }}" class="u-inline">
                   <input type="hidden" name="player_id" value="{{ p.id }}"><input type="hidden" name="sub" value="{{ 0 if p.is_sub else 1 }}">
                   <button type="submit">{{ 'Make starter' if p.is_sub else 'Make substitute' }}</button>
                 </form>
                 {% endif %}
-                <form method="post" action="{{ url_for('admin_player_delete') }}" style="display:inline;"
+                <form method="post" action="{{ url_for('admin_player_delete') }}" class="u-inline"
                       data-confirm="Remove {{ p.display_name }} from {{ t.name }}?{% if p.is_captain %}&#10;&#10;They are the CAPTAIN: while anyone else is on the team, make one of them captain first.{% endif %}&#10;&#10;Their paid mark goes with them.">
                   <input type="hidden" name="player_id" value="{{ p.id }}"><button type="submit">Remove</button>
                 </form>
-                <details style="display:inline;">
-                  <summary style="display:inline;cursor:pointer;font-size:12px;color:var(--wsdod-blue);">edit</summary>
-                  <form method="post" action="{{ url_for('admin_player_edit') }}" style="display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-top:5px;">
+                <details class="u-inline">
+                  <summary class="u-inline u-pointer u-fs12 u-blue">edit</summary>
+                  <form method="post" action="{{ url_for('admin_player_edit') }}" class="u-flex u-wrap u-g4 u-aic u-mt5">
                     <input type="hidden" name="player_id" value="{{ p.id }}">
-                    <input name="display_name" value="{{ p.display_name }}" required placeholder="alias" aria-label="Alias for {{ p.display_name }}" style="width:8rem;">
+                    <input name="display_name" value="{{ p.display_name }}" required placeholder="alias" aria-label="Alias for {{ p.display_name }}" class="u-w8">
                     <button type="submit">Save</button>
-                    <a href="{{ url_for('admin_identity_player', player_id=p.id) }}" style="font-size:12px;">SteamID / Discord</a>
+                    <a href="{{ url_for('admin_identity_player', player_id=p.id) }}" class="u-fs12">SteamID / Discord</a>
                   </form>
                 </details>
                 {% if not p.is_captain and teams|length > 1 %}
-                <details style="display:inline;">
-                  <summary style="display:inline;cursor:pointer;font-size:12px;color:var(--wsdod-blue);">move</summary>
-                  <form method="post" action="{{ url_for('admin_player_move') }}" style="display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-top:5px;"
+                <details class="u-inline">
+                  <summary class="u-inline u-pointer u-fs12 u-blue">move</summary>
+                  <form method="post" action="{{ url_for('admin_player_move') }}" class="u-flex u-wrap u-g4 u-aic u-mt5"
                         data-confirm="Move {{ p.display_name }} off {{ t.name }} to the team picked? Their paid mark, rules, Steam proof and check-in go with them.">
                     <input type="hidden" name="player_id" value="{{ p.id }}">
                     <select name="team_id" required aria-label="Team to move {{ p.display_name }} to">
                       {% for o in teams if o.id != t.id %}{% set full = o.used >= roster_max %}<option value="{{ o.id }}"{{ ' disabled' if full }}>{{ o.name }}{% if full %}, full{% else %} ({{ o.used }} of {{ roster_max }}){% endif %}</option>{% endfor %}
                     </select>
-                    <label style="font-size:12px;"><input type="checkbox" name="is_sub" value="1"{{ ' checked' if p.is_sub }}> substitute</label>
+                    <label class="u-fs12"><input type="checkbox" name="is_sub" value="1"{{ ' checked' if p.is_sub }}> substitute</label>
                     <button type="submit">Move</button>
                   </form>
                 </details>
@@ -85,32 +85,32 @@
           {% endfor %}
           </tbody>
         </table>
-        <form method="post" action="{{ url_for('admin_player_add') }}" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px;">
+        <form method="post" action="{{ url_for('admin_player_add') }}" class="u-flex u-wrap u-g6 u-aic u-mt8">
           <input type="hidden" name="team_id" value="{{ t.id }}">
-          <input name="display_name" placeholder="alias" required aria-label="New player's alias" style="width:9rem;">
-          <input name="steam_id" placeholder="STEAM_0:1:… (required)" required aria-label="New player's SteamID" style="width:12rem;"
+          <input name="display_name" placeholder="alias" required aria-label="New player's alias" class="u-w9">
+          <input name="steam_id" placeholder="STEAM_0:1:… (required)" required aria-label="New player's SteamID" class="u-w12"
                  title="Staff override: a SteamID typed here is not proven by a Steam sign-in">
-          <input name="discord_id" placeholder="discord id (optional)" aria-label="New player's Discord ID (optional)" style="width:11rem;">
-          <label style="font-size:12px;"><input type="checkbox" name="is_captain"> captain</label>
-          <label style="font-size:12px;"><input type="checkbox" name="is_sub" value="1"> substitute</label>
+          <input name="discord_id" placeholder="discord id (optional)" aria-label="New player's Discord ID (optional)" class="u-w11">
+          <label class="u-fs12"><input type="checkbox" name="is_captain"> captain</label>
+          <label class="u-fs12"><input type="checkbox" name="is_sub" value="1"> substitute</label>
           <button type="submit">Add player</button>
-          <span style="font-size:12px;color:var(--ink-faint);">Staff override: a SteamID typed here is not proven by a Steam sign-in.</span>
+          <span class="u-fs12 u-faint">Staff override: a SteamID typed here is not proven by a Steam sign-in.</span>
         </form>
-        <form method="post" action="{{ url_for('admin_team_invite') }}" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px;">
+        <form method="post" action="{{ url_for('admin_team_invite') }}" class="u-flex u-wrap u-g6 u-aic u-mt8">
           <input type="hidden" name="team_id" value="{{ t.id }}">
-          <input name="label" placeholder="who it is for" required maxlength="64" aria-label="Who the invite for {{ t.name }} is for" style="width:9rem;">
-          <input name="steam_hint" placeholder="SteamID (optional)" aria-label="Their SteamID, if known (optional)" style="width:12rem;">
-          <label style="font-size:12px;"><input type="checkbox" name="is_sub" value="1"> substitute</label>
+          <input name="label" placeholder="who it is for" required maxlength="64" aria-label="Who the invite for {{ t.name }} is for" class="u-w9">
+          <input name="steam_hint" placeholder="SteamID (optional)" aria-label="Their SteamID, if known (optional)" class="u-w12">
+          <label class="u-fs12"><input type="checkbox" name="is_sub" value="1"> substitute</label>
           <button type="submit">Make invite link</button>
-          <span style="font-size:12px;color:var(--ink-faint);">The player accepts it with their own Steam sign-in, as from the captain. It holds a seat until used or cancelled.</span>
+          <span class="u-fs12 u-faint">The player accepts it with their own Steam sign-in, as from the captain. It holds a seat until used or cancelled.</span>
         </form>
       </details>
       {% endfor %}
 
-      <h3 style="margin-top:24px;">Add team</h3>
-      <form method="post" action="{{ url_for('admin_team_add') }}" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
-        <input name="name" placeholder="team name" required aria-label="New team name" style="width:14rem;max-width:100%;">
-        <input name="tag" placeholder="tag" aria-label="New team tag" style="width:6rem;">
+      <h3 class="u-mt24">Add team</h3>
+      <form method="post" action="{{ url_for('admin_team_add') }}" class="u-flex u-wrap u-g6 u-aic">
+        <input name="name" placeholder="team name" required aria-label="New team name" class="u-w14 u-maxwfull">
+        <input name="tag" placeholder="tag" aria-label="New team tag" class="u-w6">
         <button type="submit">Add team</button>
       </form>
 
