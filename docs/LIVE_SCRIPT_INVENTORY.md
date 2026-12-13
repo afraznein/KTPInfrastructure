@@ -229,30 +229,24 @@ Still `SUPERSEDED` after the read:
 - `ktp-render-banlist.sh`: still `ee15a778`, the blob at `9be28f370f`. The 1024-row cap install is held
   until AdminAudit 2.11.0 is on all 24 game servers.
 
-## ktp-backup.sh: how the box differs from the example
+## Rows re-pinned by a host read, 2026-12-12
 
-`/opt/ktp-backup.sh` is a hand-edited descendant of the 2026-08 example, not a filled copy of the
-current one, so its row reads DRIFT. Compared without printing the file (pattern counts and per-line
-md5s against every version of the example), it does what the example does in every way the watchdog
-and restore test depend on:
+`/opt/ktp-backup.sh` and `/opt/hlstatsx/scripts/hlstats.pl` were hashed read-only with `md5sum` on
+2026-12-12. Controls: a nonexistent path under `/opt` reported missing, and `/etc/hostname` hashed. Both
+had been rewritten by `ktp-install` on 2026-12-10 (the box's `DEPLOYED.tsv` lines), so their rows no
+longer described the box, and neither carried a token:
 
-- the same three databases, one `mysqldump` per database, `--defaults-extra-file` first, then
-  `--no-tablespaces --single-transaction --quick` (the last two added by hand on 2026-12-01), and no
-  `--databases`;
-- `set -uo pipefail`, the 1024-byte size floor, the retention prune only after every dump passed, and
-  the heartbeat at `/var/lib/ktp-backup-lastrun` written only on success (by redirecting `date` into it,
-  where the example uses `touch`; the watchdog reads the mtime either way);
-- a comment that once quoted a retired password now reads `<redacted>`.
-
-Where it differs: a failure exits **1**, not 2, and deletes only the dump that failed rather than every
-dump written in that run (no prune runs, so nothing good is lost); the `KTP_BACKUP_*` environment
-overrides are absent; and the header comments are the older wording. The example is the intended
-script. Installing it as `/opt/ktp-backup.sh` (keep mode 755; `/root/.ktp-backup.my.cnf` already
-exists) would close this row as TEMPLATED; that install is the operator's act.
+- `/opt/ktp-backup.sh` is now `3bb7e389`, the example installed as written from `a461f5e1b3`
+  (12:05:50 ET 12-10, previous md5 `b651bce9`). That blob is unchanged on `main`, so the row reads MATCH
+  and the DRIFT section that used to follow this one is gone. The old hand-edited copy differed in its
+  exit code on failure (1, not 2), in deleting only the failed dump, and in lacking the `KTP_BACKUP_*`
+  overrides; the first weekly run on the example is Sunday 2026-12-13 03:00.
+- `/opt/hlstatsx/scripts/hlstats.pl` is now `b4572f6d`, installed from `KTPHLStatsX` `734c6dccc5`
+  (12:41:03 ET 12-10), whose blob equals `main`'s.
 
 ## Data server
 
-DRIFT 2, TEMPLATED 1, EXTERNAL 5, MATCH 165 (11 of them RETIRED).
+DRIFT 1, TEMPLATED 1, EXTERNAL 5, MATCH 166 (11 of them RETIRED).
 
 | path | md5 | verdict | source | note |
 |---|---|---|---|---|
@@ -260,7 +254,7 @@ DRIFT 2, TEMPLATED 1, EXTERNAL 5, MATCH 165 (11 of them RETIRED).
 | `/opt/ktp-tier2-runner/curl_smoke.py` | `4f688004` | MATCH | `KTPInfrastructure:scripts/curl_smoke.py` @ `59ad3f93d2` | full md5 `4f688004d8c070e8d589ead2703446ae`; root 644; imports `tests.smoke.rcon` from the runner's `_work` checkout |
 | `/usr/local/bin/ktp-identity-reconcile-fetch.sh` | `ad9a5f53` | MATCH | `KTPInfrastructure:scripts/ktp-identity-reconcile-fetch.sh` @ `8d8fdccf21` | full md5 `ad9a5f53f2d134aad40448ec7735e70c`; root 750; its unit files are versioned in a private repo; reads `GH_TOKEN` from the unit's EnvironmentFile |
 | `/home/hltvserver/hltv-api.py` | `eceb5a7b` | TEMPLATED | `KTPInfrastructure:scripts/hltv-api.py.example` @ `b5ed424b25` | Full md5 `eceb5a7be8a2f8e34d39b02bb54b4198`; installed 2026-12-05 07:53 ET by `ktp-install --template` from `42c53ab640` (the box's install ledger), whose template is byte-identical to the one pinned here. Filled, so the md5 differs from the blob: the live key line replaces the template's. Holds a live `AUTH_KEY`, so it can never be tracked verbatim; `scripts/check-hltv-api-drift.py` is how the two get compared. See § hltv-api drift. |
-| `/opt/ktp-backup.sh` | `b651bce9` | DRIFT | `KTPInfrastructure:scripts/ktp-backup.sh.example` | full md5 `b651bce92455413d31207943f0a11a10`, hand-edited 2026-12-01. See § ktp-backup.sh: how the box differs from the example. |
+| `/opt/ktp-backup.sh` | `3bb7e389` | MATCH | `KTPInfrastructure:scripts/ktp-backup.sh.example` @ `8a24f7ef3b` | full md5 `3bb7e389dd0511a3485459d93c80fe7b`; the example installed as written by `ktp-install` 2026-12-10 from `a461f5e1b3`, read 2026-12-12. Replaced the hand-edited DRIFT copy `b651bce9`. |
 | `/etc/systemd/system/lan-web.service` | `dcb115a5` | MATCH | `KTPInfrastructure:sites/lan-web/deploy/lan-web.service` @ `3c4cbdcf1f` | full md5 `dcb115a51d44c3119f31fd026c6d3980`, read 2026-12-12; hand-installed in July, no manifest row. SUPERSEDED: the repo dropped *2026* from `Description=` and added `--no-access-log`; install it with `ktp-install` to end this row. Its drop-in `lan-web.service.d/10-after-time-sync.conf` (`17362d56`) is on the manifest from `scripts/systemd/dropins/` |
 | `/etc/nginx/sites-enabled/lan-web` | `26040a05` | DRIFT | `KTPInfrastructure:sites/lan-web/deploy/nginx-lan.conf.example` | full md5 `26040a05f907301140a6677605308872`, read 2026-12-12. A plain file, not a link into `sites-available/`. certbot writes its TLS and port-80 blocks in place, and it adds the www-to-apex redirect and the hand-deploy-fossil 404 that the example lacks, so no blob can equal it |
 | `/opt/hlstatsx/scripts/hlstats-awards.pl` | `c2c1f750` | EXTERNAL | — | upstream HLstatsX:CE, not carried in KTPHLStatsX |
@@ -275,7 +269,7 @@ DRIFT 2, TEMPLATED 1, EXTERNAL 5, MATCH 165 (11 of them RETIRED).
 
 - `/etc/needrestart/conf.d/50-ktp-no-auto-restart.conf` `a81208b8` = `KTPInfrastructure:ops/data-server/needrestart/conf.d/50-ktp-no-auto-restart.conf` @ `b01411c52b` (installed 2026-12-11 from `4506329c96` via ktp-install, read 2026-12-11)
 - `/home/hltvserver/hltv-wrapper.sh` `26f31b0a` = `KTPInfrastructure:scripts/hltv-wrapper.sh` @ `5df1d26d2a`
-- `/opt/hlstatsx/scripts/hlstats.pl` `1dfdb069` = `KTPHLStatsX:scripts/hlstats.pl` @ `b2b39a8655` (installed 2026-12-06, read 2026-12-06)
+- `/opt/hlstatsx/scripts/hlstats.pl` `b4572f6d` = `KTPHLStatsX:scripts/hlstats.pl` @ `d55f5d5977` (installed 2026-12-10 from `734c6dccc5`, read 2026-12-12)
 - `/opt/lan-web/app/__init__.py` `50d47166` = `KTPInfrastructure:sites/lan-web/app/__init__.py` @ `400fc02df7` (new row; deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07)
 - `/opt/lan-web/app/admin_audit.py` `b776ee53` = `KTPInfrastructure:sites/lan-web/app/admin_audit.py` @ `b855141790` (deployed 2026-12-10, read 2026-12-11)
 - `/opt/lan-web/app/admin_registration_view.py` `59d4cd8a` = `KTPInfrastructure:sites/lan-web/app/admin_registration_view.py` @ `8a3e95001b` (deployed 2026-12-10, read 2026-12-11) SUPERSEDED by the sent-back place count until deployed and re-read on the host
