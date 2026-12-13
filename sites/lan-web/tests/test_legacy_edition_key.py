@@ -7,7 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app import config, report_stats
-from app.legacy_editions import legacy_location
+from app.legacy_editions import LegacyEditionRedirectMiddleware, legacy_location
 from app.main import app
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -127,3 +127,31 @@ def test_the_check_covers_every_edition_table():
     for t in _edition_tables():
         assert f"FROM {t} WHERE edition = 'denver-2027'" in sql, t
         assert f"FROM {t} WHERE edition = 'philly-2027'" in sql, t
+
+
+def _raw_location(middleware_cls, path, query):
+    """Drive the middleware with the raw path uvicorn passes; a test client would read '//x' as a host."""
+    import asyncio
+    sent = []
+
+    async def inner(scope, receive, send):
+        sent.append({"type": "http.response.start", "status": 200, "headers": []})
+
+    async def send(message):
+        sent.append(message)
+
+    async def receive():
+        return {"type": "http.request", "body": b""}
+
+    scope = {"type": "http", "method": "GET", "path": path, "query_string": query.encode()}
+    asyncio.run(middleware_cls(inner)(scope, receive, send))
+    start = sent[0]
+    headers = dict(start["headers"])
+    return start["status"], headers.get(b"location", b"").decode()
+
+
+@pytest.mark.parametrize("path", ["//evil.example/x", "///evil.example/x", "//evil.example"])
+def test_a_double_slash_path_stays_on_this_site(path):
+    status, location = _raw_location(LegacyEditionRedirectMiddleware, path, "edition=denver-2027")
+    assert status == 301
+    assert location.startswith("/") and not location.startswith("//"), location

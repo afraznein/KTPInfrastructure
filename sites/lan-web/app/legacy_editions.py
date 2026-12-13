@@ -3,9 +3,10 @@ with the current key, so old links and cached pages stop showing it. Readers map
 the key too (config.canonical_edition), so a POST that names it still works."""
 from __future__ import annotations
 
-from urllib.parse import parse_qsl, quote, urlencode
+from urllib.parse import parse_qsl, urlencode
 
 from .config import LEGACY_EDITIONS
+from .source_tags import same_site_path
 
 
 def legacy_location(path: str, query: str) -> str | None:
@@ -26,7 +27,7 @@ class LegacyEditionRedirectMiddleware:
     async def __call__(self, scope, receive, send):
         if scope["type"] == "http" and scope["method"] in ("GET", "HEAD"):
             query = scope.get("query_string", b"").decode("latin-1")
-            path = quote(scope["path"])
+            path = same_site_path(scope["path"])
             target = legacy_location(path, query)
             if target:
                 await send({"type": "http.response.start", "status": 301,
