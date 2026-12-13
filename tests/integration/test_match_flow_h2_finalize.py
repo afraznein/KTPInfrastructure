@@ -43,6 +43,7 @@ pytestmark = pytest.mark.skipif(
 
 # Four distinct numbers, so a swapped or base-less derivation cannot match by accident.
 ALLIES, AXIS, H1_TEAM1, H1_TEAM2 = 8, 5, 3, 2
+MAP = "dod_anzio"
 
 
 def _serverfiles() -> Path:
@@ -55,7 +56,9 @@ def _serverfiles() -> Path:
 @pytest.fixture()
 def live_h2(hlds):
     driver = MatchDriver(hlds)
-    driver.setup_match(MatchType.COMPETITIVE)
+    # The map is passed so the 1st-half save writes `_ktp_map`; the test-mode setup
+    # leaves g_matchMap empty otherwise, and the reload below needs it.
+    driver.setup_match(MatchType.COMPETITIVE, map_name=MAP)
     driver.advance_pending()
     driver.advance_live(half=1)
     driver.end_first_half(score_team1=H1_TEAM1, score_team2=H1_TEAM2)
