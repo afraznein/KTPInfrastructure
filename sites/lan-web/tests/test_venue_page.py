@@ -6,7 +6,7 @@ from pathlib import Path
 
 from app import terms as terms_mod
 
-SITE = Path(__file__).resolve().parents[2] / "wsdod-lan-2026"
+SITE = Path(__file__).resolve().parents[2] / "wsdod"
 
 
 def _main(html):

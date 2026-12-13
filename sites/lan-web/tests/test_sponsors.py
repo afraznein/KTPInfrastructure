@@ -11,7 +11,7 @@ import pytest
 from app import config, sponsors
 from app.templating import templates
 
-SITE = Path(__file__).resolve().parents[2] / "wsdod-lan-2026"
+SITE = Path(__file__).resolve().parents[2] / "wsdod"
 PLACEHOLDER_SVG = (b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 40">'
                    b'<rect width="120" height="40"/></svg>')
 FOOTER_PAGE = "<main>body</main>\n  <footer class=\"split\"><p>x</p></footer>\n"

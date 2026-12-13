@@ -411,7 +411,7 @@ real volume tradeoff**, not new AMXX code.
 
 **No live MySQL importer was found.** The only script that turns
 `events.jsonl`-shaped data into the `hud_*` MySQL tables `ktpr_mysql.py`
-queries is `KTPInfrastructure/sites/wsdod-lan-2026/lan-stats/load_hud.py` —
+queries is `KTPInfrastructure/sites/wsdod/lan-stats/load_hud.py` —
 which lives under the LAN-specific one-off recovery folder, not anywhere that
 looks like a standing service. **Every item below needs "how does this reach
 MySQL" answered as its own prerequisite** — right now the honest answer is

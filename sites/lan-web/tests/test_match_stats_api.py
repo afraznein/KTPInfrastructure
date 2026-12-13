@@ -234,7 +234,7 @@ def test_the_header_carries_what_the_page_cannot_bake(client, board):
 
 
 # ── provenance: HLStatsX first, HUD only where it has no equivalent ───────
-BUILD_AWARDS = (Path(__file__).resolve().parents[2] / "wsdod-lan-2026" /
+BUILD_AWARDS = (Path(__file__).resolve().parents[2] / "wsdod" /
                 "lan-stats" / "build_awards.py")
 
 

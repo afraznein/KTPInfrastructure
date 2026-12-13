@@ -87,7 +87,7 @@ def test_a_rename_is_described_as_held_not_as_a_new_review():
 
 
 def test_the_venue_is_spelled_one_way():
-    site = APP.parents[1] / "wsdod-lan-2026" / "design" / "prototype.html"
+    site = APP.parents[1] / "wsdod" / "design" / "prototype.html"
     files = list(TEMPLATES.glob("*.html")) + list(APP.glob("*.py")) + [site]
     hits = [f.name for f in files if "TAP Esport Center" in f.read_text(encoding="utf-8")]
     assert hits == []

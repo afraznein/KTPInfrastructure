@@ -52,7 +52,7 @@ Deploying a change follows the netcode steps: back up the live file to
 `/root/netcode-backups/` (outside every docroot), keep its owner and mode, and
 copy `index.html` alone.
 
-## `sites/wsdod-lan-2026/` — the WSDoD site
+## `sites/wsdod/` — the WSDoD site
 
 Not served as tracked. `build_site.py` builds `dist/` (gitignored) from
 `design/prototype.html`, and **lan-web** serves that build at
@@ -60,10 +60,10 @@ Not served as tracked. `build_site.py` builds `dist/` (gitignored) from
 env file on the data server (`LAN_SITE_AT_ROOT=1`; see `sites/lan-web/README.md`).
 Read `LAN_SITE_DIR` there before copying a build; it is not recorded here.
 
-The directory carries every edition, not only 2026; the name is historical. Nothing
-on the box reads it (the build is copied to `LAN_SITE_DIR`, and `LAN_MATCH_SLUGS`
-points at its own copy), so a rename is a repo-only change, kept for a quiet week
-because most open lan-web branches touch files under it.
+The directory carries every edition. It was named `sites/wsdod-lan-2026/` before;
+nothing on the box reads the repo path (the build is copied to
+`LAN_SITE_DIR`, and `LAN_MATCH_SLUGS` points at its own copy), so the rename
+changed no deployed path or URL.
 
 The build links lan-web's shared sheet, script and font at lan-web's own
 `/static/` URLs, with the same `?v=` content hash its templates add, rather than
