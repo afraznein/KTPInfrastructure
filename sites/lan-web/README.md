@@ -217,9 +217,11 @@ python tools/lan_admin.py add-player  --team "Test Team" --display you \
 3. `/opt/lan-web` ← this dir + a venv with `requirements.txt` (Pillow included:
    photo uploads are refused without it); secrets in `/etc/ktp/lan-web.env`
    (`LAN_WEB_ENV=prod`, `LAN_WEB_ROOT_PATH` empty, Discord creds, DB creds).
-4. `python migrate.py`
+4. Apply the schema as the service, with its environment (see *Running migrate.py on the box*).
 5. Install `deploy/lan-web.service`; add `deploy/nginx-lan.conf.example` to the
-   TLS server block; reload nginx.
+   TLS server block; reload nginx. The unit runs uvicorn with `--no-access-log`: nginx
+   already logs every request, and uvicorn's copy put invite links and Steam sign-in
+   returns in the journal, which is kept far longer than nginx's logs.
 
 ### Updating a running box
 
@@ -236,8 +238,39 @@ that carries a new migration is three steps:
 
 1. `./provision/deploy-lan-web.sh --migrations-only --apply` ships `migrations/` and `migrate.py`
    only. Nothing is restarted and nothing is applied.
-2. On the box, apply them: `python migrate.py` from `/opt/lan-web` with the service's environment.
+2. On the box, apply them as the service (see below).
 3. `./provision/deploy-lan-web.sh --apply` ships everything, restarts the service and re-checks.
+
+### Running migrate.py on the box
+
+`app.config` reads its settings from the environment only, and the database credentials
+live in `/etc/ktp/lan-web.env` (root, mode 600). A bare `python migrate.py` from a root shell
+therefore runs against the development defaults, not the live database. Run it the way the
+service runs, so no credential is copied or sourced into a shell:
+
+```bash
+systemd-run --quiet --wait --pipe --collect \
+  -p EnvironmentFile=/etc/ktp/lan-web.env -p User=lanweb -p WorkingDirectory=/opt/lan-web \
+  /opt/lan-web/venv/bin/python migrate.py
+```
+
+`scripts/ktp-lan-web-migrations.py` reads `lan_schema_migrations` the same way.
+
+### Host pieces outside the app deploy
+
+`deploy-lan-web.sh` ships the app only. These are installed with `ktp-install` from
+`/opt/ktp-infra` (see `docs/DEPLOY_MANIFEST.md`), so each one gets a manifest row:
+
+| on the box | from this repo |
+|---|---|
+| `/etc/systemd/system/lan-web.service` | `sites/lan-web/deploy/lan-web.service` |
+| `/etc/systemd/system/lan-web.service.d/10-after-time-sync.conf` | `scripts/systemd/dropins/lan-web.service.d/10-after-time-sync.conf` |
+| `/etc/nginx/conf.d/ktp-gzip-text.conf` (every site on the box) | `ops/data-server/nginx/conf.d/ktp-gzip-text.conf` |
+| `/usr/local/bin/ktp-data-server-health.sh` (pages when `/health` fails) | `scripts/ktp-data-server-health.sh` |
+
+The vhost `/etc/nginx/sites-enabled/lan-web` is the exception: certbot writes its TLS lines in
+place, so it cannot equal a file here. `deploy/nginx-lan.conf.example` is its shape, and
+`docs/LIVE_SCRIPT_INVENTORY.md` records how the live file differs.
 
 The first run after this change will report every file under `tools/` and `migrations/` as
 never deployed or as differing, and any file someone left there by hand as box-only. Read that
