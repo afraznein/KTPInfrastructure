@@ -80,7 +80,8 @@ async def announcement_add(request: Request):
     target = str(request.url_for("announcements"))
     if f.get("crosspost") and config.settings.discord_webhook_url:
         ok = await run_in_threadpool(notify.post_announcement,
-                                     discord_text(title, body, target))
+                                     discord_text(title, body,
+                                                  common.discord_url(request, "announcements")))
         target += "?dw=ok" if ok else "?dw=fail"
     return RedirectResponse(target, status_code=303)
 

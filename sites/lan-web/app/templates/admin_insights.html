@@ -1,0 +1,124 @@
+{% extends "admin_base.html" %}
+{% block title %}Insights · Staff · {{ edition_name() }} · WSDoD{% endblock %}
+{% macro counts(d) -%}
+  {%- for k, v in d.items() %}{{ k }} <strong>{{ v }}</strong>{{ ', ' if not loop.last }}{% else %}none{% endfor -%}
+{%- endmacro %}
+{% block staff_body %}
+  <section>
+    <header class="page-heading">
+      <h1 class="chapter-title">Insights: {{ stats_edition }}</h1>
+      <p class="page-desc">Where registrations are stuck, and how many people visit. Counts only: the site keeps no
+        tracker, no cookie for this and no visitor addresses.</p>
+    </header>
+
+    <h2 id="stalled">Stalled registrations</h2>
+    <h3>Waiting for approval</h3>
+    {% if stalled.waiting %}
+    <div class="table-wrap">
+      <table class="table" data-insights="waiting">
+        <thead><tr><th scope="col">Team</th><th scope="col">Waiting</th><th scope="col">Players</th><th scope="col"></th></tr></thead>
+        <tbody>
+          {% for t in stalled.waiting %}
+          <tr><td>{{ t.team }}</td><td>{{ hours(t.age_h) }}</td><td>{{ t.players }}</td>
+            <td>{% if t.sent_back %}Sent back; waiting on the captain{% endif %}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <p><a href="{{ url_for('admin_registration') }}?show=pending">Review on Registration</a></p>
+    {% else %}
+    <p>No team is waiting.</p>
+    {% endif %}
+
+    <h3>Invites nobody has answered</h3>
+    {% if stalled.invites %}
+    <p class="hint">{{ stalled.invites | length }} open; {{ stalled.stale_invites }} sent more than {{ hours(stale_hours) }} ago.</p>
+    <div class="table-wrap">
+      <table class="table" data-insights="invites">
+        <thead><tr><th scope="col">Team</th><th scope="col">Invite</th><th scope="col">Since last sent</th><th scope="col">Times sent</th></tr></thead>
+        <tbody>
+          {% for i in stalled.invites %}
+          <tr{% if (i.age_h or 0) >= stale_hours %} data-stale{% endif %}><td>{{ i.team }}</td><td>{{ i.label }}</td>
+            <td>{% if (i.age_h or 0) >= stale_hours %}<strong>{{ hours(i.age_h) }}</strong>{% else %}{{ hours(i.age_h) }}{% endif %}</td>
+            <td>{{ i.send_count }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <p>Every invite has been answered.</p>
+    {% endif %}
+
+    {% if stalled.min_roster %}
+    <h3>Teams under {{ stalled.min_roster }} players</h3>
+    {% if stalled.short %}
+    <div class="table-wrap">
+      <table class="table" data-insights="short">
+        <thead><tr><th scope="col">Team</th><th scope="col">Players</th><th scope="col">Invites open</th><th scope="col">Approved</th></tr></thead>
+        <tbody>
+          {% for t in stalled.short %}
+          <tr><td>{{ t.team }}</td><td>{{ t.players }} of {{ t.need }}</td><td>{{ t.open_invites }}</td>
+            <td>{{ 'yes' if (t.approved_at or not t.registered_by) else 'no' }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <p>Every team has at least {{ stalled.min_roster }} players.</p>
+    {% endif %}
+    {% endif %}
+    <p class="hint">Staff decide whom to chase; nothing here messages anyone.</p>
+
+    <h2 id="funnel">Registration, step by step</h2>
+    <div class="table-wrap">
+      <table class="table" data-insights="funnel">
+        <tbody>
+          {% for label, n in funnel %}<tr><th scope="row">{{ label }}</th><td>{{ n }}</td></tr>{% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <h2 id="traffic">Visits</h2>
+    {% if traffic.state == 'missing' %}
+    <p data-traffic="missing">No traffic counts yet. The nightly count has not run on this server.</p>
+    {% elif traffic.state == 'unreadable' %}
+    <p data-traffic="unreadable">The traffic counts could not be read.</p>
+    {% elif traffic.state == 'empty' %}
+    <p data-traffic="empty">The traffic file has no days in it yet.</p>
+    {% else %}
+    {% if traffic.state == 'stale' %}
+    <p data-traffic="stale"><strong>These counts stop at {{ traffic.newest }}.</strong> The nightly count may have stopped.</p>
+    {% endif %}
+    <p>Last {{ week.days }} day{{ '' if week.days == 1 else 's' }}: <strong>{{ week.views }}</strong> page views,
+      <strong>{{ week.visitors }}</strong> visitor-days (one person on three days counts three times){% if week.phone_pct is not none %},
+      {{ week.phone_pct }}% on a phone{% endif %}.</p>
+    {% if spark %}
+    <svg class="insights-spark" viewBox="0 0 280 40" width="280" height="40" role="img"
+         aria-label="Visitors per day, last {{ traffic.rows | length }} days">
+      <polyline points="{{ spark }}" fill="none" stroke="currentColor" stroke-width="1.5"/>
+    </svg>
+    {% endif %}
+    <ul>
+      <li>Pages: {{ counts(week.groups) }}</li>
+      <li>Arrived from: {{ counts(week.referrers) }}</li>
+      <li>Links tagged by this site: {{ counts(week.sources) }}</li>
+      <li>Not found: <strong>{{ week.not_found }}</strong>; server errors: <strong>{{ week.server_errors }}</strong></li>
+    </ul>
+    <p class="hint">Staff are left out: anyone who opened a staff page that day is not counted at all.
+      Discord's app sends no referrer, so visits from Discord show under links tagged by this site.</p>
+
+    <div class="table-wrap">
+      <table class="table" data-insights="days">
+        <thead><tr><th scope="col">Day</th><th scope="col">Visitors</th><th scope="col">Page views</th><th scope="col">Phone</th><th scope="col">Desktop</th><th scope="col">From Discord</th></tr></thead>
+        <tbody>
+          {% for r in days %}
+          <tr><td>{{ r.day }}</td><td>{{ r.visitors }}</td><td>{{ r.views }}</td>
+            <td>{{ (r.devices or {}).phone or 0 }}</td><td>{{ (r.devices or {}).desktop or 0 }}</td>
+            <td>{{ (r.sources or {}).discord or 0 }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% endif %}
+  </section>
+{% endblock %}

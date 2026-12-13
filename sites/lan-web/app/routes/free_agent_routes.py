@@ -236,7 +236,7 @@ async def admin_free_agent_place(request: Request):
         notify.notify_user, agent["discord_id"],
         f"Staff placed you on **{notify.md(team['name'])}**{role} for "
         f"{config.edition_name(settings)}. "
-        f"Your team page: {common.outbound_url(request, 'register_team')}")
+        f"Your team page: {common.discord_url(request, 'register_team')}")
     told_captain = await run_in_threadpool(
         notify.notify_captains, [tid],
         f"Staff placed free agent **{agent['display_name']}** on your roster{role}.")

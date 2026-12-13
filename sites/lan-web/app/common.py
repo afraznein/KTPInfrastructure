@@ -99,6 +99,13 @@ def page_url(request) -> str:
     return public_base(request) + request.url.path
 
 
+def discord_url(request, name: str, **params) -> str:
+    """outbound_url tagged ?src=discord: Discord's app sends no referrer, so the
+    tag is the only way the nightly traffic count can tell those visits apart."""
+    from .source_tags import tagged
+    return tagged(outbound_url(request, name, **params), "discord")
+
+
 def home_url(request) -> str:
     """Where "home" is, for a post-logout style redirect.
 

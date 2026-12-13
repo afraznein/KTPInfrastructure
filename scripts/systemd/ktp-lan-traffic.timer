@@ -1,0 +1,11 @@
+[Unit]
+Description=Count dodworldseries.com traffic nightly
+
+[Timer]
+# After logrotate's midnight run, so yesterday sits whole in the rotated file.
+OnCalendar=*-*-* 00:20:00
+RandomizedDelaySec=300
+Persistent=true
+
+[Install]
+WantedBy=timers.target

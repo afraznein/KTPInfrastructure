@@ -10,8 +10,8 @@ from fastapi.responses import RedirectResponse, Response
 from starlette.concurrency import run_in_threadpool
 
 from .. import (admin_audit, admin_registration_view, admin_runsheet, audit, auth, bracket,
-                captain_reach, common, db, exports, mapskip, notify, paid, parse, placements,
-                seeding)
+                captain_reach, common, db, exports, insights, mapskip, notify, paid, parse,
+                placements, seeding)
 from .. import registration as reg
 from .. import schedule as sched
 from ..config import edition_name, settings
@@ -179,6 +179,8 @@ def admin_home(request: Request):
         run_sheet=run_sheet,
         pending_teams=sum(1 for t in teams if t["pending"]),
         pending_takedowns=_pending_takedowns(),
+        stalled=insights.needs_you(),
+        hours=insights.hours_text,
         announcement=seeding.get_setting("announcement") or "",
         crosspost_configured=bool(settings.discord_webhook_url),
         crosspost_result=request.query_params.get("dw"),

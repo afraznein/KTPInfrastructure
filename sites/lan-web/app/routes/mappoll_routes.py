@@ -116,7 +116,7 @@ def mappoll_open(request: Request):
         notify.notify_captains(
             list(_teams_by_id()),
             f"The map-skip vote for {config.edition_name()} is open. Pick the map to drop at "
-            f"{request.url_for('mappoll')}")
+            f"{common.discord_url(request, 'mappoll')}")
     return RedirectResponse(url=request.url_for("mapskip"), status_code=303)
 
 

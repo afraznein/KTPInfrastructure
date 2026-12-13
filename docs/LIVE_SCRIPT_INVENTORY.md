@@ -287,8 +287,8 @@ DRIFT 2, TEMPLATED 1, EXTERNAL 5, MATCH 165 (11 of them RETIRED).
 - `/opt/lan-web/app/bracket.py` `6a44f26c` = `KTPInfrastructure:sites/lan-web/app/bracket.py` @ `fa971d8f29` (deployed 2026-12-07 from `f7f21d9f`, read 2026-12-07)
 - `/opt/lan-web/app/caching.py` `689b8a18` = `KTPInfrastructure:sites/lan-web/app/caching.py` @ `f269674cf1` (deployed 2026-12-10, read 2026-12-11)
 - `/opt/lan-web/app/captain_reach.py` `1456c966` = `KTPInfrastructure:sites/lan-web/app/captain_reach.py` @ `f1dd1fadd7` (new row; deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07)
-- `/opt/lan-web/app/common.py` `3db4920e` = `KTPInfrastructure:sites/lan-web/app/common.py` @ `2beb56c87a` (deployed 2026-12-10, read 2026-12-11) SUPERSEDED by the empty map pool and share tags until deployed and re-read on the host
-- `/opt/lan-web/app/config.py` `9380d401` = `KTPInfrastructure:sites/lan-web/app/config.py` @ `1683afa601` (deployed 2026-12-10, read 2026-12-11)
+- `/opt/lan-web/app/common.py` `3db4920e` = `KTPInfrastructure:sites/lan-web/app/common.py` @ `2beb56c87a` (deployed 2026-12-10, read 2026-12-11) SUPERSEDED by the empty map pool, share tags, insights page and source tags until the next lan-web deploy and a read on the host
+- `/opt/lan-web/app/config.py` `9380d401` = `KTPInfrastructure:sites/lan-web/app/config.py` @ `1683afa601` (deployed 2026-12-10, read 2026-12-11) SUPERSEDED by the insights page and source tags until the next lan-web deploy and a read on the host
 - `/opt/lan-web/app/db.py` `4886535f` = `KTPInfrastructure:sites/lan-web/app/db.py` @ `5cc14ecdc0`
 - `/opt/lan-web/app/demos.py` `dd53fe6c` = `KTPInfrastructure:sites/lan-web/app/demos.py` @ `5955fabff6` (deployed 2026-12-07 from `ac5c6c60`, read 2026-12-07)
 - `/opt/lan-web/app/errors.py` `943d64ef` = `KTPInfrastructure:sites/lan-web/app/errors.py` @ `b305a0a143` (deployed 2026-12-10, read 2026-12-11)
@@ -297,7 +297,7 @@ DRIFT 2, TEMPLATED 1, EXTERNAL 5, MATCH 165 (11 of them RETIRED).
 - `/opt/lan-web/app/free_agents.py` `7fe6cc91` = `KTPInfrastructure:sites/lan-web/app/free_agents.py` @ `26ec199e31` (deployed 2026-12-11 from `4506329c96`, read 2026-12-11)
 - `/opt/lan-web/app/ics.py` `2186aef9` = `KTPInfrastructure:sites/lan-web/app/ics.py` @ `cd880e3aff` (deployed 2026-12-10, read 2026-12-11)
 - `/opt/lan-web/app/identity.py` `2984cf21` = `KTPInfrastructure:sites/lan-web/app/identity.py` @ `05f2331845` (deployed 2026-12-10, read 2026-12-11)
-- `/opt/lan-web/app/main.py` `0f5f998c` = `KTPInfrastructure:sites/lan-web/app/main.py` @ `9f797049f5` (deployed 2026-12-10, read 2026-12-11)
+- `/opt/lan-web/app/main.py` `0f5f998c` = `KTPInfrastructure:sites/lan-web/app/main.py` @ `9f797049f5` (deployed 2026-12-10, read 2026-12-11) SUPERSEDED by the insights page and source tags until the next lan-web deploy and a read on the host
 - `/opt/lan-web/app/mapskip.py` `1f8e8fbd` = `KTPInfrastructure:sites/lan-web/app/mapskip.py` @ `318171e49b` (deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07)
 - `/opt/lan-web/app/match_reports.py` `dfe948a9` = `KTPInfrastructure:sites/lan-web/app/match_reports.py` @ `5955fabff6` (deployed 2026-12-07 from `ac5c6c60`, read 2026-12-07; new row)
 - `/opt/lan-web/app/match_slugs.py` `ff3a4125` = `KTPInfrastructure:sites/lan-web/app/match_slugs.py` @ `a12be3e8f9`
