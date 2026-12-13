@@ -229,6 +229,28 @@ but no KTP unit restarts on its own. Two gaps were left:
   server sees `ibdata1` locked and skips its root-auth step with a warning, and
   the restart is skipped. To let apt restart them during a supervised upgrade:
   `KTP_ALLOW_SERVICE_RESTART=1 apt-get upgrade`.
+
+  ⛔ **Keep `stop` deferred together with `restart`.** Read on the box on
+  2026-12-13 (`mysql-server-8.0` 8.0.46-0ubuntu0.24.04.6): the preinst runs
+  `invoke-rc.d mysql stop` (`stop_server`, line 110), the postinst runs
+  `invoke stop` again (line 150), and the only thing that brings MySQL back is the
+  postinst's last `invoke-rc.d mysql restart` (line 414). A policy that allows
+  `stop` and defers `restart` therefore leaves MySQL **down** after every upgrade
+  until someone starts it by hand. nginx is safe either way: its `prerm` stops
+  only on `remove`, and its postinst runs `upgrade || restart` only while nginx is
+  running.
+
+  What the deferred stop leaves unverified: neither maintainer script migrates
+  data, and the preinst's remaining work (user and group, `chown` of the datadir,
+  a free-space check) is safe with the server up. The postinst's `test_mysqld_startup`
+  runs the new `mysqld --verbose --help --innodb-read-only` against the live
+  datadir, and nothing on record shows how that behaves while the old server holds
+  it, because no MySQL upgrade has landed since `policy-rc.d` was installed. If it
+  fails, the postinst exits non-zero: `mysql-server-8.0` stays half-configured,
+  the old daemon keeps serving, and unattended-upgrades reports the error. Recover
+  in a maintenance window with
+  `KTP_ALLOW_SERVICE_RESTART=1 dpkg --configure -a`, which lets the scripts stop,
+  check and restart MySQL as they would without the policy.
 - **Units missing from the list.** `lan-web`, `hud-observer`, `hud-observer-web`,
   `ktp-profile-aggregator` and the `actions.runner.*` CI runners were restarted by a
   libc upgrade at 06:22 ET on 2026-12-09. They are now in the drop-in.
