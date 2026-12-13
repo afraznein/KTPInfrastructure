@@ -177,6 +177,57 @@ def test_logs_that_keep_moving_skip_the_file_and_replace_no_stored_day(tmp_path,
     assert rows["2026-12-10"]["groups"] == {"/rules": 1}   # a new day is still added
 
 
+def renamed_under_the_reader(monkeypatch, tmp_path, times):
+    """Rotate as logrotate does (log.1 -> log.2, log -> log.1, new log) just after the
+    live log was read and before log.1 is opened by name: no name vanishes."""
+    log = tmp_path / "site.access.log"
+    older = tmp_path / "site.access.log.2.gz"
+    with gzip.open(older, "rt", encoding="utf-8") as fh:
+        (tmp_path / "site.access.log.1").write_text(fh.read(), encoding="utf-8")
+    older.unlink()
+    real = traffic.read_lines
+    calls = {"n": 0}
+
+    def reader(path, seen):
+        if path.endswith(".log.1") and calls["n"] < times:
+            calls["n"] += 1
+            (tmp_path / "site.access.log.1").replace(tmp_path / f"site.access.log.{calls['n'] + 1}")
+            log.replace(tmp_path / "site.access.log.1")
+            log.write_text("", encoding="utf-8")
+        yield from real(path, seen)
+    monkeypatch.setattr(traffic, "read_lines", reader)
+    return log
+
+
+def test_a_file_renamed_under_the_reader_is_not_counted_twice(tmp_path, monkeypatch):
+    log = fixture(tmp_path)
+    renamed_under_the_reader(monkeypatch, tmp_path, times=1)
+    tally, skipped, failed = traffic.read_all(traffic.log_files(str(log)), skip_vanished=False)
+    assert failed is None and not skipped
+    assert tally.days()["2026-12-11"]["views"] == 6
+
+
+def test_a_rotation_during_the_read_re_reads_everything(tmp_path, monkeypatch):
+    log = fixture(tmp_path)
+    renamed_under_the_reader(monkeypatch, tmp_path, times=1)
+    out = tmp_path / "o.jsonl"
+    assert traffic.main(["--log", str(log), "--out", str(out), "--today", "2026-12-12"]) == 0
+    rows = {json.loads(x)["day"]: json.loads(x) for x in out.read_text().splitlines()}
+    assert rows["2026-12-11"]["views"] == 6
+    assert rows["2026-12-10"]["groups"] == {"/rules": 1}   # the file pushed to log.2 is read too
+
+
+def test_logs_that_rotate_on_every_read_replace_no_stored_day(tmp_path, monkeypatch, capsys):
+    log = fixture(tmp_path)
+    renamed_under_the_reader(monkeypatch, tmp_path, times=traffic.READ_ATTEMPTS)
+    out = tmp_path / "o.jsonl"
+    out.write_text(json.dumps({"day": "2026-12-11", "views": 99}) + "\n")
+    assert traffic.main(["--log", str(log), "--out", str(out), "--today", "2026-12-12"]) == 0
+    rows = {json.loads(x)["day"]: json.loads(x) for x in out.read_text().splitlines()}
+    assert rows["2026-12-11"]["views"] == 99
+    assert "rotated during every read" in capsys.readouterr().out
+
+
 def test_mid_compression_the_uncompressed_copy_is_read_once(tmp_path):
     log = fixture(tmp_path)
     older = (tmp_path / "site.access.log.2.gz")
