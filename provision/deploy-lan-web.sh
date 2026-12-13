@@ -45,7 +45,8 @@
 # not apply it, so code would otherwise go live ahead of its schema and the
 # first sign would be a 500 on the route that needs the new column. A check that
 # could not run refuses too. So a release with a new migration is three steps:
-# --migrations-only --apply, then migrate.py on the box, then --apply. Or pass
+# --migrations-only --apply, then migrate.py on the box (as the service, via
+# systemd-run with the env file; see sites/lan-web/README.md), then --apply. Or pass
 # --allow-pending-migrations if you mean it.
 set -euo pipefail
 
