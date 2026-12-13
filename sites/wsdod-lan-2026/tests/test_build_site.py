@@ -144,8 +144,8 @@ def test_home_states_each_fact_once_with_one_button(dist):
     bare = _no_scripts((dist / "index.html").read_text(encoding="utf-8"))
     main = bare[bare.index("<main"):bare.index("</main>")]
     assert "team cap" not in bare.lower()
-    assert len(re.findall(r"\b12\b", bare)) <= 2
-    assert re.findall(r"\b12\b", main), "control: the cap is stated on the page"
+    assert len(re.findall(r"\b14\b", bare)) <= 2
+    assert re.findall(r"\b14\b", main), "control: the cap is stated on the page"
     assert "sample rows" not in bare and 'id="feedback"' not in bare
     assert len(re.findall(r'class="[^"]*\bbtn\b[^"]*"', main)) == 1
     assert 'class="btn btn--lg" href="/registration">Register a team<' in main
@@ -175,6 +175,33 @@ def test_home_degrades_to_the_teams_link_until_the_feed_answers(dist):
     js = (dist / "assets" / "site.js").read_text(encoding="utf-8")
     assert 'document.getElementById("home-field")' in js and 'credentials: "omit"' in js
     assert "j.edition !== page" in js and "innerHTML" not in js[js.index('getElementById("home-field")'):]
+
+
+def test_home_facts_are_built_and_marked_for_the_feed(dist):
+    """The dates, venue, fee and close date read from /api/home. Built, the page
+    states the static facts, so with no script or no answer it still reads whole."""
+    bare = _no_scripts((dist / "index.html").read_text(encoding="utf-8"))
+    main = bare[bare.index("<main"):bare.index("</main>")]
+    facts = re.search(r'<dl class="dl" id="home-facts">(.*?)</dl>', main, re.S).group(1)
+    assert '<dt>Venue</dt><dd data-fact="venue">TAP Esports Center, Chinatown</dd>' in facts
+    assert '<dt>Teams</dt><dd data-fact="teams">up to 14, with up to 8 players each</dd>' in facts
+    assert "up to 12" not in main
+    assert re.search(r'<p class="home-unsettled" data-dated="[^"]+">The dates aren', main)
+    js = (dist / "assets" / "site.js").read_text(encoding="utf-8")
+    live = js[js.index('getElementById("home-field")'):]
+    for needle in ('getElementById("home-facts")', 'querySelector(".home-unsettled")',
+                   'querySelector(".home-address")', "showEvent(j.event, j.cap)"):
+        assert needle in live, needle
+    assert "innerHTML" not in live
+
+
+def test_home_body_marks_only_the_facts_that_name_one(build_site):
+    body = build_site.home_body({"settled": [{"k": "Venue", "v": "A & B", "fact": "venue"},
+                                             {"k": "Entry", "v": "by invite"}],
+                                 "unsettled": "Dates to come.", "dated": "Watch News."})
+    assert '<dd data-fact="venue">A &amp; B</dd>' in body and "<dd>by invite</dd>" in body
+    assert '<p class="home-unsettled" data-dated="Watch News.">Dates to come.</p>' in body
+    assert 'data-dated' not in build_site.home_body({"unsettled": "Dates to come."})
 
 
 def test_an_edition_without_a_feed_keeps_the_plain_note(build_site):
@@ -336,7 +363,7 @@ def test_every_match_address_still_answers(dist):
 def test_home_address_opens_the_venue_page(dist):
     main = _no_scripts((dist / "index.html").read_text(encoding="utf-8"))
     main = main[main.index("<main"):main.index("</main>")]
-    assert '<a href="/venue">924 Cherry St, Philadelphia</a>' in main
+    assert '<a class="home-address" href="/venue">924 Cherry St, Philadelphia</a>' in main
     assert "google.com/maps" not in main and "(map)" not in main
 
 

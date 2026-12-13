@@ -6,10 +6,13 @@ the news is what /announcements prints; rosters, captains and anything staff-onl
 stay off it, so the answer is the same for everyone and safe to share-cache."""
 from __future__ import annotations
 
+import datetime
+import re
 import threading
 import time
 
-from . import announcements, db, registration
+from . import announcements, common, config, db, registration
+from . import terms as terms_mod
 from .config import edition
 
 NEWS_MAX = 3
@@ -41,6 +44,60 @@ def _news() -> list[dict]:
     return out
 
 
+def date_span(first: datetime.date | None, last: datetime.date | None) -> str | None:
+    """'16–18 July 2027', or the months and years spelled out where they differ."""
+    if not first:
+        return None
+    last = last if last and last >= first else first
+    day = lambda d, month=True, year=True: " ".join(
+        [str(d.day)] + ([d.strftime("%B")] if month else []) + ([str(d.year)] if year else []))
+    if first == last:
+        return day(first)
+    if (first.year, first.month) == (last.year, last.month):
+        return f"{first.day}–{day(last)}"
+    if first.year == last.year:
+        return f"{day(first, year=False)} – {day(last)}"
+    return f"{day(first)} – {day(last)}"
+
+
+def address_after(name: str, address: str) -> str:
+    """The address without leading parts the venue name already says, so the
+    two side by side never print the same place twice."""
+    said = name.casefold()
+    rest = address.strip()
+    while rest:
+        m = re.match(r"\s*([^,:]+?)\s*(?:[,:]\s*|$)", rest)
+        if not m or not re.search(rf"(?<!\w){re.escape(m.group(1).casefold())}(?!\w)", said):
+            break
+        rest = rest[m.end():]
+    return rest
+
+
+def _event() -> dict:
+    """The facts staff set on the Edition and terms pages that the home page
+    states. Unset is None, so the page keeps its built text for that fact."""
+    ed = terms_mod.edition_record(edition())
+    t = registration.terms()
+    try:
+        closes = registration.closes_at(t)
+    except ValueError:
+        closes = None
+    tz = common.event_tz(ed.timezone or getattr(config.settings, "timezone", ""))
+    local_close = closes.astimezone(tz) if closes else None
+    venue = ed.venue_name.strip()
+    return {
+        "dates": date_span(ed.starts_on, ed.ends_on),
+        "starts_on": ed.starts_on.isoformat() if ed.starts_on else None,
+        "ends_on": (ed.ends_on or ed.starts_on).isoformat() if ed.starts_on else None,
+        "venue": venue or None,
+        "address": address_after(venue, ed.venue_address) or None,
+        "entry_fee": t.entry_fee.strip() or None,
+        "closes_at": closes.isoformat() if closes else None,
+        "closes": date_span(local_close.date(), None) if local_close else None,
+        "roster_max": t.roster_max,
+    }
+
+
 def build() -> dict:
     """One fresh read. Raises on a DB failure; the route turns that into a 503."""
     taken = registration.team_count()
@@ -55,6 +112,7 @@ def build() -> dict:
         "pending": registration.pending_count(),
         "teams": _listed_teams(),
         "news": _news(),
+        "event": _event(),
     }
 
 

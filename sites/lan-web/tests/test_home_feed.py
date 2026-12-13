@@ -1,6 +1,8 @@
 """/api/home is the static home page's live part: the teams /teams lists, the same
 places count against the cap, and the latest news. Nothing a visitor cannot already
 read on /teams or /announcements. Discord ids here are made up."""
+import datetime
+
 import pytest
 
 from app import home_feed
@@ -109,3 +111,92 @@ def test_a_failed_read_is_a_503_and_not_held(client, monkeypatch):
     assert r.status_code == 503
     assert r.headers["cache-control"] == "no-store"
     assert home_feed._held == {}
+
+
+# ── the event facts staff set on the Edition and terms pages ─────────────
+def _edition(sdb, **kw):
+    cols = ", ".join(["edition", *kw])
+    sdb.execute(f"INSERT INTO lan_editions ({cols}) VALUES ({', '.join('?' * (len(kw) + 1))})",
+                (NEW, *kw.values()))
+
+
+def _term(sdb, name, value):
+    sdb.execute("INSERT INTO lan_settings (k, v) VALUES (?, ?)", (f"terms:{NEW}:{name}", value))
+
+
+def test_staff_set_facts_reach_the_home_page(client, sdb, field):
+    _edition(sdb, starts_on="2027-07-16", ends_on="2027-07-18", venue_name="TAP Esports Center",
+             venue_address="924 Cherry St, Philadelphia, PA", timezone="America/New_York")
+    _term(sdb, "entry_fee", "$300 per team")
+    _term(sdb, "closes", "2027-07-01T03:59:00+00:00")
+    _term(sdb, "team_cap", "14")
+    _term(sdb, "roster_max", "8")
+    j = client.get("/api/home").json()
+    assert j["cap"] == 14
+    assert j["event"] == {
+        "dates": "16\u201318 July 2027", "starts_on": "2027-07-16", "ends_on": "2027-07-18",
+        "venue": "TAP Esports Center", "address": "924 Cherry St, Philadelphia, PA",
+        "entry_fee": "$300 per team", "closes_at": "2027-07-01T03:59:00+00:00",
+        # 23:59 on the venue's clock is still the 30th there.
+        "closes": "30 June 2027", "roster_max": 8}
+
+
+def test_a_staff_edit_shows_once_the_held_answer_expires(client, sdb, field):
+    assert client.get("/api/home").json()["event"]["dates"] is None
+    _edition(sdb, starts_on="2027-07-16", ends_on="2027-07-18")
+    home_feed.forget()
+    assert client.get("/api/home").json()["event"]["dates"] == "16\u201318 July 2027"
+
+
+def test_nothing_set_leaves_every_fact_to_the_built_page(client, sdb, field):
+    ev = client.get("/api/home").json()["event"]
+    assert {k: v for k, v in ev.items() if k != "roster_max"} == dict.fromkeys(
+        ("dates", "starts_on", "ends_on", "venue", "address", "entry_fee", "closes_at", "closes"))
+
+
+def test_an_unreadable_close_date_is_left_out_not_an_error(client, sdb, field):
+    _term(sdb, "closes", "next tuesday")
+    r = client.get("/api/home")
+    assert r.status_code == 200 and r.json()["event"]["closes"] is None
+
+
+def test_an_unreadable_edition_record_still_answers(client, sdb, field):
+    sdb.conn.execute("DROP TABLE lan_editions")
+    r = client.get("/api/home")
+    assert r.status_code == 200
+    assert r.json()["event"]["dates"] is None and r.json()["teams"]
+
+
+def test_the_venue_is_never_printed_twice(client, sdb, field):
+    _edition(sdb, venue_name="TAP Esports Center, Philadelphia: Chinatown",
+             venue_address="Chinatown: 924 Cherry St, Philadelphia, PA 19107")
+    ev = client.get("/api/home").json()["event"]
+    assert ev["venue"] == "TAP Esports Center, Philadelphia: Chinatown"
+    assert ev["address"] == "924 Cherry St, Philadelphia, PA 19107"
+    assert (ev["venue"] + " " + ev["address"]).count("Chinatown") == 1
+
+
+@pytest.mark.parametrize("name, address, left", [
+    ("TAP Esports Center", "924 Cherry St, Philadelphia", "924 Cherry St, Philadelphia"),
+    ("TAP (Chinatown)", "chinatown, 924 Cherry St", "924 Cherry St"),
+    ("TAP, Chinatown", "Chinatown", ""),
+    ("", "924 Cherry St", "924 Cherry St"),
+    ("Stadium", "St, 1 Main", "St, 1 Main"),
+    # Only leading parts go: a city later in the address stays.
+    ("TAP Philadelphia", "924 Cherry St, Philadelphia", "924 Cherry St, Philadelphia"),
+])
+def test_address_after(name, address, left):
+    assert home_feed.address_after(name, address) == left
+
+
+@pytest.mark.parametrize("first, last, text", [
+    ("2027-07-16", "2027-07-18", "16\u201318 July 2027"),
+    ("2027-07-16", None, "16 July 2027"),
+    ("2027-07-16", "2027-07-15", "16 July 2027"),
+    ("2027-07-31", "2027-08-02", "31 July \u2013 2 August 2027"),
+    ("2027-12-31", "2028-01-02", "31 December 2027 \u2013 2 January 2028"),
+    (None, "2027-07-18", None),
+])
+def test_date_span(first, last, text):
+    d = lambda v: datetime.date.fromisoformat(v) if v else None
+    assert home_feed.date_span(d(first), d(last)) == text
