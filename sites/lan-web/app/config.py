@@ -127,7 +127,7 @@ def load() -> Settings:
         # the raw-key redirect 404s and every slug URL is unaffected.
         match_slugs_path=os.getenv(
             "LAN_MATCH_SLUGS",
-            str(Path(__file__).resolve().parents[2] / "wsdod-lan-2026" /
+            str(Path(__file__).resolve().parents[2] / "wsdod" /
                 "lan-stats" / "match-slugs.json"),
         ),
         # Who the awards page offers its close button to. Any staff may close a vote.

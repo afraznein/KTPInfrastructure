@@ -32,7 +32,7 @@ GIT = shutil.which("git")
 
 @pytest.mark.parametrize("paths", [
     ["sites/lan-web/app.py"],
-    ["sites/wsdod-lan-2026/index.html", "sites/lan-web/tests/test_x.py"],
+    ["sites/wsdod/index.html", "sites/lan-web/tests/test_x.py"],
     ["docs/runbooks/X.md", "CHANGELOG.md", "changelog.d/123.md"],
     ["scripts/stage-wave.py", "config/online/dodserver.cfg.example"],
     ["tests/unit/test_something.py", "tests/config_parse/test_y.py"],

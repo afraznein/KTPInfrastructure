@@ -1,7 +1,7 @@
 """The static build: one edition's header per page, a heading, and sign-in
 links that come back to the page they were on.
 
-Run: python -m pytest sites/wsdod-lan-2026/tests -q
+Run: python -m pytest sites/wsdod/tests -q
 """
 import importlib.util
 import json

@@ -11,7 +11,7 @@ import pytest
 from app import config
 
 APP = Path(__file__).resolve().parents[1] / "app"
-SITE = Path(__file__).resolve().parents[2] / "wsdod-lan-2026"
+SITE = Path(__file__).resolve().parents[2] / "wsdod"
 STATIC_PAGES = {"philly-2027": "index.html", "philly-2026": "2026/index.html",
                 "philly-2025": "2025/index.html"}
 VOID = {"img", "br", "hr", "input", "meta", "link", "source"}

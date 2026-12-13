@@ -20,7 +20,7 @@ DID = 218890328273321984
 PAST_STAT = "past-stat-7731"
 NEW_STAT = "new-stat-5519"
 UPLOAD = "upload-row-2260"
-SITE = Path(__file__).resolve().parents[2] / "wsdod-lan-2026"
+SITE = Path(__file__).resolve().parents[2] / "wsdod"
 
 PAST_PAGE = """<!doctype html>
 <html><head><title>Philly 2026</title></head>

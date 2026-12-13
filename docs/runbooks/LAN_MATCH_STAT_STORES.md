@@ -10,7 +10,7 @@ one without breaking the 2026 record. Step 1 is built (the loader guard); the re
 |---|---|---|
 | Tables | `lan_matches`, `lan_match_scoreboard` (`migrations/0018_match_scoreboard.sql`) | `lan_report_batches`, `lan_match_reports` (`migrations/0022_match_reports.sql`) |
 | Built by | the static site's stats build, then `tools/load_match_scoreboard.py` loads its JSON | `tools/build_lan_reports.py` through `app/report_build.py`, nightly per day |
-| Served at | `GET /api/stats/match/{key}` (`app/routes/api_routes.py`), read by the static `/match/<slug>/` shells (`sites/wsdod-lan-2026/design/prototype.html`, the scoreboard fetch) | `/reports/` and `/reports/{key}/` (`app/routes/report_routes.py`) |
+| Served at | `GET /api/stats/match/{key}` (`app/routes/api_routes.py`), read by the static `/match/<slug>/` shells (`sites/wsdod/design/prototype.html`, the scoreboard fetch) | `/reports/` and `/reports/{key}/` (`app/routes/report_routes.py`) |
 | Gate | `seeding.stats_public(edition)`; staff always | `match_reports.access`: the running edition waits for `stats_published` and a released batch |
 | Shape | one row per player per half; kills, deaths, headshots, damage, flags, assists, best streak | one JSON payload per match (contract-versioned): teams, players, halves, weapons, hit groups, duels, captures, cap breaks |
 | Assists from | `hud_player_stats` (the HUD counter; `app/match_stats.py` `SOURCES`) | `hlstats_Events_PlayerPlayerActions`, action `assist` (`app/report_build.py`, `QUERIES["assists"]`) |

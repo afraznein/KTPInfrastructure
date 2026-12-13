@@ -173,8 +173,8 @@ venv/
 # LAN prep staging - 3.5GB of engine/plugin binaries, never belongs in git
 /scripts/lan-prep-2026-07-22/
 
-# WSDoD site build output — regenerate with sites/wsdod-lan-2026/build_site.py
-sites/wsdod-lan-2026/dist/
+# WSDoD site build output — regenerate with sites/wsdod/build_site.py
+sites/wsdod/dist/
 
 # Third-party DoD bot AI (Marine Bot / new_bot) for the Lane B stats e2e tests.
 # TEST-ONLY and quarantined: it must never reach the fleet, never enter a

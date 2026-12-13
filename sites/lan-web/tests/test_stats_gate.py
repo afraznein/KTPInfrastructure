@@ -285,7 +285,7 @@ def test_the_assets_still_come_off_the_mount(site, flags):
 
 
 # ── against the real built page ───────────────────────────────────────────
-REAL_DIST = Path(__file__).resolve().parents[2] / "wsdod-lan-2026" / "dist"
+REAL_DIST = Path(__file__).resolve().parents[2] / "wsdod" / "dist"
 
 
 def _real(name):

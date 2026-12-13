@@ -1,7 +1,7 @@
 """The 2025 stats rows carry the roster's SteamIDs, and the page gets the links
 without the ids.
 
-Run: python -m pytest sites/wsdod-lan-2026/tests -q
+Run: python -m pytest sites/wsdod/tests -q
 """
 import importlib.util
 import json

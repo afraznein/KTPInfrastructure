@@ -13,7 +13,7 @@ from . import db, identity
 # HLStatsX decides every stat it can measure and the HUD is a fallback, not a
 # tie-break — the HUD counts teamkills, suicides and warmup as kills, so taking
 # the larger number would redefine what a kill is. Source of truth for these
-# strings is PROVENANCE in wsdod-lan-2026/lan-stats/build_awards.py; the drift
+# strings is PROVENANCE in wsdod/lan-stats/build_awards.py; the drift
 # test in tests/test_match_stats_api.py reads them back out of it.
 SOURCES = {
     "kills": "Match record.",
