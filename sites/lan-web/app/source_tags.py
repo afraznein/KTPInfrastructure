@@ -9,6 +9,11 @@ from urllib.parse import parse_qsl, quote, urlencode, urlsplit, urlunsplit
 PARAM = "src"
 
 
+def same_site_path(raw: str) -> str:
+    """The request path as a same-site Location: '//host/x' would leave the site."""
+    return "/" + quote(raw).lstrip("/")
+
+
 def tagged(url: str, source: str) -> str:
     parts = urlsplit(url)
     pairs = [(k, v) for k, v in parse_qsl(parts.query, keep_blank_values=True) if k != PARAM]
@@ -34,7 +39,7 @@ class SourceTagRedirectMiddleware:
     async def __call__(self, scope, receive, send):
         if scope["type"] == "http" and scope["method"] in ("GET", "HEAD"):
             query = scope.get("query_string", b"").decode("latin-1")
-            target = untagged_location(quote(scope["path"]), query)
+            target = untagged_location(same_site_path(scope["path"]), query)
             if target:
                 await send({"type": "http.response.start", "status": 302,
                             "headers": [(b"location", target.encode("latin-1")),
