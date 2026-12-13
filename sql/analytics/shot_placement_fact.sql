@@ -27,12 +27,15 @@ shots AS (
            COS(RADIANS(s.pitch)) * SIN(RADIANS(s.yaw)) AS fy,
            -SIN(RADIANS(s.pitch)) AS fz,
            r.team
-    FROM ktp_shot_events s
-    JOIN roster r ON r.player_id = s.player_id
+    -- Drive from the match's shots: led by the roster, MySQL reads every shot those
+    -- players ever fired (idx_join) to keep this match's few thousand.
+    FROM ktp_shot_events s FORCE INDEX (idx_match)
+    STRAIGHT_JOIN roster r ON r.player_id = s.player_id
     WHERE s.match_id = {{MATCH_ID}} AND s.half > 0
 ),
 candidates AS (
-    SELECT sh.shot_id, sh.player_id,
+    -- NO_MERGE keeps shots a block of its own; merged, the join order above is lost.
+    SELECT /*+ NO_MERGE(sh) */ sh.shot_id, sh.player_id,
            DEGREES(ACOS(LEAST(1.0, GREATEST(-1.0,
                (sh.fx * (p.pos_x - sh.pos_x) + sh.fy * (p.pos_y - sh.pos_y)
                 + sh.fz * (p.pos_z - sh.pos_z))

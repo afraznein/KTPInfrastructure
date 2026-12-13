@@ -1,10 +1,15 @@
-"""shot_placement_fact must read a per-shot time window, not the whole half.
+"""shot_placement_fact must read a per-shot time window, not the whole half,
+and must find its shots by match, not by player.
 
 The join to ktp_position_samples used to be written with equalities on
 (match_id, half). MySQL then plans a ref on that prefix and visits every sample
 of the half for every shot, which on production cost about a minute a match.
 With bounds instead of equalities, and KTPHLStatsX migration 043's
 (match_id, half, game_time) index, it re-plans a range per shot.
+
+Led by the roster, MySQL fetched shots through the player index and read every
+shot those players had ever fired, hundreds of thousands of rows on production,
+to keep one match's few thousand. The shots CTE now starts from idx_match.
 """
 from __future__ import annotations
 
@@ -68,6 +73,12 @@ BOUNDS = ("p.match_id >= sh.match_id AND p.match_id <= sh.match_id\n"
           "     AND p.half >= sh.half AND p.half <= sh.half")
 # The join as it stood before the bounds: the plan this replaced.
 EQUALITIES = f"p.match_id = '{MATCH}' AND p.half = sh.half"
+# The shots CTE as it stood before it was driven from the match.
+BY_MATCH = (
+    ("FROM ktp_shot_events s FORCE INDEX (idx_match)\n    STRAIGHT_JOIN roster r",
+     "FROM ktp_shot_events s\n    JOIN roster r"),
+    ("SELECT /*+ NO_MERGE(sh) */ sh.shot_id", "SELECT sh.shot_id"),
+)
 
 
 def _p_access(plan: object) -> dict | None:
@@ -86,24 +97,54 @@ def _p_access(plan: object) -> dict | None:
     return None
 
 
+def _shots_tables(plan: object) -> list[dict] | None:
+    """The tables of the materialized shots CTE, in join order; None if merged."""
+    if isinstance(plan, dict):
+        if plan.get("table_name") == "sh" and "materialized_from_subquery" in plan:
+            block = plan["materialized_from_subquery"]["query_block"]
+            return [t["table"] for t in block.get("nested_loop", [block])]
+        children = plan.values()
+    elif isinstance(plan, list):
+        children = plan
+    else:
+        return None
+    for child in children:
+        found = _shots_tables(child)
+        if found is not None:
+            return found
+    return None
+
+
 def _run(db: EphemeralMysql, query: str) -> tuple[str, dict]:
     rows = db.sql(query)
     # --raw leaves the JSON unescaped, so it spans lines below the header.
     plan = json.loads(db.sql("EXPLAIN FORMAT=JSON " + query).split(chr(10), 1)[1])
-    return rows, _p_access(plan)
+    return rows, plan
 
 
 def test_placement_reads_a_window_per_shot_and_matches_the_equality_join(tmp_path: Path):
     query = analytics.read_query("shot_placement_fact.sql", MATCH)
     assert BOUNDS in query, "shot_placement_fact.sql no longer has the bounds join"
     equality_query = query.replace(BOUNDS, EQUALITIES)
+    by_player_query = query
+    for shipped, before in BY_MATCH:
+        assert shipped in by_player_query, f"shot_placement_fact.sql no longer has {shipped!r}"
+        by_player_query = by_player_query.replace(shipped, before)
 
     with EphemeralMysql.start(parent=tmp_path) as db:
         db.sql(SCHEMA)
-        rows, access = _run(db, query)
-        eq_rows, eq_access = _run(db, equality_query)
+        rows, plan = _run(db, query)
+        eq_rows, eq_plan = _run(db, equality_query)
+        bp_rows, bp_plan = _run(db, by_player_query)
+    access, eq_access = _p_access(plan), _p_access(eq_plan)
 
-    assert rows.strip() and rows == eq_rows
+    assert rows.strip() and rows == eq_rows == bp_rows
+    shots = _shots_tables(plan)
+    assert shots is not None, "the shots CTE was merged, so its join order is not kept"
+    assert shots[0]["table_name"] == "s" and shots[0]["key"] == "idx_match", shots
+    assert shots[1]["access_type"] == "eq_ref", shots
+    # Control: without the hints the CTE merges and the optimizer owns the order.
+    assert _shots_tables(bp_plan) is None
     # A range re-planned per shot can bound game_time; a ref cannot.
     assert "range_checked_for_each_record" in access, access
     assert "idx_pos_match_half_time" in access["possible_keys"]
