@@ -1,0 +1,34 @@
+# /etc/logrotate.d/ktp-mysql-slow-log
+#
+# The MySQL slow log lives in the datadir (slow_query_log_file in
+# /etc/mysql/mysql.conf.d/mysqld.cnf), so the packaged mysql-server stanza, which
+# covers /var/log/mysql/*log only, never rotates it.
+#
+# mysqld keeps the file open, so it has to be told to reopen it after the rename.
+# FLUSH SLOW LOGS reopens that one log and nothing else; the packaged stanza's
+# blanket flush-logs would also rotate the binary logs. Lines written between the
+# rename and the flush land in .1, which delaycompress keeps as plain text.
+#
+# logrotate runs the postrotate script as root, so the mysql client authenticates
+# over the root socket like every other KTP job on this box; no password file is read.
+
+/var/lib/mysql/neindataatl-slow.log
+{
+        # The datadir is 0700 mysql, so rotate as its owner.
+        su mysql mysql
+        weekly
+        # Eight weeks, so a weekly slow-log read always has last week's file plus a margin.
+        rotate 8
+        # Rotates early if a bad week grows the file past this, even mid-week.
+        maxsize 256M
+        missingok
+        notifempty
+        compress
+        # Keeps .1 plain text, so a reader that spans the rotation needs no zcat.
+        delaycompress
+        create 0640 mysql mysql
+        postrotate
+                systemctl is-active --quiet mysql || exit 0
+                /usr/bin/mysql -e 'FLUSH SLOW LOGS'
+        endscript
+}

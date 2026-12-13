@@ -189,6 +189,34 @@ def test_the_team_cap_insert_runs_on_mysql_and_holds(client, edition, monkeypatc
     assert one("SELECT COUNT(*) AS n FROM lan_teams")["n"] == 1
 
 
+def _registered(name, approved=False, sent_back=False):
+    tid = db.execute(
+        "INSERT INTO lan_teams (edition, name, tag, registered_by, registered_at, approved_at) "
+        "VALUES (%s,%s,%s,%s,NOW(),%s)",
+        (EDITION, name, name[:3].upper(), CAPTAIN, "2027-01-02 00:00:00" if approved else None))
+    if sent_back:
+        db.execute("INSERT INTO lan_admin_audit (actor, action, target, old_value, new_value) "
+                   "VALUES (%s, 'team_unapprove', %s, 'approved', 'pending: roster')",
+                   (STAFF, f"team:{tid}"))
+    return tid
+
+
+def _approve(tid):
+    db.execute_all([*registration.team_cap_lock(), registration.approve_within_cap(tid, STAFF)])
+    return one("SELECT approved_at FROM lan_teams WHERE id=%s", tid)["approved_at"] is not None
+
+
+def test_the_approval_guard_reads_sent_back_itself_on_mysql(edition, monkeypatch):
+    _with(monkeypatch, edition, team_cap=2)
+    _registered("Alpha", approved=True)
+    back = _registered("Bravo", sent_back=True)
+    waiting = _registered("Charlie")
+    assert not _approve(back)
+    assert _approve(waiting)
+    _with(monkeypatch, registration.settings, team_cap=3)
+    assert _approve(back)                                  # control: with room it approves
+
+
 def test_the_roster_room_insert_runs_on_mysql_and_holds(client, edition, monkeypatch):
     _with(monkeypatch, edition, roster_max=2)
     sign_in(client, CAPTAIN, "cap")

@@ -329,15 +329,17 @@ def team_insert_within_cap(name, tag, registered_by):
 
 
 def approve_within_cap(team_id, approver):
-    """The approval UPDATE, as a no-op when the field has no place left. Only a
-    sent-back team needs it: a waiting one already holds its place."""
+    """The approval UPDATE, as a no-op when the team was sent back and the field
+    has no place left; a waiting team already holds its place. Run it after
+    team_cap_lock(): whether the team was sent back is read here, under the lock."""
     cap = terms().team_cap
     if not cap:
         return ("UPDATE lan_teams SET approved_at=NOW(), approved_by=%s WHERE id=%s AND edition=%s",
                 (int(approver), team_id, settings.edition))
     # The derived table is materialised first, which MySQL needs to read the table it updates.
     return ("UPDATE lan_teams SET approved_at=NOW(), approved_by=%s WHERE id=%s AND edition=%s "
-            f"AND (SELECT n FROM ({PLACES_SQL}) AS places) < %s",
+            f"AND (NOT {sent_back_sql('lan_teams')} "
+            f"OR (SELECT n FROM ({PLACES_SQL}) AS places) < %s)",
             (int(approver), team_id, settings.edition, settings.edition, cap))
 
 
