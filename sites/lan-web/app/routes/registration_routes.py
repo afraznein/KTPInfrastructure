@@ -632,8 +632,6 @@ async def admin_registration_approve(request: Request):
     why = common.clean_text(f.get("reason"), admin_registration_view.REASON_MAX)
     if not approve and not why:
         raise HTTPException(400, "Say why the team goes back to pending; the captain is told.")
-    # A sent-back team holds no place, so approving it again takes one.
-    needs_place = approve and reg.is_sent_back(tid)
 
     def full():
         return _back(request, f, f"Not done: the field is full ({reg.team_count()} of "
@@ -641,34 +639,32 @@ async def admin_registration_approve(request: Request):
                                  "back, so it holds no place. Approve it once a place frees up, "
                                  "or raise the team cap first.", False, here)
 
-    if needs_place and reg.field_full():
-        return full()
     if approve:
-        stmt = reg.approve_within_cap(tid, me) if needs_place else (
-            "UPDATE lan_teams SET approved_at=NOW(), approved_by=%s WHERE id=%s AND edition=%s",
-            (int(me), tid, settings.edition))
-    else:
-        stmt = ("UPDATE lan_teams SET approved_at=NULL, approved_by=NULL WHERE id=%s AND edition=%s",
-                (tid, settings.edition))
-    old_new = ("approved" if not approve else "pending", "approved" if approve else f"pending: {why}")
-    if needs_place:
-        # Written only if the guarded approval above took effect.
+        # A sent-back team holds no place, so approving it again takes one. This early
+        # read only words the refusal; the guarded UPDATE decides under the cap lock.
+        if reg.is_sent_back(tid) and reg.field_full():
+            return full()
         audit = admin_audit.guarded_stmt_request(
-            request, "team_approve", f"team:{tid}", *old_new, table="lan_teams",
+            request, "team_approve", f"team:{tid}", "pending", "approved", table="lan_teams",
             where="id=%s AND edition=%s AND approved_by=%s AND approved_at IS NOT NULL",
             where_params=(tid, settings.edition, int(me)))
-        db.execute_all([*reg.team_cap_lock(), stmt, audit])
+        db.execute_all([*reg.team_cap_lock(), reg.approve_within_cap(tid, me), audit])
         if not (reg.team(tid) or {}).get("approved_at"):
             return full()
     else:
-        db.execute_all([stmt, admin_audit.stmt_request(
-            request, "team_approve" if approve else "team_unapprove", f"team:{tid}", *old_new)])
+        db.execute_all([
+            ("UPDATE lan_teams SET approved_at=NULL, approved_by=NULL WHERE id=%s AND edition=%s",
+             (tid, settings.edition)),
+            admin_audit.stmt_request(request, "team_unapprove", f"team:{tid}",
+                                     "approved", f"pending: {why}")])
     edition = config.edition_name(settings)
     if approve:
         msg = (f"**{notify.md(t['name'])}** is approved for {edition} and now listed on the public "
                "teams page.")
     else:
-        msg = (f"**{notify.md(t['name'])}** is back to awaiting approval for {edition}. "
+        place = (" It gives up its place in the field until staff approve it again, so another "
+                 "team can take it." if reg.terms().team_cap else "")
+        msg = (f"**{notify.md(t['name'])}** is back to awaiting approval for {edition}.{place} "
                f"Staff gave this reason: {notify.md(why)}")
     told = await run_in_threadpool(notify.notify_captains, [tid], msg)
     if approve:

@@ -165,3 +165,62 @@ def test_approving_a_waiting_team_at_the_cap_still_works(client, sdb, cap, dms):
     sign_in(client, ADMIN, "staff")
     post(client, "/admin/registration/approve", team_id=str(ids["waiting"][0]), approve="1")
     assert sdb.one("SELECT approved_at FROM lan_teams WHERE id=?", ids["waiting"][0])["approved_at"]
+
+
+def test_a_send_back_racing_the_approval_cannot_push_the_field_past_the_cap(client, sdb, cap, dms, monkeypatch):  # noqa: F811
+    """Another staff member approves the team, sends it back and a new team takes the
+    freed place, all after this request read the team as never sent back."""
+    from test_team_registration import CAPTAIN
+    cap(2)
+    ids = _teams(sdb, approved=1, waiting=1, sent_back=0)
+    tid = ids["waiting"][0]
+    real = registration.is_sent_back
+
+    def stale_read(team_id):
+        before = real(team_id)
+        sdb.execute(UNAPPROVE, (f"team:{tid}",))
+        stmt, params = registration.team_insert_within_cap("Took The Place", None, CAPTAIN)
+        sdb.execute(stmt, params)
+        return before
+
+    monkeypatch.setattr(registration, "is_sent_back", stale_read)
+    sign_in(client, ADMIN, "staff")
+    post(client, "/admin/registration/approve", team_id=str(tid), approve="1")
+    assert sdb.count("lan_teams", name="Took The Place") == 1
+    assert sdb.one("SELECT approved_at FROM lan_teams WHERE id=?", tid)["approved_at"] is None
+    assert registration.team_count() == 2
+    assert sdb.count("lan_admin_audit", action="team_approve") == 0 and not dms
+
+
+# ── a send-back says it releases the place ─────────────────────────────────
+def _sendback_confirm(page: str, name: str) -> str:
+    return re.search(rf'data-confirm="(Send {name} back to awaiting approval[^"]*)"', page).group(1)
+
+
+def test_the_send_back_confirm_says_the_place_is_released(client, sdb, cap):  # noqa: F811
+    cap(3)
+    _teams(sdb, approved=1, waiting=0, sent_back=0)
+    sign_in(client, ADMIN, "staff")
+    text = _sendback_confirm(client.get("/admin/registration").text, "Okay 0")
+    assert "gives up its place in the field" in text
+    assert "is refused" not in text
+
+
+def test_the_send_back_confirm_warns_when_the_field_is_full(client, sdb, cap):  # noqa: F811
+    cap(2)
+    _teams(sdb, approved=1, waiting=1, sent_back=0)
+    sign_in(client, ADMIN, "staff")
+    text = _sendback_confirm(client.get("/admin/registration").text, "Okay 0")
+    assert "gives up its place in the field" in text
+    assert "The field is full: another team can take that place, and then approving Okay 0 again is refused" in text
+
+
+def test_the_send_back_dm_tells_the_captain_the_place_is_released(client, sdb, cap, dms):  # noqa: F811
+    cap(3)
+    ids = _teams(sdb, approved=1, waiting=0, sent_back=0)
+    sign_in(client, ADMIN, "staff")
+    post(client, "/admin/registration/approve", team_id=str(ids["approved"][0]), reason="short a rifle")
+    (_, text), = dms
+    assert "back to awaiting approval" in text
+    assert "gives up its place in the field until staff approve it again" in text
+    assert "short a rifle" in text
