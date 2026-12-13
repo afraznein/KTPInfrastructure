@@ -259,6 +259,9 @@ if [ "$MIG_ONLY" -eq 1 ]; then
   echo
   echo "migrations shipped; the service was not restarted and nothing was applied."
   echo "Next, on the box: apply them with migrate.py, then re-run this with --apply."
+  echo "Run it as the service, or it reads the development defaults (sites/lan-web/README.md):"
+  echo "  systemd-run --quiet --wait --pipe --collect -p EnvironmentFile=/etc/ktp/lan-web.env \\"
+  echo "    -p User=lanweb -p WorkingDirectory=$DST_HOME $DST_HOME/venv/bin/python migrate.py"
   exit 0
 fi
 
