@@ -100,7 +100,8 @@
     </header>
     <div class="chapter-body">
       <p class="reg-status">{% if reg.open %}Open, {{ 'closes ' ~ when(reg.closes_at) if reg.closes_at else 'no close date' }}.{% else %}Closed: {{ reg.reason or 'registration is not open.' }}{% endif %}
-        {{ counts.teams }} team{{ '' if counts.teams == 1 else 's' }} ({{ counts.approved }} approved, {{ counts.waiting }} waiting{% if counts.staff %}, {{ counts.staff }} added by staff{% endif %}),
+        {{ counts.teams }} team{{ '' if counts.teams == 1 else 's' }} ({{ counts.approved }} approved, {{ counts.waiting }} waiting{% if counts.sent_back %}, {{ counts.sent_back }} of them sent back{% endif %}{% if counts.staff %}, {{ counts.staff }} added by staff{% endif %}),
+        {% if reg.team_cap %}{{ places }} of {{ reg.team_cap }} places taken{% if counts.sent_back %} (a team sent back holds no place){% endif %}{% if field_full %}, full{% endif %},{% endif %}
         {{ seats.taken }} confirmed players of {{ seats.total }} seats{% if seats.full %}, full{% endif %}{% if invited %}, {{ invited }} invite{{ '' if invited == 1 else 's' }} not yet accepted{% endif %}.
         {% if fee_on %}Entry fee {{ reg.entry_fee }}: <strong>{{ fee.paid }}</strong> paid, <strong>{{ fee.unpaid }}</strong> not paid.{% endif %}</p>
       {% if reg.bad_close %}<p class="reg-error" role="alert">The close date is set but unreadable, so registration counts as closed.</p>{% endif %}
@@ -130,12 +131,17 @@
         <h3 class="reg-card-title">{{ t.name }}{% if t.tag %} <span class="reg-faint">[{{ t.tag }}]</span>{% endif %}</h3>
         {% if t.registered_at %}<p class="reg-meta">registered {{ when(t.registered_at) }} by {{ who(t.registered_by) }}</p>{% endif %}
         <p class="reg-sum">{{ summary(t) }}</p>
+        {% if t.sent_back %}<p class="reg-meta" id="sent-back-{{ t.id }}">Sent back by staff: it holds no place until approved again.</p>{% endif %}
         {% if t.pending_name is not none %}{{ rename(t) }}{% endif %}
         {{ roster(t) }}
+        {% if t.sent_back and field_full %}
+        <p class="reg-error" id="full-{{ t.id }}">The field is full, so {{ t.name }} cannot be approved until a place frees up or the team cap is raised.</p>
+        {% else %}
         <form method="post" action="{{ url_for('admin_registration_approve') }}" class="reg-approve">
           <input type="hidden" name="team_id" value="{{ t.id }}"><input type="hidden" name="approve" value="1">{{ keep() }}
           <button type="submit" class="{{ 'btn' if loop.first else 'btn btn--outline' }}">Approve {{ t.name }}</button>
         </form>
+        {% endif %}
       </article>
       {% else %}
       <p class="reg-empty">{% if not all_teams %}No team has registered yet. The public page is <a href="{{ url_for('registration') }}">/registration</a>.{% elif q %}No waiting team matches that search.{% else %}No team is waiting. {{ counts.approved }} approved team{{ '' if counts.approved == 1 else 's' }} {{ 'is' if counts.approved == 1 else 'are' }} below.{% endif %}</p>

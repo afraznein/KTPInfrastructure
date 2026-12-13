@@ -78,8 +78,8 @@ def test_sent_back_and_other_editions_are_left_out(client, field):
 
 def test_waiting_teams_are_not_counted_as_confirmed_places(client, field):
     head = _text(client.get("/teams").text.split('id="field"', 1)[1].split("</p>", 1)[0])
-    # Five registered in this edition hold places under the cap; two are confirmed.
-    assert "2 of 12 places confirmed, 2 waiting for approval, 7 left." in head
+    # Four hold places under the cap; the sent-back team holds none; two are confirmed.
+    assert "2 of 12 places confirmed, 2 waiting for approval, 8 left." in head
 
 
 def test_approved_teams_are_not_in_the_waiting_section(client, field):
