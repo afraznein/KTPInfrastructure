@@ -277,9 +277,17 @@ open-redirect fix). The deploy's `static/site.css` and templates have no rows.
 
 Still `SUPERSEDED`: `ktp-render-banlist.sh`, unchanged (`ee15a778`, held for AdminAudit 2.11.0).
 
+## Rows added by a host read, 2026-12-13
+
+The five files #1166 installed on the data server on 2026-12-11 had no rows. Each was hashed
+read-only with `md5sum` on 2026-12-13 (control: a nonexistent path reported missing), and each live
+md5 equals the blob at the last commit to touch that path, which is also what the box's install
+ledger records. `ktp-pending-restarts.py` carries `SUPERSEDED` because the MySQL hold notice
+changes it. `/etc/apt/apt.conf.d/52ktp-unattended-mysql-blacklist` gets a row once it is installed.
+
 ## Data server
 
-DRIFT 1, TEMPLATED 1, EXTERNAL 5, MATCH 204 (11 of them RETIRED).
+DRIFT 1, TEMPLATED 1, EXTERNAL 5, MATCH 209 (11 of them RETIRED).
 
 | path | md5 | verdict | source | note |
 |---|---|---|---|---|
@@ -298,12 +306,14 @@ DRIFT 1, TEMPLATED 1, EXTERNAL 5, MATCH 204 (11 of them RETIRED).
 | `/opt/hlstatsx/scripts/selftest-getproperties.pl` | `ef4e9542` | MATCH | `KTPHLStatsX:scripts/selftest-getproperties.pl` @ `7ca69892b4` | an older version than the repo's tip |
 | `/usr/local/bin/ktp-tier2-stack-drift.py` | `3b9d88a6` | MATCH | `KTPInfrastructure:scripts/ktp-tier2-stack-drift.py` @ `4451c81445` | full md5 `3b9d88a6ac4abe927b2d2586646200e6`; installed 2026-12-10 12:41 ET by `ktp-install` from `a461f5e1b3`, read 2026-12-11 |
 
-<details><summary>151 files match the tip of their source</summary>
+<details><summary>156 files match the tip of their source</summary>
 
 - `/etc/needrestart/conf.d/50-ktp-no-auto-restart.conf` `a81208b8` = `KTPInfrastructure:ops/data-server/needrestart/conf.d/50-ktp-no-auto-restart.conf` @ `b01411c52b` (installed 2026-12-11 from `4506329c96` via ktp-install, read 2026-12-11)
 - `/etc/nginx/conf.d/ktp-gzip-text.conf` `875a4df4` = `KTPInfrastructure:ops/data-server/nginx/conf.d/ktp-gzip-text.conf` @ `41c794899e` (installed late 2026-12-12 ET by `ktp-install` from `5cb152d78c`, read the same night; new row)
 - `/etc/systemd/system/ktp-lan-traffic.service` `75af3c32` = `KTPInfrastructure:scripts/systemd/ktp-lan-traffic.service` @ `83e70c9484` (installed late 2026-12-12 ET by `ktp-install` from `5cb152d78c`, read the same night; new row) SUPERSEDED by #1189 and #1195 until the next deploy and a read on the host
 - `/etc/systemd/system/ktp-lan-traffic.timer` `56e334d0` = `KTPInfrastructure:scripts/systemd/ktp-lan-traffic.timer` @ `83e70c9484` (installed late 2026-12-12 ET by `ktp-install` from `5cb152d78c`, read the same night; new row)
+- `/etc/systemd/system/ktp-pending-restarts.service` `02f772fd` = `KTPInfrastructure:scripts/systemd/ktp-pending-restarts.service` @ `b01411c52b` (installed 2026-12-11 21:47 ET by `ktp-install` from `4506329c96`, read 2026-12-13; new row)
+- `/etc/systemd/system/ktp-pending-restarts.timer` `b9ec5b8f` = `KTPInfrastructure:scripts/systemd/ktp-pending-restarts.timer` @ `b01411c52b` (installed 2026-12-11 21:47 ET by `ktp-install` from `4506329c96`, read 2026-12-13; new row)
 - `/home/hltvserver/hltv-wrapper.sh` `26f31b0a` = `KTPInfrastructure:scripts/hltv-wrapper.sh` @ `5df1d26d2a`
 - `/opt/hlstatsx/scripts/hlstats.pl` `b4572f6d` = `KTPHLStatsX:scripts/hlstats.pl` @ `d55f5d5977` (installed 2026-12-10 from `734c6dccc5`, read 2026-12-12)
 - `/opt/lan-web/app/__init__.py` `50d47166` = `KTPInfrastructure:sites/lan-web/app/__init__.py` @ `400fc02df7` (new row; deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07)
@@ -434,6 +444,7 @@ DRIFT 1, TEMPLATED 1, EXTERNAL 5, MATCH 204 (11 of them RETIRED).
 - `/usr/local/bin/ktp-match-retention.py` `e9636385` = `KTPInfrastructure:scripts/ktp-match-retention.py` @ `930c5434a0`
 - `/usr/local/bin/ktp-migrations-applied-check.sh` `879fee42` = `KTPInfrastructure:scripts/ktp-migrations-applied-check.sh` @ `7d7f2118f0`
 - `/usr/local/bin/ktp-organize-hltv-demos.sh` `18050bf4` = `KTPInfrastructure:scripts/ktp-organize-hltv-demos.sh` @ `930c5434a0`
+- `/usr/local/bin/ktp-pending-restarts.py` `94e4d9ab` = `KTPInfrastructure:scripts/ktp-pending-restarts.py` @ `b01411c52b` (installed 2026-12-11 21:47 ET by `ktp-install` from `4506329c96`, read 2026-12-13; new row) SUPERSEDED by the MySQL hold notice until the next deploy and a read on the host
 - `/usr/local/bin/ktp-perf-rollup` `01eced80` = `KTPInfrastructure:scripts/ktp-perf-rollup.py` @ `be20af473a` (installed 2026-12-02)
 - `/usr/local/bin/ktp-precache-audit` `0ec4859f` = `KTPInfrastructure:scripts/precache_audit.py` @ `be20af473a` (installed 2026-12-02)
 - `/usr/local/bin/ktp-render-banlist.sh` `ee15a778` = `KTPInfrastructure:scripts/ktp-render-banlist.sh` @ `9be28f370f` (installed 2026-12-04, read 2026-12-06, unchanged on the 2026-12-11 read) SUPERSEDED by the 1024-row cap refusal until reinstalled and re-read on the host; that install is held until AdminAudit 2.11.0 is on all 24 game servers
@@ -444,6 +455,7 @@ DRIFT 1, TEMPLATED 1, EXTERNAL 5, MATCH 204 (11 of them RETIRED).
 - `/usr/local/bin/ktp-systemd-alert` `fb0bd766` = `KTPInfrastructure:scripts/ktp-systemd-alert.py` @ `17d086b926` (installed 2026-12-02)
 - `/usr/local/bin/ktp-tier2-heartbeat.sh` `4a0fd711` = `KTPInfrastructure:scripts/ktp-tier2-heartbeat.sh` @ `7d258b8284` (installed 2026-12-10 17:52 ET by `ktp-install` from `4a80d6fd87` (#1149), read 2026-12-11)
 - `/usr/local/bin/ktp-verify-deploy` `4d0d0759` = `KTPInfrastructure:scripts/ktp-verify-deploy.py` @ `be20af473a` (installed 2026-12-02)
+- `/usr/local/bin/ktp_alert_routing.py` `4f34e4e5` = `KTPInfrastructure:scripts/ktp_alert_routing.py` @ `dd96b8b8c6` (installed 2026-12-11 21:47 ET by `ktp-install` from `4506329c96`, read 2026-12-13; new row)
 - `/usr/local/bin/ktp_fleet_topology.py` `0f5f22a6` = `KTPInfrastructure:scripts/ktp_fleet_topology.py` @ `be20af473a` (new row; installed 2026-12-02)
 - `/usr/local/bin/ktp_hostkeys.py` `6676f36d` = `KTPInfrastructure:scripts/ktp_hostkeys.py` @ `939d3f32b9` (installed 2026-12-06, mtime 19:28 ET; read 2026-12-07)
 - `/usr/local/bin/ktp_script_freshness.py` `be882fbc` = `KTPInfrastructure:scripts/ktp_script_freshness.py` @ `b09e00ed72`
@@ -451,6 +463,7 @@ DRIFT 1, TEMPLATED 1, EXTERNAL 5, MATCH 204 (11 of them RETIRED).
 - `/usr/local/bin/verify-hltv-demo-renamer.sh` `4049bbba` = `KTPInfrastructure:scripts/verify-hltv-demo-renamer.sh` @ `a26727c372`
 - `/usr/local/bin/voice_taunts.py` `fb6aa2b1` = `KTPInfrastructure:scripts/voice_taunts.py` @ `d3cc62f3da`
 - `/usr/local/sbin/ktp-ci-install` `2ed8b6de` = `KTPInfrastructure:scripts/ktp-ci-install` @ `ac4323bb29`
+- `/usr/sbin/policy-rc.d` `29230332` = `KTPInfrastructure:ops/data-server/policy-rc.d/policy-rc.d` @ `b01411c52b` (installed 2026-12-11 21:47 ET by `ktp-install` from `4506329c96`, read 2026-12-13; new row)
 
 </details>
 

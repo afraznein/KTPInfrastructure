@@ -1,0 +1,12 @@
+// Installed as /etc/apt/apt.conf.d/52ktp-unattended-mysql-blacklist on the data server (root:root 0644).
+// MySQL is upgraded by hand in a quiet window: its maintainer scripts stop the server, so an
+// unattended run would either bounce it mid-match or, under policy-rc.d, leave the upgrade half-done.
+// ktp-pending-restarts.py reads this list and posts when a held upgrade is waiting.
+//
+// Each entry is a Python regex matched from the start of the package name, and the list adds to
+// 50unattended-upgrades' own. Keep to [-a-zA-Z0-9^$+.:] so unattended-upgrades can turn each into
+// an apt pin instead of scanning every package.
+Unattended-Upgrade::Package-Blacklist {
+    "mysql-";
+    "libmysqlclient";
+};
