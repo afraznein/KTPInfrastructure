@@ -200,3 +200,14 @@ def test_address_after(name, address, left):
 def test_date_span(first, last, text):
     d = lambda v: datetime.date.fromisoformat(v) if v else None
     assert home_feed.date_span(d(first), d(last)) == text
+
+
+def test_an_edition_lookup_that_throws_leaves_out_only_the_event(client, sdb, field, monkeypatch):
+    def broken(*a, **kw):
+        raise ValueError("bad timezone")
+    monkeypatch.setattr(home_feed.terms_mod, "edition_record", broken)
+    r = client.get("/api/home")
+    assert r.status_code == 200
+    j = r.json()
+    assert j["event"] is None
+    assert j["teams"] and j["taken"] == 3
