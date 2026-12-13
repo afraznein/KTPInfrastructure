@@ -74,7 +74,9 @@ def groups(teams: list[dict]) -> dict:
 def counts(teams: list[dict]) -> dict:
     w = sum(1 for t in teams if waiting(t))
     a = sum(1 for t in teams if t.get("registered_by") and t.get("approved_at"))
-    return {"teams": len(teams), "waiting": w, "approved": a, "staff": len(teams) - w - a}
+    b = sum(1 for t in teams if waiting(t) and t.get("sent_back"))
+    return {"teams": len(teams), "waiting": w, "approved": a, "staff": len(teams) - w - a,
+            "sent_back": b}
 
 
 def when(v) -> str:

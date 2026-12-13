@@ -18,9 +18,8 @@ bar as real links. Sections are flat in the source (verified: max nesting depth
   dist/2025/index.html     Philly 2025, the overview, and dist/2025/<tab>/ likewise
   dist/assets/site.css     shared, cached across editions
   dist/assets/site.js
-  dist/assets/chrome.css   lan-web's shared sheet (tokens, type, header, footer,
-                           card, button, badge), copied as it is, with chrome.js
-                           and the self-hosted font in assets/fonts/
+  (not copied)             lan-web's shared sheet, chrome.js and the font are linked
+                           at lan-web's /static/, the URL its own pages use
   dist/favicon.ico         copied from static/, with the icon and the share card
 
 Philly 2026 used to sit at the root while the site was also mounted at /2026, so
@@ -33,6 +32,7 @@ The single-file build still exists for the artifact preview — see the scratchp
 build_artifact.py — and is unaffected.
 """
 import base64
+import hashlib
 import json
 import os
 import re
@@ -221,17 +221,17 @@ def add_header(page_html, eid, editions, page_slugs, path=None):
     return out.replace(STATUS_SLOT, _esc(editions["editions"][eid].get("status") or ""))
 
 
-CHROME_FILES = ("chrome.css", "chrome.js")
-FONT_DIR = "fonts"
+# lan-web serves this build, so linking its /static/ copy means a visitor moving
+# between the two halves downloads the sheet and the font once, not twice.
+CHROME = "/static/"
 
 
-def copy_chrome(dist):
-    """The shared sheet, its script and the font it names, at the same relative paths
-    as lan-web's /static/, so chrome.css's url(fonts/...) resolves on both halves."""
-    src = os.path.join(LAN_WEB_APP, "static")
-    for name in CHROME_FILES:
-        shutil.copyfile(os.path.join(src, name), os.path.join(dist, "assets", name))
-    shutil.copytree(os.path.join(src, FONT_DIR), os.path.join(dist, "assets", FONT_DIR))
+def chrome_url(name):
+    """The exact URL lan-web's own pages use: the same content-hash query (see
+    lan-web's caching.asset_version), so the browser treats it as one file and
+    lan-web sends its year-long cache header. A stale hash is served uncached."""
+    with open(os.path.join(LAN_WEB_APP, "static", name), "rb") as f:
+        return "%s%s?v=%s" % (CHROME, name, hashlib.sha256(f.read()).hexdigest()[:12])
 
 
 SITE_URL = "https://dodworldseries.com/"
@@ -269,10 +269,10 @@ def head_tags(base, title, desc, url=None):
     return "\n".join(tags) + "\n"
 
 
-def font_preload(base):
+def font_preload():
     """The body face, fetched alongside the sheet that names it rather than after it."""
-    return ('<link rel="preload" href="%sassets/fonts/JetBrainsMono-Regular.woff2" as="font" '
-            'type="font/woff2" crossorigin>\n' % base)
+    return ('<link rel="preload" href="%sfonts/JetBrainsMono-Regular.woff2" as="font" '
+            'type="font/woff2" crossorigin>\n' % CHROME)
 
 
 def copy_static(dist):
@@ -821,17 +821,17 @@ def build_match_pages(dist, data, editions, sponsors=()):
             "%s"
             "%s"
             "<link rel=\"stylesheet\" href=\"../../../assets/site.css\">\n"
-            "<link rel=\"stylesheet\" href=\"../../../assets/chrome.css\">\n"
+            "<link rel=\"stylesheet\" href=\"%s\">\n"
             "</head>\n<body data-match-key=\"%s\" class=\"match-page\">\n"
             "%s%s\n%s"
             "<script src=\"../../../assets/site.js\"></script>\n"
-            "<script src=\"../../../assets/chrome.js\" defer></script>\n</body>\n</html>\n"
+            "<script src=\"%s\" defer></script>\n</body>\n</html>\n"
             % (_esc(title), _esc(desc),
                head_tags("../../../", title, desc, "%s%s/%s/" % (SITE_URL, MATCH_DIR, slug)),
-               font_preload("../../../"), mid,
+               font_preload(), chrome_url("chrome.css"), mid,
                render_header("philly-2026", editions, page_slugs,
                              "/%s/%s/" % (MATCH_DIR, slug)),
-               body, render_footer())
+               body, render_footer(), chrome_url("chrome.js"))
         )
 
         page = add_sponsors(page, sponsors, home=False)
@@ -1207,14 +1207,15 @@ def build_archive_pages(dist, eid, shell, sections, data, editions, sponsors, ma
             "<meta name=\"description\" content=\"%s\">\n"
             "%s%s%s"
             "<link rel=\"stylesheet\" href=\"%sassets/site.css\">\n"
-            "<link rel=\"stylesheet\" href=\"%sassets/chrome.css\">\n"
+            "<link rel=\"stylesheet\" href=\"%s\">\n"
             "</head>\n<body data-stats=\"on\" data-edition=\"%s\" class=\"arc-page\">\n"
             "%s\n%s\n<script src=\"%sassets/site.js\"></script>\n"
-            "<script src=\"%sassets/chrome.js\" defer></script>\n</body>\n</html>\n"
+            "<script src=\"%s\" defer></script>\n</body>\n</html>\n"
             % (_esc(title), _esc(PAGE[eid][2]),
                "" if tab else hash_forward_script(amap),
                head_tags(base, title, PAGE[eid][2], SITE_URL + path_url.lstrip("/")),
-               font_preload(base), base, base, eid, out, "\n".join(js_blocks), base, base))
+               font_preload(), base, chrome_url("chrome.css"), eid, out, "\n".join(js_blocks), base,
+               chrome_url("chrome.js")))
         path = os.path.join(dist, slug, *([tab] if tab else []), "index.html")
         os.makedirs(os.path.dirname(path), exist_ok=True)
         open(path, "w", encoding="utf-8", newline="").write(page)
@@ -1258,7 +1259,6 @@ def main():
         shutil.rmtree(DIST)
     os.makedirs(os.path.join(DIST, "assets"))
     copy_static(DIST)
-    copy_chrome(DIST)
     open(os.path.join(DIST, "assets", "site.css"), "w", encoding="utf-8").write(css)
     open(os.path.join(DIST, "assets", "site.js"), "w", encoding="utf-8").write(js)
     open(os.path.join(DIST, "assets", "stats-blocks.json"), "w", encoding="utf-8",
@@ -1325,13 +1325,14 @@ def main():
             "<meta name=\"description\" content=\"%s\">\n"
             "%s%s"
             "<link rel=\"stylesheet\" href=\"%sassets/site.css\">\n"
-            "<link rel=\"stylesheet\" href=\"%sassets/chrome.css\">\n"
+            "<link rel=\"stylesheet\" href=\"%s\">\n"
             "</head>\n<body data-stats=\"on\" data-edition=\"%s\">\n"
             "%s\n%s\n<script src=\"%sassets/site.js\"></script>\n"
-            "<script src=\"%sassets/chrome.js\" defer></script>\n</body>\n</html>\n"
+            "<script src=\"%s\" defer></script>\n</body>\n</html>\n"
             % (_esc(page_title(eid)), _esc(desc),
                head_tags(base, page_title(eid), desc, SITE_URL + (slug + "/" if slug else "")),
-               font_preload(base), base, base, eid, out, "\n".join(blocks), base, base))
+               font_preload(), base, chrome_url("chrome.css"), eid, out, "\n".join(blocks), base,
+               chrome_url("chrome.js")))
 
         path = os.path.join(DIST, slug, "index.html") if slug else os.path.join(DIST, "index.html")
         os.makedirs(os.path.dirname(path), exist_ok=True)
