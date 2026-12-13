@@ -315,6 +315,35 @@ It reads `/var/log/ktp-report-service.log`, which the unit writes via
 `StandardOutput=append:`. If that file is absent the `RAN` check fails, which
 is the correct answer to "did it run" rather than a fault in the verifier.
 
+## After deleting a bad aggregate revision: `--force`
+
+`aggregate` keeps a marker of its last run's inputs in `/var/lib/ktp-reports/aggregate.marker`
+(the unit's `StateDirectory=`): the publishable report ids, the `--since` floor and a digest of
+the code in `scripts/`. A tick whose inputs match it does nothing. The marker does not look at
+`ktp_web_season_aggregates`, so if you delete a bad revision from that table, every later tick
+still says `inputs unchanged ... nothing to do` and the season is not rebuilt until a new report
+lands or the code changes.
+
+Rebuild it once, by hand, between ticks (`systemctl is-active ktp-reports.service` reads `inactive`):
+
+```bash
+cd /opt/ktp-reports/KTPInfrastructure
+sudo -u ktpreports python3 -m scripts.report_service --repo . aggregate --since 2026-09-13 \
+  --state-dir /var/lib/ktp-reports --force
+```
+
+It prints `--force: aggregating in full` and one line per kind. A kind whose rebuilt payload
+equals the newest remaining revision says `unchanged`; any other kind gets a new revision, and
+the next tick's sync step publishes it. Passing `--state-dir` makes the run refresh the marker as
+the timer would; without it the run is full but leaves the marker alone, which is also fine.
+
+⚠️ **`--force` rebuilds from the inputs and code that are there now.** If the bad revision came
+from a code defect that is still deployed, it writes the same bad payload again under a new
+revision number. Deploy the fix first: a changed `scripts/` digest makes the next tick run in
+full by itself, so `--force` is for a deletion that no code change follows.
+
+Use the same `--since` floor as the unit's `ExecStart` lines.
+
 ## Importing the weekly MMR payload
 
 The ladder runs in CI, which holds no write credential here, so it publishes a file on the

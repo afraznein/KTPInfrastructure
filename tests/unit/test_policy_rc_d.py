@@ -76,3 +76,12 @@ def test_an_entry_set_to_restart_is_not_deferred(tmp_path: Path) -> None:
     conf = tmp_path / "c.conf"
     conf.write_text("$nrconf{override_rc}->{qr(^mysql\\.service$)} = 1;\n", encoding="utf-8")
     assert ask("mysql", "restart", conf=conf) == 0
+
+
+@pytest.mark.parametrize("unit", ["mysql", "nginx"])
+def test_stop_stays_deferred_wherever_restart_is(unit: str) -> None:
+    # mysql-server's preinst and postinst both stop MySQL, and only the postinst's
+    # final restart starts it again: allowing stop alone leaves it down after an upgrade.
+    assert ask(unit, "restart") == 101
+    assert ask(unit, "stop") == 101
+    assert ask(unit, "(stop)") == 101

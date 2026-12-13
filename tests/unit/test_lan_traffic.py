@@ -141,3 +141,83 @@ def test_page_groups_keep_only_the_first_segment():
                      "/static/site.js", "/assets/a.png", "/gallery/3/img", "/schedule.ics",
                      "/health", "/login"):
         assert g(not_page) is None, not_page
+
+
+def stale_listing(monkeypatch, gone, times):
+    """log_files() answers with a file that no longer exists, `times` times."""
+    real = traffic.log_files
+    calls = {"n": 0}
+
+    def listing(base):
+        calls["n"] += 1
+        files = real(base)
+        return files + [gone] if calls["n"] <= times else files
+    monkeypatch.setattr(traffic, "log_files", listing)
+    return calls
+
+
+def test_a_file_rotated_away_mid_read_is_re_listed(tmp_path, monkeypatch, capsys):
+    calls = stale_listing(monkeypatch, str(tmp_path / "site.access.log.1"), times=1)
+    rc, rows, _ = run(tmp_path)
+    assert rc == 0 and calls["n"] == 2
+    assert rows["2026-12-11"]["views"] == 6
+    assert "WARNING" not in capsys.readouterr().out
+
+
+def test_logs_that_keep_moving_skip_the_file_and_replace_no_stored_day(tmp_path, monkeypatch,
+                                                                      capsys):
+    out = tmp_path / "insights" / "daily.jsonl"
+    out.parent.mkdir()
+    out.write_text(json.dumps({"day": "2026-12-11", "views": 99}) + "\n")
+    stale_listing(monkeypatch, str(tmp_path / "site.access.log.1"), times=traffic.READ_ATTEMPTS)
+    rc, rows, _ = run(tmp_path, out=out)
+    assert rc == 0
+    assert "rotated away" in capsys.readouterr().out
+    assert rows["2026-12-11"]["views"] == 99           # a short read never overwrites
+    assert rows["2026-12-10"]["groups"] == {"/rules": 1}   # a new day is still added
+
+
+def test_mid_compression_the_uncompressed_copy_is_read_once(tmp_path):
+    log = fixture(tmp_path)
+    older = (tmp_path / "site.access.log.2.gz")
+    with gzip.open(older, "rt", encoding="utf-8") as fh:
+        body = fh.read()
+    (tmp_path / "site.access.log.2").write_text(body, encoding="utf-8")
+    older.write_bytes(older.read_bytes()[:20])           # a .gz still being written
+    out = tmp_path / "o.jsonl"
+    assert traffic.main(["--log", str(log), "--out", str(out), "--today", "2026-12-12"]) == 0
+    rows = {json.loads(x)["day"]: json.loads(x) for x in out.read_text().splitlines()}
+    assert rows["2026-12-10"]["views"] == 1
+
+
+def test_a_truncated_gz_that_stays_truncated_is_could_not_look(tmp_path):
+    log = fixture(tmp_path)
+    gz = tmp_path / "site.access.log.2.gz"
+    gz.write_bytes(gz.read_bytes()[:20])
+    out = tmp_path / "o.jsonl"
+    assert traffic.main(["--log", str(log), "--out", str(out), "--today", "2026-12-12"]) == 2
+    assert not out.exists()
+
+
+def unit_directives(path):
+    keys = {}
+    for raw in path.read_text(encoding="utf-8").splitlines():
+        line = raw.strip()
+        if line and line[0] not in "#;[" and "=" in line:
+            k, _, v = line.partition("=")
+            keys.setdefault(k.strip(), []).append(v.strip())
+    return keys
+
+
+def test_the_unit_has_systemd_create_the_directory_it_writes():
+    # A ReadWritePaths= entry that does not exist fails the unit before the script runs.
+    unit = unit_directives(ROOT / "scripts" / "systemd" / "ktp-lan-traffic.service")
+    out_dir = pathlib.PurePosixPath(traffic.DEFAULT_OUT).parent
+    assert unit["StateDirectory"] == [str(out_dir.relative_to("/var/lib"))]
+    assert not any(str(out_dir) in v for v in unit.get("ReadWritePaths", []))
+
+
+def test_a_failed_run_alerts():
+    dropin = (ROOT / "scripts" / "systemd" / "dropins" / "ktp-lan-traffic.service.d"
+              / "00-ktp-onfailure-alert.conf")
+    assert unit_directives(dropin)["OnFailure"] == ["ktp-systemd-alert@%n.service"]

@@ -15,5 +15,7 @@ PrivateTmp=true
 PrivateNetwork=true
 ProtectSystem=strict
 ProtectHome=true
-ReadWritePaths=/var/lib/lan-web/insights
+# ProtectSystem=strict fails the unit with 226/NAMESPACE on a missing ReadWritePaths= entry,
+# so systemd creates the output directory instead. An existing one is kept as it is.
+StateDirectory=lan-web/insights
 UMask=0022
