@@ -47,6 +47,9 @@ def seeded(monkeypatch):
     s = Seeded()
     for fn in ("query_one", "query_all", "execute", "execute_all"):
         monkeypatch.setattr(db, fn, getattr(s, fn))
+    # A veto needs a pool, and an edition with none recorded now offers none.
+    from app import schedule
+    monkeypatch.setattr(schedule, "map_pool", lambda: list(schedule.COMP_MAPS))
     return s
 
 
@@ -154,3 +157,14 @@ def test_an_unpublished_veto_shows_no_pairing(client, veto_page):
 
 def test_an_unknown_veto_key_is_still_a_404(client, seeded):
     assert client.get("/veto/NOPE").status_code == 404
+
+
+def test_with_no_pool_the_veto_says_so_and_refuses_a_ban(client, veto_page, monkeypatch):
+    from app import schedule, veto
+    monkeypatch.setattr(schedule, "map_pool", lambda: [])
+    sign_in(client, CAPTAIN, "cap")
+    r = client.get(f"/veto/{MKEY}")
+    assert r.status_code == 200 and 'id="pool-unset"' in r.text
+    assert "harrington" not in r.text and "Ban " not in r.text
+    with pytest.raises(ValueError, match="not been announced"):
+        veto.act(MKEY, CAPTAIN, "harrington", None)

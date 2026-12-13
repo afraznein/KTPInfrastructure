@@ -287,7 +287,7 @@ DRIFT 2, TEMPLATED 1, EXTERNAL 5, MATCH 165 (11 of them RETIRED).
 - `/opt/lan-web/app/bracket.py` `6a44f26c` = `KTPInfrastructure:sites/lan-web/app/bracket.py` @ `fa971d8f29` (deployed 2026-12-07 from `f7f21d9f`, read 2026-12-07)
 - `/opt/lan-web/app/caching.py` `689b8a18` = `KTPInfrastructure:sites/lan-web/app/caching.py` @ `f269674cf1` (deployed 2026-12-10, read 2026-12-11)
 - `/opt/lan-web/app/captain_reach.py` `1456c966` = `KTPInfrastructure:sites/lan-web/app/captain_reach.py` @ `f1dd1fadd7` (new row; deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07)
-- `/opt/lan-web/app/common.py` `3db4920e` = `KTPInfrastructure:sites/lan-web/app/common.py` @ `2beb56c87a` (deployed 2026-12-10, read 2026-12-11)
+- `/opt/lan-web/app/common.py` `3db4920e` = `KTPInfrastructure:sites/lan-web/app/common.py` @ `2beb56c87a` (deployed 2026-12-10, read 2026-12-11) SUPERSEDED by the empty map pool and share tags until deployed and re-read on the host
 - `/opt/lan-web/app/config.py` `9380d401` = `KTPInfrastructure:sites/lan-web/app/config.py` @ `1683afa601` (deployed 2026-12-10, read 2026-12-11)
 - `/opt/lan-web/app/db.py` `4886535f` = `KTPInfrastructure:sites/lan-web/app/db.py` @ `5cc14ecdc0`
 - `/opt/lan-web/app/demos.py` `dd53fe6c` = `KTPInfrastructure:sites/lan-web/app/demos.py` @ `5955fabff6` (deployed 2026-12-07 from `ac5c6c60`, read 2026-12-07)
@@ -313,7 +313,7 @@ DRIFT 2, TEMPLATED 1, EXTERNAL 5, MATCH 165 (11 of them RETIRED).
 - `/opt/lan-web/app/report_stats.py` `7d3cf3a1` = `KTPInfrastructure:sites/lan-web/app/report_stats.py` @ `1683afa601` (deployed 2026-12-10, read 2026-12-11)
 - `/opt/lan-web/app/result_flags.py` `962c11c9` = `KTPInfrastructure:sites/lan-web/app/result_flags.py` @ `7f40a0ba42` (new row; deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07)
 - `/opt/lan-web/app/roster_history.py` `a7daab82` = `KTPInfrastructure:sites/lan-web/app/roster_history.py` @ `1bcb14fd11` (new row; deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07)
-- `/opt/lan-web/app/schedule.py` `1a26ce38` = `KTPInfrastructure:sites/lan-web/app/schedule.py` @ `3559a5d348` (deployed 2026-12-10, read 2026-12-11)
+- `/opt/lan-web/app/schedule.py` `1a26ce38` = `KTPInfrastructure:sites/lan-web/app/schedule.py` @ `3559a5d348` (deployed 2026-12-10, read 2026-12-11) SUPERSEDED by the empty map pool and share tags until deployed and re-read on the host
 - `/opt/lan-web/app/security.py` `768fd074` = `KTPInfrastructure:sites/lan-web/app/security.py` @ `62c03e2cd8` (new row; deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07)
 - `/opt/lan-web/app/seeding.py` `a9e3398f` = `KTPInfrastructure:sites/lan-web/app/seeding.py` @ `3f02161baa` (deployed 2026-12-10, read 2026-12-11)
 - `/opt/lan-web/app/sheet.py` `9b833f57` = `KTPInfrastructure:sites/lan-web/app/sheet.py` @ `f36b49e560` (new row; deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07)
@@ -324,10 +324,10 @@ DRIFT 2, TEMPLATED 1, EXTERNAL 5, MATCH 165 (11 of them RETIRED).
 - `/opt/lan-web/app/stations.py` `01951a8c` = `KTPInfrastructure:sites/lan-web/app/stations.py` @ `318171e49b` (deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07)
 - `/opt/lan-web/app/steam_openid.py` `c68f7ae4` = `KTPInfrastructure:sites/lan-web/app/steam_openid.py` @ `9f2b13d197` (new row; deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07)
 - `/opt/lan-web/app/team_exit.py` `808292fc` = `KTPInfrastructure:sites/lan-web/app/team_exit.py` @ `08aafe5862` (deployed 2026-12-10, read 2026-12-11)
-- `/opt/lan-web/app/templating.py` `ee20b04d` = `KTPInfrastructure:sites/lan-web/app/templating.py` @ `52b9718bfd` (deployed 2026-12-11, read 2026-12-12)
+- `/opt/lan-web/app/templating.py` `ee20b04d` = `KTPInfrastructure:sites/lan-web/app/templating.py` @ `52b9718bfd` (deployed 2026-12-11, read 2026-12-12) SUPERSEDED by the empty map pool and share tags until deployed and re-read on the host
 - `/opt/lan-web/app/terms.py` `781887b1` = `KTPInfrastructure:sites/lan-web/app/terms.py` @ `db7ddaddd2` (new row; deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07)
 - `/opt/lan-web/app/uploads.py` `37ce51ce` = `KTPInfrastructure:sites/lan-web/app/uploads.py` @ `2ad0119394` (new row; deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07)
-- `/opt/lan-web/app/veto.py` `655d8814` = `KTPInfrastructure:sites/lan-web/app/veto.py` @ `68c5d84b0a` (deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07)
+- `/opt/lan-web/app/veto.py` `655d8814` = `KTPInfrastructure:sites/lan-web/app/veto.py` @ `68c5d84b0a` (deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07) SUPERSEDED by the empty map pool and share tags until deployed and re-read on the host
 - `/opt/lan-web/migrate.py` `b35332b7` = `KTPInfrastructure:sites/lan-web/migrate.py` @ `a12be3e8f9`
 - `/opt/lan-web/tools/backfill_thumbs.py` `79033be3` = `KTPInfrastructure:sites/lan-web/tools/backfill_thumbs.py` @ `a12be3e8f9`
 - `/opt/lan-web/tools/build_lan_reports.py` `83fa9512` = `KTPInfrastructure:sites/lan-web/tools/build_lan_reports.py` @ `af6d83b3c9` (deployed 2026-12-07 from `ac5c6c60`, read 2026-12-07; new row)

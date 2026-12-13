@@ -82,6 +82,23 @@ def outbound_url(request, name: str, **params) -> str:
     return str(request.url_for(name, **params))
 
 
+def public_base(request) -> str:
+    """The site's origin, no trailing slash, for links that leave the page: share
+    tags and the sitemap. LAN_WEB_BASE_URL when it names a real host, so a forged
+    Host header cannot choose it; otherwise the request's own."""
+    from urllib.parse import urlsplit
+    from . import config
+    base = (config.settings.base_url or "").rstrip("/")
+    if urlsplit(base).hostname not in (None, "", "127.0.0.1", "localhost"):
+        return base
+    return f"{request.url.scheme}://{request.url.netloc}"
+
+
+def page_url(request) -> str:
+    """This page's absolute address without its query string."""
+    return public_base(request) + request.url.path
+
+
 def home_url(request) -> str:
     """Where "home" is, for a post-logout style redirect.
 
