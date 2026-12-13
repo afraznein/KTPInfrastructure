@@ -582,8 +582,8 @@ button.vt-map:hover { background: var(--muted); border-color: var(--event); }
 @media (max-width: 700px) { .wline--compact { display: none; } }
 
 /* ── What these pages used to write as style="" ─────────────────────── */
-/* Same values as the attributes, marked !important so they still outrank every page rule the way
-   an inline style did; :not([hidden]) keeps [hidden] winning, as it did over inline display.
+/* Same values as the attributes, marked !important so they outrank page rules as an inline style did.
+   property.css's !important [hidden] beat an inline display but would lose to these; :not([hidden]) keeps it.
    Folding the 11 and 13 px sizes into the six-size scale is a visual change of its own. */
 .u-aic { align-items: center !important; }
 .u-alert { color: var(--alert) !important; }

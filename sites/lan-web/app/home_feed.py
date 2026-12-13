@@ -7,6 +7,7 @@ stay off it, so the answer is the same for everyone and safe to share-cache."""
 from __future__ import annotations
 
 import datetime
+import logging
 import re
 import threading
 import time
@@ -14,6 +15,8 @@ import time
 from . import announcements, common, config, db, registration
 from . import terms as terms_mod
 from .config import edition
+
+log = logging.getLogger(__name__)
 
 NEWS_MAX = 3
 # How long one answer is reused in-process. A staff approval or a new post shows
@@ -98,6 +101,16 @@ def _event() -> dict:
     }
 
 
+def _event_or_none() -> dict | None:
+    """The event facts, or None when they cannot be read: the page then keeps its
+    built text, and the teams and news still answer."""
+    try:
+        return _event()
+    except Exception as e:
+        log.warning("home feed event facts unreadable: %s", type(e).__name__)
+        return None
+
+
 def build() -> dict:
     """One fresh read. Raises on a DB failure; the route turns that into a 503."""
     taken = registration.team_count()
@@ -112,7 +125,7 @@ def build() -> dict:
         "pending": registration.pending_count(),
         "teams": _listed_teams(),
         "news": _news(),
-        "event": _event(),
+        "event": _event_or_none(),
     }
 
 
