@@ -25,24 +25,23 @@
             <tbody>
             {% for m in pool %}
               <tr>
-                <td style="width:2.4rem;text-align:center;">
+                <td class="u-w2-4 u-tc">
                   <input type="radio" name="skip_map" value="{{ m }}" id="m_{{ loop.index }}"
                          required {{ 'checked' if current == m }}>
                 </td>
-                <td style="width:auto;color:var(--ink);">
-                  <label for="m_{{ loop.index }}" style="cursor:pointer;">{{ m }}</label>
+                <td class="u-wauto u-ink">
+                  <label for="m_{{ loop.index }}" class="u-pointer">{{ m }}</label>
                 </td>
               </tr>
             {% endfor %}
             </tbody>
           </table>
-          <p style="margin-top:18px;">
-            <button type="submit" style="font-family:var(--stencil);letter-spacing:.14em;padding:.6rem 1.4rem;
-                    background:var(--wsdod-blue);color:var(--paper);border:none;cursor:pointer;text-transform:uppercase;">
+          <p class="u-mt18">
+            <button type="submit" class="ballot-submit">
               Submit Ballot
             </button>
           </p>
-          <p style="font-size:13px;color:var(--ink-faint);">One vote per team. Resubmitting overwrites your previous ballot.</p>
+          <p class="u-fs13 u-faint">One vote per team. Resubmitting overwrites your previous ballot.</p>
         </form>
       {% endif %}
     </div>

@@ -6,7 +6,7 @@
       <h1 class="chapter-title">Photo Removal Requests</h1>
     </header>
     <div class="chapter-body">
-      <p style="font-size:13px;color:var(--ink-faint);"><a href="{{ url_for('admin') }}">&larr; Staff</a> —
+      <p class="u-fs13 u-faint"><a href="{{ url_for('admin') }}">&larr; Staff</a> —
          people asking for their photo to come down, newest first. {{ pending }} still open.
          Take the photo down on the <a href="{{ url_for('gallery') }}">gallery</a>, then mark the request handled.</p>
 
@@ -16,20 +16,20 @@
         <tbody>
         {% for r in rows %}
           <tr>
-            <td style="font-size:12px;color:var(--ink-faint);white-space:nowrap;">{{ r.created_at }}</td>
-            <td style="width:9rem;">
+            <td class="u-fs12 u-faint u-nowrap">{{ r.created_at }}</td>
+            <td class="u-w9">
               {% if r.stored_name %}<a href="{{ url_for('gallery_img', photo_id=r.photo_id) }}" target="_blank" rel="noopener">#{{ r.photo_id }}</a>
-              {% else %}<span style="color:var(--ink-faint);">#{{ r.photo_id }} deleted</span>{% endif %}
-              {% if r.caption %}<div style="font-size:11px;color:var(--ink-faint);">{{ r.caption }}</div>{% endif %}
+              {% else %}<span class="u-faint">#{{ r.photo_id }} deleted</span>{% endif %}
+              {% if r.caption %}<div class="u-fs11 u-faint">{{ r.caption }}</div>{% endif %}
             </td>
-            <td style="font-size:12px;color:var(--ink-soft);">{{ r.requested_name or '—' }}
-              <div style="font-family:var(--mono);font-size:11px;color:var(--ink-faint);">discord {{ r.requested_by }} &middot; {{ r.requested_ip or 'no ip' }}</div></td>
-            <td style="width:auto;color:var(--ink);">{{ r.reason or '—' }}</td>
-            <td style="width:8rem;font-size:12px;color:{{ 'var(--ink-faint)' if r.status == 'handled' else 'var(--alert)' }};">
-              {{ r.status }}{% if r.handled_at %}<div style="font-size:11px;">{{ r.handled_at }}</div>{% endif %}</td>
-            <td style="width:7rem;">
+            <td class="u-fs12 u-soft">{{ r.requested_name or '—' }}
+              <div class="u-mono u-fs11 u-faint">discord {{ r.requested_by }} &middot; {{ r.requested_ip or 'no ip' }}</div></td>
+            <td class="u-wauto u-ink">{{ r.reason or '—' }}</td>
+            <td class="u-w8 u-fs12 {{ 'u-faint' if r.status == 'handled' else 'u-alert' }}">
+              {{ r.status }}{% if r.handled_at %}<div class="u-fs11">{{ r.handled_at }}</div>{% endif %}</td>
+            <td class="u-w7">
               {% if r.status == 'pending' %}
-              <form method="post" action="{{ url_for('photo_request_handled') }}" style="display:inline;">
+              <form method="post" action="{{ url_for('photo_request_handled') }}" class="u-inline">
                 <input type="hidden" name="request_id" value="{{ r.id }}">
                 <button type="submit">Mark handled</button>
               </form>

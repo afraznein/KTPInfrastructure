@@ -16,12 +16,11 @@ def nonce(request) -> str:
 
 
 def page_policy(n: str) -> str:
-    # Inline style attributes are everywhere in the templates, so styles stay
-    # permissive; scripts are what an injected name could run.
+    # Styles come from our sheets or a nonce'd block; inline style attributes are refused.
     return "; ".join([
         "default-src 'self'",
         f"script-src 'self' 'nonce-{n}' {TWITCH_SCRIPT}",
-        "style-src 'self' 'unsafe-inline'",
+        f"style-src 'self' 'nonce-{n}'",
         "img-src 'self' data: blob:",
         f"frame-src {TWITCH_FRAMES}",
         "object-src 'none'",

@@ -7,18 +7,6 @@
     </header>
     <div class="chapter-body">
       {% include "_form_error.html" %}
-      <style>
-        .awd { border:1px solid var(--ink-margin); padding:14px 16px; margin-bottom:14px; background:var(--paper); }
-        .awd-top { display:flex; justify-content:space-between; align-items:baseline; gap:10px; flex-wrap:wrap; }
-        .awd-title { font-family:var(--stencil); letter-spacing:.05em; font-size:17px; color:var(--ink); }
-        .awd-state { font-family:var(--typed); font-size:11px; letter-spacing:.14em; text-transform:uppercase; padding:1px 7px; border:1px solid var(--ink-margin); }
-        .awd-state.open { background:var(--wsdod-blue); color:var(--paper); border-color:var(--wsdod-blue); }
-        .awd-res { margin-top:10px; }
-        .awd-bar-row { display:flex; align-items:center; gap:8px; margin:3px 0; font-size:13px; }
-        .awd-bar { height:12px; background:var(--olive); min-width:2px; }
-        .awd-bar-row .nm { width:11rem; color:var(--ink); }
-        .awd-bar-row .ct { font-variant-numeric:tabular-nums; color:var(--ink-soft); }
-      </style>
 
       {% if not logged_in %}
       <div class="pending-note"><a href="{{ url_for('login') }}">Sign in via Discord</a> to vote. Results post once a category closes.</div>
@@ -58,8 +46,10 @@
             {% for r in a.results %}
             <div class="awd-bar-row">
               <span class="nm">{{ r.label }}</span>
-              <span class="awd-bar" style="width:{{ (r.votes / top * 160)|round(0,'floor') }}px;"></span>
+              {% set w = (r.votes / top * 160)|round(0, 'floor')|int %}
+              <span class="awd-bar awd-w{{ w }}"></span>
               <span class="ct">{{ r.votes }}</span>
+              <style nonce="{{ csp_nonce(request) }}">.awd-w{{ w }} { width:{{ w }}px !important; }</style>
             </div>
             {% endfor %}
             <p class="u-fs12 u-faint u-mt4">{{ a.total }} vote{{ '' if a.total == 1 else 's' }} cast{% if not a.is_open %} · final{% endif %}.</p>

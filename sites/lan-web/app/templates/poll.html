@@ -21,8 +21,8 @@
             <tbody>
             {% for t in others %}
               <tr>
-                <td style="width:auto;color:var(--ink);">{{ t.name }}{% if t.tag %} · {{ t.tag }}{% endif %}</td>
-                <td style="width:6rem;">
+                <td class="u-wauto u-ink">{{ t.name }}{% if t.tag %} · {{ t.tag }}{% endif %}</td>
+                <td class="u-w6">
                   <select name="rank_{{ t.id }}" required aria-label="Rank for {{ t.name }}">
                     <option value="">—</option>
                     {% for i in range(1, n + 1) %}
@@ -34,13 +34,12 @@
             {% endfor %}
             </tbody>
           </table>
-          <p style="margin-top:18px;">
-            <button type="submit" style="font-family:var(--stencil);letter-spacing:.14em;padding:.6rem 1.4rem;
-                    background:var(--wsdod-blue);color:var(--paper);border:none;cursor:pointer;text-transform:uppercase;">
+          <p class="u-mt18">
+            <button type="submit" class="ballot-submit">
               Submit Ballot
             </button>
           </p>
-          <p style="font-size:13px;color:var(--ink-faint);">Each rank must be used once. Resubmitting overwrites your previous ballot.</p>
+          <p class="u-fs13 u-faint">Each rank must be used once. Resubmitting overwrites your previous ballot.</p>
         </form>
       {% endif %}
     </div>

@@ -253,10 +253,12 @@ def test_the_bracket_has_a_list_by_round_for_phones(client, playoffs):
     assert "Show the bracket" in page
     assert page.index("Championship bracket") > page.index('<div class="bkt-trees">')
     assert page.index('<div class="bkt-trees">') < page.index("Placement bracket")
-    css = re.search(r"@media \(max-width: 700px\) \{(.*?)\}\s*\}", page, re.S).group(1)
+    assert "pages.css" in page
+    sheet = (Path(__file__).resolve().parents[1] / "app" / "static" / "pages.css").read_text(encoding="utf-8")
+    css = re.search(r"@media \(max-width: 700px\) \{([^@]*?\.bkt-trees[^@]*?)\}\s*\}", sheet, re.S).group(1)
     assert ".bkt-list { display:block; }" in css
     assert ".bkt-trees { display:none; }" in css
-    assert ".bkt-show:checked ~ .bkt-trees { display:block; }" in page
+    assert ".bkt-show:checked ~ .bkt-trees { display:block; }" in sheet
 
 
 def test_the_playoff_rules_fold_away(client, playoffs):

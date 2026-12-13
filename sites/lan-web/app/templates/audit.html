@@ -1,13 +1,13 @@
 {% extends "admin_base.html" %}
 {% block title %}Result audit · {{ edition_name() }} · WSDoD{% endblock %}
-{% macro sc(a, b) -%}{% if a is not none or b is not none %}{{ a if a is not none else '–' }}–{{ b if b is not none else '–' }}{% else %}<span style="color:var(--ink-faint);">none</span>{% endif %}{%- endmacro %}
+{% macro sc(a, b) -%}{% if a is not none or b is not none %}{{ a if a is not none else '–' }}–{{ b if b is not none else '–' }}{% else %}<span class="u-faint">none</span>{% endif %}{%- endmacro %}
 {% block staff_body %}
   <section class="chapter">
     <header class="chapter-head">
       <h1 class="chapter-title">Result Audit &amp; Undo</h1>
     </header>
     <div class="chapter-body">
-      <p style="font-size:13px;color:var(--ink-faint);"><a href="{{ url_for('admin') }}">&larr; Staff</a> — every result report, edit and undo, newest first.
+      <p class="u-fs13 u-faint"><a href="{{ url_for('admin') }}">&larr; Staff</a> — every result report, edit and undo, newest first.
          <strong>Undo</strong> restores that match to the score shown in the <em>was</em> column.
          This page shows the newest 200; <a href="{{ url_for('admin_export_results_log') }}">download the whole log as CSV</a>.</p>
 
@@ -17,16 +17,15 @@
         <tbody>
         {% for r in rows %}
           <tr>
-            <td style="font-size:12px;color:var(--ink-faint);white-space:nowrap;">{{ r.created_at }}</td>
-            <td style="width:auto;color:var(--ink);">{{ r.label }}
-              <span style="font-size:11px;color:var(--ink-faint);font-family:var(--mono);">[{{ r.scope }}]</span></td>
-            <td><span style="font-family:var(--stencil);letter-spacing:.06em;font-size:11px;text-transform:uppercase;
-              color:{{ 'var(--alert)' if r.action=='undo' else 'var(--ink-soft)' }};">{{ r.action }}</span></td>
-            <td class="tm-score" style="font-variant-numeric:tabular-nums;">{{ sc(r.prev_a, r.prev_b) }}{% if r.prev_winner_name %} <span style="font-size:11px;color:var(--ink-faint);">({{ r.prev_winner_name }})</span>{% endif %}</td>
-            <td class="tm-score" style="font-variant-numeric:tabular-nums;">{{ sc(r.new_a, r.new_b) }}{% if r.new_winner_name %} <span style="font-size:11px;color:var(--ink-faint);">({{ r.new_winner_name }})</span>{% endif %}</td>
-            <td style="font-size:12px;color:var(--ink-soft);">{{ r.actor_name or (r.actor or '—') }}</td>
-            <td style="width:6rem;">
-              <form method="post" action="{{ url_for('audit_undo') }}" data-confirm="Restore {{ r.label }} to {{ sc(r.prev_a, r.prev_b)|striptags }}?" style="display:inline;">
+            <td class="u-fs12 u-faint u-nowrap">{{ r.created_at }}</td>
+            <td class="u-wauto u-ink">{{ r.label }}
+              <span class="u-fs11 u-faint u-mono">[{{ r.scope }}]</span></td>
+            <td><span class="u-stencil u-ls06 u-fs11 u-upper {{ 'u-alert' if r.action=='undo' else 'u-soft' }}">{{ r.action }}</span></td>
+            <td class="tm-score u-tnum">{{ sc(r.prev_a, r.prev_b) }}{% if r.prev_winner_name %} <span class="u-fs11 u-faint">({{ r.prev_winner_name }})</span>{% endif %}</td>
+            <td class="tm-score u-tnum">{{ sc(r.new_a, r.new_b) }}{% if r.new_winner_name %} <span class="u-fs11 u-faint">({{ r.new_winner_name }})</span>{% endif %}</td>
+            <td class="u-fs12 u-soft">{{ r.actor_name or (r.actor or '—') }}</td>
+            <td class="u-w6">
+              <form method="post" action="{{ url_for('audit_undo') }}" data-confirm="Restore {{ r.label }} to {{ sc(r.prev_a, r.prev_b)|striptags }}?" class="u-inline">
                 <input type="hidden" name="audit_id" value="{{ r.id }}">
                 <button type="submit">Undo</button>
               </form>

@@ -652,3 +652,36 @@ button.vt-map:hover { background: var(--muted); border-color: var(--event); }
 .bkt-final { font-size: 14px !important; column-count: 2 !important; max-width: 540px !important; }
 details.adm-team { margin-bottom: 14px !important; }
 details.rules-edit { margin-bottom: 12px !important; }
+
+/* ── The rest of the templates' style="" attributes, on the same terms as above ── */
+.u-bsolid { border-style: solid !important; }
+.u-bc-alert { border-color: var(--alert) !important; }
+.u-bc-blue { border-color: var(--wsdod-blue) !important; }
+.u-flex1 { flex: 1 !important; }
+.u-minw12 { min-width: 12rem !important; }
+.u-mb6 { margin-bottom: 6px !important; }
+.u-mb10 { margin-bottom: 10px !important; }
+.u-mt6 { margin-top: 6px !important; }
+.u-mt26 { margin-top: 26px !important; }
+.u-mt28 { margin-top: 28px !important; }
+.u-ml8 { margin-left: 8px !important; }
+.u-m4-0-0 { margin: 4px 0 0 !important; }
+.u-m8-0-0 { margin: 8px 0 0 !important; }
+.u-stencil { font-family: var(--stencil) !important; }
+.u-mono { font-family: var(--mono) !important; }
+.u-fs12-5 { font-size: 12.5px !important; }
+.u-lh155 { line-height: 1.55 !important; }
+.u-ls06 { letter-spacing: .06em !important; }
+.u-ls10 { letter-spacing: .1em !important; }
+.u-ls12 { letter-spacing: .12em !important; }
+.u-ls14 { letter-spacing: .14em !important; }
+.u-upper { text-transform: uppercase !important; }
+.u-tnum { font-variant-numeric: tabular-nums !important; }
+.u-oxauto { overflow-x: auto !important; }
+.u-w2-4 { width: 2.4rem !important; }
+.u-w15 { width: 15rem !important; }
+.u-offscreen { position: absolute !important; left: -9999px !important; }
+.ballot-submit { font-family: var(--stencil) !important; letter-spacing: .14em !important; padding: .6rem 1.4rem !important;
+  background: var(--wsdod-blue) !important; color: var(--paper) !important; border: none !important; cursor: pointer !important;
+  text-transform: uppercase !important; }
+.skip-bar { display: inline-block !important; height: 12px !important; background: var(--wsdod-blue) !important; }
