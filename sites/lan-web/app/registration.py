@@ -262,9 +262,27 @@ def roster_used(team_id) -> int:
     return int(p["n"]) + int(i["n"])
 
 
+def sent_back_sql(t: str = "t") -> str:
+    """True for a registration staff sent back and have not approved again: it
+    holds no place under the cap until they do."""
+    return (f"({t}.registered_by IS NOT NULL AND {t}.approved_at IS NULL AND EXISTS ("
+            "SELECT 1 FROM lan_admin_audit a WHERE a.action='team_unapprove' "
+            f"AND a.target=CONCAT('team:', {t}.id)))")
+
+
+# Every place count reads this, so the cap, /teams, /registration and staff agree.
+PLACES_SQL = f"SELECT COUNT(*) AS n FROM lan_teams t WHERE t.edition=%s AND NOT {sent_back_sql()}"
+
+
 def team_count() -> int:
-    r = db.query_one("SELECT COUNT(*) AS n FROM lan_teams WHERE edition=%s", (settings.edition,))
+    """Places taken under the cap: every team in this edition but the sent-back ones."""
+    r = db.query_one(PLACES_SQL, (settings.edition,))
     return int(r["n"])
+
+
+def field_full() -> bool:
+    cap = terms().team_cap
+    return bool(cap) and team_count() >= cap
 
 
 # Counted inside the INSERT ... SELECT that adds a seat, after the team row is
@@ -287,8 +305,7 @@ def team_row_lock(team_id):
 
 
 def team_cap_reached() -> bool:
-    cap = terms().team_cap
-    return bool(cap) and team_count() >= cap
+    return field_full()
 
 
 def team_cap_lock() -> list:
@@ -307,8 +324,27 @@ def team_insert_within_cap(name, tag, registered_by):
                 "VALUES (%s, %s, %s, %s, NOW())", (settings.edition, name, tag, registered_by))
     return ("INSERT INTO lan_teams (edition, name, tag, registered_by, registered_at) "
             "SELECT %s, %s, %s, %s, NOW() FROM (SELECT 1) AS one "
-            "WHERE (SELECT COUNT(*) FROM lan_teams WHERE edition=%s) < %s",
+            f"WHERE ({PLACES_SQL}) < %s",
             (settings.edition, name, tag, registered_by, settings.edition, cap))
+
+
+def approve_within_cap(team_id, approver):
+    """The approval UPDATE, as a no-op when the field has no place left. Only a
+    sent-back team needs it: a waiting one already holds its place."""
+    cap = terms().team_cap
+    if not cap:
+        return ("UPDATE lan_teams SET approved_at=NOW(), approved_by=%s WHERE id=%s AND edition=%s",
+                (int(approver), team_id, settings.edition))
+    # The derived table is materialised first, which MySQL needs to read the table it updates.
+    return ("UPDATE lan_teams SET approved_at=NOW(), approved_by=%s WHERE id=%s AND edition=%s "
+            f"AND (SELECT n FROM ({PLACES_SQL}) AS places) < %s",
+            (int(approver), team_id, settings.edition, settings.edition, cap))
+
+
+def is_sent_back(team_id) -> bool:
+    return db.query_one(
+        f"SELECT t.id FROM lan_teams t WHERE t.id=%s AND t.edition=%s AND {sent_back_sql()}",
+        (team_id, settings.edition)) is not None
 
 
 def seats() -> dict:
@@ -388,13 +424,8 @@ def waiting_teams() -> list[dict]:
         "SELECT t.id, t.name, t.tag, (SELECT COUNT(*) FROM lan_players p "
         "WHERE p.team_id = t.id AND p.edition = t.edition) AS players "
         "FROM lan_teams t WHERE t.edition=%s AND t.registered_by IS NOT NULL "
-        "AND t.approved_at IS NULL ORDER BY t.id", (settings.edition,))
-    if not rows:
-        return []
-    sent_back = {r["target"] for r in db.query_all(
-        "SELECT DISTINCT target FROM lan_admin_audit WHERE action='team_unapprove'")}
-    return [{"name": r["name"], "tag": r["tag"], "players": int(r["players"])}
-            for r in rows if f"team:{r['id']}" not in sent_back]
+        f"AND t.approved_at IS NULL AND NOT {sent_back_sql()} ORDER BY t.id", (settings.edition,))
+    return [{"name": r["name"], "tag": r["tag"], "players": int(r["players"])} for r in rows]
 
 
 def min_roster() -> int:
@@ -419,16 +450,18 @@ def rename_taken(team_id, name) -> bool:
 
 
 def pending_count() -> int:
+    """Waiting teams that hold a place: the sent-back ones are not counted."""
     r = db.query_one(
-        "SELECT COUNT(*) AS n FROM lan_teams WHERE edition=%s "
-        "AND registered_by IS NOT NULL AND approved_at IS NULL", (settings.edition,))
+        "SELECT COUNT(*) AS n FROM lan_teams t WHERE t.edition=%s "
+        f"AND t.registered_by IS NOT NULL AND t.approved_at IS NULL AND NOT {sent_back_sql()}",
+        (settings.edition,))
     return int(r["n"])
 
 
 def admin_teams() -> list[dict]:
     rows = db.query_all(
         "SELECT id, name, tag, registered_by, registered_at, approved_at, approved_by, "
-        "pending_name, pending_tag, pending_name_at "
+        f"pending_name, pending_tag, pending_name_at, {sent_back_sql('lan_teams')} AS sent_back "
         "FROM lan_teams WHERE edition=%s ORDER BY approved_at IS NOT NULL, registered_at, name",
         (settings.edition,))
     for t in rows:

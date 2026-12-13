@@ -187,8 +187,8 @@ def teams(request: Request):
     ctx = common.base_ctx(request, "teams")
     ctx["teams"] = rosters
     ctx["profile_urls"] = roster_history.profile_urls([t["id"] for t in rosters], settings.edition)
-    # "N of cap" counts listed teams only; places left still subtract every registered
-    # team, waiting ones included, because they hold a place under the cap.
+    # "N of cap" counts listed teams only; places left subtract every team that holds
+    # a place, waiting ones included and sent-back ones not.
     ctx["waiting"] = registration.waiting_teams()
     ctx["listed"] = len(rosters)
     ctx["taken"] = registration.team_count()

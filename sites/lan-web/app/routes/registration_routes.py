@@ -79,8 +79,7 @@ def _date_invites(invites: list[dict]) -> None:
 # ── public ───────────────────────────────────────────────────────────────
 @router.get("/registration", name="registration")
 def registration_page(request: Request):
-    # Signing up only: the public list of teams is /teams. Places count every registered
-    # team, waiting ones too, because the cap does; /teams says the same number.
+    # Signing up only: the public list of teams is /teams, and says the same place count.
     me = _me(request)
     return templates.TemplateResponse(request, "registration.html", _ctx(
         request, taken=reg.team_count(), pending=reg.pending_count(),
@@ -590,6 +589,8 @@ def admin_registration(request: Request):
                confirmed=sum(len(t["players"]) for t in teams),
                invited=sum(len(t["invites"]) for t in teams))
     ctx["is_master"] = auth.is_master_admin(request)
+    ctx["places"] = sum(1 for t in teams if not t.get("sent_back"))
+    ctx["field_full"] = bool(status["team_cap"]) and ctx["places"] >= status["team_cap"]
     return templates.TemplateResponse(request, "admin_registration.html", ctx)
 
 
@@ -631,15 +632,37 @@ async def admin_registration_approve(request: Request):
     why = common.clean_text(f.get("reason"), admin_registration_view.REASON_MAX)
     if not approve and not why:
         raise HTTPException(400, "Say why the team goes back to pending; the captain is told.")
+    # A sent-back team holds no place, so approving it again takes one.
+    needs_place = approve and reg.is_sent_back(tid)
+
+    def full():
+        return _back(request, f, f"Not done: the field is full ({reg.team_count()} of "
+                                 f"{reg.terms().team_cap} places taken), and {t['name']} was sent "
+                                 "back, so it holds no place. Approve it once a place frees up, "
+                                 "or raise the team cap first.", False, here)
+
+    if needs_place and reg.field_full():
+        return full()
     if approve:
-        stmt = ("UPDATE lan_teams SET approved_at=NOW(), approved_by=%s WHERE id=%s AND edition=%s",
-                (int(me), tid, settings.edition))
+        stmt = reg.approve_within_cap(tid, me) if needs_place else (
+            "UPDATE lan_teams SET approved_at=NOW(), approved_by=%s WHERE id=%s AND edition=%s",
+            (int(me), tid, settings.edition))
     else:
         stmt = ("UPDATE lan_teams SET approved_at=NULL, approved_by=NULL WHERE id=%s AND edition=%s",
                 (tid, settings.edition))
-    db.execute_all([stmt, admin_audit.stmt_request(
-        request, "team_approve" if approve else "team_unapprove", f"team:{tid}",
-        "approved" if not approve else "pending", "approved" if approve else f"pending: {why}")])
+    old_new = ("approved" if not approve else "pending", "approved" if approve else f"pending: {why}")
+    if needs_place:
+        # Written only if the guarded approval above took effect.
+        audit = admin_audit.guarded_stmt_request(
+            request, "team_approve", f"team:{tid}", *old_new, table="lan_teams",
+            where="id=%s AND edition=%s AND approved_by=%s AND approved_at IS NOT NULL",
+            where_params=(tid, settings.edition, int(me)))
+        db.execute_all([*reg.team_cap_lock(), stmt, audit])
+        if not (reg.team(tid) or {}).get("approved_at"):
+            return full()
+    else:
+        db.execute_all([stmt, admin_audit.stmt_request(
+            request, "team_approve" if approve else "team_unapprove", f"team:{tid}", *old_new)])
     edition = config.edition_name(settings)
     if approve:
         msg = (f"**{notify.md(t['name'])}** is approved for {edition} and now listed on the public "

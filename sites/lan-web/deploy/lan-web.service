@@ -9,7 +9,8 @@ User=lanweb
 Group=lanweb
 WorkingDirectory=/opt/lan-web
 EnvironmentFile=/etc/ktp/lan-web.env
-ExecStart=/opt/lan-web/venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8099
+# nginx already logs every request; uvicorn's copy kept invite links in the journal long after nginx's rotation.
+ExecStart=/opt/lan-web/venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8099 --no-access-log
 Restart=on-failure
 RestartSec=3
 NoNewPrivileges=true

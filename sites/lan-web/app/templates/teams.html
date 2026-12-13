@@ -7,6 +7,7 @@
     <h1>Teams</h1>
     {% set cap = team_cap() %}
     {% set nw = waiting|length %}
+    {% set full = cap and taken >= cap %}
     <p class="page-desc" id="field">
       {%- if cap %}{{ listed }} of {{ cap }} places confirmed
       {%- if nw %}, {{ nw }} waiting for approval{% endif %}, {{ [cap - taken, 0]|max }} left.
@@ -14,8 +15,9 @@
       {%- if nw %}, {{ nw }} waiting for approval{% endif %}.{% endif %}
       {{ players }} confirmed player{{ '' if players == 1 else 's' }}.</p>
   </div>
-  {% if reg_open %}<a class="btn" href="{{ url_for('registration') }}">Register a team</a>{% endif %}
+  {% if reg_open and not full %}<a class="btn" href="{{ url_for('registration') }}">Register a team</a>{% endif %}
 </header>
+{% if reg_open and full %}{% include "_field_full.html" %}{% endif %}
 
 {% if not teams and not waiting %}
 <div class="empty">
