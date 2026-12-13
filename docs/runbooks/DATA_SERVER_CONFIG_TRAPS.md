@@ -251,6 +251,9 @@ but no KTP unit restarts on its own. Two gaps were left:
   in a maintenance window with
   `KTP_ALLOW_SERVICE_RESTART=1 dpkg --configure -a`, which lets the scripts stop,
   check and restart MySQL as they would without the policy.
+  Since 2026-12-13 unattended-upgrades no longer installs MySQL at all (see
+  "MySQL is upgraded by hand" below), so only a hand `apt-get` run without
+  `KTP_ALLOW_SERVICE_RESTART=1` can reach this path.
 - **Units missing from the list.** `lan-web`, `hud-observer`, `hud-observer-web`,
   `ktp-profile-aggregator` and the `actions.runner.*` CI runners were restarted by a
   libc upgrade at 06:22 ET on 2026-12-09. They are now in the drop-in.
@@ -259,6 +262,108 @@ but no KTP unit restarts on its own. Two gaps were left:
 ops-daily channel when deferred units, a newer kernel or microcode, or
 `/run/reboot-required` are waiting: on each change, weekly while unchanged, and
 once when it clears. A HUD restart re-mints pseudonym tokens, so pick its time too.
+It also posts when a MySQL upgrade is held (next section).
+
+## MySQL is upgraded by hand
+
+On 2026-12-13 the operator ruled that MySQL leaves unattended upgrades and is
+upgraded by hand in a quiet window. A MySQL upgrade stops the server, and the
+deferral above only works if `stop` and `restart` are deferred together, which
+leaves the new package installed over a running old server until someone restarts it.
+
+`/etc/apt/apt.conf.d/52ktp-unattended-mysql-blacklist` (tracked copy:
+`ops/data-server/apt/apt.conf.d/52ktp-unattended-mysql-blacklist`) adds `mysql-`
+and `libmysqlclient` to `Unattended-Upgrade::Package-Blacklist`. unattended-upgrades
+matches each entry with `re.match`, from the start of the name, so this holds
+`mysql-server`, `mysql-server-8.0`, `mysql-server-core-8.0`, `mysql-client-8.0`,
+`mysql-client-core-8.0`, `mysql-common` and `libmysqlclient21`, and not
+`libdbd-mysql-perl`. A package that needs a newer held package is held with it.
+On this box they all come from Ubuntu's own `noble-updates` / `noble-security`
+(`mysql-common` from `noble`). `/usr/sbin/policy-rc.d` is unchanged.
+
+`ktp-pending-restarts` (08:00 ET) compares each held package's installed version
+with its apt candidate and posts "upgrade held for a hand install" to ops-daily,
+naming the versions and whether the candidate is in a `-security` pocket. It posts
+again weekly while the upgrade waits and once after it is installed. `apt-daily`
+refreshes the lists, so a new release shows up the morning after it is published.
+
+Check the hold without changing anything:
+
+```bash
+apt-config dump Unattended-Upgrade::Package-Blacklist     # lists "mysql-" and "libmysqlclient"
+unattended-upgrade --dry-run -d 2>&1 | grep -i -E 'blacklist|mysql'
+```
+
+The dry run logs `Initial blacklist: mysql- libmysqlclient`. When a MySQL update is
+out, MySQL packages must not appear on its `Packages that will be upgraded:` line.
+
+### The hand upgrade
+
+1. **Pick the window.** No match live on any server, and clear of the 03:00 ET
+   restarts and the nightly backup. While MySQL is down, HLStatsX ingest, AC logins,
+   the profile aggregator and lan-web all fail.
+2. **Look first.**
+   ```bash
+   apt-get update
+   apt list --upgradable 2>/dev/null | grep -i -E 'mysql|libmysqlclient'
+   apt-get -s install --only-upgrade mysql-server mysql-server-8.0 mysql-server-core-8.0 \
+       mysql-client-8.0 mysql-client-core-8.0 mysql-common libmysqlclient21
+   df -h /var/lib/mysql /root
+   ```
+   The simulation must move only MySQL packages.
+3. **Take a fresh dump outside the live directories**, with the flags
+   `ktp-backup.sh` uses:
+   ```bash
+   set -o pipefail
+   install -d -m 700 /root/mysql-upgrade-backups
+   ts=$(date +%Y%m%d-%H%M%S)
+   for db in hlstatsx hlstatsx_lan ktp_lan; do
+     mysqldump --defaults-extra-file=/root/.ktp-backup.my.cnf --no-tablespaces \
+         --single-transaction --quick "$db" | gzip > "/root/mysql-upgrade-backups/${db}_$ts.sql.gz" \
+       || echo "DUMP FAILED: $db"
+   done
+   for f in /root/mysql-upgrade-backups/*_$ts.sql.gz; do echo "$f: $(zcat "$f" | tail -1)"; done
+   tar czf "/root/mysql-upgrade-backups/etc-mysql_$ts.tgz" /etc/mysql
+   cp -a /var/cache/apt/archives/*mysql*_"$(dpkg-query -W -f '${Version}' mysql-server-8.0)"_*.deb \
+       /root/mysql-upgrade-backups/ 2>/dev/null || echo "no cached debs for the running version"
+   ```
+   Every dump must end `-- Dump completed`. These cover the three application
+   databases, not MySQL's own users and grants. The old `.deb` files are only in
+   apt's cache if an earlier upgrade left them there; Launchpad keeps every
+   published build.
+4. **Upgrade.** `KTP_ALLOW_SERVICE_RESTART=1` lets policy-rc.d allow the maintainer
+   scripts' stop and restart. Only the packages being installed run scripts, so no
+   other deferred unit restarts.
+   ```bash
+   KTP_ALLOW_SERVICE_RESTART=1 apt-get install --only-upgrade mysql-server mysql-server-8.0 \
+       mysql-server-core-8.0 mysql-client-8.0 mysql-client-core-8.0 mysql-common libmysqlclient21
+   ```
+5. **Verify.**
+   ```bash
+   systemctl is-active mysql
+   mysqld --version
+   dpkg -l | grep -E 'mysql|libmysqlclient'          # every line ii, none iF or iU
+   mysql --defaults-extra-file=/root/.ktp-backup.my.cnf -e \
+       'SET SESSION max_execution_time=10000; SELECT VERSION(); SELECT COUNT(*) FROM hlstatsx.hlstats_Servers;'
+   journalctl -u mysql --since '-15 min' | grep -i -E 'error|upgrad'
+   ac=$(systemctl show ktp-ac-api -p Environment --value | grep -o 'ASPNETCORE_URLS=[^ ]*' | cut -d= -f2)
+   curl -fsS "${ac/0.0.0.0/127.0.0.1}/health"; echo
+   journalctl -u ktp-ac-api --since '-15 min' | grep -i -c -E 'mysql.*(error|exception)'
+   needrestart -r l
+   ```
+   The AC API's `/health` answers without touching the database, so it proves the
+   process is up and nothing more; the journal grep is the database leg and should
+   count 0. `needrestart` lists the units still mapping the old `libmysqlclient`
+   (`hlstatsx` reads MySQL through it); restart those by hand outside match time.
+   Check that HLStatsX is ingesting again (`hlstatsx-ingest-monitor`).
+6. **Rollback.** Do not delete or move `/var/lib/mysql`.
+   - Half-configured package (`iF`): read `/var/log/mysql/error.log`, then
+     `KTP_ALLOW_SERVICE_RESTART=1 dpkg --configure -a`.
+   - Server will not start on the new build: read the error log first. Installing
+     the old `.deb` over a datadir the new server has already opened is not a
+     reliable rollback in MySQL 8.0; check the release notes before trying. The
+     sure path is the dumps in `/root/mysql-upgrade-backups/`, loaded into a working
+     server.
 
 ## Measuring disk through a symlink
 

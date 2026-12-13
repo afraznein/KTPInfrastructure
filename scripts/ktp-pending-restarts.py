@@ -12,6 +12,11 @@ ops-daily lane when what is pending changes, again every REMIND_DAYS while it is
 still pending, and once when it clears. Pending means: a deferred KTP unit, a
 newer kernel or microcode than the one running, or /run/reboot-required.
 
+It also posts when a package that unattended-upgrades is told to skip
+(/etc/apt/apt.conf.d/52ktp-unattended-mysql-blacklist, MySQL) has a newer
+candidate, because that upgrade waits for someone to install it by hand. If the
+drop-in is absent this part is skipped.
+
 Exit 0: checked (posted, or nothing new to say). 1: could not post; the state
 is not advanced, so the next run tries again. 2: could not check.
 
@@ -42,8 +47,12 @@ RELAY_CONF = "/etc/ktp/discord-relay.conf"
 STATE = "/var/lib/ktp-pending-restarts/state.json"
 REBOOT_FLAG = "/run/reboot-required"
 REMIND_DAYS = 7
+HOLD_CONF = "/etc/apt/apt.conf.d/52ktp-unattended-mysql-blacklist"
 
 _PIN_LINE = re.compile(r"^\$nrconf\{override_rc\}->\{qr\((.+)\)\}\s*=\s*0;\s*$", re.M)
+_HOLD_BLOCK = re.compile(r"Unattended-Upgrade::Package-Blacklist\s*\{(.*?)\}\s*;", re.S)
+_QUOTED = re.compile(r'"([^"]*)"')
+_POLICY_VERSION = re.compile(r"^ (?:\*\*\*|   ) (\S+) -?\d+$")
 
 
 def parse_batch(text: str) -> dict:
@@ -68,8 +77,62 @@ def pinned_patterns(conf_text: str) -> list[re.Pattern]:
     return [re.compile(p) for p in _PIN_LINE.findall(conf_text)]
 
 
+def held_patterns(conf_text: str) -> list[re.Pattern]:
+    """The apt drop-in's Package-Blacklist entries, matched as unattended-upgrades does (re.match)."""
+    text = re.sub(r"^\s*//.*$", "", conf_text, flags=re.M)
+    return [re.compile(p) for block in _HOLD_BLOCK.findall(text) for p in _QUOTED.findall(block)]
+
+
+def parse_installed(text: str) -> dict[str, str]:
+    """dpkg-query '${db:Status-Abbrev}\\t${Package}\\t${Version}' -> installed name: version."""
+    out = {}
+    for line in text.splitlines():
+        parts = line.split("\t")
+        if len(parts) == 3 and parts[0].startswith("ii"):
+            out[parts[1]] = parts[2]
+    return out
+
+
+def parse_policy(text: str) -> dict[str, dict]:
+    """apt-cache policy (LC_ALL=C): per package its candidate and whether a -security pocket carries it."""
+    out: dict[str, dict] = {}
+    pkg, version = None, None
+    for line in text.splitlines():
+        if line and not line[0].isspace() and line.endswith(":"):
+            pkg, version = line[:-1], None
+            out[pkg] = {"candidate": "", "security": False}
+            continue
+        if pkg is None:
+            continue
+        stripped = line.strip()
+        if stripped.startswith("Candidate:"):
+            out[pkg]["candidate"] = stripped.split(":", 1)[1].strip()
+            continue
+        m = _POLICY_VERSION.match(line)
+        if m:
+            version = m.group(1)
+        elif version and version == out[pkg]["candidate"] and "-security" in stripped:
+            out[pkg]["security"] = True
+    return out
+
+
+def held_upgrades(installed: dict[str, str], patterns: list[re.Pattern],
+                  policy: dict[str, dict], is_newer) -> list[dict]:
+    held = []
+    for name in sorted(installed):
+        if not any(p.match(name) for p in patterns):
+            continue
+        cand = policy.get(name, {}).get("candidate", "")
+        if not cand or cand == "(none)" or not is_newer(cand, installed[name]):
+            continue
+        held.append({"package": name, "installed": installed[name], "candidate": cand,
+                     "security": bool(policy[name]["security"])})
+    return held
+
+
 def findings(batch: dict, patterns: list[re.Pattern],
-             reboot_required: bool, reboot_pkgs: list[str]) -> dict:
+             reboot_required: bool, reboot_pkgs: list[str],
+             held: Optional[list[dict]] = None) -> dict:
     deferred, other = [], []
     for svc in sorted(set(batch["services"])):
         (deferred if any(p.search(svc) for p in patterns) else other).append(svc)
@@ -84,19 +147,27 @@ def findings(batch: dict, patterns: list[re.Pattern],
         "microcode": batch["ucsta"] == 2,
         "reboot_required": reboot_required,
         "reboot_pkgs": sorted(set(reboot_pkgs)),
+        "held": list(held or []),
     }
+
+
+def _restart_pending(f: dict) -> bool:
+    return bool(f["deferred"] or f["kernel"] or f["microcode"] or f["reboot_required"])
 
 
 def is_pending(f: dict) -> bool:
     # Services outside the drop-in that still wait (dbus, systemd-logind) are deferred
     # by Ubuntu's own defaults and need a reboot anyway; they ride along, never trigger.
-    return bool(f["deferred"] or f["kernel"] or f["microcode"] or f["reboot_required"])
+    return _restart_pending(f) or bool(f.get("held"))
 
 
 def fingerprint(f: dict) -> str:
     if not is_pending(f):
         return ""
     key = {k: f[k] for k in ("deferred", "kernel", "microcode", "reboot_required")}
+    # Added only when present, so a state file written before holds existed still matches.
+    if f.get("held"):
+        key["held"] = sorted(f"{h['package']} {h['candidate']}" for h in f["held"])
     return json.dumps(key, sort_keys=True)
 
 
@@ -121,8 +192,9 @@ def _codes(items: list[str]) -> str:
 def build_embed(f: dict, severity: routing.Severity, host: str) -> dict:
     r = routing.route(severity, routing.Lane.OPS_DAILY)
     if severity is routing.Severity.RECOVERY:
-        return routing.embed(r, f"{host}: no restarts pending",
-                             "Everything deferred earlier has been restarted.", footer=PRODUCER)
+        return routing.embed(r, f"{host}: nothing pending",
+                             "Everything deferred or held earlier has been restarted or installed.",
+                             footer=PRODUCER)
     lines = []
     if f["deferred"]:
         lines.append(f"**Waiting for a restart you schedule:** {_codes(f['deferred'])}")
@@ -135,12 +207,21 @@ def build_embed(f: dict, severity: routing.Severity, host: str) -> dict:
         lines.append(f"**Reboot requested by packages**{pkgs}.")
     if f["other"]:
         lines.append(f"Also waiting (Ubuntu defaults): {_codes(f['other'])}")
-    lines.append("Security updates are installed; these keep the old code until restarted. "
-                 "Restart outside match time with `systemctl restart <unit>`.")
+    if _restart_pending(f):
+        lines.append("Security updates are installed; these keep the old code until restarted. "
+                     "Restart outside match time with `systemctl restart <unit>`.")
+    if f.get("held"):
+        lines.append("**Upgrade available, held for a hand upgrade** (unattended-upgrades skips these):")
+        for h in f["held"]:
+            tag = " (security)" if h["security"] else ""
+            lines.append(f"`{h['package']}` {h['installed']} \u2192 {h['candidate']}{tag}")
+        lines.append("Install in a quiet window: `docs/runbooks/DATA_SERVER_CONFIG_TRAPS.md`, "
+                     "\"MySQL is upgraded by hand\".")
     desc = "\n".join(lines)
     if len(desc) > 3900:
         desc = desc[:3890] + " ..."
-    return routing.embed(r, f"{host}: restart pending", desc, footer=PRODUCER)
+    title = "restart pending" if _restart_pending(f) else "upgrade held for a hand install"
+    return routing.embed(r, f"{host}: {title}", desc, footer=PRODUCER)
 
 
 def post_embed(relay_url: str, auth_secret: str, channel_id: str, embed: dict) -> tuple[int, str]:
@@ -182,17 +263,53 @@ def run_needrestart() -> str:
     return proc.stdout
 
 
+def _run_c(cmd: list[str]) -> str:
+    env = dict(os.environ, LC_ALL="C")
+    proc = subprocess.run(cmd, capture_output=True, text=True, timeout=120, check=False, env=env)
+    if proc.returncode != 0:
+        raise RuntimeError(f"{cmd[0]} exited {proc.returncode}: {proc.stderr.strip()[:300]}")
+    return proc.stdout
+
+
+def run_dpkg_query() -> str:
+    return _run_c(["dpkg-query", "-W", "-f", "${db:Status-Abbrev}\t${Package}\t${Version}\n"])
+
+
+def run_apt_policy(pkgs: list[str]) -> str:
+    return _run_c(["apt-cache", "policy", *pkgs])
+
+
+def version_newer(a: str, b: str) -> bool:
+    return subprocess.run(["dpkg", "--compare-versions", a, "gt", b], check=False).returncode == 0
+
+
+def check_held(hold_conf: Path) -> list[dict]:
+    """Held upgrades; empty when the drop-in is not installed. Raises when it is and apt cannot answer."""
+    if not hold_conf.is_file():
+        return []
+    patterns = held_patterns(hold_conf.read_text(encoding="utf-8"))
+    if not patterns:
+        raise RuntimeError(f"no Package-Blacklist entries in {hold_conf}")
+    installed = parse_installed(run_dpkg_query())
+    names = sorted(n for n in installed if any(p.match(n) for p in patterns))
+    if not names:
+        return []
+    return held_upgrades(installed, patterns, parse_policy(run_apt_policy(names)), version_newer)
+
+
 def main(argv: Optional[list[str]] = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--dry-run", action="store_true", help="print what would be posted; write nothing")
     ap.add_argument("--pin-conf", default=PIN_CONF)
     ap.add_argument("--relay-conf", default=RELAY_CONF)
     ap.add_argument("--state", default=STATE)
+    ap.add_argument("--hold-conf", default=HOLD_CONF)
     args = ap.parse_args(argv)
 
     try:
         batch = parse_batch(run_needrestart())
         patterns = pinned_patterns(Path(args.pin_conf).read_text(encoding="utf-8"))
+        held = check_held(Path(args.hold_conf))
     except (OSError, RuntimeError, subprocess.TimeoutExpired, re.error) as exc:
         print(f"{PRODUCER}: could not check: {exc}", file=sys.stderr)
         return 2
@@ -203,14 +320,15 @@ def main(argv: Optional[list[str]] = None) -> int:
     flag = Path(REBOOT_FLAG)
     pkgs_file = Path(REBOOT_FLAG + ".pkgs")
     pkgs = pkgs_file.read_text(encoding="utf-8", errors="replace").split() if pkgs_file.is_file() else []
-    f = findings(batch, patterns, flag.exists(), pkgs)
+    f = findings(batch, patterns, flag.exists(), pkgs, held)
 
     state_path = Path(args.state)
     state = load_state(state_path)
     now = time.time()
     severity = decide(f, state, now)
     print(f"{PRODUCER}: pending={is_pending(f)} deferred={f['deferred']} kernel={f['kernel']} "
-          f"reboot_required={f['reboot_required']} decision={severity.value if severity else 'quiet'}")
+          f"reboot_required={f['reboot_required']} "
+          f"held={[h['package'] + ' ' + h['candidate'] for h in f['held']]} decision={severity.value if severity else 'quiet'}")
     if severity is None:
         return 0
 
