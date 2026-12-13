@@ -22,10 +22,13 @@ def test_a_completed_run_touches_the_stamp(tmp_path):
 
 
 def test_a_run_that_aborts_mid_sweep_leaves_no_stamp(tmp_path):
-    # Non-vacuity: the same harness with the table renamed out from under sweep 2
-    # makes mysql fail, and set -e stops the script before the stamp.
-    broken = SCRIPT.read_text(encoding="utf-8").replace(
-        "DELETE FROM ktp_ac_weapon_hits ", "DELETE FROM ktp_ac_no_such_table ")
+    # Non-vacuity: the same harness with the table renamed out from under sweep 3
+    # makes mysql fail, and set -e stops the script before the stamp. Sweep 3, not 2:
+    # the weapon sweeps are skipped on an empty table, so a broken DELETE there never runs.
+    text = SCRIPT.read_text(encoding="utf-8")
+    assert "DELETE FROM ktp_ac_session_tokens " in text
+    broken = text.replace(
+        "DELETE FROM ktp_ac_session_tokens ", "DELETE FROM ktp_ac_no_such_table ")
     r = run_script(tmp_path, script_text=broken)
     assert r.rc != 0
     assert "ac-retention: done" not in r.out
