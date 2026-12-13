@@ -132,6 +132,12 @@ net_interval_where="ts < NOW() - INTERVAL ${NET_IDENTITY_RETENTION_DAYS} DAY AND
 NET_CLIENT_TABLES="ktp_net_clients ktp_client_settings"
 table_present() { mysql hlstatsx -N -e "SELECT 1 FROM $1 LIMIT 1" >/dev/null 2>&1; }
 
+# The ruled hold puts the cutoff before 1970, which a TIMESTAMP column cannot hold, so MySQL
+# drops idx_ingested and scans the whole table to delete nothing. MIN() is read off the index.
+has_rows_older_than() {
+    [ "$(mysql hlstatsx -N -e "SELECT COALESCE(MIN($2) < NOW() - INTERVAL $3 DAY, 0) FROM $1")" = "1" ]
+}
+
 # ── 1. Upload day-dirs ────────────────────────────────────────────────
 # 0 or unset means RETAIN EVERYTHING. The guard has to be HERE, not only in the
 # default: "-0 days" resolves to TODAY, so a bare default of 0 would sweep the
@@ -191,10 +197,14 @@ batched_write() {
 }
 
 if [ "$DRY_RUN" = "1" ]; then
-    mysql hlstatsx -N -e "
-        SELECT CONCAT('DRY_RUN: weapon_hits rows past ${WEAPON_RETENTION_DAYS}d: ', COUNT(*)) FROM ktp_ac_weapon_hits    WHERE ingested_at < NOW() - INTERVAL ${WEAPON_RETENTION_DAYS} DAY;
-        SELECT CONCAT('DRY_RUN: weapon_switches rows past ${WEAPON_RETENTION_DAYS}d: ', COUNT(*)) FROM ktp_ac_weapon_switches WHERE ingested_at < NOW() - INTERVAL ${WEAPON_RETENTION_DAYS} DAY;
-        SELECT CONCAT('DRY_RUN: expired tokens past ${TOKEN_RETENTION_DAYS}d: ', COUNT(*)) FROM ktp_ac_session_tokens  WHERE expires_at < NOW() - INTERVAL ${TOKEN_RETENTION_DAYS} DAY;"
+    for t in ktp_ac_weapon_hits ktp_ac_weapon_switches; do
+        if has_rows_older_than "$t" ingested_at "${WEAPON_RETENTION_DAYS}"; then
+            mysql hlstatsx -N -e "SELECT CONCAT('DRY_RUN: ${t#ktp_ac_} rows past ${WEAPON_RETENTION_DAYS}d: ', COUNT(*)) FROM ${t} WHERE ingested_at < NOW() - INTERVAL ${WEAPON_RETENTION_DAYS} DAY;"
+        else
+            echo "DRY_RUN: ${t#ktp_ac_} rows past ${WEAPON_RETENTION_DAYS}d: 0 (hold: nothing old enough)"
+        fi
+    done
+    mysql hlstatsx -N -e "SELECT CONCAT('DRY_RUN: expired tokens past ${TOKEN_RETENTION_DAYS}d: ', COUNT(*)) FROM ktp_ac_session_tokens  WHERE expires_at < NOW() - INTERVAL ${TOKEN_RETENTION_DAYS} DAY;"
     if [ "${NET_IDENTITY_RETENTION_DAYS}" -gt 0 ]; then
         mysql hlstatsx -N -e "SELECT CONCAT('DRY_RUN: net_sessions identities past ${NET_IDENTITY_RETENTION_DAYS}d: ', COUNT(*)) FROM ktp_net_sessions WHERE ${net_identity_where};"
         mysql hlstatsx -N -e "SELECT CONCAT('DRY_RUN: net_intervals identities past ${NET_IDENTITY_RETENTION_DAYS}d: ', COUNT(*)) FROM ktp_net_intervals WHERE ${net_interval_where};"
@@ -211,8 +221,13 @@ if [ "$DRY_RUN" = "1" ]; then
     exit 0
 fi
 
-batched_write "weapon_hits"     "DELETE FROM ktp_ac_weapon_hits     WHERE ingested_at < NOW() - INTERVAL ${WEAPON_RETENTION_DAYS} DAY" deleted
-batched_write "weapon_switches" "DELETE FROM ktp_ac_weapon_switches WHERE ingested_at < NOW() - INTERVAL ${WEAPON_RETENTION_DAYS} DAY" deleted
+for t in ktp_ac_weapon_hits ktp_ac_weapon_switches; do
+    if has_rows_older_than "$t" ingested_at "${WEAPON_RETENTION_DAYS}"; then
+        batched_write "${t#ktp_ac_}" "DELETE FROM ${t} WHERE ingested_at < NOW() - INTERVAL ${WEAPON_RETENTION_DAYS} DAY" deleted
+    else
+        echo "[$(ts)] ac-retention: ${t#ktp_ac_} hold: no row older than ${WEAPON_RETENTION_DAYS}d; deleted 0 row(s)"
+    fi
+done
 batched_write "session_tokens"  "DELETE FROM ktp_ac_session_tokens  WHERE expires_at < NOW() - INTERVAL ${TOKEN_RETENTION_DAYS} DAY" deleted
 
 # An UPDATE, not a DELETE: the metrics outlive the identity. The `steam_id <> ''` guard makes

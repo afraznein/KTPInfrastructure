@@ -76,7 +76,7 @@
       <details class="reg-sendback">
         <summary>Send back to waiting…</summary>
         <form method="post" action="{{ url_for('admin_registration_approve') }}" class="reg-row"
-              data-confirm="Send {{ t.name }} back to awaiting approval? It leaves the public teams list and the captain is told your reason.">
+              data-confirm="Send {{ t.name }} back to awaiting approval? It leaves the public teams list{% if reg.team_cap %} and gives up its place in the field{% endif %}, and the captain is told your reason.{% if field_full %} The field is full: another team can take that place, and then approving {{ t.name }} again is refused until a place frees up.{% endif %}">
           <input type="hidden" name="team_id" value="{{ t.id }}">{{ keep() }}
           <label class="reg-grow">Reason, sent to the captain
             <input name="reason" required maxlength="{{ reason_max }}"></label>
