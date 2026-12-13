@@ -22,6 +22,11 @@ the file are kept as they are.
 
 Usage: ktp-lan-traffic.py [--log PATH] [--out PATH] [--today YYYY-MM-DD]
 
+A rotation that renames or compresses a file between listing and reading it
+re-lists and reads again. If the logs still move on the last attempt, a file
+that vanished is skipped with a warning, and that run only adds days the
+output does not already hold; a truncated .gz still exits 2.
+
 Exit codes (scripts/README.md standard; the reason is printed):
   0  written
   1  the log was read but holds no line in the expected format
@@ -115,13 +120,34 @@ def source_tag(raw: str) -> str | None:
 
 
 def log_files(base: str) -> list[str]:
-    return [p for p in [base] + sorted(glob.glob(base + ".*")) if os.path.isfile(p)]
+    found = [p for p in [base] + sorted(glob.glob(base + ".*")) if os.path.isfile(p)]
+    # Mid-compression both copies exist, and the .gz may still be partial.
+    return [p for p in found if not (p.endswith(".gz") and p[:-3] in found)]
 
 
 def read_lines(path: str):
     opener = gzip.open if path.endswith(".gz") else open
     with opener(path, "rt", encoding="utf-8", errors="replace") as fh:
         yield from fh
+
+
+READ_ATTEMPTS = 3
+
+
+def read_all(files: list[str], skip_vanished: bool):
+    """-> (tally, skipped, (path, error) or None). FileNotFoundError means the listing went stale."""
+    tally, skipped = Tally(), []
+    for f in files:
+        try:
+            for line in read_lines(f):
+                tally.add(line)
+        except FileNotFoundError as e:
+            if not skip_vanished:
+                return tally, skipped, (f, e)
+            skipped.append(f)
+        except (OSError, EOFError) as e:
+            return tally, skipped, (f, e)
+    return tally, skipped, None
 
 
 class Tally:
@@ -220,12 +246,13 @@ def load_existing(path: str) -> dict:
     return rows
 
 
-def merge(existing: dict, fresh: dict, today: str) -> dict:
-    """Fresh counts replace stored ones, except for today and the oldest logged day."""
+def merge(existing: dict, fresh: dict, today: str, partial: bool = False) -> dict:
+    """Fresh counts replace stored ones, except for today and the oldest logged day.
+    A partial read (a file skipped) only adds days: its counts may be short."""
     covered = sorted(d for d in fresh if d < today)
     merged = dict(existing)
     for i, day in enumerate(covered):
-        if i == 0 and day in existing:
+        if day in existing and (i == 0 or partial):
             continue
         merged[day] = fresh[day]
     return merged
@@ -257,24 +284,32 @@ def main(argv=None) -> int:
     a = ap.parse_args(argv)
     today = a.today or dt.date.today().isoformat()
 
-    files = log_files(a.log)
-    if not files:
-        print(f"ktp-lan-traffic: no log at {a.log} (is the access_log line installed?)")
-        return 2
-    tally = Tally()
-    for f in files:
-        try:
-            for line in read_lines(f):
-                tally.add(line)
-        except (OSError, EOFError) as e:
-            print(f"ktp-lan-traffic: could not read {f}: {e}")
+    files: list[str] = []
+    skipped: list[str] = []
+    for attempt in range(READ_ATTEMPTS):
+        files = log_files(a.log)
+        if not files:
+            print(f"ktp-lan-traffic: no log at {a.log} (is the access_log line installed?)")
             return 2
+        last = attempt == READ_ATTEMPTS - 1
+        tally, skipped, failed = read_all(files, skip_vanished=last)
+        if failed is None:
+            break
+        path, err = failed
+        moved = isinstance(err, FileNotFoundError) or (
+            path.endswith(".gz") and isinstance(err, (EOFError, gzip.BadGzipFile)))
+        if not moved or last:
+            print(f"ktp-lan-traffic: could not read {path}: {err}")
+            return 2
+    for f in skipped:
+        print(f"ktp-lan-traffic: WARNING: {f} was rotated away while being read; "
+              "skipped, and no stored day is replaced this run")
     if not tally.parsed:
         print(f"ktp-lan-traffic: {len(files)} file(s), {tally.unparsed} line(s), "
               "none in the lanweb_insights format")
         return 1
     fresh = tally.days()
-    rows = merge(load_existing(a.out), fresh, today)
+    rows = merge(load_existing(a.out), fresh, today, partial=bool(skipped))
     try:
         write(a.out, rows)
     except OSError as e:
