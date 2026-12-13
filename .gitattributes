@@ -89,3 +89,4 @@ build/lane-b/gamedll/*.so binary
 # new_bot waypoint files are packed binary; the generated one must stay byte-identical to `encode`.
 *.wpt binary
 ops/data-server/policy-rc.d/policy-rc.d text eol=lf
+ops/data-server/nginx/** text eol=lf

@@ -61,6 +61,7 @@ class Settings:
     photo_dir: str
     photo_max_bytes: int
     payment_info: str = ""
+    insights_file: str = "/var/lib/lan-web/insights/daily.jsonl"
 
     @property
     def is_prod(self) -> bool:
@@ -156,6 +157,9 @@ def load() -> Settings:
         seats=as_int(os.getenv("LAN_SEATS"), VENUE_PCS) or VENUE_PCS,
         entry_fee=(os.getenv("LAN_ENTRY_FEE") or "").strip(),
         payment_info=(os.getenv("LAN_PAYMENT_INFO") or "").strip(),
+        # Written nightly by scripts/ktp-lan-traffic.py; the staff insights page reads it.
+        insights_file=(os.getenv("LAN_INSIGHTS_FILE") or "").strip()
+        or "/var/lib/lan-web/insights/daily.jsonl",
         # ktpleague.gg's internal history route and its shared secret. Either
         # unset leaves registration working and shows the league half as unavailable.
         league_history_url=(os.getenv("LAN_LEAGUE_HISTORY_URL") or "").strip(),

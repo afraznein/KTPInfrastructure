@@ -832,7 +832,7 @@ def set_round_map(round_no: int, mapname):
                (mapname, round_no, edition()))
 
 
-# LAN 2026 map pool, used until an edition records its own. Versioned server
+# Philly 2026's pool, the one its archived vetoes ran on. Versioned server
 # names, dod_ prefix dropped: dod_<name> is the changelevel target.
 COMP_MAPS = [
     "harrington", "lennon5_b1", "anzio", "saints2_b3e",
@@ -841,13 +841,14 @@ COMP_MAPS = [
 
 
 def map_pool() -> list[str]:
-    """The running edition's map pool, in its order, in COMP_MAPS's spelling;
-    COMP_MAPS while the edition record names none."""
+    """The running edition's map pool, in its order, in COMP_MAPS's spelling.
+    Empty while the edition record names none: an old pool offered as this
+    year's is worse than no list."""
     from . import terms
     try:
         pool = terms.edition_record(edition()).map_pool
     except Exception:
         pool = ()
     names = [m[4:] if m.startswith("dod_") else m for m in pool]
-    return list(dict.fromkeys(n for n in names if n)) or list(COMP_MAPS)
+    return list(dict.fromkeys(n for n in names if n))
 

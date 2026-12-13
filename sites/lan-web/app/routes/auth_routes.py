@@ -1,4 +1,5 @@
 """Discord OAuth login/callback/logout + the signed-in dossier."""
+import httpx
 from authlib.integrations.base_client.errors import OAuthError
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import RedirectResponse
@@ -30,15 +31,12 @@ async def auth_callback(request: Request):
     failed = str(request.url_for("me_page")) + "?signin=failed"
     try:
         token = await auth.oauth.discord.authorize_access_token(request)
-    except OAuthError:
-        # Cancelled at Discord, or a stale state cookie. /login would send them
-        # straight back to Discord, so land on a page that says so.
-        return RedirectResponse(failed, status_code=303)
-    resp = await auth.oauth.discord.get("users/@me", token=token)
-    try:
+        resp = await auth.oauth.discord.get("users/@me", token=token)
         profile = resp.json()
         discord_id = int(profile["id"])
-    except (ValueError, KeyError, TypeError):
+    except (OAuthError, httpx.HTTPError, ValueError, KeyError, TypeError):
+        # Cancelled at Discord, a stale state cookie, Discord unreachable or an
+        # error body. /login would bounce straight back, so land on a page that says so.
         return RedirectResponse(failed, status_code=303)
     request.session[auth.SESSION_ID] = discord_id
     request.session[auth.SESSION_NAME] = profile.get("global_name") or profile.get("username")

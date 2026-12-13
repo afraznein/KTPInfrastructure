@@ -124,7 +124,7 @@ async def report(request: Request):
         # The score is final on this captain's word, so the other one is told.
         other = m["team_b_id"] if ident["team_id"] == m["team_a_id"] else m["team_a_id"]
         await run_in_threadpool(result_flags.tell_other_captain, "schedule", match_id, other,
-                                sa, sb, common.outbound_url(request, "schedule"))
+                                sa, sb, common.discord_url(request, "schedule"))
     return RedirectResponse(url=request.url_for("schedule"), status_code=303)
 
 

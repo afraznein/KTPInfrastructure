@@ -104,8 +104,8 @@ def build() -> dict:
     cap = registration.terms().team_cap
     return {
         "edition": edition(),
-        # Same definitions as /teams: places count every registered team,
-        # waiting ones too, because the cap does; only approved teams are listed.
+        # Same definitions as /teams: a place is held by every team but a sent-back
+        # one; only approved teams are listed.
         "taken": taken,
         "cap": cap,
         "left": max(cap - taken, 0) if cap else None,

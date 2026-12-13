@@ -1,0 +1,19 @@
+[Unit]
+Description=Count yesterday's dodworldseries.com traffic from its own nginx log
+Documentation=https://github.com/afraznein/KTPInfrastructure
+After=time-sync.target
+Wants=time-sync.target
+
+[Service]
+Type=oneshot
+# Root only to read the adm-group log; the sandbox below leaves it one writable directory.
+ExecStart=/usr/local/bin/ktp-lan-traffic.py
+TimeoutStartSec=10min
+Nice=10
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateNetwork=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/lan-web/insights
+UMask=0022

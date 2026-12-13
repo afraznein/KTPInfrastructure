@@ -187,7 +187,7 @@ def poll_open(request: Request):
         notify.notify_captains(
             list(_teams_by_id()),
             f"The seeding vote for {config.edition_name()} is open. Rank the other teams at "
-            f"{request.url_for('poll')}")
+            f"{common.discord_url(request, 'poll')}")
     return RedirectResponse(url=request.url_for("seeds"), status_code=303)
 
 

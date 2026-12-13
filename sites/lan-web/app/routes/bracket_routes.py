@@ -221,7 +221,7 @@ async def report(request: Request):
     if not staff:
         other = row["team_b_id"] if ident["team_id"] == row["team_a_id"] else row["team_a_id"]
         await run_in_threadpool(result_flags.tell_other_captain, "bracket", mkey, other,
-                                sa, sb, common.outbound_url(request, "bracket"))
+                                sa, sb, common.discord_url(request, "bracket"))
     return RedirectResponse(url=request.url_for("bracket"), status_code=303)
 
 

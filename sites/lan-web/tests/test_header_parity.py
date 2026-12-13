@@ -133,13 +133,26 @@ def test_static_signed_in_pill_is_built_like_lan_webs(dist, client, fake_db, mon
     assert pill(static, True) == pill(client.get("/rules").text, False)
 
 
-def test_static_pages_load_lan_webs_shared_sheet_script_and_font(dist):
-    for name in ("chrome.css", "chrome.js", "fonts/JetBrainsMono-Regular.woff2",
-                 "fonts/JetBrainsMono-Bold.woff2", "fonts/OFL.txt"):
-        assert (dist / "assets" / name).read_bytes() == (APP / "static" / name).read_bytes(), name
+def test_static_pages_load_lan_webs_shared_sheet_script_and_font_from_one_url(dist, client, lan_page):
+    """The same URL on both halves, query included, so moving between them downloads
+    the sheet, the script and the font once, and the static half gets the year-long cache."""
+    def chrome(html):
+        return sorted(re.sub(r"^https?://[^/]+", "", u) for u in
+                      re.findall(r'(?:href|src)="([^"]*/static/chrome\.(?:css|js)[^"]*)"', html))
+    want = chrome(lan_page())
+    assert len(want) == 2 and all("?v=" in u for u in want), want
     for page in STATIC_PAGES.values():
         html = (dist / page).read_text(encoding="utf-8")
-        assert 'assets/chrome.css">' in html and 'assets/chrome.js" defer>' in html
+        assert chrome(html) == want, page
+        assert 'href="/static/fonts/JetBrainsMono-Regular.woff2"' in html
+        assert "assets/chrome." not in html and "assets/fonts/" not in html
+    assert not (dist / "assets" / "chrome.css").exists()
+    assert not (dist / "assets" / "fonts").exists()
+    for url in want + ["/static/fonts/JetBrainsMono-Regular.woff2"]:
+        r = client.get(url)
+        name = url.split("?")[0][len("/static/"):]
+        assert r.status_code == 200 and r.content == (APP / "static" / name).read_bytes(), url
+    assert "immutable" in client.get(want[0]).headers.get("cache-control", "")
 
 
 def test_static_pages_carry_lan_webs_footer(dist, lan_page):

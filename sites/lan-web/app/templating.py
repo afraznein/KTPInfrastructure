@@ -81,6 +81,11 @@ def calendar_ready() -> bool:
         return False
 
 
+def page_url(request) -> str:
+    from . import common
+    return common.page_url(request)
+
+
 def webcal(url: str) -> str:
     """A feed URL as a calendar subscription: the same address on the webcal scheme."""
     scheme, sep, rest = str(url).partition("://")
@@ -89,6 +94,7 @@ def webcal(url: str) -> str:
 
 templates.env.filters["webcal"] = webcal
 templates.env.globals["team_cap"] = team_cap
+templates.env.globals["page_url"] = page_url
 templates.env.globals["dm_bot_configured"] = dm_bot_configured
 templates.env.globals["registration_enabled"] = registration_enabled
 templates.env.globals["event_phase"] = event_phase

@@ -1,12 +1,17 @@
 """Public, no-auth pages."""
+import functools
 import json
+import re
 import threading
 import time
 import urllib.parse
 import urllib.request
+from pathlib import Path
+from xml.sax.saxutils import escape as xml_escape
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import JSONResponse, RedirectResponse, Response
+from starlette.routing import NoMatchFound
 
 from .. import auth, bracket as bkt
 from .. import common, db, demos, ics, match_reports, next_match, registration, roster_history, seeding
@@ -187,8 +192,8 @@ def teams(request: Request):
     ctx = common.base_ctx(request, "teams")
     ctx["teams"] = rosters
     ctx["profile_urls"] = roster_history.profile_urls([t["id"] for t in rosters], settings.edition)
-    # "N of cap" counts listed teams only; places left still subtract every registered
-    # team, waiting ones included, because they hold a place under the cap.
+    # "N of cap" counts listed teams only; places left subtract every team that holds
+    # a place, waiting ones included and sent-back ones not.
     ctx["waiting"] = registration.waiting_teams()
     ctx["listed"] = len(rosters)
     ctx["taken"] = registration.team_count()
@@ -308,8 +313,49 @@ def rules(request: Request):
     except Exception:
         ed = terms_mod.Edition(key=config.settings.edition)
     ctx["known"] = {"team_cap": t.team_cap, "roster_max": t.roster_max,
-                    "starts_on": ed.starts_on, "ends_on": ed.ends_on, "venue": ed.venue_name}
+                    "starts_on": ed.starts_on, "ends_on": ed.ends_on, "venue": ed.venue_name,
+                    "maps": sched.map_pool()}
     return templates.TemplateResponse(request, "rules.html", ctx)
+
+
+# Public pages worth a search result. The sign-up flow, /me and staff pages are left out.
+SITEMAP_PAGES = ("teams", "registration", "free_agents", "rules", "venue", "announcements",
+                 "schedule", "bracket", "watch", "awards", "gallery", "demos")
+_NOINDEX = re.compile(r'<meta name="robots" content="[^"]*noindex', re.I)
+
+
+@functools.lru_cache(maxsize=4)
+def _static_pages(site_dir: str, prefix: str) -> tuple[str, ...]:
+    """The built site's pages, read once: a rebuild needs a restart, as site_gate does."""
+    if not site_dir:
+        return ()
+    root = Path(site_dir)
+    out = []
+    for p in sorted(root.rglob("index.html")):
+        try:
+            if _NOINDEX.search(p.read_text(encoding="utf-8")):
+                continue
+        except OSError:
+            continue
+        out.append(prefix + "/" + p.relative_to(root).as_posix()[: -len("index.html")])
+    return tuple(out)
+
+
+@router.get("/sitemap.xml", name="sitemap", include_in_schema=False)
+def sitemap(request: Request):
+    paths = ["/"]
+    for name in SITEMAP_PAGES:
+        try:
+            paths.append(request.url_for(name).path)
+        except NoMatchFound:
+            continue
+    prefix = "" if settings.site_at_root else settings.site_mount.rstrip("/")
+    paths += _static_pages(settings.site_dir, prefix)
+    base = common.public_base(request)
+    urls = "".join(f"<url><loc>{xml_escape(base + p)}</loc></url>\n" for p in dict.fromkeys(paths))
+    body = ('<?xml version="1.0" encoding="UTF-8"?>\n'
+            '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + urls + "</urlset>\n")
+    return Response(body, media_type="application/xml")
 
 
 @router.get("/watch", name="watch")

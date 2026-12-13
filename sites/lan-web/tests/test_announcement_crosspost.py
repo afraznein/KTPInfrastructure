@@ -30,7 +30,7 @@ def test_a_ticked_post_goes_to_discord_with_its_title_text_and_link(client, post
     assert r.status_code == 303 and r.headers["location"].endswith("/announcements?dw=ok")
     [text] = posts
     assert text.startswith("**Fee set**\n") and "Forty a head." in text
-    assert text.rstrip().endswith("/announcements")
+    assert text.rstrip().endswith("/announcements?src=discord")
 
 
 def test_an_unticked_post_stays_on_the_site(client, posts):

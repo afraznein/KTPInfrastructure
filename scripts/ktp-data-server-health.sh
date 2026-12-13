@@ -150,6 +150,10 @@ CARRIER_PURGE_STALE_SEC="${CARRIER_PURGE_STALE_SEC:-691200}"
 SUPPORT_PUSH_DIR="${SUPPORT_PUSH_DIR:-/var/lib/support-web}"
 SUPPORT_PUSH_STAMP="${SUPPORT_PUSH_STAMP:-/var/lib/support-web/last-push}"
 SUPPORT_PUSH_STALE_SEC="${SUPPORT_PUSH_STALE_SEC:-900}"
+# lan-web is asked over HTTP, not through is-active: a hung worker and a lost database both
+# leave the unit `active`. Gated on the unit file, which exists only where lan-web runs.
+LAN_WEB_UNIT_FILE="${LAN_WEB_UNIT_FILE:-/etc/systemd/system/lan-web.service}"
+LAN_WEB_HEALTH_URL="${LAN_WEB_HEALTH_URL:-http://127.0.0.1:8099/health}"
 # ktp-profile-aggregator moves a watermark row every 5-minute cycle, so the newest
 # updated_at is its work-done signal. CRITICAL_SERVICES only sees is-active, which a
 # daemon parked on a MySQL lock or crash-looping under Restart= still passes.
@@ -722,6 +726,20 @@ if [ -d "$SUPPORT_PUSH_DIR" ]; then
     fi
 fi
 # <<< support-poller-push
+
+# >>> lan-web-health -- extracted verbatim by tests/unit/test_health_lan_web.py
+# Healthy only on a 200 whose body says the database answered. A timeout is the hung case.
+if [ -f "$LAN_WEB_UNIT_FILE" ]; then
+    lan_web_resp=$(bounded 20 curl -sS --max-time 15 -w '\n%{http_code}' "$LAN_WEB_HEALTH_URL" 2>&1 || true)
+    lan_web_code=${lan_web_resp##*$'\n'}
+    lan_web_body=${lan_web_resp%$'\n'*}
+    if [ "$lan_web_code" != "200" ] || [[ "$lan_web_body" != *'"db":"ok"'* ]]; then
+        lan_web_key="lan-web-health=failing"
+        down+=("$lan_web_key")
+        detail[$lan_web_key]="HTTP ${lan_web_code:-none}: $(printf '%s' "$lan_web_body" | tr -s '\n' ' ' | cut -c1-200)"
+    fi
+fi
+# <<< lan-web-health
 
 # >>> ktp-hltv-liveness-page — extracted verbatim by tests/unit/test_health_liveness_page.py
 # An HLTV page that was detected and could not be delivered. Keyed on the latched
