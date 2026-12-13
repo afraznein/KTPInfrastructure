@@ -302,7 +302,7 @@ DRIFT 1, TEMPLATED 1, EXTERNAL 5, MATCH 204 (11 of them RETIRED).
 
 - `/etc/needrestart/conf.d/50-ktp-no-auto-restart.conf` `a81208b8` = `KTPInfrastructure:ops/data-server/needrestart/conf.d/50-ktp-no-auto-restart.conf` @ `b01411c52b` (installed 2026-12-11 from `4506329c96` via ktp-install, read 2026-12-11)
 - `/etc/nginx/conf.d/ktp-gzip-text.conf` `875a4df4` = `KTPInfrastructure:ops/data-server/nginx/conf.d/ktp-gzip-text.conf` @ `41c794899e` (installed late 2026-12-12 ET by `ktp-install` from `5cb152d78c`, read the same night; new row)
-- `/etc/systemd/system/ktp-lan-traffic.service` `75af3c32` = `KTPInfrastructure:scripts/systemd/ktp-lan-traffic.service` @ `83e70c9484` (installed late 2026-12-12 ET by `ktp-install` from `5cb152d78c`, read the same night; new row) SUPERSEDED by #1189 until the next deploy and a read on the host
+- `/etc/systemd/system/ktp-lan-traffic.service` `75af3c32` = `KTPInfrastructure:scripts/systemd/ktp-lan-traffic.service` @ `83e70c9484` (installed late 2026-12-12 ET by `ktp-install` from `5cb152d78c`, read the same night; new row) SUPERSEDED by #1189 and #1195 until the next deploy and a read on the host
 - `/etc/systemd/system/ktp-lan-traffic.timer` `56e334d0` = `KTPInfrastructure:scripts/systemd/ktp-lan-traffic.timer` @ `83e70c9484` (installed late 2026-12-12 ET by `ktp-install` from `5cb152d78c`, read the same night; new row)
 - `/home/hltvserver/hltv-wrapper.sh` `26f31b0a` = `KTPInfrastructure:scripts/hltv-wrapper.sh` @ `5df1d26d2a`
 - `/opt/hlstatsx/scripts/hlstats.pl` `b4572f6d` = `KTPHLStatsX:scripts/hlstats.pl` @ `d55f5d5977` (installed 2026-12-10 from `734c6dccc5`, read 2026-12-12)
@@ -429,7 +429,7 @@ DRIFT 1, TEMPLATED 1, EXTERNAL 5, MATCH 204 (11 of them RETIRED).
 - `/usr/local/bin/ktp-hud-archive-retention.sh` `f2e31404` = `KTPInfrastructure:scripts/ktp-hud-archive-retention.sh` @ `7f142acc4d`
 - `/usr/local/bin/ktp-install` `0cb2279f` = `KTPInfrastructure:scripts/ktp-install` @ `f4ded9314a`
 - `/usr/local/bin/ktp-install-freshness.sh` `e04a81ff` = `KTPInfrastructure:scripts/ktp-install-freshness.sh` @ `06e999c6b2` (installed 2026-12-04, read 2026-12-06)
-- `/usr/local/bin/ktp-lan-traffic.py` `8a429a03` = `KTPInfrastructure:scripts/ktp-lan-traffic.py` @ `83e70c9484` (installed late 2026-12-12 ET by `ktp-install` from `5cb152d78c`, read the same night; new row) SUPERSEDED by #1189 until the next deploy and a read on the host
+- `/usr/local/bin/ktp-lan-traffic.py` `8a429a03` = `KTPInfrastructure:scripts/ktp-lan-traffic.py` @ `83e70c9484` (installed late 2026-12-12 ET by `ktp-install` from `5cb152d78c`, read the same night; new row) SUPERSEDED by #1189 and #1195 until the next deploy and a read on the host
 - `/usr/local/bin/ktp-map-coefficients-refit.sh` `1e428f58` = `KTPInfrastructure:scripts/ktp-map-coefficients-refit.sh` @ `2fba159d6a`
 - `/usr/local/bin/ktp-match-retention.py` `e9636385` = `KTPInfrastructure:scripts/ktp-match-retention.py` @ `930c5434a0`
 - `/usr/local/bin/ktp-migrations-applied-check.sh` `879fee42` = `KTPInfrastructure:scripts/ktp-migrations-applied-check.sh` @ `7d7f2118f0`

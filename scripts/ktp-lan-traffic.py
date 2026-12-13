@@ -22,10 +22,11 @@ the file are kept as they are.
 
 Usage: ktp-lan-traffic.py [--log PATH] [--out PATH] [--today YYYY-MM-DD]
 
-A rotation that renames or compresses a file between listing and reading it
-re-lists and reads again. If the logs still move on the last attempt, a file
-that vanished is skipped with a warning, and that run only adds days the
-output does not already hold; a truncated .gz still exits 2.
+A rotation during a read (a file vanished, or the live log was renamed) re-lists
+and reads again; a file already read under another name is never read twice.
+If the logs still move on the last attempt, a file that vanished is skipped
+with a warning, and that run only adds days the output does not already hold;
+a truncated .gz still exits 2.
 
 Exit codes (scripts/README.md standard; the reason is printed):
   0  written
@@ -39,6 +40,7 @@ import datetime as dt
 import glob
 import gzip
 import hashlib
+import io
 import json
 import os
 import re
@@ -125,10 +127,27 @@ def log_files(base: str) -> list[str]:
     return [p for p in found if not (p.endswith(".gz") and p[:-3] in found)]
 
 
-def read_lines(path: str):
-    opener = gzip.open if path.endswith(".gz") else open
-    with opener(path, "rt", encoding="utf-8", errors="replace") as fh:
-        yield from fh
+def file_id(path: str):
+    try:
+        st = os.stat(path)
+    except FileNotFoundError:
+        return None
+    return st.st_dev, st.st_ino
+
+
+def read_lines(path: str, seen: set):
+    with open(path, "rb") as raw:
+        # Identity of the file actually opened: a rename after listing hands us one already read.
+        st = os.fstat(raw.fileno())
+        if (st.st_dev, st.st_ino) in seen:
+            return
+        seen.add((st.st_dev, st.st_ino))
+        if path.endswith(".gz"):
+            fh = gzip.open(raw, "rt", encoding="utf-8", errors="replace")
+        else:
+            fh = io.TextIOWrapper(raw, encoding="utf-8", errors="replace")
+        with fh:
+            yield from fh
 
 
 READ_ATTEMPTS = 3
@@ -136,10 +155,10 @@ READ_ATTEMPTS = 3
 
 def read_all(files: list[str], skip_vanished: bool):
     """-> (tally, skipped, (path, error) or None). FileNotFoundError means the listing went stale."""
-    tally, skipped = Tally(), []
+    tally, skipped, seen = Tally(), [], set()
     for f in files:
         try:
-            for line in read_lines(f):
+            for line in read_lines(f, seen):
                 tally.add(line)
         except FileNotFoundError as e:
             if not skip_vanished:
@@ -286,15 +305,20 @@ def main(argv=None) -> int:
 
     files: list[str] = []
     skipped: list[str] = []
+    rotated = False
     for attempt in range(READ_ATTEMPTS):
+        live = file_id(a.log)
         files = log_files(a.log)
         if not files:
             print(f"ktp-lan-traffic: no log at {a.log} (is the access_log line installed?)")
             return 2
         last = attempt == READ_ATTEMPTS - 1
         tally, skipped, failed = read_all(files, skip_vanished=last)
-        if failed is None:
+        rotated = failed is None and file_id(a.log) != live
+        if failed is None and (not rotated or last):
             break
+        if failed is None:
+            continue
         path, err = failed
         moved = isinstance(err, FileNotFoundError) or (
             path.endswith(".gz") and isinstance(err, (EOFError, gzip.BadGzipFile)))
@@ -304,12 +328,15 @@ def main(argv=None) -> int:
     for f in skipped:
         print(f"ktp-lan-traffic: WARNING: {f} was rotated away while being read; "
               "skipped, and no stored day is replaced this run")
+    if rotated:
+        print("ktp-lan-traffic: WARNING: the logs rotated during every read; "
+              "no stored day is replaced this run")
     if not tally.parsed:
         print(f"ktp-lan-traffic: {len(files)} file(s), {tally.unparsed} line(s), "
               "none in the lanweb_insights format")
         return 1
     fresh = tally.days()
-    rows = merge(load_existing(a.out), fresh, today, partial=bool(skipped))
+    rows = merge(load_existing(a.out), fresh, today, partial=bool(skipped) or rotated)
     try:
         write(a.out, rows)
     except OSError as e:

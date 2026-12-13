@@ -16,6 +16,7 @@ PrivateNetwork=true
 ProtectSystem=strict
 ProtectHome=true
 # ProtectSystem=strict fails the unit with 226/NAMESPACE on a missing ReadWritePaths= entry,
-# so systemd creates the output directory instead. An existing one is kept as it is.
+# so systemd creates the output directory instead, and sets it to root 0755 on every start
+# (a missing /var/lib/lan-web is created root 0755 too, so the lan-web install must chown it).
 StateDirectory=lan-web/insights
 UMask=0022
