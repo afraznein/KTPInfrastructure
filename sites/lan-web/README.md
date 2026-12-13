@@ -85,6 +85,9 @@ and nothing else about payment). Everything is scoped to `LAN_EDITION`.
   edition. `LAN_REGISTRATION_CLOSES` (ISO 8601 with an offset) closes it; unset
   is open, and an unreadable value counts as closed. `LAN_ROSTER_MAX` (default
   10, subs included), `LAN_TEAM_CAP` and `LAN_ENTRY_FEE` are the other terms.
+  A term staff have set on `/admin/terms` wins over its environment value (see
+  below), so the env file alone does not say whether registration is open or
+  what the roster max is. Read `/admin/terms` for the terms in force.
 - Rosters lock on their own time, not at close: the edition record's roster lock,
   else `LAN_ROSTER_LOCK_AT`, else the event's first day. New teams stop at the first
   day. `LAN_MIN_ROSTER` (default 6) is what a team needs to be seeded and drawn;
