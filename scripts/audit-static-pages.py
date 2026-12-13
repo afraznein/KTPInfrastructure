@@ -43,7 +43,7 @@ PAGES = {
 
 # HTML under sites/ that is deliberately not compared, and why.
 NOT_SERVED_AS_TRACKED = {
-    "sites/wsdod-lan-2026/design/prototype.html":
+    "sites/wsdod/design/prototype.html":
         "source for build_site.py; lan-web serves the built dist/, not this file",
 }
 

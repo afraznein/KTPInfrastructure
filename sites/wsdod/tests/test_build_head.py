@@ -1,7 +1,7 @@
 """The static build's <head>: icons and the share card ship in dist/ and every
 page links them by a path that resolves from where it sits.
 
-Run: python -m pytest sites/wsdod-lan-2026/tests -q
+Run: python -m pytest sites/wsdod/tests -q
 """
 import posixpath
 import re
