@@ -22,6 +22,7 @@ is staged on it.
 from __future__ import annotations
 
 import os
+import time
 from pathlib import Path
 
 import pytest
@@ -69,6 +70,27 @@ def live_h2(hlds):
     driver.reset()
 
 
+def _engine_log_sizes(sf: Path) -> dict[str, int]:
+    return {p.name: p.stat().st_size for p in (sf / "dod" / "logs").glob("L*.log")}
+
+
+def _wait_engine_log(sf: Path, before: dict[str, int], needle: str, timeout: float) -> str:
+    """The first game-log line holding `needle` written after `before`; a new map opens a new file."""
+    deadline = time.monotonic() + timeout
+    while True:
+        for p in sorted((sf / "dod" / "logs").glob("L*.log")):
+            with p.open("rb") as fh:
+                fh.seek(before.get(p.name, 0))
+                for text in fh.read().decode("utf-8", errors="replace").splitlines():
+                    if needle in text:
+                        return text
+        if time.monotonic() >= deadline:
+            have = sorted(p.name for p in (sf / "dod" / "logs").glob("L*.log"))
+            raise TimeoutError(f"{needle!r} not in {sf / 'dod' / 'logs'}/L*.log within "
+                               f"{timeout}s (files: {have or 'none, so game logging is off'})")
+        time.sleep(0.5)
+
+
 def _reload_match_map(hlds, driver):
     match_map = driver.get_localinfo("_ktp_map")
     assert match_map, "setstate did not persist _ktp_map, so the reload cannot reach the finalize"
@@ -105,12 +127,21 @@ def test_reload_without_a_saved_base_refuses_a_result(hlds, live_h2):
     hlds.rcon('localinfo _ktp_h2b ""')
     assert live_h2.get_localinfo("_ktp_h2b") == "", "the engine localinfo command did not remove _ktp_h2b"
 
+    engine_before = _engine_log_sizes(_serverfiles())
     sf, pos = _reload_match_map(hlds, live_h2)
 
     line = wait_for_log_substring(sf, "event=SECOND_HALF_FINALIZE_REFUSED",
                                   after_offset=pos, timeout=scaled(60.0))
     assert "reason=reg_base_missing" in line and f"h2_dodx={ALLIES}-{AXIS}" in line, line
-    wait_for_log_substring(sf, '(status "score_unverified")', after_offset=pos, timeout=scaled(10.0))
+    match_id = line.split("match_id=", 1)[1].split()[0]
+    # The teardown logs this only after its empty-id return, so it proves the close ran with this id.
+    flush = wait_for_log_substring(sf, "event=STATS_FLUSH type=finalize_2nd_half ",
+                                   after_offset=pos, timeout=scaled(10.0))
+    assert f"match_id={match_id}" in flush, flush
+    # KTP_MATCH_END goes out through log_message, so it is in the game log HLStatsX reads, not the plugin log.
+    end = _wait_engine_log(sf, engine_before, f'KTP_MATCH_END (matchid "{match_id}")',
+                           timeout=scaled(10.0))
+    assert end.endswith('(status "score_unverified")'), end
     with pytest.raises(TimeoutError):
         wait_for_log_substring(sf, "event=MATCH_END match_id=", after_offset=pos, timeout=2.0)
     assert live_h2.get_localinfo("_ktp_live") == "", "match context survived the refused finalize"
