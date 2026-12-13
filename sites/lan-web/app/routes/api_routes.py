@@ -66,7 +66,8 @@ HOME_CACHE = f"public, max-age={home_feed.TTL_SECONDS * 2}"
 @router.get("/api/home", name="api_home")
 def api_home(request: Request):
     """The home page's live part: the running edition's listed teams, places
-    taken against the cap, and its latest news. A failed read is a 503 the page
+    taken against the cap, its latest news, and the dates, venue, fee and close
+    date staff set. A failed read is a 503 the page
     falls back from, never an empty field that reads as nobody entered."""
     try:
         snap = home_feed.snapshot()
@@ -81,6 +82,7 @@ def api_home(request: Request):
                   for t in snap["teams"]],
         "news": [{"title": n["title"], "date": n["date"],
                   "url": f"{news_path}#a{n['id']}"} for n in snap["news"]],
+        "event": snap["event"],
     }
     if caching.SESSION_COOKIE in request.cookies:
         # The session middleware re-issues the cookie on this response, and a

@@ -497,7 +497,8 @@ def home_hero(ed):
         acts.append('<a href="%s">Join the Discord</a>' % _esc(ed["discord"]))
     addr = ed.get("address")
     if addr:
-        acts.append('<a href="%s">%s</a>' % (_esc(STATIC_ROUTES["venue"]), _esc(addr["text"])))
+        acts.append('<a class="home-address" href="%s">%s</a>'
+                    % (_esc(STATIC_ROUTES["venue"]), _esc(addr["text"])))
     if acts:
         out.append('<p class="home-actions">%s</p>' % "\n      ".join(acts))
     if ed.get("feed"):
@@ -510,13 +511,17 @@ def home_hero(ed):
 def home_body(ed):
     cols = []
     if ed.get("settled") or ed.get("unsettled"):
-        rows = "".join('<dt>%s</dt><dd>%s</dd>' % (_esc(r["k"]), _esc(r["v"]))
+        # data-fact names the row /api/home may restate from the staff settings.
+        rows = "".join('<dt>%s</dt><dd%s>%s</dd>'
+                       % (_esc(r["k"]), ' data-fact="%s"' % _esc(r["fact"]) if r.get("fact") else "",
+                          _esc(r["v"]))
                        for r in ed.get("settled") or [])
         part = ['<h2>What\'s settled</h2>']
-        if rows:
-            part.append('<dl class="dl">%s</dl>' % rows)
+        part.append('<dl class="dl" id="home-facts">%s</dl>' % rows)
         if ed.get("unsettled"):
-            part.append('<p>%s</p>' % _esc(ed["unsettled"]))
+            part.append('<p class="home-unsettled"%s>%s</p>'
+                        % (' data-dated="%s"' % _esc(ed["dated"]) if ed.get("dated") else "",
+                           _esc(ed["unsettled"])))
         cols.append("<div>%s</div>" % "\n      ".join(part))
     feed = ed.get("feed")
     if ed.get("teams_note"):
