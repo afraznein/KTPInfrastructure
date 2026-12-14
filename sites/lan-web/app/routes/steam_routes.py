@@ -11,9 +11,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import RedirectResponse
 
 from .. import auth, common, db, free_agents, roster_history, steam_openid
-from .. import registration as reg
 from ..config import settings
-from ..templating import templates
 
 log = logging.getLogger(__name__)
 router = APIRouter()
@@ -103,12 +101,18 @@ def unknown_to_league() -> dict:
             "unreadable": unreadable}
 
 
+def check_ctx() -> dict:
+    """What the "Unknown to the league" tab of Player identity shows. It asks the
+    league about every rostered SteamID, so it runs only when that tab is open."""
+    return {"check": unknown_to_league(),
+            "typed_agents": [a for a in free_agents.admin_list() if not a["steam_verified_at"]],
+            "league_configured": bool(settings.league_history_url
+                                      and settings.league_history_secret)}
+
+
 @router.get("/admin/registration/steam-check", name="admin_steam_check")
 def admin_steam_check(request: Request):
+    """Retired page: the check is the second tab of Player identity."""
     auth.require_admin(request)
-    ctx = common.base_ctx(request, "admin")
-    ctx.update(reg=reg.status(), check=unknown_to_league(),
-               typed_agents=[a for a in free_agents.admin_list() if not a["steam_verified_at"]],
-               league_configured=bool(settings.league_history_url
-                                      and settings.league_history_secret))
-    return templates.TemplateResponse(request, "admin_steam_check.html", ctx)
+    return RedirectResponse(str(request.url_for("admin_identity")) + "?view=check",
+                            status_code=302)

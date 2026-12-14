@@ -7,6 +7,57 @@
     </header>
     <div class="chapter-body">
 
+      {% if is_admin and takedowns_shown %}
+      {#- Staff only: requests to take a photo down, with both actions beside each photo. -#}
+      <section class="takedowns" id="takedowns" aria-labelledby="takedowns-h">
+        <h2 id="takedowns-h">Takedown requests <span class="hint">({{ takedowns_open | length }} open)</span></h2>
+        <p class="hint">Only staff see this. Take the photo down, then mark the request handled.</p>
+        {% if takedowns_open %}
+        <ul class="takedown-list">
+          {% for r in takedowns_open %}
+          <li class="takedown">
+            {% if r.stored_name %}
+            <a href="{{ url_for('gallery_img', photo_id=r.photo_id) }}" target="_blank" rel="noopener"><img src="{{ url_for('gallery_img', photo_id=r.photo_id) }}" alt="{{ r.caption or ('photo #' ~ r.photo_id) }}" loading="lazy"></a>
+            {% else %}
+            <span class="hint">#{{ r.photo_id }} already taken down</span>
+            {% endif %}
+            <div>
+              <div><strong>{{ r.requested_name or '—' }}</strong> <span class="hint">discord {{ r.requested_by }} &middot; {{ r.requested_ip or 'no ip' }} &middot; {{ r.created_at }}</span></div>
+              {% if r.caption %}<div class="hint">Caption: {{ r.caption }}</div>{% endif %}
+              <div>Reason: {{ r.reason or '—' }}</div>
+              <div class="takedown-actions">
+                {% if r.stored_name %}
+                <form method="post" action="{{ url_for('gallery_delete') }}" data-confirm="Take photo #{{ r.photo_id }} down?" class="u-inline">
+                  <input type="hidden" name="photo_id" value="{{ r.photo_id }}">
+                  <input type="hidden" name="from" value="takedowns">
+                  <button type="submit">Take down</button>
+                </form>
+                {% endif %}
+                <form method="post" action="{{ url_for('photo_request_handled') }}" class="u-inline">
+                  <input type="hidden" name="request_id" value="{{ r.id }}">
+                  <button type="submit">Mark handled</button>
+                </form>
+              </div>
+            </div>
+          </li>
+          {% endfor %}
+        </ul>
+        {% else %}
+        <p>No open requests.</p>
+        {% endif %}
+        {% if takedowns_handled %}
+        <details>
+          <summary>Handled ({{ takedowns_handled | length }})</summary>
+          <ul>
+            {% for r in takedowns_handled %}
+            <li>#{{ r.photo_id }}{% if not r.stored_name %} (taken down){% endif %}: {{ r.requested_name or '—' }}, {{ r.reason or 'no reason given' }}. Handled {{ r.handled_at or '' }}.</li>
+            {% endfor %}
+          </ul>
+        </details>
+        {% endif %}
+      </section>
+      {% endif %}
+
       {% if can_upload %}
       <h3>Add a photo</h3>
       <form method="post" action="{{ url_for('gallery_upload') }}" enctype="multipart/form-data" id="photoform">
