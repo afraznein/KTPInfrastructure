@@ -87,6 +87,63 @@ def test_anyone_who_opened_admin_is_dropped_for_the_whole_day(tmp_path):
     assert r["groups"]["/teams"] == 1
 
 
+SCANNER = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:120.0) Gecko/20100101 Firefox/120.0"
+
+
+def test_only_a_served_staff_page_marks_a_visitor_as_staff():
+    s = traffic.served_staff_page
+    assert s("GET", "/admin", 200) and s("GET", "/admin/registration", 304)
+    assert s("HEAD", "/admin/rosters", 200)
+    assert s("POST", "/admin/registration/approve", 303)
+    for method, path, status in [
+            ("GET", "/admin/.env", 404),          # scanner, no such route
+            ("GET", "/admin/phpinfo.php", 404),
+            ("GET", "/admin", 303),               # signed out: sent to /login
+            ("GET", "/admin/registration", 403),  # signed in, not staff
+            ("GET", "/admin/.env", 301),          # nginx www -> apex
+            ("POST", "/admin/.env", 301),
+            ("POST", "/admin/registration/approve", 403),
+            ("POST", "/admin/registration/approve", 401),
+            ("GET", "/admin/registration", 499),
+            ("GET", "/admin/registration", 500),
+            ("GET", "/teams", 200),
+            ("POST", "/register", 303)]:
+        assert not s(method, path, status), (method, path, status)
+
+
+def test_a_scanner_and_a_signed_out_visitor_on_admin_stay_ordinary_visitors(tmp_path):
+    e, f = "203.0.113.50", "192.0.2.80"
+    log = tmp_path / "site.access.log"
+    log.write_text("".join([
+        line("2026-12-13", "198.51.100.7", "/admin", ua=STAFF),
+        line("2026-12-13", "198.51.100.7", "/admin/registration/approve", ua=STAFF,
+             method="POST", status=303),
+        line("2026-12-13", e, "/admin/.env", ua=SCANNER, status=404),
+        line("2026-12-13", e, "/admin/phpinfo.php", ua=SCANNER, status=404),
+        line("2026-12-13", e, "/", ua=SCANNER),
+        line("2026-12-13", f, "/admin", ua=PHONE, status=303),
+        line("2026-12-13", f, "/login", ua=PHONE),
+        line("2026-12-13", f, "/teams", ua=PHONE),
+    ]), encoding="utf-8")
+    out = tmp_path / "o.jsonl"
+    assert traffic.main(["--log", str(log), "--out", str(out), "--today", "2026-12-14"]) == 0
+    r = json.loads(out.read_text().splitlines()[-1])
+    assert r["staff_visitors"] == 1
+    assert r["visitors"] == 2 and r["groups"] == {"/": 1, "/teams": 1}
+    assert r["not_found"] == 2
+
+
+def test_a_masked_invite_line_is_counted_under_invite(tmp_path):
+    log = tmp_path / "site.access.log"
+    log.write_text(line("2026-12-13", "192.0.2.9", "/invite/<redacted>", ua=PHONE)
+                   + line("2026-12-13", "192.0.2.9", "/invite/<redacted>", ua=PHONE,
+                          method="POST", status=303), encoding="utf-8")
+    out = tmp_path / "o.jsonl"
+    assert traffic.main(["--log", str(log), "--out", str(out), "--today", "2026-12-14"]) == 0
+    r = json.loads(out.read_text().splitlines()[-1])
+    assert r["groups"] == {"/invite": 1} and r["visitors"] == 1
+
+
 def test_no_address_agent_token_or_query_reaches_the_file(tmp_path):
     _, rows, out = run(tmp_path)
     text = out.read_text()

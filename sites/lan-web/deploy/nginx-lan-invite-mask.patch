@@ -1,0 +1,16 @@
+--- a/lan-web
++++ b/lan-web
+@@ -5,7 +5,12 @@
+     default "";
+     "~*^[a-z][a-z0-9+.-]*://(?:[^/?#@]*@)?([^/?#:]+)" $1;
+ }
+-log_format lanweb_insights '$time_iso8601 $remote_addr "$request_method $uri" $status '
++# An unused invite link is a credential: its path is logged as /invite/<redacted>.
++map $uri $lanweb_log_uri {
++    default $uri;
++    "~*(?s)^/invite/[^/]+(.*)$" "/invite/<redacted>$1";
++}
++log_format lanweb_insights '$time_iso8601 $remote_addr "$request_method $lanweb_log_uri" $status '
+                            '$body_bytes_sent "$arg_src" "$lanweb_referer_host" '
+                            '"$http_user_agent" "$host"';
+ 
