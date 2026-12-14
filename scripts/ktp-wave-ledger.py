@@ -373,7 +373,9 @@ def record_wave(artifacts: list[dict], hosts: list[str], targets: int,
                 emergency: str | None = None, partial: dict | None = None,
                 instances: list[str] | None = None,
                 module_mismatch: str | None = None,
-                dropped_natives: str | None = None) -> str:
+                dropped_natives: str | None = None,
+                allowed_natives: list[str] | None = None,
+                natives_gate_skipped: bool = False) -> str:
     """Write one wave's intent. `artifacts` items: basename, md5, remote_dir, version?, base?
 
     `base` is accepted as None so a hand-recorded or pre-existing wave still
@@ -401,6 +403,10 @@ def record_wave(artifacts: list[dict], hosts: list[str], targets: int,
 
     `dropped_natives` is the reason given for staging a module that no longer
     exports a native a live plugin calls; None when the gate passed.
+
+    `allowed_natives` are the names let through the native-resolution gate one
+    by one (`--allow-native`); `natives_gate_skipped` is True when the whole gate
+    was turned off (`--allow-unresolved-natives`).
     """
     staged_at = time.time() if staged_at is None else staged_at
     for i in instances or []:
@@ -432,6 +438,8 @@ def record_wave(artifacts: list[dict], hosts: list[str], targets: int,
         "partial": partial,
         "module_mismatch": module_mismatch,
         "dropped_natives": dropped_natives,
+        "allowed_natives": sorted(allowed_natives) if allowed_natives else None,
+        "natives_gate_skipped": bool(natives_gate_skipped),
         "artifacts": [{"basename": a["basename"], "md5": a["md5"].lower(),
                        "remote_dir": a.get("remote_dir", ""), "version": a.get("version"),
                        "base": a.get("base"),
