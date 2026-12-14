@@ -429,7 +429,7 @@ DRIFT 1, TEMPLATED 1, EXTERNAL 5, MATCH 209 (11 of them RETIRED).
 - `/usr/local/bin/ktp-demo-offsite.sh` `7bfe04b2` = `KTPInfrastructure:scripts/ktp-demo-offsite.sh` @ `465c4e32dd`
 - `/usr/local/bin/ktp-demo-publish.sh` `cb828ec5` = `KTPInfrastructure:scripts/ktp-demo-publish.sh` @ `0d56bb8235` (installed 2026-12-05, read 2026-12-06)
 - `/usr/local/bin/ktp-demo-retention.sh` `84286a2e` = `KTPInfrastructure:scripts/ktp-demo-retention.sh` @ `3488de1acc`
-- `/usr/local/bin/ktp-fastdl-indexes.py` `e1588840` = `KTPInfrastructure:scripts/ktp-fastdl-indexes.py` @ `b2fc748ab1`
+- `/usr/local/bin/ktp-fastdl-indexes.py` `e1588840` = `KTPInfrastructure:scripts/ktp-fastdl-indexes.py` @ `b2fc748ab1` SUPERSEDED by #1207 (season archive folders) until the next install and a read on the host
 - `/usr/local/bin/ktp-fastdl-prune-configs.sh` `1b2ba512` = `KTPInfrastructure:scripts/ktp-fastdl-prune-configs.sh` @ `e471b192dd`
 - `/usr/local/bin/ktp-hitreg-score.sh` `94895481` = `KTPInfrastructure:scripts/ktp-hitreg-score.sh` @ `0d56bb8235` (installed 2026-12-05, read 2026-12-06)
 - `/usr/local/bin/ktp-hltv-api-drift-guard` `e7671880` = `KTPInfrastructure:scripts/ktp-hltv-api-drift-guard.sh` @ `0d56bb8235` (installed 2026-12-05, read 2026-12-06)
