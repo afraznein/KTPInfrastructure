@@ -53,7 +53,8 @@ def log_page(client, audit_db, rows, path="/admin/audit-log"):  # noqa: F811
 
 def test_the_staff_log_is_named_as_in_the_sidebar(client, audit_db):  # noqa: F811
     text = log_page(client, audit_db, [])
-    assert h1(text) == "Staff log" and "Staff Action Log" not in text
+    assert h1(text) == "Logs" and "Staff Action Log" not in text
+    assert 'class="on" aria-current="page">Staff changes</a>' in text
     assert "Nothing logged yet." in text
 
 

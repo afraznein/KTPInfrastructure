@@ -11,12 +11,17 @@
 
 # http context: this file is included inside http{}. The site's own log, read nightly by
 # scripts/ktp-lan-traffic.py. $uri drops the query string and only the referrer's host is
-# kept, so OAuth codes, SteamID returns and invite links stay off the disk.
+# kept, so OAuth codes and SteamID returns stay off the disk. An invite link's own path is
+# logged as /invite/<redacted> (the token is a credential until used); /invite/<redacted>/x keeps /x.
 map $http_referer $lanweb_referer_host {
     default "";
     "~*^[a-z][a-z0-9+.-]*://(?:[^/?#@]*@)?([^/?#:]+)" $1;
 }
-log_format lanweb_insights '$time_iso8601 $remote_addr "$request_method $uri" $status '
+map $uri $lanweb_log_uri {
+    default $uri;
+    "~*(?s)^/invite/[^/]+(.*)$" "/invite/<redacted>$1";
+}
+log_format lanweb_insights '$time_iso8601 $remote_addr "$request_method $lanweb_log_uri" $status '
                            '$body_bytes_sent "$arg_src" "$lanweb_referer_host" '
                            '"$http_user_agent" "$host"';
 

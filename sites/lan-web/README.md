@@ -130,8 +130,9 @@ and nothing else about payment). Everything is scoped to `LAN_EDITION`.
   The callback address is derived from `DISCORD_REDIRECT_URI` when that ends in
   `/auth/callback`, otherwise from the request. The service must be able to
   reach `steamcommunity.com` over HTTPS.
-- `/admin/registration/steam-check` lists rostered players whose SteamID the
-  league has no record of (the same `player-history` call), with whether each
+- The "Unknown to the league" tab of Player identity (`/admin/identity?view=check`;
+  the old `/admin/registration/steam-check` redirects there) lists rostered players
+  whose SteamID the league has no record of (the same `player-history` call), with whether each
   id was proven or typed and any earlier LAN teams. A league that cannot be read
   shows those players as not checked, never as known.
 - Creating a team and accepting an invite both need a ticked box accepting the
