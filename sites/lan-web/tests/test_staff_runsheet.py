@@ -84,8 +84,10 @@ def test_admin_opens_with_the_run_sheet(admin_page):
     assert admin_page.count('aria-current="step"') == 1
 
 
+# Watch page left the staff sidebar on 2026-12-14: it has no staff controls (streams are set on
+# Servers) and the public header carries it.
 @pytest.mark.parametrize("path", ["/admin/registration", "/checkin", "/mapskip", "/seeds", "/schedule",
-                                  "/bracket", "/placements", "/stations", "/watch", "/admin/captain-dms"])
+                                  "/bracket", "/placements", "/stations", "/admin/captain-dms"])
 def test_every_event_step_is_linked_from_admin(admin_page, path):
     assert f'href="http://testserver{path}"' in admin_page or f'href="{path}"' in admin_page
 

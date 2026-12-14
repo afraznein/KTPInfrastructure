@@ -113,6 +113,6 @@ def test_staff_home_and_each_page_link_their_export(client, staff):
     for name in ("admin_export_free_agents", "admin_export_results_log", "admin_export_staff_log",
                  "admin_registration_csv"):
         assert f"url_for('{name}')" in home
-    assert "admin_export_results_log" in (t / "audit.html").read_text(encoding="utf-8")
+    assert "admin_export_results_log" in (t / "admin_audit.html").read_text(encoding="utf-8")
     assert "admin_export_staff_log" in (t / "admin_audit.html").read_text(encoding="utf-8")
     assert "admin_export_free_agents" in (t / "admin_free_agents.html").read_text(encoding="utf-8")

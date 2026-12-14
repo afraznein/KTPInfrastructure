@@ -15,7 +15,7 @@ from test_event_pages_held import map_ballots  # noqa: F401  (fixture)
 from test_event_staff_shell import STAFF, drawn  # noqa: F401  (fixture)
 from test_admin_redesign import STAFF as ADMIN_REDESIGN_STAFF, perm  # noqa: F401  (fixture)
 
-PUBLIC = ["Schedule", "Playoffs", "Map-skip poll", "Watch page", "Awards", "Photos"]
+PUBLIC = ["Schedule", "Playoffs", "Map-skip poll", "Awards", "Photos", "News"]
 
 
 @pytest.fixture

@@ -276,8 +276,9 @@ its own record and an undo of its own.
 ## `GET /admin/audit-log` — staff only
 
 Paginated HTML read of `lan_admin_audit`, newest first, 50 to a page via `?page=`.
-Separate from `/admin/audit`, which is the match-result log and carries an undo;
-nothing in this one is reversible.
+This is the "Staff changes" tab of the Logs page. The match-result log, which carries
+an undo, is its other tab (`?view=results`); the old `/admin/audit` redirects there.
+Nothing in the staff tab is reversible.
 
 ## Generator output contract
 

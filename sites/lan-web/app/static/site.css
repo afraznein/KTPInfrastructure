@@ -23,6 +23,18 @@ nav.staffnav .staff-group--public { margin-top: 6px; padding-top: 8px; border-to
 nav.staffnav a.staff-out { text-decoration: underline; text-decoration-color: var(--border); text-underline-offset: 3px; }
 nav.staffnav a.staff-out:hover { color: var(--text); text-decoration-color: currentColor; }
 nav.staffnav .staff-out-icon { display: inline-block; margin-left: 4px; font-size: var(--text-xs); }
+/* Tabs inside one staff page (Logs, Player identity): plain links, the open one marked as the sidebar marks its page. */
+.staff-tabs { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 var(--space-4); border-bottom: 1px solid var(--border); }
+.staff-tabs a { font-size: var(--text-sm); color: var(--dim); padding: 6px 12px; border-radius: var(--radius-md) var(--radius-md) 0 0; }
+.staff-tabs a:hover { color: var(--text); }
+.staff-tabs a.on { color: var(--text); background: var(--panel-2); }
+/* Photo takedowns: the staff-only block at the top of Photos. */
+.takedowns { margin: 0 0 var(--space-6); padding: var(--space-3); border: 1px solid var(--border); border-left: 3px solid var(--alert); border-radius: var(--radius-md); }
+.takedowns h2 { margin-top: 0; }
+.takedown-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-3); }
+.takedown { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: var(--space-3); align-items: start; }
+.takedown img { width: 120px; height: 90px; object-fit: cover; display: block; }
+.takedown-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
 .staff-drawer-toggle, .staff-drawer-label { display: none; }
 @media (max-width: 1023px) {
   .staff-shell { grid-template-columns: minmax(0, 1fr); gap: 0; }

@@ -9,6 +9,7 @@ from fastapi.responses import RedirectResponse, Response
 from .. import admin_audit, admin_registration_view, auth, common, identity, parse
 from ..config import settings
 from ..templating import templates
+from . import steam_routes
 
 router = APIRouter()
 
@@ -50,14 +51,18 @@ def _matches(p: dict, q: str, key: str | None) -> bool:
 @router.get("/admin/identity", name="admin_identity")
 def admin_identity(request: Request):
     auth.require_admin(request)
+    ctx = common.base_ctx(request, "admin")
+    ctx.update(edition=settings.edition, q="")
+    if request.query_params.get("view") == "check":
+        ctx.update(steam_routes.check_ctx(), view="check")
+        return templates.TemplateResponse(request, "admin_identity.html", ctx)
     q = (request.query_params.get("q") or "").strip()[:80]
     players = identity.players()
     shown = players
     if q:
         key = identity.steam_key(q) if identity.normalize_steam_id(q).ok else None
         shown = [p for p in players if _matches(p, q.lower(), key)]
-    ctx = common.base_ctx(request, "admin")
-    ctx.update(edition=settings.edition, players=shown, total=len(players), q=q,
+    ctx.update(view="search", players=shown, total=len(players), q=q,
                aliases=identity.aliases(), when=admin_registration_view.when)
     return templates.TemplateResponse(request, "admin_identity.html", ctx)
 
