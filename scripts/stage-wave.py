@@ -112,9 +112,15 @@ holding it true):
      This is the gate for the cross-component half of a wave: a plugin and a
      module from one commit are fine, a plugin from a newer commit than the
      fielded module is a fleet-wide outage of that plugin.
+     A name the tokens and the live baseline miss is then looked up in the
+     modules' native registration tables, which is what finds a core native
+     whose string the linker tail-merged into a longer one (`strtolower` inside
+     `mb_strtolower`).
+     `--allow-native NAME` (repeatable) lets exactly that name through and
+     records it in the wave ledger; any other unresolved native still refuses.
      `--allow-unresolved-natives` skips the gate, which is correct only when the
      module half is in the SAME wave: both activate at one restart, so the
-     mid-state never runs.
+     mid-state never runs. It is recorded in the ledger too.
 
  10. SWAP-WINDOW GATE. Refuses to stage (or unstage) between 02:50 and 03:15 ET.
      The nightly swap renames whatever `.new` it finds some tens of seconds after
@@ -709,6 +715,12 @@ def native_resolution(host_keys, artifacts, port_filter=None):
     adds and the instance cannot supply -- the only set that can turn a working
     plugin into a dead one.
 
+    The baseline does not cover a core native the incoming build is the first to
+    call (`strtolower`, which the linker tail-merged into `mb_strtolower`). So a
+    name still missing after the tokens and the baseline is checked against the
+    instance's modules' AMX_NATIVE_INFO tables before it is reported: a name
+    counts only where a {name, function} entry registers it exactly.
+
     Returns (findings, errors), findings as (hk, port, basename, [names]). An
     instance that cannot be read, or whose live counterpart is absent, is an
     ERROR -- never a pass. A gate that cannot see is not a gate that agrees.
@@ -727,6 +739,7 @@ def native_resolution(host_keys, artifacts, port_filter=None):
                     for b in unreadable]
 
     findings, errors = [], []
+    so_cache = {}  # module md5 -> registered native names, shared across hosts
 
     def worker(hk):
         info = d2f.SERVERS[hk]
@@ -751,6 +764,7 @@ def native_resolution(host_keys, artifacts, port_filter=None):
                                  f"provider set {len(provided)} tokens from {socount} .so "
                                  "-- probe untrustworthy, not a finding"))
                     continue
+                residual = {}
                 for a in plugins:
                     baseline = natgate._fetch_natives(sftp, home, inst, a.basename)
                     if not baseline:
@@ -758,9 +772,21 @@ def native_resolution(host_keys, artifacts, port_filter=None):
                                      "no live counterpart to baseline against "
                                      "-- probe untrustworthy, not a finding"))
                         continue
-                    missing = sorted(need[a.basename] - provided - baseline)
+                    missing = need[a.basename] - provided - baseline
                     if missing:
-                        found.append((hk, p, a.basename, missing))
+                        residual[a.basename] = missing
+                if not residual:
+                    continue
+                # Only now read the modules' registration tables: a tail-merged
+                # name is in no token, but the table still points at it.
+                registered, why = natgate.instance_registered_natives(run, sftp, home, inst, so_cache)
+                if why:
+                    errs.append((hk, p, None, f"registered-natives read: {why} "
+                                 "-- probe untrustworthy, not a finding"))
+                    continue
+                for name, missing in residual.items():
+                    if missing - registered:
+                        found.append((hk, p, name, sorted(missing - registered)))
         finally:
             sftp.close()
             ssh.close()
@@ -1042,10 +1068,11 @@ def dropped_natives(host_keys, artifacts, port_filter=None):
     Read per target instance, not from a pinned plugin set: what loads is what is
     on that instance, and instances legitimately differ. A plugin staged in this
     same wave is judged by its incoming build. The native names a module offers
-    are the identifier tokens in its `.so`, as the plugin gate reads them; only a
-    native that some OUTGOING module offered and nothing on the instance offers
-    after the swap is reported, so core natives that no string table yields can
-    never be reported.
+    are the identifier tokens in its `.so` plus the names its AMX_NATIVE_INFO
+    tables register, as the plugin gate reads them -- the tables are what still
+    name a native whose string was tail-merged into a longer one, so dropping
+    one of those is seen too. Only a native that some OUTGOING module offered and
+    nothing on the instance offers after the swap is reported.
 
     Every distinct file is downloaded once (cached by md5) and read locally, so
     the before and after token sets come from one tokenizer.
@@ -1060,7 +1087,8 @@ def dropped_natives(host_keys, artifacts, port_filter=None):
     errors = []
     incoming_tokens = {}
     for rel, a in wave_mods.items():
-        incoming_tokens[rel] = natgate.module_tokens(a.local_path)
+        incoming_tokens[rel] = (natgate.module_tokens(a.local_path)
+                                | natgate.registered_natives(a.local_path))
         if not incoming_tokens[rel]:
             errors.append((None, None, a.basename, "no identifier tokens read out of the local module"))
     incoming_plugins = {}
@@ -1142,7 +1170,7 @@ def dropped_natives(host_keys, artifacts, port_filter=None):
             if actual != m:
                 errors.append((None, None, m, "downloaded file does not match its listed md5"))
                 continue
-            tokens[m] = natgate.module_tokens(local)
+            tokens[m] = natgate.module_tokens(local) | natgate.registered_natives(local)
             natives[m] = set(natgate.required_natives(local))
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
@@ -1518,6 +1546,11 @@ def main():
                          "SAME wave -- both activate at one restart, so the mid-state never runs -- "
                          "and wrong otherwise: the plugin goes ps_bad_load on every instance at "
                          "once and nothing on the host says so.")
+    ap.add_argument("--allow-native", metavar="NAME", action="append", default=[],
+                    help="Let this one native through the native-resolution gate. Repeatable; "
+                         "every other unresolved native still refuses. Written into the wave "
+                         "ledger. Use it for a native you have shown the fielded build provides "
+                         "and the gate cannot see, or for the module half of the same wave.")
     ap.add_argument("--allow-module-mismatch", metavar="REASON",
                     help="Stage a plugin build onto instances whose module is not the build it "
                          "depends on (see MODULE_DEPENDENCIES). Needs a reason, which is written "
@@ -1773,9 +1806,21 @@ def main():
     # whether the fleet can LOAD it. A plugin from a newer commit than the
     # fielded module is not a degraded plugin; it is no plugin, on every
     # instance, with nothing on the host to say so.
+    allowed_natives = sorted({n.strip() for n in args.allow_native if n.strip()})
+    if args.allow_native and not allowed_natives:
+        sys.exit("FATAL: --allow-native needs a native name. (Nothing staged.)")
+    bad = [n for n in allowed_natives if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", n)]
+    if bad:
+        sys.exit(f"FATAL: --allow-native takes one native name per flag, not {bad}. (Nothing staged.)")
+    if allowed_natives and args.allow_unresolved_natives:
+        sys.exit("FATAL: --allow-native and --allow-unresolved-natives together -- the second "
+                 "turns the whole gate off, so the first would record a scope that did not "
+                 "apply. Pick one. (Nothing staged.)")
+    natives_skipped = False
     if not any(a.basename.endswith(".amxx") for a in artifacts):
         pass
     elif args.allow_unresolved_natives:
+        natives_skipped = True
         print("Preflight: native resolution SKIPPED (--allow-unresolved-natives).")
         print("  Only safe if the MODULE half of this wave activates at the same restart.")
         print("  If it does not, the plugin will not load on any instance and nothing will say so.\n")
@@ -1788,6 +1833,17 @@ def main():
                 print(f"  {where} {name or ''} {msg}", file=sys.stderr)
             sys.exit("FATAL: could not resolve natives on every target -- aborting "
                      "(nothing staged). A gate that cannot see is not a gate that agrees.")
+        if allowed_natives:
+            used = {n for _, _, _, missing in nfind for n in missing if n in allowed_natives}
+            nfind = [(hk, p, name, [n for n in missing if n not in allowed_natives])
+                     for hk, p, name, missing in nfind]
+            nfind = [f for f in nfind if f[3]]
+            for n in allowed_natives:
+                if n in used:
+                    print(f"  WARNING: --allow-native {n}: unresolved on the fleet, let through "
+                          "by name (recorded in the ledger).")
+                else:
+                    print(f"  note: --allow-native {n} was not needed -- it resolves on every target.")
         if nfind:
             print("FATAL: this plugin calls natives the FIELDED modules do not export:",
                   file=sys.stderr)
@@ -1803,6 +1859,9 @@ def main():
             print("plugin half. Stage both in this one invocation and they activate together, which", file=sys.stderr)
             print("is also when --allow-unresolved-natives is the right flag -- the mid-state never", file=sys.stderr)
             print("runs. Staging the plugin alone and the module 'next time' is the outage.", file=sys.stderr)
+            print("If you have shown the fielded build provides one of these names, --allow-native",
+                  file=sys.stderr)
+            print("NAME lets that one name through and keeps the gate on for the rest.", file=sys.stderr)
             sys.exit("Aborting (nothing staged).")
         print(f"  clean -- every native resolves on {len(targets)} instance(s).\n")
 
@@ -1988,7 +2047,9 @@ def main():
             instances=[f"{hk}:{p}" for hk, p in targets],
             emergency=args.emergency.strip() if args.emergency else None, partial=partial,
             module_mismatch=mismatch_reason,
-            dropped_natives=dropped_reason)
+            dropped_natives=dropped_reason,
+            allowed_natives=allowed_natives or None,
+            natives_gate_skipped=natives_skipped)
 
     # ---- Stage + mode-match ----
     # Again here: --pull-live and the gates above can run long enough to reach the window.
