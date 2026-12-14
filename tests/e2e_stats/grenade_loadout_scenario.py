@@ -56,6 +56,7 @@ _KV = re.compile(r"(\w+)=(-?[0-9.]+)")
 _LOADOUT = re.compile(r"\[KTPGrenadeLoadout\] Player (\d+): (.*)")
 C_OFFSETS = (0.0, -1.0, 0.1, 0.5)
 C_CONTROL = 0.5
+C_OFFSET_TOL = 0.02
 _C_LABEL = {0.0: "spawn frame", -1.0: "next frame", 0.1: "0.1 s", 0.5: "0.5 s"}
 
 
@@ -158,16 +159,24 @@ def judge_leg_c(lines: list[str]) -> dict:
         if "[GD] SAMPLE leg=c" not in line:
             continue
         kv = dict(_KV.findall(line.split("[GD] SAMPLE", 1)[1]))
-        samples.append({"offset": float(kv["offset"]), "since_spawn": float(kv["since_spawn"]),
+        samples.append({"sample": int(kv["sample"]), "offset": float(kv["offset"]),
+                        "since_spawn": float(kv["since_spawn"]),
                         "before": int(kv["before"]), "target": int(kv["target"]),
                         "ammo": int(kv["ammo"]), "stuck": kv["stuck"] == "1"})
     for w in writes:
         if w.get("ok") != "1":
             return _leg("c", "not_exercised", f"dodx_set_grenade_ammo refused a write: {w}",
                         samples=samples)
-    if [s["offset"] for s in samples] != list(C_OFFSETS):
+    # Matched by index: Pawn's %.2f prints the 0.5 s control as 0.49.
+    if [s["sample"] for s in samples] != list(range(len(C_OFFSETS))):
         return _leg("c", "not_exercised",
                     f"{len(samples)} of {len(C_OFFSETS)} samples were taken", samples=samples)
+    for s, want in zip(samples, C_OFFSETS):
+        if abs(s["offset"] - want) > C_OFFSET_TOL:
+            return _leg("c", "not_exercised",
+                        f"sample {s['sample']} logged offset {s['offset']}, expected {want}",
+                        samples=samples)
+        s["offset"] = want
     for s in samples:
         if s["before"] == s["target"]:
             return _leg("c", "not_exercised",
