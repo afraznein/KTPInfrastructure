@@ -101,7 +101,8 @@ class FakeFleet:
     # -- paramiko replacement -----------------------------------------------
     def rewrite(self, hk: str, cmd: str) -> str:
         home = self.home(hk).as_posix()
-        return cmd.replace(f"/home/{USER}", home).replace("~/", home + "/")
+        return (cmd.replace(f"/home/{USER}", home).replace("~/", home + "/")
+                .replace('"$HOME/', f'"{home}/'))
 
     def run(self, hk: str, cmd: str) -> bytes:
         self.exec_log.append((hk, cmd))
