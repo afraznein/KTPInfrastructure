@@ -159,11 +159,26 @@ def gallery_page(request: Request):
         "       AS roster_name FROM lan_photos ph WHERE ph.edition=%s "
         "AND ph.stored_name <> 'pending' ORDER BY ph.uploaded_at DESC, ph.id DESC", (edition(),)
     )
+    staff = auth.is_admin(request)
     ctx.update(photos=rows, can_upload=_may_post_photos(request),
                awaiting_approval=ctx["ident"] is not None and not _may_post_photos(request),
-               is_admin=auth.is_admin(request),
+               is_admin=staff,
                max_mb=settings.photo_max_bytes // (1024 * 1024))
+    if staff:
+        ctx.update(takedowns(), takedowns_shown=True)
     return templates.TemplateResponse(request, "gallery.html", ctx)
+
+
+def takedowns() -> dict:
+    """Photo takedown requests for the staff block on Photos: open ones first,
+    handled ones kept for the record. Read only for staff; players never see it."""
+    rows = db.query_all(
+        "SELECT r.*, ph.stored_name, ph.caption "
+        "FROM lan_photo_removal_requests r LEFT JOIN lan_photos ph ON ph.id = r.photo_id "
+        "ORDER BY r.status = 'handled', r.created_at DESC"
+    )
+    return {"takedowns_open": [r for r in rows if r["status"] == "pending"],
+            "takedowns_handled": [r for r in rows if r["status"] != "pending"]}
 
 
 def _may_post_photos(request: Request) -> bool:
@@ -267,7 +282,7 @@ async def gallery_delete(request: Request):
     row = db.query_one(
         "SELECT stored_name, caption, uploaded_by FROM lan_photos WHERE id=%s", (pid,))
     if row is None:  # already gone; the file unlink and the DELETE both no-op
-        return RedirectResponse(request.url_for("gallery"), status_code=303)
+        return RedirectResponse(_gallery_back(request, f), status_code=303)
     if row["stored_name"]:
         for p in (Path(settings.photo_dir) / row["stored_name"],
                   photos.thumb_path(row["stored_name"])):
@@ -282,4 +297,10 @@ async def gallery_delete(request: Request):
             f"{row['stored_name'] or '?'} / {row['caption'] or '-'} / "
             f"uploaded by {row['uploaded_by'] or '-'}", None),
     ])
-    return RedirectResponse(request.url_for("gallery"), status_code=303)
+    return RedirectResponse(_gallery_back(request, f), status_code=303)
+
+
+def _gallery_back(request: Request, form) -> str:
+    """Back to Photos; to the takedown block when the button was pressed there."""
+    url = str(request.url_for("gallery"))
+    return url + "#takedowns" if form.get("from") == "takedowns" else url

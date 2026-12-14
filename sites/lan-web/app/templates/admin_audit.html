@@ -1,5 +1,5 @@
 {% extends "admin_base.html" %}
-{% block title %}Staff log · {{ edition_name() }} · WSDoD{% endblock %}
+{% block title %}Logs · {{ edition_name() }} · WSDoD{% endblock %}
 {% macro val(v) -%}{{ v if v else '—' }}{%- endmacro %}
 {% macro target(t) -%}
   {%- set m = t.split(':') if t else [] -%}
@@ -9,14 +9,53 @@
     <a href="{{ url_for('admin_identity_player', player_id=m[1] | int) }}">{{ t }}</a>
   {%- else -%}{{ t or '—' }}{%- endif -%}
 {%- endmacro %}
+{% macro sc(a, b) -%}{% if a is not none or b is not none %}{{ a if a is not none else '–' }}–{{ b if b is not none else '–' }}{% else %}<span class="u-faint">none</span>{% endif %}{%- endmacro %}
 {% block staff_body %}
   <section>
     <header class="page-heading">
-      <h1 class="chapter-title">Staff log</h1>
-      <p class="page-desc">Everything staff change, newest first. Match results have their own record with undo:
-        <a href="{{ url_for('audit_log') }}">Result audit</a>.
-        <a href="{{ url_for('admin_export_staff_log') }}?action={{ f_action|urlencode }}&amp;target={{ f_target|urlencode }}">Download as CSV</a>{% if filtered %} (this filter){% endif %}.</p>
+      <h1 class="chapter-title">Logs</h1>
+      <p class="page-desc">Two records, newest first: what staff changed, and every match result with its undo.</p>
     </header>
+
+    <nav class="staff-tabs" aria-label="Logs">
+      <a href="{{ url_for('admin_audit_log') }}" class="{{ 'on' if view == 'staff' }}"{% if view == 'staff' %} aria-current="page"{% endif %}>Staff changes</a>
+      <a href="{{ url_for('admin_audit_log') }}?view=results" class="{{ 'on' if view == 'results' }}"{% if view == 'results' %} aria-current="page"{% endif %}>Match results</a>
+    </nav>
+
+    {% if view == 'results' %}
+    <p class="page-desc">Every result report, edit and undo. <strong>Undo</strong> restores that match to the score shown in the <em>was</em> column.
+      This tab shows the newest 200; <a href="{{ url_for('admin_export_results_log') }}">download the whole log as CSV</a>.</p>
+
+    {% if rows %}
+    <div class="table-wrap">
+      <table class="table">
+        <thead><tr><th scope="col">When</th><th scope="col">Match</th><th scope="col">Action</th><th scope="col">Was</th><th scope="col">Now</th><th scope="col">By</th><th scope="col"><span class="sr-only">Undo</span></th></tr></thead>
+        <tbody>
+        {% for r in rows %}
+          <tr>
+            <td class="u-nowrap">{{ r.created_at }}</td>
+            <td>{{ r.label }} <span class="hint">[{{ r.scope }}]</span></td>
+            <td><span class="{{ 'u-alert' if r.action=='undo' else 'u-soft' }}">{{ r.action }}</span></td>
+            <td class="u-tnum">{{ sc(r.prev_a, r.prev_b) }}{% if r.prev_winner_name %} <span class="hint">({{ r.prev_winner_name }})</span>{% endif %}</td>
+            <td class="u-tnum">{{ sc(r.new_a, r.new_b) }}{% if r.new_winner_name %} <span class="hint">({{ r.new_winner_name }})</span>{% endif %}</td>
+            <td>{{ r.actor_name or (r.actor or '—') }}</td>
+            <td>
+              <form method="post" action="{{ url_for('audit_undo') }}" data-confirm="Restore {{ r.label }} to {{ sc(r.prev_a, r.prev_b)|striptags }}?" class="u-inline">
+                <input type="hidden" name="audit_id" value="{{ r.id }}">
+                <button type="submit" class="btn btn--outline btn--sm">Undo</button>
+              </form>
+            </td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <p>No result changes recorded yet.</p>
+    {% endif %}
+
+    {% else %}
+    <p class="page-desc"><a href="{{ url_for('admin_export_staff_log') }}?action={{ f_action|urlencode }}&amp;target={{ f_target|urlencode }}">Download as CSV</a>{% if filtered %} (this filter){% endif %}.</p>
 
     <form method="get" action="{{ url_for('admin_audit_log') }}" role="search">
       <div class="field"><label for="log-action">Action</label>
@@ -59,6 +98,7 @@
     <p>Nothing matches that filter.</p>
     {% else %}
     <p>Nothing logged yet.</p>
+    {% endif %}
     {% endif %}
   </section>
 {% endblock %}

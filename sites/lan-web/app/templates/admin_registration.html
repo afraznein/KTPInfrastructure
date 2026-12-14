@@ -14,6 +14,9 @@
   {%- if fee_on %}, {{ t.fee.paid }} paid{% endif %}
   {%- for fl in t.flags %} <span class="reg-flag">{{ fl }}</span>{% endfor %}
 {%- endmacro %}
+{% macro edit_roster(t) -%}
+      <p class="reg-meta"><a href="{{ url_for('admin_rosters') }}#team-{{ t.id }}" aria-label="Edit the roster of {{ t.name }}">Edit roster</a></p>
+{%- endmacro %}
 {% macro roster(t) %}
       <table class="adm-roster reg-roster">
         <thead><tr><th scope="col">Player</th><th scope="col">Discord</th><th scope="col">SteamID</th>{% if fee_on %}<th scope="col">Fee</th>{% endif %}</tr></thead>
@@ -91,6 +94,7 @@
           {% if t.approved_at %}<span class="reg-faint">approved {{ when(t.approved_at) }}{% if t.approved_by %} by {{ who(t.approved_by) }}{% endif %}</span>{% endif %}</summary>
         {% if t.registered_at %}<p class="reg-meta">registered {{ when(t.registered_at) }} by {{ who(t.registered_by) }}</p>{% endif %}
         {{ roster(t) }}
+        {{ edit_roster(t) }}
         {% if t.registered_by %}{{ sendback(t) }}{% endif %}
       </details>
 {% endmacro %}
@@ -111,7 +115,7 @@
         {% if is_master %}<a href="{{ url_for('admin_terms') }}">Terms and dates</a>{% endif %}
         <a href="{{ url_for('registration') }}">Public page</a>
         <a href="{{ url_for('admin_registration_csv') }}">Export CSV</a>
-        <a href="{{ url_for('admin_steam_check') }}">SteamID check</a></p>
+        <a href="{{ url_for('admin_identity') }}?view=check">SteamID check</a></p>
 
       {% if result %}
       <p class="reg-result{{ '' if result.ok else ' reg-result-no' }}" role="status">{{ result.text }}
@@ -134,6 +138,7 @@
         {% if t.sent_back %}<p class="reg-meta" id="sent-back-{{ t.id }}">Sent back by staff: it holds no place until approved again.</p>{% endif %}
         {% if t.pending_name is not none %}{{ rename(t) }}{% endif %}
         {{ roster(t) }}
+        {{ edit_roster(t) }}
         {% if t.sent_back and field_full %}
         <p class="reg-error" id="full-{{ t.id }}">The field is full, so {{ t.name }} cannot be approved until a place frees up or the team cap is raised.</p>
         {% else %}

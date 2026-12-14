@@ -50,7 +50,9 @@ def _staff_routes():
 ROUTES = _staff_routes()
 # Detail pages 404 against the empty stand-in DB; the refusal tests still cover them.
 NEEDS_ROW = {"/admin/identity/player/{player_id}"}
-PAGES = [(m, p) for m, p, _ in ROUTES if m == "GET" and p not in DOWNLOADS | NEEDS_ROW]
+# Retired pages that now redirect (2026-12-14); test_staff_pages_consolidated.py holds where to.
+RETIRED = {"/admin/audit", "/admin/photo-requests", "/admin/registration/steam-check"}
+PAGES = [(m, p) for m, p, _ in ROUTES if m == "GET" and p not in DOWNLOADS | NEEDS_ROW | RETIRED]
 WRITES = [(m, p, r) for m, p, r in ROUTES if m != "GET"]
 
 
@@ -194,10 +196,12 @@ OLD_ADMIN_ACTIONS = {
     "admin_player_add", "admin_player_edit", "admin_player_delete", "admin_player_captain",
     "admin_player_move", "admin_team_drop", "admin_player_sub", "admin_team_invite",
 }
+# Result audit and Photo takedowns were folded into Logs and Photos on 2026-12-14
+# (their old URLs redirect there), and Watch page left the sidebar the same day.
 OLD_ADMIN_LINKS = {
     "/admin/registration", "/admin/free-agents", "/admin/identity", "/admin/captain-dms",
-    "/admin/audit", "/admin/audit-log", "/admin/photo-requests", "/announcements",
-    "/awards", "/gallery", "/watch", "/stations", "/placements", "/schedule", "/bracket",
+    "/admin/audit-log", "/announcements",
+    "/awards", "/gallery", "/stations", "/placements", "/schedule", "/bracket",
     "/seeds", "/mapskip", "/checkin",
 }
 SPLIT_PAGES = ("admin.html", "admin_rosters.html", "admin_staff_access.html")
@@ -249,5 +253,5 @@ def test_the_sidebar_marks_the_page_you_are_on(client, perm):
     side = page[page.index('<nav class="staffnav"'):page.index("</nav>", page.index('<nav class="staffnav"'))]
     assert 'aria-current="page">Rosters</a>' in side
     assert side.count('aria-current="page"') == 1
-    for group in ("Event", "People", "Records", "Settings"):
+    for group in ("Event", "People", "Records and checks", "Settings"):
         assert f'<span class="tag">{group}</span>' in side

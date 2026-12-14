@@ -42,7 +42,7 @@
         {% endif %}
         {% if pending_takedowns %}
         <li><strong>{{ pending_takedowns }}</strong> photo takedown request{{ '' if pending_takedowns == 1 else 's' }}
-          <a href="{{ url_for('photo_requests') }}">Open</a></li>
+          <a href="{{ url_for('gallery') }}#takedowns">Open</a></li>
         {% endif %}
         {% for f in result_flags %}
         <li class="needs-flag"><strong>Score flagged as wrong:</strong>
