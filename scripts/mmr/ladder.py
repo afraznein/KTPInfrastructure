@@ -73,11 +73,10 @@ def metrics(preds, ys, bins=5):
 
 
 # ------------------------------------------------- confidence damping
-# Default evidence constant. At k matches of evidence the prediction keeps
-# half its distance from 0.5; the curve is the same n/(n+k) shrinkage
-# ktpr_season.py already uses for its season ratings, kept deliberately
-# consistent rather than inventing a second idiom for the same job.
-EVIDENCE_K = 6.0
+# At k matches of evidence a prediction keeps half its distance from 0.5 (the
+# same n/(n+k) shrinkage ktpr_season.py uses). 6 was fitted on nine matches; a
+# full season's holdout and walk-forward both score 2 better, and off worse.
+EVIDENCE_K = 2.0
 
 
 def damped_probability(p, evidence, k=EVIDENCE_K):
