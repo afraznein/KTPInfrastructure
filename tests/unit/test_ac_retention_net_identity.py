@@ -60,10 +60,12 @@ conn = sqlite3.connect(db)
 conn.isolation_level = None
 row_count = 0
 
+# sqlite's 'now' is UTC, so NOW() (the ET DB clock on the data server) and UTC_TIMESTAMP()
+# land on the same instant here; no test can see the zone difference, only the arithmetic.
 def translate(stmt):
-    stmt = re.sub(r"NOW\(\)\s*-\s*INTERVAL\s+(\d+)\s+DAY",
+    stmt = re.sub(r"\b(?:UTC_TIMESTAMP|NOW)\(\)\s*-\s*INTERVAL\s+(\d+)\s+DAY",
                   lambda m: "datetime('now', '-%s days')" % m.group(1), stmt)
-    return re.sub(r"\bNOW\(\)", "datetime('now')", stmt)
+    return re.sub(r"\b(?:UTC_TIMESTAMP|NOW)\(\)", "datetime('now')", stmt)
 
 def limited(stmt):
     """MySQL's single-table `UPDATE/DELETE ... LIMIT n` as a rowid subquery."""
