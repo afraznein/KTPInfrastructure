@@ -18,8 +18,9 @@ the old bytes exactly, the line ending is the file's own (CRLF or LF, never mixe
 control side must match --base-md5. Nothing else in the file may change.
 
 Refuses, writing nothing, when:
-  * a match is open on the endpoint (an ended_at IS NULL row in ktp_ac_match_index, read
-    through ktp_mysql_ro's SELECT-only login),
+  * a match is open on the endpoint (an ended_at IS NULL row in ktp_ac_match_index that
+    started less than 8 h ago, read through ktp_mysql_ro's SELECT-only login). An older open
+    row is an orphan the AC API itself ignores; it is counted in the ledger, not refused on,
   * the rcon read of sv_unlag_estimator or sys_ticrate fails, or the estimator is not 0
     (a failed read is never taken as 0),
   * the file's estimator line is not `sv_unlag_estimator 0`, or the file is in neither arm,
@@ -47,6 +48,7 @@ import socket
 import sys
 import time
 from dataclasses import dataclass, field
+from datetime import datetime, timedelta, timezone
 from typing import Callable, Optional
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -65,6 +67,9 @@ BACKUP_DIR = "tick-ab-backups"
 TMP_SUFFIX = ".tick-ab-tmp"
 # Writes go before 02:45 so the 03:00 nightly starts the instance on the new value.
 WINDOW_ET = ((2, 45), (3, 15))
+# KTPAntiCheat MatchEndpoints.CurrentMatchMaxAgeHours: /api/match/current and the orphan sweep
+# both treat an open row this old as leaked, and the 43 pre-sweep orphans are never closed.
+OPEN_MATCH_MAX_AGE_HOURS = 8
 
 
 class Refused(Exception):
@@ -259,8 +264,9 @@ def rcon_read(ip: str, port: int, password: str, cvar: str, timeout: float = 3.0
 
 # ------------------------------------------------------------------ live-match gate
 
-def open_match_rows(exec_: ktp_mysql_ro.Exec, endpoint: str) -> list[str]:
-    """Open ktp_ac_match_index rows for the endpoint. Fails closed on any unclear answer."""
+def open_match_rows(exec_: ktp_mysql_ro.Exec, endpoint: str,
+                    now: float) -> tuple[list[str], list[str]]:
+    """(live, stale) open ktp_ac_match_index rows for the endpoint. Fails closed on any unclear answer."""
     if not re.fullmatch(r"\d{1,3}(\.\d{1,3}){3}:\d{4,5}", endpoint):
         raise CouldNotLook(f"bad endpoint {endpoint!r}")
     out, err, _ = exec_(ktp_mysql_ro.PROOF_CMD, None)
@@ -280,7 +286,25 @@ def open_match_rows(exec_: ktp_mysql_ro.Exec, endpoint: str) -> list[str]:
     if len(seen) != 1 or not seen[0].strip().isdigit() or int(seen[0]) == 0:
         raise CouldNotLook(f"ktp_ac_match_index holds no row for {ip}:*, so the endpoint format "
                            "this gate matches on is unproven; not reading that as no match")
-    return rows
+    return split_stale(rows, now)
+
+
+def split_stale(rows: list[str], now: float) -> tuple[list[str], list[str]]:
+    """Live means started_at (UTC) is strictly after now - 8 h, as /api/match/current filters.
+
+    An unparseable started_at counts as live, so a surprise in the column refuses."""
+    cutoff = datetime.fromtimestamp(now, timezone.utc).replace(tzinfo=None) \
+        - timedelta(hours=OPEN_MATCH_MAX_AGE_HOURS)
+    live, stale = [], []
+    for row in rows:
+        cols = row.split("\t")
+        try:
+            started = datetime.strptime(cols[1].strip(), "%Y-%m-%d %H:%M:%S")
+        except (IndexError, ValueError):
+            live.append(row)
+            continue
+        (live if started > cutoff else stale).append(row)
+    return live, stale
 
 
 def _query(exec_: ktp_mysql_ro.Exec, sql: str, header: list[str]) -> list[str]:
@@ -369,7 +393,7 @@ def ledger_line(host: str, port: int, ip: str, arm: str, out: Outcome) -> str:
     from datetime import datetime
     stamp = datetime.now().astimezone().isoformat(timespec="seconds")
     keys = ("before_md5", "after_md5", "backup", "backup_md5", "live_sys_ticrate",
-            "live_sv_unlag_estimator", "open_matches", "reason")
+            "live_sv_unlag_estimator", "open_matches", "stale_open_matches", "reason")
     rest = " ".join(f"{k}={out.facts[k]!r}" if " " in str(out.facts[k]) else f"{k}={out.facts[k]}"
                     for k in keys if k in out.facts)
     return (f"LEDGER tick-ab {stamp} {host}:{port} ({ip}:{port}) arm={arm} action={out.action} "
@@ -414,8 +438,9 @@ def execute(host: str, port: int, arm: str, apply: bool, base_md5: str, deps: De
     if live_tick not in (1500.0, float(TREATED)):
         raise Refused(f"live sys_ticrate is {live['sys_ticrate']}, neither arm; find out why first")
 
-    rows = open_match_rows(deps.mysql_exec, endpoint)
+    rows, stale = open_match_rows(deps.mysql_exec, endpoint, deps.now())
     facts["open_matches"] = len(rows)
+    facts["stale_open_matches"] = len(stale)
     if rows:
         raise Refused(f"{len(rows)} open match row(s) on {endpoint} in ktp_ac_match_index: "
                       + "; ".join(r.replace("\t", " ") for r in rows[:3]))

@@ -181,6 +181,52 @@ def test_a_live_match_refuses_a_revert_as_well():
     assert not game.wrote
 
 
+# NOON_ET is 17:00 UTC on 2026-12-16, so the 8 h cutoff is 09:00:00 UTC that day.
+
+def test_a_may_orphan_no_longer_refuses():
+    game = FakeGame()
+    out, game = run(game=game, apply=False, sql=mysql(open_rows=[
+        "1778463314-DEN1\t2026-05-11 01:35:14\tscrim",
+        "1779844863-DEN1\t2026-05-27 01:21:03\tscrim"]))
+    assert out.action == "dry-run-would-write"
+    assert out.facts["open_matches"] == 0 and out.facts["stale_open_matches"] == 2
+    assert not game.wrote
+
+
+def test_a_match_opened_an_hour_ago_still_refuses_beside_orphans():
+    game = FakeGame()
+    with pytest.raises(t.Refused, match="1 open match row"):
+        run(game=game, sql=mysql(open_rows=["old\t2026-05-11 01:35:14\tscrim",
+                                            "m1\t2026-12-16 16:00:00\tscrim"]))
+    assert not game.wrote
+
+
+@pytest.mark.parametrize("started,refuses", [
+    ("2026-12-16 09:00:01", True),    # one second inside the bound
+    ("2026-12-16 09:00:00", False),   # exactly 8 h: /api/match/current filters started_at > cutoff
+    ("2026-12-16 08:59:59", False),
+])
+def test_the_cutoff_matches_the_ac_api_bound(started, refuses):
+    game = FakeGame()
+    sql = mysql(open_rows=[f"m\t{started}\tscrim"])
+    if refuses:
+        with pytest.raises(t.Refused, match="open match"):
+            run(game=game, sql=sql)
+    else:
+        out, _ = run(game=game, apply=False, sql=sql)
+        assert out.facts["stale_open_matches"] == 1
+    assert not game.wrote
+
+
+def test_an_unparseable_start_time_refuses():
+    with pytest.raises(t.Refused, match="open match"):
+        run(sql=mysql(open_rows=["m\tNULL\tscrim"]))
+
+
+def test_the_bound_is_the_ac_api_constant():
+    assert t.OPEN_MATCH_MAX_AGE_HOURS == 8
+
+
 def test_an_empty_mysql_answer_is_not_no_match():
     game = FakeGame()
     with pytest.raises(t.CouldNotLook, match="not reading that as no match"):
