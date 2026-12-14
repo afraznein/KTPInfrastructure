@@ -72,8 +72,8 @@
     <a class="who" id="nav-signin" href="{{ url_for('login') }}?next={{ _here|urlencode }}">Sign in<span class="who-long"> with Discord</span></a>
     {% endif %}
     {% if _static or _in %}
-    <span class="who" id="nav-signedin"{% if _static %} hidden{% endif %}><b class="who-name" id="nav-who">{{ session_user.discord_name if _in }}</b>
-      {%- if _static or _ident %}<span class="who-team" id="nav-team"{% if _static %} hidden{% endif %}>· <a id="nav-team-link" href="{{ url_for('team', team_id=_ident.team_id) if _ident }}" title="Your team: roster, schedule and bracket">{% if _ident %}{{ _ident.team_name }}{% if _ident.is_captain %} (CPT){% endif %}{% endif %}</a></span>{% endif %}
+    <span class="who" id="nav-signedin"{% if _static %} hidden{% endif %}><b class="who-name" id="nav-who" title="{{ session_user.discord_name if _in }}">{{ session_user.discord_name if _in }}</b>
+      {%- if _static or _ident %}<span class="who-team" id="nav-team"{% if _static %} hidden{% endif %}><span class="who-sep">· </span><a id="nav-team-link" href="{{ url_for('team', team_id=_ident.team_id) if _ident }}" title="Your team{{ (', ' ~ _ident.team_name) if _ident }}: roster, schedule and bracket">{% if _ident %}{{ _ident.team_name }}{% if _ident.is_captain %} (CPT){% endif %}{% endif %}</a></span>{% endif %}
       <form class="signout" id="nav-signout" method="post" action="{{ url_for('logout') }}?next={{ _here|urlencode }}"><button type="submit">sign out</button></form></span>
     {% endif %}
   </div>

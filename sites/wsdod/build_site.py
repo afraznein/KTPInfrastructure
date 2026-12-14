@@ -134,13 +134,14 @@ HEADER_SCRIPT = """\
     var on = !!(s && s.logged_in);
     $("nav-signin").hidden = on;
     $("nav-signedin").hidden = !on;
-    $("nav-who").textContent = on ? (s.discord_name || "") : "";
+    $("nav-who").textContent = $("nav-who").title = on ? (s.discord_name || "") : "";
     var team = on && s.team_name;
     $("nav-team").hidden = !team;
     if (team) {
       var a = $("nav-team-link");
       a.href = "/team/" + encodeURIComponent(s.team_id);
       a.textContent = s.team_name + (s.is_captain ? " (CPT)" : "");
+      a.title = "Your team, " + s.team_name + ": roster, schedule and bracket";
     }
     $("nav-staff").hidden = !(on && s.is_admin);
   }
