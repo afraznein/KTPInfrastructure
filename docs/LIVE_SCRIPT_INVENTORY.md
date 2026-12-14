@@ -302,6 +302,18 @@ left by `nginx-lan-invite-mask.patch` (#1200) and stays DRIFT, because certbot e
 New rows (3): the `ktp-lan-traffic.service` OnFailure drop-in,
 `/etc/logrotate.d/ktp-mysql-slow-log`, and `/etc/apt/apt.conf.d/52ktp-unattended-mysql-blacklist`.
 
+## Rows re-pinned by a host read, 2026-12-14 (afternoon)
+
+After the CI install of `ktp-fastdl-indexes.py` from `711a254cb2` (#1207) at 14:59 ET and the
+`ktp-install` of `ktp-ac-retention.sh` from `562575f854` (#1208) at 16:26 ET, both files were hashed
+read-only with `md5sum` on the data server. Controls: a nonexistent path under `/opt/lan-web/app`
+reported missing, and `/etc/hostname` hashed. Each live md5 equals the blob at the last commit to touch
+that path and is the newest line for it in the box's install ledger, so both rows drop `SUPERSEDED`.
+
+The lan-web deploy from `562575f854` (#1209) changed `app/static/chrome.css` and
+`app/templates/_site_header.html`. Neither has a row (static files and templates are not inventoried),
+so nothing here moved for it.
+
 ## Data server
 
 DRIFT 1, TEMPLATED 1, EXTERNAL 5, MATCH 212 (11 of them RETIRED).
@@ -437,7 +449,7 @@ DRIFT 1, TEMPLATED 1, EXTERNAL 5, MATCH 212 (11 of them RETIRED).
 - `/usr/local/bin/hlstatsx-ingest-monitor.py` `ebf48dfe` = `KTPInfrastructure:scripts/hlstatsx-ingest-monitor.py` @ `c66e0bf2f9` (installed 2026-12-06, read 2026-12-06)
 - `/usr/local/bin/hltv-demo-renamer.py` `63096d0a` = `KTPInfrastructure:scripts/hltv-demo-renamer.py` @ `4da22aac7b` (installed 2026-12-10 12:41 ET by `ktp-install` from `a461f5e1b3`, read 2026-12-11)
 - `/usr/local/bin/hltv-restart-all.sh` `976d7a7c` = `KTPInfrastructure:scripts/hltv-restart-all.sh` @ `0d56bb8235` (installed 2026-12-05, read 2026-12-06)
-- `/usr/local/bin/ktp-ac-retention.sh` `bd778bbd` = `KTPInfrastructure:scripts/ktp-ac-retention.sh` @ `4ce616e005` (installed 2026-12-14 13:06 ET by `ktp-install` from `a3d385628f`, read the same day) SUPERSEDED by #1208 (telemetry retention sweep) until the next install and a read on the host
+- `/usr/local/bin/ktp-ac-retention.sh` `4e143f3d` = `KTPInfrastructure:scripts/ktp-ac-retention.sh` @ `0a6ea7cd4a` (installed 2026-12-14 16:26 ET by `ktp-install` from `562575f854`, read the same day)
 - `/usr/local/bin/ktp-alert-routing.sh` `b0a0dd5b` = `KTPInfrastructure:scripts/ktp-alert-routing.sh` @ `90bbe10713`
 - `/usr/local/bin/ktp-backup-watchdog.sh` `2f022674` = `KTPInfrastructure:scripts/ktp-backup-watchdog.sh` @ `378333a881` (installed 2026-12-11 from `4506329c96` via ktp-install, read 2026-12-11)
 - `/usr/local/bin/ktp-corpus-integrity-guard` `244671a3` = `KTPInfrastructure:scripts/ktp-corpus-integrity-guard.sh` @ `e293313d56`
@@ -449,7 +461,7 @@ DRIFT 1, TEMPLATED 1, EXTERNAL 5, MATCH 212 (11 of them RETIRED).
 - `/usr/local/bin/ktp-demo-offsite.sh` `7bfe04b2` = `KTPInfrastructure:scripts/ktp-demo-offsite.sh` @ `465c4e32dd`
 - `/usr/local/bin/ktp-demo-publish.sh` `cb828ec5` = `KTPInfrastructure:scripts/ktp-demo-publish.sh` @ `0d56bb8235` (installed 2026-12-05, read 2026-12-06)
 - `/usr/local/bin/ktp-demo-retention.sh` `84286a2e` = `KTPInfrastructure:scripts/ktp-demo-retention.sh` @ `3488de1acc`
-- `/usr/local/bin/ktp-fastdl-indexes.py` `e1588840` = `KTPInfrastructure:scripts/ktp-fastdl-indexes.py` @ `b2fc748ab1` SUPERSEDED by #1207 (season archive folders) until the next install and a read on the host
+- `/usr/local/bin/ktp-fastdl-indexes.py` `dadf4958` = `KTPInfrastructure:scripts/ktp-fastdl-indexes.py` @ `a1af7a3dbb` (installed 2026-12-14 14:59 ET by the CI install path from `711a254cb2`, read the same day)
 - `/usr/local/bin/ktp-fastdl-prune-configs.sh` `1b2ba512` = `KTPInfrastructure:scripts/ktp-fastdl-prune-configs.sh` @ `e471b192dd`
 - `/usr/local/bin/ktp-hitreg-score.sh` `94895481` = `KTPInfrastructure:scripts/ktp-hitreg-score.sh` @ `0d56bb8235` (installed 2026-12-05, read 2026-12-06)
 - `/usr/local/bin/ktp-hltv-api-drift-guard` `e7671880` = `KTPInfrastructure:scripts/ktp-hltv-api-drift-guard.sh` @ `0d56bb8235` (installed 2026-12-05, read 2026-12-06)
