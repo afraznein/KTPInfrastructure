@@ -13,8 +13,12 @@ day to the insights file the lan-web staff page reads:
 What it never writes: an address, a user agent, a query string, or any path
 below its first segment (so no invite token, match key or team id). A visitor is
 an address + user-agent pair for one day, held in memory as a keyed hash whose
-key is made at start and discarded at exit. Anyone who loaded /admin on a day is
-dropped from that day entirely, public pages included.
+key is made at start and discarded at exit. Anyone who was served a staff page
+on a day is dropped from that day entirely, public pages included. Served means
+what lan-web answers a signed-in staff member: a GET or HEAD answered 200 or 304,
+or a POST answered 303. A refused request is not staff: a scanner's 404 on
+/admin/.env, the signed-out 303 to /login, the 403 for a signed-in non-staff
+account, and nginx's 301 from the www host. Those count like any other request.
 
 Each run rewrites every day the logs still cover except the oldest (its first
 hours may already have rotated away) and today (not over yet); older days in
@@ -80,6 +84,16 @@ REFERRER_HOSTS = {"ktpleague.gg": "ktpleague", "discord.com": "discord",
 
 def is_admin(path: str) -> bool:
     return path == "/admin" or path.startswith("/admin/")
+
+
+def served_staff_page(method: str, path: str, status: int) -> bool:
+    """lan-web gives a non-staff caller a 303 to /login only on GET, and every staff
+    POST handler checks staff before it redirects, so these answers need a staff session."""
+    if not is_admin(path):
+        return False
+    if method in ("GET", "HEAD"):
+        return status in (200, 304)
+    return method == "POST" and status == 303
 
 
 def page_group(path: str) -> str | None:
@@ -199,7 +213,7 @@ class Tally:
             self.health[day]["bot_requests"] += 1
             return
         who = self.visitor(m["addr"], ua)
-        if is_admin(path):
+        if served_staff_page(m["method"], path, status):
             self.admin[day].add(who)
             return
         self.visits[day][who].append((m["method"], path, status, m["src"], m["ref"]))
