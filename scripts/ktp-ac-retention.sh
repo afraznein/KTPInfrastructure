@@ -26,6 +26,9 @@
 #   5. ktp_net_intervals identity: the per-interval worst-player name columns
 #      set to NULL on rows older than the same NET_IDENTITY_RETENTION_DAYS. The
 #      interval metrics and the *_slot columns stay; only the names age out.
+#      Bounded below by NET_INTERVALS_FLOOR, written after each completed sweep:
+#      no index covers the twelve name columns, so an unbounded sweep re-reads
+#      every already-blanked row past the horizon, every night.
 #   6. ktp_net_clients and ktp_client_settings identity: name + steam_id blanked
 #      past the same horizon, sweep 4's shape exactly (KTPProfileAggregator
 #      sql/2026-10-19-001). Each is guarded on the table existing -- the DDL is
@@ -62,6 +65,11 @@ BATCH_SIZE="${BATCH_SIZE:-10000}"
 # Touched only after every sweep finished. The log's mtime moves on a run that
 # aborts too, so it cannot say the sweep succeeded.
 AC_RETENTION_STAMP="${AC_RETENTION_STAMP:-/var/lib/ktp-ac-retention/last-success}"
+# Where the last completed sweep 5 says the next one may start. Rows are written within
+# minutes of their ts (tail-window replays only), so nothing new lands below it. A backfill
+# of old logs would: run once with NET_INTERVALS_FULL_SWEEP=1 after one.
+NET_INTERVALS_FLOOR="${NET_INTERVALS_FLOOR:-$(dirname "$AC_RETENTION_STAMP")/net-intervals-floor}"
+NET_INTERVALS_FULL_SWEEP="${NET_INTERVALS_FULL_SWEEP:-0}"
 DRY_RUN="${DRY_RUN:-0}"
 # Only an exact 0 deletes: DRY_RUN=true or DRY_RUN=yes must never read as "go".
 case "$DRY_RUN" in 0|1) ;; *) echo "DRY_RUN must be 0 or 1, got '$DRY_RUN'; refusing" >&2; exit 2 ;; esac
@@ -122,7 +130,17 @@ for c in $NET_INTERVAL_NAME_COLUMNS; do
     net_interval_set="${net_interval_set:+$net_interval_set, }$c = NULL"
     net_interval_named="${net_interval_named:+$net_interval_named OR }$c IS NOT NULL"
 done
+# A floor that is missing or not a plain DATETIME means a full sweep, never a guess.
+net_interval_floor=""
+if [ "$NET_INTERVALS_FULL_SWEEP" != "1" ] && [ -f "$NET_INTERVALS_FLOOR" ]; then
+    net_interval_floor=$(head -c 64 "$NET_INTERVALS_FLOOR" | tr -d '\n')
+    if ! [[ "$net_interval_floor" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}\ [0-9]{2}:[0-9]{2}:[0-9]{2}$ ]]; then
+        echo "[$(ts)] ac-retention: WARN ignoring unreadable floor in $NET_INTERVALS_FLOOR; full net_intervals sweep" >&2
+        net_interval_floor=""
+    fi
+fi
 net_interval_where="ts < NOW() - INTERVAL ${NET_IDENTITY_RETENTION_DAYS} DAY AND (${net_interval_named})"
+[ -n "$net_interval_floor" ] && net_interval_where="ts >= '${net_interval_floor}' AND ${net_interval_where}"
 
 # The per-client slice and the declared-settings tables carry the same two identity
 # columns as ktp_net_sessions and take the same predicate. They are created by an
@@ -237,8 +255,13 @@ batched_write "session_tokens"  "DELETE FROM ktp_ac_session_tokens  WHERE expire
 if [ "${NET_IDENTITY_RETENTION_DAYS}" -gt 0 ]; then
     batched_write "net_sessions identity" \
         "UPDATE ktp_net_sessions SET name = '', steam_id = '' WHERE ${net_identity_where}" blanked
+    # Read before the sweep and a day wider than the horizon, so the next run's range
+    # overlaps this one rather than meeting it at a NOW() that moved during the batches.
+    next_floor=$(mysql hlstatsx -N -e "SELECT NOW() - INTERVAL $((NET_IDENTITY_RETENTION_DAYS + 1)) DAY")
     batched_write "net_intervals identity" \
         "UPDATE ktp_net_intervals SET ${net_interval_set} WHERE ${net_interval_where}" blanked
+    mkdir -p "$(dirname "$NET_INTERVALS_FLOOR")"
+    printf '%s\n' "$next_floor" > "$NET_INTERVALS_FLOOR"
     for t in $NET_CLIENT_TABLES; do
         if table_present "$t"; then
             batched_write "${t#ktp_} identity" \
