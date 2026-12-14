@@ -13,6 +13,10 @@ Two very different trees:
 
 LAN-PHILLY2026 is skipped -- it has its own generator that knows the team names.
 
+/demos/S<n>-ARCHIVE/<SRV>/<TYPE>/ is a past season's official demos, kept permanently (.noprune).
+Each archive gets its own index, server and type pages one level deeper, a "Season archives"
+section on /demos, and its demos join the archive search and players.html like any other.
+
 The demo archive also gets /demos/players.html, a SteamID/name lookup joined from
 hlstatsx.ktp_match_players. It is the only part that touches a database, so it is the only
 part allowed to be missing: if the read fails the page is removed and everything else is
@@ -640,13 +644,33 @@ out.append((FASTDL + "/dod/index.html",
                  "connect, so joining a server never means hunting for a map pack.")))
 
 # ---------------------------------------------------------------- /demos fleet
-servers = sorted(d for d in os.listdir(DEMOS) if os.path.isdir(DEMOS + "/" + d))
-by_city = collections.OrderedDict()
-for s in servers:
-    if s in SKIP:
-        continue
-    m = re.match(r"([A-Z]+)\d+$", s)
-    by_city.setdefault(CITY.get(m.group(1), "Other") if m else "Other", []).append(s)
+# A past season's official demos move, whole, from <SRV>/ktp/ to S<n>-ARCHIVE/<SRV>/ktp/ and carry
+# a .noprune marker. Treated as a server, an archive rendered "types" named ATL1, NY1... with no
+# demos in them, and none of its demos reached the archive search or players.html.
+ARCHIVE_RE = re.compile(r"S(\d+)-ARCHIVE")
+top_dirs = sorted(d for d in os.listdir(DEMOS) if os.path.isdir(DEMOS + "/" + d))
+# Newest season first; numerically, so S10 sorts above S9.
+archives = [d for _, d in sorted(((int(m.group(1)), d) for d in top_dirs
+                                   for m in [ARCHIVE_RE.fullmatch(d)] if m), reverse=True)]
+servers = [d for d in top_dirs if d not in SKIP and d not in archives]
+
+
+def by_city(names):
+    groups = collections.OrderedDict()
+    for s in names:
+        m = re.match(r"([A-Z]+)\d+$", s)
+        groups.setdefault(CITY.get(m.group(1), "Other") if m else "Other", []).append(s)
+    return groups
+
+
+def subdirs(p):
+    return sorted(d for d in os.listdir(p) if os.path.isdir(p + "/" + d))
+
+
+def season_of(archive):
+    """'10' for S10-ARCHIVE, None for a live server tree."""
+    return ARCHIVE_RE.fullmatch(archive).group(1) if archive else None
+
 
 # The box runs America/New_York, so localtime() is already league time. "ET" and
 # not "EST": half the archive is recorded in EDT, and stamping those EST is just
@@ -746,36 +770,86 @@ if os.path.isdir(lan):
                            + str(count_dems(lan)) + ' demos &middot; kept indefinitely</div>',
                            "LAN-PHILLY2026/", "wsdod philly 2026 lan event archive")
                     + '</div>')
-for city, srvs in by_city.items():
+for city, srvs in by_city(servers).items():
     sections.append('<h2>' + city + '</h2><div class="row2">' + "".join(
         card('<div class="t">' + s + '</div><div class="d">'
              + str(count_dems(DEMOS + "/" + s)) + ' demos</div>', s + "/", city, s)
         for s in srvs) + '</div>')
+if archives:
+    sections.append('<h2>Season archives</h2><div class="row2">' + "".join(
+        card('<div class="t">Season ' + season_of(a) + '</div><div class="d">'
+             + str(count_dems(DEMOS + "/" + a)) + ' demos &middot; '
+             + str(len(subdirs(DEMOS + "/" + a))) + ' servers &middot; kept permanently</div>',
+             a + "/", "season archive s" + season_of(a))
+        for a in archives) + '</div>')
 body = ('<div class="crumb"><a href="/">fastdl</a> / demos</div>'
         '<h1>Demo <span class="accent">archive</span></h1>'
         '<p class="lede">Every match HLTV records across the 24-server fleet, sorted by server and '
         'match type. <b>League and draft matches are kept 180 days; pickups and scrims 90.</b> '
-        'Download one before it ages out.</p>' + PLAYER_LINK_SLOT + SEARCH
+        'Download one before it ages out.'
+        + (' Past seasons\' official matches are kept permanently in the season archives.'
+           if archives else '')
+        + '</p>' + PLAYER_LINK_SLOT + SEARCH
         + '<div id="gs" hidden></div>' + "".join(sections))
 demos_index_body = body          # written after the loop below, which fills GLOBAL_INDEX
 GLOBAL_INDEX = []                # [search key, href, title, meta] per demo file
+WHAT = "Every competitive match on the KTP fleet, recorded by HLTV."
+
+
+def crumbs(archive, s=None, t=None):
+    parts = ['<a href="/">fastdl</a>', '<a href="/demos/">demos</a>']
+    trail = [x for x in (archive, s, t) if x]
+    for i, x in enumerate(trail):
+        last = i == len(trail) - 1
+        parts.append(x if last else
+                     '<a href="/demos/' + "/".join(trail[:i + 1]) + '/">' + x + '</a>')
+    return '<div class="crumb">' + " / ".join(parts) + '</div>'
+
+
+# ---------------------------------------------------------------- season archive index
+for a in archives:
+    n = season_of(a)
+    srvs = subdirs(DEMOS + "/" + a)
+    body = (crumbs(a) + '<h1>Season ' + n + ' <span class="accent">archive</span></h1>'
+            '<p class="lede">Official matches from Season ' + n + ', by the server they were '
+            'played on. <b>Kept permanently</b> &mdash; these never age out.</p>'
+            + SEARCH + "".join(
+              '<h2>' + city + '</h2><div class="row2">' + "".join(
+                card('<div class="t">' + s + '</div><div class="d">'
+                     + str(count_dems(DEMOS + "/" + a + "/" + s)) + ' demos</div>',
+                     s + "/", city, s, "s" + n)
+                for s in ss) + '</div>'
+              for city, ss in by_city(srvs).items()))
+    out.append((DEMOS + "/" + a + "/index.html",
+                page("KTP demos — Season " + n + " archive", "Demo Archive", body, WHAT)))
+
 
 # ---------------------------------------------------------------- per server / per type
-for s in servers:
-    if s in SKIP:
-        continue
-    sp = DEMOS + "/" + s
-    types = sorted(t for t in os.listdir(sp) if os.path.isdir(sp + "/" + t))
-    body = ('<div class="crumb"><a href="/">fastdl</a> / <a href="/demos/">demos</a> / ' + s + '</div>'
-            '<h1>' + s + ' <span class="accent">demos</span></h1>'
-            '<p class="lede">Recorded matches on ' + s + ', by match type.</p>'
+def server_pages(archive, s):
+    """A server's page and one page per match type; feeds GLOBAL_INDEX.
+
+    `archive` is '' for a live server, else the season folder the server sits in.
+    """
+    n = season_of(archive)
+    rel = (archive + "/" if archive else "") + s
+    sp = DEMOS + "/" + rel
+    label = ("S" + n + " " + s) if n else s
+    extra = ["s" + n, "season " + n, "archive"] if n else []
+
+    def kept(t):
+        return "permanently" if n else RETENTION.get(t, "90 days")
+
+    types = subdirs(sp)
+    body = (crumbs(archive, s) +
+            '<h1>' + label + ' <span class="accent">demos</span></h1>'
+            '<p class="lede">' + ('Season ' + n + ' matches' if n else 'Recorded matches')
+            + ' on ' + s + ', by match type.</p>'
             + SEARCH + '<div class="row2">' + "".join(
               card('<div class="t">' + html.escape(TYPE_LABEL.get(t, t))
                    + '</div><div class="d">' + str(count_dems(sp + "/" + t))
-                   + ' demos &middot; kept ' + RETENTION.get(t, "90 days") + '</div>',
-                   t + "/", t, s) for t in types) + '</div>')
-    out.append((sp + "/index.html", page("KTP demos — " + s, "Demo Archive", body,
-                "Every competitive match on the KTP fleet, recorded by HLTV.")))
+                   + ' demos &middot; kept ' + kept(t) + '</div>',
+                   t + "/", t, s, *extra) for t in types) + '</div>')
+    out.append((sp + "/index.html", page("KTP demos — " + label, "Demo Archive", body, WHAT)))
 
     for t in types:
         tp = sp + "/" + t
@@ -806,10 +880,11 @@ for s in servers:
                 # same things a person would type: server, map, match id, date.
                 mapname = mp.group(1) if mp else ""
                 GLOBAL_INDEX.append([
-                    " ".join((s, t, TYPE_LABEL.get(t, t), mid, mapname, rec, f)).lower(),
-                    html.escape("/demos/%s/%s/%s" % (s, t, f), quote=True),
-                    html.escape("%s — %s" % (s, mapname or mid)),
-                    html.escape("%s · %s · %s" % (TYPE_LABEL.get(t, t), rec or "date unknown", lbl)),
+                    " ".join([s, t, TYPE_LABEL.get(t, t), mid, mapname, rec, f] + extra).lower(),
+                    html.escape("/demos/%s/%s/%s" % (rel, t, f), quote=True),
+                    html.escape("%s — %s" % (label, mapname or mid)),
+                    html.escape(("Season %s archive · " % n if n else "")
+                                + "%s · %s · %s" % (TYPE_LABEL.get(t, t), rec or "date unknown", lbl)),
                     rec_key(f),      # sort field only; stripped before embedding
                     demo_match_key(f),   # player-lookup join key; also stripped
                 ])
@@ -820,18 +895,26 @@ for s in servers:
                      + '</span></div><div class="files">' + "".join(chips) + '</div>')
             # everything on the card, plus what is true but not shown: the other
             # date spellings, the server and the match type
-            key = searchable(inner, *(when_keys + [s, t, TYPE_LABEL.get(t, t)]))
+            key = searchable(inner, *(when_keys + [s, t, TYPE_LABEL.get(t, t)] + extra))
             cards.append('<div class="match" data-s="' + html.escape(key, quote=True)
                          + '">' + inner + '</div>')
-        body = ('<div class="crumb"><a href="/">fastdl</a> / <a href="/demos/">demos</a> / '
-                '<a href="/demos/' + s + '/">' + s + '</a> / ' + t + '</div>'
-                '<h1>' + s + ' &mdash; <span class="accent">'
+        body = (crumbs(archive, s, t) +
+                '<h1>' + label + ' &mdash; <span class="accent">'
                 + html.escape(TYPE_LABEL.get(t, t)) + '</span></h1>'
                 '<p class="lede">' + str(len(files)) + ' demos in ' + str(len(groups))
-                + ' matches. Kept ' + RETENTION.get(t, "90 days")
-                + ' from recording, then deleted.</p>' + SEARCH + "".join(cards))
-        out.append((tp + "/index.html", page("KTP demos — " + s + " " + t, "Demo Archive", body,
-                    "Every competitive match on the KTP fleet, recorded by HLTV.")))
+                + ' matches. '
+                + ('Kept permanently as part of the Season ' + n + ' archive.' if n else
+                   'Kept ' + kept(t) + ' from recording, then deleted.')
+                + '</p>' + SEARCH + "".join(cards))
+        out.append((tp + "/index.html", page("KTP demos — " + label + " " + t, "Demo Archive",
+                                             body, WHAT)))
+
+
+for s in servers:
+    server_pages("", s)
+for a in archives:
+    for s in subdirs(DEMOS + "/" + a):
+        server_pages(a, s)
 
 # Written here, not where its body was built: the whole-archive index is only
 # complete once every server/type has been walked. Newest first, so a capped
