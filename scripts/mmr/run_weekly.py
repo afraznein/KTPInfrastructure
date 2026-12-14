@@ -446,8 +446,8 @@ def challengers(matches, holdout_n, division_seed=None):
 
     Variants vary `damping` as well as beta. Beta is the predicted spread; it moves
     log-loss by ~0.002 here, which is why every openskill arm used to land on top of
-    the others. The damping constant is what actually binds, and it was fitted when
-    the season was nine matches long.
+    the others. The damping constant is what actually binds; k=6, the value it
+    replaced, stays as an arm so the digest keeps reporting the gap to it.
 
     `division_seed` is applied to any variant that can take it, because production
     seeds by division -- an unseeded champion in this table is not the champion that
@@ -464,7 +464,7 @@ def challengers(matches, holdout_n, division_seed=None):
         train_n = WALK_FORWARD_BURN_IN
     variants = {
         CHAMPION: L.OpenSkill,
-        "openskill damping k=2": lambda: L.OpenSkill(damping=2.0),
+        "openskill damping k=6": lambda: L.OpenSkill(damping=6.0),
         "openskill damping k=12": lambda: L.OpenSkill(damping=12.0),
         "openskill beta x1.5": lambda: L.OpenSkill(beta=25 / 6 * 1.5),
         "openskill beta x2": lambda: L.OpenSkill(beta=25 / 6 * 2),
