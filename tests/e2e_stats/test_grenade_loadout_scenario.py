@@ -129,6 +129,61 @@ def test_leg_c_without_end_is_pipeline():
     assert g.judge_leg(body, "c")["status"] == "pipeline"
 
 
+# Verbatim from Lane B run 48629629565 (lane-b-e2e.log): the drive's %.2f logged
+# the 0.5 s control as offset=0.49.
+_RUN_48629629565 = [
+    "L 12/10/2026 - 19:58:30: [KTPGrenadeDrive.amxx] [GD] BEGIN leg=c samples=4 read_after=1.00 bot=1",
+    "L 12/10/2026 - 19:58:41: [KTPGrenadeDrive.amxx] [GD] WRITE leg=c sample=0 offset=0.00 since_spawn=0.000 before=0 target=1 ok=1",
+    "L 12/10/2026 - 19:58:42: [KTPGrenadeDrive.amxx] [GD] SAMPLE leg=c sample=0 offset=0.00 since_spawn=1.055 before=0 target=1 ammo=1 stuck=1",
+    "L 12/10/2026 - 19:58:53: [KTPGrenadeDrive.amxx] [GD] WRITE leg=c sample=1 offset=-1.00 since_spawn=-0.001 before=1 target=2 ok=1",
+    "L 12/10/2026 - 19:58:54: [KTPGrenadeDrive.amxx] [GD] SAMPLE leg=c sample=1 offset=-1.00 since_spawn=1.019 before=1 target=2 ammo=2 stuck=1",
+    "L 12/10/2026 - 19:59:05: [KTPGrenadeDrive.amxx] [GD] WRITE leg=c sample=2 offset=0.10 since_spawn=0.173 before=2 target=1 ok=1",
+    "L 12/10/2026 - 19:59:06: [KTPGrenadeDrive.amxx] [GD] SAMPLE leg=c sample=2 offset=0.10 since_spawn=1.179 before=2 target=1 ammo=1 stuck=1",
+    "L 12/10/2026 - 19:59:17: [KTPGrenadeDrive.amxx] [GD] WRITE leg=c sample=3 offset=0.49 since_spawn=0.541 before=1 target=2 ok=1",
+    "L 12/10/2026 - 19:59:18: [KTPGrenadeDrive.amxx] [GD] SAMPLE leg=c sample=3 offset=0.49 since_spawn=1.547 before=1 target=2 ammo=2 stuck=1",
+    "L 12/10/2026 - 19:59:18: [KTPGrenadeDrive.amxx] [GD] END leg=c",
+]
+
+
+def test_leg_c_real_run_with_truncated_control_offset_is_ok():
+    v = g.judge_leg("\n".join(_RUN_48629629565), "c")
+    assert v["status"] == "ok", v["detail"]
+    assert v["shortest_sticking"] == "spawn frame"
+    assert "0.5 s sticks" in v["detail"]
+    assert [s["offset"] for s in v["samples"]] == list(g.C_OFFSETS)
+
+
+def test_leg_c_real_run_missing_a_sample_is_not_exercised():
+    for idx in range(4):
+        body = "\n".join(l for l in _RUN_48629629565
+                         if f"SAMPLE leg=c sample={idx} " not in l)
+        v = g.judge_leg(body, "c")
+        assert v["status"] == "not_exercised", idx
+        assert "3 of 4 samples" in v["detail"]
+
+
+def test_leg_c_real_run_sample_that_did_not_stick_is_reported_lost():
+    body = "\n".join(_RUN_48629629565).replace(
+        "sample=0 offset=0.00 since_spawn=1.055 before=0 target=1 ammo=1 stuck=1",
+        "sample=0 offset=0.00 since_spawn=1.055 before=0 target=1 ammo=0 stuck=0")
+    v = g.judge_leg(body, "c")
+    assert v["status"] == "ok"
+    assert "spawn frame lost" in v["detail"]
+    assert v["shortest_sticking"] == "next frame"
+
+
+def test_leg_c_real_run_control_lost_is_regression():
+    body = "\n".join(_RUN_48629629565).replace("ammo=2 stuck=1\nL 12/10/2026 - 19:59:18: [KTPGrenadeDrive.amxx] [GD] END",
+                                              "ammo=1 stuck=0\nL 12/10/2026 - 19:59:18: [KTPGrenadeDrive.amxx] [GD] END")
+    assert "stuck=0" in body
+    assert g.judge_leg(body, "c")["status"] == "regression"
+
+
+def test_leg_c_offset_far_from_its_slot_is_not_exercised():
+    body = "\n".join(_RUN_48629629565).replace("sample=2 offset=0.10", "sample=2 offset=0.30")
+    assert g.judge_leg(body, "c")["status"] == "not_exercised"
+
+
 def test_run_drives_all_three_legs(monkeypatch, tmp_path):
     seen = []
     monkeypatch.setattr(g, "_run_leg", lambda h, p, leg: seen.append(leg) or g._leg(leg, "ok", ""))

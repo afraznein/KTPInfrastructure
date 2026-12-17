@@ -1,6 +1,7 @@
-"""Free agents and SteamID check for staff: one stacked row per listing with its
-place control inside it, a result line after placing, the typed SteamIDs first,
-and SteamID check reachable from every staff page."""
+"""Free agents and the SteamID check for staff: one stacked row per listing with its
+place control inside it, a result line after placing, the typed SteamIDs first.
+The check is the "Unknown to the league" tab of Player identity (ruled 2026-12-14,
+reversing the 12-09 ruling that gave it its own sidebar line)."""
 import re
 from dataclasses import replace
 
@@ -78,7 +79,7 @@ def test_removing_shows_a_result_line(client, sdb, listed):
 
 
 def test_no_inline_styles_and_no_old_names():
-    for name in ("admin_free_agents.html", "admin_steam_check.html"):
+    for name in ("admin_free_agents.html", "admin_identity.html"):
         html = src(name)
         assert html.count("style=") == 0
         assert "Event control" not in html
@@ -101,33 +102,63 @@ def _p(pid, name, verified):
             "steam_id64": "765", "steam_verified_at": "2027-01-01" if verified else None, "lan": []}
 
 
-def test_the_check_is_named_for_the_sidebar_and_says_all_known(client, sdb, cfg, monkeypatch):
+def test_the_check_is_a_tab_of_player_identity_and_says_all_known(client, sdb, cfg, monkeypatch):
     _check(monkeypatch)
     sign_in(client, ADMIN, "staff")
-    html = client.get("/admin/registration/steam-check").text
-    assert re.search(r'<h1 class="chapter-title">SteamID check</h1>', html)
+    html = client.get("/admin/identity?view=check").text
+    assert re.search(r'<h1 class="chapter-title">Player identity</h1>', html)
+    assert re.search(r'class="on" aria-current="page">Unknown to the league</a>', html)
     assert "Every rostered SteamID is known to the league" in html
 
 
 def test_typed_ids_come_first_and_the_name_is_the_link(client, sdb, cfg, monkeypatch):
     _check(monkeypatch, unknown=[_p(1, "proven_pat", True), _p(2, "typed_ted", False)])
     sign_in(client, ADMIN, "staff")
-    html = client.get("/admin/registration/steam-check").text
+    html = client.get("/admin/identity?view=check").text
     assert "2 of 3 rostered players are not known to the league. Check the typed ones first." in html
     assert html.index("typed_ted") < html.index("proven_pat")
     assert re.search(r'<a href="[^"]*/admin/identity/player/2">typed_ted</a>', html)
     assert ">identity</a>" not in html
 
 
-def test_every_staff_page_links_the_steamid_check(client, sdb, cfg):
+def test_every_staff_page_reaches_the_check_through_player_identity(client, sdb, cfg):
     sign_in(client, ADMIN, "staff")
     for path in ("/admin/free-agents", "/admin/registration", "/admin/rosters"):
         html = client.get(path).text
         side = html[html.index('<nav class="staffnav"'):html.index("</nav>", html.index('<nav class="staffnav"'))]
-        assert ">SteamID check</a>" in side, path
+        assert ">Player identity</a>" in side, path
+        assert "SteamID check" not in side and "steam-check" not in side, path
 
 
-def test_the_sidebar_lists_the_check_under_people():
+def test_the_sidebar_has_no_check_line_and_people_keeps_identity():
     base = src("admin_base.html")
-    people = base[base.index('<span class="tag">People</span>'):base.index('<span class="tag">Records</span>')]
-    assert "staff('admin_steam_check', 'SteamID check')" in people
+    people = base[base.index('<span class="tag">People</span>'):base.index('<span class="tag">Records and checks</span>')]
+    assert "staff('admin_identity', 'Player identity')" in people
+    assert "admin_steam_check" not in base
+
+
+def test_registration_links_the_check_tab(client, sdb, cfg):
+    sign_in(client, ADMIN, "staff")
+    html = client.get("/admin/registration").text
+    assert '<a href="http://testserver/admin/identity?view=check">SteamID check</a>' in html
+
+
+def test_the_league_lookup_runs_only_on_the_check_tab(client, sdb, cfg, monkeypatch):
+    calls = []
+    _check(monkeypatch)
+    monkeypatch.setattr(steam_routes, "unknown_to_league", lambda: calls.append(1) or {
+        "total": 0, "unknown": [], "unchecked": [], "unreadable": []})
+    sign_in(client, ADMIN, "staff")
+    html = client.get("/admin/identity").text
+    assert calls == [] and 'aria-current="page">Search</a>' in html
+    assert 'id="identity-q"' in html
+    html = client.get("/admin/identity?view=check").text
+    assert calls == [1] and 'id="identity-q"' not in html      # control: the tab did ask
+
+
+def test_the_old_check_url_redirects_to_the_tab(client, sdb, cfg, monkeypatch):
+    _check(monkeypatch)
+    sign_in(client, ADMIN, "staff")
+    r = client.get("/admin/registration/steam-check", follow_redirects=False)
+    assert r.status_code == 302
+    assert r.headers["location"] == "http://testserver/admin/identity?view=check"

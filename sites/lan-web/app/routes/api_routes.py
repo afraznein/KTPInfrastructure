@@ -174,7 +174,7 @@ def _removal_message(request: Request, photo: dict, su: dict, reason: str) -> st
         f"From: {notify.md(su['discord_name'] or 'unknown')} (discord {su['discord_id']})",
         f"Reason: {notify.md(reason) or '(none given)'}",
         f"When: {common.now_local()}",
-        f"Queue: {common.outbound_url(request, 'photo_requests')}",
+        f"Queue: {common.outbound_url(request, 'gallery')}#takedowns",
     ]
     return "\n".join(lines)
 

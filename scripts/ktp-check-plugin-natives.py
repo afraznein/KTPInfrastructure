@@ -25,6 +25,15 @@ references is resolvable here by demonstration. What this reports is the natives
 the incoming build adds and the host cannot supply -- which is the only set that
 can turn a working plugin into `ps_bad_load`.
 
+The baseline cannot cover a core native the incoming build is the FIRST to call.
+`strtolower` was that case: the linker tail-merged its literal into
+`mb_strtolower\0`, so no token equals it, and FileChecker 2.12 was the first
+plugin under that basename to call it. So a name still missing after the tokens
+and the baseline is looked up in the modules' AMX_NATIVE_INFO tables, read with
+their relocations from each `.so` (`registered_natives`). A name counts there
+only where a {name, function} entry in a {NULL, NULL}-terminated array points at
+it -- mid-string is fine, which is exactly the tail-merged case.
+
 That makes the live artifact a required control, not a convenience: an instance
 with no live copy of the basename is reported as untrustworthy rather than clean.
 
@@ -41,6 +50,7 @@ broken probe -- never as a finding.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import os
 import posixpath
 import re
@@ -118,6 +128,159 @@ def module_tokens(path):
     return {t.decode("ascii") for t in _IDENT_RUN.findall(data) if _IDENT_OK.match(t)}
 
 
+_R_386_32, _R_386_RELATIVE = 1, 8
+_SHF_WRITE, _SHF_ALLOC, _SHF_EXECINSTR = 1, 2, 4
+_SHT_PROGBITS, _SHT_DYNSYM, _SHT_NOBITS, _SHT_REL = 1, 11, 8, 9
+_NAME_OK = re.compile(rb"[A-Za-z_][A-Za-z0-9_]*\Z")
+
+
+def registered_natives(path):
+    """Native names an i386 module registers, read from its AMX_NATIVE_INFO arrays.
+
+    The token set misses a native whose name the linker tail-merged into a longer
+    literal: `strtolower` lives only as the tail of `mb_strtolower\\0`, so no token
+    equals it. The registration table still points at it, mid-string. So: every
+    run of {name, function} pointer pairs in a writable data section, closed by a
+    {NULL, NULL} entry, where name is an identifier string in a read-only section
+    and function lands in code. Pointers are read through the REL relocations, as
+    the loader would. Anything that is not a little-endian ELF32 yields nothing,
+    which leaves a missing native missing -- the safe direction.
+    """
+    try:
+        with open(path, "rb") as fh:
+            return _registered_natives_safe(fh.read())
+    except OSError:
+        return set()
+
+
+def _registered_natives(data):
+    if data[:4] != b"\x7fELF" or data[4] != 1 or data[5] != 1:
+        return set()
+    shoff, = struct.unpack_from("<I", data, 0x20)
+    shentsize, shnum = struct.unpack_from("<HH", data, 0x2E)
+    secs = [struct.unpack_from("<10I", data, shoff + i * shentsize) for i in range(shnum)]
+    # (name, type, flags, addr, offset, size, link, info, align, entsize)
+    mapped = [s for s in secs if s[2] & _SHF_ALLOC and s[1] != _SHT_NOBITS and s[5]]
+
+    def sec_of(v):
+        for s in mapped:
+            if s[3] <= v < s[3] + s[5]:
+                return s
+        return None
+
+    relocs = {}
+    for s in secs:
+        if s[1] != _SHT_REL or s[6] >= len(secs) or secs[s[6]][1] != _SHT_DYNSYM:
+            continue
+        symtab = secs[s[6]]
+        for o in range(s[4], s[4] + s[5] - 7, 8):
+            where, info = struct.unpack_from("<II", data, o)
+            rtype, sym = info & 0xFF, info >> 8
+            if rtype == _R_386_RELATIVE:
+                relocs[where] = 0
+            elif rtype == _R_386_32:
+                relocs[where] = struct.unpack_from("<I", data, symtab[4] + sym * 16 + 4)[0]
+
+    def word(v):
+        s = sec_of(v)
+        if s is None or v + 4 > s[3] + s[5]:
+            return None
+        w, = struct.unpack_from("<I", data, s[4] + v - s[3])
+        return (w + relocs.get(v, 0)) & 0xFFFFFFFF
+
+    def name_at(v):
+        s = sec_of(v)
+        if s is None or s[2] & (_SHF_WRITE | _SHF_EXECINSTR):
+            return None
+        o = s[4] + v - s[3]
+        end = data.find(b"\0", o, s[4] + s[5])
+        if end <= o or not _NAME_OK.match(data[o:end]):
+            return None
+        return data[o:end].decode("ascii")
+
+    def entry(v):
+        name, fn = word(v), word(v + 4)
+        if name is None or fn is None:
+            return None
+        code = sec_of(fn)
+        if code is None or not code[2] & _SHF_EXECINSTR:
+            return None
+        return name_at(name)
+
+    found = set()
+    for s in mapped:
+        if s[1] != _SHT_PROGBITS or s[2] & (_SHF_WRITE | _SHF_EXECINSTR) != _SHF_WRITE:
+            continue
+        lo, hi = s[3] + (-s[3] % 4), s[3] + s[5]
+        names = {v: entry(v) for v in range(lo, hi - 7, 4)}
+        for start in names:
+            if names[start] is None or names.get(start - 8) is not None:
+                continue
+            run, v = [], start
+            while names.get(v) is not None:
+                run.append(names[v])
+                v += 8
+            if v + 8 <= hi and word(v) == 0 and word(v + 4) == 0:
+                found.update(run)
+    return found
+
+
+_SO_LIST = (
+    'base="$HOME/@INST@/' + MODULE_ROOT + '"; '
+    'if [ -d "$base" ]; then ( cd "$base" && find . -name "*.so" -exec md5sum {} + ); fi; '
+    'echo KTPNG_SOLIST_DONE'
+)
+
+
+def instance_registered_natives(run, sftp, home, instance, cache):
+    """Union of `registered_natives` over every `.so` an instance loads from.
+
+    Each distinct module is downloaded once per `cache` (keyed by md5), and the
+    download is checked against the listed md5. Returns (names, error); on any
+    error the names are not to be trusted and the caller keeps the native missing.
+    """
+    out = run(_SO_LIST.replace("@INST@", instance))
+    if "KTPNG_SOLIST_DONE" not in out:
+        return set(), "module listing truncated"
+    names, count = set(), 0
+    for line in out.splitlines():
+        bits = line.split(None, 1)
+        if len(bits) != 2 or not re.fullmatch(r"[0-9a-f]{32}", bits[0]):
+            continue
+        md5, rel = bits[0], bits[1].strip().lstrip("*")  # md5sum's binary-mode marker
+        remote = posixpath.join(home, instance, MODULE_ROOT, posixpath.normpath(rel))
+        count += 1
+        if md5 not in cache:
+            fd, local = tempfile.mkstemp(prefix="ktpng-", suffix=".so")
+            os.close(fd)
+            try:
+                try:
+                    sftp.get(remote, local)
+                except IOError as exc:
+                    return set(), "download %s: %r" % (remote, exc)
+                with open(local, "rb") as fh:
+                    blob = fh.read()
+                if hashlib.md5(blob).hexdigest() != md5:
+                    return set(), "%s does not match its listed md5" % remote
+                cache[md5] = _registered_natives_safe(blob)
+            finally:
+                try:
+                    os.remove(local)
+                except OSError:
+                    pass
+        names |= cache[md5]
+    if not count:
+        return set(), "no modules listed"
+    return names, None
+
+
+def _registered_natives_safe(blob):
+    try:
+        return _registered_natives(blob)
+    except (struct.error, ValueError, IndexError):
+        return set()
+
+
 def provided_natives(run, instance):
     out = run(_PROBE.replace("@INST@", instance))
     if "KTPNG_NOINST" in out:
@@ -180,6 +343,70 @@ def _synth_amxx(names, defsize=8):
     return out + body
 
 
+def _synth_so(names, merged=None, strings=(), via_symbol=()):
+    """A minimal i386 ELF `.so` registering `names` in one AMX_NATIVE_INFO array.
+
+    `merged` maps a name to the longer literal the linker folded it into, so the
+    entry points mid-string and no NUL-delimited copy of the name exists.
+    `strings` are literals present but registered nowhere. Names in `via_symbol`
+    take their function pointer from an R_386_32 symbol relocation, the rest from
+    R_386_RELATIVE, as both appear in real modules.
+    """
+    merged = dict(merged or {})
+    rodata, where = b"\0", {}
+    for lit in list(dict.fromkeys(list(merged.values()) + list(strings))):
+        where[lit] = len(rodata)
+        rodata += lit.encode() + b"\0"
+    for n in names:
+        if n in merged:
+            lit = merged[n]
+            assert lit.endswith(n)
+            where[n] = where[lit] + len(lit) - len(n)
+        elif n not in where:
+            where[n] = len(rodata)
+            rodata += n.encode() + b"\0"
+    text = b"\xc3" * 16
+    ehdr, shent = 52, 40
+    ro_off = ehdr
+    tx_off = ro_off + len(rodata) + (-(ro_off + len(rodata)) % 4)
+    da_off = tx_off + len(text)
+    data_len = 8 * (len(names) + 1)
+    sym_off = da_off + data_len
+    rel_off = sym_off + 32
+    rels, data = [], bytearray(data_len)
+    for i, n in enumerate(names):
+        struct.pack_into("<I", data, 8 * i, ro_off + where[n])
+        rels.append(struct.pack("<II", da_off + 8 * i, _R_386_RELATIVE))
+        if n in via_symbol:
+            rels.append(struct.pack("<II", da_off + 8 * i + 4, (1 << 8) | _R_386_32))
+        else:
+            struct.pack_into("<I", data, 8 * i + 4, tx_off)
+            rels.append(struct.pack("<II", da_off + 8 * i + 4, _R_386_RELATIVE))
+    dynsym = bytes(16) + struct.pack("<IIIBBH", 0, tx_off, 0, 0x12, 0, 2)
+    rel = b"".join(rels)
+    sh_off = rel_off + len(rel)
+    body = bytearray(sh_off + shent * 6)
+    body[0:16] = b"\x7fELF\x01\x01\x01" + bytes(9)
+    struct.pack_into("<HHIIIIIHHHHHH", body, 16, 3, 3, 1, 0, 0, sh_off, 0,
+                     ehdr, 0, 0, shent, 6, 0)
+    body[ro_off:ro_off + len(rodata)] = rodata
+    body[tx_off:tx_off + len(text)] = text
+    body[da_off:da_off + data_len] = data
+    body[sym_off:sym_off + 32] = dynsym
+    body[rel_off:rel_off + len(rel)] = rel
+    shdrs = [
+        (0, 0, 0, 0, 0, 0, 0, 0, 0, 0),
+        (0, _SHT_PROGBITS, _SHF_ALLOC, ro_off, ro_off, len(rodata), 0, 0, 1, 0),
+        (0, _SHT_PROGBITS, _SHF_ALLOC | _SHF_EXECINSTR, tx_off, tx_off, len(text), 0, 0, 1, 0),
+        (0, _SHT_PROGBITS, _SHF_ALLOC | _SHF_WRITE, da_off, da_off, data_len, 0, 0, 4, 0),
+        (0, _SHT_DYNSYM, _SHF_ALLOC, sym_off, sym_off, 32, 0, 1, 4, 16),
+        (0, _SHT_REL, _SHF_ALLOC, rel_off, rel_off, len(rel), 4, 0, 4, 8),
+    ]
+    for i, sh in enumerate(shdrs):
+        struct.pack_into("<10I", body, sh_off + i * shent, *sh)
+    return bytes(body)
+
+
 def selftest():
     """Offline. Checks the reader's arithmetic and the decision, not the fleet."""
     fails = []
@@ -233,6 +460,30 @@ def selftest():
     finally:
         os.remove(so)
 
+    # The tail-merge case (`strtolower` inside `mb_strtolower`, 2026-12-14).
+    so_blob = _synth_so(["mb_strtolower", "strtolower", "copy"],
+                        merged={"strtolower": "mb_strtolower", "copy": "strcopy"},
+                        strings=["tolower_unregistered"], via_symbol=["copy"])
+    reg = _registered_natives_safe(so_blob)
+    check("a tail-merged native is found through its registration entry",
+          reg == {"mb_strtolower", "strtolower", "copy"})
+    fd, so = tempfile.mkstemp(suffix=".so")
+    os.close(fd)
+    try:
+        with open(so, "wb") as fh:
+            fh.write(so_blob)
+        check("...and is in no token, which is the miss being fixed",
+              "strtolower" not in module_tokens(so) and "copy" not in module_tokens(so))
+    finally:
+        os.remove(so)
+    check("a suffix of a registered name is NOT registered", "tolower" not in reg)
+    check("a literal no table points at is NOT registered",
+          "tolower_unregistered" not in reg)
+    check("a non-ELF yields nothing rather than raising",
+          _registered_natives_safe(b"not an elf" * 10) == set())
+    check("a truncated ELF yields nothing rather than raising",
+          _registered_natives_safe(so_blob[:80]) == set())
+
     print("\nselftest: %d check(s) failed" % len(fails))
     return 1 if fails else 0
 
@@ -280,6 +531,7 @@ def main():
         print("incoming %s: %d natives referenced" % (args.plugin, len(incoming_local)))
 
     failures = checked = 0
+    so_cache = {}
     for host in hosts:
         conn = ktp_hosts.connect(host)
         home = ktp_hosts.run(conn, "echo $HOME").strip()
@@ -323,7 +575,16 @@ def main():
                               % (host, inst))
                         return 2
 
-                missing = sorted(incoming - provided - baseline)
+                missing = incoming - provided - baseline
+                if missing:
+                    registered, why = instance_registered_natives(
+                        lambda c, _c=conn: ktp_hosts.run(_c, c), sftp, home, inst, so_cache)
+                    if why:
+                        print("FAIL %s/%s: registered-natives read: %s -- probe "
+                              "untrustworthy, not a finding" % (host, inst, why))
+                        return 2
+                    missing -= registered
+                missing = sorted(missing)
                 checked += 1
                 if missing:
                     failures += 1

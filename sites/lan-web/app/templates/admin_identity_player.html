@@ -39,7 +39,7 @@
       <input type="hidden" name="field" value="steam">
       <div class="field"><label for="steam-value">New SteamID</label>
         <input type="text" id="steam-value" name="value" required autocomplete="off">
-        <p class="hint">A SteamID typed here is not proven by Steam: the <a href="{{ url_for('admin_steam_check') }}">SteamID check</a> shows it as typed.</p></div>
+        <p class="hint">A SteamID typed here is not proven by Steam: the <a href="{{ url_for('admin_identity') }}?view=check">Unknown to the league</a> tab shows it as typed.</p></div>
       <div class="field"><label for="steam-reason">Reason</label>
         <input type="text" id="steam-reason" name="reason" required maxlength="255">
         <p class="hint">Kept in the staff log.</p></div>

@@ -116,4 +116,11 @@
 
     </div>
   </section>
+  {#- Registration's "Edit roster" lands on #team-N: open that team rather than leave it folded. -#}
+  <script nonce="{{ csp_nonce(request) }}">
+    (function () {
+      var t = location.hash && document.getElementById(location.hash.slice(1));
+      if (t && t.parentNode && t.parentNode.tagName === 'DETAILS') { t.parentNode.open = true; }
+    })();
+  </script>
 {% endblock %}

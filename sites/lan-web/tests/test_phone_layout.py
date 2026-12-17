@@ -45,11 +45,19 @@ def test_form_controls_are_16px_on_phones(sheet):
     assert "font-size: 16px" in phone_blocks((STATIC / sheet).read_text(encoding="utf-8")), sheet
 
 
-def test_signed_in_nav_pill_may_wrap_on_phones():
-    """A long Discord name plus team name pushed every event page sideways."""
+def test_signed_in_nav_pill_shrinks_and_truncates():
+    """A long Discord name plus team name pushed every event page sideways, then
+    wrapped out of the fixed-height bar and ran under the links. The pill now takes
+    what the links leave and its name and team end in an ellipsis."""
     chrome = (STATIC / "chrome.css").read_text(encoding="utf-8")
-    narrow = chrome.split("@media (max-width: 1023px)", 1)[1]
-    assert re.search(r"\.site-nav \.who\s*\{[^}]*white-space:\s*normal", narrow)
+    assert re.search(r"\.site-nav \.who \{[^}]*flex: 0 1 auto; min-width: 0;", chrome)
+    assert re.search(r"\.site-nav \.who-name, \.site-nav \.who-team \{[^}]*"
+                     r"min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;", chrome)
+    assert re.search(r"\.site-links \{[^}]*flex: 1 0 auto;", chrome)
+    narrow = chrome.split("@media (max-width: 1023px)", 1)[1].split("\n}", 1)[0]
+    assert "white-space: normal" not in narrow and "flex-wrap: wrap" not in narrow
+    header = (TEMPLATES / "_site_header.html").read_text(encoding="utf-8")
+    assert 'id="nav-who" title="{{ session_user.discord_name if _in }}"' in header
 
 
 def test_match_list_stacks_on_phones():

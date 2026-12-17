@@ -214,14 +214,14 @@ nav.site-nav {
 .site-nav [hidden] { display: none !important; }
 .site-row { display: flex; align-items: center; gap: var(--space-6); height: var(--header-h); }
 .site-brand {
-  font-size: var(--text-lg); font-weight: 700; color: var(--foreground);
+  flex: none; font-size: var(--text-lg); font-weight: 700; color: var(--foreground);
   white-space: nowrap; text-decoration: none; letter-spacing: var(--tracking-tight);
 }
 .site-brand .k { color: var(--event); }
 .site-brand .brand-short { display: none; }
 .site-brand:hover { color: var(--foreground); }
 
-.site-links { display: flex; align-items: center; gap: var(--space-1); flex: 1; min-width: 0; }
+.site-links { display: flex; align-items: center; gap: var(--space-1); flex: 1 0 auto; }
 .site-links > a, .site-menu > summary {
   display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 var(--space-3);
   font-size: var(--text-sm); font-weight: 400; color: var(--muted-foreground);
@@ -266,12 +266,22 @@ nav.site-nav {
   display: inline-flex; align-items: center; gap: var(--space-2); height: 36px; padding: 0 var(--space-3);
   font-size: var(--text-sm); font-weight: 400; color: var(--foreground); white-space: nowrap;
   border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--background);
-  text-decoration: none; flex: none;
+  text-decoration: none; flex: 0 1 auto; min-width: 0; max-width: 34rem;
+}
+/* The pill takes what the links leave; a long name or team ends in an ellipsis
+   (title and the profile page carry the full text), never under the links. */
+.site-nav .who-name, .site-nav .who-team {
+  flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.site-nav .who-name { max-width: 22ch; }
+/* Under 1280px the staff row leaves the pill too little for both, so the team shows. */
+@media (max-width: 1279px) {
+  .site-nav .who:has(.who-team:not([hidden])) :is(.who-name, .who-sep) { display: none; }
 }
 .site-nav a.who:hover { background: var(--muted); color: var(--foreground); }
 .site-nav .who b { color: var(--foreground); font-weight: 700; }
 .site-nav .who a { color: var(--accent-ink); text-decoration: none; }
-.site-nav .signout { display: inline; margin: 0; }
+.site-nav .signout { display: inline; margin: 0; flex: none; }
 /* font does not reset letter-spacing, and site.css fills every button. */
 .site-nav .signout button, .site-nav .signout button:hover { background: none; border: 0; border-radius: 0; padding: 0; margin: 0;
   font: inherit; letter-spacing: inherit; text-transform: none; min-height: 0; height: auto;
@@ -295,8 +305,7 @@ nav.site-nav {
   .site-burger span::before { top: -5px; }
   .site-burger span::after { top: 5px; }
   .site-drawer-toggle:focus-visible + .site-burger { outline: 2px solid var(--ring); outline-offset: 2px; }
-  .site-nav .who { margin-left: auto; order: 1; min-width: 0; height: auto; min-height: 36px;
-    white-space: normal; flex-wrap: wrap; overflow-wrap: anywhere; }
+  .site-nav .who { margin-left: auto; order: 1; }
   .site-burger { order: 2; }
   .site-links {
     display: none; position: absolute; top: var(--header-h); left: 0; right: 0;
@@ -314,12 +323,19 @@ nav.site-nav {
   }
 }
 /* Phones: brand and sign-in share the row with the menu button, so the pill drops its
-   long words; a long name and team wrap rather than push the page sideways. */
+   long words and the name; the team truncates rather than push the page sideways. */
 @media (max-width: 480px) {
   .site-brand { font-size: var(--text-base); }
   .site-brand .brand-full { display: none; }
   .site-brand .brand-short { display: inline; }
   .who-long, .site-nav .who .who-name { display: none; }
+  .site-nav .who .who-sep { display: none; }
+  /* Team over sign-out, so the team keeps a readable width beside the brand. */
+  .site-nav #nav-signedin {
+    flex-direction: column; align-items: flex-start; justify-content: center; gap: 0;
+    height: auto; min-height: 36px; padding: 2px var(--space-2); font-size: var(--text-xs); line-height: 1.3;
+  }
+  .site-nav #nav-signedin .who-team { max-width: 100%; }
 }
 
 /* ── Footer ───────────────────────────────────────────────────────────── */

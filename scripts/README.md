@@ -413,7 +413,9 @@ Never `distribute/`, and never an rcon set.
   `NEIN-DEPLOY.md`.
 - The 667 arm is the control file plus one line in the file's own line ending; reverting must md5 back to
   `--base-md5` (default: the control measured on 2026-12-10). Any other difference refuses.
-- Refuses on an open `ktp_ac_match_index` row for the endpoint (read as `ktp_ro`), on a failed rcon read
+- Refuses on an open `ktp_ac_match_index` row for the endpoint that started within the last 8 h (read as
+  `ktp_ro`; the same bound as KTPAntiCheat's `/api/match/current`, so the old never-closed orphans are counted
+  as `stale_open_matches` in the ledger and do not refuse), on a failed rcon read
   (never read as 0), on `sv_unlag_estimator` not 0 in the file or live, and from 02:45 to 03:15 ET.
 - rcon is used for cvar reads only, with the password read from the instance's `dodserver.cfg` and never
   printed. Backup goes to `~/tick-ab-backups/` on the game host, outside the game tree.

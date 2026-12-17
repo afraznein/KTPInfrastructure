@@ -3,7 +3,7 @@
 #
 # The 2026-05-23 weapon-timeline migration promised a "ktp-ac-retention daily
 # cron" that never existed (found in the 2026-07 hardening review, W1-7).
-# This is the canonical implementation. Five sweeps:
+# This is the canonical implementation. The sweeps:
 #
 #   1. Evidence bundles: /opt/ktp-ac-api/uploads/YYYY-MM-DD/ day-dirs older
 #      than UPLOAD_RETENTION_DAYS. DB session rows (verdicts, review state)
@@ -26,11 +26,23 @@
 #   5. ktp_net_intervals identity: the per-interval worst-player name columns
 #      set to NULL on rows older than the same NET_IDENTITY_RETENTION_DAYS. The
 #      interval metrics and the *_slot columns stay; only the names age out.
+#      Bounded below by NET_INTERVALS_FLOOR, written after each completed sweep:
+#      no index covers the twelve name columns, so an unbounded sweep re-reads
+#      every already-blanked row past the horizon, every night.
 #   6. ktp_net_clients and ktp_client_settings identity: name + steam_id blanked
 #      past the same horizon, sweep 4's shape exactly (KTPProfileAggregator
 #      sql/2026-10-19-001). Each is guarded on the table existing -- the DDL is
 #      operator-applied and this cron runs before it lands -- so an absent table
 #      is logged and skipped, never a failed run.
+#   7. Opt-in connection telemetry (ktp_ac_conn_telemetry_sessions / _samples,
+#      KTPAntiCheat migration 136) DELETED past CONN_TELEMETRY_RETENTION_DAYS.
+#      Aged by server_now_utc, the API's UTC clock when the bundle arrived
+#      (migration 165): the client's started_at is untrusted, and ingested_at
+#      restarts on every recompute. Rows from before 165 have no server_now_utc
+#      and age by ingested_at instead. Samples go first, then their sessions,
+#      against one cutoff read up front, so a crash or a slow night never
+#      orphans samples the predicate can no longer reach. Skipped, not failed,
+#      until migration 165 is applied.
 #
 # Uses the root MySQL socket (same auth as migrations: `mysql hlstatsx`).
 # Cron: /etc/cron.d/ktp-ac-retention (04:40 ET daily, after ktp-backup).
@@ -58,10 +70,18 @@ TOKEN_RETENTION_DAYS="${TOKEN_RETENTION_DAYS:-105}"
 # keep identity forever -- and like UPLOAD_RETENTION_DAYS that guard has to sit at the sweep
 # too, because INTERVAL 0 DAY resolves to NOW() and would blank the whole table.
 NET_IDENTITY_RETENTION_DAYS="${NET_IDENTITY_RETENTION_DAYS:-90}"
+# The 90 days the server's own net rows keep identity for, so a telemetry row never outlives the
+# server row it is joined to. 0 = keep forever, guarded at the sweep like the two above it.
+CONN_TELEMETRY_RETENTION_DAYS="${CONN_TELEMETRY_RETENTION_DAYS:-90}"
 BATCH_SIZE="${BATCH_SIZE:-10000}"
 # Touched only after every sweep finished. The log's mtime moves on a run that
 # aborts too, so it cannot say the sweep succeeded.
 AC_RETENTION_STAMP="${AC_RETENTION_STAMP:-/var/lib/ktp-ac-retention/last-success}"
+# Where the last completed sweep 5 says the next one may start. Rows are written within
+# minutes of their ts (tail-window replays only), so nothing new lands below it. A backfill
+# of old logs would: run once with NET_INTERVALS_FULL_SWEEP=1 after one.
+NET_INTERVALS_FLOOR="${NET_INTERVALS_FLOOR:-$(dirname "$AC_RETENTION_STAMP")/net-intervals-floor}"
+NET_INTERVALS_FULL_SWEEP="${NET_INTERVALS_FULL_SWEEP:-0}"
 DRY_RUN="${DRY_RUN:-0}"
 # Only an exact 0 deletes: DRY_RUN=true or DRY_RUN=yes must never read as "go".
 case "$DRY_RUN" in 0|1) ;; *) echo "DRY_RUN must be 0 or 1, got '$DRY_RUN'; refusing" >&2; exit 2 ;; esac
@@ -105,6 +125,7 @@ require_integer_days() {
 
 require_integer_days UPLOAD_RETENTION_DAYS "${UPLOAD_RETENTION_DAYS}"
 require_integer_days NET_IDENTITY_RETENTION_DAYS "${NET_IDENTITY_RETENTION_DAYS}"
+require_integer_days CONN_TELEMETRY_RETENTION_DAYS "${CONN_TELEMETRY_RETENTION_DAYS}"
 require_positive_days WEAPON_RETENTION_DAYS "${WEAPON_RETENTION_DAYS}"
 require_positive_days TOKEN_RETENTION_DAYS "${TOKEN_RETENTION_DAYS}"
 
@@ -122,7 +143,17 @@ for c in $NET_INTERVAL_NAME_COLUMNS; do
     net_interval_set="${net_interval_set:+$net_interval_set, }$c = NULL"
     net_interval_named="${net_interval_named:+$net_interval_named OR }$c IS NOT NULL"
 done
+# A floor that is missing or not a plain DATETIME means a full sweep, never a guess.
+net_interval_floor=""
+if [ "$NET_INTERVALS_FULL_SWEEP" != "1" ] && [ -f "$NET_INTERVALS_FLOOR" ]; then
+    net_interval_floor=$(head -c 64 "$NET_INTERVALS_FLOOR" | tr -d '\n')
+    if ! [[ "$net_interval_floor" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}\ [0-9]{2}:[0-9]{2}:[0-9]{2}$ ]]; then
+        echo "[$(ts)] ac-retention: WARN ignoring unreadable floor in $NET_INTERVALS_FLOOR; full net_intervals sweep" >&2
+        net_interval_floor=""
+    fi
+fi
 net_interval_where="ts < NOW() - INTERVAL ${NET_IDENTITY_RETENTION_DAYS} DAY AND (${net_interval_named})"
+[ -n "$net_interval_floor" ] && net_interval_where="ts >= '${net_interval_floor}' AND ${net_interval_where}"
 
 # The per-client slice and the declared-settings tables carry the same two identity
 # columns as ktp_net_sessions and take the same predicate. They are created by an
@@ -131,6 +162,31 @@ net_interval_where="ts < NOW() - INTERVAL ${NET_IDENTITY_RETENTION_DAYS} DAY AND
 # knows SELECT and nothing else.
 NET_CLIENT_TABLES="ktp_net_clients ktp_client_settings"
 table_present() { mysql hlstatsx -N -e "SELECT 1 FROM $1 LIMIT 1" >/dev/null 2>&1; }
+
+# Sweep 7. Both cutoffs are read ONCE, as literals, so the samples pass and the sessions pass
+# describe the same rows: a NOW() that moved between them would delete a session whose samples
+# the first pass never selected, and those samples would then match nothing, ever.
+# server_now_utc holds UTC digits and the DB clock is ET, so it is compared with UTC_TIMESTAMP();
+# ingested_at is a TIMESTAMP on the DB clock and takes NOW().
+CT_SESSIONS="ktp_ac_conn_telemetry_sessions"
+CT_SAMPLES="ktp_ac_conn_telemetry_samples"
+# A one-row probe of the COLUMN, not the table: the table exists since migration 136, and this
+# sweep needs 165's server_now_utc and its index.
+conn_telemetry_ready() {
+    mysql hlstatsx -N -e "SELECT server_now_utc FROM ${CT_SESSIONS} LIMIT 1" >/dev/null 2>&1 \
+        && table_present "$CT_SAMPLES"
+}
+# Echoes the WHERE clause over the sessions table, or nothing when a cutoff did not read back as
+# a plain DATETIME, in which case the caller skips rather than guessing.
+conn_telemetry_where() {
+    local utc_cutoff db_cutoff
+    utc_cutoff=$(mysql hlstatsx -N -e "SELECT UTC_TIMESTAMP() - INTERVAL ${CONN_TELEMETRY_RETENTION_DAYS} DAY")
+    db_cutoff=$(mysql hlstatsx -N -e "SELECT NOW() - INTERVAL ${CONN_TELEMETRY_RETENTION_DAYS} DAY")
+    local shape='^[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2}$'
+    [[ "$utc_cutoff" =~ $shape && "$db_cutoff" =~ $shape ]] || return 0
+    # One index (idx_ct_server_now) serves both legs: NULL sorts first, so the range is [NULL, cutoff).
+    echo "server_now_utc < '${utc_cutoff}' OR (server_now_utc IS NULL AND ingested_at < '${db_cutoff}')"
+}
 
 # The ruled hold puts the cutoff before 1970, which a TIMESTAMP column cannot hold, so MySQL
 # drops idx_ingested and scans the whole table to delete nothing. MIN() is read off the index.
@@ -218,6 +274,19 @@ if [ "$DRY_RUN" = "1" ]; then
     else
         echo "DRY_RUN: net_sessions and net_intervals identity blanking is off (NET_IDENTITY_RETENTION_DAYS=0)"
     fi
+    if [ "${CONN_TELEMETRY_RETENTION_DAYS}" -le 0 ]; then
+        echo "DRY_RUN: conn_telemetry sweep is off (CONN_TELEMETRY_RETENTION_DAYS=${CONN_TELEMETRY_RETENTION_DAYS})"
+    elif ! conn_telemetry_ready; then
+        echo "DRY_RUN: conn_telemetry sweep skipped (server_now_utc absent: AC migration 165 not applied)"
+    else
+        ct_where=$(conn_telemetry_where)
+        if [ -z "$ct_where" ]; then
+            echo "DRY_RUN: conn_telemetry sweep skipped (cutoff did not read back as a DATETIME)"
+        else
+            mysql hlstatsx -N -e "SELECT CONCAT('DRY_RUN: conn_telemetry sessions past ${CONN_TELEMETRY_RETENTION_DAYS}d: ', COUNT(*)) FROM ${CT_SESSIONS} WHERE ${ct_where};"
+            mysql hlstatsx -N -e "SELECT CONCAT('DRY_RUN: conn_telemetry samples past ${CONN_TELEMETRY_RETENTION_DAYS}d: ', COUNT(*)) FROM ${CT_SAMPLES} WHERE session_id IN (SELECT session_id FROM ${CT_SESSIONS} WHERE ${ct_where});"
+        fi
+    fi
     exit 0
 fi
 
@@ -237,8 +306,13 @@ batched_write "session_tokens"  "DELETE FROM ktp_ac_session_tokens  WHERE expire
 if [ "${NET_IDENTITY_RETENTION_DAYS}" -gt 0 ]; then
     batched_write "net_sessions identity" \
         "UPDATE ktp_net_sessions SET name = '', steam_id = '' WHERE ${net_identity_where}" blanked
+    # Read before the sweep and a day wider than the horizon, so the next run's range
+    # overlaps this one rather than meeting it at a NOW() that moved during the batches.
+    next_floor=$(mysql hlstatsx -N -e "SELECT NOW() - INTERVAL $((NET_IDENTITY_RETENTION_DAYS + 1)) DAY")
     batched_write "net_intervals identity" \
         "UPDATE ktp_net_intervals SET ${net_interval_set} WHERE ${net_interval_where}" blanked
+    mkdir -p "$(dirname "$NET_INTERVALS_FLOOR")"
+    printf '%s\n' "$next_floor" > "$NET_INTERVALS_FLOOR"
     for t in $NET_CLIENT_TABLES; do
         if table_present "$t"; then
             batched_write "${t#ktp_} identity" \
@@ -249,6 +323,24 @@ if [ "${NET_IDENTITY_RETENTION_DAYS}" -gt 0 ]; then
     done
 else
     echo "[$(ts)] ac-retention: net_sessions and net_intervals identity blanking is off (NET_IDENTITY_RETENTION_DAYS=0)"
+fi
+
+# A DELETE, unlike sweeps 4-6: the rows are the player's own opt-in data, not metrics with an
+# identity attached. Samples first: a session row is the only way to reach its samples.
+if [ "${CONN_TELEMETRY_RETENTION_DAYS}" -le 0 ]; then
+    echo "[$(ts)] ac-retention: conn_telemetry sweep is off (CONN_TELEMETRY_RETENTION_DAYS=${CONN_TELEMETRY_RETENTION_DAYS})"
+elif ! conn_telemetry_ready; then
+    echo "[$(ts)] ac-retention: conn_telemetry sweep skipped (server_now_utc absent: AC migration 165 not applied)"
+else
+    ct_where=$(conn_telemetry_where)
+    if [ -z "$ct_where" ]; then
+        echo "[$(ts)] ac-retention: WARN conn_telemetry sweep skipped (cutoff did not read back as a DATETIME)" >&2
+    else
+        batched_write "conn_telemetry samples" \
+            "DELETE FROM ${CT_SAMPLES} WHERE session_id IN (SELECT session_id FROM ${CT_SESSIONS} WHERE ${ct_where})" deleted
+        batched_write "conn_telemetry sessions" \
+            "DELETE FROM ${CT_SESSIONS} WHERE ${ct_where}" deleted
+    fi
 fi
 
 mkdir -p "$(dirname "$AC_RETENTION_STAMP")"

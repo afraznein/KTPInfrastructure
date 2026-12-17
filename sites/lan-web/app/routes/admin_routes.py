@@ -340,11 +340,13 @@ async def admin_announce(request: Request):
 
 @router.get("/admin/audit", name="audit_log")
 def audit_view(request: Request):
+    """Retired page: match results are a tab of the Logs page now."""
     auth.require_admin(request)
-    rows = exports.label_result_rows(audit.recent(200))
-    ctx = common.base_ctx(request, "admin")
-    ctx["rows"] = rows
-    return templates.TemplateResponse(request, "audit.html", ctx)
+    return RedirectResponse(_results_tab(request), status_code=302)
+
+
+def _results_tab(request: Request) -> str:
+    return str(request.url_for("admin_audit_log")) + "?view=results"
 
 
 @router.post("/admin/audit/undo", name="audit_undo")
@@ -358,29 +360,35 @@ async def audit_undo(request: Request):
         audit.undo(aid, int(me), request)
     except (KeyError, ValueError) as e:
         raise HTTPException(400, str(e))
-    return RedirectResponse(request.url_for("audit_log"), status_code=303)
+    return RedirectResponse(_results_tab(request), status_code=303)
 
 
 AUDIT_PAGE = 50
 
 
 @router.get("/admin/audit-log", name="admin_audit_log")
-def admin_audit_log(request: Request, page: int = 1, action: str = "", target: str = ""):
-    """Staff decisions — award ticks, retitles, staff grants — newest first.
+def admin_audit_log(request: Request, page: int = 1, action: str = "", target: str = "",
+                    view: str = ""):
+    """The Logs page: two records on two tabs.
 
-    Filterable because it is not evenly interesting: one weekend of award ticks
-    buries every staff grant, so the rare decisions are the ones that fall off
-    the first page.
+    Staff changes (the default) are award ticks, retitles, staff grants, newest
+    first. Filterable because it is not evenly interesting: one weekend of award
+    ticks buries every staff grant, so the rare decisions fall off the first page.
+    Nothing there is reversible, so that tab is read-only by design.
 
-    A different record from /admin/audit, which is match results and carries an
-    undo; nothing here is reversible, so it is read-only by design."""
+    Match results (?view=results) are the newest result reports and edits, each
+    with an undo."""
     auth.require_admin(request)
+    ctx = common.base_ctx(request, "admin")
+    if view == "results":
+        ctx.update(view="results", rows=exports.label_result_rows(audit.recent(200)))
+        return templates.TemplateResponse(request, "admin_audit.html", ctx)
     page = max(1, page)
     action = (action or "").strip()[:48]
     target = (target or "").strip()[:160]
     total = admin_audit.count(action, target)
-    ctx = common.base_ctx(request, "admin")
     ctx.update(
+        view="staff",
         rows=admin_audit.recent(AUDIT_PAGE, (page - 1) * AUDIT_PAGE, action, target),
         page=page,
         pages=max(1, -(-total // AUDIT_PAGE)),
@@ -397,17 +405,13 @@ def admin_audit_log(request: Request, page: int = 1, action: str = "", target: s
 
 @router.get("/admin/photo-requests", name="photo_requests")
 def photo_requests(request: Request):
-    """Photo takedown queue — pending first, handled kept for the record."""
+    """Retired page: takedown requests are handled in the staff block on Photos."""
     auth.require_admin(request)
-    rows = db.query_all(
-        "SELECT r.*, ph.stored_name, ph.caption "
-        "FROM lan_photo_removal_requests r LEFT JOIN lan_photos ph ON ph.id = r.photo_id "
-        "ORDER BY r.status = 'handled', r.created_at DESC"
-    )
-    ctx = common.base_ctx(request, "admin")
-    ctx["rows"] = rows
-    ctx["pending"] = sum(1 for r in rows if r["status"] == "pending")
-    return templates.TemplateResponse(request, "photo_requests.html", ctx)
+    return RedirectResponse(_takedowns(request), status_code=302)
+
+
+def _takedowns(request: Request) -> str:
+    return str(request.url_for("gallery")) + "#takedowns"
 
 
 @router.post("/admin/photo-requests/handled", name="photo_request_handled")
@@ -424,14 +428,14 @@ async def photo_request_handled(request: Request):
         "SELECT id FROM lan_photo_removal_requests WHERE id=%s AND status='pending'",
         (req_id,),
     ):
-        return RedirectResponse(request.url_for("photo_requests"), status_code=303)
+        return RedirectResponse(_takedowns(request), status_code=303)
     db.execute_all([
         ("UPDATE lan_photo_removal_requests SET status='handled', handled_by=%s, "
          "handled_at=NOW() WHERE id=%s AND status='pending'", (int(me), req_id)),
         admin_audit.stmt_request(request, "photo_request_handled", f"request:{req_id}",
                                  "pending", "handled"),
     ])
-    return RedirectResponse(request.url_for("photo_requests"), status_code=303)
+    return RedirectResponse(_takedowns(request), status_code=303)
 
 
 @router.post("/admin/staff/add", name="admin_grant")

@@ -248,7 +248,7 @@ def test_both_flags_have_a_toggle_on_the_admin_home(client, board_db, monkeypatc
     page = client.get("/admin").text
     for flag in ("stats_published", "awards_published"):
         assert f'name="flag" value="{flag}"' in page
-    assert ">Staff log</a>" in page
+    assert ">Logs</a>" in page
 
 
 def _admin_page(client, board_db, monkeypatch):

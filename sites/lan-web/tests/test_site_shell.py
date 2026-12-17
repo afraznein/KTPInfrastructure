@@ -116,7 +116,7 @@ def test_signed_in_shows_sign_out_carrying_next(client, fake_db, cfg):
     fake_db.add("FROM lan_admins ORDER BY added_at", [])
     sign_in(client, 7, "someone")
     nav = _nav(client.get("/rules").text)
-    assert '<b class="who-name" id="nav-who">someone</b>' in nav and "Sign in" not in nav
+    assert '<b class="who-name" id="nav-who" title="someone">someone</b>' in nav and "Sign in" not in nav
     assert 'action="http://testserver/logout?next=/rules"' in nav
     assert ">Staff</a>" not in nav
 
