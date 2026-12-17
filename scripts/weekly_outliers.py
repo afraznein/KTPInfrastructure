@@ -518,10 +518,26 @@ def rank_servers(pings: dict[tuple[int, int], float], player_ids: list[int]) -> 
 PSEUDO = 4  # league-sd pseudo-halves blended into a player's own sd; see zscores()
 
 
+def no_activity(r: dict) -> bool:
+    """A half with no kills, deaths, damage or fired shot is a roster stub, not a game played:
+    the stats row exists for every player of the match, including one who joined at half 2 or
+    left after half 1. Scored, its deaths=0 reads as a -5 sigma outlier and it drags the
+    player's baseline toward zero."""
+    return not (r["kills"] or r["deaths"] or r["damage"] or r["shots"])
+
+
 def zscores(rows: list[dict], min_prior: int) -> None:
     by_player = defaultdict(list)
     by_map = defaultdict(list)
     for r in rows:
+        r["no_data"] = no_activity(r)
+        if r["no_data"]:
+            r["score"] = r["driver"] = None
+            for metric in CORE + NET:
+                for tag in ("own", "map"):
+                    r[f"z_{tag}_{metric}"] = None
+                    r[f"n_{tag}_{metric}"] = 0
+            continue
         by_player[r["player_id"]].append(r)
         by_map[r["map"]].append(r)
     for metric in CORE + NET:
@@ -536,6 +552,8 @@ def zscores(rows: list[dict], min_prior: int) -> None:
             for members in group.values():
                 _leave_one_out(members, metric, tag, min_prior, league_sd)
     for r in rows:
+        if r["no_data"]:
+            continue
         zs = [abs(r[f"z_own_{m}"]) for m in CORE if r.get(f"z_own_{m}") is not None]
         r["score"] = max(zs) if zs else None
         r["driver"] = (max(CORE, key=lambda m: abs(r.get(f"z_own_{m}") or 0)) if zs else None)
@@ -595,10 +613,16 @@ def report(rows: list[dict], window: list[dict], top: int, alert_z: float, min_p
                  f"| {r['kills']}/{r['deaths']}/{r['headshots']} | {fmt(r['k100'])} | {fmt(r['on_target'], 2)} "
                  f"| {fmt(r['reg'], 2)} | {fmt(r['hs_pct'], 0)} | {fmt(r['ping_avg'], 0)}±{fmt(r['ping_sd'], 0)} "
                  f"| {fmt((r['jit_share'] or 0) * 100, 0)}% |")
-    unscored = [r for r in window if r["score"] is None]
+    unscored = [r for r in window if r["score"] is None and not r.get("no_data")]
     if unscored:
         L += ["", f"{len(unscored)} player-halves unscored: fewer than the minimum prior halves "
                   f"({', '.join(sorted({r['player'] for r in unscored})[:12])}{'…' if len(unscored) > 12 else ''})."]
+    idle = [r for r in window if r.get("no_data")]
+    if idle:
+        L += ["", f"{len(idle)} player-halves with no data (0 kills, 0 deaths, 0 damage, no shots: on the roster "
+                  f"but not playing that half), not scored: "
+                  + ", ".join(f"{r['player']} {r['match_id']} h{r['half']}" for r in idle[:12])
+                  + ("…" if len(idle) > 12 else "") + "."]
     # match-level
     L += ["", "## Matches in the window", "",
           "| match | map | server | players | players below own hs% | match hs% h1/h2 | hs% rank (low→high, of N) | mean z on_target | mean z reg |",
@@ -632,7 +656,7 @@ def report(rows: list[dict], window: list[dict], top: int, alert_z: float, min_p
                  f"| {below}/{scored} | {'/'.join(f'{x:.0f}' for x in hs_halves)} "
                  f"| {'/'.join(str(x) for x in ranks)} of {len(hs_sorted)} "
                  f"| {fmt(statistics.fmean(mzo) if mzo else None, 2)} | {fmt(statistics.fmean(mzr) if mzr else None, 2)} |")
-    chron = chronic(rows, min_prior)
+    chron = chronic([r for r in rows if not r.get("no_data")], min_prior)
     L += ["", f"## Chronic connections (season, official halves, {len(chron)} players at z >= 2 vs the league)", "",
           "Mean share of 10 s windows in which the player was the server's worst client. Bad in every half never "
           "shows against the player's own baseline; this is the list to hand to the player.", "",
@@ -754,8 +778,9 @@ def main() -> int:
     window = [r for r in rows if r["start"] >= cutoff and (not a.match or r["match_id"] == a.match)]
     matches = load_matches(a.db, a.since)
     anomalies = match_anomalies(matches, cutoff)
-    movers = recent_change(rows, change_cutoff, min_prior=a.min_prior)
-    servers = server_offsets(rows)
+    played = [r for r in rows if not r["no_data"]]
+    movers = recent_change(played, change_cutoff, min_prior=a.min_prior)
+    servers = server_offsets(played)
     text = report(rows, window, a.top, a.alert_z, a.min_prior, anomalies, len(matches), movers, servers, a.change_days)
     if a.out:
         with open(a.out, "w", encoding="utf-8") as fh:
