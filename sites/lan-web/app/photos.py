@@ -47,8 +47,9 @@ def make(stored_name: str) -> bool:
         return False
 
 
-# Pillow format names for the extensions the gallery accepts.
-IMAGE_FORMATS = {"JPEG", "PNG", "WEBP", "GIF"}
+# Pillow format names for the extensions the gallery accepts. MPO is a phone JPEG
+# with a second frame appended; it is flattened to its first frame on upload.
+IMAGE_FORMATS = {"JPEG", "MPO", "PNG", "WEBP", "GIF"}
 
 
 def image_check(path) -> bool | None:
@@ -74,6 +75,20 @@ _META_KEYS = ("exif", "xmp", "XML:com.adobe.xmp", "comment", "photoshop", "Raw p
 
 def _carries(im, exif) -> bool:
     return bool(exif) or any(k in im.info for k in _META_KEYS)
+
+
+# Pillow reads only the first image of a JPEG, so metadata in anything appended
+# after it (a second frame, a preview) is found by scanning the raw bytes.
+_RAW_META = (b"Exif\x00\x00", b"http://ns.adobe.com/xap/1.0/", b"MPF\x00")
+
+
+def _needs_strip(path, im, exif) -> bool:
+    if im.format == "MPO" or _carries(im, exif):
+        return True
+    if im.format != "JPEG":
+        return False
+    data = Path(path).read_bytes()
+    return any(m in data for m in _RAW_META)
 
 
 _WEBP_META = (b"EXIF", b"XMP ")
@@ -150,19 +165,22 @@ def carries_metadata(path) -> bool | None:
         animated = getattr(im, "n_frames", 1) > 1
         if im.format == "WEBP" and animated:
             return _animated_webp_strip(Path(path), write=False)
+        if im.format == "MPO":
+            return True
         if im.format not in _STRIP_FORMATS or animated:
             return False
-        return _carries(im, im.getexif())
+        return _needs_strip(path, im, im.getexif())
 
 
 def strip_metadata(path) -> bool | None:
     """Rewrite the image in place without EXIF, XMP or comments (a phone photo's
     GPS position among them), turning it upright first since the orientation tag
     goes too. An animated WebP loses its metadata chunks with its frames untouched.
-    True if rewritten, False if there was nothing to strip or the format is left
+    An MPO is rewritten as a plain JPEG of its first frame, since every later frame
+    carries its own EXIF. True if rewritten, False if there was nothing to strip or the format is left
     alone (GIF, other animations), None if Pillow is missing."""
     try:
-        from PIL import Image, ImageOps
+        from PIL import Image, ImageOps, JpegImagePlugin
     except ImportError:
         return None
     path = Path(path)
@@ -172,10 +190,12 @@ def strip_metadata(path) -> bool | None:
         if fmt == "WEBP" and animated:
             im.close()
             return _animated_webp_strip(path, write=True)
-        if fmt not in _STRIP_FORMATS or animated:
+        if fmt == "MPO":
+            im.seek(0)
+        elif fmt not in _STRIP_FORMATS or animated:
             return False
         exif = im.getexif()
-        if not _carries(im, exif):
+        if not _needs_strip(path, im, exif):
             return False
         upright = exif.get(0x0112, 1) in (None, 1)
         im.load()
@@ -189,11 +209,17 @@ def strip_metadata(path) -> bool | None:
                 params.update(quality="keep", subsampling="keep")
             else:
                 params["quality"] = 95
+        elif fmt == "MPO":
+            # Pillow refuses quality="keep" for MPO, so pass the same tables by hand.
+            if upright:
+                params.update(qtables=im.quantization, subsampling=JpegImagePlugin.get_sampling(im))
+            else:
+                params["quality"] = 95
         elif fmt == "WEBP":
             params["quality"] = 95
         tmp = path.with_name(path.name + ".strip")
         try:
-            out.save(tmp, format=fmt, **params)
+            out.save(tmp, format="JPEG" if fmt == "MPO" else fmt, **params)
         except BaseException:
             tmp.unlink(missing_ok=True)
             raise
