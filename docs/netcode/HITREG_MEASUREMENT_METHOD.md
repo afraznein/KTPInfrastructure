@@ -110,8 +110,8 @@ the frame that processed the shot, and per-client send spacing). A pacing-mode c
 that shows an effect.
 
 **Tighter client rate locks.** `cl_updaterate` and `rate` are already effectively fixed (100 to 102 all
-deliver 100/s on the 1 ms grid). The one lever with a measured spread is client packet rate: about a
-third of in-play samples run under 90 packets/s, most likely from `cl_cmdrate` set equal to `fps_max`. A
+deliver 100/s on the 1 ms grid). The one lever with a measured spread is client packet rate: some
+in-play samples run below the expected packet rate, most likely from `cl_cmdrate` set equal to `fps_max`. A
 range check cannot express that relation, so the first step is a read-only within-player comparison, and
 any rule after that is an operator choice between player guidance and enforcement. `sv_mincmdrate` and
 `sv_maxcmdrate` do not exist in this engine and should not be tuned.
