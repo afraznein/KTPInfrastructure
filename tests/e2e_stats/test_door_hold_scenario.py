@@ -77,13 +77,35 @@ def test_setup_failures_are_not_exercised():
     assert walked["status"] == "not_exercised"
     assert "moved" in walked["detail"]
 
+    # 150 at this spot points across the hinge line, so the game would read the other side.
     turned = _judge(_drive([_push(5000.0)], bot_yaw=150.0), "held", yaw=180.0)
     assert turned["status"] == "not_exercised"
-    assert "facing drifted" in turned["detail"]
+    assert "other side of the hinge line" in turned["detail"]
 
     no_push = _judge(_drive([]), "held")
     assert no_push["status"] == "not_exercised"
     assert "no push:" in no_push["detail"]
+
+
+def test_facing_is_judged_on_the_side_the_game_reads_not_the_exact_yaw():
+    # The AI turned the bot south (the 11-30 run logged -90..-111); DoorGoUp reads the same side
+    # as 180, so the hold is still the modelled one.
+    south = _judge(_drive([_push(5000.0)], bot_yaw=-111.5), "held", yaw=180.0)
+    assert south["status"] == "ok", south
+    # The same south facing is the WRONG side for the release control.
+    release = _judge(_drive([_push(2.1)], bot_yaw=-103.0), "released", yaw=0.0)
+    assert release["status"] == "not_exercised"
+    assert "other side of the hinge line" in release["detail"]
+    # Facing along the hinge-to-bot line could read either way.
+    along = scenario.facing_side((-111.0, -964.0), -47.0)
+    assert along == 0
+
+
+def test_facing_side_matches_the_design_notes_two_cases():
+    placed = (-111.0, -964.0)
+    assert scenario.facing_side(placed, scenario.HOLD_YAW) == -1
+    assert scenario.facing_side(placed, scenario.RELEASE_YAW) == 1
+    assert scenario.facing_side(placed, -180.0) == scenario.facing_side(placed, 180.0)
 
 
 def test_yaw_drift_wraps_around_180():
@@ -110,8 +132,12 @@ def test_summary_takes_the_worst_leg():
 class _Handle:
     """Answers the harness's rcons the way the server would, and writes the drive's log."""
 
-    def __init__(self, log, *, guard=None, refuse=False, legs=(), live_after=1):
+    def __init__(self, log, *, guard=None, refuse=False, legs=(), live_after=1,
+                 hold_bot=7, doors=None):
         self.log = log
+        self.hold_bot = hold_bot
+        # States ktp_dd_close reports, in order; the last one repeats. Default: closed.
+        self.doors = list(doors or ["closed"])
         self.guard = guard
         self.refuse = refuse
         self.legs = list(legs)
@@ -137,6 +163,14 @@ class _Handle:
             self.live_polls += 1
             alive = self.live_after is not None and self.live_polls >= self.live_after
             return f"[DD] LIVE n={1 if alive else 0}\n"
+        if command == "ktp_dd_hold":
+            return f"[DD] HOLD bot={self.hold_bot} held=11 near=0\n"
+        if command == "ktp_dd_close":
+            state = self.doors.pop(0) if len(self.doors) > 1 else self.doors[0]
+            yaw = "0.0" if state == "closed" else "90.0"
+            return f"[DD] DOOR state={state} door_yaw={yaw} door_avel=0.0 near=0\n"
+        if command == "ktp_dd_free":
+            return "[DD] FREE\n"
         if command == "status":
             return "hostname: lane-b\nmap     :  dod_thunder2 at: 0 x, 0 y, 0 z\n"
         if command.startswith("ktp_dd_run"):
@@ -180,8 +214,52 @@ def test_all_three_legs_pass_on_a_guard_engine(tmp_path, monkeypatch):
     assert result["status"] == "ok", result
     assert [leg["leg"] for leg in result["legs"]] == ["hold", "release", "guard"]
     assert "changelevel dod_thunder2" in handle.sent
-    # The guard is left off for whatever runs after.
-    assert handle.sent[-1] == f"{scenario.GUARD_CVAR} 0"
+    # The guard is left off and the roster freed for whatever runs after.
+    assert handle.sent[-2:] == [f"{scenario.GUARD_CVAR} 0", "ktp_dd_free"]
+    assert result["hold"]["bot_userid"] == 7
+    assert "roster: drive bot userid 7" in result["detail"]
+    # The frag-marker check stops reading where the scenario's own map begins.
+    assert result["log_line_offset"] == 1
+    # Every leg starts from a door that read closed.
+    assert all(leg["door_before"]["state"] == "closed" for leg in result["legs"])
+
+
+def test_the_roster_is_held_before_the_first_drive(tmp_path, monkeypatch):
+    handle = _Handle(_log(tmp_path), guard="0", legs=[_HOLD, _RELEASE, _GUARDED])
+    _run(tmp_path, monkeypatch, handle)
+    sent = handle.sent
+    first_drive = next(i for i, c in enumerate(sent) if c.startswith("ktp_dd_run"))
+    assert sent.index("addbot allies") < sent.index("ktp_dd_hold") < first_drive
+    assert sent.index("ktp_dd_close") < first_drive
+
+
+def test_no_bot_to_hold_is_not_exercised_and_never_drives(tmp_path, monkeypatch):
+    handle = _Handle(_log(tmp_path), guard="0", hold_bot=0)
+    result = _run(tmp_path, monkeypatch, handle)
+    assert result["status"] == "not_exercised"
+    assert "ktp_dd_hold" in result["detail"]
+    assert not any(c.startswith("ktp_dd_run") for c in handle.sent)
+
+
+def test_a_door_that_never_closes_skips_the_leg_and_says_why(tmp_path, monkeypatch):
+    handle = _Handle(_log(tmp_path), guard="0", doors=["prompted"])
+    result = _run(tmp_path, monkeypatch, handle)
+    assert result["status"] == "not_exercised"
+    assert [leg["status"] for leg in result["legs"]] == ["not_exercised"] * 3
+    assert "did not read closed" in result["legs"][0]["detail"]
+    assert "door_yaw" in result["legs"][0]["detail"]
+    assert not any(c.startswith("ktp_dd_run") for c in handle.sent)
+    # The guard is still switched back off and the roster still freed.
+    assert handle.sent[-2:] == [f"{scenario.GUARD_CVAR} 0", "ktp_dd_free"]
+
+
+def test_the_door_must_read_closed_twice_running(tmp_path, monkeypatch):
+    doors = ["prompted", "closed", "moving", "closed", "closed"]
+    handle = _Handle(_log(tmp_path), guard="0", legs=[_HOLD, _RELEASE, _GUARDED], doors=doors)
+    result = _run(tmp_path, monkeypatch, handle)
+    assert result["status"] == "ok", result
+    first_drive = next(i for i, c in enumerate(handle.sent) if c.startswith("ktp_dd_run"))
+    assert handle.sent[:first_drive].count("ktp_dd_close") == 5
 
 
 def test_an_engine_without_the_cvar_still_reproduces_but_cannot_prove(tmp_path, monkeypatch):
@@ -206,6 +284,7 @@ def test_missing_preconditions_never_touch_the_server(tmp_path, monkeypatch):
     assert result["status"] == "not_exercised"
     assert "engine lane" in result["detail"]
     assert handle.sent == []
+    assert "log_line_offset" not in result
 
 
 def test_a_missing_or_different_map_is_not_exercised(tmp_path, monkeypatch):
@@ -249,3 +328,20 @@ def test_the_drive_registers_the_live_probe_the_scenario_polls():
     sma = (Path(scenario.__file__).parent / "diagnostics/KTPAssistDrive.sma").read_text(encoding="utf-8")
     assert 'register_srvcmd("ktp_dd_live", "cmd_door_live")' in sma
     assert 'server_print("[DD] LIVE n=%d", num)' in sma
+    for command, handler in (("ktp_dd_hold", "cmd_door_hold"), ("ktp_dd_close", "cmd_door_close"),
+                             ("ktp_dd_free", "cmd_door_free")):
+        assert f'register_srvcmd("{command}", "{handler}")' in sma
+    assert '"[DD] HOLD bot=%d held=%d near=%d"' in sma
+    assert '"[DD] DOOR state=%s door_yaw=%.1f door_avel=%.1f near=%d"' in sma
+
+
+def test_the_drive_keeps_its_bot_alive_and_pinned():
+    from pathlib import Path
+    sma = (Path(scenario.__file__).parent / "diagnostics/KTPAssistDrive.sma").read_text(encoding="utf-8")
+    place = sma.split("public dd_place()", 1)[1].split("public dd_sample()", 1)[0]
+    assert "dd_set(g_ddBot, FL_GODMODE | FL_FROZEN)" in place
+    hold = sma.split("public dd_hold()", 1)[1].split("stock bool:dd_hold_start()", 1)[0]
+    assert "dd_set(id, FL_GODMODE | FL_FROZEN)" in hold
+    # The door is closed through its own return, never by writing its angles.
+    close = sma.split("public cmd_door_close()", 1)[1].split("public cmd_door()", 1)[0]
+    assert "var_nextthink" in close and "var_angles" not in close

@@ -16,13 +16,22 @@ Three legs, each judged on `push:` `blocked_ms` between the drive's markers:
   release  guard 0, facing 0    control: the first reversal works, a few ms at most
   guard    guard 1, facing 180  the guard turns it back: a few ms, and guard= counts it
 
-The changelevel drops every bot (the engine drops fake clients on a level change), so the
-scenario adds its one bot itself, with new_bot's `addbot`, and waits for it to be alive.
+The changelevel does not leave the map empty: new_bot puts the match's bots back, and they
+fight. So the scenario adds a bot of its own with new_bot's `addbot`, waits for one to be alive,
+and has the drive hold the whole roster (`ktp_dd_hold`): every other bot is frozen and
+godmoded, so nothing can kill the drive's bot, open the door or walk into its sweep, and the
+drive's bot is godmoded throughout and frozen while it stands in the door. Before every leg
+the door is closed through its own return (`ktp_dd_close`) and must read closed, yaw 0 and
+not turning, on two polls in a row.
+
+What the game reads from the bot is not its exact yaw but which side of the hinge-to-bot line
+it faces (DoorGoUp's cross product), so a leg is judged on that side. The bot's own AI still
+steers its facing, and a sample on the wrong side makes the leg `not_exercised`.
 
 Everything this cannot set up is `not_exercised`, never a failure: the map missing from the
 image or a different build of it, a lane without engine telemetry, an engine without the
-cvar or one that refused it, no bot alive after `addbot`, the drive aborting, or the bot
-moving or turning on its own. A
+cvar or one that refused it, no bot alive after `addbot`, a door that will not read closed, the drive aborting, or the
+bot moving or facing the other side on its own. A
 `pipeline` result means the drive ran as designed and the door did the wrong thing.
 
 The scenario changes the map, so the harness runs it last and only when asked
@@ -32,6 +41,7 @@ The scenario changes the map, so the harness runs it last and only when asked
 from __future__ import annotations
 
 import hashlib
+import math
 import re
 import time
 from pathlib import Path
@@ -50,7 +60,10 @@ HOLD_SHARE = 0.8
 RELEASE_MS = 10.0
 # The leaf carries the bot about 24 units into the corner before it stops.
 MAX_DRIFT = 48.0
-MAX_YAW_DRIFT = 1.0
+# Door 241's origin is its hinge; DoorGoUp measures the activator's facing from it.
+HINGE_XY = (-152.0, -920.0)
+# A facing this close to the hinge-to-bot line (sin of the angle) could read either side.
+SIDE_MARGIN = 0.05
 
 CHANGELEVEL_SETTLE = 5.0
 SPAWN_SETTLE = 15.0
@@ -61,9 +74,14 @@ BOT_TEAM = "allies"
 LEG_SECONDS = 20.0
 # Time for the released door to finish its cycle and close before the next leg.
 RESET_SECONDS = 10.0
+# ktp_dd_close is polled once a second until the door reads closed twice running.
+CLOSE_POLLS = 30
 
 _KV = re.compile(r"(\w+)=(-?[0-9.]+)")
 _LIVE = re.compile(r"\[DD\] LIVE n=(\d+)")
+_HOLD = re.compile(r"\[DD\] HOLD bot=(\d+) held=(\d+) near=(\d+)")
+_DOOR = re.compile(r"\[DD\] DOOR state=(\w+) door_yaw=(-?[0-9.]+) door_avel=(-?[0-9.]+) "
+                   r"near=(\d+)")
 _PLACED_AT = (-111.0, -964.0, -76.0)
 
 
@@ -75,8 +93,17 @@ def _status(statuses: list[str]) -> str:
     return "ok"
 
 
-def _yaw_diff(a: float, b: float) -> float:
-    return abs((a - b + 180.0) % 360.0 - 180.0)
+def facing_side(bot_xy: tuple[float, float], yaw: float) -> int:
+    """+1 or -1 for the side of the hinge-to-bot line the bot faces, 0 if too close to call."""
+    vx, vy = bot_xy[0] - HINGE_XY[0], bot_xy[1] - HINGE_XY[1]
+    length = math.hypot(vx, vy)
+    if length == 0.0:
+        return 0
+    fx, fy = math.cos(math.radians(yaw)), math.sin(math.radians(yaw))
+    cross = (vx * fy - vy * fx) / length
+    if abs(cross) < SIDE_MARGIN:
+        return 0
+    return 1 if cross > 0 else -1
 
 
 def _leg(name: str, status: str, detail: str, **extra) -> dict:
@@ -127,10 +154,14 @@ def judge_leg(log_text: str, begin_offset: int, *, leg: str, yaw: float,
         return _leg(leg, "not_exercised",
                     f"the bot moved {drift:.0f} units from where it was stood "
                     f"(limit {MAX_DRIFT:.0f}); its AI walked it off the spot")
-    turned = max(_yaw_diff(s["bot_yaw"], yaw) for s in samples)
-    if turned > MAX_YAW_DRIFT:
+    want = facing_side(_PLACED_AT[:2], yaw)
+    wrong = [s for s in samples if facing_side(s["bot"][:2], s["bot_yaw"]) != want]
+    if wrong:
+        seen_yaws = sorted({round(s["bot_yaw"], 1) for s in wrong})
         return _leg(leg, "not_exercised",
-                    f"the bot's facing drifted {turned:.1f} degrees from {yaw:g}")
+                    f"the bot's facing drifted to the other side of the hinge line from "
+                    f"{yaw:g} in {len(wrong)} of {len(samples)} samples (yaw "
+                    f"{seen_yaws[0]:g}..{seen_yaws[-1]:g}); its AI turned it")
 
     push = [dict(_KV.findall(line)) for line in window if "[KTP_PROFILE] push:" in line]
     push = [p for p in push if "blocked_ms" in p]
@@ -179,11 +210,17 @@ def _not_exercised(detail: str) -> dict:
 
 def _run_leg(handle, log_path: Path, *, leg: str, yaw: float, expect: str,
              interval_s: float) -> dict:
+    closed, door = _close_door(handle)
+    if not closed:
+        return _leg(leg, "not_exercised",
+                    f"the door did not read closed within {CLOSE_POLLS} s "
+                    f"(last: {door or 'no ktp_dd_close reply'})", door_before=door)
     begin = len(log_path.read_text(errors="replace").splitlines())
     handle.rcon(f"ktp_dd_run {yaw:g}")
     time.sleep(LEG_SECONDS)
     result = judge_leg(log_path.read_text(errors="replace"), begin, leg=leg, yaw=yaw,
                        expect=expect, interval_s=interval_s)
+    result["door_before"] = door
     time.sleep(RESET_SECONDS)
     return result
 
@@ -197,6 +234,30 @@ def _guard_value(handle) -> str | None:
 def _live_players(handle) -> int:
     found = _LIVE.search(handle.rcon("ktp_dd_live") or "")
     return int(found.group(1)) if found else 0
+
+
+def _hold(handle) -> dict | None:
+    found = _HOLD.search(handle.rcon("ktp_dd_hold") or "")
+    if not found or found.group(1) == "0":
+        return None
+    return {"bot_userid": int(found.group(1)), "held": int(found.group(2)),
+            "near": int(found.group(3))}
+
+
+def _close_door(handle) -> tuple[bool, dict]:
+    """Poll ktp_dd_close until the door reads closed on two polls in a row."""
+    last: dict = {}
+    closed_in_a_row = 0
+    for _ in range(CLOSE_POLLS):
+        found = _DOOR.search(handle.rcon("ktp_dd_close") or "")
+        if found:
+            last = {"state": found.group(1), "door_yaw": float(found.group(2)),
+                    "door_avel": float(found.group(3)), "near": int(found.group(4))}
+            closed_in_a_row = closed_in_a_row + 1 if last["state"] == "closed" else 0
+            if closed_in_a_row >= 2:
+                return True, last
+        time.sleep(1.0)
+    return False, last
 
 
 def _add_bot(handle) -> int:
@@ -235,11 +296,33 @@ def run(handle, log_path: Path, *, serverfiles: Path, engine_lane: bool,
     handle.wait_ready(timeout=60.0, poll_interval=1.0)
     if MAP not in (handle.rcon("status") or ""):
         return _not_exercised(f"changelevel {MAP} did not take")
+    # From here the map is the scenario's: its bots fight, and their frags belong to no match.
+    offset = len(log_path.read_text(errors="replace").splitlines())
+    result = _on_map(handle, log_path, has_guard=has_guard, interval_s=interval_s)
+    result["log_line_offset"] = offset
+    return result
+
+
+def _on_map(handle, log_path: Path, *, has_guard: bool, interval_s: float) -> dict:
     time.sleep(SPAWN_SETTLE)
     if not _add_bot(handle):
         return _not_exercised(f"no live player {BOT_SPAWN_POLLS} s after `addbot {BOT_TEAM}` "
                               f"on {MAP}; check new_bot loaded waypoints/{MAP}.wpt from the image")
+    hold = _hold(handle)
+    if hold is None:
+        return _not_exercised("ktp_dd_hold found no live bot to drive, or the drive did not "
+                              "answer")
+    try:
+        result = _drive_legs(handle, log_path, has_guard=has_guard, interval_s=interval_s)
+    finally:
+        handle.rcon("ktp_dd_free")
+    result["hold"] = hold
+    result["detail"] += (f"; roster: drive bot userid {hold['bot_userid']}, {hold['held']} "
+                         f"other(s) frozen, {hold['near']} near the hinge")
+    return result
 
+
+def _drive_legs(handle, log_path: Path, *, has_guard: bool, interval_s: float) -> dict:
     legs = [
         _run_leg(handle, log_path, leg="hold", yaw=HOLD_YAW, expect="held",
                  interval_s=interval_s),

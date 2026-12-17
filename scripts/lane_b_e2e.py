@@ -797,6 +797,23 @@ def wait_for_match_start_log(log_path: Path, match_id: str, *,
         time.sleep(poll)
 
 
+# Scenarios that play on after the matches. Their frags belong to no match context, so they
+# are not evidence about the matches; each records the log line where its own play begins.
+POST_MATCH_PLAY_SCENARIOS = ("grenade_loadout_scenario", "door_hold_scenario")
+
+
+def frag_marker_log(log_text: str, report: dict) -> str:
+    """The game log the frag-marker scope check reads: everything before post-match play."""
+    offsets = [
+        (report.get(key) or {}).get("log_line_offset")
+        for key in POST_MATCH_PLAY_SCENARIOS
+    ]
+    offsets = [offset for offset in offsets if offset is not None]
+    if not offsets:
+        return log_text
+    return "\n".join(log_text.splitlines()[:min(offsets)])
+
+
 def run_match(driver, *, half: int, play_seconds: int, log_path: Path,
               per_team: int = 8, before_play=None, during_play=None,
               after_match=None, after_live=None) -> dict:
@@ -1697,13 +1714,7 @@ def main() -> int:
                 **interval,
             }
 
-        # The grenade scenario watches live post-match play for minutes; its frags
-        # belong to no match context and are not evidence about the matches.
-        marker_log_text = log_text
-        nade_offset = (report.get("grenade_loadout_scenario") or {}).get(
-            "log_line_offset")
-        if nade_offset is not None:
-            marker_log_text = "\n".join(log_text.splitlines()[:nade_offset])
+        marker_log_text = frag_marker_log(log_text, report)
         frag_scope_evidence = log_invariants.producer_marker_scopes(
             marker_log_text, 'triggered "frag_context"', contexts=marker_contexts,
         )
