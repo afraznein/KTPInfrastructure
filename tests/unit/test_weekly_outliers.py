@@ -331,3 +331,43 @@ def test_detail_is_read_in_batches_and_each_batch_is_kept(monkeypatch, tmp_path)
 def test_detail_sql_quotes_match_ids():
     sql = wo.detail_sql(["a'b", "c\\d"], "2026-09-13")
     assert "'a''b'" in sql and "'c\\\\d'" in sql
+
+
+def _with_roster_stub():
+    # 1797213436-CHI1: a substitute's row for the half he did not play is all zeros with no
+    # fires, and deaths=0 against a ~23-death baseline ranked it at z=-5.1.
+    rows = [half(1, f"m{i}", 1, deaths=18.0 + i % 6) for i in range(10)]
+    stub = half(1, "m10", 2, kills=0, deaths=0, headshots=0, damage=0, shots=None)
+    for k in wo.CORE:
+        stub[k] = None
+    stub["deaths"] = 0
+    rows.append(stub)
+    for p in range(2, 8):
+        rows += [half(p, f"m{i}", 1, deaths=15.0 + (p + i) % 9) for i in range(6)]
+    return rows, stub
+
+
+def test_a_half_with_no_activity_is_not_scored_or_used_as_a_baseline():
+    rows, stub = _with_roster_stub()
+    wo.zscores(rows, min_prior=4)
+    assert stub["score"] is None and stub["z_own_deaths"] is None and stub["no_data"]
+    assert all(r["n_own_deaths"] == 9 for r in rows[:10])   # the stub is not one of the others
+    assert not any(r["no_data"] for r in rows if r is not stub)
+
+
+def test_zero_kills_and_deaths_with_shots_is_still_a_played_half():
+    rows, stub = _with_roster_stub()
+    stub["shots"] = 40.0
+    wo.zscores(rows, min_prior=4)
+    assert not stub["no_data"] and stub["score"] is not None
+
+
+def test_report_lists_no_data_halves_apart_and_they_cannot_alert():
+    rows, stub = _with_roster_stub()
+    for r in rows:
+        r.update(type="official", match_name=r["player"], jit_share=0.0, ping_sd=None)
+    wo.zscores(rows, min_prior=4)
+    text = wo.report(rows, [stub], top=15, alert_z=3.0, min_prior=4)
+    assert "1 player-halves with no data" in text and "p1 m10 h2" in text
+    assert "unscored: fewer than" not in text
+    assert max((r["score"] for r in [stub] if r["score"] is not None), default=0.0) < 3.0
