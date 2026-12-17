@@ -161,6 +161,38 @@ and 121 distinct sha256, store mode 0750 root. Re-derive before acting.
 sidecar in place between two runs, and asserts the archive gained exactly one object and that the
 restore returns the **current** bytes of every sidecar.
 
+### 1.3 The LAN app's uploads (`ktp-lan-offsite.sh`, ruled 2026-12-17)
+
+**Operator ruling 2026-12-17:** lan-web's uploads get an offsite leg to the archive box, which is the
+preferred backup target for everything. Before this, `/var/lib/lan-web/photos` and
+`/var/lib/lan-web/demos` were in no backup leg: `/opt/ktp-backup.sh` dumps the `ktp_lan` rows that
+point at those files and copies none of the files. A restore of the database alone gives a gallery and
+a demo list whose every link 404s.
+
+- **Nightly, `scripts/cron.d/ktp-lan-offsite`, 07:15.** Not weekly like the three Sunday legs: uploads
+  arrive in bursts during a LAN weekend, and a week is too long to hold the only copy. Incremental after
+  the first run (~3 GB of demo zips, each up to the 250 MB upload cap).
+- **Rsync-only, shaped like the corpus leg.** `--checksum --mkpath --partial`, then a dry-run
+  itemize of the same file list; any itemized file line fails the run. Logs to
+  `/var/log/ktp-offsite.log` with the siblings.
+- **Additive only.** It never deletes on the far side. ⚠️ **That includes a staff photo takedown:**
+  a photo removed from the site stays in the offsite copy until someone removes it there by hand.
+- **Not copied:** `*.part` (an upload still spooling) and `*.strip` (a photo mid-rewrite), both
+  renamed away within seconds; and `insights/` and `site*/` beside the uploads, which are regenerated
+  or deployed from this repo.
+- **Dry run unless `--commit`.** A `ktp-lan-uploads-manifest.txt` (path and size per file) ships
+  beside the data after a verified run.
+
+It reads one new variable, in its OWN directory (the script refuses a value equal to the demo, DB or
+corpus one):
+
+```sh
+export KTP_OFFSITE_RSYNC_LAN_DIR="ktp-lan-uploads"
+```
+
+`KTP_LAN_UPLOADS_ROOT` (default `/var/lib/lan-web`) and `KTP_LAN_UPLOADS_SUBDIRS` (default
+`photos demos`) exist for tests; production leaves both unset.
+
 ## 2. Why "add it as a third target" does not work
 
 The obvious fix is to append the archive box to `KTP_OFFSITE_HOSTS`. **Measured: it breaks both
@@ -262,7 +294,7 @@ gaps, both structural rather than accidental:
 | `/etc/ktp` (the offsite/relay conf) | 19 | 13 KB | **no** |
 | `/usr/local/bin` (the operational scripts) | 82 | 1.2 MB | **no** |
 | admin bot | 2,956 | 0.06 GiB | **no** |
-| `lan-web` | 3,433 | 0.09 GiB | **no** |
+| `lan-web` | 3,433 | 0.09 GiB | **no** (uploads under `/var/lib/lan-web`: §1.3, merged, offsite once installed) |
 | `support-web` | 3,094 | 0.07 GiB | **no** |
 | bundles docroot | 15 | 0.7 MB | **no** |
 | file distributor (config + key) | 39 | 0.15 GiB | **no** |
