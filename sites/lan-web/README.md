@@ -60,7 +60,9 @@ migrate.py       idempotent migration runner (tracks applied files)
 tools/lan_admin.py   CLI to seed teams/players + link Discord IDs
 tools/load_match_scoreboard.py  loads the generated per-match scoreboard
 tools/strip_photo_exif.py  strips EXIF from gallery photos stored before uploads were
-                 stripped on arrival; lists only, unless --apply
+                 stripped on arrival; lists only, unless --apply. It writes a new
+                 file and renames it over the old, so other hard links to a photo
+                 (a FastDL copy, say) keep the GPS: check `stat -c %h` and fix those.
 deploy/          systemd unit + nginx snippet
 ```
 
