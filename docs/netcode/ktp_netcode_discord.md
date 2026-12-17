@@ -1,3 +1,5 @@
+> **Superseded.** This is an old draft kept for history; its settings and figures are out of date. Current player settings (in short: `cl_cmdrate` at or above your `fps_max`, a little above is safest): https://netcode.ktpdod.com
+
 # KTP Netcode Guide (Discord Version)
 
 Post as multiple messages in a #netcode or #settings channel. Each section below is one Discord message.
@@ -29,9 +31,9 @@ Read below to understand what each one does and why.
 
 rate controls how many bytes/sec the server is allowed to send you.
 
-The old GoldSrc engine capped this at 100,000 (100 KB/s) — a limit set in 2004 for DSL connections. A 12-player DoD match needs ~60-80 KB/s of entity updates. At rate 100000, you're right at the edge — the server starts choking (skipping updates), and players stutter on your screen.
+The old GoldSrc engine capped this at 100,000 (100 KB/s) — a limit set in 2004 for DSL connections. A full DoD match sits close to that cap. At rate 100000, you're right at the edge — the server starts choking (skipping updates), and players stutter on your screen.
 
-KTP-ReHLDS raised the cap to 1,000,000 (1 MB/s). Setting rate 1000000 tells the server "send me everything." The server only sends what it needs (~60-80 KB/s), so there's zero downside — you're just removing the bottleneck.
+KTP-ReHLDS raised the cap to 1,000,000 (1 MB/s). Setting rate 1000000 tells the server "send me everything." The server only sends what it needs, so there's zero downside — you're just removing the bottleneck.
 
 If your rate is too low → net_graph shows choke → players teleport on your screen.
 

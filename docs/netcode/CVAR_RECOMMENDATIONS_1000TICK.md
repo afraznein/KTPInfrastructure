@@ -1,3 +1,5 @@
+> **Superseded.** This is an old draft kept for history; its settings and figures are out of date. Current player settings (in short: `cl_cmdrate` at or above your `fps_max`, a little above is safest): https://netcode.ktpdod.com
+
 # KTP Cvar Recommendations for 1000-Tick Servers
 
 **Date:** February 7, 2026
@@ -5,7 +7,7 @@
 **Enforcer:** KTPCvarChecker 7.12
 **Author:** Nein_
 
-> ⚠️ **Superseded where it conflicts (noted 2026-09-11).** Kept as the February 2026 record. Current state: `ex_interp` is enforced **0.01–0.05** (KTPCvarChecker 7.38+), so `ex_interp 0` is a violation that gets corrected. The fleet runs `sys_ticrate 1500` with `-absgrid` frame pacing (a steady ~1000 fps). `cl_updaterate` above 102 does nothing, because the DoD client.dll caps the value it reports: 836 of 836 `cl_updaterate` values in the September KTPCvarChecker logs were 100-102. The settings players should follow are in the public `KTP Cvar List.md` in KTP_Documentation.
+> ⚠️ **Superseded where it conflicts (noted 2026-09-11).** Kept as the February 2026 record. Current state: `ex_interp` is enforced **0.01–0.05** (KTPCvarChecker 7.38+), so `ex_interp 0` is a violation that gets corrected. The fleet runs `sys_ticrate 1500` with `-absgrid` frame pacing (a steady ~1000 fps). `cl_updaterate` above 102 does nothing, because the DoD client.dll caps the value it reports: the KTPCvarChecker logs show reported values of 100-102 only. `cl_cmdrate` is now allowed 100–1000, not 100–500. The settings players should follow are in the public `KTP Cvar List.md` in KTP_Documentation.
 
 ---
 
@@ -30,23 +32,20 @@ KTP servers now run at 1000 Hz physics with 120 Hz entity updates, serving playe
 
 ## 1. Player Ping Analysis
 
-Data from 8 competitive scoreboards (88 player measurements, KTP Season 2025-2026):
+Rough picture from competitive scoreboards, KTP Season 2025-2026:
 
 ### Ping Distribution
 
-| Range | Count | % | Player Profile |
-|-------|-------|---|----------------|
-| 15-50ms | 35 | 40% | US East (Atlanta local, East Coast) |
-| 50-100ms | 25 | 28% | US West/Central, Canada |
-| 100-140ms | 20 | 23% | South America (Brazil, Venezuela, Argentina), Europe |
-| 140-160ms | 8 | 9% | Deep South America, transatlantic |
+| Range | Player Profile |
+|-------|----------------|
+| 15-50ms | US East (Atlanta local, East Coast) |
+| 50-100ms | US West/Central, Canada |
+| 100-140ms | South America (Brazil, Venezuela, Argentina), Europe |
+| 140-160ms | Deep South America, transatlantic |
 
 ### Key Statistics
-- **Minimum:** 15ms (bb, hildebrand? — likely Atlanta area)
-- **Maximum:** 160ms (ting tong — consistent across both halves)
-- **Median:** ~70ms
-- **Mean:** ~80ms
-- **Players over 100ms:** ~32% (roughly 1 in 3 players)
+- Pings run from near-local to about 160ms
+- A sizeable share of players sit above 100ms
 
 ### Implications for Cvar Settings
 - Rate/updaterate settings must work for 160ms players without degrading 15ms players
