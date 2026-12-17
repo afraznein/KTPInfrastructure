@@ -25,6 +25,9 @@ public plugin_init() {
 	register_srvcmd("ktp_ow_run", "cmd_own_weapon")
 	register_srvcmd("ktp_dd_run", "cmd_door")
 	register_srvcmd("ktp_dd_live", "cmd_door_live")
+	register_srvcmd("ktp_dd_hold", "cmd_door_hold")
+	register_srvcmd("ktp_dd_close", "cmd_door_close")
+	register_srvcmd("ktp_dd_free", "cmd_door_free")
 	register_event("TextMsg", "on_textmsg", "b")
 	log_amx("[AD] loaded -- NOT FOR PRODUCTION")
 }
@@ -425,9 +428,16 @@ new const Float:DD_VICTIM[3] = { -111.0, -964.0, -76.0 }
 // Far enough north that the leaf, finishing a swing to +90 once released, clears the bot.
 new const Float:DD_PARK[3] = { -124.0, -820.0, -76.0 }
 #define DD_TASK 77303
+#define DD_HOLD_TASK 77304
 #define DD_SAMPLES 32
+#define DD_IN_ATTACK (1<<0)
+// Reported, not acted on: a held player this close to the hinge may stand in the leaf's sweep.
+#define DD_NEAR 160.0
 
-new g_ddDoor, g_ddBot, g_ddLeft, Float:g_ddYaw
+new g_ddDoor, g_ddBot, g_ddBotUserid, g_ddLeft, Float:g_ddYaw
+new bool:g_ddHolding, bool:g_ddPinned
+// The flag bits this drive set on each slot, so freeing it never clears someone else's.
+new g_ddAdded[33], g_ddAddedUserid[33]
 
 stock dd_find_door() {
 	for (new e = get_maxplayers() + 1; e < 900; e++) {
@@ -469,8 +479,93 @@ stock dd_put(id, const Float:at[3]) {
 	set_entvar(id, var_velocity, still)
 }
 
+stock bool:dd_bot_ok() {
+	return g_ddBot > 0 && is_user_alive(g_ddBot) && get_user_userid(g_ddBot) == g_ddBotUserid
+}
+
+stock dd_track(id) {
+	new userid = get_user_userid(id)
+	if (g_ddAddedUserid[id] != userid) {
+		g_ddAddedUserid[id] = userid
+		g_ddAdded[id] = 0
+	}
+}
+
+stock dd_set(id, bits) {
+	dd_track(id)
+	new flags = get_entvar(id, var_flags)
+	g_ddAdded[id] |= bits & ~flags
+	set_entvar(id, var_flags, flags | bits)
+	// FL_FROZEN stops movement, not firing; FL_GODMODE is what keeps every shot harmless.
+	set_entvar(id, var_button, get_entvar(id, var_button) & ~DD_IN_ATTACK)
+	set_entvar(id, var_oldbuttons, get_entvar(id, var_oldbuttons) & ~DD_IN_ATTACK)
+}
+
+stock dd_clear(id, bits) {
+	dd_track(id)
+	new mine = g_ddAdded[id] & bits
+	if (!mine)
+		return
+	set_entvar(id, var_flags, get_entvar(id, var_flags) & ~mine)
+	g_ddAdded[id] &= ~mine
+}
+
+stock dd_count_near() {
+	new players[32], num, near = 0
+	get_players(players, num, "a")
+	for (new i = 0; i < num; i++) {
+		new Float:o[3]
+		get_entvar(players[i], var_origin, o)
+		if (players[i] != g_ddBot && get_distance_f(o, DD_HINGE) < DD_NEAR)
+			near++
+	}
+	return near
+}
+
+// Re-applied every 0.1 s because a respawn resets entity flags.
+public dd_hold() {
+	new Float:still[3]
+	new players[32], num
+	get_players(players, num, "a")
+	for (new i = 0; i < num; i++) {
+		new id = players[i]
+		if (id == g_ddBot && get_user_userid(id) == g_ddBotUserid) {
+			if (g_ddPinned) {
+				dd_set(id, FL_GODMODE | FL_FROZEN)
+			} else {
+				dd_set(id, FL_GODMODE)
+				dd_clear(id, FL_FROZEN)
+			}
+			continue
+		}
+		set_entvar(id, var_velocity, still)
+		dd_set(id, FL_GODMODE | FL_FROZEN)
+	}
+}
+
+// Nothing else may kill the drive's bot, open the door or walk into the leaf's sweep.
+stock bool:dd_hold_start() {
+	if (!dd_bot_ok()) {
+		new players[32], num
+		get_players(players, num, "a")
+		if (!num)
+			return false
+		g_ddBot = players[0]
+		g_ddBotUserid = get_user_userid(g_ddBot)
+	}
+	g_ddPinned = false
+	dd_hold()
+	if (!g_ddHolding) {
+		g_ddHolding = true
+		set_task(0.1, "dd_hold", DD_HOLD_TASK, .flags="b")
+	}
+	return true
+}
+
 stock dd_release(const reason[]) {
+	g_ddPinned = false
 	if (is_user_connected(g_ddBot)) {
+		dd_clear(g_ddBot, FL_FROZEN)
 		set_entvar(g_ddBot, var_fixangle, 0)
 		dd_put(g_ddBot, DD_PARK)
 	}
@@ -485,20 +580,93 @@ public cmd_door_live() {
 	return PLUGIN_HANDLED
 }
 
+public cmd_door_hold() {
+	if (!dd_hold_start()) {
+		server_print("[DD] HOLD bot=0 held=0 near=0")
+		return PLUGIN_HANDLED
+	}
+	new players[32], num
+	get_players(players, num, "a")
+	server_print("[DD] HOLD bot=%d held=%d near=%d", g_ddBotUserid, num - 1, dd_count_near())
+	log_amx("[DD] HOLD bot=%d held=%d near=%d", g_ddBotUserid, num - 1, dd_count_near())
+	return PLUGIN_HANDLED
+}
+
+public cmd_door_free() {
+	remove_task(DD_HOLD_TASK)
+	remove_task(DD_TASK)
+	g_ddHolding = false
+	g_ddPinned = false
+	new players[32], num
+	get_players(players, num)
+	for (new i = 0; i < num; i++)
+		dd_clear(players[i], FL_GODMODE | FL_FROZEN)
+	server_print("[DD] FREE")
+	return PLUGIN_HANDLED
+}
+
+// Closes the door through its own return: an open, resting door has its wait cut short, so
+// the game swings it shut and relinks it. The harness polls this until it reads closed.
+public cmd_door_close() {
+	g_ddDoor = dd_find_door()
+	if (!g_ddDoor) {
+		server_print("[DD] DOOR state=missing door_yaw=0.0 door_avel=0.0 near=0")
+		return PLUGIN_HANDLED
+	}
+	new Float:avel[3], st[12]
+	get_entvar(g_ddDoor, var_avelocity, avel)
+	new Float:yaw = dd_door_yaw()
+	if (floatabs(yaw) <= 1.0 && avel[1] == 0.0) {
+		copy(st, charsmax(st), "closed")
+	} else if (avel[1] != 0.0) {
+		copy(st, charsmax(st), "moving")
+	} else {
+		set_entvar(g_ddDoor, var_nextthink, Float:get_entvar(g_ddDoor, var_ltime) + 0.1)
+		copy(st, charsmax(st), "prompted")
+	}
+	server_print("[DD] DOOR state=%s door_yaw=%.1f door_avel=%.1f near=%d",
+		st, yaw, avel[1], dd_count_near())
+	return PLUGIN_HANDLED
+}
+
+// new_bot turns a bot toward its next waypoint, so which team drives decides the facing the
+// door reads; the harness names the team per leg.
+stock bool:dd_pick_team(team) {
+	if (dd_bot_ok() && get_user_team(g_ddBot) == team)
+		return true
+	new players[32], num
+	get_players(players, num, "a")
+	for (new i = 0; i < num; i++) {
+		if (get_user_team(players[i]) == team) {
+			g_ddBot = players[i]
+			g_ddBotUserid = get_user_userid(g_ddBot)
+			return true
+		}
+	}
+	return false
+}
+
 public cmd_door() {
 	new arg[16]
 	read_argv(1, arg, charsmax(arg))
 	g_ddYaw = str_to_float(arg)
 	remove_task(DD_TASK)
+	new team = 0
+	if (read_argc() > 2) {
+		read_argv(2, arg, charsmax(arg))
+		team = str_to_num(arg)
+	}
 
 	g_ddDoor = dd_find_door()
 	if (!g_ddDoor) {
 		log_amx("[DD] ABORT door not found at the thunder2 hinge")
 		return PLUGIN_HANDLED
 	}
-	new players[32], num
-	get_players(players, num, "a")
-	if (!num) {
+	if (team && !dd_pick_team(team)) {
+		log_amx("[DD] ABORT no live player on team %d", team)
+		return PLUGIN_HANDLED
+	}
+	if (!dd_hold_start()) {
 		log_amx("[DD] ABORT need one live player")
 		return PLUGIN_HANDLED
 	}
@@ -509,8 +677,8 @@ public cmd_door() {
 		return PLUGIN_HANDLED
 	}
 
-	g_ddBot = players[0]
-	log_amx("[DD] BEGIN userid=%d door=%d yaw=%.1f", get_user_userid(g_ddBot), g_ddDoor, g_ddYaw)
+	log_amx("[DD] BEGIN userid=%d team=%d door=%d yaw=%.1f", g_ddBotUserid,
+		get_user_team(g_ddBot), g_ddDoor, g_ddYaw)
 	// Walk the bot into the closed leaf from the north, facing south: the touch opens it
 	// away from him, to -90, and makes him the activator.
 	dd_put(g_ddBot, DD_OPENER)
@@ -523,7 +691,7 @@ public cmd_door() {
 }
 
 public dd_place() {
-	if (!is_user_alive(g_ddBot)) {
+	if (!dd_bot_ok()) {
 		log_amx("[DD] ABORT the bot died or left")
 		return
 	}
@@ -536,13 +704,16 @@ public dd_place() {
 	log_amx("[DD] OPENED door_yaw=%.1f", yaw)
 	dd_put(g_ddBot, DD_VICTIM)
 	dd_face(g_ddBot, g_ddYaw)
+	// Frozen in the leaf's arc: the door may still push him, his own AI may not walk him off.
+	g_ddPinned = true
+	dd_set(g_ddBot, FL_GODMODE | FL_FROZEN)
 	log_amx("[DD] PLACED yaw=%.1f", g_ddYaw)
 	g_ddLeft = DD_SAMPLES
 	set_task(0.5, "dd_sample", DD_TASK)
 }
 
 public dd_sample() {
-	if (!is_user_alive(g_ddBot)) {
+	if (!dd_bot_ok()) {
 		log_amx("[DD] ABORT the bot died or left")
 		return
 	}
