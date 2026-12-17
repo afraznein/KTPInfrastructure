@@ -128,7 +128,8 @@ class Published(unittest.TestCase):
                   "pooled": {}, "rho": {"value": 0.3},
                   "maps": {"dod_x": {"halves": 12, "official_halves": 0, "multikills": 0, "caps": 0,
                                      "capouts": 0, "curves": None, "scoring": None, "scoring_rejected": rej}}}
-        m = X.build(params, generated_at="2026-10-05T00:00:00+00:00")["momentum"]["maps"]["dod_x"]
+        m = X.build(params, generated_at="2026-10-05T00:00:00+00:00",
+                    season={"number": 10, "starts_on": "2026-09-13"})["momentum"]["maps"]["dod_x"]
         self.assertEqual(m["scoring"]["uses"], "fallback")
         self.assertEqual(m["scoring"]["rejected"], rej)
 

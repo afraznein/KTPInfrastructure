@@ -15,7 +15,7 @@ from __future__ import annotations
 import json
 import re
 import sys
-from datetime import date, datetime
+from datetime import datetime
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -104,9 +104,54 @@ MOMENTUM = {
 }
 
 
-# S10's first match week. A run's week number is derived from its own
-# timestamp, so a re-run of an old week lands on that week, not on today's.
-SEASON_START = date(2026, 9, 13)
+# Run states a season is being played in; a season in setup or registration has no weeks yet.
+PLAYING_STATES = ("live", "playoffs")
+
+
+class SeasonUnresolved(RuntimeError):
+    """No season can be named for this run; publishing under a guessed one is worse than not publishing."""
+
+
+def resolve_season(seasons, run_date, number=None):
+    """The season a run computes, as {"number", "starts_on"} (ISO date).
+
+    `seasons` are ktp.season rows (number, state, starts_on). With `number`
+    that season is used. Otherwise the season being played wins, and between
+    seasons the newest season that has started: its results are the ones
+    being rated. Every ambiguity raises rather than falling back.
+    """
+    rows = [s for s in (seasons or []) if isinstance(s, dict) and s.get("number") is not None]
+
+    def start(row):
+        d = as_date(row.get("starts_on"))
+        if d is None:
+            raise SeasonUnresolved(f"season {row['number']} has no starts_on; set it on the season row")
+        return d
+
+    if number is not None:
+        match = [s for s in rows if int(s["number"]) == int(number)]
+        if not match:
+            raise SeasonUnresolved(f"season {number} is not in ktp.season")
+        chosen = match[0]
+    else:
+        playing = [s for s in rows if s.get("state") in PLAYING_STATES]
+        if len(playing) > 1:
+            raise SeasonUnresolved(
+                "more than one season is live or in playoffs: "
+                + ", ".join(str(s["number"]) for s in playing) + "; pass --season")
+        if playing:
+            chosen = playing[0]
+            if start(chosen) > run_date:
+                raise SeasonUnresolved(
+                    f"season {chosen['number']} is {chosen['state']} but starts_on "
+                    f"{chosen['starts_on']} is after the run date {run_date}")
+        else:
+            started = [s for s in rows if as_date(s.get("starts_on")) is not None
+                       and as_date(s.get("starts_on")) <= run_date]
+            if not started:
+                raise SeasonUnresolved(f"no season has started by {run_date}")
+            chosen = max(started, key=lambda s: int(s["number"]))
+    return {"number": int(chosen["number"]), "starts_on": start(chosen).isoformat()}
 
 
 def as_date(value):
@@ -135,16 +180,21 @@ def as_date(value):
     return None
 
 
-def week_of(generated_at):
-    """Season week number for a run's `generated_at`, or None if unreadable."""
+def week_of(generated_at, season_start):
+    """Season week number for a run's `generated_at`, or None if unreadable.
+
+    Derived from the run's own timestamp, so a re-run of an old week lands on
+    that week, not on today's.
+    """
     d = as_date(generated_at)
-    if d is None:
+    start = as_date(season_start)
+    if d is None or start is None:
         return None
-    days = (d - SEASON_START).days
+    days = (d - start).days
     return (days // 7) + 1 if days >= 0 else None
 
 
-def week_entry(summary):
+def week_entry(summary, season_start):
     """One `version_history` row from a `weekly_summary.json` dict.
 
     None when the summary carries no usable timestamp, or no rated matches --
@@ -153,7 +203,7 @@ def week_entry(summary):
     """
     if not isinstance(summary, dict):
         return None
-    week = week_of(summary.get("generated_at"))
+    week = week_of(summary.get("generated_at"), season_start)
     matches = summary.get("completed_matches") or 0
     if week is None or not matches:
         return None
@@ -168,6 +218,31 @@ def week_entry(summary):
         "upsets_pct": round(upsets / matches * 100, 1),
         "headline": summary.get("headline", ""),
     }
+
+
+def same_season_history(prior_history, prior_season, season):
+    """The rows of a prior payload's history that belong to `season`.
+
+    A payload from another season contributes nothing: week numbers restart,
+    so its week 1 would overwrite this season's. A payload written before
+    payloads named their season keeps only the rows dated on or after this
+    season's start.
+    """
+    if not isinstance(prior_history, list):
+        return []
+    if isinstance(prior_season, dict) and prior_season.get("number") is not None:
+        if int(prior_season["number"]) != int(season["number"]):
+            return []
+        return prior_history
+    start = as_date(season["starts_on"])
+    kept = []
+    for row in prior_history:
+        if not isinstance(row, dict):
+            continue
+        d = as_date(row.get("date"))
+        if d is None or d >= start:
+            kept.append(row)
+    return kept
 
 
 def merge_history(prior, entry):
@@ -186,15 +261,21 @@ def merge_history(prior, entry):
     return [by_week[w] for w in sorted(by_week)]
 
 
-def build(params, *, generated_at, source_report_count=0, report_schema_version=9,
-          summary=None, prior_history=None, division_seed=None):
+def build(params, *, generated_at, season, source_report_count=0, report_schema_version=9,
+          summary=None, prior_history=None, prior_season=None, division_seed=None):
     """The payload. `params` is momentum_params.json as a dict.
 
-    `summary` is this run's `weekly_summary.json` as a dict, and `prior_history`
-    the `version_history` of the previous published payload. Both are passed in
-    rather than read from disk: on a CI runner the checkout is fresh, so a file
-    read here would find nothing and the history would silently stay empty.
+    `season` is resolve_season()'s answer and is required: week numbers count
+    from its start. `summary` is this run's `weekly_summary.json` as a dict,
+    and `prior_history`/`prior_season` come from the previous published
+    payload. All are passed in rather than read from disk: on a CI runner the
+    checkout is fresh, so a file read here would find nothing and the history
+    would silently stay empty.
     """
+    if not isinstance(season, dict) or as_date(season.get("starts_on")) is None:
+        raise SeasonUnresolved(f"build() needs a season with a starts_on, got {season!r}")
+    season = {"number": int(season["number"]), "starts_on": as_date(season["starts_on"]).isoformat()}
+    prior_history = same_season_history(prior_history, prior_season, season)
     maps = {}
     for mp, m in sorted(params.get("maps", {}).items()):
         maps[mp] = {
@@ -224,7 +305,8 @@ def build(params, *, generated_at, source_report_count=0, report_schema_version=
             "pooled_curves": params.get("pooled", {}),
             "maps": maps,
         },
-        "version_history": merge_history(prior_history, week_entry(summary)),
+        "season": season,
+        "version_history": merge_history(prior_history, week_entry(summary, season["starts_on"])),
         "source_report_count": int(source_report_count),
         "report_schema_version": int(report_schema_version),
     }
@@ -287,6 +369,20 @@ def weeks_lost(new_history, prior_history):
     return sorted(ws(prior_history) - ws(new_history))
 
 
+def load_prior(path=PAYLOAD):
+    """(version_history, season) of a previously published payload; ([], None) if there is none."""
+    try:
+        prior = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return [], None
+    if not isinstance(prior, dict):
+        return [], None
+    history = prior.get("version_history")
+    season = prior.get("season")
+    return (history if isinstance(history, list) else [],
+            season if isinstance(season, dict) else None)
+
+
 def load_prior_history(path=PAYLOAD):
     """`version_history` from a previously published payload; [] if there is none.
 
@@ -295,25 +391,39 @@ def load_prior_history(path=PAYLOAD):
     `mmr-ratings` branch, not in the repo. The weekly workflow restores that
     file into the workspace before the run so this finds it.
     """
-    try:
-        prior = json.loads(Path(path).read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
-        return []
-    history = prior.get("version_history") if isinstance(prior, dict) else None
-    return history if isinstance(history, list) else []
+    return load_prior(path)[0]
+
+
+def publish_check(new_path, old_path):
+    """(ok, message) for publishing `new_path` over `old_path` on the data branch.
+
+    Only weeks of the season being published are protected: a new season's
+    payload starts its own history and must not be refused for leaving the
+    previous season's weeks behind (those stay in that season's published rows).
+    """
+    new_history, new_season = load_prior(new_path)
+    old_history, old_season = load_prior(old_path)
+    if isinstance(new_season, dict) and new_season.get("starts_on"):
+        if (isinstance(old_season, dict) and old_season.get("number") is not None
+                and int(old_season["number"]) != int(new_season.get("number", -1))):
+            return True, (f"history check: season {new_season.get('number')} replaces season "
+                          f"{old_season['number']}; publishing {len(new_history)} week(s)")
+        old_history = same_season_history(old_history, old_season, new_season)
+    lost = weeks_lost(new_history, old_history)
+    if lost:
+        return False, (f"::error::refusing to publish: the methodology history would lose "
+                       f"week(s) {lost} (publishing {len(new_history)}, the branch has "
+                       f"{len(old_history)}). The restore step most likely failed -- re-run "
+                       f"the job rather than overwriting the season's history.")
+    return True, f"history check: publishing {len(new_history)} week(s), none lost"
 
 
 if __name__ == "__main__":
     # The weekly workflow's publish guard, run from the data branch's checkout:
     #   python methodology.py <payload about to publish> <payload already there>
     # Exits non-zero, with the annotation the job surfaces, if publishing would
-    # drop a week the branch already carries.
-    _new, _old = (load_prior_history(p) for p in sys.argv[1:3])
-    _lost = weeks_lost(_new, _old)
-    if _lost:
-        raise SystemExit(
-            f"::error::refusing to publish: the methodology history would lose "
-            f"week(s) {_lost} (publishing {len(_new)}, the branch has {len(_old)}). "
-            f"The restore step most likely failed -- re-run the job rather than "
-            f"overwriting the season's history.")
-    print(f"history check: publishing {len(_new)} week(s), none lost")
+    # drop a week of this season the branch already carries.
+    _ok, _msg = publish_check(*sys.argv[1:3])
+    if not _ok:
+        raise SystemExit(_msg)
+    print(_msg)

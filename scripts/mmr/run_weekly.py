@@ -542,6 +542,10 @@ def main():
                          "a seeded rating is partly an echo of the division it was seeded "
                          "from, so MMR can no longer independently validate promotion and "
                          "relegation -- use this flag for that comparison.")
+    ap.add_argument("--season", type=int, default=None,
+                    help="season number the methodology document's weeks count from. "
+                         "Default: the season being played, or between seasons the newest "
+                         "one that has started. The run fails rather than guess.")
     args = ap.parse_args()
     if not args.key:
         raise SystemExit("No key. Pass --key or set NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY.")
@@ -715,14 +719,21 @@ def main():
     # the week-by-week accuracy history and the prior weeks come from the
     # payload the last run published (restored from `mmr-ratings` by the
     # workflow). Read the prior BEFORE writing over it.
+    import methodology as METH
+    # Outside the try below: a season that cannot be named must fail the run,
+    # not quietly skip the document.
+    season = METH.resolve_season(
+        fetch(args.key, "season", "id,number,state,starts_on", order="number,id"),
+        datetime.now(timezone.utc).date(), args.season)
+    print(f"methodology season: {season['number']} (starts {season['starts_on']})")
     try:
-        import methodology as METH
-        prior_history = METH.load_prior_history()
+        prior_history, prior_season = METH.load_prior()
         doc = METH.build(METH.load_params(),
                          generated_at=datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                         season=season,
                          source_report_count=counts.get("rated_on_actual_participants", 0),
                          summary=summary, prior_history=prior_history,
-                         division_seed=seed_state)
+                         prior_season=prior_season, division_seed=seed_state)
         (HERE / "rating_methodology_payload.json").write_text(
             json.dumps(doc, ensure_ascii=False, indent=1), encoding="utf-8")
         print(f"wrote rating_methodology_payload.json ({len(doc['momentum']['maps'])} maps, "
