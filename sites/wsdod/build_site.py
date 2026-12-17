@@ -117,7 +117,7 @@ STATUS_SLOT = "<!--edition-status-->"
 STATIC_ROUTES = {"registration": "/registration", "free_agents": "/free-agents",
                  "teams": "/teams", "announcements": "/announcements", "rules": "/rules",
                  "admin": "/admin", "login": "/login", "logout": "/logout",
-                 "feedback": "/feedback", "venue": "/venue"}
+                 "feedback": "/feedback", "venue": "/venue", "register_team": "/register"}
 
 
 # Runs right after the header, before first paint: the static pages learn the
@@ -143,6 +143,7 @@ HEADER_SCRIPT = """\
       a.textContent = s.team_name + (s.is_captain ? " (CPT)" : "");
       a.title = "Your team, " + s.team_name + ": roster, schedule and bracket";
     }
+    $("nav-manage").hidden = !(team && s.is_captain);
     $("nav-staff").hidden = !(on && s.is_admin);
   }
   function settle(s) {

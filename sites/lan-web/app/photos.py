@@ -67,5 +67,67 @@ def image_check(path) -> bool | None:
         return False
 
 
+# Formats that can carry EXIF or XMP and that Pillow writes back faithfully. GIF has neither.
+_STRIP_FORMATS = {"JPEG", "PNG", "WEBP"}
+_META_KEYS = ("exif", "xmp", "XML:com.adobe.xmp", "comment", "photoshop", "Raw profile type exif")
+
+
+def _carries(im, exif) -> bool:
+    return bool(exif) or any(k in im.info for k in _META_KEYS)
+
+
+def carries_metadata(path) -> bool | None:
+    """Whether strip_metadata would rewrite this file; None if Pillow is missing."""
+    try:
+        from PIL import Image
+    except ImportError:
+        return None
+    with Image.open(path) as im:
+        if im.format not in _STRIP_FORMATS or getattr(im, "n_frames", 1) > 1:
+            return False
+        return _carries(im, im.getexif())
+
+
+def strip_metadata(path) -> bool | None:
+    """Rewrite the image in place without EXIF, XMP or comments (a phone photo's
+    GPS position among them), turning it upright first since the orientation tag
+    goes too. True if rewritten, False if there was nothing to strip or the format
+    is left alone, None if Pillow is missing."""
+    try:
+        from PIL import Image, ImageOps
+    except ImportError:
+        return None
+    path = Path(path)
+    with Image.open(path) as im:
+        fmt = im.format
+        if fmt not in _STRIP_FORMATS or getattr(im, "n_frames", 1) > 1:
+            return False
+        exif = im.getexif()
+        if not _carries(im, exif):
+            return False
+        upright = exif.get(0x0112, 1) in (None, 1)
+        im.load()
+        out = im if upright else ImageOps.exif_transpose(im)
+        keep = {k: im.info[k] for k in ("icc_profile", "transparency", "dpi") if k in im.info}
+        out.info = dict(keep)
+        params = dict(keep, exif=b"")
+        if fmt == "JPEG":
+            # An unrotated JPEG keeps its own quantisation, so stripping costs no quality.
+            if upright:
+                params.update(quality="keep", subsampling="keep")
+            else:
+                params["quality"] = 95
+        elif fmt == "WEBP":
+            params["quality"] = 95
+        tmp = path.with_name(path.name + ".strip")
+        try:
+            out.save(tmp, format=fmt, **params)
+        except BaseException:
+            tmp.unlink(missing_ok=True)
+            raise
+    tmp.replace(path)
+    return True
+
+
 def has_thumb(stored_name: str) -> bool:
     return bool(stored_name) and thumb_path(stored_name).is_file()

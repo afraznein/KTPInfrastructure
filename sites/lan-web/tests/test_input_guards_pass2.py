@@ -24,7 +24,7 @@ def test_the_draft_pool_reads_only_the_running_edition(fake_db):
     fake_db.add("FROM lan_players WHERE checked_in_at IS NOT NULL",
                 lambda p: seen.append(p) or [])
     checkin_routes._draft_pool()
-    assert seen == [(config.edition(),)]
+    assert seen == [(config.edition(), config.edition())]   # the players and their teams
 
 
 # ── LW-B24: a ballot names someone on it ─────────────────────────────────
@@ -83,6 +83,7 @@ def test_a_photo_that_could_not_be_placed_loses_its_row(client, fake_db, tmp_pat
     monkeypatch.setattr(extras_routes, "_may_post_photos", lambda r: True)
     monkeypatch.setattr(extras_routes.auth, "is_admin", lambda r: True)
     monkeypatch.setattr(extras_routes.photos, "image_check", lambda p: True)
+    monkeypatch.setattr(extras_routes.photos, "strip_metadata", lambda p: False)
 
     def full(tmp, final):
         raise OSError("disk full")

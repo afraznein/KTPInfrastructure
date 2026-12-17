@@ -88,6 +88,22 @@ def test_an_invite_seats_exactly_one_player(client):
     assert seated == [{"discord_id": JOINER}]
 
 
+def test_an_invite_takes_over_the_row_staff_added_for_that_steam_account(client):
+    sign_in(client, CAPTAIN, "cap")
+    assert register(client).status_code == 303
+    team = one("SELECT id FROM lan_teams WHERE name=%s", "Alpha")["id"]
+    staff_row = make_player(team, "walkin", "STEAM_1:0:22222", None)
+    token = make_invite(client)
+
+    sign_in(client, JOINER, "joiner")
+    assert accept(client, token).status_code == 303
+    inv = one("SELECT id, accepted_by FROM lan_invites")
+    assert inv["accepted_by"] == JOINER
+    assert rows("SELECT id, discord_id, steam_id, invite_id FROM lan_players WHERE team_id=%s "
+                "AND is_captain=0", team) == [
+        {"id": staff_row, "discord_id": JOINER, "steam_id": STEAM_B, "invite_id": inv["id"]}]
+
+
 def test_an_invite_revoked_after_it_was_read_seats_nobody(client, monkeypatch):
     """The page read the invite as live; it was revoked before the insert ran.
     The seat comes from the invite row, so INSERT ... SELECT finds nothing."""

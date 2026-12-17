@@ -389,6 +389,18 @@ def steam_taken(legacy: str) -> bool:
     return steam_owner(steam_key(legacy)) is not None
 
 
+def staff_row_for(team_id, legacy: str) -> dict | None:
+    """A row staff added to this team with this SteamID and nobody signed in on it:
+    the seat an invited player with that Steam account takes over."""
+    key = steam_key(legacy)
+    for p in db.query_all(
+            "SELECT id, steam_id FROM lan_players WHERE team_id=%s AND edition=%s "
+            "AND discord_id IS NULL AND invite_id IS NULL", (team_id, settings.edition)):
+        if (p["steam_id"] or "").strip() and steam_key(p["steam_id"]) == key:
+            return p
+    return None
+
+
 def invite_by_token(raw: str) -> dict | None:
     """The invite a link names, with its team, in this edition only."""
     if not raw or len(raw) > 128:

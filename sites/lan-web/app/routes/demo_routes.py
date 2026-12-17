@@ -7,7 +7,7 @@ from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from starlette.concurrency import run_in_threadpool
 
-from .. import auth, common, db, demos, event_field, parse, uploads
+from .. import admin_audit, auth, common, db, demos, event_field, parse, uploads
 from ..config import settings
 from ..templating import templates
 
@@ -143,3 +143,30 @@ def demos_download(demo_id: int):
     if not dl.lower().endswith(".zip"):
         dl += ".zip"
     return FileResponse(str(path), media_type="application/zip", filename=dl)
+
+
+@router.post("/admin/demos/delete", name="demo_delete")
+async def demo_delete(request: Request):
+    auth.require_admin(request)
+    f = await request.form()
+    did = parse.as_int(f.get("demo_id"))
+    if did is None:
+        raise HTTPException(400, "A demo id is required.")
+    row = db.query_one(
+        "SELECT stored_name, original_filename, alias, uploaded_by FROM lan_demos WHERE id=%s", (did,))
+    back = RedirectResponse(request.url_for("demos"), status_code=303)
+    if row is None:  # already gone; the file unlink and the DELETE both no-op
+        return back
+    if row["stored_name"]:
+        p = Path(settings.demo_dir) / row["stored_name"]
+        if p.is_file():
+            p.unlink()
+    # The file is gone from disk by now, so the record carries what it was and who posted it.
+    db.execute_all([
+        ("DELETE FROM lan_demos WHERE id=%s", (did,)),
+        admin_audit.stmt_request(
+            request, "demo_delete", f"demo:{did}",
+            f"{row['original_filename'] or '?'} / {row['alias'] or '-'} / "
+            f"uploaded by {row['uploaded_by'] or '-'}", None),
+    ])
+    return back

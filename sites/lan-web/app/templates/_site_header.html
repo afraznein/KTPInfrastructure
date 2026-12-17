@@ -61,6 +61,7 @@
           {% endfor %}
         </div>
       </details>
+      {% if _static or (_ident and _ident.is_captain) %}<a id="nav-manage" href="{{ url_for('register_team') }}"{% if request.url.path == '/register' %} class="on" aria-current="page"{% endif %}{% if _static %} hidden{% endif %}>Manage team</a>{% endif %}
       {% if _admin or _static %}<a id="nav-staff" href="{{ url_for('admin') }}" class="staff{{ ' on' if _primary == 'admin' }}"{% if _primary == 'admin' %} aria-current="page"{% endif %}{% if _static %} hidden{% endif %}>Staff</a>{% endif %}
       {%- set _phase = event_phase() %}
       {%- set _cta = {'register': ['registration', 'Register a team', 'register'],

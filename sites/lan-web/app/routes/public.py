@@ -243,6 +243,7 @@ def team_detail(request: Request, team_id: int):
         demo_count=0 if pending else _safe(lambda: len(demos.listing(team_id)), 0),
     )
     ident = ctx["ident"]
+    ctx["my_captain"] = bool(ident and ident["team_id"] == team_id and ident["is_captain"])
     if ident and ident["team_id"] == team_id:
         ctx["next_match"] = next_match.for_ident(ident, is_admin, ctx["schedule_drawn"])
     return templates.TemplateResponse(request, "team.html", ctx)

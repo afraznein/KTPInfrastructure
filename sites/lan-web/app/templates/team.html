@@ -16,6 +16,8 @@
 
 {% if pending %}
 <p class="callout tm-pending">Staff have not approved this team yet, so only its own players and staff can see this page. <a href="{{ url_for('register_team') }}">Manage the registration</a>.</p>
+{% elif my_captain %}
+<p class="tm-manage"><a href="{{ url_for('register_team') }}">Manage team</a>: roster, invite links and team details.</p>
 {% endif %}
 
 {% include "_next_match.html" %}

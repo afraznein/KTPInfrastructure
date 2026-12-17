@@ -93,7 +93,10 @@
             <td class="u-fs12">{% if d.match_label %}<span class="u-olive">{{ d.match_label }}</span>{% else %}<span class="u-faint">—</span>{% endif %}</td>
             <td>{{ fmtsize(d.size_bytes) }}</td>
             <td class="u-fs12 u-faint">{{ d.uploaded_at }}</td>
-            <td>{% if d.stored_name %}<a href="{{ url_for('demos_download', demo_id=d.id) }}">download</a>{% else %}<span class="u-faint">processing</span>{% endif %}</td>
+            <td>{% if d.stored_name %}<a href="{{ url_for('demos_download', demo_id=d.id) }}">download</a>{% else %}<span class="u-faint">processing</span>{% endif %}
+              {% if is_admin %}<form method="post" action="{{ url_for('demo_delete') }}" data-confirm="Delete this demo? The file is removed from the server." class="u-inline">
+                <input type="hidden" name="demo_id" value="{{ d.id }}"><button type="submit">Delete</button>
+              </form>{% endif %}</td>
           </tr>
         {% endfor %}
         </tbody>

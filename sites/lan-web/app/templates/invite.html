@@ -18,6 +18,8 @@
   <div class="note-box">This invite link is not valid. Ask your captain for a new one.</div>
   {% elif state == 'used' %}
   <div class="note-box">This invite has already been accepted.{% if mine %} You are on <b>{{ mine.team_name }}</b>. <a href="{{ url_for('register_team') }}">See your team</a>.{% endif %}</div>
+  {% elif mine and mine.team_id == invite.team_id %}
+  <div class="note-box">You are already on <b>{{ mine.team_name }}</b>, so you do not need this invite. <a href="{{ url_for('register_team') }}">See your team</a>.</div>
   {% elif state == 'revoked' %}
   <div class="note-box">This invite was withdrawn. Ask your captain for a new link.</div>
   {% elif state == 'closed' %}

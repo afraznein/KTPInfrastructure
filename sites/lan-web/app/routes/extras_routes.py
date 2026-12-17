@@ -229,6 +229,11 @@ async def gallery_upload(request: Request, file: UploadFile = File(...), caption
             raise HTTPException(503, "Photo uploads are paused: the image check is unavailable.")
         if not checked:
             raise HTTPException(400, "That file is not a readable jpg, png, webp or gif image.")
+        try:
+            # Photos are public, and a phone's EXIF carries where it was taken.
+            await run_in_threadpool(photos.strip_metadata, tmp)
+        except Exception:
+            raise HTTPException(400, "That image could not be processed. Try saving it again, or as a jpg.")
         pid = db.execute(
             "INSERT INTO lan_photos (edition, stored_name, caption, uploaded_by, uploaded_ip, "
             "uploaded_name) VALUES (%s,%s,%s,%s,%s,%s)",
