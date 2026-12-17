@@ -11,3 +11,10 @@ side, so a source deletion (a photo takedown included) does not propagate. It re
 `KTP_OFFSITE_RSYNC_LAN_DIR` or either target variable is unset, or when the directory equals another
 leg's. Dry run unless `--commit`. Nightly at 07:15, clear of the 03:00 restarts and the Sunday legs.
 `docs/BACKUP_SCOPE.md` §1.3 has the conf line. Merged is not installed: the install steps are in the PR.
+
+**Privacy takedowns (operator ruling 2026-12-17).** `--purge photos/<name>` or `demos/<name>` deletes
+one file from the far side (a photo's thumbnail goes with it), for a staff privacy takedown. It is the
+script's only delete: an empty-directory sync with `--delete`, filtered to that name. It accepts only a
+plain file name under those two directories, refuses while the source file still exists (the nightly
+run would copy it back), dry-runs unless `--commit`, and lists the directory again to confirm the file
+is gone. The runbook is in `BACKUP_SCOPE.md` §1.3 and the lan-web README points to it.

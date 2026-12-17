@@ -293,6 +293,16 @@ remove on purpose.
 Deploy from a Linux checkout or with CR stripped. A Windows-side copy lands as CRLF and every file then
 looks behind `main` when it is not; `docs/LIVE_SCRIPT_INVENTORY.md` has the comparison that tells the two apart.
 
+### Privacy takedowns and the offsite copy
+
+Uploaded photos and demos are copied offsite every night by `scripts/ktp-lan-offsite.sh`, and that
+copy never deletes. When staff take a photo or demo down **for privacy**, it must also be removed
+from the offsite copy (operator ruling 2026-12-17). Take it down on the site first, then on the data
+server run `ktp-lan-offsite.sh --purge photos/<stored name>` (or `demos/<id, 6 digits>.zip`), first as
+a dry run and then with `--commit`. The stored name comes from `lan_admin_audit`. The exact steps and
+checks are in `docs/BACKUP_SCOPE.md` §1.3, *Privacy takedown*. A takedown for any other reason
+leaves the offsite copy alone.
+
 ## Blocked on (external prerequisites)
 
 - **Domain + TLS** — Discord OAuth needs an HTTPS redirect; no bare-IP http.

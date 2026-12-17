@@ -175,8 +175,8 @@ a demo list whose every link 404s.
 - **Rsync-only, shaped like the corpus leg.** `--checksum --mkpath --partial`, then a dry-run
   itemize of the same file list; any itemized file line fails the run. Logs to
   `/var/log/ktp-offsite.log` with the siblings.
-- **Additive only.** It never deletes on the far side. ⚠️ **That includes a staff photo takedown:**
-  a photo removed from the site stays in the offsite copy until someone removes it there by hand.
+- **Additive only, with one exception.** It never deletes on the far side, so a file removed from the
+  source stays offsite. The exception is a **privacy takedown** (operator ruling 2026-12-17), below.
 - **Not copied:** `*.part` (an upload still spooling) and `*.strip` (a photo mid-rewrite), both
   renamed away within seconds; and `insights/` and `site*/` beside the uploads, which are regenerated
   or deployed from this repo.
@@ -192,6 +192,61 @@ export KTP_OFFSITE_RSYNC_LAN_DIR="ktp-lan-uploads"
 
 `KTP_LAN_UPLOADS_ROOT` (default `/var/lib/lan-web`) and `KTP_LAN_UPLOADS_SUBDIRS` (default
 `photos demos`) exist for tests; production leaves both unset.
+
+#### Privacy takedown: removing one file from the offsite copy
+
+**Operator ruling 2026-12-17:** when staff take a LAN photo or demo down for privacy, that file is also
+deleted from the offsite copy. It is a manual step, done after the site takedown. Every other source
+deletion still stays offsite.
+
+1. **Take it down on the site first** (Photos → *Take down*, or the demo's delete button). That
+   removes the file from `/var/lib/lan-web`. The purge refuses while the file is still there, because
+   the next nightly run would copy it straight back.
+2. **Find the stored name.** The site deletes the database row, so read it from the audit log. A photo's
+   stored name is the first field of `old_value`. A demo is stored as its id zero-padded to six digits:
+   `demo:123` is `demos/000123.zip`.
+
+   ```bash
+   mysql ktp_lan -e "SELECT at, action, target, SUBSTRING_INDEX(old_value,' / ',1) AS stored
+     FROM lan_admin_audit WHERE action IN ('photo_delete','demo_delete') ORDER BY id DESC LIMIT 5"
+   ```
+
+3. **Dry run, then delete.** For a photo, the thumbnail (`<stem>-thumb.jpg`) is included automatically.
+
+   ```bash
+   bash -c '. /etc/ktp/offsite.conf && /usr/local/bin/ktp-lan-offsite.sh --purge photos/<stored name>'
+   #   expect "on the far side: ..." and "WOULD: deleting ..." for exactly that file (and its thumb)
+   bash -c '. /etc/ktp/offsite.conf && /usr/local/bin/ktp-lan-offsite.sh --purge photos/<stored name> --commit' \
+     >> /var/log/ktp-offsite.log 2>&1; echo "exit=$?"; tail -3 /var/log/ktp-offsite.log
+   #   expect "purged ...; verified absent" and exit=0
+   ```
+
+4. **Verify independently.** List the directory on the far side; the name must not appear:
+
+   ```bash
+   bash -c '. /etc/ktp/offsite.conf && for H in $KTP_OFFSITE_RSYNC_HOSTS; do
+     rsync --list-only -e "$KTP_OFFSITE_RSYNC_RSH" "$H:$KTP_OFFSITE_RSYNC_LAN_DIR/photos/" | grep -cF "<stored name>"; done'   # 0
+   ```
+
+The next nightly run does not re-add the file: it copies only what exists in the source, and the source
+copy is gone. The far-side manifest still names the file (the name only, not its contents) until that
+run replaces the manifest.
+
+**How the delete works, and why this method.** The Storage Box has no general shell, and it runs the
+first word of a compound command, drops the rest and exits 0 (section 2). That rules out `ssh … rm`.
+`sftp` would work, but it cannot reuse `KTP_OFFSITE_RSYNC_RSH`; it needs the port and key spelled
+out a second time. So the purge uses rsync over the same transport as the backup. It syncs an **empty**
+directory into `photos/` or `demos/` with `--delete`, and a filter that includes only the named
+file(s) and excludes `*`. rsync never deletes a file that a filter excludes (without
+`--delete-excluded`, which is not used), so nothing else in the directory can be removed. The script
+accepts only `photos/<name>` or `demos/<name>`, where the name has no `/`, no `..`, no leading dot
+and no glob or shell characters. It lists the directory before and after, and fails if the name is
+still there. Run by hand, the command is:
+
+```bash
+mkdir /tmp/empty && rsync -r --delete -e "$KTP_OFFSITE_RSYNC_RSH" --include='/<name>' --exclude='*' \
+  /tmp/empty/ "$H:$KTP_OFFSITE_RSYNC_LAN_DIR/photos/"   # add -vn first to see what it would delete
+```
 
 ## 2. Why "add it as a third target" does not work
 

@@ -30,6 +30,10 @@
 #                               demo, DB or corpus one
 #
 # Dry run is the default; --commit moves bytes, matching ktp-corpus-offsite.sh.
+#
+#   --purge <photos|demos>/<name>   delete ONE file (and a photo's thumbnail)
+#   from the far side, for a privacy takedown. Refuses while the file still
+#   exists here. Dry run unless --commit too. docs/BACKUP_SCOPE.md §1.3.
 
 set -uo pipefail
 
@@ -41,12 +45,16 @@ DEST="${KTP_OFFSITE_RSYNC_LAN_DIR:-}"
 MANIFEST_NAME="ktp-lan-uploads-manifest.txt"
 
 COMMIT=0
-for arg in "$@"; do
-    case "$arg" in
+PURGE=""
+while [ $# -gt 0 ]; do
+    case "$1" in
         --commit) COMMIT=1 ;;
-        -h|--help) sed -n '2,32p' "$0"; exit 0 ;;
-        *) echo "[lan-offsite] FAILED: unknown argument $arg" >&2; exit 2 ;;
+        --purge) [ $# -ge 2 ] || { echo "[lan-offsite] FAILED: --purge needs a path" >&2; exit 2; }
+                 PURGE="$2"; shift ;;
+        -h|--help) sed -n '2,38p' "$0"; exit 0 ;;
+        *) echo "[lan-offsite] FAILED: unknown argument $1" >&2; exit 2 ;;
     esac
+    shift
 done
 
 fail() { echo "[lan-offsite] FAILED: $*" >&2; exit 1; }
@@ -65,6 +73,64 @@ done
 
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
+
+# ---------------------------------------------------------------- purge
+# The one far-side delete, for a privacy takedown. The target has no shell, so
+# it syncs an EMPTY directory with --delete, filtered to the one name: files the
+# filter excludes are never deleted, so nothing else in the directory can go.
+if [ -n "$PURGE" ]; then
+    case "$PURGE" in
+        *..*) fail "--purge $PURGE: '..' is not allowed" ;;
+    esac
+    [[ "$PURGE" =~ ^(photos|demos)/[A-Za-z0-9][A-Za-z0-9._-]*$ ]] \
+        || fail "--purge takes one file directly under photos/ or demos/, e.g. demos/000123.zip"
+    SUB="${PURGE%%/*}"
+    NAMES=("${PURGE#*/}")
+    # A photo's thumbnail is the same picture, so it goes too.
+    [ "$SUB" = photos ] && NAMES+=("${NAMES[0]%.*}-thumb.jpg")
+    for n in "${NAMES[@]}"; do
+        [ ! -e "$ROOT/$SUB/$n" ] \
+            || fail "$SUB/$n still exists here -- take it down on the site first, or tonight's run re-adds it"
+    done
+    mkdir "$WORK/empty"
+    FILTERS=()
+    for n in "${NAMES[@]}"; do FILTERS+=(--include="/$n"); done
+    FILTERS+=(--exclude='*')
+    RC=0
+    for H in $RSYNC_HOSTS; do
+        rsync --list-only -e "$RSYNC_RSH" "$H:$DEST/$SUB/" > "$WORK/before.txt" 2>"$WORK/list.err" \
+            || { echo "[lan-offsite] $H: cannot list $DEST/$SUB: $(head -1 "$WORK/list.err")" >&2; RC=1; continue; }
+        PRESENT=()
+        for n in "${NAMES[@]}"; do
+            awk '{print $NF}' "$WORK/before.txt" | grep -qxF "$n" && PRESENT+=("$n")
+        done
+        if [ ${#PRESENT[@]} -eq 0 ]; then
+            echo "[lan-offsite] $H: $PURGE is not on the far side; nothing to purge"
+            continue
+        fi
+        echo "[lan-offsite] $H: on the far side: ${PRESENT[*]}"
+        if [ "$COMMIT" != "1" ]; then
+            rsync -rvn --delete -e "$RSYNC_RSH" "${FILTERS[@]}" "$WORK/empty/" "$H:$DEST/$SUB/" \
+                > "$WORK/dry.txt" 2>&1 \
+                || { echo "[lan-offsite] $H: purge dry run failed: $(head -1 "$WORK/dry.txt")" >&2; RC=1; continue; }
+            grep '^deleting ' "$WORK/dry.txt" | sed 's/^/    WOULD: /'
+            continue
+        fi
+        rsync -r --delete -e "$RSYNC_RSH" "${FILTERS[@]}" "$WORK/empty/" "$H:$DEST/$SUB/" \
+            || { echo "[lan-offsite] $H: purge rsync reported failure" >&2; RC=1; continue; }
+        rsync --list-only -e "$RSYNC_RSH" "$H:$DEST/$SUB/" > "$WORK/after.txt" 2>/dev/null \
+            || { echo "[lan-offsite] $H: cannot re-list $DEST/$SUB to verify" >&2; RC=1; continue; }
+        LEFT=$(awk '{print $NF}' "$WORK/after.txt" | grep -xF -f <(printf '%s\n' "${NAMES[@]}") || true)
+        if [ -n "$LEFT" ]; then
+            echo "[lan-offsite] $H: still present after purge: $LEFT" >&2; RC=1
+        else
+            echo "[lan-offsite] $H: purged ${PRESENT[*]}; verified absent, $(grep -vc '^d' "$WORK/after.txt") other file(s) untouched"
+        fi
+    done
+    [ "$COMMIT" = "1" ] || echo "[lan-offsite] DRY RUN -- nothing deleted (pass --commit)"
+    [ "$RC" -eq 0 ] || fail "purge of $PURGE incomplete"
+    exit 0
+fi
 
 # .part is an upload still spooling; .strip is a photo mid-rewrite. Both are
 # renamed away within seconds, so copying one ships a file that never existed.

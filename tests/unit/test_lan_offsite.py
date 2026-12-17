@@ -164,8 +164,75 @@ def test_verify_catches_a_file_lost_after_rsync_exits_0(ctx, tmp_path):
 
 def test_never_deletes_on_the_far_side():
     text = SCRIPT.read_text(encoding="utf-8")
-    code = "\n".join(l for l in text.splitlines() if not l.lstrip().startswith("#"))
-    assert not re.search(r"--delete|--remove-source|\brm\s+-", code.replace('rm -rf "$WORK"', ""))
+    code = [l for l in text.splitlines() if not l.lstrip().startswith("#")]
+    for line in code:
+        if "--delete" in line:
+            # The purge's empty-dir sync is the only far-side delete.
+            assert '"$WORK/empty/"' in line and '"${FILTERS[@]}"' in line, line
+    joined = "\n".join(code)
+    assert not re.search(r"--delete-|--remove-source|\brm\s+-", joined.replace('rm -rf "$WORK"', ""))
+
+
+def _seed_archive(ctx):
+    assert _run(ctx, "--commit").returncode == 0
+    for rel in ("photos/a1.jpg", "photos/a1-thumb.jpg"):
+        (ctx["root"] / rel).unlink()
+
+
+@needs_rsync
+@pytest.mark.parametrize("bad", ["insights/daily.jsonl", "site/index.html", "photos/../demos/x.zip",
+                                 "../etc/passwd", "photos/..", "demos/sub/x.zip", "/photos/a1.jpg",
+                                 "photos/.hidden", "photos/*", "photos/a1.jpg; ls"])
+def test_purge_refuses_paths_outside_the_upload_dirs(ctx, bad):
+    _seed_archive(ctx)
+    before = _files(ctx["archive"])
+    r = _run(ctx, "--purge", bad, "--commit")
+    assert r.returncode == 1, r.stdout
+    assert _files(ctx["archive"]) == before
+
+
+@needs_rsync
+def test_purge_refuses_while_the_source_still_exists(ctx):
+    assert _run(ctx, "--commit").returncode == 0
+    r = _run(ctx, "--purge", "demos/000001.zip", "--commit")
+    assert r.returncode == 1 and "take it down on the site first" in r.stderr
+    assert (ctx["archive"] / "demos" / "000001.zip").is_file()
+
+
+@needs_rsync
+def test_purge_dry_run_deletes_nothing(ctx):
+    _seed_archive(ctx)
+    before = _files(ctx["archive"])
+    r = _run(ctx, "--purge", "photos/a1.jpg")
+    assert r.returncode == 0, r.stderr
+    assert "WOULD: deleting a1.jpg" in r.stdout and "WOULD: deleting a1-thumb.jpg" in r.stdout
+    assert "DRY RUN" in r.stdout
+    assert _files(ctx["archive"]) == before
+
+
+@needs_rsync
+def test_purge_removes_one_photo_and_its_thumb_and_it_stays_gone(ctx):
+    _seed_archive(ctx)
+    r = _run(ctx, "--purge", "photos/a1.jpg", "--commit")
+    assert r.returncode == 0, r.stderr
+    assert "verified absent" in r.stdout
+    assert _files(ctx["archive"]) == ["demos/000001.zip", "demos/000002.zip",
+                                      "ktp-lan-uploads-manifest.txt"]
+    assert _run(ctx, "--commit").returncode == 0
+    assert not (ctx["archive"] / "photos" / "a1.jpg").exists()
+    assert not (ctx["archive"] / "photos" / "a1-thumb.jpg").exists()
+    r = _run(ctx, "--purge", "photos/a1.jpg", "--commit")
+    assert r.returncode == 0 and "nothing to purge" in r.stdout
+
+
+@needs_rsync
+def test_purge_of_a_demo_leaves_its_siblings(ctx):
+    assert _run(ctx, "--commit").returncode == 0
+    (ctx["root"] / "demos" / "000001.zip").unlink()
+    r = _run(ctx, "--purge", "demos/000001.zip", "--commit")
+    assert r.returncode == 0, r.stderr
+    assert _files(ctx["archive"]) == ["demos/000002.zip", "ktp-lan-uploads-manifest.txt",
+                                      "photos/a1-thumb.jpg", "photos/a1.jpg"]
 
 
 def test_cron_line_commits_and_avoids_the_restart_hour():
