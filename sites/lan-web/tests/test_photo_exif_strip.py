@@ -2,7 +2,9 @@
 into them (where the photo was taken among it), turned upright first so the
 orientation tag can go too. Photos stored before this are fixed by a re-runnable
 tool that only reports unless told to write."""
+import hashlib
 import io
+import os
 import sys
 from dataclasses import replace
 from pathlib import Path
@@ -122,3 +124,111 @@ def test_the_backfill_strips_with_apply_and_is_rerunnable(backfill, capsys):
     assert _read(d / "000001.jpg")[1] == {}
     assert tool.main(["--apply"]) == 0
     assert "stripped 0, already clean 2" in capsys.readouterr().out
+
+
+def _mpo(orientation=6) -> bytes:
+    """A phone-style MPO: a primary frame and an appended second frame, GPS in both."""
+    buf = io.BytesIO()
+    primary = Image.new("RGB", (40, 20), (200, 10, 10))
+    second = Image.new("RGB", (20, 10), (10, 10, 200))
+    primary.save(buf, "MPO", save_all=True, append_images=[second], exif=_exif(orientation))
+    return buf.getvalue()
+
+
+def _assert_plain_jpeg(path):
+    data = path.read_bytes()
+    with Image.open(path) as im:
+        assert im.format == "JPEG" and getattr(im, "n_frames", 1) == 1
+        exif = im.getexif()
+        assert dict(exif) == {} and exif.get_ifd(GPS_IFD) == {}
+        assert "mp" not in im.info and "exif" not in im.info
+    assert b"Exif\x00\x00" not in data and b"MPF\x00" not in data
+
+
+def test_the_mpo_fixture_carries_gps_in_every_frame(tmp_path):
+    p = tmp_path / "m.jpg"
+    p.write_bytes(_mpo())
+    assert p.read_bytes().count(b"Exif\x00\x00") == 2
+    with Image.open(p) as im:
+        assert im.format == "MPO" and im.n_frames == 2
+        for i in range(2):
+            im.seek(i)
+            assert im.getexif().get_ifd(GPS_IFD)
+
+
+@pytest.mark.parametrize("orientation,size", [(6, (20, 40)), (1, (40, 20))])
+def test_an_mpo_is_flattened_to_its_upright_primary_frame(tmp_path, orientation, size):
+    p = tmp_path / "m.jpg"
+    p.write_bytes(_mpo(orientation))
+    assert photos.carries_metadata(p) is True
+    assert photos.strip_metadata(p) is True
+    _assert_plain_jpeg(p)
+    with Image.open(p) as im:
+        assert im.size == size
+        r, g, b = im.convert("RGB").getpixel((5, 5))
+        assert r > 150 and b < 60                                     # the primary frame, not the second
+    assert photos.carries_metadata(p) is False and photos.strip_metadata(p) is False
+
+
+def test_a_jpeg_with_gps_after_its_first_image_is_not_called_clean(tmp_path):
+    p = tmp_path / "t.jpg"
+    Image.new("RGB", (10, 10)).save(p, "JPEG")
+    p.write_bytes(p.read_bytes() + _photo("JPEG"))
+    with Image.open(p) as im:
+        assert im.format == "JPEG" and dict(im.getexif()) == {}      # control: the primary looks clean
+    assert photos.carries_metadata(p) is True
+    assert photos.strip_metadata(p) is True
+    _assert_plain_jpeg(p)
+
+
+def test_an_mpo_upload_is_stored_as_a_plain_jpeg(client, fake_db, photo_dir):
+    _roster(fake_db, IDENT)
+    sign_in(client, PLAYER)
+    r = client.post("/gallery/upload", files={"file": ("phone.jpg", _mpo())}, headers=JSON)
+    assert r.json()["ok"]
+    [stored] = [p for p in photo_dir.iterdir() if p.suffix == ".jpg" and "-thumb" not in p.name]
+    _assert_plain_jpeg(stored)
+    with Image.open(stored) as im:
+        assert im.size == (20, 40)
+
+
+@pytest.fixture
+def mpo_backfill(tmp_path, fake_db, monkeypatch):
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+    import strip_photo_exif
+    monkeypatch.setattr(photos, "settings", replace(config.settings, photo_dir=str(tmp_path)))
+    (tmp_path / "000001.jpg").write_bytes(_mpo())
+    Image.new("RGB", (10, 10)).save(tmp_path / "000002.jpg", "JPEG")
+    fake_db.add("SELECT id, stored_name FROM lan_photos", [
+        {"id": 1, "stored_name": "000001.jpg"}, {"id": 2, "stored_name": "000002.jpg"}])
+    return strip_photo_exif, tmp_path
+
+
+def test_the_backfill_lists_an_mpo_and_leaves_it_in_a_dry_run(mpo_backfill, capsys):
+    tool, d = mpo_backfill
+    want = (d / "000001.jpg").read_bytes()
+    assert tool.main([]) == 0
+    out = capsys.readouterr().out
+    assert "* " in out and "000001.jpg" in out and "would strip 1, already clean 1" in out
+    assert (d / "000001.jpg").read_bytes() == want
+
+
+def test_the_backfill_flattens_an_mpo_and_leaves_a_clean_jpeg_alone(mpo_backfill, capsys):
+    tool, d = mpo_backfill
+    clean = hashlib.md5((d / "000002.jpg").read_bytes()).hexdigest()
+    assert tool.main(["--apply"]) == 0
+    _assert_plain_jpeg(d / "000001.jpg")
+    assert hashlib.md5((d / "000002.jpg").read_bytes()).hexdigest() == clean
+    assert tool.main(["--apply"]) == 0
+    assert "stripped 0, already clean 2" in capsys.readouterr().out
+
+
+def test_the_backfill_warns_when_a_rewritten_file_has_another_hard_link(mpo_backfill, capsys):
+    tool, d = mpo_backfill
+    other = d / "fastdl-copy.jpg"
+    os.link(d / "000001.jpg", other)
+    assert tool.main(["--apply"]) == 0
+    out = capsys.readouterr().out
+    assert "000001.jpg had 2 hard links" in out
+    assert b"Exif\x00\x00" in other.read_bytes()                     # the other link really is left behind
+    assert out.count("warning:") == 1                                 # the clean file draws none
