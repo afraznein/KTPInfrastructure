@@ -11,25 +11,52 @@
 #
 #   # on the public relay host (e.g. the KTP data server):
 #   sudo bash lan-hltv-tunnel.sh relay
-#       -> installs frps, generates /opt/frp/token, opens fw 7000/tcp + 28020-28024/udp,
+#       -> installs frps, generates /opt/frp/token, opens fw 7000/tcp + one public UDP
+#          port per HLTV proxy from 28020 (28020-28024 for 5, 28020-28026 for 7),
 #          prints the exact client command to run next (the token stays in the 600 file).
 #
 #   # on the LAN box:
 #   sudo RELAY_HOST=<relay-public-ip> TUNNEL_TOKEN=<token-from-relay> bash lan-hltv-tunnel.sh client
-#       -> installs frpc (on the bulk disk), maps HLTV 27020-24 -> relay 28020-24 +
+#       -> installs frpc (on the bulk disk), maps each HLTV port, in order, to relay
+#          28020+index (5 servers: 27020-24 -> 28020-24; 7: 27022-28 -> 28020-26) +
 #          overlay 8080 -> relay 28080, starts it. Overlay: http://<relay>:28080/screen
 #
 # The token is NEVER stored in this script (public repo) — it is generated on the
 # relay and passed to the client via env. Idempotent; does not restart game servers.
 #
-# Env: HLTV_PORTS ("27020 27021 27022 27023 27024"), PUBLIC_BASE (28020 — remote port
-#   base, remote = PUBLIC_BASE + index), CTRL_PORT (7000), FRP_DIR (relay /opt/frp,
+# The relay must be run with the same instance count as the box, or frps refuses the
+# extra proxies. Re-running relay mode rewrites allowPorts and opens the new ports.
+#
+# Env: NUM_INSTANCES (5; LAN 2027 uses 7), BASE_PORT (27015), HLTV_BASE_PORT
+#   (BASE_PORT + NUM_INSTANCES, as lan-deploy.sh places it), HLTV_PORTS (explicit list;
+#   client mode otherwise reads the box's generated hltv-*.cfg), PUBLIC_BASE (28020 —
+#   remote port base, remote = PUBLIC_BASE + index), CTRL_PORT (7000), FRP_DIR (relay /opt/frp,
 #   client /srv/ktpdata/frp), GAMEUSER (dodserver), FRP_VERSION + FRP_SHA256 (pinned
 #   linux_amd64 release; change both together, from the release's frp_sha256_checksums.txt).
 set -euo pipefail
 
 MODE="${1:-}"
-HLTV_PORTS="${HLTV_PORTS:-27020 27021 27022 27023 27024}"
+NUM_INSTANCES="${NUM_INSTANCES:-5}"
+BASE_PORT="${BASE_PORT:-27015}"
+HLTV_BASE_PORT="${HLTV_BASE_PORT:-$((BASE_PORT + NUM_INSTANCES))}"
+HLTV_CFG_DIR="${HLTV_CFG_DIR:-/home/hltvserver/hlds/configs}"
+default_hltv_ports() {
+  local ports="" cfg p
+  # Only the box's configs are LAN truth; the relay host may carry the production set.
+  if [ "$MODE" = client ]; then
+    for cfg in "$HLTV_CFG_DIR"/hltv-*.cfg; do
+      [ -f "$cfg" ] || continue
+      p=$(basename "$cfg" .cfg); ports="$ports ${p#hltv-}"
+    done
+  fi
+  if [ -n "$ports" ]; then
+    echo $ports | tr ' ' '\n' | sort -n | tr '\n' ' '
+  else
+    seq -s ' ' "$HLTV_BASE_PORT" "$((HLTV_BASE_PORT + NUM_INSTANCES - 1))"
+  fi
+}
+HLTV_PORTS="${HLTV_PORTS:-$(default_hltv_ports)}"
+N_HLTV=$(echo $HLTV_PORTS | wc -w)
 PUBLIC_BASE="${PUBLIC_BASE:-28020}"
 CTRL_PORT="${CTRL_PORT:-7000}"
 GAMEUSER="${GAMEUSER:-dodserver}"
@@ -65,7 +92,7 @@ case "$MODE" in
     [ -f "$FRP_DIR/token" ] || openssl rand -hex 20 > "$FRP_DIR/token"
     chmod 600 "$FRP_DIR/token"
     TOKEN="$(cat "$FRP_DIR/token")"
-    ALLOW="{ start = $PUBLIC_BASE, end = $((PUBLIC_BASE + $(echo $HLTV_PORTS | wc -w) - 1)) }"
+    ALLOW="{ start = $PUBLIC_BASE, end = $((PUBLIC_BASE + N_HLTV - 1)) }"
     [ "$WEB_LOCAL" != 0 ] && ALLOW="$ALLOW, { single = $WEB_PUBLIC }"
     ( umask 077; cat > "$FRP_DIR/frps.toml" <<EOF
 bindPort = $CTRL_PORT
@@ -138,7 +165,8 @@ WantedBy=multi-user.target
 UNIT
     systemctl daemon-reload; systemctl enable --now frpc >/dev/null 2>&1; systemctl restart frpc
     sleep 3
-    echo "[client] frpc: $(systemctl is-active frpc) — HLTV $HLTV_PORTS -> $RELAY_HOST:$PUBLIC_BASE+"
+    echo "[client] frpc: $(systemctl is-active frpc) — HLTV $HLTV_PORTS -> $RELAY_HOST:$PUBLIC_BASE-$((PUBLIC_BASE+N_HLTV-1))"
+    echo "[client] the relay must allow $N_HLTV HLTV ports; if it was set up for fewer, re-run relay mode with NUM_INSTANCES=$N_HLTV"
     echo "[client] viewers spectate with:  connect $RELAY_HOST:$PUBLIC_BASE   (LAN 1; +1 per instance)"
     [ "$WEB_LOCAL" != 0 ] && echo "[client] remote OBS/overlay:      http://$RELAY_HOST:$WEB_PUBLIC/screen?server=KTP%20LAN%201"
     ;;

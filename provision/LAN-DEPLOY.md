@@ -7,13 +7,49 @@ One config file, one script invocation.
 > day-of runbook, HLTV/stats/**TeamSpeak** setup, and troubleshooting, see
 > [`../docs/LAN_SETUP.md`](../docs/LAN_SETUP.md). Keep the two in sync.
 >
-> **Current plan (July 2026 LAN):** one all-in-one box — **5 KTP-stack
-> competitive servers** + HLTV + TeamSpeak. Set `NUM_INSTANCES=5`; the
-> orchestrator creates all 5, auto-places HLTV after them (27020-27024), and
-> pins one CPU core per server (warns if the box has fewer than
-> `NUM_INSTANCES + 2` cores). A stock 24-slot **warmup** server (port 27050,
-> non-KTP, no plugins/HLTV) is a SEPARATE manual install outside this count.
-> TeamSpeak is a manual post-install step.
+> **Current plan (LAN 2027):** one all-in-one **Minisforum MS-A2** (Ryzen 9
+> 9955HX, 16 cores / 32 threads, 32 GB DDR5, 2× 2 TB NVMe), replacing the
+> ThinkStation P520 used for the July 2026 LAN. It runs **7 KTP-stack
+> competitive servers**, **7 HLTV proxies** (one per game server), the stock
+> **warmup** server and TeamSpeak. Set `NUM_INSTANCES=7`; the orchestrator
+> creates all 7, auto-places HLTV right after them and pins one logical CPU per
+> server. The scripts still default to 5 when `NUM_INSTANCES` is unset, so the
+> P520 layout keeps working unchanged.
+>
+> **Port plan** (all on the LAN box unless noted):
+>
+> | | `NUM_INSTANCES=7` (LAN 2027) | `NUM_INSTANCES=5` (P520) |
+> |---|---|---|
+> | Game servers | 27015-27021/udp | 27015-27019/udp |
+> | Game clientports (port-10) | 27005-27011 | 27005-27009 |
+> | HLTV proxies | 27022-27028/udp | 27020-27024/udp |
+> | Warmup (manual) | 27050/udp, clientport 27040 | same |
+> | frp relay, public (data server) | 28020-28026/udp, 28080/tcp, 7000/tcp | 28020-28024/udp, same |
+>
+> HLTV is placed at `BASE_PORT + NUM_INSTANCES` rather than at a fixed base:
+> the orchestrator, `clone-ktp-stack.sh` (`hltv_recorder.ini`), the dataserver
+> phase (configs, `hltv@` units, `hltv-api` port bounds, UFW) all already derive
+> it that way, and the 5-server layout stays byte-for-byte what the P520 ran.
+> The box's ports only have to be unique on the box: the production data
+> server's 27020-27043 proxies are another host. `lan-deploy.sh` refuses to
+> start if game, clientport, HLTV and warmup ports overlap (the layout holds
+> up to 10 instances).
+>
+> **Cores.** Phase 1 reserves CPUs 0-1 for housekeeping, pins game server N to
+> CPU N+1 and isolates exactly those CPUs (`isolcpus=2,3,4,5,6,7,8` for 7), so 7 servers
+> need `NUM_INSTANCES + 2` = 9 logical CPUs. The 9955HX has 32. HLTV, MySQL and
+> TeamSpeak run on the CPUs that are not isolated; the warmup is pinned
+> `taskset -c 0,1`.
+> ⚠️ **Not yet measured on the MS-A2:** 7 instances at `sys_ticrate 1500`
+> under load, alongside 7 HLTV proxies, the warmup and TeamSpeak. That load test is still owed before the event. Also read
+> `lscpu -e=CPU,CORE,SOCKET,NODE` after Phase 1: the general-case pin map is
+> sequential, so if the kernel numbers SMT siblings adjacently, two game
+> servers would share a physical core.
+>
+> TeamSpeak is a manual post-install step. For 7 servers, the frp relay on the
+> data server must be re-run with `NUM_INSTANCES=7` (see *HLTV over the
+> internet* below), and the LAN site's edition record needs its server count
+> set to 7 so `/watch` lists seven feeds.
 
 ## TL;DR
 
@@ -49,7 +85,7 @@ The orchestrator runs five phases in order, each idempotent:
    sub-millisecond p99s.
 
 2. **`install-linuxgsm.sh`** — bootstraps LinuxGSM, installs Day of
-   Defeat via SteamCMD, creates 5 server instances. *Requires internet
+   Defeat via SteamCMD, creates `NUM_INSTANCES` server instances. *Requires internet
    access.*
 
 3. **`clone-ktp-stack.sh`** — drops the pre-built KTP stack (engine,
@@ -120,7 +156,7 @@ empty if you'd rather do it manually post-install.
   restart `ts3server`. Open UFW 9987/udp + 30033/tcp + 10011/tcp. Air-gapped LANs
   must stage the tarball + `licensekey.dat` ahead of time. Full walkthrough in
   [`../docs/LAN_SETUP.md`](../docs/LAN_SETUP.md) § TeamSpeak Voice Server.
-- **Warmup / pub server (6th instance, port 27050)** — a STOCK HLDS DoD
+- **Warmup / pub server (port 27050, outside `NUM_INSTANCES`)** — a STOCK HLDS DoD
   server for pre-match warmup, deliberately outside the KTP stack (no
   custom engine, no plugins, no HLTV, no stats). A separate manual
   LinuxGSM install on the larger HDD (`/srv/ktpdata/warmup`), pinned
@@ -201,10 +237,11 @@ Bind-mounting **subdirs** (not the partition directly) keeps `/var/lib/mysql`
 identical (no datadir/AppArmor surgery) and avoids `lost+found` (mysqld refuses a
 non-empty datadir). What lands where:
 - **Larger HDD (`/srv/ktpdata`):** HLTV home + all demo output (`/home/hltvserver/hlds/dod`,
-  the dominant writer — ~15 GB/day for 5 instances, no auto-cleanup), MySQL datadir,
+  the dominant writer — ~15 GB/day measured for 5 instances, no auto-cleanup; it
+  grows with the proxy count and has not been measured for 7), MySQL datadir,
   FastDL, the warmup server tree (`/srv/ktpdata/warmup`), and TeamSpeak (tiny — rides
   it for tidiness, not I/O).
-- **Primary disk:** OS + the 5 competitive game trees (`/home/dodserver/dod-*`) — kept
+- **Primary disk:** OS + the competitive game trees (`/home/dodserver/dod-*`) — kept
   quiet (engine + AMXX logging are async, HLStatsX is UDP-out).
 
 If provisioning already ran before the MySQL bind existed, recover with:
@@ -267,7 +304,7 @@ behind nginx on `:8080`:
 
 ```bash
 sudo BOXIP=<box-lan-ip> ./lan-hud-overlay.sh --restart-servers
-# OBS browser source -> http://<box-ip>:8080/screen?server=KTP%20LAN%201  (…LAN 2-5)
+# OBS browser source -> http://<box-ip>:8080/screen?server=KTP%20LAN%201  (…LAN 2-7)
 ```
 
 Installs git + Node 20 if absent; builds with `--legacy-peer-deps` (react-bootstrap
@@ -275,7 +312,8 @@ vs react 19 peer conflict). A same-origin source patch makes the frontend resolv
 the backend from `window.location.origin`, so it is **IP-portable** — a venue IP
 change needs nothing here. `--restart-servers` reloads the plugins so they POST to
 `127.0.0.1:8088/ingest`; without it, restart the game servers when ready. Verify
-with `curl -s http://127.0.0.1:8080/api/servers` (all 5 should be `online`).
+with `curl -s http://127.0.0.1:8080/api/servers` (every game server should be `online`).
+It finds the instances from the `~dodserver/dod-<port>` trees; set `INSTANCES` to override.
 
 **HLTV over the internet** (frp UDP relay). Makes the HLTV proxies reachable from
 the internet **without any port-forward on the box's network** — works behind
@@ -283,13 +321,21 @@ venue NAT. Run the relay side first on a public host (the KTP data server), then
 the client side on the box with the token it prints:
 
 ```bash
-# on the public relay host:
-sudo ./lan-hltv-tunnel.sh relay                 # prints TOKEN + the client command
+# on the public relay host (NUM_INSTANCES must match the box; 5 if unset):
+sudo NUM_INSTANCES=7 ./lan-hltv-tunnel.sh relay  # prints the client command
 
-# on the LAN box:
+# on the LAN box (reads the HLTV ports from the generated hltv-*.cfg):
 sudo RELAY_HOST=<relay-public-ip> TUNNEL_TOKEN=<token> ./lan-hltv-tunnel.sh client
-# viewers spectate with:  connect <relay-public-ip>:28020   (LAN 1; +1 per instance)
+# viewers spectate with:  connect <relay-public-ip>:28020   (LAN 1; +1 per instance, 28026 = LAN 7)
 ```
+
+Public port N is `28020 + N - 1` whatever the box's HLTV ports are, so the
+LAN site's `/watch` mapping does not change with the HLTV base. A relay set
+up for 5 only allows 28020-28024: re-running relay mode with
+`NUM_INSTANCES=7` rewrites `allowPorts`, opens 28025-28026/udp and restarts
+`frps`, which drops the live tunnel for a few seconds. That is a write on
+the data server, so it is the operator's call; check first that nothing
+else there holds 28025-28026/udp.
 
 The token is generated on the relay, never stored in-repo. Both sides install as
 systemd units (`frps` / `frpc`) that survive reboots. `RELAY_HOST` is the fixed

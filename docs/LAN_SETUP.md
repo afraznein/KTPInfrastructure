@@ -14,12 +14,15 @@ This guide covers setting up a complete KTP infrastructure for LAN events - incl
 > Hardware sizing and current build options live in the benchmark dossier
 > (AC-admin → `fleet-benchmark.html`).
 >
-> **6 game servers:** set `NUM_INSTANCES=6` in `lan-deploy.conf`. The scripts now
-> create 6 instances (ports 27015-27020), auto-place HLTV right after
-> (27021-27026), and pin one CPU core per server — provisioning warns if the box
-> has fewer than `NUM_INSTANCES + 2` cores. Leave `HLTV_BASE_PORT` empty so it
-> auto-adapts. The port tables further down still show the 5-server example
-> ranges for reference.
+> **LAN 2027: 7 game servers on a Minisforum MS-A2.** Set `NUM_INSTANCES=7` in
+> `lan-deploy.conf`. The scripts create 7 instances (ports 27015-27021),
+> auto-place HLTV right after (27022-27028), and pin one CPU per server —
+> provisioning warns if the box has fewer than `NUM_INSTANCES + 2` logical CPUs.
+> The warmup stays on 27050 and the frp relay publishes HLTV on 28020-28026.
+> Leave `HLTV_BASE_PORT` empty so it auto-adapts. The full port plan, and the
+> load test still owed for 7 instances, are in
+> [`../provision/LAN-DEPLOY.md`](../provision/LAN-DEPLOY.md). The port tables
+> further down still show the 5-server example ranges for reference.
 
 ## Overview
 
@@ -68,8 +71,9 @@ split setup (separate game/data machines) still works if you prefer.
 ### Network Requirements
 | Port | Protocol | Service |
 |------|----------|---------|
-| 27015-27019 | UDP | Game servers (current plan: 6 — see Open item) |
-| 27020-27029 | UDP | HLTV instances |
+| 27015-27021 | UDP | Game servers (7 for LAN 2027; 27015-27019 with 5) |
+| 27022-27028 | UDP | HLTV instances (`BASE_PORT + NUM_INSTANCES` up; 27020-27024 with 5) |
+| 27050 | UDP | Warmup server (manual install) |
 | 8087 | TCP | HLTV API |
 | 80 | TCP | FastDL |
 | 27500 | UDP | HLStatsX logging |
