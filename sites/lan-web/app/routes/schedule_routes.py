@@ -223,14 +223,19 @@ def generate(request: Request):
 
 @router.post("/admin/schedule/set-draw", name="schedule_set_draw")
 async def set_draw(request: Request):
-    """Pick which searched group draw is active. Only records the preference —
-    'Generate schedule' still has to run to materialize it into matches."""
+    """Pick which searched group draw is active for the field size the panel
+    showed. Only records the preference — 'Generate schedule' still has to run
+    to materialize it into matches."""
     auth.require_admin(request)
     f = await request.form()
     draw = (f.get("draw") or "").strip()
     if draw not in sched.DRAW_CHOICES:
         raise HTTPException(400, "Unknown draw.")
-    admin_audit.setting_change(request, "schedule_set_draw", "active_draw", draw)
+    n = parse.as_int(f.get("n"))
+    n = sched.team_count() if n is None else n
+    if n not in sched.DRAW_OPTIONS:
+        raise HTTPException(400, f"No draw choice for a {n}-team field.")
+    admin_audit.setting_change(request, "schedule_set_draw", sched.draw_setting(n), draw)
     return RedirectResponse(url=request.url_for("seeds"), status_code=303)
 
 
