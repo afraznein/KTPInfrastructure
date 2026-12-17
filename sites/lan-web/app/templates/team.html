@@ -20,8 +20,6 @@
 <p class="tm-manage"><a href="{{ url_for('register_team') }}">Manage team</a>: roster, invite links and team details.</p>
 {% endif %}
 
-{% include "_next_match.html" %}
-
 <div class="tm-grid">
   <section class="tm-roster">
     <h2>Roster</h2>
@@ -36,39 +34,9 @@
     </ul>
   </section>
 
-  <section class="tm-matches">
-    <h2>Matches</h2>
-    {% macro sched_table(rows, kind) %}
-    <div class="table-wrap">
-    <table class="table tm-sched cells-wrap">
-      <thead><tr>
-        <th>{{ 'Round' if kind == 'sat' else 'Match' }}</th>
-        {% if kind == 'sat' %}<th>Time</th>{% endif %}
-        <th>Opponent</th><th>Server</th><th>Map</th><th>Score</th><th>Result</th>
-      </tr></thead>
-      <tbody>
-        {% for m in rows %}
-        <tr>
-          <td class="tm-num">{{ ('R' ~ m.round) if kind == 'sat' else m.label }}</td>
-          {% if kind == 'sat' %}<td class="tm-num">{{ m.time or '' }}</td>{% endif %}
-          <td>{% if m.opponent %}{{ m.opponent }}{% if m.opp_tag %} <span class="team-tag">[{{ m.opp_tag }}]</span>{% endif %}{% else %}<span class="tm-quiet">to be decided</span>{% endif %}</td>
-          <td class="tm-num">{% if m.station %}Server {{ m.station }}{% else %}<span class="tm-quiet">not set</span>{% endif %}</td>
-          <td>{{ m.map or '' }}</td>
-          <td class="tm-num">{% if m.forfeit %}<span class="tm-forfeit">forfeit</span>{% elif m.status == 'final' or (m.our_score is not none and m.opp_score is not none) %}{{ m.our_score }}-{{ m.opp_score }}{% endif %}</td>
-          <td>{% if m.result == 'W' %}<span class="tm-w">Won</span>{% elif m.result == 'L' %}<span class="tm-l">Lost</span>{% elif m.status == 'live' %}<span class="tm-live">Live</span>{% endif %}</td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-    </div>
-    {% endmacro %}
-    {% if saturday %}<h3>Group stage, Saturday</h3>{{ sched_table(saturday, 'sat') }}{% endif %}
-    {% if sunday %}<h3>Playoffs, Sunday</h3>{{ sched_table(sunday, 'sun') }}{% endif %}
-    {% if not saturday and not sunday %}
-    <p class="tm-empty">{% if sat_hidden or sun_hidden %}Staff are finalising the schedule. This team's matches show here once it is published.{% else %}This team's matches show here once the schedule is drawn, after registration closes.{% endif %}</p>
-    {% elif not sunday %}
-    <p class="tm-empty">{% if sun_hidden %}Staff are finalising the playoff bracket; it shows here once published.{% else %}Playoff matches show here once the bracket is seeded.{% endif %}</p>
-    {% endif %}
+  <section class="tm-matches" id="schedule">
+    <h2>{{ 'Your schedule' if my_team else 'Schedule' }}</h2>
+    {% include "_team_schedule.html" %}
 
     {% if not pending %}
     <h3>Match reports and demos</h3>
