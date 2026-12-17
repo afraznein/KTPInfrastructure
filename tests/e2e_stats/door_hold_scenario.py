@@ -27,8 +27,8 @@ not turning, on two polls in a row.
 What the game reads from the bot is not its exact yaw but which side of the hinge-to-bot line
 it faces (DoorGoUp's cross product), so a leg is judged on that side. The drive cannot set the
 yaw (new_bot writes it every frame, before the door moves): new_bot turns a bot toward its next
-waypoint, so each leg names the team whose route gives the facing it needs. A sample on the
-wrong side makes the leg `not_exercised`, and such a leg is driven once more.
+waypoint, and which way that is at the placed spot changes with the bot's goal, not its team.
+A sample on the wrong side makes the leg `not_exercised`, and such a leg is driven again.
 
 Everything this cannot set up is `not_exercised`, never a failure: the map missing from the
 image or a different build of it, a lane without engine telemetry, an engine without the
@@ -56,14 +56,8 @@ GUARD_CVAR = "ktp_door_reversal_guard"
 
 HOLD_YAW = 180.0
 RELEASE_YAW = 0.0
-# At the placed spot an axis bot looks south down its route (hold side, logged in runs
-# 46514092325 and 50139470830); an allied bot's route runs north through the doorway.
-TEAM_ALLIES = 1
-TEAM_AXIS = 2
-HOLD_TEAM = TEAM_AXIS
-RELEASE_TEAM = TEAM_ALLIES
-# A leg the bot's AI spoiled (it faced the other side or moved) is driven again, once.
-LEG_ATTEMPTS = 2
+# A leg the bot's AI spoiled (it faced the other side or moved) is driven again.
+LEG_ATTEMPTS = 3
 _RETRY_ON = ("facing drifted", "the bot moved")
 # A held interval is mostly blocked; the design note's fleet holds read 9.4 s of 10.
 HOLD_SHARE = 0.8
@@ -220,11 +214,11 @@ def _not_exercised(detail: str) -> dict:
 
 
 def _run_leg(handle, log_path: Path, *, leg: str, yaw: float, expect: str,
-             interval_s: float, team: int) -> dict:
+             interval_s: float) -> dict:
     result: dict = {}
     for attempt in range(1, LEG_ATTEMPTS + 1):
         result = _drive_once(handle, log_path, leg=leg, yaw=yaw, expect=expect,
-                             interval_s=interval_s, team=team)
+                             interval_s=interval_s)
         result["attempts"] = attempt
         if result["status"] != "not_exercised" or not any(
                 cue in result["detail"] for cue in _RETRY_ON):
@@ -233,14 +227,14 @@ def _run_leg(handle, log_path: Path, *, leg: str, yaw: float, expect: str,
 
 
 def _drive_once(handle, log_path: Path, *, leg: str, yaw: float, expect: str,
-                interval_s: float, team: int) -> dict:
+                interval_s: float) -> dict:
     closed, door = _close_door(handle)
     if not closed:
         return _leg(leg, "not_exercised",
                     f"the door did not read closed within {CLOSE_POLLS} s "
                     f"(last: {door or 'no ktp_dd_close reply'})", door_before=door)
     begin = len(log_path.read_text(errors="replace").splitlines())
-    handle.rcon(f"ktp_dd_run {yaw:g} {team}")
+    handle.rcon(f"ktp_dd_run {yaw:g}")
     time.sleep(LEG_SECONDS)
     result = judge_leg(log_path.read_text(errors="replace"), begin, leg=leg, yaw=yaw,
                        expect=expect, interval_s=interval_s)
@@ -349,9 +343,9 @@ def _on_map(handle, log_path: Path, *, has_guard: bool, interval_s: float) -> di
 def _drive_legs(handle, log_path: Path, *, has_guard: bool, interval_s: float) -> dict:
     legs = [
         _run_leg(handle, log_path, leg="hold", yaw=HOLD_YAW, expect="held",
-                 interval_s=interval_s, team=HOLD_TEAM),
+                 interval_s=interval_s),
         _run_leg(handle, log_path, leg="release", yaw=RELEASE_YAW, expect="released",
-                 interval_s=interval_s, team=RELEASE_TEAM),
+                 interval_s=interval_s),
     ]
     if not has_guard:
         legs.append(_leg("guard", "not_exercised", f"this engine has no {GUARD_CVAR}"))
@@ -365,6 +359,6 @@ def _drive_legs(handle, log_path: Path, *, has_guard: bool, interval_s: float) -
                              "the build the guard was written for"))
         else:
             legs.append(_run_leg(handle, log_path, leg="guard", yaw=HOLD_YAW,
-                                 expect="guarded", interval_s=interval_s, team=HOLD_TEAM))
+                                 expect="guarded", interval_s=interval_s))
         handle.rcon(f"{GUARD_CVAR} 0")
     return summarize(legs)
