@@ -629,15 +629,41 @@ public cmd_door_close() {
 	return PLUGIN_HANDLED
 }
 
+// new_bot turns a bot toward its next waypoint, so which team drives decides the facing the
+// door reads; the harness names the team per leg.
+stock bool:dd_pick_team(team) {
+	if (dd_bot_ok() && get_user_team(g_ddBot) == team)
+		return true
+	new players[32], num
+	get_players(players, num, "a")
+	for (new i = 0; i < num; i++) {
+		if (get_user_team(players[i]) == team) {
+			g_ddBot = players[i]
+			g_ddBotUserid = get_user_userid(g_ddBot)
+			return true
+		}
+	}
+	return false
+}
+
 public cmd_door() {
 	new arg[16]
 	read_argv(1, arg, charsmax(arg))
 	g_ddYaw = str_to_float(arg)
 	remove_task(DD_TASK)
+	new team = 0
+	if (read_argc() > 2) {
+		read_argv(2, arg, charsmax(arg))
+		team = str_to_num(arg)
+	}
 
 	g_ddDoor = dd_find_door()
 	if (!g_ddDoor) {
 		log_amx("[DD] ABORT door not found at the thunder2 hinge")
+		return PLUGIN_HANDLED
+	}
+	if (team && !dd_pick_team(team)) {
+		log_amx("[DD] ABORT no live player on team %d", team)
 		return PLUGIN_HANDLED
 	}
 	if (!dd_hold_start()) {
@@ -651,7 +677,8 @@ public cmd_door() {
 		return PLUGIN_HANDLED
 	}
 
-	log_amx("[DD] BEGIN userid=%d door=%d yaw=%.1f", g_ddBotUserid, g_ddDoor, g_ddYaw)
+	log_amx("[DD] BEGIN userid=%d team=%d door=%d yaw=%.1f", g_ddBotUserid,
+		get_user_team(g_ddBot), g_ddDoor, g_ddYaw)
 	// Walk the bot into the closed leaf from the north, facing south: the touch opens it
 	// away from him, to -90, and makes him the activator.
 	dd_put(g_ddBot, DD_OPENER)

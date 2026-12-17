@@ -345,3 +345,50 @@ def test_the_drive_keeps_its_bot_alive_and_pinned():
     # The door is closed through its own return, never by writing its angles.
     close = sma.split("public cmd_door_close()", 1)[1].split("public cmd_door()", 1)[0]
     assert "var_nextthink" in close and "var_angles" not in close
+
+
+_WRONG_SIDE = _drive([_push(5000.0)], bot_yaw=102.3)
+
+
+def test_each_leg_names_the_team_whose_route_gives_its_facing(tmp_path, monkeypatch):
+    handle = _Handle(_log(tmp_path), guard="0", legs=[_HOLD, _RELEASE, _GUARDED])
+    _run(tmp_path, monkeypatch, handle)
+    drives = [c for c in handle.sent if c.startswith("ktp_dd_run")]
+    assert drives == [f"ktp_dd_run 180 {scenario.TEAM_AXIS}",
+                      f"ktp_dd_run 0 {scenario.TEAM_ALLIES}",
+                      f"ktp_dd_run 180 {scenario.TEAM_AXIS}"]
+
+
+def test_a_leg_the_ai_turned_is_driven_once_more(tmp_path, monkeypatch):
+    handle = _Handle(_log(tmp_path), guard="0", legs=[_WRONG_SIDE, _HOLD, _RELEASE, _GUARDED])
+    result = _run(tmp_path, monkeypatch, handle)
+    assert result["status"] == "ok", result
+    assert [leg["attempts"] for leg in result["legs"]] == [2, 1, 1]
+    assert sum(c.startswith("ktp_dd_run") for c in handle.sent) == 4
+
+
+def test_the_retry_is_capped_and_reports_the_last_attempt(tmp_path, monkeypatch):
+    legs = [_WRONG_SIDE] * scenario.LEG_ATTEMPTS + [_RELEASE, _GUARDED]
+    handle = _Handle(_log(tmp_path), guard="0", legs=legs)
+    result = _run(tmp_path, monkeypatch, handle)
+    hold = result["legs"][0]
+    assert hold["status"] == "not_exercised" and hold["attempts"] == scenario.LEG_ATTEMPTS
+    assert "other side of the hinge line" in hold["detail"]
+
+
+def test_a_failed_reproduction_or_an_abort_is_not_retried(tmp_path, monkeypatch):
+    no_hold = _drive([_push(2.1)])
+    aborted = f"{_DRIVE}[DD] ABORT the bot died or left\n"
+    handle = _Handle(_log(tmp_path), guard="0", legs=[no_hold, aborted, _GUARDED])
+    result = _run(tmp_path, monkeypatch, handle)
+    assert [leg["attempts"] for leg in result["legs"]] == [1, 1, 1]
+    assert result["legs"][0]["status"] == "pipeline"
+
+
+def test_the_drive_takes_the_team_and_picks_a_bot_from_it():
+    from pathlib import Path
+    sma = (Path(scenario.__file__).parent / "diagnostics/KTPAssistDrive.sma").read_text(encoding="utf-8")
+    door = sma.split("public cmd_door()", 1)[1].split("public dd_place()", 1)[0]
+    assert "read_argv(2, arg, charsmax(arg))" in door
+    assert "dd_pick_team(team)" in door
+    assert "get_user_team(players[i]) == team" in sma
