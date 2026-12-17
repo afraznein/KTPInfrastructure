@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import random
 import re
+from datetime import date as _date
 from functools import lru_cache
 from math import comb
 
@@ -810,6 +811,47 @@ def round_starts() -> dict[int, int]:
             if str(k).isdigit() and isinstance(v, int) and 0 <= v < 24 * 60}
 
 
+def round_days_key(ed: str | None = None) -> str:
+    return f"round_days:{ed or edition()}"
+
+
+def round_days(days=None) -> dict[int, _date]:
+    """Staff-set match day per group round, for this edition. A round not named
+    plays on the group day; a date that is no longer one of the event's days
+    reads as unset, so moving the edition's dates cannot strand a round."""
+    from . import ics, seeding
+    try:
+        days = ics.days() if days is None else days
+        raw = json.loads(seeding.get_setting(round_days_key()) or "{}")
+    except Exception:
+        return {}
+    if days is None or not isinstance(raw, dict):
+        return {}
+    allowed = set(days.before) | {days.group}
+    out = {}
+    for k, v in raw.items():
+        try:
+            d = _date.fromisoformat(str(v))
+        except ValueError:
+            continue
+        if str(k).isdigit() and d in allowed:
+            out[int(k)] = d
+    return out
+
+
+def round_day(rnd: int, days=None, chosen: dict | None = None) -> _date | None:
+    """The day a group round plays on, or None until the edition has dates."""
+    from . import ics
+    try:
+        days = ics.days() if days is None else days
+    except Exception:
+        return None
+    if days is None:
+        return None
+    chosen = round_days(days) if chosen is None else chosen
+    return chosen.get(rnd, days.group)
+
+
 def round_times(n: int | None = None, plan=None, moved: bool = True) -> dict[int, str]:
     """Group round number -> its timetable label; a round that spills across
     slots spans from its first slot's start to its last slot's end. For the live
@@ -864,9 +906,16 @@ def _with_round_move(plan, st, rt, rnd: int, label):
 
 
 def team_schedule(team_id: int) -> list[dict]:
-    """This team's Saturday matches, normalized to us/opponent, in round order."""
+    """This team's group matches, normalized to us/opponent, in round order.
+    Each carries the day its round plays on (None until the edition has dates)."""
+    from . import ics
     plan = slot_plan()
     st, rt = slot_times(plan=plan), round_times(plan=plan)
+    try:
+        days = ics.days()
+    except Exception:
+        days = None
+    chosen = round_days(days) if days else {}
     out = []
     for m in get_matches():
         if team_id not in (m["team_a_id"], m["team_b_id"]):
@@ -883,6 +932,7 @@ def team_schedule(team_id: int) -> list[dict]:
             "opp_score": m["score_b"] if us_a else m["score_a"],
             "result": result, "station": m["station"], "map": m["map"], "status": m["status"],
             "forfeit": result is not None and m["score_a"] is None and m["score_b"] is None,
+            "id": m["id"], "day": round_day(m["round"], days, chosen) if days else None,
         })
     out.sort(key=lambda r: r["round"])
     return out

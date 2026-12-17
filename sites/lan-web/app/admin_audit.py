@@ -155,6 +155,7 @@ LABELS = {
     "result_forfeit": "Recorded a forfeit", "schedule_generate": "Built the schedule",
     "schedule_result_after_bracket": "Changed a group result after the playoffs began",
     "schedule_round_map": "Set a round's map", "schedule_round_time": "Moved a round's start",
+    "schedule_round_day": "Moved a round to another day",
     "schedule_set_draw": "Chose the draw",
     "schedule_station": "Set a group match server", "seeds_compute": "Locked seeds",
     "seeds_set": "Set the seeds by hand",

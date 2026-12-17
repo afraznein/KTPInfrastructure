@@ -38,7 +38,8 @@
         <dl class="briefing-orders me-status">
           <dt>Player name</dt> <dd>{{ ident.display_name }}</dd>
           <dt>Discord</dt>    <dd>{{ ident.discord_name }}</dd>
-          <dt>Team</dt>       <dd><a href="{{ url_for('team', team_id=ident.team_id) }}">{{ ident.team_name }}{% if ident.team_tag %} · {{ ident.team_tag }}{% endif %}</a></dd>
+          <dt>Team</dt>       <dd><a href="{{ url_for('team', team_id=ident.team_id) }}">{{ ident.team_name }}{% if ident.team_tag %} · {{ ident.team_tag }}{% endif %}</a>
+            · <a href="{{ url_for('team', team_id=ident.team_id) }}#schedule">Your team's schedule</a></dd>
           {% if status %}
           <dt>Registration</dt>
           <dd>{% if status.team_state == 'approved' %}<span class="me-ok">Approved</span>: the team is listed on the <a href="{{ url_for('teams') }}">teams page</a>.

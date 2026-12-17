@@ -349,7 +349,7 @@ DRIFT 1, TEMPLATED 1, EXTERNAL 5, MATCH 212 (11 of them RETIRED).
 - `/home/hltvserver/hltv-wrapper.sh` `26f31b0a` = `KTPInfrastructure:scripts/hltv-wrapper.sh` @ `5df1d26d2a`
 - `/opt/hlstatsx/scripts/hlstats.pl` `b4572f6d` = `KTPHLStatsX:scripts/hlstats.pl` @ `d55f5d5977` (installed 2026-12-10 from `734c6dccc5`, read 2026-12-12)
 - `/opt/lan-web/app/__init__.py` `50d47166` = `KTPInfrastructure:sites/lan-web/app/__init__.py` @ `400fc02df7` (new row; deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07)
-- `/opt/lan-web/app/admin_audit.py` `80668590` = `KTPInfrastructure:sites/lan-web/app/admin_audit.py` @ `8cc3531671` (deployed 2026-12-16 ET by `provision/deploy-lan-web.sh` from `470d66fc06`, read the same night)
+- `/opt/lan-web/app/admin_audit.py` `80668590` = `KTPInfrastructure:sites/lan-web/app/admin_audit.py` @ `8cc3531671` (deployed 2026-12-16 ET by `provision/deploy-lan-web.sh` from `470d66fc06`, read the same night) SUPERSEDED by #1224 until the next deploy and a read on the host
 - `/opt/lan-web/app/admin_registration_view.py` `33ed8ad0` = `KTPInfrastructure:sites/lan-web/app/admin_registration_view.py` @ `19d5fa1ce1` (deployed late 2026-12-12 ET from `5cb152d78c`, read the same night)
 - `/opt/lan-web/app/admin_runsheet.py` `90a29bce` = `KTPInfrastructure:sites/lan-web/app/admin_runsheet.py` @ `ff550c5b1f` (new row; deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07)
 - `/opt/lan-web/app/announcements.py` `c9462063` = `KTPInfrastructure:sites/lan-web/app/announcements.py` @ `6b0dd4e42d` (new row; deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07)
@@ -369,7 +369,7 @@ DRIFT 1, TEMPLATED 1, EXTERNAL 5, MATCH 212 (11 of them RETIRED).
 - `/opt/lan-web/app/forfeits.py` `002b4831` = `KTPInfrastructure:sites/lan-web/app/forfeits.py` @ `7f40a0ba42` (new row; deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07)
 - `/opt/lan-web/app/free_agents.py` `7fe6cc91` = `KTPInfrastructure:sites/lan-web/app/free_agents.py` @ `26ec199e31` (deployed 2026-12-11 from `4506329c96`, read 2026-12-11)
 - `/opt/lan-web/app/home_feed.py` `df858aaf` = `KTPInfrastructure:sites/lan-web/app/home_feed.py` @ `4165d8c79b` (deployed 2026-12-14 by `provision/deploy-lan-web.sh` from `a3d385628f`, read the same day)
-- `/opt/lan-web/app/ics.py` `2186aef9` = `KTPInfrastructure:sites/lan-web/app/ics.py` @ `cd880e3aff` (deployed 2026-12-10, read 2026-12-11)
+- `/opt/lan-web/app/ics.py` `2186aef9` = `KTPInfrastructure:sites/lan-web/app/ics.py` @ `cd880e3aff` (deployed 2026-12-10, read 2026-12-11) SUPERSEDED by #1224 until the next deploy and a read on the host
 - `/opt/lan-web/app/identity.py` `2984cf21` = `KTPInfrastructure:sites/lan-web/app/identity.py` @ `05f2331845` (deployed 2026-12-10, read 2026-12-11)
 - `/opt/lan-web/app/insights.py` `2b43ed9c` = `KTPInfrastructure:sites/lan-web/app/insights.py` @ `83e70c9484` (deployed late 2026-12-12 ET from `5cb152d78c`, read the same night; new row)
 - `/opt/lan-web/app/legacy_editions.py` `319c5755` = `KTPInfrastructure:sites/lan-web/app/legacy_editions.py` @ `a7e2164333` (deployed 2026-12-13 from `337dbd4246`, read 2026-12-13)
@@ -378,7 +378,7 @@ DRIFT 1, TEMPLATED 1, EXTERNAL 5, MATCH 212 (11 of them RETIRED).
 - `/opt/lan-web/app/match_reports.py` `dfe948a9` = `KTPInfrastructure:sites/lan-web/app/match_reports.py` @ `5955fabff6` (deployed 2026-12-07 from `ac5c6c60`, read 2026-12-07; new row)
 - `/opt/lan-web/app/match_slugs.py` `ff3a4125` = `KTPInfrastructure:sites/lan-web/app/match_slugs.py` @ `a12be3e8f9`
 - `/opt/lan-web/app/match_stats.py` `5fcd527a` = `KTPInfrastructure:sites/lan-web/app/match_stats.py` @ `927102b86d` (deployed 2026-12-13 from `337dbd4246`, read 2026-12-13)
-- `/opt/lan-web/app/next_match.py` `3cf5584a` = `KTPInfrastructure:sites/lan-web/app/next_match.py` @ `8e00f30214` (new row; deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07)
+- `/opt/lan-web/app/next_match.py` `3cf5584a` = `KTPInfrastructure:sites/lan-web/app/next_match.py` @ `8e00f30214` (new row; deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07) SUPERSEDED by #1224 until the next deploy and a read on the host
 - `/opt/lan-web/app/notify.py` `ebb5f835` = `KTPInfrastructure:sites/lan-web/app/notify.py` @ `26ec199e31` (deployed 2026-12-11 from `4506329c96`, read 2026-12-11)
 - `/opt/lan-web/app/paid.py` `45b6635d` = `KTPInfrastructure:sites/lan-web/app/paid.py` @ `8a3e95001b` (deployed 2026-12-10, read 2026-12-11)
 - `/opt/lan-web/app/parse.py` `71f46795` = `KTPInfrastructure:sites/lan-web/app/parse.py` @ `a12be3e8f9`
@@ -406,7 +406,7 @@ DRIFT 1, TEMPLATED 1, EXTERNAL 5, MATCH 212 (11 of them RETIRED).
 - `/opt/lan-web/app/routes/paid_routes.py` `c57354fd` = `KTPInfrastructure:sites/lan-web/app/routes/paid_routes.py` @ `8a3e95001b` (deployed late 2026-12-12 ET from `5cb152d78c`, read the same night; new row)
 - `/opt/lan-web/app/routes/placements_routes.py` `8b1bbd8f` = `KTPInfrastructure:sites/lan-web/app/routes/placements_routes.py` @ `8a1372db61` (deployed late 2026-12-12 ET from `5cb152d78c`, read the same night; new row)
 - `/opt/lan-web/app/routes/poll_routes.py` `10cd20c6` = `KTPInfrastructure:sites/lan-web/app/routes/poll_routes.py` @ `83e70c9484` (deployed late 2026-12-12 ET from `5cb152d78c`, read the same night; new row)
-- `/opt/lan-web/app/routes/public.py` `dc740006` = `KTPInfrastructure:sites/lan-web/app/routes/public.py` @ `8cc3531671` (deployed 2026-12-16 ET by `provision/deploy-lan-web.sh` from `470d66fc06`, read the same night)
+- `/opt/lan-web/app/routes/public.py` `dc740006` = `KTPInfrastructure:sites/lan-web/app/routes/public.py` @ `8cc3531671` (deployed 2026-12-16 ET by `provision/deploy-lan-web.sh` from `470d66fc06`, read the same night) SUPERSEDED by #1224 until the next deploy and a read on the host
 - `/opt/lan-web/app/routes/registration_routes.py` `ffe72ba9` = `KTPInfrastructure:sites/lan-web/app/routes/registration_routes.py` @ `4c4803e7e1` (deployed 2026-12-16 ET by `provision/deploy-lan-web.sh` from `470d66fc06`, read the same night) SUPERSEDED by #1216 until the next deploy and a read on the host
 - `/opt/lan-web/app/routes/report_routes.py` `07ce64a3` = `KTPInfrastructure:sites/lan-web/app/routes/report_routes.py` @ `5955fabff6` (deployed late 2026-12-12 ET from `5cb152d78c`, read the same night; new row)
 - `/opt/lan-web/app/routes/rules_routes.py` `a69febf1` = `KTPInfrastructure:sites/lan-web/app/routes/rules_routes.py` @ `9f797049f5` (deployed late 2026-12-12 ET from `5cb152d78c`, read the same night; new row)
@@ -432,7 +432,7 @@ DRIFT 1, TEMPLATED 1, EXTERNAL 5, MATCH 212 (11 of them RETIRED).
 - `/opt/lan-web/app/terms.py` `781887b1` = `KTPInfrastructure:sites/lan-web/app/terms.py` @ `db7ddaddd2` (new row; deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07)
 - `/opt/lan-web/app/uploads.py` `37ce51ce` = `KTPInfrastructure:sites/lan-web/app/uploads.py` @ `2ad0119394` (new row; deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07)
 - `/opt/lan-web/app/veto.py` `d8cea009` = `KTPInfrastructure:sites/lan-web/app/veto.py` @ `f0aa6f2495` (deployed late 2026-12-12 ET from `5cb152d78c`, read the same night)
-- `/opt/lan-web/app/weekend.py` `357f85ee` = `KTPInfrastructure:sites/lan-web/app/weekend.py` @ `991b645a9f` (deployed late 2026-12-12 ET from `5cb152d78c`, read the same night; new row)
+- `/opt/lan-web/app/weekend.py` `357f85ee` = `KTPInfrastructure:sites/lan-web/app/weekend.py` @ `991b645a9f` (deployed late 2026-12-12 ET from `5cb152d78c`, read the same night; new row) SUPERSEDED by #1224 until the next deploy and a read on the host
 - `/opt/lan-web/migrate.py` `b35332b7` = `KTPInfrastructure:sites/lan-web/migrate.py` @ `a12be3e8f9`
 - `/opt/lan-web/tools/backfill_thumbs.py` `79033be3` = `KTPInfrastructure:sites/lan-web/tools/backfill_thumbs.py` @ `a12be3e8f9`
 - `/opt/lan-web/tools/build_lan_reports.py` `83fa9512` = `KTPInfrastructure:sites/lan-web/tools/build_lan_reports.py` @ `af6d83b3c9` (deployed 2026-12-07 from `ac5c6c60`, read 2026-12-07; new row)

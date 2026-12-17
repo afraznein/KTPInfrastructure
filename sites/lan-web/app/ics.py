@@ -2,8 +2,9 @@
 
 Times are emitted as floating local time (no TZID) — every attendee is in the
 room, so the venue's wall clock is the right reference. The dates, name and
-venue come from the edition record: group play on the day before the last,
-playoffs on the last, and any earlier day (a Friday) as an all-day entry. With
+venue come from the edition record: group play on the day before the last
+unless staff put a round on an earlier day, playoffs on the last, and any
+earlier day (a Friday) as an all-day entry. With
 no dates recorded there is no calendar to give, and the feeds say so."""
 from __future__ import annotations
 
@@ -117,10 +118,12 @@ def schedule_feed() -> str | None:
     for day in d.before:
         ev += _event(f"{d.edition}-day-{_ymd(day)}", _ymd(day), _ymd(day + _dtm.timedelta(days=1)),
                      f"{_title(d.name)} — {_day(day)}", d.location, all_day=True)
-    g, p = _ymd(d.group), _ymd(d.playoffs)
+    p = _ymd(d.playoffs)
+    chosen = sched.round_days(d)
     for n, (a, b) in _sat_round_times().items():
-        ev += _event(f"{d.edition}-sat-r{n}", _dt(g, a), _dt(g, b),
-                     f"{_day(d.group)} — Round {n} (group)", d.location)
+        day = chosen.get(n, d.group)
+        ev += _event(f"{d.edition}-sat-r{n}", _dt(_ymd(day), a), _dt(_ymd(day), b),
+                     f"{_day(day)} — Round {n} (group)", d.location)
     for i, (slot, name, _kind) in enumerate(bkt.sunday_timetable(), 1):
         a, b = _range(slot)
         ev += _event(f"{d.edition}-sun-b{i}", _dt(p, a), _dt(p, b),
@@ -148,10 +151,10 @@ def team_feed(team_id: int, team_name: str) -> str | None:
 
 
 def _sat_events(ev: list[str], d: Days, team_id: int, team_name: str) -> None:
-    g = _ymd(d.group)
     for m in sched.team_schedule(team_id):
         if not m.get("time"):
             continue
+        g = _ymd(m.get("day") or d.group)
         rng = _range(m["time"])
         opp = m.get("opponent") or "TBD"
         where = f"Server {m['station']}" if m.get("station") else d.location
@@ -167,7 +170,7 @@ def _sun_events(ev: list[str], d: Days, team_id: int, team_name: str) -> None:
             continue
         start = _to24(m["time"])
         dur = _sun_dur(m.get("best_of"))
-        opp = m.get("opponent") or "TBD"
+        opp = m.get("opponent") or m.get("pending") or "TBD"
         where = f"Server {m['station']}" if m.get("station") else d.location
         ev += _event(f"{d.edition}-team{team_id}-{_esc(m['label'])}", _dt(p, start),
                      _dt(p, _plus(start, dur)),

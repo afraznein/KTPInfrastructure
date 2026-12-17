@@ -2,9 +2,9 @@
 <aside class="next-match" aria-label="Your next match">
   <span class="next-match-tag">Your next match</span>
   <p class="next-match-what"><b>{{ nm.stage }} {{ nm.label }}</b>
-    against <b>{{ nm.opponent or 'an opponent still to be decided' }}</b></p>
+    against <b>{{ nm.opponent or nm.pending or 'an opponent still to be decided' }}</b></p>
   <p class="next-match-facts">
-    {% if nm.time %}<span>{{ nm.time }} (allotted)</span>{% endif %}
+    {% if nm.time %}<span>{% if nm.day %}{{ nm.day }} {% endif %}{{ nm.time }} (allotted)</span>{% endif %}
     <span>{% if nm.server %}Server {{ nm.server }}{% else %}Server not set yet{% endif %}</span>
     <span>{% if nm.map %}Map {{ nm.map }}{% else %}Map not set yet{% endif %}</span>
   </p>

@@ -1,4 +1,4 @@
-"""Saturday schedule: template view, result reporting, live standings."""
+"""Group-stage schedule: template view, result reporting, live standings."""
 import json
 
 from fastapi import APIRouter, HTTPException, Request
@@ -53,6 +53,8 @@ def _schedule_view(request: Request, echo: dict | None = None, code: int = 200):
         rounds=rounds,
         timetable=sched.display_timetable(plan),
         round_times=sched.round_times(plan=plan),
+        round_day_names=_round_day_names(),
+        event_days=_event_days(),
         result=request.session.pop(SCHEDULE_RESULT, None) if ctx["is_admin"] else None,
         round_states=weekend.round_states(matches, weekend.group_day()),
         weekend=weekend.stages(ctx["is_admin"], matches),
@@ -82,6 +84,32 @@ def _schedule_view(request: Request, echo: dict | None = None, code: int = 200):
     return templates.TemplateResponse(request, "schedule.html", ctx, status_code=code)
 
 
+
+
+def _event_days() -> list:
+    """The days a group round may be put on, earliest first; empty with one day or none."""
+    from .. import ics
+    try:
+        d = ics.days()
+    except Exception:
+        return []
+    return [*d.before, d.group] if d and d.before else []
+
+
+def _round_day_names() -> dict[int, str]:
+    """Round -> weekday name for every round, but only once the rounds span days."""
+    from .. import ics
+    try:
+        d = ics.days()
+        if d is None or not d.before:
+            return {}
+        chosen = sched.round_days(d)
+    except Exception:
+        return {}
+    if not chosen:
+        return {}
+    rounds = sched.round_times(plan=sched.slot_plan(), moved=False)
+    return {r: f"{chosen.get(r, d.group):%A}" for r in rounds}
 
 
 @router.post("/schedule/report", name="report_result")
@@ -320,3 +348,44 @@ async def set_round_time(request: Request):
     ])
     return _schedule_back(request, f"Round {rnd} now runs {now}{how}. Its matches moved with "
                                    "it; post the change in News if teams need telling.", rnd=rnd)
+
+
+@router.post("/admin/schedule/round-day", name="schedule_set_round_day")
+async def set_round_day(request: Request):
+    """Staff: put one group round on another event day (a Friday evening, say).
+    The group day itself, or an empty choice, puts it back."""
+    auth.require_admin(request)
+    f = await request.form()
+    rnd = parse.as_int(f.get("round"))
+    if rnd is None:
+        raise HTTPException(400, "round required")
+    from .. import ics
+    days = ics.days()
+    if days is None:
+        return _schedule_back(request, "Set the edition's dates first; a round has no day "
+                                       "to move to until then.", ok=False, rnd=rnd)
+    if rnd not in sched.round_times(plan=sched.slot_plan(), moved=False):
+        return _schedule_back(request, f"There is no Round {rnd} in this draw.", ok=False)
+    raw = (f.get("day") or "").strip()
+    allowed = {d.isoformat(): d for d in (*days.before, days.group)}
+    if raw and raw not in allowed:
+        return _schedule_back(request, "That is not one of the event's days.", ok=False, rnd=rnd)
+    current = sched.round_days(days)
+    was = current.get(rnd, days.group)
+    now = allowed[raw] if raw else days.group
+    chosen = dict(current)
+    if now == days.group:
+        chosen.pop(rnd, None)
+    else:
+        chosen[rnd] = now
+    if chosen == current:
+        return _schedule_back(request, f"Round {rnd} already plays on {now:%A}.", ok=False, rnd=rnd)
+    value = json.dumps({str(k): v.isoformat() for k, v in sorted(chosen.items())})
+    db.execute_all([
+        seeding.set_setting_stmt(sched.round_days_key(), value),
+        admin_audit.stmt_request(request, "schedule_round_day", f"round:{rnd}",
+                                 was.isoformat(), now.isoformat()),
+    ])
+    return _schedule_back(request, f"Round {rnd} now plays on {now:%A}. Set its start time too "
+                                   "if it moves off the timetable; post the change in News if "
+                                   "teams need telling.", rnd=rnd)
