@@ -15,9 +15,10 @@
       <p class="sos-lede">Could Saturday's draw be any fairer? There are
         <strong>{{ '{:,}'.format(sos.draws) }}</strong> ways to draw this {{ sos.n }}-team field &mdash;
         each team facing {{ sos.games }} of the other {{ sos.n - 1 }}, no rematches &mdash;
-        {% if sos.searched %}and every one of them was searched for the most even schedules, with no top-four
-        meeting before Round&nbsp;4.{% else %}and this one was built to keep the schedules as even as it could,
-        with no top-four meeting before Round&nbsp;4.{% endif %}
+        {% if sos.provenance == 'exhaustive' %}and every one of them was searched for the most even schedules, with no top-four
+        meeting before Round&nbsp;4.{% elif sos.provenance == 'searched' %}and a computer search through them hunted
+        for the most even schedules, with no top-four meeting before Round&nbsp;4.{% else %}and this one was drawn by
+        the scheduler under the two standing rules, no rematches and no top-four meeting before Round&nbsp;4.{% endif %}
         {% if sos.even_possible == false %}A perfectly even field is provably out of reach: no draw gives all
         {{ sos.n }} teams an identical slate.
         {% elif sos.even_possible and sos.even_costs_top4 %}A perfectly even field is possible, every slate exactly
@@ -78,12 +79,18 @@
       <p class="sos-method"><b>Method.</b> Each captain ranked the other {{ sos.n - 1 }} teams (1 = strongest); ballots
         are weighted by the ranking team's own standing and iterated to a fixed point, so stronger teams' opinions
         carry more weight (lower score = stronger = better seed). A team's strength of schedule is the sum of its
-        {{ sos.games }} opponents' seed numbers. {% if sos.searched %}The search scored that figure's spread across all
+        {{ sos.games }} opponents' seed numbers. {% if sos.provenance == 'exhaustive' %}The search scored that figure's spread across all
         {{ sos.n }} teams for every legal draw &mdash; subject to the two standing rules, no rematches and no top-four
         meeting before Round&nbsp;4 &mdash; and the draw was picked to hold that spread tight while keeping the games
         worth showing up for. Chasing the last of the spread means giving up marquee games, and the difference it
-        would make is smaller than a single map can swing in a best-of-one.{% else %}The draw holds that spread
-        tight under the two standing rules, no rematches and no top-four meeting before Round&nbsp;4.{% endif %}</p>
+        would make is smaller than a single map can swing in a best-of-one.{% elif sos.provenance == 'searched' %}A
+        computer search scored that figure's spread across all {{ sos.n }} teams over a great many legal draws &mdash;
+        subject to the two standing rules, no rematches and no top-four meeting before Round&nbsp;4 &mdash; and the
+        draw was picked to hold that spread tight while keeping the games worth showing up for. The search did not
+        visit every draw, so this is the best it found rather than a proven best. Chasing the last of the spread
+        means giving up marquee games, and the difference it would make is smaller than a single map can swing in a
+        best-of-one.{% else %}The draw keeps to the two standing rules, no rematches and no top-four meeting before
+        Round&nbsp;4.{% endif %}</p>
 
     </div>
   </section>
@@ -101,9 +108,12 @@
     <div class="chapter-body">
 
       {% set field = sched_options|first %}
+      {% set default_opt = sched_options|selectattr('default')|first %}
       <p class="opt-intro">Three legal draws for the {{ field.n }}-team group stage, teams overlaid on the locked seeds.
-        The <strong>locked</strong> draw is the default; the two alternatives came out of the fairness search over
-        all {{ '{:,}'.format(field.draws) }} draws. Every option obeys both standing rules &mdash; no rematches, no
+        {% if default_opt.key == 'locked' %}The <strong>locked</strong> draw is the default; the two alternatives came
+        out of the fairness search over all {{ '{:,}'.format(field.draws) }} draws.{% else %}The
+        <strong>{{ default_opt.title|lower }}</strong> is the default for a field this size; each option's note says
+        where it came from, out of {{ '{:,}'.format(field.draws) }} possible draws.{% endif %} Every option obeys both standing rules &mdash; no rematches, no
         top-four meeting before Round&nbsp;4. Set one active below, then run &ldquo;Generate schedule&rdquo; on the
         Saturday schedule page to materialize it into the bracket.</p>
 
@@ -142,6 +152,7 @@
             <form method="post" action="{{ url_for('schedule_set_draw') }}" class="set-draw-form"
                   data-confirm="Set the {{ opt.title }} as the active group draw?">
               <input type="hidden" name="draw" value="{{ opt.key }}">
+              <input type="hidden" name="n" value="{{ opt.n }}">
               <button type="submit" class="set-draw-btn">Set active</button>
             </form>
             {% endif %}

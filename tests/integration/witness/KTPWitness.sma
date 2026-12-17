@@ -191,7 +191,8 @@ public plugin_init() {
     register_concmd("amx_witness_dispatch_weapon_fire", "cmd_witness_dispatch_weapon_fire",
         -1, "<id> <weapon> <gametime> — test-only: dispatch dod_client_weapon_fire");
 
-    log_amx("[KTP-WITNESS] Initialized — observing match-flow + DODX forwards (controlpoints_init, client_spawn, client_changeteam, client_changeclass, client_death, client_damage, dod_grenade_explosion, client_score, dod_score_event, dod_stats_flush, dod_control_point_captured, dod_client_weapon_fire) + amx_witness_kill + amx_witness_dispatch_* rcons");
+    // Short on purpose: a line past the log buffer loses its newline and swallows the next one.
+    log_amx("[KTP-WITNESS] Initialized");
 }
 
 // Test-only kill-trigger. Validates the slot, calls user_kill(slot, 0), and

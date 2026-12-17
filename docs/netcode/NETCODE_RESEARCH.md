@@ -1,3 +1,5 @@
+> **Superseded.** This is old research kept for history, not player guidance. Current player settings: https://netcode.ktpdod.com
+
 # GoldSrc Netcode Research: Rate Limits, Interpolation, and Tick Timing
 
 **Research Date:** February 4, 2026 (updated February 7, 2026)
