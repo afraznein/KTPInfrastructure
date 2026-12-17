@@ -114,7 +114,7 @@ def seeds_page(client, fake_db, monkeypatch):
         monkeypatch.setattr(auth, "current_identity", lambda request: None)
         monkeypatch.setattr(S, "team_count", lambda scheduled=True: n)
         monkeypatch.setattr(S, "seed_map", lambda scheduled=True: {t["seed"]: t for t in teams.values()})
-        monkeypatch.setattr(S, "active_draw_key", lambda: draw)
+        monkeypatch.setattr(S, "active_draw_key", lambda n: draw)
         monkeypatch.setattr(S, "matches_exist", lambda: False)
         sign_in(client, 999999999999999999)
         r = client.get("/seeds")
@@ -152,6 +152,7 @@ def test_an_unsearched_even_field_claims_no_search(seeds_page):
     assert "searched" not in page and "perfectly even" not in page
 
 
-def test_an_odd_field_shows_no_slate_sums(seeds_page):
-    page = seeds_page(11)
+@pytest.mark.parametrize("n", [11, 13])
+def test_an_odd_field_shows_no_slate_sums(seeds_page, n):
+    page = seeds_page(n)
     assert 'id="sos-audit"' not in page and 'id="sched-decision"' not in page

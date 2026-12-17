@@ -1,6 +1,6 @@
 """Saturday group stage — the seed-balanced 6-round schedule.
 
-Pairings are by SEED, not team. 10, 11 and 12 teams run the hand-verified tables
+Pairings are by SEED, not team. 10, 11, 12 and 14 teams run the fixed tables
 below (round-1 fold, top-4 seeds never meet before round 4, 1v2 closes the day).
 Every other field from MIN_TEAMS to MAX_TEAMS is drawn by generated_schedule(),
 which holds the same rules. Team names overlay once seeds lock; until then the
@@ -52,7 +52,17 @@ SCHEDULE_12 = [
     [(2, 1),  (5, 6),  (10, 11), (3, 9),  (8, 4),  (12, 7)],
 ]
 
-SCHEDULES = {10: SCHEDULE_10, 11: SCHEDULE_11, 12: SCHEDULE_12}
+# 14 teams — generated_schedule(14) frozen, so a change to the generator cannot move it.
+SCHEDULE_14 = [
+    [(1, 11), (2, 8), (3, 10), (4, 13), (5, 12), (6, 7), (9, 14)],
+    [(1, 9), (2, 12), (3, 8), (4, 7), (5, 13), (6, 14), (10, 11)],
+    [(1, 14), (2, 6), (3, 9), (4, 12), (5, 11), (7, 10), (8, 13)],
+    [(1, 3), (2, 10), (4, 5), (6, 13), (7, 9), (8, 12), (11, 14)],
+    [(1, 5), (2, 4), (3, 6), (7, 8), (9, 11), (10, 14), (12, 13)],
+    [(1, 2), (3, 14), (4, 6), (5, 8), (7, 11), (9, 13), (10, 12)],
+]
+
+SCHEDULES = {10: SCHEDULE_10, 11: SCHEDULE_11, 12: SCHEDULE_12, 14: SCHEDULE_14}
 
 
 def group_rounds(n: int) -> int:
@@ -130,7 +140,7 @@ def generated_schedule(n: int, trials: int = 150) -> list[list[tuple[int, int]]]
 
 
 def schedule_for(n: int) -> list:
-    """The seed-pairing schedule for an n-team field (hand tables for 10-12)."""
+    """The seed-pairing schedule for an n-team field (fixed tables for 10, 11, 12 and 14)."""
     return SCHEDULES[n] if n in SCHEDULES else generated_schedule(n)
 
 
@@ -156,7 +166,7 @@ def active_schedule(n: int | None = None) -> list:
     Falls back to the 10-team layout for preview outside the supported range."""
     n = team_count() if n is None else n
     if n in DRAW_OPTIONS:
-        return DRAW_OPTIONS[n][active_draw_key()]
+        return DRAW_OPTIONS[n][active_draw_key(n)]
     return schedule_for(n) if field_ok(n) else SCHEDULE_10
 
 # Saturday timetable — (time, label, kind). kind: 'setup' | 'round' | 'break'.
@@ -211,9 +221,9 @@ def seeds_locked() -> bool:
 
 
 # Alternative group draws surfaced for staff to weigh against the locked table.
-# Each came out of an exact search over every legal draw for its field size and
-# obeys the same rules (no rematch, no top-four before Round 4, 1v2 last). They
-# are decision aids: NOT in SCHEDULES, and only used once staff set one active.
+# The ten- and twelve-team ones came out of an exact search over every legal draw;
+# all obey the same rules (no rematch, no top-four before Round 4, 1v2 last). They
+# are NOT in SCHEDULES, and only used once staff (or a field's default) set one active.
 SCHEDULE_10_BALANCED = [  # variance 5.80 — keeps all six top-4 clashes + the 1v2 finale
     [(1, 9), (2, 7), (3, 10), (4, 5), (6, 8)],
     [(1, 5), (2, 10), (3, 6), (4, 9), (7, 8)],
@@ -246,24 +256,73 @@ SCHEDULE_12_FAIREST = [  # variance 0 — every slate 39; keeps 1v2, 3v4, 1v3, 2
     [(1, 12), (2, 9), (3, 10), (4, 11), (5, 8), (6, 7)],
     [(1, 2), (3, 4), (5, 11), (6, 10), (7, 9), (8, 12)],
 ]
+# Fourteen teams: no draw gives every slate the same sum (parity). The balanced
+# draw came out of a heuristic search, so it is the best found, not a proven
+# best; the fairest is the proven floor (one slate each at 44 and 46).
+SCHEDULE_14_BALANCED = [  # variance 6.29 — keeps all six top-4 clashes, 1v2 closes
+    [(1, 5), (2, 12), (3, 13), (4, 14), (6, 7), (8, 10), (9, 11)],
+    [(1, 13), (2, 14), (3, 10), (4, 11), (5, 7), (6, 9), (8, 12)],
+    [(1, 14), (2, 8), (3, 12), (4, 13), (5, 9), (6, 10), (7, 11)],
+    [(1, 3), (2, 4), (5, 11), (6, 8), (7, 9), (10, 13), (12, 14)],
+    [(1, 4), (2, 3), (5, 12), (6, 11), (7, 10), (8, 9), (13, 14)],
+    [(1, 2), (3, 4), (5, 6), (7, 8), (9, 10), (11, 14), (12, 13)],
+]
+SCHEDULE_14_FAIREST = [  # variance 2/14 — slates 44-46; keeps 1v2, 3v4, 1v3, 2v4
+    [(1, 5), (2, 6), (3, 7), (4, 8), (9, 10), (11, 13), (12, 14)],
+    [(1, 8), (2, 13), (3, 11), (4, 12), (5, 9), (6, 7), (10, 14)],
+    [(1, 13), (2, 7), (3, 10), (4, 9), (5, 11), (6, 12), (8, 14)],
+    [(1, 3), (2, 14), (4, 11), (5, 8), (6, 10), (7, 12), (9, 13)],
+    [(1, 14), (2, 4), (3, 12), (5, 10), (6, 9), (7, 13), (8, 11)],
+    [(1, 2), (3, 4), (5, 6), (7, 9), (8, 10), (11, 12), (13, 14)],
+]
 
 # Staff-selectable 10-team draws. materialize_matches() + the schedule preview
-# both resolve through active_draw_key(); anything but these keys means 'locked'.
+# both resolve through active_draw_key(); anything but these keys means the field's default.
 DRAW_CHOICES = {"locked": SCHEDULE_10, "balanced": SCHEDULE_10_BALANCED, "fairest": SCHEDULE_10_FAIREST}
 # Every field size that has searched alternatives, keyed the same way.
 DRAW_OPTIONS = {
     10: DRAW_CHOICES,
     12: {"locked": SCHEDULE_12, "balanced": SCHEDULE_12_BALANCED, "fairest": SCHEDULE_12_FAIREST},
+    14: {"locked": SCHEDULE_14, "balanced": SCHEDULE_14_BALANCED, "fairest": SCHEDULE_14_FAIREST},
 }
+# Where a field has no hand-verified table, its frozen generated draw is the
+# weakest of the three, so another one is the default.
+DEFAULT_DRAW = {14: "balanced"}
 DRAW_TITLES = {"locked": "Locked draw", "balanced": "Balanced draw", "fairest": "Fairest draw"}
+FIELD_DRAW_TITLES = {14: {"locked": "Generated draw"}}
+# How the public essay may describe each draw: 'exhaustive' (an exact search
+# over every legal draw stands behind it), 'searched' (best a search found) or
+# 'generated' (the scheduler's own draw, never searched).
+DRAW_PROVENANCE = {14: {"locked": "generated", "balanced": "searched", "fairest": "exhaustive"}}
 TOP4_PAIRS = ((1, 2), (1, 3), (1, 4), (2, 3), (2, 4), (3, 4))
 
 
-def active_draw_key() -> str:
-    """Which draw staff have set active ('locked' default)."""
+def default_draw(n: int) -> str:
+    return DEFAULT_DRAW.get(n, "locked")
+
+
+def draw_title(n: int, key: str) -> str:
+    return FIELD_DRAW_TITLES.get(n, {}).get(key, DRAW_TITLES[key])
+
+
+def draw_setting(n: int) -> str:
+    """The lan_settings name holding the staff pick for an n-team field. Ten and
+    twelve keep the one shared name they always had; any other field has its own,
+    so a pick made while the field stood at twelve does not carry to fourteen."""
+    return "active_draw" if n in (10, 12) else f"active_draw_{n}"
+
+
+def active_draw_key(n: int) -> str:
+    """Which draw staff have set active for an n-team field, else its default."""
     from . import seeding
-    k = seeding.get_setting("active_draw", "locked")
-    return k if k in DRAW_CHOICES else "locked"
+    k = seeding.get_setting(draw_setting(n))
+    return k if k in DRAW_CHOICES else default_draw(n)
+
+
+def draw_provenance(n: int, key: str) -> str:
+    if n not in DRAW_OPTIONS:
+        return "generated"
+    return DRAW_PROVENANCE.get(n, {}).get(key, "exhaustive")
 
 
 def sos_field(n: int) -> bool:
@@ -346,10 +405,19 @@ def even_slates_possible(n: int) -> bool | None:
     return None
 
 
-def _draw_note(key: str, st: dict) -> str:
-    lead = {"locked": "The default.",
-            "balanced": "The most even draw that keeps every top-four game.",
-            "fairest": "The most even draw there is."}[key]
+FIELD_DRAW_LEADS = {14: {
+    "locked": "What the scheduler draws on its own, kept for comparison.",
+    "balanced": "The default. The most even draw a search found that keeps every top-four game "
+                "(the best found, not proven the best).",
+    "fairest": "The most even draw there is (proven).",
+}}
+
+
+def _draw_note(key: str, st: dict, n: int | None = None) -> str:
+    lead = FIELD_DRAW_LEADS.get(n, {}).get(key) or {
+        "locked": "The default.",
+        "balanced": "The most even draw that keeps every top-four game.",
+        "fairest": "The most even draw there is."}[key]
     if st["max"] == st["min"]:
         spread = f"Every team's slate is exactly {st['min']}."
     else:
@@ -374,13 +442,15 @@ def schedule_options():
     if len(smap) < n:
         return None
     times = round_times()
-    active = active_draw_key()
+    active = active_draw_key(n)
+    default = default_draw(n)
     out = []
     for key, rounds in choices.items():
         stats = _draw_stats(rounds, n)
         out.append({
-            "key": key, "title": DRAW_TITLES[key], "current": key == active,
-            "note": _draw_note(key, stats), "stats": stats, "n": n, "draws": draw_count(n),
+            "key": key, "title": draw_title(n, key), "current": key == active,
+            "default": key == default, "default_title": draw_title(n, default),
+            "note": _draw_note(key, stats, n), "stats": stats, "n": n, "draws": draw_count(n),
             "rounds": [
                 {"n": i, "time": times.get(i), "matches": [
                     {"a": smap[a], "b": smap[b], "top4": a < 5 and b < 5}
@@ -449,7 +519,8 @@ def strength_of_schedule():
         # alternatives (which are staff-only and must never be published).
         "top4_clashes": stats["top4_clashes"],
         "has_1v2": stats["has_1v2"],
-        "active_draw": active_draw_key() if options else "locked",
+        "active_draw": active_draw_key(n) if options else "locked",
+        "provenance": draw_provenance(n, active_draw_key(n) if options else "locked"),
         # Field facts, not comparisons: whether an identical slate for all is
         # reachable, and whether keeping every top-four game rules it out.
         "even_possible": even_slates_possible(n),
@@ -518,7 +589,7 @@ def materialize_matches(staff_request=None):
                 (ed, rnd_i, smap[a]["id"], smap[b]["id"]),
             ))
     if staff_request is not None:
-        draw = f", draw {active_draw_key()}" if n in DRAW_OPTIONS else ""
+        draw = f", draw {active_draw_key(n)}" if n in DRAW_OPTIONS else ""
         stmts.append(admin_audit.stmt_request(staff_request, "schedule_generate", "schedule",
                                               None, f"{n} teams{draw}"))
     db.execute_all(stmts)
