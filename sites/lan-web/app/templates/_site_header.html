@@ -67,7 +67,9 @@
       {%- set _cta = {'register': ['registration', 'Register a team', 'register'],
                       'event': ['schedule', "Today's matches", 'schedule'],
                       'results': ['placements', 'Results', 'placements']}.get(_phase) %}
-      {% if _cta %}<a class="site-cta{{ ' on' if _primary == _cta[2] }}" href="{{ url_for(_cta[0]) }}"{% if _primary == _cta[2] %} aria-current="page"{% endif %}>{{ _cta[1] }}</a>{% endif %}
+      {#- A captain already has a team; Manage team is their link. #}
+      {%- set _cta_hidden = _phase == 'register' and _ident and _ident.is_captain %}
+      {% if _cta and not _cta_hidden %}<a class="site-cta{{ ' on' if _primary == _cta[2] }}" href="{{ url_for(_cta[0]) }}"{% if _phase == 'register' %} id="nav-register"{% endif %}{% if _primary == _cta[2] %} aria-current="page"{% endif %}>{{ _cta[1] }}</a>{% endif %}
     </div>
     {% if _static or not _in %}
     <a class="who" id="nav-signin" href="{{ url_for('login') }}?next={{ _here|urlencode }}">Sign in<span class="who-long"> with Discord</span></a>

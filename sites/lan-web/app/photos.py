@@ -76,6 +76,70 @@ def _carries(im, exif) -> bool:
     return bool(exif) or any(k in im.info for k in _META_KEYS)
 
 
+_WEBP_META = (b"EXIF", b"XMP ")
+_VP8X_META_FLAGS = 0x08 | 0x04  # the EXIF and XMP bits
+
+
+def _webp_chunks(data: bytes) -> list[tuple[bytes, bytes]]:
+    """A WebP file's RIFF chunks as (fourcc, payload). Raises ValueError on any
+    framing it cannot account for, so a malformed file is refused, not guessed at."""
+    if len(data) < 12 or data[:4] != b"RIFF" or data[8:12] != b"WEBP":
+        raise ValueError("not a WebP file")
+    end = 8 + int.from_bytes(data[4:8], "little")
+    if end > len(data):
+        raise ValueError("WebP file is truncated")
+    out, i = [], 12
+    while i < end:
+        if i + 8 > end:
+            raise ValueError("WebP chunk header is truncated")
+        size = int.from_bytes(data[i + 4:i + 8], "little")
+        body = data[i + 8:i + 8 + size]
+        if len(body) != size:
+            raise ValueError("WebP chunk is truncated")
+        out.append((data[i:i + 4], body))
+        i += 8 + size + (size & 1)
+    return out
+
+
+def _webp_orientation(exif: bytes) -> int:
+    from PIL import Image
+    ex = Image.Exif()
+    ex.load(exif[6:] if exif.startswith(b"Exif\x00\x00") else exif)
+    return ex.get(0x0112, 1) or 1
+
+
+def _animated_webp_strip(path: Path, write: bool) -> bool:
+    """Drop the EXIF and XMP chunks of an animated WebP without decoding a frame,
+    which Pillow cannot re-encode faithfully. Refuses (ValueError) a rotated one,
+    since the frames cannot be turned upright losslessly."""
+    data = path.read_bytes()
+    chunks = _webp_chunks(data)
+    meta = [body for cc, body in chunks if cc in _WEBP_META]
+    if not meta:
+        return False
+    if not write:
+        return True
+    for cc, body in chunks:
+        if cc == b"EXIF" and _webp_orientation(body) != 1:
+            raise ValueError("a rotated animated WebP cannot be stripped losslessly")
+    parts = []
+    for cc, body in chunks:
+        if cc in _WEBP_META:
+            continue
+        if cc == b"VP8X" and body:
+            body = bytes([body[0] & ~_VP8X_META_FLAGS & 0xFF]) + body[1:]
+        parts.append(cc + len(body).to_bytes(4, "little") + body + (b"\x00" if len(body) & 1 else b""))
+    payload = b"WEBP" + b"".join(parts)
+    tmp = path.with_name(path.name + ".strip")
+    try:
+        tmp.write_bytes(b"RIFF" + len(payload).to_bytes(4, "little") + payload)
+    except BaseException:
+        tmp.unlink(missing_ok=True)
+        raise
+    tmp.replace(path)
+    return True
+
+
 def carries_metadata(path) -> bool | None:
     """Whether strip_metadata would rewrite this file; None if Pillow is missing."""
     try:
@@ -83,7 +147,10 @@ def carries_metadata(path) -> bool | None:
     except ImportError:
         return None
     with Image.open(path) as im:
-        if im.format not in _STRIP_FORMATS or getattr(im, "n_frames", 1) > 1:
+        animated = getattr(im, "n_frames", 1) > 1
+        if im.format == "WEBP" and animated:
+            return _animated_webp_strip(Path(path), write=False)
+        if im.format not in _STRIP_FORMATS or animated:
             return False
         return _carries(im, im.getexif())
 
@@ -91,8 +158,9 @@ def carries_metadata(path) -> bool | None:
 def strip_metadata(path) -> bool | None:
     """Rewrite the image in place without EXIF, XMP or comments (a phone photo's
     GPS position among them), turning it upright first since the orientation tag
-    goes too. True if rewritten, False if there was nothing to strip or the format
-    is left alone, None if Pillow is missing."""
+    goes too. An animated WebP loses its metadata chunks with its frames untouched.
+    True if rewritten, False if there was nothing to strip or the format is left
+    alone (GIF, other animations), None if Pillow is missing."""
     try:
         from PIL import Image, ImageOps
     except ImportError:
@@ -100,7 +168,11 @@ def strip_metadata(path) -> bool | None:
     path = Path(path)
     with Image.open(path) as im:
         fmt = im.format
-        if fmt not in _STRIP_FORMATS or getattr(im, "n_frames", 1) > 1:
+        animated = getattr(im, "n_frames", 1) > 1
+        if fmt == "WEBP" and animated:
+            im.close()
+            return _animated_webp_strip(path, write=True)
+        if fmt not in _STRIP_FORMATS or animated:
             return False
         exif = im.getexif()
         if not _carries(im, exif):

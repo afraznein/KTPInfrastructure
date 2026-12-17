@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-from app import audit, awards, config, db
+from app import audit, auth, awards, config, db
 from app import schedule as sched
 from app.routes import admin_routes
 from conftest import sign_in
@@ -112,8 +112,15 @@ def test_admin_team_delete_prompt_carries_the_name_as_data(client, fake, name):
     assert f"Delete {name} and its roster?" in page.confirms
 
 
+@pytest.fixture
+def master(monkeypatch):
+    """Only a master is shown the Revoke buttons."""
+    monkeypatch.setattr(auth, "settings",
+                        replace(config.settings, master_admin_discord_ids=frozenset({STAFF})))
+
+
 @pytest.mark.parametrize("name", HOSTILE)
-def test_admin_staff_revoke_prompt_carries_the_label_as_data(client, fake, name):
+def test_admin_staff_revoke_prompt_carries_the_label_as_data(client, fake, master, name):
     _as_staff(client, fake, [{"discord_id": STAFF, "label": "staff"},
                              {"discord_id": OTHER, "label": name}])
     r = client.get("/admin/staff-access")
@@ -123,7 +130,7 @@ def test_admin_staff_revoke_prompt_carries_the_label_as_data(client, fake, name)
     assert f"Revoke staff access for {name}?" in page.confirms
 
 
-def test_master_revoke_prompt_keeps_its_line_breaks(client, fake, monkeypatch):
+def test_master_revoke_prompt_keeps_its_line_breaks(client, fake, master, monkeypatch):
     monkeypatch.setattr(admin_routes, "settings",
                         replace(config.settings, master_admin_discord_ids=frozenset({OTHER})))
     _as_staff(client, fake, [{"discord_id": STAFF, "label": "staff"},

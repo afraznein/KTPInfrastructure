@@ -26,6 +26,12 @@ PROBE = textwrap.dedent(
 
     from fastapi.testclient import TestClient
     from app.main import app
+    from app import db
+    import pymysql
+
+    def refuse():  # no MySQL here: fail at once, not after a ~2 s refused connect
+        raise pymysql.err.OperationalError(2003, "no database")
+    db._connect = refuse
     c = TestClient(app)
 
     out = {}

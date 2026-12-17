@@ -114,7 +114,12 @@ and nothing else about payment). Everything is scoped to `LAN_EDITION`.
   back. Teams staff add by hand are public as before.
 - Invite links are single-use, bound to one team, and dead once registration
   closes. Only the token's hash is stored, so a link is shown once; "new link"
-  mints another and kills the old one.
+  mints another and kills the old one. Once rosters close staff are offered no
+  new link either, since accepting one is refused.
+- Only a master grants or revokes staff access; every grant and revoke is in the
+  staff action log.
+- Staff may add a player past the roster max. The add form warns first, the
+  result line says "N of M", and the staff log row notes it.
 - SteamIDs are validated and stored as `STEAM_0:Y:Z`, ported from keep-the-prac's
   `normalizeTypedSteamId`.
 - A captain creating a team and a player accepting an invite prove their SteamID

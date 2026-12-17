@@ -19,6 +19,7 @@ import json
 from functools import lru_cache
 
 from . import event_field
+from . import stations as stations_mod
 from .config import edition
 from .schedule import MAX_TEAMS, MIN_TEAMS
 
@@ -280,9 +281,9 @@ def generated_layout(n: int, capacity: int | None = None) -> dict:
     off in a BO1 Play-in (best remaining v worst), and the bracket follows the
     standard seed order. Every loser group is re-seeded best-v-worst by expected
     seed and played down to exact places, so the result is a complete 1..N.
-    Timed for `capacity` matches at once; None is the venue's PCs alone."""
+    Timed for `capacity` matches at once; None is the edition's seat total alone."""
     from . import stations
-    return _generated_layout(n, stations.match_capacity() if capacity is None else capacity)
+    return _generated_layout(n, stations.seat_capacity() if capacity is None else capacity)
 
 
 @lru_cache(maxsize=None)
@@ -412,8 +413,11 @@ def hand_times(n: int, capacity: int | None = None) -> bool:
 
 
 def layout_for(n: int, capacity: int | None = None) -> dict:
-    """capacity None is a what-if sized by the venue's PCs; the live field passes
-    the edition's servers (stations.capacity())."""
+    """capacity None is a what-if sized by the edition's seat total; the live field
+    passes the edition's servers (stations.capacity())."""
+    if capacity is None:
+        from . import stations
+        capacity = stations.seat_capacity()
     if n not in LAYOUTS:
         return generated_layout(n, capacity)
     return LAYOUTS[n] if hand_times(n, capacity) else _retimed(n, capacity)
@@ -425,10 +429,13 @@ def live_capacity() -> int:
 
 
 def sunday_timetable(n: int | None = None, capacity: int | None = None) -> list[tuple[str, str, str]]:
-    """The live field's day (servers) when n is None; a field of n is a what-if
-    unless a capacity is given."""
+    """The live field's day (servers) when n is None; a field of n is a what-if,
+    sized by the seat total, unless a capacity is given."""
     if n is None:
         n, capacity = active_count(), live_capacity()
+    elif capacity is None:
+        from . import stations
+        capacity = stations.seat_capacity()
     if hand_times(n, capacity):
         return SUNDAY_TIMETABLE
     return layout_for(n, capacity)["timetable"]
@@ -477,7 +484,8 @@ for _lay in LAYOUTS.values():
         BY_KEY.setdefault(_mm["key"], _mm)
 for _n in range(MIN_TEAMS, MAX_TEAMS + 1):
     if _n not in LAYOUTS:
-        for _mm in generated_layout(_n)["matches"]:
+        # Keys do not depend on timing, and importing must not read the database.
+        for _mm in _generated_layout(_n, stations_mod.match_capacity())["matches"]:
             BY_KEY.setdefault(_mm["key"], _mm)
 
 BRACKET = _L10["matches"]   # default shape; resolve_slots falls back to this

@@ -12,6 +12,7 @@
          <strong>Master</strong> is the extra authority to tick an award onto the public board. It is granted in the environment
          but it rides on staff access, so revoking a master's row here <em>does</em> take it away. The <em>last</em> remaining
          master is refused: that would leave nobody able to publish an award, with no way back through this page.
+         Only a master can grant or revoke staff access.
          Grants and revocations are recorded in the <a href="{{ url_for('admin_audit_log') }}">staff action log</a>.
          <strong>Clear row</strong> shows when a config admin also has a leftover row in the table, from before their id went into the
          environment. It deletes that row and nothing else — their access is unaffected.</p>
@@ -23,7 +24,7 @@
             <td class="u-fs12 u-faint">discord {{ a.discord_id }}</td>
             <td class="u-w10 u-fs12">{% if a.source == 'config' %}<span class="u-faint">config · permanent</span>{% else %}granted on staff page{% if a.granted_at %} <span class="u-faint">· {{ a.granted_at }}</span>{% endif %}{% endif %}</td>
             <td class="u-w7">
-              {% if a.removable %}
+              {% if a.removable and can_manage %}
               <form method="post" action="{{ url_for('admin_revoke') }}" data-confirm="Revoke staff access for {{ a.label or a.discord_id }}?{% if a.is_master %}&#10;&#10;They are a MASTER — this also takes away the authority to publish an award.{% endif %}" class="u-inline">
                 <input type="hidden" name="discord_id" value="{{ a.discord_id }}"><button type="submit">Revoke</button>
               </form>
@@ -38,6 +39,7 @@
         </tbody>
       </table>
 
+      {% if can_manage %}
       <div class="staff-grant">
         {% if admin_candidates %}
         <form method="post" action="{{ url_for('admin_grant') }}" class="u-flex u-wrap u-g6 u-aic">
@@ -58,6 +60,9 @@
       </div>
       <p class="u-fs12 u-faint">The promote list is players whose Discord is linked on a roster. For anyone else, paste their
          Discord ID (Discord → Settings → Advanced → Developer Mode, then right-click the user → Copy User ID). Access takes effect on their next page load.</p>
+      {% else %}
+      <p class="u-fs12 u-faint">Ask a master to grant or revoke staff access.</p>
+      {% endif %}
 
     </div>
   </section>

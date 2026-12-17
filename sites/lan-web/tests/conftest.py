@@ -89,6 +89,18 @@ class FakeDB:
         return first
 
 
+def refuse_database():
+    import pymysql
+    raise pymysql.err.OperationalError(2003, "tests/ has no database: answer it with fake_db")
+
+
+@pytest.fixture(autouse=True)
+def no_real_database(monkeypatch):
+    """Nothing here has a MySQL, so a read no fake answers fails at once, the way an
+    unreachable server does, rather than after the ~2 s a refused connect takes on Windows."""
+    monkeypatch.setattr(db, "_connect", refuse_database)
+
+
 @pytest.fixture
 def fake_db(monkeypatch):
     f = FakeDB()

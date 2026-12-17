@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Strip EXIF, XMP and comments from gallery originals uploaded before uploads
 were stripped on arrival. Each photo is turned upright first, as on upload.
+An animated WebP loses its EXIF and XMP chunks with its frames untouched; a
+rotated one cannot be, so it is reported as failed and left as it is.
 
 Lists what it would change unless --apply is given. Re-runnable: a clean file
 is left alone.

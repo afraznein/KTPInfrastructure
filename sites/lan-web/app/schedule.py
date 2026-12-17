@@ -635,12 +635,12 @@ def match_slots(rounds, capacity: int) -> dict[tuple[int, int, int], int]:
 def slot_plan(n: int | None = None) -> dict[tuple[int, int, int], int]:
     """match_slots() for a field of n, or for the live field and draw when n is None.
     The live field is held to the edition's servers; a field of n is a what-if,
-    sized by the venue's PCs alone."""
+    sized by the edition's seat total alone."""
     from . import stations
     if n is None:
         return match_slots(active_schedule(), stations.capacity())
     rounds = schedule_for(n) if field_ok(n) else SCHEDULE_10
-    return match_slots(rounds, stations.match_capacity())
+    return match_slots(rounds, stations.seat_capacity())
 
 
 def _clock(minutes: int) -> str:

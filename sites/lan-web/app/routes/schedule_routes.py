@@ -185,8 +185,9 @@ async def result_flag(request: Request):
     ])
     await run_in_threadpool(
         notify.staff_alert,
-        f"\U0001f6a9 **{ident['display_name']}** ({ident['team_name']}) flagged the reported "
-        f"result of {result_flags.label(scope, ref, m)} ({stood}). {request.url_for('admin')}")
+        f"\U0001f6a9 **{notify.md(ident['display_name'])}** ({notify.md(ident['team_name'])}) "
+        f"flagged the reported result of {result_flags.label(scope, ref, m)} ({stood}). "
+        f"{common.outbound_url(request, 'admin')}")
     return RedirectResponse(back, status_code=303)
 
 
