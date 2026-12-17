@@ -29,6 +29,7 @@ STEAM_TAKEN = "That SteamID is already on a roster for this event."
 STEAM_PROOF_REQUIRED = ("Sign in through Steam first, so we know the SteamID is yours. "
                         "A Steam sign-in lasts half an hour here; if yours ran out, do it again.")
 ALREADY_ROSTERED = "You are already on a {} roster."
+ALREADY_ON_TEAM = "You are already on this team, so this invite is not needed. We withdrew it."
 
 
 _me = common.signed_in_id
@@ -510,7 +511,12 @@ async def invite_accept(request: Request, token: str):
         return fail("This invite link is not valid.", 404)
     if inv["revoked_at"] or inv["accepted_at"]:
         return fail("This invite link has already been used or withdrawn.", 410)
-    if reg.my_player(me):
+    if mine := reg.my_player(me):
+        if mine["team_id"] == inv["team_id"]:
+            # The player is already seated, so the link only holds a roster place nobody will use.
+            db.execute("UPDATE lan_invites SET revoked_at=NOW(), revoked_by=%s WHERE id=%s "
+                       "AND accepted_at IS NULL AND revoked_at IS NULL", (me, inv["id"]))
+            return fail(ALREADY_ON_TEAM, 409)
         return fail(f"You are already on a {config.edition_name(settings)} roster.")
     alias = _clean(form["display_name"], 64)
     if not alias:
@@ -519,21 +525,34 @@ async def invite_accept(request: Request, token: str):
     if proven is None:
         return fail(STEAM_PROOF_REQUIRED)
     steam = proven.legacy
-    if reg.steam_taken(steam):
+    claim = reg.staff_row_for(inv["team_id"], steam)
+    if reg.steam_owner(reg.steam_key(steam), exclude=claim["id"] if claim else None):
         return fail(STEAM_TAKEN)
     if not f.get("accept_rules"):
         return fail(RULES_REQUIRED)
     u = auth.session_user(request)
-    try:
+    name = _clean(u.get("discord_name"), 64) or None
+    if claim:
+        # Staff already seated this SteamID on the team; the player takes that row over.
+        seat = ("UPDATE lan_players SET discord_id=%s, discord_name=%s, steam_id=%s, "
+                "steam_verified_at=NOW(), display_name=%s, invite_id=%s, "
+                "accepted_rules_at=COALESCE(accepted_rules_at, NOW()) "
+                "WHERE id=%s AND edition=%s AND team_id=%s AND discord_id IS NULL AND invite_id IS NULL "
+                "AND EXISTS (SELECT 1 FROM lan_invites WHERE id=%s AND accepted_at IS NULL "
+                "AND revoked_at IS NULL)",
+                (me, name, steam, alias, inv["id"], claim["id"], settings.edition, inv["team_id"],
+                 inv["id"]))
+    else:
         # The seat comes from the invite row itself, so a link revoked or used a
         # moment ago seats nobody; the unique invite_id catches a racing accept.
+        seat = ("INSERT INTO lan_players (edition, team_id, discord_id, discord_name, steam_id, "
+                "steam_verified_at, display_name, is_captain, is_sub, invite_id, accepted_rules_at) "
+                "SELECT edition, team_id, %s, %s, %s, NOW(), %s, 0, is_sub, id, NOW() FROM lan_invites "
+                "WHERE id=%s AND edition=%s AND accepted_at IS NULL AND revoked_at IS NULL",
+                (me, name, steam, alias, inv["id"], settings.edition))
+    try:
         db.execute_all([
-            ("INSERT INTO lan_players (edition, team_id, discord_id, discord_name, steam_id, "
-             "steam_verified_at, display_name, is_captain, is_sub, invite_id, accepted_rules_at) "
-             "SELECT edition, team_id, %s, %s, %s, NOW(), %s, 0, is_sub, id, NOW() FROM lan_invites "
-             "WHERE id=%s AND edition=%s AND accepted_at IS NULL AND revoked_at IS NULL",
-             (me, _clean(u.get("discord_name"), 64) or None, steam, alias, inv["id"],
-              settings.edition)),
+            seat,
             ("UPDATE lan_invites SET accepted_at=NOW(), accepted_by=%s "
              "WHERE id=%s AND accepted_at IS NULL AND revoked_at IS NULL", (me, inv["id"])),
         ])
@@ -553,7 +572,8 @@ async def invite_accept(request: Request, token: str):
     await run_in_threadpool(
         notify.notify_captains, [inv["team_id"]],
         f"**{notify.md(alias)}** accepted your invite ({notify.md(inv['label'])}) and is on "
-        f"your {config.edition_name(settings)} roster.")
+        f"your {config.edition_name(settings)} roster. "
+        f"Manage the team at {common.discord_url(request, 'register_team')}")
     return RedirectResponse(request.url_for("register_team"), status_code=303)
 
 

@@ -392,8 +392,10 @@ def test_a_cancelled_invite_frees_its_seat_and_its_link_dies(client, sdb, cfg, t
 
 def test_a_player_already_on_a_roster_cannot_take_a_second_seat(client, sdb, cfg, team_with_invite):
     r = accept(client, team_with_invite, steam=STEAM_C)    # the captain, on their own link
-    assert r.status_code == 400
-    assert sdb.one("SELECT accepted_at FROM lan_invites")["accepted_at"] is None
+    assert r.status_code == 409 and "already on this team" in r.text
+    inv = sdb.one("SELECT accepted_at, revoked_at FROM lan_invites")
+    assert inv["accepted_at"] is None and inv["revoked_at"]
+    assert sdb.count("lan_players") == 1
 
 
 def test_a_steamid_already_on_a_roster_is_refused(client, sdb, cfg, team_with_invite):

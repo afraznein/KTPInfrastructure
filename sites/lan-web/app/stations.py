@@ -20,10 +20,20 @@ def server_count() -> int | None:
         return None
 
 
+def venue_pcs() -> int:
+    """The edition's seat total as staff set it in the terms, else LAN_SEATS, else VENUE_PCS."""
+    from . import registration
+    try:
+        return registration.terms().seats or VENUE_PCS
+    except Exception:
+        return VENUE_PCS
+
+
 def capacity() -> int:
     """Matches that can run at once: one per game server, never more than the PCs seat."""
+    pcs = match_capacity(venue_pcs())
     servers = server_count()
-    return min(servers, match_capacity()) if servers else match_capacity()
+    return min(servers, pcs) if servers else pcs
 
 
 def get_stations() -> list[dict]:

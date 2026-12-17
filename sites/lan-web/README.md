@@ -59,6 +59,8 @@ migrations/      applied in filename order by migrate.py. Awards framework is 00
 migrate.py       idempotent migration runner (tracks applied files)
 tools/lan_admin.py   CLI to seed teams/players + link Discord IDs
 tools/load_match_scoreboard.py  loads the generated per-match scoreboard
+tools/strip_photo_exif.py  strips EXIF from gallery photos stored before uploads were
+                 stripped on arrival; lists only, unless --apply
 deploy/          systemd unit + nginx snippet
 ```
 

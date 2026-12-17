@@ -13,6 +13,8 @@
           {% endif %}
           {% if not checkin_open %}
           <div class="ci-closed u-mt8">Check-in is not open yet. Staff open it when the event starts.</div>
+          {% elif not team_approved %}
+          <div class="ci-closed u-mt8">Your team is still awaiting staff approval, so it cannot check in yet. Ask staff at the desk.</div>
           {% elif not my_checkin or (ident.is_captain and not my_team_in) %}
           <div class="u-mt8">
             {% if not my_checkin %}

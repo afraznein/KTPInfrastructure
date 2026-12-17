@@ -186,6 +186,7 @@ input[type="file"] { font-family: var(--mono); font-size: var(--text-xs); color:
 .tm-back { margin: 32px 0 0; }
 .tm-back + .page-heading { margin-top: 8px; }
 .tm-pending { margin: 0 0 24px; }
+.tm-manage { margin: 0 0 24px; }
 .tm-grid { display: grid; grid-template-columns: minmax(200px, 1fr) 3fr; gap: 32px; align-items: start; }
 .tm-grid h2 { margin: 0 0 8px; }
 .tm-matches h3 { margin: 24px 0 8px; }

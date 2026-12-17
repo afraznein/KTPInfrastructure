@@ -111,7 +111,7 @@ def test_every_edition_uses_the_shared_labels_in_order(dist, rel):
         "Event", ("/venue", "Venue and travel"), ("/announcements", "News"), ("/free-agents", "Free agents"),
         ("/teams", "Teams"), ("/rules", "Rules"),
         "Archive", ("/", "Philly 2027"), ("/2026/", "Philly 2026"), ("/2025/", "Philly 2025"),
-        ("/admin", "Staff"), ("/registration", "Register a team")]
+        ("/register", "Manage team"), ("/admin", "Staff"), ("/registration", "Register a team")]
 
 
 def _edition_data(page, eid):

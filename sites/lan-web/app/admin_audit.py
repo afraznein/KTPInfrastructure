@@ -133,7 +133,7 @@ LABELS = {
     "checkin_close": "Closed check-in", "checkin_draft_pool": "Showed or hid the draft-pool tool",
     "checkin_open": "Opened check-in",
     "checkin_reset": "Cleared all check-ins", "checkin_staff": "Checked a player in",
-    "checkin_staff_undo": "Undid a check-in", "edition_set": "Changed the edition record",
+    "checkin_staff_undo": "Undid a check-in", "demo_delete": "Deleted a demo", "edition_set": "Changed the edition record",
     "featured_server": "Featured a server", "free_agent_place": "Placed a free agent",
     "free_agent_remove": "Removed a free agent", "invite_remove": "Removed an invite",
     "invite_resend": "Made a new invite link", "mappoll_close": "Closed the map-skip poll",

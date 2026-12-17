@@ -94,7 +94,7 @@
           <label class="u-fs12"><input type="checkbox" name="is_captain"> captain</label>
           <label class="u-fs12"><input type="checkbox" name="is_sub" value="1"> substitute</label>
           <button type="submit">Add player</button>
-          <span class="u-fs12 u-faint">Staff override: a SteamID typed here is not proven by a Steam sign-in.</span>
+          <span class="u-fs12 u-faint">Staff override: a SteamID typed here is not proven by a Steam sign-in. Use Make invite link for players who sign in themselves.</span>
         </form>
         <form method="post" action="{{ url_for('admin_team_invite') }}" class="u-flex u-wrap u-g6 u-aic u-mt8">
           <input type="hidden" name="team_id" value="{{ t.id }}">

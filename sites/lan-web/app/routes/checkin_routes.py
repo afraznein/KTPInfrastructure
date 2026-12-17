@@ -22,6 +22,8 @@ router = APIRouter()
 
 CLOSED = ("Check-in is not open yet. Staff open it when the event starts — "
           "nothing was recorded.")
+AWAITING_APPROVAL = ("Your team is still awaiting staff approval, so it cannot check in yet — "
+                     "nothing was recorded. Ask staff at the desk.")
 
 
 def open_key(ed: str | None = None) -> str:
@@ -78,7 +80,9 @@ def _checked_in() -> list[dict]:
     can leave this one name ahead: harmless at LAN scale."""
     rows = db.query_all(
         "SELECT display_name, steam_id, is_captain, team_id FROM lan_players "
-        "WHERE checked_in_at IS NOT NULL AND edition=%s", (edition(),)
+        "WHERE checked_in_at IS NOT NULL AND edition=%s AND team_id IN ("
+        "SELECT id FROM lan_teams WHERE edition=%s AND (registered_by IS NULL OR approved_at IS NOT NULL))",
+        (edition(), edition())
     )
     clean = [r for r in rows if (r["display_name"] or "").strip()]
     clean.sort(key=lambda r: r["display_name"].strip().casefold())
@@ -132,7 +136,9 @@ def checkin_page(request: Request):
         t["total"] = len(roster)
     ctx["teams"] = teams
     ctx["checkin_open"] = is_open()
-    ctx["notice"] = CLOSED if request.query_params.get("closed") else ""
+    ctx["notice"] = (CLOSED if request.query_params.get("closed") else
+                     AWAITING_APPROVAL if request.query_params.get("pending") else "")
+    ctx["team_approved"] = auth.team_is_approved(ctx["ident"])
     mine = None
     if ctx["ident"]:
         mine = db.query_one("SELECT checked_in_at FROM lan_players WHERE id=%s",
@@ -185,11 +191,19 @@ def _refused(request: Request):
     return RedirectResponse(str(request.url_for("checkin")) + "?closed=1", status_code=303)
 
 
+def _unapproved(request: Request):
+    if common.wants_json(request):
+        raise HTTPException(status_code=403, detail=AWAITING_APPROVAL)
+    return RedirectResponse(str(request.url_for("checkin")) + "?pending=1", status_code=303)
+
+
 @router.post("/checkin/me", name="checkin_me")
 def checkin_me(request: Request):
     ident = auth.require_login(request)
     if not is_open():
         return _refused(request)
+    if not auth.team_is_approved(ident):
+        return _unapproved(request)
     db.execute("UPDATE lan_players SET checked_in_at=%s WHERE id=%s AND checked_in_at IS NULL",
                (_utc_now(), ident["player_id"]))
     return RedirectResponse(request.url_for("checkin"), status_code=303)
@@ -200,6 +214,8 @@ def checkin_team(request: Request):
     ident = auth.require_captain(request)
     if not is_open():
         return _refused(request)
+    if not auth.team_is_approved(ident):
+        return _unapproved(request)
     now = _utc_now()
     db.execute("UPDATE lan_teams SET checked_in_at=%s WHERE id=%s AND checked_in_at IS NULL",
                (now, ident["team_id"]))
