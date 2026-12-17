@@ -903,6 +903,14 @@ def placement_order() -> list[dict]:
             for pl, src in placement_spec()]
 
 
+def source_label(src, by: dict) -> str | None:
+    """'W:QF1' -> 'Winner of Quarterfinal 1': who fills a side not yet decided."""
+    kind, _, ref = str(src or "").partition(":")
+    if kind not in ("W", "L") or not ref:
+        return None
+    return f"{'Winner' if kind == 'W' else 'Loser'} of {by.get(ref, {}).get('label', ref)}"
+
+
 def team_bracket(team_id: int) -> list[dict]:
     """This team's Sunday bracket/placement matches, normalized to us/opponent.
     Already in bracket->stage order from get_bracket()."""
@@ -917,9 +925,12 @@ def team_bracket(team_id: int) -> list[dict]:
         if r["status"] == "final" and r["winner_team_id"]:
             result = "W" if r["winner_team_id"] == team_id else "L"
         out.append({
+            "mkey": r["mkey"],
             "label": m.get("label", r["mkey"]),
             "best_of": m.get("best_of", BEST_OF),
             "opponent": r["b_name"] if us_a else r["a_name"],
+            "opp_tag": r.get("b_tag") if us_a else r.get("a_tag"),
+            "pending": source_label(r.get("source_b") if us_a else r.get("source_a"), by),
             "our_score": r["score_a"] if us_a else r["score_b"],
             "opp_score": r["score_b"] if us_a else r["score_a"],
             "result": result, "station": r["station"], "map": r.get("map"),

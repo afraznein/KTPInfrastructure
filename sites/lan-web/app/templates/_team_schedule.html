@@ -1,0 +1,75 @@
+{#- One team's weekend: the next match up top, then what is still to play, then results.
+    `ts` is team_matches.for_team(); `my_team` says the viewer plays for this team. -#}
+{% macro when(m) -%}
+  {%- if m.day_name or m.time -%}
+    {{ m.day_name or '' }}{% if m.day_name and m.time %} {% endif %}{{ m.time or '' }}{% if m.time and m.zone %} {{ m.zone }}{% endif %}
+  {%- else -%}<span class="tm-quiet">Time TBA</span>{%- endif -%}
+{%- endmacro %}
+{% macro versus(m) -%}
+  {%- if m.opponent %}{{ m.opponent }}{% if m.opp_tag %} <span class="team-tag">[{{ m.opp_tag }}]</span>{% endif %}
+  {%- elif m.pending %}<span class="tm-quiet">{{ m.pending }}</span>
+  {%- else %}<span class="tm-quiet">Opponent to be decided</span>{% endif -%}
+{%- endmacro %}
+{% macro where(m) -%}
+  {%- if m.station %}Server {{ m.station }}{% else %}<span class="tm-quiet">Server TBA</span>{% endif -%}
+{%- endmacro %}
+{% macro onmap(m) -%}
+  {%- if m.map %}{{ m.map }}{% else %}<span class="tm-quiet">Map TBA</span>{% endif -%}
+{%- endmacro %}
+{% macro score(m) -%}{% if m.forfeit %}<span class="tm-forfeit">forfeit</span>{% elif m.our_score is not none and m.opp_score is not none %}{{ m.our_score }}-{{ m.opp_score }}{% endif -%}
+{%- endmacro %}
+
+{% set nm = ts.next %}
+{% if nm %}
+<article class="next-match tm-next" aria-labelledby="tm-next-h">
+  <h3 class="next-match-tag" id="tm-next-h">{{ 'Your next match' if my_team else 'Next match' }}{% if nm.status == 'live' %} <span class="tm-live">Live now</span>{% endif %}</h3>
+  <p class="tm-next-when">{{ when(nm) }}</p>
+  <p class="next-match-what">{{ nm.stage }}, {{ nm.label }}: against <b>{{ versus(nm) }}</b></p>
+  <p class="next-match-facts">
+    <span>{{ onmap(nm) }}</span>
+    <span>{{ where(nm) }}</span>
+    {% if nm.best_of > 1 %}<span>Best of {{ nm.best_of }}</span>{% endif %}
+  </p>
+  {% if my_team and next_match and (next_match.report or next_match.veto) %}
+  <p class="next-match-act">
+    {% if next_match.veto %}<a class="btn ghost small" href="{{ url_for('veto', mkey=next_match.veto) }}">Map veto</a>{% endif %}
+    {% if next_match.report %}<a class="btn small" href="{{ url_for(next_match.page) }}#{{ next_match.anchor }}">Report the score</a>{% endif %}
+  </p>
+  {% endif %}
+</article>
+{% endif %}
+
+{% if ts.upcoming %}
+<h3>Coming up</h3>
+<ol class="tm-list">
+  {% for m in ts.upcoming %}
+  <li class="tm-item">
+    <span class="tm-when tm-num">{{ when(m) }}</span>
+    <span class="tm-what">{{ m.stage }}, {{ m.label }}: <b>{{ versus(m) }}</b></span>
+    <span class="tm-facts">{{ onmap(m) }} · {{ where(m) }}{% if m.best_of > 1 %} · Best of {{ m.best_of }}{% endif %}</span>
+  </li>
+  {% endfor %}
+</ol>
+{% endif %}
+
+{% if ts.results %}
+<h3>Results</h3>
+<ol class="tm-list">
+  {% for m in ts.results %}
+  <li class="tm-item">
+    <span class="tm-when tm-num">{% if m.result == 'W' %}<span class="tm-w">Won</span>{% elif m.result == 'L' %}<span class="tm-l">Lost</span>{% else %}Final{% endif %} {{ score(m) }}</span>
+    <span class="tm-what">{{ m.stage }}, {{ m.label }}: {{ versus(m) }}</span>
+    <span class="tm-facts">{% if m.day_name %}{{ m.day_name }} · {% endif %}{{ onmap(m) }} · {{ where(m) }}</span>
+  </li>
+  {% endfor %}
+</ol>
+{% endif %}
+
+{% if not ts.group and not ts.playoffs %}
+<p class="tm-empty">{% if ts.sat_hidden or ts.sun_hidden %}Staff are finalising the schedule. This team's matches show here once it is published.{% else %}This team's matches show here once the schedule is drawn, after registration closes.{% endif %}</p>
+{% elif not ts.playoffs %}
+<p class="tm-empty">{% if ts.sun_hidden %}Staff are finalising the playoff bracket; it shows here once published.{% else %}Playoff matches show here once the bracket is seeded.{% endif %}</p>
+{% endif %}
+{% if nm or ts.upcoming %}
+<p class="tm-note">Times are the venue's local time and are allotted, not guaranteed; changes go out on Discord and in <a href="{{ url_for('announcements') }}">News</a>.</p>
+{% endif %}

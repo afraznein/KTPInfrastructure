@@ -14,7 +14,7 @@ from fastapi.responses import JSONResponse, RedirectResponse, Response
 from starlette.routing import NoMatchFound
 
 from .. import auth, bracket as bkt
-from .. import common, db, demos, ics, match_reports, next_match, registration, roster_history, seeding
+from .. import common, db, demos, ics, match_reports, next_match, registration, roster_history, seeding, team_matches
 from .. import rules_text
 from .. import terms as terms_mod
 from .. import schedule as sched
@@ -210,20 +210,11 @@ def team_detail(request: Request, team_id: int):
         "ORDER BY is_captain DESC, is_sub, display_name",
         (team_id,),
     )
-    saturday = sched.team_schedule(team_id)
-    sunday = bkt.team_bracket(team_id)
     # Per-team match lists follow the same publish gate as the full schedule/
     # bracket pages: staff-only until an admin publishes. Hidden ones become a
     # "pending publish" note rather than exposing pairings.
     is_admin = auth.is_admin(request)
-    sat_hidden = bool(saturday) and not seeding.reveal_schedule(
-        is_admin, seeding.is_published("schedule_sat_published"))
-    sun_hidden = bool(sunday) and not seeding.reveal_schedule(
-        is_admin, seeding.is_published("schedule_sun_published"))
-    if sat_hidden:
-        saturday = []
-    if sun_hidden:
-        sunday = []
+    weekend = team_matches.for_team(team_id, is_admin)
     ctx = common.base_ctx(request, "teams")
     ctx.update(
         team=team,
@@ -232,18 +223,16 @@ def team_detail(request: Request, team_id: int):
         short=registration.short_of(len(players)),
         # A team nobody has approved is not public, so it gets no public links.
         profile_urls={} if pending else roster_history.profile_urls([team_id], settings.edition),
-        saturday=saturday,
-        sunday=sunday,
-        sat_hidden=sat_hidden,
-        sun_hidden=sun_hidden,
-        wins=sum(1 for m in saturday if m["result"] == "W"),
-        losses=sum(1 for m in saturday if m["result"] == "L"),
+        ts=weekend,
+        wins=sum(1 for m in weekend["group"] if m["result"] == "W"),
+        losses=sum(1 for m in weekend["group"] if m["result"] == "L"),
         checkin_open=_safe(_checkin_open, False),
         reports=[] if pending else _safe(lambda: _team_reports(request, team["name"]), []),
         demo_count=0 if pending else _safe(lambda: len(demos.listing(team_id)), 0),
     )
     ident = ctx["ident"]
-    ctx["my_captain"] = bool(ident and ident["team_id"] == team_id and ident["is_captain"])
+    ctx["my_team"] = bool(ident and ident["team_id"] == team_id)
+    ctx["my_captain"] = bool(ctx["my_team"] and ident["is_captain"])
     if ident and ident["team_id"] == team_id:
         ctx["next_match"] = next_match.for_ident(ident, is_admin, ctx["schedule_drawn"])
     return templates.TemplateResponse(request, "team.html", ctx)

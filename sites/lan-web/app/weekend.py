@@ -21,10 +21,23 @@ def _today():
 
 
 def group_day():
-    """The edition's group-stage date, or None until its dates are set."""
+    """The first day of group play, or None until the edition's dates are set.
+    A round staff put on an earlier day (a Friday) makes that day the first."""
     from . import ics
-    d = _safe(ics.days, None)
-    return d.group if d else None
+    return group_day_first(_safe(ics.days, None))
+
+
+def group_day_first(d):
+    from . import schedule as sched
+    if not d:
+        return None
+    return min([d.group, *_safe(lambda: sched.round_days(d), {}).values()])
+
+
+def _group_day_names(d) -> str:
+    from . import schedule as sched
+    days = sorted({d.group, *_safe(lambda: sched.round_days(d), {}).values()})
+    return " and ".join(x.strftime("%A") for x in days)
 
 
 def round_states(matches: list[dict], group_day=None, today=None) -> dict[int, str]:
@@ -81,11 +94,11 @@ def stages(is_admin: bool, matches: list[dict] | None = None) -> list[dict]:
     if not public_sat:
         matches = []
     bracket_up, champion = _safe(lambda: _final(is_admin), (False, None))
-    group_day = days.group.strftime("%A") if days else "Saturday"
+    group_day = _group_day_names(days) if days else "Saturday"
     playoff_day = days.playoffs.strftime("%A") if days else "Sunday"
 
     group_done = bool(matches) and all(m["status"] == "final" for m in matches)
-    states = round_states(matches, days.group if days else None) if matches else {}
+    states = round_states(matches, group_day_first(days)) if matches else {}
     now_round = next((r for r, s in states.items() if s == "now"), None)
 
     if champion:

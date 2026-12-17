@@ -7,7 +7,7 @@
 {%- endmacro %}
 {% macro round_block(rnum, group, state) -%}
 {%- set rmap = (group|first).map %}
-{%- set head %}<h3>Round {{ rnum }}{% if round_times.get(rnum) %}, {{ round_times[rnum] }}{% endif %}{% if rmap %}, {{ rmap }}{% endif %}</h3>
+{%- set head %}<h3>Round {{ rnum }}{% if round_day_names.get(rnum) %}, {{ round_day_names[rnum] }}{% endif %}{% if round_times.get(rnum) %}, {{ round_times[rnum] }}{% endif %}{% if rmap %}, {{ rmap }}{% endif %}</h3>
           {%- if state == 'now' %}<span class="sched-mark now">Now</span>{% elif state == 'next' %}<span class="sched-mark">Next</span>{% elif state == 'done' %}<span class="sched-mark">Finished</span>{% endif %}{% endset %}
 {%- set staff_form %}{% if is_admin %}
 <form method="post" action="{{ url_for('schedule_set_round_map') }}" class="u-flex u-g4 u-aic">
@@ -20,6 +20,15 @@
   <input name="start" type="time" aria-label="Start time for round {{ rnum }}" class="u-fs12">
   <button type="submit" class="u-fs11">Set start</button>
 </form>
+{% if event_days %}
+<form method="post" action="{{ url_for('schedule_set_round_day') }}" class="u-flex u-g4 u-aic">
+  <input type="hidden" name="round" value="{{ rnum }}">
+  <select name="day" aria-label="Day for round {{ rnum }}" class="u-fs12">
+    {% for d in event_days %}<option value="{{ d.isoformat() }}"{% if round_day_names.get(rnum, event_days[-1].strftime('%A')) == d.strftime('%A') %} selected{% endif %}>{{ d.strftime('%A') }}</option>{% endfor %}
+  </select>
+  <button type="submit" class="u-fs11">Set day</button>
+</form>
+{% endif %}
 {% endif %}{% endset %}
       {%- if state == 'done' %}
       <details class="sched-round-block sched-done" id="round-{{ rnum }}" data-view>
