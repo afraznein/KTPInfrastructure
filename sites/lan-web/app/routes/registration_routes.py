@@ -550,12 +550,14 @@ async def invite_accept(request: Request, token: str):
                 "SELECT edition, team_id, %s, %s, %s, NOW(), %s, 0, is_sub, id, NOW() FROM lan_invites "
                 "WHERE id=%s AND edition=%s AND accepted_at IS NULL AND revoked_at IS NULL",
                 (me, name, steam, alias, inv["id"], settings.edition))
+    used = ("UPDATE lan_invites SET accepted_at=NOW(), accepted_by=%s "
+            "WHERE id=%s AND accepted_at IS NULL AND revoked_at IS NULL", (me, inv["id"]))
+    if claim:
+        # A row taken by someone else a moment ago leaves the link unspent.
+        used = (used[0] + " AND EXISTS (SELECT 1 FROM lan_players WHERE id=%s AND invite_id=%s)",
+                used[1] + (claim["id"], inv["id"]))
     try:
-        db.execute_all([
-            seat,
-            ("UPDATE lan_invites SET accepted_at=NOW(), accepted_by=%s "
-             "WHERE id=%s AND accepted_at IS NULL AND revoked_at IS NULL", (me, inv["id"])),
-        ])
+        db.execute_all([seat, used])
     except db.IntegrityError as e:
         cause = db.integrity_cause(e)
         if cause == "steam":

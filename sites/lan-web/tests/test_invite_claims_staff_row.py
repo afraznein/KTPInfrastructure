@@ -131,3 +131,20 @@ def test_the_staff_add_form_points_at_invite_links(client, sdb, team):
         .read_text(encoding="utf-8")
     form = html.split("url_for('admin_player_add')", 1)[1].split("</form>", 1)[0]
     assert "Use Make invite link for players who sign in themselves." in form
+
+
+def test_a_row_claimed_in_between_leaves_the_link_unspent(client, sdb, team, monkeypatch):
+    staff_add(client, team, STEAM_B)
+    token = make_invite(client)
+    row = sdb.one("SELECT id, steam_id FROM lan_players WHERE discord_id IS NULL")
+    real = registration.staff_row_for
+
+    def raced(team_id, legacy):
+        found = real(team_id, legacy)
+        sdb.execute("UPDATE lan_players SET discord_id=? WHERE id=?", (OTHER, row["id"]))
+        return found
+    monkeypatch.setattr(registration, "staff_row_for", raced)
+    sign_in(client, PLAYER)
+    assert accept(client, token, steam=STEAM_B).status_code == 410
+    assert sdb.one("SELECT accepted_at FROM lan_invites")["accepted_at"] is None
+    assert sdb.count("lan_players", discord_id=PLAYER) == 0
