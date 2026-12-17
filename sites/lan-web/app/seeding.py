@@ -129,7 +129,7 @@ def setting_key(key: str, ed: str | None = None) -> str:
     """The lan_settings row a setting lives in: the edition's own for event
     state, the bare name for site-wide settings. Publish flags go through
     flag_key, which every reader of one already calls."""
-    if key in EDITION_SETTINGS:
+    if key in EDITION_SETTINGS or key.startswith("active_draw_"):
         return f"{key}:{ed or edition()}"
     return key
 

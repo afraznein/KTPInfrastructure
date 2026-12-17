@@ -1,3 +1,5 @@
+> **Superseded.** This is an old draft kept for history; its settings and figures are out of date. Current player settings (in short: `cl_cmdrate` at or above your `fps_max`, a little above is safest): https://netcode.ktpdod.com
+
 # Proposed CVAR Changes for 1000 Tick Linux
 
 Now that we're on Linux running true 1000 tick (vs ~500 actual FPS on Windows due to timer resolution), several client cvars need updating. Here's what I'm proposing.
@@ -39,7 +41,7 @@ fps_max 100
 ```
 
 **Problems:**
-- **cl_cmdrate 101** — Most players run fps_max 240. At cmdrate 101, they're discarding ~140 movement commands/sec. Each discarded command is lost input granularity for hit registration. Should be `240`.
+- **cl_cmdrate 101** — Many players run an fps_max above 101. At cmdrate 101 their input is packed into fewer packets, which costs input granularity for hit registration. Should be `240`.
 - **fps_max 100** — Players with 144/240Hz monitors should match their refresh rate. Recommending 100 is counterproductive. Should be `240`.
 - **rate 100000** — This is the enforced *minimum*. With higher cmdrate and updaterate, players need more bandwidth headroom. Should be `1000000`.
 

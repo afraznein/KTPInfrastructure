@@ -161,6 +161,93 @@ and 121 distinct sha256, store mode 0750 root. Re-derive before acting.
 sidecar in place between two runs, and asserts the archive gained exactly one object and that the
 restore returns the **current** bytes of every sidecar.
 
+### 1.3 The LAN app's uploads (`ktp-lan-offsite.sh`, ruled 2026-12-17)
+
+**Operator ruling 2026-12-17:** lan-web's uploads get an offsite leg to the archive box, which is the
+preferred backup target for everything. Before this, `/var/lib/lan-web/photos` and
+`/var/lib/lan-web/demos` were in no backup leg: `/opt/ktp-backup.sh` dumps the `ktp_lan` rows that
+point at those files and copies none of the files. A restore of the database alone gives a gallery and
+a demo list whose every link 404s.
+
+- **Nightly, `scripts/cron.d/ktp-lan-offsite`, 07:15.** Not weekly like the three Sunday legs: uploads
+  arrive in bursts during a LAN weekend, and a week is too long to hold the only copy. Incremental after
+  the first run (~3 GB of demo zips, each up to the 250 MB upload cap).
+- **Rsync-only, shaped like the corpus leg.** `--checksum --mkpath --partial`, then a dry-run
+  itemize of the same file list; any itemized file line fails the run. Logs to
+  `/var/log/ktp-offsite.log` with the siblings.
+- **Additive only, with one exception.** It never deletes on the far side, so a file removed from the
+  source stays offsite. The exception is a **privacy takedown** (operator ruling 2026-12-17), below.
+- **Not copied:** `*.part` (an upload still spooling) and `*.strip` (a photo mid-rewrite), both
+  renamed away within seconds; and `insights/` and `site*/` beside the uploads, which are regenerated
+  or deployed from this repo.
+- **Dry run unless `--commit`.** A `ktp-lan-uploads-manifest.txt` (path and size per file) ships
+  beside the data after a verified run.
+
+It reads one new variable, in its OWN directory (the script refuses a value equal to the demo, DB or
+corpus one):
+
+```sh
+export KTP_OFFSITE_RSYNC_LAN_DIR="ktp-lan-uploads"
+```
+
+`KTP_LAN_UPLOADS_ROOT` (default `/var/lib/lan-web`) and `KTP_LAN_UPLOADS_SUBDIRS` (default
+`photos demos`) exist for tests; production leaves both unset.
+
+#### Privacy takedown: removing one file from the offsite copy
+
+**Operator ruling 2026-12-17:** when staff take a LAN photo or demo down for privacy, that file is also
+deleted from the offsite copy. It is a manual step, done after the site takedown. Every other source
+deletion still stays offsite.
+
+1. **Take it down on the site first** (Photos → *Take down*, or the demo's delete button). That
+   removes the file from `/var/lib/lan-web`. The purge refuses while the file is still there, because
+   the next nightly run would copy it straight back.
+2. **Find the stored name.** The site deletes the database row, so read it from the audit log. A photo's
+   stored name is the first field of `old_value`. A demo is stored as its id zero-padded to six digits:
+   `demo:123` is `demos/000123.zip`.
+
+   ```bash
+   mysql ktp_lan -e "SELECT at, action, target, SUBSTRING_INDEX(old_value,' / ',1) AS stored
+     FROM lan_admin_audit WHERE action IN ('photo_delete','demo_delete') ORDER BY id DESC LIMIT 5"
+   ```
+
+3. **Dry run, then delete.** For a photo, the thumbnail (`<stem>-thumb.jpg`) is included automatically.
+
+   ```bash
+   bash -c '. /etc/ktp/offsite.conf && /usr/local/bin/ktp-lan-offsite.sh --purge photos/<stored name>'
+   #   expect "on the far side: ..." and "WOULD: deleting ..." for exactly that file (and its thumb)
+   bash -c '. /etc/ktp/offsite.conf && /usr/local/bin/ktp-lan-offsite.sh --purge photos/<stored name> --commit' \
+     >> /var/log/ktp-offsite.log 2>&1; echo "exit=$?"; tail -3 /var/log/ktp-offsite.log
+   #   expect "purged ...; verified absent" and exit=0
+   ```
+
+4. **Verify independently.** List the directory on the far side; the name must not appear:
+
+   ```bash
+   bash -c '. /etc/ktp/offsite.conf && for H in $KTP_OFFSITE_RSYNC_HOSTS; do
+     rsync --list-only -e "$KTP_OFFSITE_RSYNC_RSH" "$H:$KTP_OFFSITE_RSYNC_LAN_DIR/photos/" | grep -cF "<stored name>"; done'   # 0
+   ```
+
+The next nightly run does not re-add the file: it copies only what exists in the source, and the source
+copy is gone. The far-side manifest still names the file (the name only, not its contents) until that
+run replaces the manifest.
+
+**How the delete works, and why this method.** The Storage Box has no general shell, and it runs the
+first word of a compound command, drops the rest and exits 0 (section 2). That rules out `ssh … rm`.
+`sftp` would work, but it cannot reuse `KTP_OFFSITE_RSYNC_RSH`; it needs the port and key spelled
+out a second time. So the purge uses rsync over the same transport as the backup. It syncs an **empty**
+directory into `photos/` or `demos/` with `--delete`, and a filter that includes only the named
+file(s) and excludes `*`. rsync never deletes a file that a filter excludes (without
+`--delete-excluded`, which is not used), so nothing else in the directory can be removed. The script
+accepts only `photos/<name>` or `demos/<name>`, where the name has no `/`, no `..`, no leading dot
+and no glob or shell characters. It lists the directory before and after, and fails if the name is
+still there. Run by hand, the command is:
+
+```bash
+mkdir /tmp/empty && rsync -r --delete -e "$KTP_OFFSITE_RSYNC_RSH" --include='/<name>' --exclude='*' \
+  /tmp/empty/ "$H:$KTP_OFFSITE_RSYNC_LAN_DIR/photos/"   # add -vn first to see what it would delete
+```
+
 ## 2. Why "add it as a third target" does not work
 
 The obvious fix is to append the archive box to `KTP_OFFSITE_HOSTS`. **Measured: it breaks both
@@ -262,7 +349,7 @@ gaps, both structural rather than accidental:
 | `/etc/ktp` (the offsite/relay conf) | 19 | 13 KB | **no** |
 | `/usr/local/bin` (the operational scripts) | 82 | 1.2 MB | **no** |
 | admin bot | 2,956 | 0.06 GiB | **no** |
-| `lan-web` | 3,433 | 0.09 GiB | **no** |
+| `lan-web` | 3,433 | 0.09 GiB | **no** (uploads under `/var/lib/lan-web`: §1.3, merged, offsite once installed) |
 | `support-web` | 3,094 | 0.07 GiB | **no** |
 | bundles docroot | 15 | 0.7 MB | **no** |
 | file distributor (config + key) | 39 | 0.15 GiB | **no** |

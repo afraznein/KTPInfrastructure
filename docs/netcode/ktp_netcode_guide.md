@@ -1,3 +1,5 @@
+> **Superseded.** This is an old draft kept for history; its settings and figures are out of date. Current player settings (in short: `cl_cmdrate` at or above your `fps_max`, a little above is safest): https://netcode.ktpdod.com
+
 # KTP Netcode Guide: Understanding Your Rate Settings
 
 **Last Updated:** July 9, 2026
@@ -56,10 +58,10 @@ Every time you play on a KTP server, your client and the server are constantly e
 
 **The problem with the old cap:** The GoldSrc engine originally hardcoded a maximum `rate` of **100,000 bytes/sec (100 KB/s)**. This limit was set in 2004 when most players were on DSL or cable connections with limited bandwidth. At 100 KB/s, the server sometimes can't fit all the entity updates into your bandwidth budget, so it **chokes** — it skips sending you updates, and you see players teleport or stutter.
 
-**What we changed:** KTP-ReHLDS raises the engine's maximum `rate` to **1,000,000 bytes/sec (1 MB/s)**, and we trialed the full 1 MB/s fleet-wide in February 2026. After testing, **`rate` is now locked at exactly 100000 for everyone** (March 2026): at our real ceiling of 102 updates/sec with ~500-800 byte packets, peak traffic is ~96 KB/s — 100 KB/s never chokes — and locking the value means every client runs an identical bandwidth budget, removing per-client rate variance as a hit-registration variable.
+**What we changed:** KTP-ReHLDS raises the engine's maximum `rate` to **1,000,000 bytes/sec (1 MB/s)**, and we trialed the full 1 MB/s fleet-wide in February 2026. After testing, **`rate` is now locked at exactly 100000 for everyone** (March 2026): at our real ceiling of 102 updates/sec with ~500-800 byte packets, peak traffic stays inside 100 KB/s, so it never chokes, and locking the value means every client runs an identical bandwidth budget, removing per-client rate variance as a hit-registration variable.
 
 **Why 100000 is enough:**
-- A 12-player DoD match with delta compression uses ~50-80 KB/s
+- A full DoD match with delta compression fits inside that budget
 - Even 1 Mbps internet (the slowest broadband) handles 125 KB/s
 - If your rate were too low, the server couldn't send you all the position updates — the 100,000 floor prevents that
 
@@ -342,11 +344,11 @@ Delta compression is why GoldSrc packets are so small. If a player is standing s
 
 The GoldSrc engine (circa 2004) shipped with a hardcoded maximum `rate` of 100,000 bytes/sec in `net.h`. This made sense in 2004 when broadband meant 1.5 Mbps DSL shared with your whole household.
 
-In 2026, the average US internet connection is 200+ Mbps. The 100 KB/s cap was actively harming gameplay — at `cl_updaterate 100` with 12 active players, the server needs to send ~60-80 KB/s of entity updates. With `rate 100000` and any amount of packet overhead, you're right at the edge of choking.
+In 2026, the average US internet connection is 200+ Mbps. The 100 KB/s cap was actively harming gameplay — at `cl_updaterate 100` with 12 active players, the server's entity updates sit close to that cap. With `rate 100000` and any amount of packet overhead, you're right at the edge of choking.
 
 KTP-ReHLDS modified `MAX_RATE` in `net.h` from `100000.0f` to `1000000.0f`, giving players 10x the bandwidth headroom. The full 1 MB/s ran fleet-wide as a February 2026 trial.
 
-**Postscript (March 2026):** after the trial, `rate` was locked to exactly 100000 for all clients (`sv_minrate = sv_maxrate = 100000`, enforced by KTPCvarChecker). Measurement showed peak traffic at our update rates tops out ~96 KB/s — inside the original cap — and a locked value puts every player on an identical bandwidth budget, removing rate variance as a hit-registration variable. The engine's raised MAX_RATE remains in place as headroom for HLTV proxies and any future updaterate increase.
+**Postscript (March 2026):** after the trial, `rate` was locked to exactly 100000 for all clients (`sv_minrate = sv_maxrate = 100000`, enforced by KTPCvarChecker). Peak traffic at our update rates stays inside the original cap, and a locked value puts every player on an identical bandwidth budget, removing rate variance as a hit-registration variable. The engine's raised MAX_RATE remains in place as headroom for HLTV proxies and any future updaterate increase.
 
 ---
 

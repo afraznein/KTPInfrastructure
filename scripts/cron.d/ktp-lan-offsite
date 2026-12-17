@@ -1,0 +1,12 @@
+# KTP offsite: lan-web uploads (photos + demo zips) to the archive box.
+# Script: /usr/local/bin/ktp-lan-offsite.sh (canonical: KTPInfrastructure/scripts/).
+#
+# Nightly, not weekly like its siblings in ktp-offsite: uploads arrive in bursts
+# during a LAN weekend and a week is too long to hold the only copy. Incremental
+# after the first run. 07:15 clears the 03:00 restarts and the Sunday 04:00-06:00
+# offsite legs. --commit is required; without it the script only dry-runs.
+#
+# A missing conf fails the `.` and skips the script with nothing logged, so judge
+# this leg by /var/log/ktp-offsite.log, never by its silence.
+SHELL=/bin/bash
+15 7 * * *   root  . /etc/ktp/offsite.conf && /usr/local/bin/ktp-lan-offsite.sh --commit >> /var/log/ktp-offsite.log 2>&1
