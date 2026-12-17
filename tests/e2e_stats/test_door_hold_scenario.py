@@ -392,3 +392,17 @@ def test_the_drive_takes_the_team_and_picks_a_bot_from_it():
     assert "read_argv(2, arg, charsmax(arg))" in door
     assert "dd_pick_team(team)" in door
     assert "get_user_team(players[i]) == team" in sma
+
+
+def test_the_drive_bot_is_frozen_except_while_it_walks_into_the_door():
+    from pathlib import Path
+    sma = (Path(scenario.__file__).parent / "diagnostics/KTPAssistDrive.sma").read_text(encoding="utf-8")
+    release = sma.split("stock dd_release(", 1)[1].split("\n}\n", 1)[0]
+    # Released, it is parked frozen; left to roam it walked into the arc and blocked the
+    # guard leg's opening swing (run 50145989452).
+    assert "dd_set(g_ddBot, FL_GODMODE | FL_FROZEN)" in release
+    assert "dd_clear(g_ddBot, FL_FROZEN)" not in release
+    door = sma.split("public cmd_door()", 1)[1].split("public dd_place()", 1)[0]
+    assert door.index("g_ddWalking = true") < door.index("dd_put(g_ddBot, DD_OPENER)")
+    place = sma.split("public dd_place()", 1)[1].split("public dd_sample()", 1)[0]
+    assert place.lstrip("{\n\t ").startswith("g_ddWalking = false")
