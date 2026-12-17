@@ -71,19 +71,22 @@ SERVER_NAME_PREFIX="KTP LAN"
 # pick something short and sayable.
 SV_PASSWORD="CHANGEME"
 
-# Number of DoD game server instances and starting port. The LAN plan is 5
-# KTP-stack competitive servers. The stock 32-slot warmup server is a SEPARATE
+# Number of DoD game server instances and starting port. LAN 2027 (Minisforum
+# MS-A2) runs 7 KTP-stack competitive servers; the P520 ran 5, and every script
+# still defaults to 5 when this is unset. The stock warmup server is a SEPARATE
 # manual install (own LinuxGSM tree, non-KTP) and is NOT part of this count.
-# The host needs at least NUM_INSTANCES + 2 CPU cores, or provisioning warns
+# The host needs at least NUM_INSTANCES + 2 logical CPUs, or provisioning warns
 # about servers sharing cores.
-NUM_INSTANCES=5
+NUM_INSTANCES=7
 BASE_PORT=27015
 
 # HLTV proxy starting port (the dataserver provisioner uses this too). Leave
-# EMPTY to auto-place it right after the last game port (BASE_PORT+NUM_INSTANCES).
-# With NUM_INSTANCES=5 this auto-places HLTV at 27020-27024 (game 27015-27019),
-# which leaves the stock warmup server free to take 27050.
-# Only set a fixed value if you have a specific reason.
+# EMPTY to auto-place it right after the last game port (BASE_PORT+NUM_INSTANCES):
+#   NUM_INSTANCES=7 -> game 27015-27021, HLTV 27022-27028
+#   NUM_INSTANCES=5 -> game 27015-27019, HLTV 27020-27024
+# Either way the stock warmup keeps 27050 (clientport 27040). Game clientports
+# are port-10 (27005 up), so the layout holds up to 10 instances; an 11th's
+# clientport would be 27015. Only set a fixed value if you have a specific reason.
 HLTV_BASE_PORT=""
 
 # ============================================================================

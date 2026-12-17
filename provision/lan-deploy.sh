@@ -148,8 +148,21 @@ esac
 NUM_INSTANCES="${NUM_INSTANCES:-5}"
 BASE_PORT="${BASE_PORT:-27015}"
 # HLTV starts right after the last game port so it never collides with the game
-# range. For 5 servers this is 27020 (unchanged); for 6 it becomes 27021.
+# range. For 5 servers this is 27020 (unchanged); for 7 it becomes 27022.
 HLTV_BASE_PORT="${HLTV_BASE_PORT:-$((BASE_PORT + NUM_INSTANCES))}"
+# Game, game clientport (port-10), HLTV and the manual warmup (27050, clientport
+# 27040) share one box, so any overlap is a bind failure on the day.
+PORT_CLASH=$(
+    for i in $(seq 0 $((NUM_INSTANCES - 1))); do
+        echo $((BASE_PORT + i)); echo $((BASE_PORT + i - 10)); echo $((HLTV_BASE_PORT + i))
+    done; echo 27050; echo 27040
+)
+PORT_CLASH=$(echo "$PORT_CLASH" | sort | uniq -d | tr '\n' ' ')
+if [ -n "$PORT_CLASH" ]; then
+    echo "ERROR: NUM_INSTANCES=$NUM_INSTANCES, BASE_PORT=$BASE_PORT, HLTV_BASE_PORT=$HLTV_BASE_PORT" >&2
+    echo "reuse port(s) $PORT_CLASH across game, clientport, HLTV and warmup (27050/27040)." >&2
+    exit 1
+fi
 ENABLE_DATASERVER="${ENABLE_DATASERVER:-true}"
 ENABLE_NETDATA="${ENABLE_NETDATA:-false}"
 

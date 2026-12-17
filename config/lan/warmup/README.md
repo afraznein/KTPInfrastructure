@@ -1,11 +1,12 @@
-# Warmup / Pub Server (6th instance) — setup notes
+# Warmup / Pub Server — setup notes
 
 A **stock HLDS** DoD server for players to warm up on, deliberately outside the KTP
 stack: no custom engine, no plugins, no HLTV, no stats. It's a **separate manual
-install** — NOT created by `lan-deploy.sh` (which only makes the 5 competitive servers).
+install** — NOT created by `lan-deploy.sh` (which only makes the `NUM_INSTANCES` competitive servers).
 
 ## Spec
-- **Port 27050** (clientport 27040) — clear of the game (27015-19) and HLTV (27020-24) ranges
+- **Port 27050** (clientport 27040) — clear of the game and HLTV ranges (7 servers: 27015-21 and
+  27022-28; 5 servers: 27015-19 and 27020-24); `lan-deploy.sh` refuses a layout that reaches it
 - **24 slots**, **60-minute** map timer
 - Map rotation: **dod_pandemic_aim → dod_orange → repeat** (starts on pandemic_aim)
 - **rcon password** — set `<WARMUP_RCON>` in `dodserver.cfg` at deploy (this server only, for an admin to change maps). Placeholder in the repo (public); the real value lives in the local gitignored `infrastructure.md`.
@@ -27,7 +28,7 @@ install** — NOT created by `lan-deploy.sh` (which only makes the 5 competitive
 4. Place both maps in `serverfiles/dod/maps/`: `dod_pandemic_aim.{bsp,res}` + its assets
    (WADs, `gfx/env/grnplsnt*`, `models/mapmodels/flags.mdl`) and `dod_orange.{bsp,res,txt}`.
    Also copy them to **FastDL** (`/var/www/fastdl/dod/maps/` + assets) so clients can download.
-5. `ufw allow 27050/udp` — Phase 1 only opened 27015-27019.
+5. `ufw allow 27050/udp` — Phase 1 only opened the competitive game range.
 6. Apply the LinuxGSM old-type-tmux patch to its modules before enabling any monitor cron.
 
 ## Notes

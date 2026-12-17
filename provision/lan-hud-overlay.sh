@@ -25,7 +25,8 @@
 #
 # Env overrides: BOXIP (frontend origin host, default = first non-lo IPv4),
 #   BASE (default /srv/ktpdata/hud-observer), WEBPORT (8080), INGEST (8088),
-#   APIPORT (3001), SOCKPORT (4000), REPO (Jimmy's repo), INSTANCES ("27015..27019").
+#   APIPORT (3001), SOCKPORT (4000), REPO (Jimmy's repo), INSTANCES (space-separated
+#   game ports; default = every ~dodserver/dod-<port> tree, so 5 or 7 both work).
 set -euo pipefail
 
 BASE="${BASE:-/srv/ktpdata/hud-observer}"
@@ -33,7 +34,12 @@ APP="$BASE/app"
 REPO="${REPO:-https://github.com/JimmyLockhart65616/DoD-hud-observer.git}"
 WEBPORT="${WEBPORT:-8080}"; INGEST="${INGEST:-8088}"; APIPORT="${APIPORT:-3001}"; SOCKPORT="${SOCKPORT:-4000}"
 GAMEUSER="${GAMEUSER:-dodserver}"
-INSTANCES="${INSTANCES:-27015 27016 27017 27018 27019}"
+if [ -z "${INSTANCES:-}" ]; then
+  for d in /home/"$GAMEUSER"/dod-[0-9]*; do
+    [ -d "$d" ] && INSTANCES="${INSTANCES:-}${INSTANCES:+ }${d##*/dod-}"
+  done
+fi
+: "${INSTANCES:?no /home/$GAMEUSER/dod-<port> trees found; set INSTANCES}"
 BOXIP="${BOXIP:-$(hostname -I | tr ' ' '\n' | grep -vE '^$|^127|:' | head -1)}"
 RESTART=0; [ "${1:-}" = "--restart-servers" ] && RESTART=1
 

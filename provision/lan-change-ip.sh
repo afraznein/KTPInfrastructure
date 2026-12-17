@@ -109,11 +109,25 @@ if [ -x /srv/ktpdata/warmup/dodserver ]; then
   log "Restarting warmup..."
   su - dodserver -c '/srv/ktpdata/warmup/dodserver stop; /srv/ktpdata/warmup/dodserver start' 2>&1 | tail -2 || true
 fi
-log "Restarting HLTV proxies..."
-systemctl restart hltv@27020 hltv@27021 hltv@27022 hltv@27023 hltv@27024 2>/dev/null || warn "hltv restart issue"
+# The generated HLTV configs name the ports, so the restart follows the instance count.
+HLTV_UNITS=()
+for cfg in /home/hltvserver/hlds/configs/hltv-*.cfg; do
+  [ -f "$cfg" ] || continue
+  HLTV_UNITS+=("hltv@$(basename "$cfg" .cfg | cut -d- -f2)")
+done
+if [ "${#HLTV_UNITS[@]}" -gt 0 ]; then
+  log "Restarting HLTV proxies: ${HLTV_UNITS[*]}"
+  systemctl restart "${HLTV_UNITS[@]}" 2>/dev/null || warn "hltv restart issue"
+else
+  warn "no HLTV configs under /home/hltvserver/hlds/configs; no proxy restarted"
+fi
+
+GAME_PORTS=$(ls -d /home/dodserver/dod-[0-9]* 2>/dev/null | sed 's#.*/dod-##' | tr '\n' ' ' || true)
+HLTV_PORTS=$(printf '%s\n' "${HLTV_UNITS[@]:-}" | sed 's/^hltv@//' | tr '\n' ' ')
+PORT_RE=$(echo "$GAME_PORTS $HLTV_PORTS 27050" | xargs -n1 | sort -un | paste -sd'|')
 
 echo
 log "Done. Verify:"
-echo "    ss -ulnp | grep -E ':270(1[5-9]|2[0-4]|50)'      # servers bound to ${NEW_IP}"
+echo "    ss -ulnp | grep -E ':(${PORT_RE})\b'      # game, HLTV and warmup bound; game on ${NEW_IP}"
 echo "    <a client should join the game servers on ${NEW_IP}>"
 echo "    (HLTV reconnects automatically with its stored serverpassword)"
