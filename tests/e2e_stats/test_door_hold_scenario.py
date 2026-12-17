@@ -350,13 +350,13 @@ def test_the_drive_keeps_its_bot_alive_and_pinned():
 _WRONG_SIDE = _drive([_push(5000.0)], bot_yaw=102.3)
 
 
-def test_each_leg_names_the_team_whose_route_gives_its_facing(tmp_path, monkeypatch):
+def test_one_bot_drives_every_leg(tmp_path, monkeypatch):
+    # Switching drivers between legs left two bots parked on one spot, and the door would not
+    # close past them (run 50152299576).
     handle = _Handle(_log(tmp_path), guard="0", legs=[_HOLD, _RELEASE, _GUARDED])
     _run(tmp_path, monkeypatch, handle)
     drives = [c for c in handle.sent if c.startswith("ktp_dd_run")]
-    assert drives == [f"ktp_dd_run 180 {scenario.TEAM_AXIS}",
-                      f"ktp_dd_run 0 {scenario.TEAM_ALLIES}",
-                      f"ktp_dd_run 180 {scenario.TEAM_AXIS}"]
+    assert drives == ["ktp_dd_run 180", "ktp_dd_run 0", "ktp_dd_run 180"]
 
 
 def test_a_leg_the_ai_turned_is_driven_once_more(tmp_path, monkeypatch):
@@ -383,15 +383,6 @@ def test_a_failed_reproduction_or_an_abort_is_not_retried(tmp_path, monkeypatch)
     result = _run(tmp_path, monkeypatch, handle)
     assert [leg["attempts"] for leg in result["legs"]] == [1, 1, 1]
     assert result["legs"][0]["status"] == "pipeline"
-
-
-def test_the_drive_takes_the_team_and_picks_a_bot_from_it():
-    from pathlib import Path
-    sma = (Path(scenario.__file__).parent / "diagnostics/KTPAssistDrive.sma").read_text(encoding="utf-8")
-    door = sma.split("public cmd_door()", 1)[1].split("public dd_place()", 1)[0]
-    assert "read_argv(2, arg, charsmax(arg))" in door
-    assert "dd_pick_team(team)" in door
-    assert "get_user_team(players[i]) == team" in sma
 
 
 def test_the_drive_bot_is_frozen_except_while_it_walks_into_the_door():
