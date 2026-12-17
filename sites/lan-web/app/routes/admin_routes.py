@@ -278,7 +278,8 @@ def admin_staff_access(request: Request):
     me = auth.require_admin(request)
     admins, admin_candidates = _staff_view(int(me))
     ctx = common.base_ctx(request, "admin")
-    ctx.update(admins=admins, admin_candidates=admin_candidates)
+    ctx.update(admins=admins, admin_candidates=admin_candidates,
+               can_manage=auth.is_master_admin(request))
     return templates.TemplateResponse(request, "admin_staff_access.html", ctx)
 
 
@@ -440,7 +441,7 @@ async def photo_request_handled(request: Request):
 
 @router.post("/admin/staff/add", name="admin_grant")
 async def admin_grant(request: Request):
-    granter = auth.require_admin(request)
+    granter = auth.require_master_admin(request)
     f = await request.form()
     did = parse.snowflake(f.get("discord_id"))
     if did is None:
@@ -465,7 +466,7 @@ async def admin_grant(request: Request):
 
 @router.post("/admin/staff/remove", name="admin_revoke")
 async def admin_revoke(request: Request):
-    me = auth.require_admin(request)
+    me = auth.require_master_admin(request)
     f = await request.form()
     did = parse.snowflake(f.get("discord_id"))
     if did is None:
@@ -700,6 +701,9 @@ async def player_add(request: Request):
          "edition) VALUES (%s, %s, %s, %s, %s, %s, %s)",
          (team_id, display, discord, steam, is_cap, is_sub, settings.edition)))
     note = _player_note(display, steam, discord) + (" (sub)" if is_sub else "")
+    over = _over_roster_max(team_id)
+    if over:
+        note += f" (over roster max: {over})"
     stmts.append(admin_audit.stmt_request(request, "player_add", f"team:{team_id}", None, note))
     try:
         db.execute_all(stmts)
@@ -713,7 +717,21 @@ async def player_add(request: Request):
             # The edition is in the foreign key too, so a team from a past event refuses here.
             raise HTTPException(400, f"That team is not in {settings.edition}.")
         raise
+    if over:
+        return _rosters_back(request, f"Added {display}. This puts the team at {over}, "
+                                      "over the roster max.", False, team_id)
     return RedirectResponse(request.url_for("admin_rosters"), status_code=303)
+
+
+def _over_roster_max(team_id: int) -> str:
+    """"9 of 8" when one more player takes the team past the roster max, else "".
+    Staff may go over; the count only warns, so a failed read adds nothing."""
+    try:
+        cap = reg.terms().roster_max
+        after = reg.roster_used(team_id) + 1
+    except Exception:
+        return ""
+    return f"{after} of {cap}" if after > cap else ""
 
 
 @router.post("/admin/player/edit", name="admin_player_edit")

@@ -29,9 +29,14 @@ def venue_pcs() -> int:
         return VENUE_PCS
 
 
+def seat_capacity() -> int:
+    """Matches the edition's seat total can hold at once, ignoring servers: a what-if's size."""
+    return match_capacity(venue_pcs())
+
+
 def capacity() -> int:
     """Matches that can run at once: one per game server, never more than the PCs seat."""
-    pcs = match_capacity(venue_pcs())
+    pcs = seat_capacity()
     servers = server_count()
     return min(servers, pcs) if servers else pcs
 

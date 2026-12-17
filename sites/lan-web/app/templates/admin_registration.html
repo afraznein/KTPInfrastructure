@@ -53,9 +53,13 @@
         {% for i in t.invites %}
         <li><span>Invited: <strong>{{ i.label }}</strong> <span class="reg-faint">{{ 'sub' if i.is_sub else 'player' }}, link made {{ when(i.sent_at or i.created_at) }}{% if i.send_count > 1 %} · {{ i.send_count }} links{% endif %}{% if i.steam_hint %} · {{ i.steam_hint }}{% endif %}</span></span>
           <span class="reg-actions">
+          {% if invite_links_open %}
           <form method="post" action="{{ url_for('admin_invite_resend') }}" class="reg-inline"
                 data-confirm="Make a new link for {{ i.label }}? The old link stops working.">
             <input type="hidden" name="invite_id" value="{{ i.id }}">{{ keep() }}<button type="submit" class="btn btn--outline btn--sm">New link</button></form>
+          {% else %}
+          <span class="reg-faint">Rosters closed: links can no longer be accepted.</span>
+          {% endif %}
           <form method="post" action="{{ url_for('admin_invite_remove') }}" class="reg-inline" data-confirm="Remove this invite? Its link stops working.">
             <input type="hidden" name="invite_id" value="{{ i.id }}">{{ keep() }}<button type="submit" class="btn btn--outline btn--sm reg-remove">Remove</button></form>
           </span></li>

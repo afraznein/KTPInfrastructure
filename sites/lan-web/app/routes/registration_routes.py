@@ -611,6 +611,7 @@ def admin_registration(request: Request):
                confirmed=sum(len(t["players"]) for t in teams),
                invited=sum(len(t["invites"]) for t in teams))
     ctx["is_master"] = auth.is_master_admin(request)
+    ctx["invite_links_open"] = reg.roster_status()["open"]
     ctx["places"] = sum(1 for t in teams if not t.get("sent_back"))
     ctx["field_full"] = bool(status["team_cap"]) and ctx["places"] >= status["team_cap"]
     return templates.TemplateResponse(request, "admin_registration.html", ctx)
@@ -747,6 +748,9 @@ async def admin_registration_rename(request: Request):
 async def admin_invite_resend(request: Request):
     auth.require_admin(request)
     f = await request.form()
+    # Accepting is refused once rosters close, so a new link could never be used.
+    if not (rs := reg.roster_status())["open"]:
+        return _back(request, f, f"No new link made: {rs['reason']}", False)
     rot = _rotate(parse.as_int(f.get("invite_id")), None)
     if rot is None:
         raise HTTPException(400, "That invite is no longer waiting.")

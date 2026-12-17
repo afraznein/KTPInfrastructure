@@ -5,8 +5,8 @@ from dataclasses import replace
 
 import pytest
 
-from app import config, notify, result_flags
-from conftest import sign_in
+from app import config, db, notify, result_flags
+from conftest import refuse_database, sign_in
 
 STAFF = 218890328273321984
 CAP_A, CAP_B, PLAYER_B, OUTSIDER = 486227681885683721, 486227681885683722, 486227681885683723, 486227681885683724
@@ -106,6 +106,7 @@ def test_a_staff_report_dms_nobody(client, board):
 
 def test_the_dm_is_a_no_op_without_a_bot_token(board, monkeypatch):
     monkeypatch.undo()
+    monkeypatch.setattr(db, "_connect", refuse_database)
     monkeypatch.setattr(notify, "settings", replace(config.settings, discord_bot_token=""))
     assert result_flags.tell_other_captain("schedule", "7", TEAM_B, 100, 90, "http://x/schedule") == 0
 

@@ -87,11 +87,13 @@ def tell_other_captain(scope: str, ref, other_team_id, sa: int, sb: int, page_ur
         m = {}
     return notify.notify_captains(
         [other_team_id],
-        f"The other captain reported **{m.get('a_name') or 'your match'} {sa}-{sb} "
-        f"{m.get('b_name') or ''}**. It stands as reported. If it is wrong, flag it to staff "
+        f"The other captain reported **{notify.md(m.get('a_name') or 'your match')} {sa}-{sb} "
+        f"{notify.md(m.get('b_name') or '')}**. It stands as reported. If it is wrong, flag it to staff "
         f"here: {page_url}")
 
 
 def label(scope: str, ref, m: dict) -> str:
+    """For a Discord message: the team names are typed text, so they are escaped."""
+    from .notify import md
     what = f"match {ref}" if scope == "schedule" else f"series {ref}"
-    return f"{what}: {m.get('a_name') or '?'} v {m.get('b_name') or '?'}"
+    return f"{what}: {md(m.get('a_name') or '?')} v {md(m.get('b_name') or '?')}"
