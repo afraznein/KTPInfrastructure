@@ -723,7 +723,7 @@ def main():
     # Outside the try below: a season that cannot be named must fail the run,
     # not quietly skip the document.
     season = METH.resolve_season(
-        fetch(args.key, "season", "number,state,starts_on", order="number"),
+        fetch(args.key, "season", "id,number,state,starts_on", order="number,id"),
         datetime.now(timezone.utc).date(), args.season)
     print(f"methodology season: {season['number']} (starts {season['starts_on']})")
     try:

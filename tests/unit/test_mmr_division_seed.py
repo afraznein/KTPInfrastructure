@@ -137,6 +137,7 @@ class PublishedHonestly(unittest.TestCase):
 
     def _doc(self, seed):
         return self.M.build(self.params, generated_at="2026-09-30T00:00:00+00:00",
+                            season={"number": 10, "starts_on": "2026-09-13"},
                             division_seed=seed)
 
     def test_a_seeded_run_declares_the_prior_and_the_circularity(self):
