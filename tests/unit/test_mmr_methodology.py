@@ -27,8 +27,14 @@ PARAMS = {
 }
 
 
+S10_START = "2026-09-13"
+S10 = {"number": 10, "starts_on": S10_START}
+S11 = {"number": 11, "starts_on": "2027-02-14"}
+
+
 def build(**kwargs):
     import methodology as X
+    kwargs.setdefault("season", S10)
     return X.build(PARAMS, generated_at="2026-09-19T12:00:00+00:00", **kwargs)
 
 
@@ -80,7 +86,7 @@ class VersionHistory(unittest.TestCase):
         self.X = X
 
     def test_a_weeks_row_carries_its_accuracy_sample_and_date(self):
-        row = self.X.week_entry(WK2)
+        row = self.X.week_entry(WK2, S10_START)
         self.assertEqual(row["week"], 2)
         self.assertEqual(row["date"], "2026-09-21")
         self.assertEqual(row["accuracy_pct"], 56.2)
@@ -96,31 +102,31 @@ class VersionHistory(unittest.TestCase):
         what made the first cut of this feature publish an empty history on every
         real run with a green job, so the real shape is pinned, not assumed.
         """
-        self.assertEqual(self.X.week_of("2026-09-16 01:51 UTC"), 1)
-        self.assertEqual(self.X.week_of("2026-09-21 18:57 UTC"), 2)
-        self.assertEqual(self.X.week_of("2026-09-22 12:47 UTC"), 2)
+        self.assertEqual(self.X.week_of("2026-09-16 01:51 UTC", S10_START), 1)
+        self.assertEqual(self.X.week_of("2026-09-21 18:57 UTC", S10_START), 2)
+        self.assertEqual(self.X.week_of("2026-09-22 12:47 UTC", S10_START), 2)
         self.assertEqual(self.X.as_date("2026-09-21 18:57 UTC").isoformat(), "2026-09-21")
 
     def test_the_week_comes_from_the_runs_own_timestamp(self):
         # Season starts 2026-09-13, so the 13th is week 1 and the 20th week 2.
         # ISO stays accepted -- report_service and any future producer may use it.
-        self.assertEqual(self.X.week_of("2026-09-13T00:00:00+00:00"), 1)
-        self.assertEqual(self.X.week_of("2026-09-19T23:59:00+00:00"), 1)
-        self.assertEqual(self.X.week_of("2026-09-20T00:00:00+00:00"), 2)
-        self.assertEqual(self.X.week_of("2026-09-28T14:00:00+00:00"), 3)
-        self.assertEqual(self.X.week_of("2026-09-13"), 1)
+        self.assertEqual(self.X.week_of("2026-09-13T00:00:00+00:00", S10_START), 1)
+        self.assertEqual(self.X.week_of("2026-09-19T23:59:00+00:00", S10_START), 1)
+        self.assertEqual(self.X.week_of("2026-09-20T00:00:00+00:00", S10_START), 2)
+        self.assertEqual(self.X.week_of("2026-09-28T14:00:00+00:00", S10_START), 3)
+        self.assertEqual(self.X.week_of("2026-09-13", S10_START), 1)
 
     def test_a_week_with_nothing_rated_is_not_a_zero_percent_row(self):
         # The pre-season run writes a summary with no matches; a 0% row there
         # would read as the ratings having got worse.
         self.assertIsNone(self.X.week_entry(
             {"generated_at": "2026-09-14T14:00:00+00:00", "completed_matches": 0,
-             "headline": "No completed matches yet"}))
+             "headline": "No completed matches yet"}, S10_START))
 
     def test_an_unreadable_summary_drops_its_row_rather_than_failing_the_run(self):
-        self.assertIsNone(self.X.week_entry({"completed_matches": 16}))
-        self.assertIsNone(self.X.week_entry(None))
-        self.assertIsNone(self.X.week_of("not a date"))
+        self.assertIsNone(self.X.week_entry({"completed_matches": 16}, S10_START))
+        self.assertIsNone(self.X.week_entry(None, S10_START))
+        self.assertIsNone(self.X.week_of("not a date", S10_START))
 
     def test_weeks_accumulate_oldest_first(self):
         p = build(summary=WK2, prior_history=[{"week": 1, "date": "2026-09-14",
@@ -216,6 +222,150 @@ class VersionHistory(unittest.TestCase):
             self.assertNotIn(f'"{k}"', body)
 
 
+class SeasonFromTheSeasonRow(unittest.TestCase):
+    """Week numbers count from the season being computed, read from ktp.season, never a constant."""
+
+    ROWS = [
+        {"number": 9, "state": "archived", "starts_on": "2026-02-15"},
+        {"number": 10, "state": "archived", "starts_on": "2026-09-13"},
+    ]
+
+    def setUp(self):
+        import methodology as X
+        from datetime import date
+        self.X = X
+        self.date = date
+
+    def resolve(self, rows, day, number=None):
+        return self.X.resolve_season(rows, self.date.fromisoformat(day), number)
+
+    def test_the_live_season_wins(self):
+        rows = self.ROWS + [{"number": 11, "state": "live", "starts_on": "2027-02-14"}]
+        self.assertEqual(self.resolve(rows, "2027-03-01"), S11)
+
+    def test_playoffs_count_as_being_played(self):
+        rows = self.ROWS + [{"number": 11, "state": "playoffs", "starts_on": "2027-02-14"}]
+        self.assertEqual(self.resolve(rows, "2027-05-01")["number"], 11)
+
+    def test_between_seasons_the_newest_started_season(self):
+        rows = self.ROWS + [{"number": 11, "state": "setup", "starts_on": None}]
+        self.assertEqual(self.resolve(rows, "2026-12-20"), S10)
+
+    def test_a_scheduled_season_that_has_not_started_is_not_used(self):
+        rows = self.ROWS + [{"number": 11, "state": "registration", "starts_on": "2027-02-14"}]
+        self.assertEqual(self.resolve(rows, "2027-01-10"), S10)
+
+    def test_a_live_season_without_a_start_fails_rather_than_counting_from_the_last(self):
+        rows = self.ROWS + [{"number": 11, "state": "live", "starts_on": None}]
+        with self.assertRaises(self.X.SeasonUnresolved):
+            self.resolve(rows, "2027-03-01")
+
+    def test_a_live_season_starting_after_the_run_fails(self):
+        rows = self.ROWS + [{"number": 11, "state": "live", "starts_on": "2027-02-14"}]
+        with self.assertRaises(self.X.SeasonUnresolved):
+            self.resolve(rows, "2027-01-01")
+
+    def test_two_live_seasons_fail(self):
+        rows = [{"number": 10, "state": "live", "starts_on": "2026-09-13"},
+                {"number": 11, "state": "live", "starts_on": "2027-02-14"}]
+        with self.assertRaises(self.X.SeasonUnresolved):
+            self.resolve(rows, "2027-03-01")
+
+    def test_no_season_started_fails(self):
+        with self.assertRaises(self.X.SeasonUnresolved):
+            self.resolve(self.ROWS, "2025-01-01")
+        with self.assertRaises(self.X.SeasonUnresolved):
+            self.resolve([], "2027-03-01")
+
+    def test_an_explicit_season_is_used_and_must_exist_with_a_start(self):
+        self.assertEqual(self.resolve(self.ROWS, "2027-03-01", number=10), S10)
+        with self.assertRaises(self.X.SeasonUnresolved):
+            self.resolve(self.ROWS, "2027-03-01", number=12)
+        with self.assertRaises(self.X.SeasonUnresolved):
+            self.resolve(self.ROWS + [{"number": 11, "state": "setup", "starts_on": None}],
+                         "2027-03-01", number=11)
+
+    def test_the_next_seasons_weeks_count_from_its_own_start(self):
+        self.assertEqual(self.X.week_of("2027-02-14 18:00 UTC", S11["starts_on"]), 1)
+        self.assertEqual(self.X.week_of("2027-02-22 18:00 UTC", S11["starts_on"]), 2)
+        self.assertIsNone(self.X.week_of("2027-02-01 18:00 UTC", S11["starts_on"]))
+
+    def test_build_without_a_season_fails(self):
+        with self.assertRaises(self.X.SeasonUnresolved):
+            build(season=None)
+        with self.assertRaises(self.X.SeasonUnresolved):
+            build(season={"number": 11, "starts_on": None})
+
+    def test_the_payload_names_its_season(self):
+        self.assertEqual(build(season=S11)["season"], S11)
+
+
+class HistoryAcrossSeasons(unittest.TestCase):
+    """A new season's weeks restart at 1, so the last season's rows must not merge into them."""
+
+    S10_ROWS = [{"week": 1, "date": "2026-09-14", "accuracy_pct": 44.4},
+                {"week": 2, "date": "2026-09-21", "accuracy_pct": 56.2}]
+    S11_WK1 = {"generated_at": "2027-02-15 18:00 UTC", "completed_matches": 8,
+               "accuracy": 0.5, "upsets": 1, "headline": "8 matches rated"}
+
+    def setUp(self):
+        import methodology as X
+        self.X = X
+
+    def test_a_prior_payload_from_the_last_season_contributes_nothing(self):
+        p = build(season=S11, summary=self.S11_WK1, prior_history=self.S10_ROWS,
+                  prior_season=S10)
+        self.assertEqual([(r["week"], r["date"]) for r in p["version_history"]],
+                         [(1, "2027-02-15")])
+
+    def test_a_prior_payload_from_this_season_carries_forward(self):
+        p = build(season=S10, summary=WK2, prior_history=self.S10_ROWS[:1], prior_season=S10)
+        self.assertEqual([r["week"] for r in p["version_history"]], [1, 2])
+
+    def test_an_unlabelled_prior_payload_keeps_only_rows_dated_in_this_season(self):
+        p = build(season=S11, summary=self.S11_WK1, prior_history=self.S10_ROWS)
+        self.assertEqual([r["date"] for r in p["version_history"]], ["2027-02-15"])
+        p = build(season=S10, summary=WK2, prior_history=self.S10_ROWS[:1])
+        self.assertEqual([r["week"] for r in p["version_history"]], [1, 2])
+
+    def _payloads(self, new, old):
+        import tempfile
+        from pathlib import Path as P
+        d = P(tempfile.mkdtemp())
+        (d / "new.json").write_text(json.dumps(new), encoding="utf-8")
+        (d / "old.json").write_text(json.dumps(old), encoding="utf-8")
+        return str(d / "new.json"), str(d / "old.json")
+
+    def test_the_publish_guard_lets_a_new_season_start_its_own_history(self):
+        new, old = self._payloads(
+            {"season": S11, "version_history": [{"week": 1, "date": "2027-02-15"}]},
+            {"season": S10, "version_history": self.S10_ROWS})
+        ok, msg = self.X.publish_check(new, old)
+        self.assertTrue(ok, msg)
+        self.assertIn("season 11 replaces season 10", msg)
+
+    def test_the_publish_guard_against_an_unlabelled_branch_payload(self):
+        new, old = self._payloads(
+            {"season": S11, "version_history": [{"week": 1, "date": "2027-02-15"}]},
+            {"version_history": self.S10_ROWS})
+        self.assertTrue(self.X.publish_check(new, old)[0])
+        new, old = self._payloads(
+            {"season": S10, "version_history": [{"week": 3, "date": "2026-09-28"}]},
+            {"version_history": self.S10_ROWS})
+        ok, msg = self.X.publish_check(new, old)
+        self.assertFalse(ok)
+        self.assertIn("[1, 2]", msg)
+
+    def test_the_publish_guard_still_protects_this_seasons_weeks(self):
+        new, old = self._payloads(
+            {"season": S11, "version_history": [{"week": 3, "date": "2027-03-01"}]},
+            {"season": S11, "version_history": [{"week": 1, "date": "2027-02-15"},
+                                                {"week": 2, "date": "2027-02-22"}]})
+        ok, msg = self.X.publish_check(new, old)
+        self.assertFalse(ok)
+        self.assertIn("[1, 2]", msg)
+
+
 class PinnedToSource(unittest.TestCase):
     """If someone changes a weight in the code, this document follows."""
 
@@ -267,7 +417,7 @@ class PassesThePublishGate(unittest.TestCase):
     def test_the_payload_built_from_the_real_params_survives_report_sync(self):
         import methodology as X
         from analytics_report_dto import assert_sanitized
-        doc = X.build(X.load_params(), generated_at="2026-09-29T00:00:00+00:00",
+        doc = X.build(X.load_params(), generated_at="2026-09-29T00:00:00+00:00", season=S10,
                       summary=WK2, prior_history=[{"week": 1, "accuracy_pct": 44.4}])
         assert_sanitized(doc)          # raises ValueError naming the key and path
 

@@ -211,6 +211,31 @@ def aggregate_line(kind, payload_json, revision=1):
             f"deadbeef\t{payload_json}")
 
 
+# Invented ids; only the dates matter. S11's ended_on is unset, as a running season's is.
+SEASONS = [
+    {"id": 901, "number": 9, "starts_on": "2026-02-15", "ended_on": "2026-05-03"},
+    {"id": 902, "number": 10, "starts_on": "2026-09-13", "ended_on": "2026-12-13"},
+    {"id": 903, "number": 11, "starts_on": "2027-02-14", "ended_on": None},
+]
+SEASON_FLOOR = "2026-09-13"
+
+
+def fake_supabase_with_seasons(posted, seasons=SEASONS, have=()):
+    def fake(path, method="GET", body=None):
+        if method == "POST":
+            posted.append(body)
+            return None
+        # supabase_all pages until an empty page; answer the first page only.
+        if "offset=0" not in path:
+            return []
+        if path.startswith("/rest/v1/season?"):
+            return list(seasons)
+        if path.startswith("/rest/v1/season_aggregate?"):
+            return [{"kind": k, "revision": r} for k, r in have]
+        return []
+    return fake
+
+
 class TestAggregateSanitization(unittest.TestCase):
     CLEAN = '{"rows": [{"name": "A", "team": 1, "kills": 2}]}'
     # A key name already listed in FORBIDDEN_KEY_PARTS; no identity value.
@@ -219,17 +244,12 @@ class TestAggregateSanitization(unittest.TestCase):
     def _run(self, lines, dry_run=False):
         posted = []
 
-        def fake_supabase(path, method="GET", body=None):
-            if method == "POST":
-                posted.append(body)
-                return None
-            return []
-
         out = "\n".join(["kind\trevision\tgenerated_at\tn\tv\tsha\tpayload"]
                         + lines)
         with mock.patch.object(report_sync, "mysql", lambda q: out):
-            with mock.patch.object(report_sync, "supabase", fake_supabase):
-                return report_sync.sync_aggregates(dry_run), posted
+            with mock.patch.object(report_sync, "supabase",
+                                   fake_supabase_with_seasons(posted)):
+                return report_sync.sync_aggregates(dry_run, SEASON_FLOOR), posted
 
     def test_clean_aggregate_syncs(self):
         """Positive control: without it, a passing rejection test could just
@@ -256,6 +276,60 @@ class TestAggregateSanitization(unittest.TestCase):
         self.assertEqual((synced, posted), (1, []))
 
 
+class TestAggregateSeason(unittest.TestCase):
+    """Every synced aggregate names the season its --since floor falls in."""
+
+    CLEAN = '{"rows": [{"name": "A"}]}'
+
+    def _run(self, since, seasons=SEASONS, have=(), dry_run=False):
+        posted = []
+        out = "\n".join(["kind\trevision\tgenerated_at\tn\tv\tsha\tpayload",
+                         aggregate_line("map_profiles", self.CLEAN)])
+        with mock.patch.object(report_sync, "mysql", lambda q: out):
+            with mock.patch.object(report_sync, "supabase",
+                                   fake_supabase_with_seasons(posted, seasons, have)):
+                return report_sync.sync_aggregates(dry_run, since), posted
+
+    def test_the_floor_names_the_season_posted(self):
+        synced, posted = self._run("2026-09-13")
+        self.assertEqual(synced, 1)
+        self.assertEqual(posted[0]["season_id"], 902)
+
+    def test_the_next_seasons_floor_names_the_next_season(self):
+        _, posted = self._run("2027-02-14 00:00:00")
+        self.assertEqual(posted[0]["season_id"], 903)
+
+    def test_a_floor_in_no_season_refuses_before_posting(self):
+        with self.assertRaises(RuntimeError) as ctx:
+            self._run("2026-12-20")
+        self.assertIn("none", str(ctx.exception))
+
+    def test_a_season_without_dates_is_not_guessed(self):
+        undated = [dict(s, starts_on=None) if s["number"] == 11 else s for s in SEASONS]
+        with self.assertRaises(RuntimeError):
+            self._run("2027-02-14", seasons=undated)
+
+    def test_overlapping_seasons_refuse(self):
+        overlap = SEASONS + [{"id": 904, "number": 12, "starts_on": "2027-02-01",
+                              "ended_on": None}]
+        with self.assertRaises(RuntimeError) as ctx:
+            self._run("2027-02-14", seasons=overlap)
+        self.assertIn("11, 12", str(ctx.exception))
+
+    def test_dry_run_resolves_the_season_too(self):
+        with self.assertRaises(RuntimeError):
+            self._run("2026-12-20", dry_run=True)
+
+    def test_a_revision_published_under_another_season_is_not_reposted(self):
+        synced, posted = self._run("2027-02-14", have=[("map_profiles", 1)])
+        self.assertEqual((synced, posted), (0, []))
+
+    def test_nothing_to_sync_needs_no_season(self):
+        """A floor outside every season only fails a run that has a row to stamp."""
+        synced, posted = self._run("2026-12-20", have=[("map_profiles", 1)])
+        self.assertEqual((synced, posted), (0, []))
+
+
 class TestSyncableKinds(unittest.TestCase):
     def test_head_to_head_is_not_syncable(self):
         self.assertNotIn("head_to_head", report_sync.SYNCABLE_AGGREGATE_KINDS)
@@ -263,21 +337,15 @@ class TestSyncableKinds(unittest.TestCase):
 
     def test_a_head_to_head_row_is_skipped_not_published(self):
         posted = []
-
-        def fake_supabase(path, method="GET", body=None):
-            if method == "POST":
-                posted.append(body)
-                return None
-            return []
-
         out = "\n".join([
             "kind\trevision\tgenerated_at\tn\tv\tsha\tpayload",
             aggregate_line("head_to_head", '{"pairs": []}'),
             aggregate_line("map_profiles", '{"rows": []}'),
         ])
         with mock.patch.object(report_sync, "mysql", lambda q: out):
-            with mock.patch.object(report_sync, "supabase", fake_supabase):
-                synced = report_sync.sync_aggregates(False)
+            with mock.patch.object(report_sync, "supabase",
+                                   fake_supabase_with_seasons(posted)):
+                synced = report_sync.sync_aggregates(False, SEASON_FLOOR)
         self.assertEqual(synced, 1)
         self.assertEqual([b["kind"] for b in posted], ["map_profiles"])
 
@@ -632,7 +700,7 @@ class TestRevalidateTrigger(unittest.TestCase):
                 mock.patch.object(report_sync, "sync_reports",
                                   lambda dry_run, since, require_link=True: n), \
                 mock.patch.object(report_sync, "sync_aggregates",
-                                  lambda dry_run: 0), \
+                                  lambda dry_run, since: 0), \
                 mock.patch.object(report_sync, "revalidate_site",
                                   lambda: calls.append(1)):
             rc = report_sync.main(argv)
@@ -665,7 +733,7 @@ class TestRevalidateNeverFailsTheRun(unittest.TestCase):
                 mock.patch.object(report_sync, "sync_reports",
                                   lambda dry_run, since, require_link=True: 1), \
                 mock.patch.object(report_sync, "sync_aggregates",
-                                  lambda dry_run: 0), \
+                                  lambda dry_run, since: 0), \
                 mock.patch("sys.stderr", io.StringIO()), \
                 mock.patch("urllib.request.urlopen",
                            side_effect=urlopen_side_effect):

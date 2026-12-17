@@ -281,7 +281,30 @@ def sync_reports(dry_run: bool, since: str,
     return len(todo)
 
 
-def sync_aggregates(dry_run: bool) -> int:
+def season_for_floor(since: str) -> dict:
+    """The ktp.season row whose window holds `since`, which every aggregate
+    synced this run is stamped with.
+
+    The aggregates are built from the same --since floor, so the floor names
+    their season. Refuses on no match or several: a guessed season would
+    file one season's numbers under another, and rows are never updated.
+    """
+    day = since[:10]
+    seasons = supabase_all(
+        "/rest/v1/season?select=id,number,starts_on,ended_on&order=number")
+    hits = [s for s in seasons
+            if s.get("starts_on") and s["starts_on"] <= day
+            and (not s.get("ended_on") or day <= s["ended_on"])]
+    if len(hits) != 1:
+        found = ", ".join(str(s["number"]) for s in hits) or "none"
+        raise RuntimeError(
+            f"--since {since}: expected exactly one ktp.season whose "
+            f"starts_on..ended_on holds it, found {found}; set the season's "
+            "dates (or fix the unit's floor) before aggregates can sync")
+    return hits[0]
+
+
+def sync_aggregates(dry_run: bool, since: str) -> int:
     out = mysql(
         "SELECT a.kind, a.revision, a.generated_at, a.source_report_count, "
         "a.report_schema_version, a.payload_sha256, a.payload FROM "
@@ -290,9 +313,13 @@ def sync_aggregates(dry_run: bool) -> int:
         "ON latest.id = a.id"
     )
     lines = out.strip().splitlines()[1:]
+    # Across every season on purpose: the MySQL source numbers revisions per
+    # kind with no season, so a revision already published under the last
+    # season must not be re-posted under the next one at rollover.
     have = {(row["kind"], row["revision"])
             for row in supabase_all(
                 "/rest/v1/season_aggregate?select=kind,revision")}
+    season = None
     synced = 0
     for ln in lines:
         (kind, revision, generated_at, source_count, schema_version,
@@ -309,11 +336,14 @@ def sync_aggregates(dry_run: bool) -> int:
             assert_sanitized(body)
         except ValueError as exc:
             raise ValueError(f"aggregate {kind} r{revision}: {exc}") from exc
+        if season is None:
+            season = season_for_floor(since)
         if dry_run:
-            print(f"  DRY aggregate {kind} r{revision}")
+            print(f"  DRY aggregate {kind} r{revision} season {season['number']}")
             synced += 1
             continue
         supabase("/rest/v1/season_aggregate", "POST", {
+            "season_id": season["id"],
             "kind": kind, "revision": int(revision),
             "generated_at": generated_at,
             "source_report_count": int(source_count),
@@ -321,7 +351,7 @@ def sync_aggregates(dry_run: bool) -> int:
             "payload_sha256": sha,
             "payload": body,
         })
-        print(f"  synced aggregate {kind} r{revision}")
+        print(f"  synced aggregate {kind} r{revision} season {season['number']}")
         synced += 1
     return synced
 
@@ -398,7 +428,7 @@ def main(argv: list[str] | None = None) -> int:
             print(f"missing env {var}", file=sys.stderr)
             return 2
     n = sync_reports(args.dry_run, args.since, args.require_fixture_link)
-    m = sync_aggregates(args.dry_run)
+    m = sync_aggregates(args.dry_run, args.since)
     print(f"done: {n} reports, {m} aggregates")
     # sync_reports() raises on any failed POST, so reaching here with n > 0
     # means every one of those rows actually committed to Supabase.
