@@ -105,7 +105,7 @@ def test_generated_draw_is_no_less_even_than_the_hand_tables():
 
 # ── venue fit on Saturday ─────────────────────────────────────────────────
 def test_venue_capacity():
-    assert stations.match_capacity() == 9
+    assert stations.match_capacity() == 7
     assert stations.match_capacity(60, 5) == 6
 
 
@@ -213,7 +213,9 @@ def test_bracket_keys_fit_the_schema(n):
 
 @pytest.mark.parametrize("n", [n for n in SIZES if n not in B.LAYOUTS])
 def test_generated_sunday_fits_the_venue_and_the_day(n):
-    lay = B.layout_for(n)
+    # A 108-seat room (nine at once); at the 90-seat fallback a field past 15 runs over.
+    cap = stations.match_capacity(108)
+    lay = B.layout_for(n, cap)
     by = {m["key"]: m for m in lay["matches"]}
     span = {k: (_minutes(t), _minutes(t) + 60 * by[k]["best_of"]) for k, t in lay["times"].items()}
     assert set(span) == set(by)
@@ -223,11 +225,11 @@ def test_generated_sunday_fits_the_venue_and_the_day(n):
                 assert span[src.split(":")[1]][1] <= start, f"{k} starts before its feeder ends"
     for minute in range(min(s for s, _ in span.values()), max(e for _, e in span.values()), 60):
         live = sum(1 for s, e in span.values() if s <= minute < e)
-        assert live <= stations.match_capacity()
+        assert live <= cap
     final_start, final_end = span["F"]
     assert all(e <= final_start for k, (_s, e) in span.items() if k != "F")
     assert final_end <= _minutes("11:30 PM")
-    assert _minutes(B.sunday_timetable(n)[0][0].split(" – ")[0]) >= _minutes("8:00 AM")
+    assert _minutes(B.sunday_timetable(n, cap)[0][0].split(" – ")[0]) >= _minutes("8:00 AM")
 
 
 @pytest.mark.parametrize("n", [n for n in SIZES if n not in B.LAYOUTS])

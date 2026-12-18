@@ -5,6 +5,17 @@
   {%- if team -%}<strong>{{ team.name }}</strong> <span class="u-faint">#{{ seed }}</span>
   {%- else -%}<span class="u-faint">Seed {{ seed }}</span>{%- endif -%}
 {%- endmacro %}
+{% macro day_form(rnum) -%}
+{% if event_days %}
+<form method="post" action="{{ url_for('schedule_set_round_day') }}" class="u-flex u-g4 u-aic">
+  <input type="hidden" name="round" value="{{ rnum }}">
+  <select name="day" aria-label="Day for round {{ rnum }}" class="u-fs12">
+    {% for d in event_days %}<option value="{{ d.isoformat() }}"{% if round_day_names.get(rnum, event_days[-1].strftime('%A')) == d.strftime('%A') %} selected{% endif %}>{{ d.strftime('%A') }}</option>{% endfor %}
+  </select>
+  <button type="submit" class="u-fs11">Set day</button>
+</form>
+{% endif %}
+{%- endmacro %}
 {% macro round_block(rnum, group, state) -%}
 {%- set rmap = (group|first).map %}
 {%- set head %}<h3>Round {{ rnum }}{% if round_day_names.get(rnum) %}, {{ round_day_names[rnum] }}{% endif %}{% if round_times.get(rnum) %}, {{ round_times[rnum] }}{% endif %}{% if rmap %}, {{ rmap }}{% endif %}</h3>
@@ -20,15 +31,7 @@
   <input name="start" type="time" aria-label="Start time for round {{ rnum }}" class="u-fs12">
   <button type="submit" class="u-fs11">Set start</button>
 </form>
-{% if event_days %}
-<form method="post" action="{{ url_for('schedule_set_round_day') }}" class="u-flex u-g4 u-aic">
-  <input type="hidden" name="round" value="{{ rnum }}">
-  <select name="day" aria-label="Day for round {{ rnum }}" class="u-fs12">
-    {% for d in event_days %}<option value="{{ d.isoformat() }}"{% if round_day_names.get(rnum, event_days[-1].strftime('%A')) == d.strftime('%A') %} selected{% endif %}>{{ d.strftime('%A') }}</option>{% endfor %}
-  </select>
-  <button type="submit" class="u-fs11">Set day</button>
-</form>
-{% endif %}
+{{ day_form(rnum) }}
 {% endif %}{% endset %}
       {%- if state == 'done' %}
       <details class="sched-round-block sched-done" id="round-{{ rnum }}" data-view>
@@ -125,6 +128,20 @@
     </div>
     {% endif %}
 
+    {% if format_form %}
+    <details class="callout sched-staff" id="sched-format">
+      <summary><strong>Staff</strong>: weekend format</summary>
+      <form method="post" action="{{ url_for('schedule_set_format') }}" class="u-flex u-g4 u-aic">
+        <label>Rounds <input type="number" name="group_rounds" min="1" max="{{ format_form.rounds_max }}" value="{{ format_form.rounds }}" class="u-w4-5"></label>
+        <label>Slot (minutes) <input type="number" name="slot_minutes" min="30" max="180" step="15" value="{{ format_form.slot }}" class="u-w4-5"></label>
+        {% for d in format_form.days %}<label>{{ d.name }} first round <input type="time" name="start_{{ d.off }}" value="{{ d.start }}" class="u-fs12"></label>
+        {% endfor %}
+        <button type="submit">Save format</button>
+      </form>
+      <span class="sched-note">Which day each round plays on, and any one round's start, are set at that round below. The draw is picked on Seeds.</span>
+    </details>
+    {% endif %}
+
     {% if not matches %}
       {# ---- template mode: seeds not yet materialized into matches ---- #}
       {% if not seeds_locked %}
@@ -141,11 +158,11 @@
       </div>
       {% endif %}
 
-      <p>{{ n_teams }} teams, {{ {3: 'three', 5: 'five', 6: 'six'}.get(n_rounds, n_rounds) }} rounds, one map each.{% if n_teams is odd %} With an odd field, one team rests each round.{% endif %} The pairings are fixed in advance and balanced
+      <p>{{ n_teams }} teams, {{ {3: 'three', 5: 'five', 6: 'six', 7: 'seven'}.get(n_rounds, n_rounds) }} rounds, one map each.{% if n_teams is odd %} With an odd field, one team rests each round.{% endif %} The pairings are fixed in advance and balanced
          so that no team draws a tougher slate than another. <a href="{{ url_for('rules') }}#format">Why it's built this way</a>.</p>
 
       {% for rnd in rounds %}
-      <div class="sched-round"><h3>Round {{ loop.index }}{% if round_times.get(loop.index) %}, {{ round_times[loop.index] }}{% endif %}</h3></div>
+      <div class="sched-round"><h3>Round {{ loop.index }}{% if round_day_names.get(loop.index) %}, {{ round_day_names[loop.index] }}{% endif %}{% if round_times.get(loop.index) %}, {{ round_times[loop.index] }}{% endif %}</h3>{% if is_admin %}{{ day_form(loop.index) }}{% endif %}</div>
       <ol class="sched-slots">
         {% for m in rnd %}<li>{{ slot(m.a_seed, m.a_team) }} v {{ slot(m.b_seed, m.b_team) }}</li>
         {% endfor %}
@@ -194,14 +211,18 @@
       {#- A link to a match in a finished round opens the round it sits in. -#}
       <script nonce="{{ csp_nonce(request) }}">(function(){var t=location.hash&&document.getElementById(location.hash.slice(1));var d=t&&t.closest&&t.closest("details.sched-done");if(d){d.open=true;t.scrollIntoView();}})();</script>
       <details class="sched-times" id="sched-times" data-view>
-        <summary>Saturday timetable: check-in, rounds and the food break</summary>
+        {% if timetable_days|length > 1 %}<summary>Timetable: {% for day, _rows in timetable_days %}{{ day }}{% if not loop.last %}, {% endif %}{% endfor %}</summary>
+        {% else %}<summary>Saturday timetable: check-in, rounds and the food break</summary>{% endif %}
+        {% for day, rows in timetable_days %}
+        {% if day %}<h4>{{ day }}</h4>{% endif %}
         <table class="table">
           <tbody>
-          {% for time, label, kind in timetable %}
-            <tr><td>{{ time }}</td><td>{{ label }}</td></tr>
+          {% for time, label, kind in rows %}
+            <tr><td>{{ time }}</td><td>{{ label }}{% if kind == 'side' %} <span class="u-faint">not part of the team competition</span>{% endif %}</td></tr>
           {% endfor %}
           </tbody>
         </table>
+        {% endfor %}
       </details>
       <p class="sched-note u-mt24">Times are allotted, not guaranteed: a round can start early or late, and changes go out on Discord and in <a href="{{ url_for('announcements') }}">News</a>.
         Box scores for each match are in the <a href="{{ url_for('match_reports_index') }}">match reports</a>, posted the night after each day's last match.</p>

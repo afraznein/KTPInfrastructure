@@ -1,7 +1,8 @@
-"""Saturday group stage — the seed-balanced 6-round schedule.
+"""Group stage — the seed-balanced schedule: six rounds unless the edition's
+format (event_format.py, staff-editable) asks for another count, on the days it gives.
 
-Pairings are by SEED, not team. 10, 11, 12 and 14 teams run the fixed tables
-below (round-1 fold, top-4 seeds never meet before round 4, 1v2 closes the day).
+Pairings are by SEED, not team. At six rounds 10, 11, 12 and 14 teams run the
+fixed tables below, and 14 has seven-round tables too (round-1 fold, top-4 seeds never meet before round 4, 1v2 closes the day).
 Every other field from MIN_TEAMS to MAX_TEAMS is drawn by generated_schedule(),
 which holds the same rules. Team names overlay once seeds lock; until then the
 page shows seed slots, so it generates fine before the poll."""
@@ -11,10 +12,11 @@ import json
 import random
 import re
 from datetime import date as _date
+from datetime import timedelta as _timedelta
 from functools import lru_cache
 from math import comb
 
-from . import event_field
+from . import event_field, event_format
 from .config import edition
 
 MIN_TEAMS, MAX_TEAMS = 4, 24
@@ -66,9 +68,16 @@ SCHEDULE_14 = [
 SCHEDULES = {10: SCHEDULE_10, 11: SCHEDULE_11, 12: SCHEDULE_12, 14: SCHEDULE_14}
 
 
-def group_rounds(n: int) -> int:
-    """Rounds the group stage runs: six, or a full round-robin if that is shorter."""
-    return min(GROUP_ROUNDS, n - 1 if n % 2 == 0 else n)
+def planned_rounds() -> int:
+    """The rounds the running edition's format asks for, before the field caps it."""
+    return event_format.for_edition().group_rounds or GROUP_ROUNDS
+
+
+def group_rounds(n: int, rounds: int | None = None) -> int:
+    """Rounds the group stage runs: the edition's count (six unless its format
+    says otherwise), or a full round-robin if that is shorter."""
+    want = planned_rounds() if rounds is None else rounds
+    return min(want, n - 1 if n % 2 == 0 else n)
 
 
 def _circle(order: list[int]) -> list[list[tuple[int, int]]]:
@@ -98,8 +107,7 @@ def opponent_spread(rounds, n: int) -> float:
     return sum((m - mu) ** 2 for m in means) / len(means)
 
 
-@lru_cache(maxsize=None)
-def generated_schedule(n: int, trials: int = 150) -> list[list[tuple[int, int]]]:
+def generated_schedule(n: int, trials: int = 150, rounds: int | None = None) -> list[list[tuple[int, int]]]:
     """A balanced group draw for any field, taken as a subset of round-robin rounds.
 
     Rounds of one round-robin never repeat a pair, and an odd field byes each team
@@ -107,8 +115,12 @@ def generated_schedule(n: int, trials: int = 150) -> list[list[tuple[int, int]]]
     then the most even mean-opponent seed. Seeded by n, so a draw never moves."""
     if not MIN_TEAMS <= n <= MAX_TEAMS:
         raise ValueError(f"Saturday supports {MIN_TEAMS}–{MAX_TEAMS} teams.")
+    return _generated_schedule(n, trials, group_rounds(n, rounds))
+
+
+@lru_cache(maxsize=None)
+def _generated_schedule(n: int, trials: int, want: int) -> list[list[tuple[int, int]]]:
     rng = random.Random(n)
-    want = group_rounds(n)
     best = None
     for _ in range(trials):
         order = list(range(1, n + 1)) + ([0] if n % 2 else [])
@@ -140,9 +152,19 @@ def generated_schedule(n: int, trials: int = 150) -> list[list[tuple[int, int]]]
     return [sorted(rnd) for rnd in best[1]]
 
 
+generated_schedule.cache_clear = _generated_schedule.cache_clear
+
+
+def fixed_schedules(rounds: int) -> dict:
+    """The hand-kept tables for a group stage of this many rounds, by field size."""
+    return SCHEDULES if rounds == GROUP_ROUNDS else SCHEDULES_BY_ROUNDS.get(rounds, {})
+
+
 def schedule_for(n: int) -> list:
-    """The seed-pairing schedule for an n-team field (fixed tables for 10, 11, 12 and 14)."""
-    return SCHEDULES[n] if n in SCHEDULES else generated_schedule(n)
+    """The seed-pairing schedule for an n-team field: a fixed table where one is
+    kept for the field and its round count, else the generator's draw."""
+    fixed = fixed_schedules(group_rounds(n))
+    return fixed[n] if n in fixed else generated_schedule(n)
 
 
 def field_ok(n: int) -> bool:
@@ -166,8 +188,9 @@ def active_schedule(n: int | None = None) -> list:
     (locked/balanced/fairest); every other supported count has a single draw.
     Falls back to the 10-team layout for preview outside the supported range."""
     n = team_count() if n is None else n
-    if n in DRAW_OPTIONS:
-        return DRAW_OPTIONS[n][active_draw_key(n)]
+    options = draw_options(n)
+    if options:
+        return options[active_draw_key(n)]
     return schedule_for(n) if field_ok(n) else SCHEDULE_10
 
 # Saturday timetable — (time, label, kind). kind: 'setup' | 'round' | 'break'.
@@ -277,29 +300,78 @@ SCHEDULE_14_FAIREST = [  # variance 2/14 — slates 44-46; keeps 1v2, 3v4, 1v3, 
     [(1, 2), (3, 4), (5, 6), (7, 9), (8, 10), (11, 12), (13, 14)],
 ]
 
+# Seven rounds, fourteen teams: every team plays all seven maps of the pool.
+# generated_schedule(14, rounds=7) frozen, so a change to the generator cannot move it.
+SCHEDULE_14_R7 = [
+    [(1, 11), (2, 14), (3, 5), (4, 7), (6, 10), (8, 12), (9, 13)],
+    [(1, 7), (2, 13), (3, 10), (4, 8), (5, 9), (6, 11), (12, 14)],
+    [(1, 6), (2, 7), (3, 13), (4, 10), (5, 14), (8, 9), (11, 12)],
+    [(1, 3), (2, 11), (4, 6), (5, 8), (7, 9), (10, 12), (13, 14)],
+    [(1, 9), (2, 4), (3, 12), (5, 6), (7, 8), (10, 13), (11, 14)],
+    [(1, 13), (2, 3), (4, 5), (6, 14), (7, 11), (8, 10), (9, 12)],
+    [(1, 2), (3, 8), (4, 12), (5, 10), (6, 9), (7, 14), (11, 13)],
+]
+# Slates 52-53, variance 0.25: the arithmetic floor (the mean is not whole). Keeps
+# 1v2, 3v4, 1v3, 2v4.
+SCHEDULE_14_R7_FAIREST = [
+    [(1, 7), (2, 6), (3, 9), (4, 5), (8, 14), (10, 13), (11, 12)],
+    [(1, 9), (2, 10), (3, 11), (4, 12), (5, 8), (6, 14), (7, 13)],
+    [(1, 11), (2, 13), (3, 5), (4, 10), (6, 8), (7, 12), (9, 14)],
+    [(1, 3), (2, 4), (5, 9), (6, 7), (8, 13), (10, 12), (11, 14)],
+    [(1, 8), (2, 11), (3, 4), (5, 6), (7, 10), (9, 13), (12, 14)],
+    [(1, 12), (2, 7), (3, 14), (4, 6), (5, 13), (8, 11), (9, 10)],
+    [(1, 2), (3, 8), (4, 14), (5, 10), (6, 12), (7, 9), (11, 13)],
+]
+# Slates 50-54: every top-four game, the best a search found (not proven).
+SCHEDULE_14_R7_BALANCED = [
+    [(1, 10), (2, 13), (3, 14), (4, 12), (5, 7), (6, 11), (8, 9)],
+    [(1, 11), (2, 14), (3, 13), (4, 6), (5, 10), (7, 9), (8, 12)],
+    [(1, 12), (2, 5), (3, 9), (4, 14), (6, 7), (8, 13), (10, 11)],
+    [(1, 3), (2, 12), (4, 13), (5, 8), (6, 9), (7, 11), (10, 14)],
+    [(1, 4), (2, 3), (5, 9), (6, 8), (7, 10), (11, 12), (13, 14)],
+    [(1, 8), (2, 4), (3, 7), (5, 6), (9, 10), (11, 13), (12, 14)],
+    [(1, 2), (3, 4), (5, 11), (6, 10), (7, 8), (9, 14), (12, 13)],
+]
+SCHEDULES_BY_ROUNDS = {7: {14: SCHEDULE_14_R7}}
+
 # Staff-selectable 10-team draws. materialize_matches() + the schedule preview
 # both resolve through active_draw_key(); anything but these keys means the field's default.
 DRAW_CHOICES = {"locked": SCHEDULE_10, "balanced": SCHEDULE_10_BALANCED, "fairest": SCHEDULE_10_FAIREST}
-# Every field size that has searched alternatives, keyed the same way.
+# Every six-round field size that has searched alternatives, keyed the same way.
 DRAW_OPTIONS = {
     10: DRAW_CHOICES,
     12: {"locked": SCHEDULE_12, "balanced": SCHEDULE_12_BALANCED, "fairest": SCHEDULE_12_FAIREST},
     14: {"locked": SCHEDULE_14, "balanced": SCHEDULE_14_BALANCED, "fairest": SCHEDULE_14_FAIREST},
 }
-# Where a field has no hand-verified table, its frozen generated draw is the
-# weakest of the three, so another one is the default.
-DEFAULT_DRAW = {14: "balanced"}
+# The same for any other round count.
+DRAW_OPTIONS_BY_ROUNDS = {
+    7: {14: {"locked": SCHEDULE_14_R7, "balanced": SCHEDULE_14_R7_BALANCED,
+             "fairest": SCHEDULE_14_R7_FAIREST}},
+}
+# By (field, rounds). Where a field has no hand-verified table, its frozen
+# generated draw is the weakest of the three, so another one is the default.
+DEFAULT_DRAW = {(14, 6): "balanced", (14, 7): "fairest"}
 DRAW_TITLES = {"locked": "Locked draw", "balanced": "Balanced draw", "fairest": "Fairest draw"}
 FIELD_DRAW_TITLES = {14: {"locked": "Generated draw"}}
 # How the public essay may describe each draw: 'exhaustive' (an exact search
-# over every legal draw stands behind it), 'searched' (best a search found) or
-# 'generated' (the scheduler's own draw, never searched).
-DRAW_PROVENANCE = {14: {"locked": "generated", "balanced": "searched", "fairest": "exhaustive"}}
+# over every legal draw stands behind it, or it sits on a proven floor),
+# 'searched' (best a search found) or 'generated' (the scheduler's own draw).
+DRAW_PROVENANCE = {
+    (14, 6): {"locked": "generated", "balanced": "searched", "fairest": "exhaustive"},
+    (14, 7): {"locked": "generated", "balanced": "searched", "fairest": "exhaustive"},
+}
 TOP4_PAIRS = ((1, 2), (1, 3), (1, 4), (2, 3), (2, 4), (3, 4))
 
 
+def draw_options(n: int) -> dict | None:
+    """The selectable draws for an n-team field at the edition's round count, or None."""
+    rounds = group_rounds(n)
+    table = DRAW_OPTIONS if rounds == GROUP_ROUNDS else DRAW_OPTIONS_BY_ROUNDS.get(rounds, {})
+    return table.get(n)
+
+
 def default_draw(n: int) -> str:
-    return DEFAULT_DRAW.get(n, "locked")
+    return DEFAULT_DRAW.get((n, group_rounds(n)), "locked")
 
 
 def draw_title(n: int, key: str) -> str:
@@ -309,7 +381,11 @@ def draw_title(n: int, key: str) -> str:
 def draw_setting(n: int) -> str:
     """The lan_settings name holding the staff pick for an n-team field. Ten and
     twelve keep the one shared name they always had; any other field has its own,
-    so a pick made while the field stood at twelve does not carry to fourteen."""
+    so a pick made while the field stood at twelve does not carry to fourteen.
+    A round count other than six has its own name too, since its draws differ."""
+    rounds = group_rounds(n)
+    if rounds != GROUP_ROUNDS:
+        return f"active_draw_{n}_r{rounds}"
     return "active_draw" if n in (10, 12) else f"active_draw_{n}"
 
 
@@ -321,9 +397,9 @@ def active_draw_key(n: int) -> str:
 
 
 def draw_provenance(n: int, key: str) -> str:
-    if n not in DRAW_OPTIONS:
+    if not draw_options(n):
         return "generated"
-    return DRAW_PROVENANCE.get(n, {}).get(key, "exhaustive")
+    return DRAW_PROVENANCE.get((n, group_rounds(n)), {}).get(key, "exhaustive")
 
 
 def sos_field(n: int) -> bool:
@@ -401,24 +477,28 @@ def even_slates_possible(n: int) -> bool | None:
         return False
     if (k * (n + 1) // 2) % 2 and ((n + 1) // 2) % 2:
         return False
-    if any(_draw_stats(r, n)["variance"] == 0 for r in DRAW_OPTIONS.get(n, {}).values()):
+    if any(_draw_stats(r, n)["variance"] == 0 for r in (draw_options(n) or {}).values()):
         return True
     return None
 
 
-FIELD_DRAW_LEADS = {14: {
+_LEADS_14 = {
     "locked": "What the scheduler draws on its own, kept for comparison.",
-    "balanced": "The default. The most even draw a search found that keeps every top-four game "
+    "balanced": "The most even draw a search found that keeps every top-four game "
                 "(the best found, not proven the best).",
     "fairest": "The most even draw there is (proven).",
-}}
+}
+FIELD_DRAW_LEADS = {(14, 6): _LEADS_14, (14, 7): _LEADS_14}
 
 
 def _draw_note(key: str, st: dict, n: int | None = None) -> str:
-    lead = FIELD_DRAW_LEADS.get(n, {}).get(key) or {
+    leads = FIELD_DRAW_LEADS.get((n, group_rounds(n)) if n else None, {})
+    lead = leads.get(key) or {
         "locked": "The default.",
         "balanced": "The most even draw that keeps every top-four game.",
         "fairest": "The most even draw there is."}[key]
+    if key in leads and key == default_draw(n):
+        lead = f"The default. {lead}"
     if st["max"] == st["min"]:
         spread = f"Every team's slate is exactly {st['min']}."
     else:
@@ -436,7 +516,7 @@ def schedule_options():
     the staff schedule-decision panel. None unless the field has alternatives
     (DRAW_OPTIONS) and its seeds are locked."""
     n = team_count()
-    choices = DRAW_OPTIONS.get(n)
+    choices = draw_options(n)
     if not choices:
         return None
     smap = seed_map()
@@ -504,7 +584,7 @@ def strength_of_schedule():
     mean = sum(vals) / len(vals)
     dom_min, dom_max = _sos_domain(n)
     stats = _draw_stats(rounds, n)
-    options = DRAW_OPTIONS.get(n, {})
+    options = draw_options(n) or {}
     return {
         "rows": rows,
         "n": n,
@@ -590,7 +670,7 @@ def materialize_matches(staff_request=None):
                 (ed, rnd_i, smap[a]["id"], smap[b]["id"]),
             ))
     if staff_request is not None:
-        draw = f", draw {active_draw_key(n)}" if n in DRAW_OPTIONS else ""
+        draw = f", draw {active_draw_key(n)}" if draw_options(n) else ""
         stmts.append(admin_audit.stmt_request(staff_request, "schedule_generate", "schedule",
                                               None, f"{n} teams{draw}"))
     db.execute_all(stmts)
@@ -720,10 +800,78 @@ def _clock(minutes: int) -> str:
     return f"{(h - 1) % 12 + 1}:{m:02d} {'AM' if h % 24 < 12 else 'PM'}"
 
 
+def _event_days():
+    from . import ics
+    try:
+        return ics.days()
+    except Exception:
+        return None
+
+
+def _format_rows(fmt, days, plan, n: int | None) -> list[tuple]:
+    """(day offset, start, end, label, kind, slot) for a format that sets its own clock.
+    Each slot plays on the day of the earliest round in it; a day's slots run
+    back to back from the format's start for that day."""
+    rounds = len({r for r, _a, _b in plan})
+    slots = max(plan.values())
+    earliest: dict[int, int] = {}
+    for (rnd, _a, _b), slot in plan.items():
+        earliest[slot] = min(earliest.get(slot, rnd), rnd)
+    chosen = round_days(days)
+    starts = dict(fmt.day_starts)
+    word = "Round" if slots == rounds else "Block"
+    rows, cursor = [], {}
+    for slot in range(1, slots + 1):
+        off = (chosen.get(earliest[slot], days.group) - days.group).days
+        t = cursor.get(off, starts.get(off, starts.get(0, 13 * 60)))
+        rows.append((off, t, t + fmt.slot_minutes, f"{word} {slot}", "round", slot))
+        cursor[off] = t + fmt.slot_minutes
+    for off in sorted(cursor):
+        first = min(r[1] for r in rows if r[0] == off)
+        rows.append((off, first - 30, first, "Player Check In / Setup", "setup", None))
+    rows += [(b.day, b.start, b.end, b.label, b.kind, None) for b in fmt.blocks]
+    from . import bracket
+    eve = bracket.eve_rows(n)
+    if eve:
+        opens, ends = min(r[0] for r in eve), cursor.get(0)
+        if ends is not None and opens - ends >= 30:
+            rows.append((0, ends, opens, fmt.dinner_label, "break", None))
+        rows += [(0, a, b, label, "playoff", None) for a, b, label in eve]
+    rows.sort(key=lambda r: (r[0], r[1], r[2]))
+    return rows
+
+
+def _timetable(n: int | None = None, plan=None) -> list[tuple]:
+    """Every group-stage timetable row as (day offset, time, label, kind, slot)."""
+    plan = slot_plan(n) if plan is None else plan
+    if not plan:
+        return []
+    days = _event_days()
+    fmt = event_format.current(days)
+    if fmt.day_starts and days is not None:
+        return [(off, f"{_clock(a)} – {_clock(b)}", label, kind, slot)
+                for off, a, b, label, kind, slot in _format_rows(fmt, days, plan, n)]
+    out, k = [], 0
+    for time, label, kind in _default_timetable(plan):
+        k += kind == "round"
+        out.append((0, time, label, kind, k if kind == "round" else None))
+    return out
+
+
 def saturday_timetable(n: int | None = None, plan=None) -> list[tuple[str, str, str]]:
+    """The group stage's timetable rows, every day of it, in order. An edition whose
+    format sets its own clock gets that; any other runs SATURDAY_TIMETABLE sized to the field."""
+    plan = slot_plan(n) if plan is None else plan
+    days = _event_days()
+    fmt = event_format.current(days)
+    if not (fmt.day_starts and days is not None):
+        return _default_timetable(plan)
+    return [(time, label, kind) for _o, time, label, kind, _s in _timetable(n, plan)]
+
+
+def _default_timetable(plan) -> list[tuple[str, str, str]]:
     """SATURDAY_TIMETABLE sized to the field: fewer rounds drop rows; more slots
     than rounds (a field bigger than the venue) start earlier and still end at 9 PM."""
-    plan = slot_plan(n) if plan is None else plan
     slots = max(plan.values())
     rounds_in_table = sum(1 for _t, _l, kind in SATURDAY_TIMETABLE if kind == "round")
     if slots == rounds_in_table:
@@ -754,12 +902,7 @@ def saturday_timetable(n: int | None = None, plan=None) -> list[tuple[str, str, 
 
 def slot_times(n: int | None = None, plan=None) -> dict[int, str]:
     """Time slot number -> its timetable label."""
-    times, k = {}, 0
-    for label_time, _label, kind in saturday_timetable(n, plan):
-        if kind == "round":
-            k += 1
-            times[k] = label_time
-    return times
+    return {slot: time for _o, time, _l, kind, slot in _timetable(n, plan) if kind == "round"}
 
 
 def parse_clock(text) -> int | None:
@@ -815,28 +958,52 @@ def round_days_key(ed: str | None = None) -> str:
     return f"round_days:{ed or edition()}"
 
 
-def round_days(days=None) -> dict[int, _date]:
-    """Staff-set match day per group round, for this edition. A round not named
-    plays on the group day; a date that is no longer one of the event's days
-    reads as unset, so moving the edition's dates cannot strand a round."""
-    from . import ics, seeding
+def _stored_day(value, days) -> _date | None:
+    """A staff pick as stored: a day offset from the group day, or (as older picks
+    were kept) an ISO date. An offset follows the edition when its dates move."""
+    if isinstance(value, int) and not isinstance(value, bool):
+        return days.group + _timedelta(days=value)
     try:
-        days = ics.days() if days is None else days
-        raw = json.loads(seeding.get_setting(round_days_key()) or "{}")
-    except Exception:
+        return _date.fromisoformat(str(value))
+    except ValueError:
+        return None
+
+
+def staff_round_days(days) -> dict[int, _date]:
+    """What staff picked per round for this edition, valid or not."""
+    from . import seeding
+    raw = json.loads(seeding.get_setting(round_days_key()) or "{}")
+    if not isinstance(raw, dict):
         return {}
-    if days is None or not isinstance(raw, dict):
-        return {}
-    allowed = set(days.before) | {days.group}
     out = {}
     for k, v in raw.items():
-        try:
-            d = _date.fromisoformat(str(v))
-        except ValueError:
-            continue
-        if str(k).isdigit() and d in allowed:
+        d = _stored_day(v, days)
+        if str(k).isdigit() and d is not None:
             out[int(k)] = d
     return out
+
+
+def default_round_days(days) -> dict[int, _date]:
+    """The edition format's day for each round it puts off the group day."""
+    fmt = event_format.current(days)
+    return {r: days.group + _timedelta(days=off) for r, off in fmt.round_days}
+
+
+def round_days(days=None) -> dict[int, _date]:
+    """The match day of every group round not on the group day, for this edition:
+    the format's day, unless staff picked another. A day that is no longer one of
+    the event's days reads as unset, so moving the edition's dates cannot strand
+    a round; a pick kept as an offset moves with the dates."""
+    from . import ics
+    try:
+        days = ics.days() if days is None else days
+        if days is None:
+            return {}
+        chosen = {**default_round_days(days), **staff_round_days(days)}
+    except Exception:
+        return {}
+    allowed = set(days.before)
+    return {k: d for k, d in chosen.items() if d in allowed}
 
 
 def round_day(rnd: int, days=None, chosen: dict | None = None) -> _date | None:
@@ -872,17 +1039,33 @@ def round_times(n: int | None = None, plan=None, moved: bool = True) -> dict[int
     return out
 
 
-def display_timetable(plan) -> list[tuple[str, str, str]]:
-    """The live timetable with each moved round's row at its new time."""
+def _display_rows(plan) -> list[tuple]:
     rt = round_times(plan=plan)
     base = round_times(plan=plan, moved=False)
     out = []
-    for time, label, kind in saturday_timetable(plan=plan):
+    for off, time, label, kind, _slot in _timetable(plan=plan):
         rnd = int(label[6:]) if kind == "round" and label[6:].isdigit() and label.startswith("Round ") else None
         if rnd is not None and rt.get(rnd) and rt[rnd] != base.get(rnd):
             time, label = rt[rnd], f"{label} (moved)"
-        out.append((time, label, kind))
+        out.append((off, time, label, kind))
     return out
+
+
+def display_timetable(plan) -> list[tuple[str, str, str]]:
+    """The live timetable with each moved round's row at its new time."""
+    return [(time, label, kind) for _o, time, label, kind in _display_rows(plan)]
+
+
+def timetable_days(plan) -> list[tuple[str | None, list[tuple[str, str, str]]]]:
+    """display_timetable() split by day: [(weekday name, rows)]. One day, or no
+    dates, is a single group with no name."""
+    rows = _display_rows(plan)
+    offs = sorted({r[0] for r in rows})
+    days = _event_days()
+    if len(offs) < 2 or days is None:
+        return [(None, [(t, lab, k) for _o, t, lab, k in rows])]
+    return [(f"{days.group + _timedelta(days=o):%A}",
+             [(t, lab, k) for oo, t, lab, k in rows if oo == o]) for o in offs]
 
 
 def match_time(plan, st, rt, rnd: int, seed_a, seed_b):

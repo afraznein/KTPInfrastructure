@@ -14,6 +14,8 @@
         </div>
       {% elif not pool %}
         <div class="pending-note" id="pool-unset">The map pool has not been announced yet, so there is nothing to vote on.</div>
+      {% elif group_rounds >= pool|length %}
+        <div class="pending-note" id="no-skip">The group stage plays <strong>{{ group_rounds }} rounds</strong> from a {{ pool|length }}-map pool, so every map is played and no map is skipped.</div>
       {% else %}
         <p>The group stage plays <strong>{{ group_rounds }} rounds</strong>, one map each, so one map drops from the rotation.
            Submitting <strong>{{ my_team.name }}</strong>'s ballot — gather your squad's read and name

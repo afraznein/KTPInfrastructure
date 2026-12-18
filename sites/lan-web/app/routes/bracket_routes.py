@@ -80,13 +80,24 @@ def bracket_view(request: Request, echo: dict | None = None, code: int = 200):
                 "win": slot["winner_team_id"] == tid, "tbd": False, "team_id": tid}
 
     meta = bracket.active_by_key()
+    try:
+        from .. import ics
+        event_days = ics.days()
+    except Exception:
+        event_days = None
+
+    def _when(mkey):
+        """The allotted start, with its weekday when it is not the playoff day."""
+        clock = bracket.match_time(mkey)
+        day = bracket.match_day(mkey, event_days) if clock and bracket.day_offset(mkey) else None
+        return f"{day:%A} {clock}" if day else clock
 
     def _match(mkey):
         s = by[mkey]
         return {"top": _comp(s, "a"), "bottom": _comp(s, "b"), "slot": s,
                 "best_of": meta[mkey]["best_of"],
                 "label": meta[mkey]["label"],
-                "time": bracket.match_time(mkey), "map": s.get("map")}
+                "time": _when(mkey), "map": s.get("map")}
 
     # Group the active layout's matches by stage so the championship and
     # consolation render the same regardless of team count.
@@ -123,7 +134,8 @@ def bracket_view(request: Request, echo: dict | None = None, code: int = 200):
              "time": first_matches[0]["time"] if first_matches else None,
              "bo": first_matches[0]["best_of"] if first_matches else 3, "matches": first_matches}
     upper_rounds = [
-        {"title": "Play-in", "bo": 1, "playin": True, "cells": playin_cells,
+        {"title": "Play-in", "bo": playin[0]["best_of"] if playin else 1, "playin": True,
+         "cells": playin_cells,
          "time": playin[0]["time"] if playin else None},
         first,
     ] + [_round(bracket.stage_title(st), by_stage[st]) for st in main_stages[1:]]
@@ -151,6 +163,8 @@ def bracket_view(request: Request, echo: dict | None = None, code: int = 200):
         generated=bool(db_rows),
         n_teams=n, bye_seeds=byes, playin_lo=byes + 1, playin_hi=n,
         playin=playin,
+        playin_bo=playin[0]["best_of"] if playin else 1,
+        playin_when=playin[0]["time"] if playin and bracket.day_offset(playin[0]["slot"]["mkey"]) else None,
         upper_rounds=upper_rounds,
         consolation_rounds=consolation_rounds,
         consolation_tiers=consolation_tiers,

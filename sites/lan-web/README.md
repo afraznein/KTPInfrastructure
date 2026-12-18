@@ -152,7 +152,7 @@ and nothing else about payment). Everything is scoped to `LAN_EDITION`.
   new acceptance.
 - `/registration` and the staff page count seats: confirmed players (accepted
   invites, subs included; waiting invites do not count) against `LAN_SEATS`
-  (default 108, the venue's PCs). Nothing is refused when it fills.
+  (default 90; the seat total on `/admin/terms` wins). Nothing is refused when it fills.
 - Staff get a post in `LAN_REGISTRATION_ALERT_CHANNEL_ID` (default: the feedback
   channel) through the relay when a team registers. Approve and un-approve DM the
   captain through `notify_captains`, which does nothing until
@@ -199,6 +199,25 @@ remove a listing. Same edition scope and the same `LAN_REGISTRATION` switch.
   counting pending invites. Anyone who joins a roster by invite drops off the list.
 - The player's own listing page and the staff view show the same roster history
   as the captain's page. The public list does not, and never asks the league.
+
+## Weekend format
+
+`app/event_format.py` keeps each edition's starting format as data, keyed by
+edition: the number of group rounds, the slot length, which rounds play the day
+before the group day, each day's first start, unofficial timetable blocks (the
+Friday draft tournament) and whether the Play-in moves to the group day's
+evening as a series. Days are offsets from the group day, so moving the
+edition's dates moves the whole weekend. An edition with no entry runs the
+single-day 2026 shape.
+
+Staff change it on `/schedule` (staff only): the round count, slot length and
+each day's first start (`lan_settings` row `event_format:<edition>`); the day
+and start of any one round at that round; the draw on Seeds. The round count is
+locked once group matches are generated. A per-round day pick is stored as days
+from the group day (an older pick may be an ISO date), so it survives a date
+change. The 2027 entry starts at seven rounds of 75 minutes, two on Friday
+evening, the Play-in best of three on Saturday night, and the Fairest
+seven-round draw.
 
 ## Local dev
 

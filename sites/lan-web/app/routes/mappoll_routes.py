@@ -58,6 +58,9 @@ async def mappoll_submit(request: Request):
     _require_field_team(ident)
     form = await request.form()
     skip_map = (form.get("skip_map") or "").strip()
+    if _group_rounds() >= len(mapskip.pool_maps()):
+        return _ballot_page(request, ident, None, "Every map in the pool is played, so there is "
+                            "no map to skip.", 400)
     if skip_map not in mapskip.pool_maps():
         return _ballot_page(request, ident, mapskip.get_team_ballot(ident["team_id"]),
                             "Pick one map from the pool.", 400)

@@ -278,7 +278,7 @@ def test_the_public_counter_never_says_the_seats_are_gone(client, sdb, cfg, rela
 
 def test_the_seat_total_is_config_and_defaults_to_the_venue(monkeypatch):
     monkeypatch.delenv("LAN_SEATS", raising=False)
-    assert config.load().seats == 108
+    assert config.load().seats == 90
     monkeypatch.setenv("LAN_SEATS", "96")
     assert config.load().seats == 96
 

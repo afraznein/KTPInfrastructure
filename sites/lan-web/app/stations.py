@@ -1,7 +1,8 @@
 """Station board data access. Table-missing returns empty (pre-migration safe)."""
 from __future__ import annotations
 
-VENUE_PCS = 108
+# Only a fallback: the seat total staff set on /admin/terms (or LAN_SEATS) wins.
+VENUE_PCS = 90
 PLAYERS_PER_SIDE = 6
 
 
