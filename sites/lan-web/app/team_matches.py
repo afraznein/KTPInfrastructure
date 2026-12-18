@@ -51,6 +51,13 @@ def _row(stage: str, label: str, day, time, m: dict, link: str, order: int) -> d
     }
 
 
+def _playoff_day(days, m: dict):
+    """The playoff day, or the day before for a series the edition plays that evening."""
+    if not days:
+        return None
+    return days.playoffs + _dtm.timedelta(days=m.get("day_offset") or 0)
+
+
 def for_team(team_id: int, staff: bool = False) -> dict:
     """{'next', 'upcoming', 'results', 'sat_hidden', 'sun_hidden'} for one team.
 
@@ -70,7 +77,7 @@ def for_team(team_id: int, staff: bool = False) -> dict:
                       f"schedule#match-{m['id']}" if m.get("id") else "schedule", m["round"])
                  for m in group]
     if not sun_hidden:
-        rows += [_row("Playoffs", m["label"], days.playoffs if days else None, m.get("time"), m,
+        rows += [_row("Playoffs", m["label"], _playoff_day(days, m), m.get("time"), m,
                       f"bracket#bkt-{m['mkey']}" if m.get("mkey") else "bracket", i)
                  for i, m in enumerate(series)]
     rows.sort(key=lambda r: r["_key"])

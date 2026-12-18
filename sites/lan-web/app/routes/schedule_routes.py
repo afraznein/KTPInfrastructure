@@ -52,6 +52,8 @@ def _schedule_view(request: Request, echo: dict | None = None, code: int = 200):
         matches=matches,
         rounds=rounds,
         timetable=sched.display_timetable(plan),
+        timetable_days=sched.timetable_days(plan),
+        format_form=_format_form() if ctx["is_admin"] else None,
         round_times=sched.round_times(plan=plan),
         round_day_names=_round_day_names(),
         event_days=_event_days(),
@@ -84,6 +86,27 @@ def _schedule_view(request: Request, echo: dict | None = None, code: int = 200):
     return templates.TemplateResponse(request, "schedule.html", ctx, status_code=code)
 
 
+
+
+def _format_form() -> dict | None:
+    """What the staff weekend-format form shows: the values in force, and each
+    event day's first start. None when the edition has no dates."""
+    from .. import event_format, ics
+    try:
+        d = ics.days()
+    except Exception:
+        d = None
+    fmt = event_format.for_edition()
+    starts = dict(fmt.day_starts)
+    days = []
+    if d is not None:
+        for day in (*d.before, d.group):
+            off = (day - d.group).days
+            at = starts.get(off)
+            days.append({"off": off, "name": f"{day:%A}",
+                         "start": f"{at // 60:02d}:{at % 60:02d}" if at is not None else ""})
+    return {"rounds": sched.planned_rounds(), "slot": fmt.slot_minutes, "days": days,
+            "rounds_max": event_format.ROUNDS_MAX}
 
 
 def _event_days() -> list:
@@ -353,7 +376,8 @@ async def set_round_time(request: Request):
 @router.post("/admin/schedule/round-day", name="schedule_set_round_day")
 async def set_round_day(request: Request):
     """Staff: put one group round on another event day (a Friday evening, say).
-    The group day itself, or an empty choice, puts it back."""
+    An empty choice puts it back on the day the edition's format gives it. The
+    pick is kept as days from the group day, so it moves with the edition's dates."""
     auth.require_admin(request)
     f = await request.form()
     rnd = parse.as_int(f.get("round"))
@@ -371,16 +395,17 @@ async def set_round_day(request: Request):
     if raw and raw not in allowed:
         return _schedule_back(request, "That is not one of the event's days.", ok=False, rnd=rnd)
     current = sched.round_days(days)
+    defaults = sched.default_round_days(days)
     was = current.get(rnd, days.group)
-    now = allowed[raw] if raw else days.group
-    chosen = dict(current)
-    if now == days.group:
-        chosen.pop(rnd, None)
-    else:
-        chosen[rnd] = now
-    if chosen == current:
+    now = allowed[raw] if raw else defaults.get(rnd, days.group)
+    if now == was:
         return _schedule_back(request, f"Round {rnd} already plays on {now:%A}.", ok=False, rnd=rnd)
-    value = json.dumps({str(k): v.isoformat() for k, v in sorted(chosen.items())})
+    picks = {r: d for r, d in sched.staff_round_days(days).items()
+             if d in allowed.values() and d != defaults.get(r, days.group)}
+    picks.pop(rnd, None)
+    if now != defaults.get(rnd, days.group):
+        picks[rnd] = now
+    value = json.dumps({str(k): (v - days.group).days for k, v in sorted(picks.items())})
     db.execute_all([
         seeding.set_setting_stmt(sched.round_days_key(), value),
         admin_audit.stmt_request(request, "schedule_round_day", f"round:{rnd}",
@@ -389,3 +414,50 @@ async def set_round_day(request: Request):
     return _schedule_back(request, f"Round {rnd} now plays on {now:%A}. Set its start time too "
                                    "if it moves off the timetable; post the change in News if "
                                    "teams need telling.", rnd=rnd)
+
+
+@router.post("/admin/schedule/format", name="schedule_set_format")
+async def set_format(request: Request):
+    """Staff: the edition's round count, slot length and each day's first start.
+    An empty start goes back to the format's own. The round count cannot change
+    once matches are generated, since the drawn rounds would no longer match it."""
+    from .. import event_format, ics
+    auth.require_admin(request)
+    f = await request.form()
+    days = ics.days()
+    rounds = parse.bounded(f.get("group_rounds"), 1, event_format.ROUNDS_MAX)
+    slot = parse.bounded(f.get("slot_minutes"), 30, 180)
+    if rounds is None or slot is None or slot % 15:
+        return _schedule_back(request, f"Rounds must be 1 to {event_format.ROUNDS_MAX}, and a slot "
+                                       "30 to 180 minutes in steps of 15.", ok=False)
+    was = event_format.for_edition()
+    if rounds != sched.planned_rounds() and sched.matches_exist():
+        return _schedule_back(request, "The group matches are already generated. Clear them "
+                                       "before changing the number of rounds.", ok=False)
+    starts = {}
+    for day in ((*days.before, days.group) if days else ()):
+        off = (day - days.group).days
+        raw = (f.get(f"start_{off}") or "").strip()
+        if not raw:
+            continue
+        at = sched.parse_clock(raw)
+        if at is None:
+            return _schedule_back(request, f"{raw[:20]!r} is not a time. Type it as 13:30 or "
+                                           "1:30 PM.", ok=False)
+        starts[str(off)] = at
+    base = event_format.FORMATS.get(edition(), event_format.DEFAULT)
+    value = {}
+    if rounds != (base.group_rounds or sched.GROUP_ROUNDS):
+        value["group_rounds"] = rounds
+    if slot != base.slot_minutes:
+        value["slot_minutes"] = slot
+    own = {str(k): v for k, v in base.day_starts}
+    starts = {k: v for k, v in starts.items() if own.get(k) != v}
+    if starts:
+        value["day_starts"] = starts
+    admin_audit.setting_change(request, "schedule_set_format", event_format.setting_name(edition()),
+                               json.dumps(value, sort_keys=True))
+    now = event_format.for_edition()
+    return _schedule_back(request, f"Weekend format: {now.group_rounds or sched.GROUP_ROUNDS} rounds "
+                                   f"of {now.slot_minutes} minutes (was {was.group_rounds or sched.GROUP_ROUNDS} "
+                                   f"of {was.slot_minutes}). Post the change in News if teams need telling.")

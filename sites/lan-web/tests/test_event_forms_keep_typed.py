@@ -122,7 +122,9 @@ def test_a_map_outside_the_pool_returns_the_ballot_with_the_reason(client, capta
     captain.add("SELECT id, name, tag FROM lan_teams", [{"id": 3, "name": "Mine", "tag": "M"}])
     captain.add("FROM lan_settings", None)
     monkeypatch.setattr(mapskip, "poll_is_open", lambda: True)
-    monkeypatch.setattr(mapskip, "pool_maps", lambda: ["dod_anzio", "dod_flash"])
+    # Seven maps against six rounds, so there is a map to skip.
+    monkeypatch.setattr(mapskip, "pool_maps", lambda: ["dod_anzio", "dod_flash", "dod_a", "dod_b",
+                                                       "dod_c", "dod_d", "dod_e"])
     monkeypatch.setattr(mapskip, "get_team_ballot", lambda tid: "dod_flash")
     r = client.post("/mappoll", data={"skip_map": "dod_nowhere"})
     assert r.status_code == 400 and "Pick one map from the pool" in r.text

@@ -216,59 +216,77 @@ def stage_title(stage: str) -> str:
     return _STAGE_TITLES.get(stage) or f"Round of {stage[1:]}"
 
 
-def _sunday_plan(matches: list[dict], capacity: int):
+TICK = 30  # minutes; the finest step a block can start on
+
+
+def _sunday_plan(matches: list[dict], capacity: int, skip=(), buffer: int = 0,
+                 break_blocks: bool = True):
     """Per-match start times and the block timetable, an hour per map.
 
-    Championship rounds start together; a food break follows the semifinals;
+    Championship rounds start together, `buffer` minutes apart; a food break
+    follows the semifinals, and with break_blocks no match plays through it;
     placement matches take free stations as soon as their feeders finish; the
-    Final runs alone at the end. The day starts at 11 AM, or earlier (never
-    before 8 AM) when the Final would run past 11:30 PM."""
+    Final runs alone at the end. Stages in `skip` were played on an earlier day,
+    so a match they feed may start at once. The day starts at 11 AM, or earlier
+    (never before 8 AM) when the Final would run past 11:30 PM."""
     by = {m["key"]: m for m in matches}
     start, busy = {}, {}
 
-    def take(h, d):
-        for x in range(h, h + d):
+    def dur(m):
+        return 60 * m["best_of"]
+
+    def ticks(t, d):
+        return range(t // TICK, (t + d) // TICK)
+
+    def take(t, d):
+        for x in ticks(t, d):
             busy[x] = busy.get(x, 0) + 1
 
-    def fits(h, d):
-        return all(busy.get(x, 0) < capacity for x in range(h, h + d))
+    def fits(t, d):
+        return all(busy.get(x, 0) < capacity for x in ticks(t, d))
 
     t, rows = 0, []
-    stages = list(dict.fromkeys(m["stage"] for m in matches if m["bracket"] == "upper" and m["key"] != "F"))
-    for stage in stages:
+    stages = list(dict.fromkeys(m["stage"] for m in matches if m["bracket"] == "upper"
+                                and m["key"] != "F" and m["stage"] not in skip))
+    for i, stage in enumerate(stages):
+        if i and buffer:
+            rows.append((t, t + buffer, "Buffer", "break"))
+            t += buffer
         ms = [m for m in matches if m["stage"] == stage]
         d = max(m["best_of"] for m in ms)
         # A round wider than the servers plays in waves; the next round waits for the last.
         for m in ms:
             h = t
-            while not fits(h, m["best_of"]):
-                h += 1
+            while not fits(h, dur(m)):
+                h += 60
             start[m["key"]] = h
-            take(h, m["best_of"])
-        end = max(start[m["key"]] + m["best_of"] for m in ms)
+            take(h, dur(m))
+        end = max(start[m["key"]] + dur(m) for m in ms)
         rows.append((t, end, f"{stage_title(stage)} (BO{d})", "round"))
         t = end
     food = t
-    busy[food] = capacity
-    rows.append((food, food + 1, "Food break", "break"))
+    if break_blocks:
+        for x in ticks(food, 60):
+            busy[x] = capacity
+    rows.append((food, food + 60, "Food break", "break"))
     placed = [m for m in matches if m["bracket"] != "upper"]
     for m in placed:
         feeders = [src.split(":")[1] for src in (m["a"], m["b"]) if not src.startswith("seed:")]
-        h = max((start[f] + by[f]["best_of"] for f in feeders), default=0)
-        while not fits(h, m["best_of"]):
-            h += 1
+        h = max((start[f] + dur(by[f]) for f in feeders if by[f]["stage"] not in skip), default=0)
+        while not fits(h, dur(m)):
+            h += 60
         start[m["key"]] = h
-        take(h, m["best_of"])
+        take(h, dur(m))
     if placed:
         lo = min(start[m["key"]] for m in placed)
-        hi = max(start[m["key"]] + m["best_of"] for m in placed)
+        hi = max(start[m["key"]] + dur(m) for m in placed)
         rows.append((lo, hi, "Placement matches (free stations)", "round"))
     if "F" in by:
-        start["F"] = max(food + 1, max(start[k] + by[k]["best_of"] for k in start))
-        rows.append((start["F"], start["F"] + by["F"]["best_of"], f"Final (BO{by['F']['best_of']})", "round"))
+        start["F"] = max(food + 60, max(start[k] + dur(by[k]) for k in start))
+        rows.append((start["F"], start["F"] + dur(by["F"]), f"Final (BO{by['F']['best_of']})", "round"))
     end = max(r[1] for r in rows)
-    clock0 = max(8 * 60, min(11 * 60, 23 * 60 + 30 - end * 60))
-    at = lambda h: _clock(clock0 + h * 60)  # noqa: E731
+    clock0 = max(8 * 60, min(11 * 60, 23 * 60 + 30 - end))
+    at = lambda m: _clock(clock0 + m)  # noqa: E731
     rows.sort(key=lambda r: (r[0], r[3] != "break"))
     return ({k: at(h) for k, h in start.items()},
             [(f"{at(lo)} – {at(hi)}", label, kind) for lo, hi, label, kind in rows])
@@ -406,21 +424,80 @@ def _retimed(n: int, capacity: int) -> dict:
     return {**LAYOUTS[n], "times": times, "timetable": timetable}
 
 
+def _first_round():
+    from . import event_format
+    return event_format.for_edition().first_round
+
+
+def _has_playin(n: int) -> bool:
+    return n in LAYOUTS or n != 1 << (n.bit_length() - 1)
+
+
 def hand_times(n: int, capacity: int | None = None) -> bool:
     """Whether a hand-built layout keeps its published clock: it does unless it
-    would run more matches at once than there are servers."""
-    return n in LAYOUTS and (capacity is None or capacity >= peak_matches(LAYOUTS[n]))
+    would run more matches at once than there are servers, or the edition plays
+    its Play-in the night before."""
+    return (n in LAYOUTS and _first_round() is None
+            and (capacity is None or capacity >= peak_matches(LAYOUTS[n])))
+
+
+@lru_cache(maxsize=None)
+def _eve_layout(n: int, capacity: int, first, buffer: int) -> dict:
+    """The layout with its Play-in moved to the group day's evening at `first`'s
+    length, and the playoff day timed without it."""
+    base = LAYOUTS[n] if n in LAYOUTS else _generated_layout(n, capacity)
+    matches = [dict(m, best_of=first.best_of) if m["stage"] == "PI" else m for m in base["matches"]]
+    times, timetable = _sunday_plan(matches, capacity, skip=("PI",), buffer=buffer,
+                                    break_blocks=False)
+    playin = [m for m in matches if m["stage"] == "PI"]
+    eve, length = [], 60 * first.best_of
+    for i, m in enumerate(playin):
+        at = first.start + (i // capacity) * length
+        times[m["key"]] = _clock(at)
+        eve.append(at)
+    rows = sorted({(a, a + length) for a in eve})
+    return {**base, "matches": matches, "times": times, "timetable": timetable,
+            "days": {m["key"]: -1 for m in playin},
+            "eve": [(a, b, f"Playoffs: Play-in (BO{first.best_of})") for a, b in rows]}
 
 
 def layout_for(n: int, capacity: int | None = None) -> dict:
     """capacity None is a what-if sized by the edition's seat total; the live field
     passes the edition's servers (stations.capacity())."""
+    from . import event_format
     if capacity is None:
         from . import stations
         capacity = stations.seat_capacity()
+    fmt = event_format.for_edition()
+    if fmt.first_round is not None and _has_playin(n):
+        return _eve_layout(n, capacity, fmt.first_round, fmt.playoff_buffer)
     if n not in LAYOUTS:
         return generated_layout(n, capacity)
     return LAYOUTS[n] if hand_times(n, capacity) else _retimed(n, capacity)
+
+
+def eve_rows(n: int | None = None) -> list[tuple[int, int, str]]:
+    """(start, end, label) for playoff blocks played on the group day's evening;
+    [] unless the edition moves its Play-in there. n None is the live field."""
+    if _first_round() is None:
+        return []
+    if n is None:
+        n, capacity = active_count(), live_capacity()
+        return layout_for(n, capacity).get("eve", [])
+    return layout_for(n).get("eve", []) if MIN_TEAMS <= n <= MAX_TEAMS else []
+
+
+def day_offset(mkey: str, layout: dict | None = None) -> int:
+    """Days from the playoff day this series plays on: -1 for an evening Play-in, else 0."""
+    return (layout or active_layout()).get("days", {}).get(mkey, 0)
+
+
+def match_day(mkey: str, days):
+    """The date a series plays on, or None until the edition has dates."""
+    if days is None:
+        return None
+    import datetime
+    return days.playoffs + datetime.timedelta(days=day_offset(mkey))
 
 
 def live_capacity() -> int:
@@ -461,6 +538,7 @@ def format_facts(n: int | None = None) -> dict:
     n = n if sched.field_ok(n) else 10
     rounds = sched.group_rounds(n)
     playins = n - (1 << (n.bit_length() - 1))
+    first = _first_round()
     return {
         "n": n,
         "rounds": rounds,
@@ -472,7 +550,19 @@ def format_facts(n: int | None = None) -> dict:
         "byes": bye_count(n) if playins else 0,
         "playin_teams": 2 * playins,
         "first_round": first_round_name(n),
+        # The edition may play its Play-in as a series on the group day's evening.
+        "playin_bo": first.best_of if first and playins else 1,
+        "playin_eve": bool(first and playins),
+        "early_rounds": _early_rounds(sched),
     }
+
+
+def _early_rounds(sched) -> list[int]:
+    """Group rounds played before the group day, in order; [] on any failure."""
+    try:
+        return sorted(sched.round_days())
+    except Exception:
+        return []
 
 
 # Merged key->meta across all layouts, for label/best_of lookups by callers that
@@ -915,6 +1005,7 @@ def team_bracket(team_id: int) -> list[dict]:
     """This team's Sunday bracket/placement matches, normalized to us/opponent.
     Already in bracket->stage order from get_bracket()."""
     by = active_by_key()
+    days = active_layout().get("days", {})
     out = []
     for r in get_bracket():
         if team_id not in (r["team_a_id"], r["team_b_id"]):
@@ -935,6 +1026,7 @@ def team_bracket(team_id: int) -> list[dict]:
             "opp_score": r["score_b"] if us_a else r["score_a"],
             "result": result, "station": r["station"], "map": r.get("map"),
             "time": match_time(r["mkey"]), "status": r["status"],
+            "day_offset": days.get(r["mkey"], 0),
             "forfeit": result is not None and r["score_a"] is None and r["score_b"] is None,
         })
     return out

@@ -64,13 +64,13 @@ def _playoff(team_id: int, staff: bool, captain: bool) -> dict | None:
         days = ics.days()
     except Exception:
         days = None
-    day = days.playoffs if days else None
     for r in bracket.get_bracket():
         if team_id not in (r["team_a_id"], r["team_b_id"]) or r["status"] == "final":
             continue
         us_a = r["team_a_id"] == team_id
         opponent = r["b_name"] if us_a else r["a_name"]
         both = bool(r["team_a_id"] and r["team_b_id"])
+        day = bracket.match_day(r["mkey"], days)
         return {"stage": "Playoffs", "label": meta.get(r["mkey"], {}).get("label", r["mkey"]),
                 "opponent": opponent if both else None,
                 "pending": None if both else bracket.source_label(

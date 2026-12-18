@@ -3,8 +3,9 @@
 Times are emitted as floating local time (no TZID) — every attendee is in the
 room, so the venue's wall clock is the right reference. The dates, name and
 venue come from the edition record: group play on the day before the last
-unless staff put a round on an earlier day, playoffs on the last, and any
-earlier day (a Friday) as an all-day entry. With
+unless the edition's format or staff put a round on an earlier day, playoffs on
+the last (an evening Play-in on the day before), and any earlier day (a Friday)
+as an all-day entry. With
 no dates recorded there is no calendar to give, and the feeds say so."""
 from __future__ import annotations
 
@@ -128,7 +129,20 @@ def schedule_feed() -> str | None:
         a, b = _range(slot)
         ev += _event(f"{d.edition}-sun-b{i}", _dt(p, a), _dt(p, b),
                      f"{_day(d.playoffs)} — {name}", d.location)
+    eve = d.playoffs - _dtm.timedelta(days=1)
+    for i, (a, b, name) in enumerate(bkt.eve_rows(), 1):
+        ev += _event(f"{d.edition}-eve-b{i}", _dt(_ymd(eve), _hhmm(a)), _dt(_ymd(eve), _hhmm(b)),
+                     f"{_day(eve)} — {name}", d.location)
+    from . import event_format
+    for i, blk in enumerate(event_format.current(d).blocks, 1):
+        day = d.group + _dtm.timedelta(days=blk.day)
+        ev += _event(f"{d.edition}-block{i}", _dt(_ymd(day), _hhmm(blk.start)),
+                     _dt(_ymd(day), _hhmm(blk.end)), f"{_day(day)} — {blk.label}", d.location)
     return _wrap(f"{_title(d.name)} — Schedule", ev)
+
+
+def _hhmm(minutes: int) -> str:
+    return f"{minutes // 60:02d}:{minutes % 60:02d}"
 
 
 def team_feed(team_id: int, team_name: str) -> str | None:
@@ -164,10 +178,10 @@ def _sat_events(ev: list[str], d: Days, team_id: int, team_name: str) -> None:
 
 
 def _sun_events(ev: list[str], d: Days, team_id: int, team_name: str) -> None:
-    p = _ymd(d.playoffs)
     for m in bkt.team_bracket(team_id):
         if not m.get("time"):
             continue
+        p = _ymd(d.playoffs + _dtm.timedelta(days=m.get("day_offset") or 0))
         start = _to24(m["time"])
         dur = _sun_dur(m.get("best_of"))
         opp = m.get("opponent") or m.get("pending") or "TBD"

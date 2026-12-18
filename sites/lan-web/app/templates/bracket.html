@@ -160,7 +160,7 @@
       <p class="bkt-section-note">Single elimination — one loss ends your run for the title. The Play-in is best-of-one; the championship rounds are best-of-three:
          <b>Play-in 11:00–12:00</b> → <b>Quarterfinals 12:00–3:00</b> → <span class="u-alert">buffer 3:00–3:30</span> → <b>Semifinals 3:30–6:30</b> → <span class="u-alert">🍔 food break 6:30–7:30</span> → <b>Placement finals 7:30–8:30</b> → <b>Final 8:30–11:30</b>.
       {% else %}
-      <p class="bkt-section-note">Single elimination — one loss ends your run for the title. {% if playin %}The Play-in is best-of-one; {% endif %}the championship rounds are best-of-three:
+      <p class="bkt-section-note">Single elimination — one loss ends your run for the title. {% if playin and playin_when %}The Play-in is best-of-{{ 'three' if playin_bo == 3 else playin_bo }}, played {{ playin_when }}; {% elif playin %}The Play-in is best-of-one; {% endif %}the championship rounds are best-of-three:
          {% for time, label, kind in sunday_timetable if not label.startswith('Placement') %}{% if not loop.first %} → {% endif %}{% if kind == 'break' %}<span class="u-alert">{{ label|lower }} {{ time }}</span>{% else %}<b>{{ label }} {{ time }}</b>{% endif %}{% endfor %}.
          {% for time, label, kind in sunday_timetable if label.startswith('Placement') %}Placement matches fill free stations {{ time }}.{% endfor %}
       {% endif %}
@@ -192,7 +192,7 @@
       <div class="bkt-trees">
       <h3>Championship bracket</h3>
       {% set main = upper_rounds[1:] %}
-      <p class="bkt-section-note">{% if playin %}Seeds {{ playin_lo }}–{{ playin_hi }} open in the Play-in — <strong>best-of-one, map decided by live veto from the full pool</strong> (alternating bans, top seed bans first, lower seed picks the side of the map that survives). The {{ playin|length }} winner{{ '' if playin|length == 1 else 's' }} join seeds 1–{{ bye_seeds }} (byes) in the {{ main[0].title }}. {% endif %}From there it's a clean run: {% for r in main %}{{ r.title }}{% if not loop.last %} → {% endif %}{% endfor %}, all BO3. The Final winner takes it all.</p>
+      <p class="bkt-section-note">{% if playin %}Seeds {{ playin_lo }}–{{ playin_hi }} open in the Play-in — {% if playin_bo == 1 %}<strong>best-of-one, map decided by live veto from the full pool</strong> (alternating bans, top seed bans first, lower seed picks the side of the map that survives){% else %}<strong>best-of-{{ 'three' if playin_bo == 3 else playin_bo }}{% if playin_when %}, {{ playin_when }}{% endif %}</strong>, maps by live veto from the full pool{% endif %}. The {{ playin|length }} winner{{ '' if playin|length == 1 else 's' }} join seeds 1–{{ bye_seeds }} (byes) in the {{ main[0].title }}. {% endif %}From there it's a clean run: {% for r in main %}{{ r.title }}{% if not loop.last %} → {% endif %}{% endfor %}, all BO3. The Final winner takes it all.</p>
 
       <style nonce="{{ csp_nonce(request) }}">.bkt-tree.bkt-upper { min-height:{{ [540, tree_rows * 135]|max|int }}px !important; }</style>
       <div class="bkt-tree bkt-upper">

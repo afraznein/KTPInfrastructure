@@ -5,7 +5,7 @@ from dataclasses import replace
 
 import pytest
 
-from app import bracket, config, ics, mapskip, stations, terms, veto
+from app import bracket, config, event_format, ics, mapskip, stations, terms, veto
 from app import schedule as S
 
 D = datetime.date
@@ -16,6 +16,8 @@ def record(fake_db, monkeypatch):
     """Answers the edition-record read with whatever the test sets."""
     monkeypatch.setattr(config, "settings", replace(config.settings, edition="philly-2027",
                                                     edition_name=""))
+    # The record's readers, not the 2027 format (tests/test_lan_2027_format.py covers that).
+    monkeypatch.setattr(event_format, "FORMATS", {})
     row = {c: None for c in terms.EDITION_COLUMNS}
     fake_db.add("FROM lan_editions WHERE edition=%s", lambda p: dict(row))
     monkeypatch.setattr(ics, "_sat_round_times", lambda: {1: ("13:00", "14:00"), 2: ("14:00", "15:00")})
@@ -77,7 +79,7 @@ def test_the_feeds_are_offered_as_subscriptions():
 
 
 # ── servers ──────────────────────────────────────────────────────────────
-@pytest.mark.parametrize("servers,cap", [(None, 9), (5, 5), (40, 9)])
+@pytest.mark.parametrize("servers,cap", [(None, 7), (5, 5), (40, 7)])
 def test_matches_at_once_follow_the_editions_servers_capped_by_pcs(record, servers, cap):
     record["server_count"] = servers
     assert stations.capacity() == cap
@@ -126,4 +128,4 @@ def test_an_unreadable_record_keeps_every_reader_working(fake_db):
     def boom(_p):
         raise RuntimeError("down")
     fake_db.add("FROM lan_editions WHERE edition=%s", boom)
-    assert S.map_pool() == [] and stations.capacity() == 9
+    assert S.map_pool() == [] and stations.capacity() == 7
