@@ -327,12 +327,23 @@ That closed the 14 lan-web rows that carried `SUPERSEDED`: eight by #1216, one b
 #1224. New rows (2): `app/team_matches.py` (#1224) and `tools/strip_photo_exif.py`, which had been
 deployed without a row.
 
+## Rows added by a host read, 2026-12-19
+
+Two scripts installed on 2026-12-17 had no row: `ktp-lan-offsite.sh` with its cron file (#1220, installed
+by `ktp-install` from the merge `e11fbd4c` at about 19:00 ET) and `weekly_outliers.py` (#1199, installed
+by `ktp-install` from `8f6676e5` at 13:32 ET). All three files were hashed read-only with `md5sum`.
+Controls: a nonexistent path under `/usr/local/bin` reported missing, and `/etc/hostname` hashed. Each live
+md5 equals the blob at the last commit to touch its source path, so the rows pin that commit and carry no token.
+
 ## Data server
 
-DRIFT 1, TEMPLATED 1, EXTERNAL 5, MATCH 214 (11 of them RETIRED).
+DRIFT 1, TEMPLATED 1, EXTERNAL 5, MATCH 217 (11 of them RETIRED).
 
 | path | md5 | verdict | source | note |
 |---|---|---|---|---|
+| `/usr/local/bin/ktp-lan-offsite.sh` | `472d881d` | MATCH | `KTPInfrastructure:scripts/ktp-lan-offsite.sh` @ `ca0ff33081` | full md5 `472d881d29d769771c4153f6a6ddb8bd`; root 755; installed by `ktp-install` 2026-12-17 from `e11fbd4c`, read 2026-12-19; LAN uploads to the Storage Box, daily 07:15 |
+| `/etc/cron.d/ktp-lan-offsite` | `ee630299` | MATCH | `KTPInfrastructure:scripts/cron.d/ktp-lan-offsite` @ `ef5e4b93e0` | full md5 `ee63029979928a425d63090abe9e45c2`; root 644; installed with the script above, read 2026-12-19 |
+| `/usr/local/bin/weekly_outliers.py` | `27ec95c4` | MATCH | `KTPInfrastructure:scripts/weekly_outliers.py` @ `9c072ba066` | full md5 `27ec95c4ac22bd10e1fba63e6e3eb6e4`; root 755; installed by `ktp-install` 2026-12-17 from `8f6676e5`, read 2026-12-19; run by `ktp-weekly-outliers.timer` |
 | `/usr/local/bin/ktp-fleet-audit.sh` | `b887c510` | MATCH | `KTPInfrastructure:scripts/ktp-fleet-audit.sh` @ `b38f4b6c1d` | full md5 `b887c5102c64bba5c577c40dd9c662b1`; installed by `ktp-install` 2026-12-01, which ended the DRIFT row this replaced (an em-dash double-encoded in transit) |
 | `/opt/ktp-tier2-runner/curl_smoke.py` | `4f688004` | MATCH | `KTPInfrastructure:scripts/curl_smoke.py` @ `59ad3f93d2` | full md5 `4f688004d8c070e8d589ead2703446ae`; root 644; imports `tests.smoke.rcon` from the runner's `_work` checkout |
 | `/usr/local/bin/ktp-identity-reconcile-fetch.sh` | `ad9a5f53` | MATCH | `KTPInfrastructure:scripts/ktp-identity-reconcile-fetch.sh` @ `8d8fdccf21` | full md5 `ad9a5f53f2d134aad40448ec7735e70c`; root 750; its unit files are versioned in a private repo; reads `GH_TOKEN` from the unit's EnvironmentFile |
