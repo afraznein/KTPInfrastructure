@@ -268,6 +268,7 @@ def admin_rosters(request: Request):
     ctx = common.base_ctx(request, "admin")
     ctx.update(teams=teams, total_players=sum(len(t["players"]) for t in teams),
                stats_edition=edition_name(), roster_max=reg.terms().roster_max,
+               roster_window=reg.roster_status(),
                result=request.session.pop(ROSTERS_RESULT, None))
     return templates.TemplateResponse(request, "admin_rosters.html", ctx)
 

@@ -43,6 +43,20 @@ def test_an_invite_is_refused_while_rosters_are_locked(staff, sdb, field, monkey
         staff.get("/admin/rosters").text
 
 
+def test_the_invite_form_is_replaced_by_a_note_once_rosters_lock(staff, sdb, field, monkeypatch):
+    monkeypatch.setattr(registration, "roster_status",
+                        lambda now=None: {"open": False, "reason": "Rosters are locked."})
+    page = staff.get("/admin/rosters").text
+    assert "/admin/team/invite" not in page and "Make invite link</button>" not in page
+    assert "Rosters are locked. Invite links cannot be accepted now; use Add player instead." in page
+    assert "Add player</button>" in page
+
+
+def test_the_invite_form_shows_while_rosters_are_open(staff, sdb, field, rosters_open):
+    page = staff.get("/admin/rosters").text
+    assert "/admin/team/invite" in page and "Invite links cannot be accepted now" not in page
+
+
 def test_an_invite_is_refused_on_a_full_team(staff, sdb, field, rosters_open, monkeypatch):
     real = registration.terms
     monkeypatch.setattr(registration, "terms", lambda: replace(real(), roster_max=1))

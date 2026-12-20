@@ -97,6 +97,7 @@
           {% if t.used >= roster_max %}<span class="u-fs12 u-alert">This team is at {{ t.used }} of {{ roster_max }}; adding a player puts it at {{ t.used + 1 }} of {{ roster_max }}.</span>{% endif %}
           <span class="u-fs12 u-faint">Staff override: a SteamID typed here is not proven by a Steam sign-in. Use Make invite link for players who sign in themselves.</span>
         </form>
+        {% if roster_window.open %}
         <form method="post" action="{{ url_for('admin_team_invite') }}" class="u-flex u-wrap u-g6 u-aic u-mt8">
           <input type="hidden" name="team_id" value="{{ t.id }}">
           <input name="label" placeholder="who it is for" required maxlength="64" aria-label="Who the invite for {{ t.name }} is for" class="u-w9">
@@ -105,6 +106,9 @@
           <button type="submit">Make invite link</button>
           <span class="u-fs12 u-faint">The player accepts it with their own Steam sign-in, as from the captain. It holds a seat until used or cancelled.</span>
         </form>
+        {% else %}
+        <p class="u-fs12 u-faint u-mt8">{{ roster_window.reason or "Rosters are locked." }} Invite links cannot be accepted now; use Add player instead.</p>
+        {% endif %}
       </details>
       {% endfor %}
 
