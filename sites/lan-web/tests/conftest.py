@@ -101,6 +101,29 @@ def no_real_database(monkeypatch):
     monkeypatch.setattr(db, "_connect", refuse_database)
 
 
+@pytest.fixture(autouse=True)
+def no_real_network(monkeypatch):
+    """The app swallows most network failures, so an unstubbed call is caught at
+    teardown rather than left to the caller. TestClient has its own transport."""
+    import urllib.request
+
+    import httpx
+    reached = []
+
+    def refuse(req, *a, **k):
+        reached.append(str(getattr(req, "full_url", None) or getattr(req, "url", req)))
+        raise OSError("tests/ has no network: stub the call")
+
+    async def refuse_async(self, req):
+        return refuse(req)
+
+    monkeypatch.setattr(urllib.request, "urlopen", refuse)
+    monkeypatch.setattr(httpx.HTTPTransport, "handle_request", lambda self, req: refuse(req))
+    monkeypatch.setattr(httpx.AsyncHTTPTransport, "handle_async_request", refuse_async)
+    yield reached
+    assert not reached, f"a test reached for the network: {reached}"
+
+
 @pytest.fixture
 def fake_db(monkeypatch):
     f = FakeDB()

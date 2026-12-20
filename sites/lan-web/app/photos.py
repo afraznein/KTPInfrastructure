@@ -68,7 +68,7 @@ def image_check(path) -> bool | None:
         return False
 
 
-# Formats that can carry EXIF or XMP and that Pillow writes back faithfully. GIF has neither.
+# Formats that can carry EXIF or XMP and that Pillow writes back faithfully when still.
 _STRIP_FORMATS = {"JPEG", "PNG", "WEBP"}
 _META_KEYS = ("exif", "xmp", "XML:com.adobe.xmp", "comment", "photoshop", "Raw profile type exif")
 
@@ -155,6 +155,115 @@ def _animated_webp_strip(path: Path, write: bool) -> bool:
     return True
 
 
+def _replace_with(path: Path, data: bytes) -> None:
+    tmp = path.with_name(path.name + ".strip")
+    try:
+        tmp.write_bytes(data)
+    except BaseException:
+        tmp.unlink(missing_ok=True)
+        raise
+    tmp.replace(path)
+
+
+_PNG_SIG = b"\x89PNG\r\n\x1a\n"
+# Text chunks carry XMP and free-form notes; tIME is when the file was last edited.
+_PNG_META = (b"eXIf", b"tEXt", b"zTXt", b"iTXt", b"tIME")
+
+
+def _png_chunks(data: bytes) -> list[tuple[bytes, bytes]]:
+    """A PNG's chunks as (type, raw chunk bytes) up to IEND. Raises ValueError on
+    framing it cannot account for, so a malformed file is refused, not guessed at."""
+    if data[:8] != _PNG_SIG:
+        raise ValueError("not a PNG file")
+    out, i = [], 8
+    while True:
+        if i + 12 > len(data):
+            raise ValueError("PNG file is truncated")
+        size = int.from_bytes(data[i:i + 4], "big")
+        end = i + 12 + size
+        if end > len(data):
+            raise ValueError("PNG chunk is truncated")
+        ctype = data[i + 4:i + 8]
+        out.append((ctype, data[i:end]))
+        i = end
+        if ctype == b"IEND":
+            return out
+
+
+def _animated_png_strip(path: Path, write: bool) -> bool:
+    """Drop an APNG's EXIF and text chunks, and anything after IEND, leaving its
+    frames as they are. Refuses (ValueError) a rotated one, as for an animated WebP."""
+    data = path.read_bytes()
+    chunks = _png_chunks(data)
+    kept = b"".join(raw for ct, raw in chunks if ct not in _PNG_META)
+    if len(_PNG_SIG) + len(kept) == len(data):
+        return False
+    if not write:
+        return True
+    for ct, raw in chunks:
+        if ct == b"eXIf" and _webp_orientation(raw[8:-4]) != 1:
+            raise ValueError("a rotated animated PNG cannot be stripped losslessly")
+    _replace_with(path, _PNG_SIG + kept)
+    return True
+
+
+# Application extensions a GIF needs to play as made: looping and its colour profile.
+_GIF_KEEP_APPS = (b"NETSCAPE2.0", b"ANIMEXTS1.0", b"ICCRGBG1012")
+
+
+def _gif_sub_blocks(data: bytes, i: int) -> int:
+    """Index just past a run of GIF data sub-blocks starting at i."""
+    while True:
+        if i >= len(data):
+            raise ValueError("GIF file is truncated")
+        n = data[i]
+        i += 1 + n
+        if n == 0:
+            return i
+
+
+def _gif_strip(path: Path, write: bool) -> bool:
+    """Drop a GIF's comments, any application extension it does not need to play
+    (XMP among them), and anything after its trailer. Frames are copied byte for byte."""
+    data = path.read_bytes()
+    if data[:6] not in (b"GIF87a", b"GIF89a") or len(data) < 13:
+        raise ValueError("not a GIF file")
+    flags = data[10]
+    i = 13 + (3 * 2 ** ((flags & 7) + 1) if flags & 0x80 else 0)
+    out = [data[:i]]
+    while True:
+        if i >= len(data):
+            raise ValueError("GIF file has no trailer")
+        start, kind = i, data[i]
+        if kind == 0x3B:
+            out.append(data[i:i + 1])
+            break
+        if kind == 0x2C:
+            if i + 11 > len(data):
+                raise ValueError("GIF image header is truncated")
+            local = data[i + 9]
+            i += 10 + (3 * 2 ** ((local & 7) + 1) if local & 0x80 else 0) + 1
+            i = _gif_sub_blocks(data, i)
+            out.append(data[start:i])
+        elif kind == 0x21:
+            if i + 2 > len(data):
+                raise ValueError("GIF extension is truncated")
+            label = data[i + 1]
+            i = _gif_sub_blocks(data, i + 2)
+            app_id = data[start + 3:start + 14] if label == 0xFF else b""
+            if label == 0xFE or (label == 0xFF and app_id not in _GIF_KEEP_APPS):
+                continue
+            out.append(data[start:i])
+        else:
+            raise ValueError("GIF block is not one the format defines")
+    stripped = b"".join(out)
+    if stripped == data:
+        return False
+    if write:
+        _replace_with(path, stripped)
+    return True
+
+
 def carries_metadata(path) -> bool | None:
     """Whether strip_metadata would rewrite this file; None if Pillow is missing."""
     try:
@@ -165,6 +274,10 @@ def carries_metadata(path) -> bool | None:
         animated = getattr(im, "n_frames", 1) > 1
         if im.format == "WEBP" and animated:
             return _animated_webp_strip(Path(path), write=False)
+        if im.format == "PNG" and animated:
+            return _animated_png_strip(Path(path), write=False)
+        if im.format == "GIF":
+            return _gif_strip(Path(path), write=False)
         if im.format == "MPO":
             return True
         if im.format not in _STRIP_FORMATS or animated:
@@ -175,10 +288,10 @@ def carries_metadata(path) -> bool | None:
 def strip_metadata(path) -> bool | None:
     """Rewrite the image in place without EXIF, XMP or comments (a phone photo's
     GPS position among them), turning it upright first since the orientation tag
-    goes too. An animated WebP loses its metadata chunks with its frames untouched.
-    An MPO is rewritten as a plain JPEG of its first frame, since every later frame
-    carries its own EXIF. True if rewritten, False if there was nothing to strip or the format is left
-    alone (GIF, other animations), None if Pillow is missing."""
+    goes too. An animated WebP or PNG, and any GIF, loses its metadata chunks or
+    blocks with its frames untouched. An MPO is rewritten as a plain JPEG of its
+    first frame, since every later frame carries its own EXIF. True if rewritten,
+    False if there was nothing to strip, None if Pillow is missing."""
     try:
         from PIL import Image, ImageOps, JpegImagePlugin
     except ImportError:
@@ -190,6 +303,12 @@ def strip_metadata(path) -> bool | None:
         if fmt == "WEBP" and animated:
             im.close()
             return _animated_webp_strip(path, write=True)
+        if fmt == "PNG" and animated:
+            im.close()
+            return _animated_png_strip(path, write=True)
+        if fmt == "GIF":
+            im.close()
+            return _gif_strip(path, write=True)
         if fmt == "MPO":
             im.seek(0)
         elif fmt not in _STRIP_FORMATS or animated:

@@ -232,3 +232,123 @@ def test_the_backfill_warns_when_a_rewritten_file_has_another_hard_link(mpo_back
     assert "000001.jpg had 2 hard links" in out
     assert b"Exif\x00\x00" in other.read_bytes()                     # the other link really is left behind
     assert out.count("warning:") == 1                                 # the clean file draws none
+
+
+# ── animated PNG and GIF ──────────────────────────────────────────────────
+def _apng(orientation=1) -> bytes:
+    """Two frames, with GPS in an eXIf chunk and XMP and a note in text chunks."""
+    from PIL import PngImagePlugin
+    info = PngImagePlugin.PngInfo()
+    info.add_text("Comment", "home address")
+    info.add_itxt("XML:com.adobe.xmp", "<x:xmpmeta/>")
+    buf = io.BytesIO()
+    Image.new("RGB", (40, 20), (200, 10, 10)).save(
+        buf, "PNG", save_all=True, append_images=[Image.new("RGB", (40, 20), (10, 10, 200))],
+        exif=_exif(orientation), pnginfo=info)
+    return buf.getvalue()
+
+
+def _frames(path):
+    with Image.open(path) as im:
+        out = []
+        for i in range(im.n_frames):
+            im.seek(i)
+            out.append(im.convert("RGBA").tobytes())
+        return out
+
+
+def test_the_apng_fixture_is_animated_and_carries_gps(tmp_path):
+    p = tmp_path / "a.png"
+    p.write_bytes(_apng())
+    data = p.read_bytes()
+    assert b"eXIf" in data and b"tEXt" in data and b"iTXt" in data and b"acTL" in data
+    with Image.open(p) as im:
+        assert im.format == "PNG" and im.n_frames == 2 and im.getexif().get_ifd(GPS_IFD)
+
+
+def test_an_apng_loses_its_exif_and_text_and_keeps_every_frame(tmp_path):
+    p = tmp_path / "a.png"
+    p.write_bytes(_apng() + b"trailing bytes")
+    frames = _frames(p)
+    assert photos.carries_metadata(p) is True
+    assert photos.strip_metadata(p) is True
+    data = p.read_bytes()
+    for chunk in (b"eXIf", b"tEXt", b"iTXt", b"zTXt", b"home address", b"trailing bytes"):
+        assert chunk not in data
+    assert data.endswith(b"IEND\xaeB`\x82")
+    with Image.open(p) as im:
+        assert im.n_frames == 2 and dict(im.getexif()) == {} and "exif" not in im.info
+    assert _frames(p) == frames
+    assert photos.carries_metadata(p) is False and photos.strip_metadata(p) is False
+
+
+def test_a_rotated_apng_is_refused_not_published_sideways(tmp_path):
+    p = tmp_path / "a.png"
+    p.write_bytes(_apng(orientation=6))
+    want = p.read_bytes()
+    with pytest.raises(ValueError):
+        photos.strip_metadata(p)
+    assert p.read_bytes() == want and not list(tmp_path.glob("*.strip"))
+
+
+def _gif(animated=True) -> bytes:
+    buf = io.BytesIO()
+    first = Image.new("RGB", (10, 10), (200, 10, 10))
+    if animated:
+        first.save(buf, "GIF", save_all=True, append_images=[Image.new("RGB", (10, 10), (10, 10, 200))],
+                   comment=b"home address", loop=0, duration=100)
+    else:
+        first.save(buf, "GIF", comment=b"home address")
+    data = buf.getvalue()
+    packet = b"<x:xmpmeta/>"
+    xmp = b"\x21\xff\x0bXMP DataXMP" + bytes([len(packet)]) + packet + b"\x00"
+    return data[:-1] + xmp + data[-1:] + b"after the trailer"
+
+
+@pytest.mark.parametrize("animated", [True, False])
+def test_a_gif_loses_its_comment_and_xmp_and_keeps_its_frames_and_loop(tmp_path, animated):
+    p = tmp_path / "g.gif"
+    p.write_bytes(_gif(animated))
+    before = p.read_bytes()
+    assert b"home address" in before and b"XMP DataXMP" in before   # control: the fixture carries them
+    with Image.open(p) as im:
+        assert im.n_frames == (2 if animated else 1)
+    frames = _frames(p)
+    assert photos.carries_metadata(p) is True
+    assert photos.strip_metadata(p) is True
+    data = p.read_bytes()
+    assert b"home address" not in data and b"XMP" not in data and b"after the trailer" not in data
+    assert data.endswith(b";")
+    assert (b"NETSCAPE2.0" in data) == (b"NETSCAPE2.0" in before)
+    assert _frames(p) == frames
+    assert photos.strip_metadata(p) is False
+
+
+def test_a_malformed_gif_is_refused_not_guessed_at(tmp_path):
+    p = tmp_path / "g.gif"
+    p.write_bytes(_gif()[:-40])
+    with pytest.raises(ValueError):
+        photos.strip_metadata(p)
+
+
+@pytest.mark.parametrize("name,body,frames", [("anim.png", _apng, 2), ("anim.gif", _gif, 2)])
+def test_an_animated_upload_is_stored_without_its_metadata(client, fake_db, photo_dir, name, body, frames):
+    _roster(fake_db, IDENT)
+    sign_in(client, PLAYER)
+    r = client.post("/gallery/upload", files={"file": (name, body())}, headers=JSON)
+    assert r.json()["ok"]
+    ext = name.rsplit(".", 1)[1]
+    [stored] = [p for p in photo_dir.iterdir() if p.suffix == f".{ext}" and "-thumb" not in p.name]
+    data = stored.read_bytes()
+    assert b"eXIf" not in data and b"home address" not in data and b"XMP" not in data
+    with Image.open(stored) as im:
+        assert im.n_frames == frames
+
+
+def test_a_rotated_apng_upload_is_refused(client, fake_db, photo_dir):
+    _roster(fake_db, IDENT)
+    sign_in(client, PLAYER)
+    r = client.post("/gallery/upload", files={"file": ("anim.png", _apng(orientation=6))}, headers=JSON)
+    assert r.status_code == 400
+    assert not any(w[0].startswith("INSERT INTO lan_photos") for w in fake_db.writes)
+    assert list(photo_dir.iterdir()) == []
