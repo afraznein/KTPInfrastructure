@@ -2197,12 +2197,13 @@ stock bool:bd_execute_restart(f) {
 	get_user_name(killer, g_bdRestartKillerName,
 		charsmax(g_bdRestartKillerName))
 	get_user_name(victim, vname, charsmax(vname))
-	log_amx("[BD] restart_queue seq=%d flag=%d fname=%s capteam=%d victim=%d vname=%s killer=%d killer_userid=%d kname=%s dist=%.0f count_before=%d count_queued=%d frozen=%d owner_before=%d restart_timer=%.2f round_before=%.2f drained=1",
+	// Two lines because one would outgrow the server console's log buffer.
+	log_amx("[BD] restart_queue seq=%d flag=%d fname=%s capteam=%d victim=%d vname=%s killer=%d killer_userid=%d kname=%s dist=%.0f",
 		g_bdRestartSeq, f, g_bdRestartFlagName, team, victim, vname,
-		killer, g_bdRestartKillerUserid, g_bdRestartKillerName,
-		dist, before, g_bdRestartCountQueued, g_bdRestartFrozenCount,
-		owner, restart_timer,
-		round_before)
+		killer, g_bdRestartKillerUserid, g_bdRestartKillerName, dist)
+	log_amx("[BD] restart_queue_state seq=%d count_before=%d count_queued=%d frozen=%d owner_before=%d restart_timer=%.2f round_before=%.2f drained=1",
+		g_bdRestartSeq, before, g_bdRestartCountQueued,
+		g_bdRestartFrozenCount, owner, restart_timer, round_before)
 
 	if (g_bdRestartCountQueued != before) {
 		g_bdRestartContaminated = true
@@ -2491,11 +2492,13 @@ public bd_restart_finish() {
 	// then drain it. Every relevant cap_break is now before restart_result;
 	// later organic play cannot be mistaken for this candidate.
 	new flushed = bd_flush_stats_capture() ? 1 : 0
-	log_amx("[BD] restart_result seq=%d flag=%d fname=%s killer=%d killer_userid=%d kname=%s rebase=%d completion=%d restart_timer=%.2f round_before=%.2f round_peak=%.2f round_after=%.2f round_limit=%.2f count_before=%d count_queued=%d count_after=%d frozen=%d owner_before=%d owner_after=%d contaminated=%d flushed=%d",
+	log_amx("[BD] restart_result seq=%d flag=%d fname=%s killer=%d killer_userid=%d kname=%s rebase=%d completion=%d restart_timer=%.2f round_before=%.2f",
 		g_bdRestartSeq, g_bdRestartFlag, g_bdRestartFlagName,
 		g_bdRestartKiller, g_bdRestartKillerUserid, g_bdRestartKillerName,
 		g_bdRestartRebased, g_bdRestartClockComplete, g_bdRestartTimerUsed,
-		g_bdRestartRoundBefore, g_bdRestartRoundPeak,
+		g_bdRestartRoundBefore)
+	log_amx("[BD] restart_result_state seq=%d round_peak=%.2f round_after=%.2f round_limit=%.2f count_before=%d count_queued=%d count_after=%d frozen=%d owner_before=%d owner_after=%d contaminated=%d flushed=%d",
+		g_bdRestartSeq, g_bdRestartRoundPeak,
 		g_bdRestartRoundAfter, g_bdRestartRoundLimit,
 		g_bdRestartCountBefore, g_bdRestartCountQueued,
 		g_bdRestartCountAfter, g_bdRestartFrozenCount,
@@ -2950,7 +2953,7 @@ public bd_clean_capture_finish() {
 		bd_clean_abort("stats capture final flush unavailable")
 		return PLUGIN_HANDLED
 	}
-	log_amx("[BD] clean_capture RESULT flag=%d fname=%s capteam=%d owner_before=%d owner_after=%d required=%d isolated=%d roster=%d cappers=%s count_after=%d deaths=%d flushed=%d contaminated=%d",
+	log_amx("[BD] clean_capture RESULT flag=%d fname=%s capteam=%d owner_before=%d owner_after=%d required=%d isolated=%d roster=%d cappers=%s count_after=%d deaths=%d flushed=%d contam=%d",
 		g_bdCleanFlag, g_bdCleanFlagName, g_bdCleanTeam,
 		g_bdCleanOwnerBefore, g_bdCleanOwnerAfter, g_bdCleanRequired,
 		g_bdCleanIsolated, g_bdCleanRosterCount,
