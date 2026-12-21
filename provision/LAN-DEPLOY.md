@@ -80,7 +80,10 @@ The orchestrator runs five phases in order, each idempotent:
    installs lowlatency kernel, applies all KTP sysctls (UDP buffers, RT
    throttling disabled, netdev_budget=1200, etc.), disables apport,
    configures UFW, installs fail2ban. Sets up `ktp-chrt.timer` for CPU
-   pinning + `SCHED_FIFO` priority. Deploys `ktp-fleet-health.sh` cron.
+   pinning + `SCHED_FIFO` priority (the nightly restart reads the same
+   port→CPU map from `/usr/local/bin/ktp-apply-chrt.sh`). Bypasses conntrack
+   for the game ports and, with `ENABLE_DATASERVER=true`, the HLTV ports.
+   Deploys `ktp-fleet-health.sh` cron.
    All the optimization work that gets the public-cloud fleet to clean
    sub-millisecond p99s.
 
