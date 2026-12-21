@@ -30,11 +30,13 @@
 # forever and that's correct. If preprod is retired, its nightly leg stops
 # being scheduled, its marker goes stale, and — left alone — this script would
 # alert on that forever, which is now a false alarm about a lane nobody is
-# running. preprod is now retired in this repo, so the cron file carries
-# KTP_TIER2_WATCH_PREPROD=0; don't repoint KTP_TIER2_MARKER_PREPROD at the main
-# marker instead, that silently makes both checks watch the same file, which has
-# the same blind spot as watching one marker. Note the switch only reaches the
-# job cron launches — see the write gate below for what that costs a hand run.
+# running. preprod is now retired in this repo, so the leg is OFF BY DEFAULT and
+# the cron file's KTP_TIER2_WATCH_PREPROD=0 merely agrees. The default used to be
+# 1, and since cron env lines reach only the job cron launches, every hand run
+# re-engaged the dead leg and reported its frozen marker as a lane that had
+# stopped. Set KTP_TIER2_WATCH_PREPROD=1 if a second lane is ever revived; don't
+# repoint KTP_TIER2_MARKER_PREPROD at the main marker instead, that silently makes
+# both checks watch the same file, which has the same blind spot as one marker.
 #
 # Also watches for runner stack drift vs the fleet (ktp-tier2-stack-drift.py):
 # a stale module stack makes green runs certify an environment that exists
@@ -71,7 +73,7 @@ set -euo pipefail
 
 CONFIG="${KTP_RELAY_CONFIG:-/etc/ktp/discord-relay.conf}"
 MARKER="${KTP_TIER2_MARKER:-/opt/ktp-tier2-runner/tier2-last-run.json}"
-WATCH_PREPROD="${KTP_TIER2_WATCH_PREPROD:-1}"
+WATCH_PREPROD="${KTP_TIER2_WATCH_PREPROD:-0}"
 MARKER_PREPROD="${KTP_TIER2_MARKER_PREPROD:-$(dirname "$MARKER")/tier2-last-run-preprod.json}"
 STATE="${KTP_TIER2_HEARTBEAT_STATE:-/var/lib/ktp-tier2-heartbeat.state}"
 # Every tier-2 runner on this box, as `name:dir[:optional]`. They share one
@@ -106,9 +108,9 @@ CHANNEL_DEFAULT="1498813261263405097"
 # that opts in on its own.
 #
 # The environment is the whole hazard here, not an edge case. Cron env lines reach
-# only the job cron itself launches, so every switch set there — the retired
-# preprod leg below among them — is back at its default in a shell run, and the
-# verdict that re-engaged lane produces is what gets saved. The alerter keys on
+# only the job cron itself launches, so every switch set there is back at its
+# default in a shell run, and the verdict a different environment produces is
+# what would get saved. The alerter keys on
 # TRANSITIONS, so that lands either as a spurious page or, worse, as a stored
 # state the next genuine change reads back as a return to normal.
 under_cron() {
@@ -212,7 +214,7 @@ if [ "$WATCH_PREPROD" = "1" ]; then
     preprod_detail="${preprod_result#*$'\x1f'}"
 else
     preprod_state="ok"
-    preprod_detail="preprod: not watched (KTP_TIER2_WATCH_PREPROD=0)"
+    preprod_detail="preprod: not watched (retired; KTP_TIER2_WATCH_PREPROD=1 re-enables it)"
 fi
 
 # Worst-of drives the headline bucket; both lines always ride in the body

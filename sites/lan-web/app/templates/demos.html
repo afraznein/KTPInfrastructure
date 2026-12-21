@@ -13,6 +13,7 @@
       {% if may_upload %}
       <h3>Upload a demo</h3>
       <form method="post" action="{{ url_for('demo_upload') }}" enctype="multipart/form-data" id="demoform">
+        <input type="hidden" name="edition" value="{{ edition_key() }}">
         <label class="dz" id="dz" for="demofile">
           <input id="demofile" type="file" name="file" accept=".dem,.zip" required hidden>
           <div class="dz-stamp">&#9660; Drop demo here &#9660;</div>

@@ -1178,16 +1178,18 @@ def test_restart_arm_behavior_waits_for_respawn_and_aborts_membership_changes():
 RESTART_QUEUE = (
     "L 08/20/2026 - 12:22:22: [KTPBreakDrive.amxx] [BD] restart_queue "
     "seq=4 flag=1 fname=POINT_BRIDGE capteam=1 victim=2 vname=Lara "
-    "killer=7 killer_userid=7 kname=Master dist=238 count_before=2 "
-    "count_queued=2 frozen=6 owner_before=0 restart_timer=1.00 "
-    "round_before=702.50 drained=1"
+    "killer=7 killer_userid=7 kname=Master dist=238\n"
+    "L 08/20/2026 - 12:22:22: [KTPBreakDrive.amxx] [BD] restart_queue_state "
+    "seq=4 count_before=2 count_queued=2 frozen=6 owner_before=0 "
+    "restart_timer=1.00 round_before=702.50 drained=1"
 )
 RESTART_RESULT = (
     "L 08/20/2026 - 12:22:24: [KTPBreakDrive.amxx] [BD] restart_result "
     "seq=4 flag=1 fname=POINT_BRIDGE killer=7 killer_userid=7 "
     "kname=Master rebase=1 completion=1 restart_timer=1.00 "
-    "round_before=702.50 "
-    "round_peak=1200.80 round_after=1199.98 round_limit=1200.00 "
+    "round_before=702.50\n"
+    "L 08/20/2026 - 12:22:24: [KTPBreakDrive.amxx] [BD] restart_result_state "
+    "seq=4 round_peak=1200.80 round_after=1199.98 round_limit=1200.00 "
     "count_before=2 count_queued=2 count_after=0 frozen=6 owner_before=0 "
     "owner_after=0 contaminated=0 flushed=1"
 )
@@ -1468,7 +1470,7 @@ CLEAN_RESULT = (
     "L 08/28/2026 - 12:22:30: [KTPBreakDrive.amxx] [BD] clean_capture "
     "RESULT flag=1 fname=POINT_BRIDGE capteam=1 owner_before=0 owner_after=1 "
     "required=2 isolated=12 roster=12 cappers=1,2 count_after=0 deaths=0 "
-    "flushed=1 contaminated=0"
+    "flushed=1 contam=0"
 )
 CLEAN_END = (
     "L 08/28/2026 - 12:22:30: [KTPBreakDrive.amxx] [BD] isolation END"
@@ -1504,8 +1506,8 @@ def test_clean_capture_capping_team_death_fails_closed(monkeypatch):
     death = ('L 08/28/2026 - 12:22:25: "Axis<7><0><Axis>" killed '
              '"Mario<1><0><Allies>" with "mp40"')
     contaminated = CLEAN_RESULT.replace(
-        "deaths=0 flushed=1 contaminated=0",
-        "deaths=1 flushed=1 contaminated=1",
+        "deaths=0 flushed=1 contam=0",
+        "deaths=1 flushed=1 contam=1",
     )
     result = _judge_clean_capture(monkeypatch, death, result=contaminated)
 
@@ -1872,6 +1874,20 @@ def test_duplicate_or_missing_restart_result_fails_closed_after_issue():
     missing = bs.BreakDriver._judge_round_restart(RESTART_QUEUE)
     assert missing.status == "not_staged"
     assert missing.extra["restart_issued"] is True
+
+
+def test_a_restart_marker_missing_its_state_half_fails_closed():
+    queue_only, _ = RESTART_QUEUE.split("\n")
+    result_only, _ = RESTART_RESULT.split("\n")
+    for queue, result in ((queue_only, RESTART_RESULT),
+                          (RESTART_QUEUE, result_only)):
+        judged = _judge_restart(queue=queue, result=result)
+        assert judged.status == "not_staged"
+        assert judged.extra["restart_issued"] is True
+        assert "_state" in judged.detail
+    other_seq = RESTART_RESULT.replace(
+        "restart_result_state seq=4", "restart_result_state seq=5")
+    assert _judge_restart(result=other_seq).status == "not_staged"
 
 
 def test_live_restart_timeout_after_queue_is_one_shot(monkeypatch):

@@ -350,7 +350,7 @@ DRAW_OPTIONS_BY_ROUNDS = {
 }
 # By (field, rounds). Where a field has no hand-verified table, its frozen
 # generated draw is the weakest of the three, so another one is the default.
-DEFAULT_DRAW = {(14, 6): "balanced", (14, 7): "fairest"}
+DEFAULT_DRAW = {(14, 6): "fairest", (14, 7): "fairest"}
 DRAW_TITLES = {"locked": "Locked draw", "balanced": "Balanced draw", "fairest": "Fairest draw"}
 FIELD_DRAW_TITLES = {14: {"locked": "Generated draw"}}
 # How the public essay may describe each draw: 'exhaustive' (an exact search
@@ -409,12 +409,16 @@ def sos_field(n: int) -> bool:
     return field_ok(n) and n % 2 == 0 and group_rounds(n) < n - 1
 
 
-@lru_cache(maxsize=None)
 def draw_count(n: int) -> int:
     """Ways to give every seed of an even field group_rounds(n) opponents with no rematch: the
     labelled regular graphs of that degree on n seeds, counted exactly. Ignores
     the round order, which never changes a slate."""
-    k = group_rounds(n)
+    return _draw_count(n, group_rounds(n))
+
+
+# Keyed on the round count too: staff can change it while the app runs.
+@lru_cache(maxsize=None)
+def _draw_count(n: int, k: int) -> int:
 
     @lru_cache(maxsize=None)
     def go(need: tuple[int, ...]) -> int:
@@ -507,7 +511,7 @@ def _draw_note(key: str, st: dict, n: int | None = None) -> str:
         marquee = "All six top-four games are played"
     else:
         marquee = f"{', '.join(st['top4_missing'])} never happen{'s' if len(st['top4_missing']) == 1 else ''}"
-    finale = ", with 1 v 2 closing the day." if st["has_1v2"] else ", and there is no 1 v 2 finale."
+    finale = ", with 1 v 2 in the last round." if st["has_1v2"] else ", and 1 v 2 is not played."
     return f"{lead} {spread} {marquee}{finale}"
 
 
@@ -600,6 +604,7 @@ def strength_of_schedule():
         # alternatives (which are staff-only and must never be published).
         "top4_clashes": stats["top4_clashes"],
         "has_1v2": stats["has_1v2"],
+        "top4_missing": stats["top4_missing"],
         "active_draw": active_draw_key(n) if options else "locked",
         "provenance": draw_provenance(n, active_draw_key(n) if options else "locked"),
         # Field facts, not comparisons: whether an identical slate for all is
@@ -959,14 +964,36 @@ def round_days_key(ed: str | None = None) -> str:
 
 
 def _stored_day(value, days) -> _date | None:
-    """A staff pick as stored: a day offset from the group day, or (as older picks
-    were kept) an ISO date. An offset follows the edition when its dates move."""
-    if isinstance(value, int) and not isinstance(value, bool):
-        return days.group + _timedelta(days=value)
-    try:
-        return _date.fromisoformat(str(value))
-    except ValueError:
-        return None
+    """A staff pick as stored, placed on this edition's days. A pick keeps its
+    weekday when the dates move (a Friday round stays on Friday while the event
+    has one); failing that its offset from the group day. Stored as
+    {"off", "wd"}; older picks are a bare offset or an ISO date."""
+    off = wd = None
+    if isinstance(value, dict):
+        off, wd = value.get("off"), value.get("wd")
+    elif isinstance(value, int):
+        off = value
+    else:
+        try:
+            picked = _date.fromisoformat(str(value))
+        except ValueError:
+            return None
+        if picked in (*days.before, days.group):
+            return picked
+        wd = picked.weekday()
+        off = (picked - days.group).days
+    off = off if isinstance(off, int) and not isinstance(off, bool) else None
+    wd = wd if isinstance(wd, int) and not isinstance(wd, bool) and 0 <= wd <= 6 else None
+    if wd is not None:
+        for d in (*days.before, days.group):
+            if d.weekday() == wd:
+                return d
+    return days.group + _timedelta(days=off) if off is not None else None
+
+
+def stored_pick(d: _date, days) -> dict:
+    """How a pick is kept: its weekday, and its offset for when that day is gone."""
+    return {"off": (d - days.group).days, "wd": d.weekday()}
 
 
 def staff_round_days(days) -> dict[int, _date]:
@@ -981,6 +1008,21 @@ def staff_round_days(days) -> dict[int, _date]:
         if str(k).isdigit() and d is not None:
             out[int(k)] = d
     return out
+
+
+def stranded_round_days(days=None) -> list[int]:
+    """Rounds staff put on a day the edition's dates no longer hold. They play
+    on the format's day until staff set them again, so the schedule page says so."""
+    from . import ics
+    try:
+        days = ics.days() if days is None else days
+        if days is None:
+            return []
+        picks = staff_round_days(days)
+    except Exception:
+        return []
+    event = {*days.before, days.group}
+    return sorted(r for r, d in picks.items() if d not in event)
 
 
 def default_round_days(days) -> dict[int, _date]:

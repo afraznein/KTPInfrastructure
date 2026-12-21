@@ -50,10 +50,10 @@
           <div class="sd-body">
             <span class="sd-what">Lock seeds onto the bracket</span>
             {% if step == 3 and matches_generated %}
-            <p class="sd-waiting">The Saturday matches are already built, so the seeds cannot be recomputed.</p>
+            <p class="sd-waiting">The group matches are already built, so the seeds cannot be recomputed.</p>
             {% elif step == 3 %}
             <form method="post" action="{{ url_for('poll_compute') }}"
-                  data-confirm="Lock these seeds onto the bracket? The Saturday draw is built from them.">
+                  data-confirm="Lock these seeds onto the bracket? The group draw is built from them.">
               <button type="submit" class="btn">Lock seeds</button>
             </form>
             {% endif %}
@@ -125,7 +125,7 @@
       <details class="ev-how sd-hand"{% if seed_error %} open{% endif %}>
         <summary>Set the seeds by hand</summary>
         <p>For when captains did not vote, or staff decide the order. This replaces any locked seeds
-          and is kept in the Staff log. Once the Saturday matches are built, seeds can no longer change.</p>
+          and is kept in the Staff log. Once the group matches are built, seeds can no longer change.</p>
         <form method="post" action="{{ url_for('seeds_set') }}"
               data-confirm="Save these seeds? They replace any seeds already locked.">
           <div class="table-wrap">

@@ -75,7 +75,9 @@ async def demos_upload(
     file: UploadFile = File(...),
     note: str = Form(""),
     match: str = Form(""),
+    edition_key: str = Form("", alias="edition"),
 ):
+    common.require_running_edition(edition_key)
     # The alias is the player's registered roster name, never typed.
     ident = auth.approved_identity(request)
     if not ident:

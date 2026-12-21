@@ -79,7 +79,7 @@ _CLEAN_CAPTURE_RESULT_RE = re.compile(
     r"roster=(?P<roster>\d+) cappers=(?P<cappers>\d+(?:,\d+)*) "
     r"count_after=(?P<count_after>-?\d+) "
     r"deaths=(?P<deaths>\d+) flushed=(?P<flushed>[01]) "
-    r"contaminated=(?P<contaminated>[01])")
+    r"contam=(?P<contaminated>[01])")
 _CANONICAL_FRAG_BEGIN_RE = re.compile(
     r"\[BD\] canonical_frag BEGIN killer=(?P<killer>\d+) "
     r"killer_userid=(?P<killer_userid>\d+) victim=(?P<victim>\d+) "
@@ -113,7 +113,12 @@ _RESTART_QUEUE_RE = re.compile(
     r"victim=(?P<victim>\d+) vname=(?P<victim_name>\S+) "
     r"killer=(?P<killer>\d+) killer_userid=(?P<killer_userid>\d+) "
     r"kname=(?P<killer_name>\S+) "
-    r"dist=(?P<dist>-?\d+) count_before=(?P<count_before>-?\d+) "
+    r"dist=(?P<dist>-?\d+)")
+# Each marker is split across two lines so neither outgrows the console's
+# log buffer; the _STATE half carries the same seq.
+_RESTART_QUEUE_STATE_RE = re.compile(
+    r"\[BD\] restart_queue_state seq=(?P<seq>\d+) "
+    r"count_before=(?P<count_before>-?\d+) "
     r"count_queued=(?P<count_queued>-?\d+) "
     r"frozen=(?P<frozen>\d+) "
     r"owner_before=(?P<owner_before>-?\d+) "
@@ -127,7 +132,9 @@ _RESTART_RESULT_RE = re.compile(
     r"kname=(?P<killer_name>\S+) rebase=(?P<rebase>[01]) "
     r"completion=(?P<completion>[01]) "
     r"restart_timer=(?P<restart_timer>-?\d+(?:\.\d+)?) "
-    r"round_before=(?P<round_before>-?\d+(?:\.\d+)?) "
+    r"round_before=(?P<round_before>-?\d+(?:\.\d+)?)")
+_RESTART_RESULT_STATE_RE = re.compile(
+    r"\[BD\] restart_result_state seq=(?P<seq>\d+) "
     r"round_peak=(?P<round_peak>-?\d+(?:\.\d+)?) "
     r"round_after=(?P<round_after>-?\d+(?:\.\d+)?) "
     r"round_limit=(?P<round_limit>-?\d+(?:\.\d+)?) "
@@ -1177,7 +1184,7 @@ class BreakDriver:
             if queued:
                 seq = queued.group("seq")
                 if any(m.group("seq") == seq
-                       for m in _RESTART_RESULT_RE.finditer(tail)):
+                       for m in _RESTART_RESULT_STATE_RE.finditer(tail)):
                     break
             elif _ABORT_RE.search(tail):
                 s.detail = self._abort_reason(tail) or "restart probe aborted"
@@ -1213,6 +1220,23 @@ class BreakDriver:
             s.extra = {"restart_issued": True, "seq": int(seq)}
             return s
         result = results[0]
+        queue_states = list(_RESTART_QUEUE_STATE_RE.finditer(tail))
+        result_states = list(_RESTART_RESULT_STATE_RE.finditer(tail))
+        qstate = [m for m in queue_states
+                  if m.group("seq") == seq and queued.end() < m.start()
+                  < result.start()]
+        rstate = [m for m in result_states
+                  if m.group("seq") == seq and m.start() > result.end()]
+        if (len(qstate) != 1 or len(queue_states) != 1 or
+                len(rstate) != 1 or len(result_states) != 1):
+            s.detail = (f"expected exactly one restart_queue_state and one "
+                        f"restart_result_state for seq {seq}, found "
+                        f"{len(qstate)}/{len(queue_states)} and "
+                        f"{len(rstate)}/{len(result_states)}")
+            s.extra = {"restart_issued": True, "seq": int(seq)}
+            return s
+        q = {**queued.groupdict(), **qstate[0].groupdict()}
+        r = {**result.groupdict(), **rstate[0].groupdict()}
         window = tail[queued.start():result.start()]
 
         all_breakers = _BREAK_RE.findall(window)
@@ -1224,19 +1248,19 @@ class BreakDriver:
                          if m.group("seq") == seq]
         s.breaks_seen = len(breaks)
 
-        qints = {name: int(queued.group(name)) for name in (
+        qints = {name: int(q[name]) for name in (
             "flag", "killer", "killer_userid", "dist", "count_before",
             "count_queued", "frozen", "owner_before", "drained")}
-        rints = {name: int(result.group(name)) for name in (
+        rints = {name: int(r[name]) for name in (
             "flag", "killer", "killer_userid", "rebase", "completion",
             "count_before", "count_queued", "count_after", "owner_before",
             "owner_after", "frozen", "contaminated", "flushed")}
-        clocks = {name: float(result.group(name)) for name in (
+        clocks = {name: float(r[name]) for name in (
             "restart_timer", "round_before", "round_peak", "round_after",
             "round_limit")}
-        candidate = (queued.group("killer_name"),
-                     queued.group("killer_userid"),
-                     queued.group("flag_name"))
+        candidate = (q["killer_name"],
+                     q["killer_userid"],
+                     q["flag_name"])
         exact = [b for b in breaks
                  if (b["breaker"], b["userid"], b["flag"]) == candidate]
 
@@ -1244,8 +1268,8 @@ class BreakDriver:
             "restart_issued": True,
             "seq": int(seq),
             "flag": qints["flag"],
-            "flag_name": queued.group("flag_name"),
-            "killer": queued.group("killer_name"),
+            "flag_name": q["flag_name"],
+            "killer": q["killer_name"],
             "killer_userid": qints["killer_userid"],
             "breakers": breaks,
             "unparsed_breaks": len(all_breakers) - len(breaks),
@@ -1260,11 +1284,11 @@ class BreakDriver:
                     "count_queued", "frozen", "owner_before")
         mismatched = [name for name in repeated
                       if qints[name] != rints[name]]
-        if (queued.group("flag_name") != result.group("flag_name") or
-                queued.group("killer_name") != result.group("killer_name") or
-                float(queued.group("restart_timer")) !=
+        if (q["flag_name"] != r["flag_name"] or
+                q["killer_name"] != r["killer_name"] or
+                float(q["restart_timer"]) !=
                 clocks["restart_timer"] or
-                float(queued.group("round_before")) != clocks["round_before"]):
+                float(q["round_before"]) != clocks["round_before"]):
             mismatched.append("snapshot")
         if mismatched:
             s.detail = ("restart queue/result identity mismatch: "

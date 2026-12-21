@@ -306,7 +306,11 @@ log_phase "Phase 1: host hardening (provision-gameserver.sh)"
 PROV_FLAGS=(-y --num-servers "$NUM_INSTANCES" --password "$DODSERVER_PASSWORD")
 [ "$ENABLE_NETDATA" != "true" ] && PROV_FLAGS+=(--no-netdata)
 # Co-located HLTV is set up by Phase 4 (provision-lan-dataserver.sh), not by
-# the gameserver script's --with-hltv flag, so we omit --with-hltv here.
+# the gameserver script's --with-hltv flag, so we omit --with-hltv here. Phase 4
+# opens UFW for it but does not bypass conntrack, so ask Phase 1 for that.
+if [ "$ENABLE_DATASERVER" = "true" ]; then
+    PROV_FLAGS+=(--hltv-notrack "$HLTV_BASE_PORT:$((HLTV_BASE_PORT + NUM_INSTANCES - 1))")
+fi
 TIMEZONE="$TIMEZONE" bash "$SCRIPT_DIR/provision-gameserver.sh" "${PROV_FLAGS[@]}"
 
 # dodserver + the GUI user now exist — drop in the convenience helpers/launchers.

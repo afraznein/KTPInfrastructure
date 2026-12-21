@@ -84,6 +84,7 @@ def test_a_photo_that_could_not_be_placed_loses_its_row(client, fake_db, tmp_pat
     monkeypatch.setattr(extras_routes.auth, "is_admin", lambda r: True)
     monkeypatch.setattr(extras_routes.photos, "image_check", lambda p: True)
     monkeypatch.setattr(extras_routes.photos, "strip_metadata", lambda p: False)
+    monkeypatch.setattr(extras_routes.photos, "detected_ext", lambda p: "png")
 
     def full(tmp, final):
         raise OSError("disk full")

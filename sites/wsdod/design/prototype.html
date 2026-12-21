@@ -2771,11 +2771,13 @@ field counts as pushing rather than failing:</span>
       </div>
     </details>
 
-    <!-- The record is finished; the filing isn't. Both forms post to the same
-         backend the LAN site ran, behind the same Discord session as feedback
-         and the ballots. Demos need a roster-linked account and the backend
-         enforces that, so the unlinked state explains it instead of showing a
-         form that would 403. -->
+    <!-- Both forms post to the same backend the LAN site runs, behind the same
+         Discord session as feedback and the ballots. Demos need a roster-linked
+         account and the backend enforces that, so the unlinked state explains it
+         instead of showing a form that would 403. An archive page is built
+         without this block: uploads file into the running edition, so a finished
+         one offers none. -->
+    <!--upload-forms-->
     <h3 class="staffsub">Add to the record</h3>
     <div class="twocol">
       <div class="panel">
@@ -2848,6 +2850,7 @@ field counts as pushing rather than failing:</span>
         </div>
       </div>
     </div>
+    <!--/upload-forms-->
   </section>
 
   <!-- Staff: one line, scoped to the upcoming edition. 2025 and 2026 are finished
@@ -5775,6 +5778,8 @@ if (el25) {
     var fd = new FormData();
     fd.append("file", f);
     opts.fields.forEach(function (kv) { fd.append(kv[0], kv[1]()); });
+    // The server refuses an upload that names a finished edition.
+    if (ED) fd.append("edition", ED);
     btn.disabled = true;
     WS.postFile(opts.url, fd, function (frac) {
       say(st, "work", frac >= 1 ? opts.tail : "Uploading… " + Math.round(frac * 100) + "%");

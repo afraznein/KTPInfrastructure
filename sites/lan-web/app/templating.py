@@ -125,6 +125,7 @@ templates.env.globals["registration_enabled"] = registration_enabled
 templates.env.globals["event_phase"] = event_phase
 templates.env.globals["calendar_ready"] = calendar_ready
 templates.env.globals["edition_name"] = lambda: config.edition_name()
+templates.env.globals["edition_key"] = lambda: config.edition()
 templates.env.globals["is_master_admin"] = auth.is_master_admin
 # The invite the static home page links, so both halves of the site send people to one server.
 templates.env.globals["wsdod_discord"] = "https://discord.gg/bDw2NmEFj2"
