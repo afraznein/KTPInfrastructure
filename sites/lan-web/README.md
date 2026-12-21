@@ -217,7 +217,7 @@ locked once group matches are generated. A per-round day pick is stored as days
 from the group day (an older pick may be an ISO date), so it survives a date
 change. The 2027 entry starts at seven rounds of 75 minutes, two on Friday
 evening, the Play-in best of three on Saturday night, and the Fairest
-seven-round draw.
+seven-round draw. At six rounds the default is the Fairest six-round draw.
 
 ## Local dev
 
