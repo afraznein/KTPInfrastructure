@@ -183,12 +183,13 @@ def test_the_query_selects_halves_by_end_and_counts_them_whole():
 
 # --- kill loss ------------------------------------------------------------------
 
-# server_id, match_id, half, frag-stream emitted, hlstats_Events_Frags rows.
-ATL1_M2_H1 = [1, "1795572626-ATL1", 1, 361, 361]    # positive control: no loss
-ATL1_M2_H2 = [1, "1795572626-ATL1", 2, 354, 353]    # 1 kill lost
-NY5_M2_H1 = [20, "1795572811-NY5", 1, 347, 345]     # 2 kills lost, unflagged
-BACKLOG = [1, "1.3-7246-ATL1", 1, 355, 326]         # 2026-11-11: 29 lost
-SURPLUS = [21, "1795396652-CHI1", 1, 203, 205]      # 2026-11-22: more rows than emitted
+# server_id, match_id, half, frag-stream emitted, match-tagged frag rows,
+# untagged freeze-time rows keyed to the half by producer match and half.
+ATL1_M2_H1 = [1, "1795572626-ATL1", 1, 361, 361, 0]    # positive control: no loss
+ATL1_M2_H2 = [1, "1795572626-ATL1", 2, 354, 353, 0]    # 1 kill lost
+NY5_M2_H1 = [20, "1795572811-NY5", 1, 347, 345, 0]     # 2 kills lost, unflagged
+BACKLOG = [1, "1.3-7246-ATL1", 1, 355, 326, 0]         # 2026-11-11: 29 lost
+SURPLUS = [21, "1795396652-CHI1", 1, 203, 205, 0]      # 2026-11-22: more rows than emitted
 
 
 def _kills(rows, **kw):
@@ -228,7 +229,7 @@ def test_the_unflagged_ny5_loss_is_reported():
 
 def test_three_lost_kills_page():
     """Partner to the warnings above: the ceiling is the gap leg's 2, so 3 pages."""
-    three = [20, "1795572811-NY5", 1, 347, 344]
+    three = [20, "1795572811-NY5", 1, 347, 344, 0]
     findings, warnings, _, _ = _kills([three])
     assert warnings == [] and len(findings) == 1
     assert "KILL LOSS: 1795572811-NY5 h1 on server 20" in findings[0]
@@ -261,6 +262,48 @@ def test_the_kill_query_reads_the_frag_stream_settled_and_by_index():
         "frag rows flush on a 30 s queue, so a just-ended half under-counts"
     assert "f.match_id = h.match_id COLLATE utf8mb4_unicode_ci AND f.half = h.half" in sql
     assert "GROUP BY server_id, match_id, half" in sql
+
+
+# 2026-12-20: freeze-time kills stored with match_id NULL, which the producer counts.
+NY2_H1_FREEZE = [17, "1797800704-NY2", 1, 314, 313, 1]      # all freeze, nothing lost
+ATL1_H2_MIXED = [1, "1797800442-ATL1", 2, 313, 308, 2]      # 3 lost plus 2 freeze
+CHI4_H2_FREEZE = [24, "1.3-7400-CHI4", 2, 300, 285, 15]     # a large freeze count still pages nothing
+
+
+def test_freeze_time_kills_are_not_loss():
+    findings, warnings, info, _ = _kills([NY2_H1_FREEZE])
+    assert findings == [] and warnings == []
+    assert info == ["1797800704-NY2 h1 on server 17: 1 freeze-time kill(s) stored "
+                    "untagged (match_id NULL), counted as stored"]
+
+
+def test_many_freeze_time_kills_are_still_only_context():
+    findings, warnings, info, _ = _kills([CHI4_H2_FREEZE])
+    assert findings == [] and warnings == []
+    assert len(info) == 1 and "15 freeze-time kill(s)" in info[0]
+
+
+def test_real_loss_beside_freeze_kills_counts_only_the_real_loss():
+    findings, warnings, info, _ = _kills([ATL1_H2_MIXED])
+    assert warnings == [] and len(findings) == 1
+    assert "emitted 313 kills and hlstats_Events_Frags holds 310" in findings[0]
+    assert "3 were never stored" in findings[0]
+    assert len(info) == 1 and "2 freeze-time kill(s)" in info[0]
+
+
+def test_real_loss_beside_freeze_kills_warns_below_the_ceiling():
+    mixed = [17, "1797800704-NY2", 2, 330, 328, 1]
+    findings, warnings, _, _ = _kills([mixed])
+    assert findings == [] and len(warnings) == 1
+    assert "330 kill(s) emitted, 329 frag rows, 1 lost" in warnings[0]
+
+
+def test_the_freeze_count_is_a_separate_indexed_subquery():
+    _, _, _, sql = _kills([])
+    assert ("u.producer_match_id = h.match_id COLLATE utf8mb4_unicode_ci "
+            "AND u.producer_half = h.half") in sql
+    assert "u.match_id IS NULL" in sql
+    assert " OR " not in sql.upper(), "the OR form timed out on production"
 
 
 # --- tonight end to end -----------------------------------------------------------

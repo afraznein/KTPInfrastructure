@@ -477,11 +477,18 @@ def check_kill_loss(db: str, since: int, findings: list[str], warnings: list[str
     A resent capture marker cannot restore the kill line itself, and a lost kill
     line need not leave a sequence gap open, so the gap leg misses these. Same
     ceiling as the gap leg: up to warn_max per half warns, more pages.
+
+    A freeze-time kill is stored with match_id NULL on purpose but keeps its producer
+    match and half, so it is found by those and counted as stored, never as lost.
     """
+    # Two subqueries, not an OR: each uses its own index, and the OR form timed out.
     rows = q(db, """
         SELECT h.server_id, h.match_id, h.half, h.emitted,
                (SELECT COUNT(*) FROM hlstats_Events_Frags f
-                 WHERE f.match_id = h.match_id {c} AND f.half = h.half) frags
+                 WHERE f.match_id = h.match_id {c} AND f.half = h.half) frags,
+               (SELECT COUNT(*) FROM hlstats_Events_Frags u
+                 WHERE u.producer_match_id = h.match_id {c} AND u.producer_half = h.half
+                   AND u.match_id IS NULL) freeze
         FROM (SELECT server_id, match_id, half, SUM(emitted) emitted
               FROM ktp_capture_health
               WHERE event_type = '{stream}' AND match_id <> '' AND half > 0
@@ -490,8 +497,12 @@ def check_kill_loss(db: str, since: int, findings: list[str], warnings: list[str
               GROUP BY server_id, match_id, half) h
         ORDER BY h.server_id, h.match_id, h.half
     """.format(c=COLL, stream=KILL_STREAM, since=int(since), settle=SETTLE_MINUTES))
-    for sid, mid, half, emitted, frags in rows:
-        emitted, frags = int(emitted), int(frags)
+    for sid, mid, half, emitted, tagged, freeze in rows:
+        emitted, freeze = int(emitted), int(freeze)
+        frags = int(tagged) + freeze
+        if freeze:
+            info.append("%s h%s on server %s: %d freeze-time kill(s) stored untagged "
+                        "(match_id NULL), counted as stored" % (mid, half, sid, freeze))
         lost = emitted - frags
         if lost < 0:
             info.append("more frag rows than kills emitted: %s h%s on server %s -- %d "
