@@ -12,41 +12,45 @@
       {# Publishes the ACTIVE draw only. The alternative draws and their scores are a
          staff decision and stay staff-side (see the is_admin Options panel) — never
          name them here, and never state this draw's merits by comparison with them. #}
-      <p class="sos-lede">Could Saturday's draw be any fairer? There are
-        <strong>{{ '{:,}'.format(sos.draws) }}</strong> ways to draw this {{ sos.n }}-team field &mdash;
-        each team facing {{ sos.games }} of the other {{ sos.n - 1 }}, no rematches &mdash;
-        {% if sos.provenance == 'exhaustive' %}and every one of them was searched for the most even schedules, with no top-four
-        meeting before Round&nbsp;4.{% elif sos.provenance == 'searched' %}and a computer search through them hunted
-        for the most even schedules, with no top-four meeting before Round&nbsp;4.{% else %}and this one was drawn by
-        the scheduler under the two standing rules, no rematches and no top-four meeting before Round&nbsp;4.{% endif %}
+      <p class="sos-lede">How even is the group draw? A {{ sos.n }}-team field where each team plays
+        {{ sos.games }} of the other {{ sos.n - 1 }}, with no rematches, can be drawn
+        <strong>{{ '{:,}'.format(sos.draws) }}</strong> ways.
+        {% if sos.provenance == 'exhaustive' and sos.active_draw == 'fairest' %}No draw is more even than the one
+        in use, and that is proven, not just the best a search turned up.
+        {% elif sos.provenance == 'exhaustive' %}An exact search went through every one of them, and the draw in
+        use was picked from what it found.
+        {% elif sos.provenance == 'searched' %}A computer search went through a large share of them, and the draw
+        in use is the most even one it found.
+        {% else %}The draw in use is the one the scheduler made on its own.{% endif %}
+        Every draw here follows the same two rules: no rematches, and no game between two of the top four seeds
+        before Round&nbsp;4.
         {% if sos.even_possible == false %}A perfectly even field is provably out of reach: no draw gives all
-        {{ sos.n }} teams an identical slate.
+        {{ sos.n }} teams the same slate.
         {% elif sos.even_possible and sos.even_costs_top4 %}A perfectly even field is possible, every slate exactly
         {{ '%g'|format(sos.mean) }}, but not while keeping every top-four game.
         {% elif sos.even_possible %}A perfectly even field is possible, every slate exactly
         {{ '%g'|format(sos.mean) }}.
-        {% endif %}The draw in use, and how it scores, is set out below.</p>
+        {% endif %}Here is how the draw in use scores.</p>
 
       <div class="sos-callout">
         <h4>The draw, measured</h4>
-        Mean slate strength is fixed at <strong>{{ '%g'|format(sos.mean) }}</strong> for every possible draw &mdash; only the spread moves.
-        {% if sos.min == sos.max %}On this one every team's slate is exactly <strong>{{ sos.min }}</strong>, on a
+        Every possible draw has the same average slate, <strong>{{ '%g'|format(sos.mean) }}</strong>. Only the
+        spread changes.
+        {% if sos.min == sos.max %}In this one every team's slate is exactly <strong>{{ sos.min }}</strong>, on a
         scale that runs from {{ sos.dom_min }} to {{ sos.dom_max }}.
-        {% else %}On this one every team lands between <strong>{{ sos.min }}</strong> and <strong>{{ sos.max }}</strong>:
-        a gap of {{ sos.max - sos.min }} seed-points across the whole field, on a scale that runs from
-        {{ sos.dom_min }} to {{ sos.dom_max }}.{% endif %} Nobody runs a gauntlet and nobody coasts.
-        {% if sos.top4_clashes == 6 and sos.has_1v2 %}
-        Every headline game survives it, too &mdash; all six meetings between the top four seeds are on the card,
-        with 1&nbsp;v&nbsp;2 closing the day.
-        {% elif sos.has_1v2 %}
-        The 1&nbsp;v&nbsp;2 meeting is on the card to close the day.
-        {% else %}
-        The trade is at the top of the board: the very biggest games don't fall out of this draw, and the day
-        has no 1&nbsp;v&nbsp;2 finale.
-        {% endif %}
+        {% else %}In this one every team lands between <strong>{{ sos.min }}</strong> and <strong>{{ sos.max }}</strong>,
+        a gap of {{ sos.max - sos.min }} seed points across the whole field, on a scale that runs from
+        {{ sos.dom_min }} to {{ sos.dom_max }}.{% endif %}
+        {% set words = ['None', 'One', 'Two', 'Three', 'Four', 'Five', 'All six'] %}
+        {{ words[sos.top4_clashes] }}{% if sos.top4_clashes < 6 %} of the six{% endif %} games between the top
+        four seeds are played{% if sos.has_1v2 %}, with 1&nbsp;v&nbsp;2
+        in the last round.{% else %}, and 1&nbsp;v&nbsp;2 is not one of them.{% endif %}
+        {% set miss = sos.top4_missing %}
+        {% if miss %}{{ miss[:-1]|join(', ') ~ ' and ' if miss|length > 1 }}{{ miss[-1] }}
+        {{ 'is' if miss|length == 1 else 'are' }} left out.{% endif %}
       </div>
 
-      <h3>The evidence &mdash; each team's slate</h3>
+      <h3>Each team's slate</h3>
       <div class="sos-wrap">
       <table class="sos-table">
         <thead>
@@ -72,55 +76,54 @@
       </table>
       </div>
       <p class="sos-foot">Mean {{ '%.1f'|format(sos.mean) }} &middot; range {{ sos.min }}&ndash;{{ sos.max }} on a {{ sos.dom_min }}&ndash;{{ sos.dom_max }} scale.
-        The bar reads difficulty &mdash; a fuller bar means a tougher draw (facing lower, stronger seeds) &mdash; and is
-        drawn against the full range of slates a team <em>could</em> have been dealt, so the bars sit close together
-        because the slates genuinely are close together.</p>
+        A fuller bar means a harder slate, against lower and stronger seeds. Each bar is drawn against every slate
+        a team <em>could</em> have been dealt, so when the bars sit close together, the slates really are close.</p>
 
-      <p class="sos-method"><b>Method.</b> Each captain ranked the other {{ sos.n - 1 }} teams (1 = strongest); ballots
-        are weighted by the ranking team's own standing and iterated to a fixed point, so stronger teams' opinions
-        carry more weight (lower score = stronger = better seed). A team's strength of schedule is the sum of its
-        {{ sos.games }} opponents' seed numbers. {% if sos.provenance == 'exhaustive' %}The search scored that figure's spread across all
-        {{ sos.n }} teams for every legal draw &mdash; subject to the two standing rules, no rematches and no top-four
-        meeting before Round&nbsp;4 &mdash; and the draw was picked to hold that spread tight while keeping the games
-        worth showing up for. Chasing the last of the spread means giving up marquee games, and the difference it
-        would make is smaller than a single map can swing in a best-of-one.{% elif sos.provenance == 'searched' %}A
-        computer search scored that figure's spread across all {{ sos.n }} teams over a great many legal draws &mdash;
-        subject to the two standing rules, no rematches and no top-four meeting before Round&nbsp;4 &mdash; and the
-        draw was picked to hold that spread tight while keeping the games worth showing up for. The search did not
-        visit every draw, so this is the best it found rather than a proven best. Chasing the last of the spread
-        means giving up marquee games, and the difference it would make is smaller than a single map can swing in a
-        best-of-one.{% else %}The draw keeps to the two standing rules, no rematches and no top-four meeting before
-        Round&nbsp;4.{% endif %}</p>
+      <p class="sos-method"><b>Method.</b> Each captain ranked the other {{ sos.n - 1 }} teams, 1 being the
+        strongest. Each ballot counts in proportion to the ranking team's own standing, and the sums are recomputed
+        until they settle, so stronger teams' opinions count for more. A lower score means a stronger team and a
+        better seed. A team's strength of schedule is the sum of its {{ sos.games }} opponents' seed numbers, so a
+        lower number is a harder slate.
+        {% if sos.provenance == 'exhaustive' and sos.active_draw == 'fairest' %}No legal draw has a smaller spread
+        of that number across all {{ sos.n }} teams than this one: it is the smallest spread there is.
+        {% elif sos.provenance == 'exhaustive' %}The search scored the spread of that number across all
+        {{ sos.n }} teams for every legal draw, and this draw was picked to keep the spread small while keeping the
+        biggest games.
+        {% elif sos.provenance == 'searched' %}A computer search scored the spread of that number across all
+        {{ sos.n }} teams for a large number of legal draws and kept the most even one it found{% if sos.top4_clashes == 6 %}
+        that still has all six top-four games{% endif %}. It did not visit every draw, so this is the best it found
+        rather than a proven best.
+        {% else %}The draw follows the two rules and nothing more was asked of it.{% endif %}</p>
 
     </div>
   </section>
   {% endif %}
 
   {% if is_admin and sched_options %}
-  {# Staff-only decision panel — never gated by publish; is_admin only. Compares
-     the locked group draw against the two searched alternatives for this field
-     size; the one set active is what "Generate schedule" materializes. #}
+  {# Staff only, never gated by publish. The draw set active here is what
+     "Generate schedule" builds. #}
 
   <section class="chapter" id="sched-decision">
     <header class="chapter-head">
-      <h2 class="chapter-title">Saturday Draw &mdash; Options</h2>
+      <h2 class="chapter-title">Group draw: options</h2>
     </header>
     <div class="chapter-body">
 
       {% set field = sched_options|first %}
       {% set default_opt = sched_options|selectattr('default')|first %}
-      <p class="opt-intro">Three legal draws for the {{ field.n }}-team group stage, teams overlaid on the locked seeds.
-        {% if default_opt.key == 'locked' %}The <strong>locked</strong> draw is the default; the two alternatives came
+      <p class="opt-intro">Three legal draws for the {{ field.n }}-team group stage over {{ field.rounds|length }}
+        rounds, shown on the locked seeds.
+        {% if default_opt.key == 'locked' %}The <strong>locked</strong> draw is the default. The other two came
         out of the fairness search over all {{ '{:,}'.format(field.draws) }} draws.{% else %}The
-        <strong>{{ default_opt.title|lower }}</strong> is the default for a field this size; each option's note says
-        where it came from, out of {{ '{:,}'.format(field.draws) }} possible draws.{% endif %} Every option obeys both standing rules &mdash; no rematches, no
-        top-four meeting before Round&nbsp;4. Set one active below, then run &ldquo;Generate schedule&rdquo; on the
-        Saturday schedule page to materialize it into the bracket.</p>
+        <strong>{{ default_opt.title|lower }}</strong> is the default for a field this size. Each note says
+        where its draw came from, out of {{ '{:,}'.format(field.draws) }} possible draws.{% endif %} Every option
+        follows both rules: no rematches, and no top-four game before Round&nbsp;4. Set one active here, then run
+        &ldquo;Generate schedule&rdquo; on the schedule page to build the matches from it.</p>
 
       {% set active_opt = sched_options|selectattr('current')|first %}
       <p class="opt-active">Currently set to generate: <strong>{{ active_opt.title }}</strong>.
-        {% if matches_generated %}Saturday matches are already generated &mdash; re-run &ldquo;Generate schedule&rdquo;
-        to apply a change.{% else %}No matches are materialized yet, so a change takes effect the next time you
+        {% if matches_generated %}The group matches are already built. Run &ldquo;Generate schedule&rdquo; again
+        to apply a change.{% else %}No matches are built yet, so a change takes effect the next time you
         generate.{% endif %}</p>
 
       <div class="opt-wrap">
@@ -179,7 +182,7 @@
         </div>
       </div>
       {% endfor %}
-      <p class="opt-legend">Bold <b>blue</b> = a top-four seed clash (held to Rounds&nbsp;4&ndash;6 in every option).</p>
+      <p class="opt-legend">Bold <b>blue</b> marks a game between two top-four seeds. Every option holds them to Round&nbsp;4 or later.</p>
 
     </div>
   </section>
