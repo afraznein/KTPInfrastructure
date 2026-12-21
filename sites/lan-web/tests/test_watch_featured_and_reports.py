@@ -73,7 +73,7 @@ def test_featured_rule_by_itself():
 
 def test_the_feed_names_each_servers_number(client, watch):
     servers = client.get("/watch/servers.json").json()["servers"]
-    assert [s["server"] for s in servers] == [1, 2, 3, 4, 5]
+    assert [s["server"] for s in servers] == list(range(1, public.DEFAULT_FEEDS + 1))
 
 
 # ── staff set the pin ─────────────────────────────────────────────────────
