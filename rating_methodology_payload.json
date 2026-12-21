@@ -1,7 +1,7 @@
 {
  "kind": "rating_methodology",
  "method_version": "rating_methodology_v1",
- "generated_at": "2026-12-14T14:01:25+00:00",
+ "generated_at": "2026-12-21T14:01:27+00:00",
  "provisional": true,
  "notice": "All values are refit as matches land and may change week to week. Sample sizes and fit quality are shown so the reader can judge each number.",
  "ktpr_v2": {
@@ -57,7 +57,7 @@
   "min_matches": 3,
   "prediction": {
    "equation": "p_damped = 0.5 + (p − 0.5) · n / (n + k)",
-   "k": 6.0,
+   "k": 2.0,
    "n": "the thinner side's mean matches played",
    "what": "a prediction between two barely-rated sides is pulled toward a coin flip; confidence is earned by evidence, not asserted by the model"
   },
@@ -325,6 +325,10 @@
    }
   }
  },
+ "season": {
+  "number": 10,
+  "starts_on": "2026-09-13"
+ },
  "version_history": [
   {
    "week": 1,
@@ -455,6 +459,16 @@
    "upsets": 0,
    "upsets_pct": 0.0,
    "headline": "106 matches rated, 58% accuracy"
+  },
+  {
+   "week": 15,
+   "date": "2026-12-21",
+   "accuracy_pct": 58.5,
+   "log_loss": 0.6863,
+   "completed_matches": 106,
+   "upsets": 10,
+   "upsets_pct": 9.4,
+   "headline": "106 matches rated, 58% accuracy, 10 upsets"
   }
  ],
  "source_report_count": 87,
