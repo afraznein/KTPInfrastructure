@@ -357,7 +357,7 @@ DRIFT 1, TEMPLATED 1, EXTERNAL 5, MATCH 217 (11 of them RETIRED).
 | `/opt/hud-observer/backend/src/app.ts` | `93f7d7d6` | EXTERNAL | — | KTPHudObserver, maintained upstream by a collaborator; md5 re-read 2026-12-02 (was `b8e5e0c3`), not compared with upstream since |
 | `/opt/ktp-tier2-runner/actions-runner/runsvc.sh` | `54a82414` | EXTERNAL | — | GitHub Actions runner; md5 re-read 2026-12-02 (was `aa5d79f1`) |
 | `/opt/hlstatsx/scripts/selftest-getproperties.pl` | `ef4e9542` | MATCH | `KTPHLStatsX:scripts/selftest-getproperties.pl` @ `7ca69892b4` | an older version than the repo's tip |
-| `/usr/local/bin/ktp-tier2-stack-drift.py` | `3b9d88a6` | MATCH | `KTPInfrastructure:scripts/ktp-tier2-stack-drift.py` @ `4451c81445` | full md5 `3b9d88a6ac4abe927b2d2586646200e6`; installed 2026-12-10 12:41 ET by `ktp-install` from `a461f5e1b3`, read 2026-12-11 |
+| `/usr/local/bin/ktp-tier2-stack-drift.py` | `3b9d88a6` | MATCH | `KTPInfrastructure:scripts/ktp-tier2-stack-drift.py` @ `4451c81445` | full md5 `3b9d88a6ac4abe927b2d2586646200e6`; installed 2026-12-10 12:41 ET by `ktp-install` from `a461f5e1b3`, read 2026-12-11 SUPERSEDED by #1234 until the next install and a read on the host |
 
 <details><summary>161 files match the tip of their source</summary>
 
@@ -470,7 +470,7 @@ DRIFT 1, TEMPLATED 1, EXTERNAL 5, MATCH 217 (11 of them RETIRED).
 - `/opt/support-web/app/hostname.py` `82766609` = `KTPInfrastructure:services/support-poller/app/hostname.py` @ `3e9e398e5d`
 - `/opt/support-web/app/poller.py` `b0d0063a` = `KTPInfrastructure:services/support-poller/app/poller.py` @ `aaff71d112`
 - `/opt/support-web/tools/run_poller.py` `f1f9d466` = `KTPInfrastructure:services/support-poller/tools/run_poller.py` @ `aaff71d112`
-- `/usr/local/bin/amxx_version.py` `14ab2761` = `KTPInfrastructure:scripts/amxx_version.py` @ `fb5615d5a4`
+- `/usr/local/bin/amxx_version.py` `14ab2761` = `KTPInfrastructure:scripts/amxx_version.py` @ `fb5615d5a4` SUPERSEDED by #1234 until the next install and a read on the host
 - `/usr/local/bin/check-hltv-api-drift.py` `7e4840af` = `KTPInfrastructure:scripts/check-hltv-api-drift.py` @ `229b3c339f`
 - `/usr/local/bin/hlstatsx-ingest-monitor.py` `ebf48dfe` = `KTPInfrastructure:scripts/hlstatsx-ingest-monitor.py` @ `c66e0bf2f9` (installed 2026-12-06, read 2026-12-06) SUPERSEDED by #1230 until the next install and a read on the host
 - `/usr/local/bin/hltv-demo-renamer.py` `63096d0a` = `KTPInfrastructure:scripts/hltv-demo-renamer.py` @ `4da22aac7b` (installed 2026-12-10 12:41 ET by `ktp-install` from `a461f5e1b3`, read 2026-12-11)
@@ -511,7 +511,7 @@ DRIFT 1, TEMPLATED 1, EXTERNAL 5, MATCH 217 (11 of them RETIRED).
 - `/usr/local/bin/ktp-spike-digest` `1a053588` = `KTPInfrastructure:scripts/ktp-spike-digest.py` @ `34ad51644c`
 - `/usr/local/bin/ktp-stats-export.py` `0d8cad98` = `KTPInfrastructure:scripts/ktp-stats-export.py` @ `c66e0bf2f9` (installed 2026-12-10 12:41 ET by `ktp-install` from `a461f5e1b3`, read 2026-12-11)
 - `/usr/local/bin/ktp-systemd-alert` `fb0bd766` = `KTPInfrastructure:scripts/ktp-systemd-alert.py` @ `17d086b926` (installed 2026-12-02)
-- `/usr/local/bin/ktp-tier2-heartbeat.sh` `4a0fd711` = `KTPInfrastructure:scripts/ktp-tier2-heartbeat.sh` @ `7d258b8284` (installed 2026-12-10 17:52 ET by `ktp-install` from `4a80d6fd87` (#1149), read 2026-12-11)
+- `/usr/local/bin/ktp-tier2-heartbeat.sh` `4a0fd711` = `KTPInfrastructure:scripts/ktp-tier2-heartbeat.sh` @ `7d258b8284` (installed 2026-12-10 17:52 ET by `ktp-install` from `4a80d6fd87` (#1149), read 2026-12-11) SUPERSEDED by #1234 until the next install and a read on the host
 - `/usr/local/bin/ktp-verify-deploy` `4d0d0759` = `KTPInfrastructure:scripts/ktp-verify-deploy.py` @ `be20af473a` (installed 2026-12-02)
 - `/usr/local/bin/ktp_alert_routing.py` `4f34e4e5` = `KTPInfrastructure:scripts/ktp_alert_routing.py` @ `dd96b8b8c6` (installed 2026-12-11 21:47 ET by `ktp-install` from `4506329c96`, read 2026-12-13; new row)
 - `/usr/local/bin/ktp_fleet_topology.py` `0f5f22a6` = `KTPInfrastructure:scripts/ktp_fleet_topology.py` @ `be20af473a` (new row; installed 2026-12-02)
