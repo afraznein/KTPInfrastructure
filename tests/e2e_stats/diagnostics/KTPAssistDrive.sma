@@ -232,8 +232,8 @@ public on_textmsg(id) {
 // observe. If no real pickup arrives in 8 s, stats_logging's handler is called directly instead
 // ([OW] SYNTHETIC) so the ledger is still tested, and the verdict says the engine half was not.
 // The kill itself is a dispatched TEAMKILL: no frag_context marker, so no expected no-row diagnostic.
-// A must carry its spawn loadout: a respawn while alive that changes class reaches DODX's weapon
-// poll as a pickup, and stats_logging then holds that gun as nobody's, so no line can name A.
+// A's gun must not have reached it as a pickup: after a round restart the primary is handed out at
+// round-live, DODX reports that as one, and stats_logging then holds the gun as nobody's.
 new g_owA, g_owB, g_owWpn, g_owPolls, g_owBits, bool:g_owActive, bool:g_owPicked
 new Float:g_owAOrigin[3], g_owBox, g_owBoxCls[40]
 new Float:g_owADeath[3], g_owRedrops, bool:g_owGodAdded

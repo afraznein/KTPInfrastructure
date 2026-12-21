@@ -10,9 +10,9 @@ on the gun A dropped, logs every `dod_client_weaponpickup` the game fires for B 
 dispatches a teamkill of A by B with A's gun. If the game hands B nothing in 8 s it calls the plugin's
 handler directly (`[OW] SYNTHETIC`), which still tests the ledger but not the game's pickup.
 
-The fixture guards the three ways the bots used to spoil it. A must hold its spawn loadout: a respawn
-while alive that changes class reaches DODX's weapon poll as a pickup, and the ledger then holds the
-new gun as nobody's, so no line can follow. B is in god mode for the window, so enemy fire cannot end
+The fixture guards the three ways the bots used to spoil it. A's gun must not have reached it as a
+pickup: after a round restart the primary is handed out at round-live, DODX reports that as a pickup,
+and the ledger then holds the gun as nobody's, so no line can follow. B is in god mode for the window, so enemy fire cannot end
 it. And if B's drop lands it on another gun that it takes at once, B drops that one too.
 
 Verdicts:
