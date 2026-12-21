@@ -8,7 +8,14 @@ so a tidy baseline can never again out-rank a real three-sigma half.
 from __future__ import annotations
 
 import importlib.util
+import os
 import pathlib
+import re
+import shutil
+import subprocess
+import sys
+
+import pytest
 
 SCRIPT = pathlib.Path(__file__).resolve().parents[2] / "scripts" / "weekly_outliers.py"
 spec = importlib.util.spec_from_file_location("weekly_outliers", SCRIPT)
@@ -371,3 +378,93 @@ def test_report_lists_no_data_halves_apart_and_they_cannot_alert():
     assert "1 player-halves with no data" in text and "p1 m10 h2" in text
     assert "unscored: fewer than" not in text
     assert max((r["score"] for r in [stub] if r["score"] is not None), default=0.0) < 3.0
+
+
+def _null_half(mid, h, pid, steam, end, stats=("NULL", "NULL", "NULL", "NULL")):
+    r = list(_h(mid, h, pid, steam, end))
+    r[10:14] = stats
+    return tuple(r)
+
+
+def test_a_half_whose_stats_are_null_loads_and_is_not_scored(monkeypatch):
+    # 1.3-7538-NY3 h1: every player's kills/deaths/headshots/damage NULL, and int('NULL')
+    # killed the whole run before any report was written.
+    halves = HALVES + [_null_half("ny3", 1, 1, "1:111", "2026-12-18 16:00:00"),
+                       _null_half("ny3", 2, 1, "1:111", "2026-12-18 16:30:00", ("4", "NULL", "1", "500"))]
+    monkeypatch.setattr(wo, "q", FakeDb(halves, DETAIL + [("f", "ny3", "1", "STEAM_0:1:111", "50", "20", "10")]))
+    rows = wo.load("hlstatsx", "2026-09-13")
+    by = {(r["match_id"], r["half"]): r for r in rows}
+    assert by[("ny3", 1)]["stats_missing"] and by[("ny3", 1)]["kills"] == 0
+    assert by[("ny3", 2)]["stats_missing"]   # one NULL count is as unknowable as four
+    assert not by[("old", 1)]["stats_missing"]
+    wo.zscores(rows, min_prior=1)
+    assert by[("ny3", 1)]["no_data"] and by[("ny3", 1)]["score"] is None  # shots alone do not rescue it
+    assert by[("ny3", 2)]["no_data"] and not by[("old", 1)]["no_data"]
+
+
+def test_count_reads_mysql_null_as_missing():
+    assert wo.count("NULL") == 0 and wo.count("") == 0 and wo.count("7") == 7
+    with pytest.raises(ValueError):
+        wo.count("seven")
+
+
+@pytest.mark.parametrize("boom", [ValueError("invalid literal for int(): 'NULL'"),
+                                  SystemExit("mysql failed (1): gone away")])
+def test_a_crash_exits_3_not_the_alert_exit(monkeypatch, capsys, boom):
+    def main():
+        raise boom
+    monkeypatch.setattr(wo, "main", main)
+    assert wo.run() == wo.CRASH == 3
+    assert "FAILED (exit 3)" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("rc", [0, 1, 2])
+def test_designed_exits_pass_through(monkeypatch, rc):
+    monkeypatch.setattr(wo, "main", lambda: rc)
+    assert wo.run() == rc
+
+
+def test_argparse_usage_exit_is_not_rewritten(monkeypatch):
+    monkeypatch.setattr(sys, "argv", ["weekly_outliers.py", "--no-such-flag"])
+    with pytest.raises(SystemExit) as e:
+        wo.run()
+    assert e.value.code == 2
+
+
+UNIT = SCRIPT.parent / "systemd" / "ktp-weekly-outliers.service"
+
+
+def _exec_script(tmp_path, stub_body):
+    """The unit's ExecStart shell body, pointed at a temp dir and a stub for the script."""
+    line = next(l for l in UNIT.read_text(encoding="utf-8").splitlines() if l.startswith("ExecStart="))
+    body = re.search(r"/bin/sh -c '(.*)'$", line).group(1).replace("%%", "%")
+    assert body.count("/var/lib/ktp-weekly-outliers") == 1 and body.count("/usr/local/bin/weekly_outliers.py") == 1
+    stub = tmp_path / "stub.sh"
+    stub.write_bytes(("#!/bin/sh\n" + stub_body + "\n").encode())
+    stub.chmod(0o755)
+    return body.replace("/var/lib/ktp-weekly-outliers", str(tmp_path)).replace("/usr/local/bin/weekly_outliers.py", str(stub))
+
+
+needs_posix = pytest.mark.skipif(os.name != "posix" or not shutil.which("stat"), reason="runs the unit's /bin/sh body")
+
+
+@needs_posix
+@pytest.mark.parametrize("rc,writes,dated", [
+    (1, True, True), (0, True, True),
+    (1, False, False),   # a traceback the script never caught: exit 1, latest.md is last week's
+    (3, False, False), (2, False, False), (3, True, False),
+])
+def test_unit_dates_latest_md_only_when_this_run_wrote_it(tmp_path, rc, writes, dated):
+    stale = tmp_path / "latest.md"
+    stale.write_text("last week\n")
+    old = 1_700_000_000
+    os.utime(stale, (old, old))
+    stub = (f'echo this week > "{stale}"\n' if writes else "") + f"exit {rc}"
+    p = subprocess.run(["/bin/sh", "-c", _exec_script(tmp_path, stub)], capture_output=True, text=True)
+    assert p.returncode == rc
+    weeks = list(tmp_path.glob("week-*.md"))
+    assert bool(weeks) == dated, (weeks, p.stderr)
+    if dated:
+        assert weeks[0].read_text() == "this week\n"
+    elif rc in (0, 1):
+        assert "predates this run" in p.stderr
