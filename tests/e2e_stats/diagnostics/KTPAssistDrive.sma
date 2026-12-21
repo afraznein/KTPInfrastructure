@@ -232,8 +232,15 @@ public on_textmsg(id) {
 // observe. If no real pickup arrives in 8 s, stats_logging's handler is called directly instead
 // ([OW] SYNTHETIC) so the ledger is still tested, and the verdict says the engine half was not.
 // The kill itself is a dispatched TEAMKILL: no frag_context marker, so no expected no-row diagnostic.
+// A must carry its spawn loadout: a respawn while alive that changes class reaches DODX's weapon
+// poll as a pickup, and stats_logging then holds that gun as nobody's, so no line can name A.
 new g_owA, g_owB, g_owWpn, g_owPolls, g_owBits, bool:g_owActive, bool:g_owPicked
 new Float:g_owAOrigin[3], g_owBox, g_owBoxCls[40]
+new Float:g_owADeath[3], g_owRedrops, bool:g_owGodAdded
+// Guns each player received through dod_client_weaponpickup since its last dod_client_spawn,
+// read from the same two forwards, in the same order, as stats_logging's ledger.
+new g_owLifePick[33], Float:g_owSpawnAt[33]
+#define OW_MAX_REDROPS 2
 
 stock bool:ow_is_primary(w) {
 	switch (w) {
@@ -315,14 +322,45 @@ stock ow_put_b_on_gun() {
 	dodx_set_user_origin(g_owB, g_owAOrigin)
 }
 
+public dod_client_spawn(id) {
+	if (id < 1 || id > 32)
+		return
+	g_owLifePick[id] = 0
+	g_owSpawnAt[id] = get_gametime()
+}
+
+// Enemy fire must not end B's turn mid-window; only a flag this drive set is cleared again.
+stock ow_shield_b(bool:on) {
+	if (!g_owB || !is_user_connected(g_owB))
+		return
+	new flags = get_entvar(g_owB, var_flags)
+	if (on) {
+		g_owGodAdded = !(flags & FL_GODMODE)
+		set_entvar(g_owB, var_flags, flags | FL_GODMODE)
+	} else if (g_owGodAdded) {
+		g_owGodAdded = false
+		set_entvar(g_owB, var_flags, flags & ~FL_GODMODE)
+	}
+}
+
+stock ow_end_window() {
+	ow_shield_b(false)
+	g_owActive = false
+}
+
 public cmd_own_weapon() {
 	new players[32], num
 	get_players(players, num, "a")
 	g_owA = g_owB = 0
+	new skipped = 0
 	for (new i = 0; i < num && !g_owB; i++) {
 		new wa = ow_primary(players[i]), t = get_user_team(players[i])
 		if (!wa || (t != 1 && t != 2))
 			continue
+		if (g_owLifePick[players[i]] & (1 << wa)) {
+			skipped++
+			continue
+		}
 		for (new j = 0; j < num; j++) {
 			new wb = ow_primary(players[j])
 			if (j != i && get_user_team(players[j]) == t && wb && wb != wa) {
@@ -334,7 +372,7 @@ public cmd_own_weapon() {
 		}
 	}
 	if (!g_owB) {
-		log_amx("[OW] ABORT need two live teammates carrying different primaries")
+		log_amx("[OW] ABORT need two live teammates carrying different primaries, A on its spawn loadout (%d skipped)", skipped)
 		return PLUGIN_HANDLED
 	}
 	new aname[32], bname[32], wname[32]
@@ -342,25 +380,24 @@ public cmd_own_weapon() {
 	get_user_name(g_owB, bname, charsmax(bname))
 	xmod_get_wpnlogname(g_owWpn, wname, charsmax(wname))
 	log_amx("[OW] BEGIN a=%d aname=%s b=%d bname=%s wpn=%s", g_owA, aname, g_owB, bname, wname)
+	if (skipped)
+		log_amx("[OW] SKIPPED %d teammate(s) holding a picked-up primary", skipped)
 	g_owActive = true
 	g_owPicked = false
+	g_owRedrops = 0
+	ow_shield_b(true)
+	// stats_logging grounds A's gun at A's origin inside the death forward, so this is its claim centre.
+	dodx_get_user_origin(g_owA, g_owADeath)
 	user_kill(g_owA)
 	set_task(0.3, "ow_drop", 77302)
 	return PLUGIN_HANDLED
 }
 
-public ow_drop() {
-	if (!is_user_connected(g_owA) || !is_user_connected(g_owB) || !dodx_get_user_origin(g_owA, g_owAOrigin)) {
-		g_owActive = false
-		log_amx("[OW] ABORT a or b left")
-		return
-	}
+stock ow_press_drop() {
 	// dod.so's drop takes the entity classname; DODX's log name is its suffix.
 	new cls[40], logname[32]
 	xmod_get_wpnlogname(ow_primary(g_owB), logname, charsmax(logname))
 	formatex(cls, charsmax(cls), "weapon_%s", logname)
-	// Before B's drop, so B's own gun cannot be the one found.
-	g_owBox = ow_find_box()
 	g_owBits = ow_bits(g_owB)
 	log_amx("[OW] DROP b=%d bits_before=%d cls=%s", g_owB, g_owBits, cls)
 	// Extension mode has no Cmd_Argv override, so dod.so reads the engine's last tokenized line,
@@ -371,8 +408,28 @@ public ow_drop() {
 	set_task(0.5, "ow_touch", 77302)
 }
 
+public ow_drop() {
+	if (!is_user_connected(g_owA) || !is_user_connected(g_owB) || !dodx_get_user_origin(g_owA, g_owAOrigin)) {
+		ow_end_window()
+		log_amx("[OW] ABORT a or b left")
+		return
+	}
+	// Before B's drop, so B's own gun cannot be the one found.
+	g_owBox = ow_find_box()
+	ow_press_drop()
+}
+
 public ow_touch() {
 	log_amx("[OW] DROPPED b=%d bits_after=%d", g_owB, ow_bits(g_owB))
+	// B can land on a gun already lying where it stood and take it at once; holding one, it
+	// cannot take A's, so let go of that one too.
+	new held = ow_primary(g_owB)
+	if (held && held != g_owWpn && g_owRedrops < OW_MAX_REDROPS && is_user_alive(g_owB)) {
+		g_owRedrops++
+		log_amx("[OW] REDROP b=%d held=%d", g_owB, held)
+		ow_press_drop()
+		return
+	}
 	ow_put_b_on_gun()
 	new Float:at[3]
 	dodx_get_user_origin(g_owB, at)
@@ -406,14 +463,23 @@ public ow_poll() {
 	}
 	dodx_test_dispatch_client_death(g_owB, g_owA, g_owWpn, 2, 1)
 	ad_flush_stats_capture()
-	g_owActive = false
+	ow_end_window()
 	log_amx("[OW] END mode=%s", g_owPicked ? "real" : "synthetic")
 }
 
 public dod_client_weaponpickup(id, weapon, value) {
+	if (id < 1 || id > 32)
+		return
+	if (value && weapon >= 1 && weapon < 32) {
+		g_owLifePick[id] |= (1 << weapon)
+		if (ow_is_primary(weapon))
+			log_amx("[OW] PICK id=%d wpn=%d since_spawn=%.2f", id, weapon, get_gametime() - g_owSpawnAt[id])
+	}
 	if (!g_owActive || id != g_owB)
 		return
-	log_amx("[OW] FWD id=%d wpn=%d value=%d", id, weapon, value)
+	new Float:at[3]
+	dodx_get_user_origin(id, at)
+	log_amx("[OW] FWD id=%d wpn=%d value=%d from_death=%.0f", id, weapon, value, get_distance_f(at, g_owADeath))
 	if (value && weapon == g_owWpn)
 		g_owPicked = true
 }

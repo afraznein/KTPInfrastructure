@@ -39,3 +39,23 @@ def test_abort_is_not_exercised():
 
 def test_incomplete_window_is_a_pipeline_failure():
     assert ow.judge(BEGIN)["status"] == "pipeline"
+
+
+def test_a_gun_beyond_the_claim_radius_is_named_in_the_failure():
+    v = ow.judge(body("[OW] FWD id=5 wpn=6 value=0 from_death=900", "[OW] FWD id=5 wpn=10 value=1 from_death=263"))
+    assert v["status"] == "pipeline" and "263 units" in v["detail"], v
+
+
+def test_a_pickup_inside_the_radius_adds_no_distance_claim():
+    v = ow.judge(body("[OW] FWD id=5 wpn=10 value=1 from_death=79"))
+    assert v["status"] == "pipeline" and v["detail"] == "expected one own_weapon_kill line, saw 0", v
+
+
+def test_distance_suffix_still_counts_as_a_real_pickup_forward():
+    v = ow.judge(body("[OW] FWD id=5 wpn=10 value=1 from_death=79", LINE))
+    assert v["status"] == "ok", v
+
+
+def test_a_skipped_teammate_abort_is_not_exercised():
+    v = ow.judge("[OW] ABORT need two live teammates carrying different primaries, A on its spawn loadout (2 skipped)\n")
+    assert v["status"] == "not_exercised" and "spawn loadout" in v["detail"]

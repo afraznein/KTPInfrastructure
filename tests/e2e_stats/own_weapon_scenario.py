@@ -10,6 +10,11 @@ on the gun A dropped, logs every `dod_client_weaponpickup` the game fires for B 
 dispatches a teamkill of A by B with A's gun. If the game hands B nothing in 8 s it calls the plugin's
 handler directly (`[OW] SYNTHETIC`), which still tests the ledger but not the game's pickup.
 
+The fixture guards the three ways the bots used to spoil it. A must hold its spawn loadout: a respawn
+while alive that changes class reaches DODX's weapon poll as a pickup, and the ledger then holds the
+new gun as nobody's, so no line can follow. B is in god mode for the window, so enemy fire cannot end
+it. And if B's drop lands it on another gun that it takes at once, B drops that one too.
+
 Verdicts:
   ok              the game's own pickup reached the forward and exactly one own_weapon_kill names B, A
                   and A's gun
@@ -27,6 +32,9 @@ CODE = "own_weapon_kill_scenario"
 _BEGIN = re.compile(r"\[OW\] BEGIN a=\d+ aname=(\S+) b=\d+ bname=(\S+) wpn=(\S+)")
 _END = re.compile(r"\[OW\] END mode=(real|synthetic)")
 _ABORT = "[OW] ABORT"
+# stats_logging's KSC_GUN_CLAIM_RADIUS: a pickup farther than this from the drop claims nothing.
+CLAIM_RADIUS = 256
+_PICKUP_DIST = re.compile(r"\[OW\] FWD id=\d+ wpn=\d+ value=1 from_death=(\d+)")
 _LINE = re.compile(r'"([^"<]*)<\d+><[^>]*><[^>]*>" triggered "own_weapon_kill" against '
                    r'"([^"<]*)<\d+><[^>]*><[^>]*>" with "([^"]+)"')
 
@@ -41,7 +49,12 @@ def judge(body: str) -> dict:
     aname, bname, wpn = begin.groups()
     lines = _LINE.findall(body)
     if len(lines) != 1:
-        return {"code": CODE, "status": "pipeline", "detail": f"expected one own_weapon_kill line, saw {len(lines)}"}
+        detail = f"expected one own_weapon_kill line, saw {len(lines)}"
+        far = [int(d) for d in _PICKUP_DIST.findall(body) if int(d) > CLAIM_RADIUS]
+        if not lines and far:
+            detail += (f"; B took the gun {far[-1]} units from where A died, outside the ledger's "
+                       f"{CLAIM_RADIUS}-unit claim radius")
+        return {"code": CODE, "status": "pipeline", "detail": detail}
     if lines[0] != (bname, aname, wpn):
         return {"code": CODE, "status": "pipeline",
                 "detail": f"own_weapon_kill names {lines[0][0]} -> {lines[0][1]} with {lines[0][2]}, "
