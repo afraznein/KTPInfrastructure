@@ -25,10 +25,15 @@ the door is closed through its own return (`ktp_dd_close`) and must read closed,
 not turning, on two polls in a row.
 
 What the game reads from the bot is not its exact yaw but which side of the hinge-to-bot line
-it faces (DoorGoUp's cross product), so a leg is judged on that side. The drive cannot set the
-yaw (new_bot writes it every frame, before the door moves): new_bot turns a bot toward its next
-waypoint, and which way that is at the placed spot changes with the bot's goal, not its team.
-A sample on the wrong side makes the leg `not_exercised`, and such a leg is driven again.
+it faces (DoorGoUp's cross product), so a leg is judged on that side. new_bot turns its bot toward
+the next waypoint before every move, and which way that is changes with the bot's goal, so a yaw
+written once lasted a frame and the leg's facing was a coin flip. The drive now pins the yaw from
+inside each of the bot's moves (ReAPI's `SV_AllowPhysent` hook, after new_bot's turn and before
+the door's pusher frame): south while it walks into the leaf, so the door always opens away from
+it, then the leg's yaw while it stands in the arc. The walk also ends the moment the leaf moves:
+a bot left walking blocked the opening swing itself, over and over, and the door never got far
+from closed. A sample on the wrong side still makes the leg `not_exercised` and drives it again:
+it would mean the pin did not hold.
 
 Everything this cannot set up is `not_exercised`, never a failure: the map missing from the
 image or a different build of it, a lane without engine telemetry, an engine without the
