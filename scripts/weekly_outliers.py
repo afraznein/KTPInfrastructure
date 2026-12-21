@@ -58,7 +58,8 @@ kept, so a weekly run queries only the matches it has not seen. Delete the cache
 Runs on the data server; MySQL over the local socket, no credentials (public repository).
 Read-only. Exits 1 when any half in the window scores at or above --alert-z, so a systemd
 OnFailure can carry it to Discord like hlstatsx-ingest-monitor does; a report nobody opens
-is the failure this exists to fix.
+is the failure this exists to fix. Exit 2: no halves at all. Exit 3: the run itself failed (a
+traceback or a MySQL error), so the unit must not date latest.md as this week's report.
 
     weekly_outliers.py [--since 2026-09-13] [--window-days 7] [--min-prior 4]
                        [--alert-z 3.0] [--top 15] [--out report.md] [--tsv all.tsv]
@@ -73,6 +74,7 @@ import os
 import subprocess
 import sys
 import time
+import traceback
 from collections import defaultdict
 
 TYPES = "(0,1,2,4)"  # official, scrim, 12-man, official; --types narrows it
@@ -96,8 +98,15 @@ def q(sql: str, db: str, label: str | None = None) -> list[list[str]]:
     return rows
 
 
+MISSING = ("NULL", "", None)  # mysql --batch prints SQL NULL as the four letters NULL
+
+
 def num(x: str) -> float | None:
-    return None if x in ("NULL", "", None) else float(x)
+    return None if x in MISSING else float(x)
+
+
+def count(x: str) -> int:
+    return 0 if x in MISSING else int(x)
 
 
 def halves_sql(since: str, types: str = TYPES) -> str:
@@ -339,13 +348,17 @@ def load(db: str, since: str, types: str = TYPES, cache_path: str | None = None)
          sess_jitter, sess_lat_max, sess_loss_max, sess_drop_pct) = r
         shots, traced, reg = fires.get((mid, int(half), f"STEAM_0:{steam}".upper()), (None, None, None))
         ping_avg, ping_sd = ping.get((mid, int(half), pid), (None, None))
-        k, d, hs, dmg = int(k), int(d), int(hs), int(dmg)
+        # A stats row with a NULL count records nothing about the half; zero-filled and scored,
+        # its deaths=0 would rank as an outlier, so it goes down the no-data path instead.
+        stats_missing = any(v in MISSING for v in (k, d, hs, dmg))
+        k, d, hs, dmg = count(k), count(d), count(hs), count(dmg)
         shots, traced, reg = num(shots), num(traced), num(reg)
         rows.append({
             "match_id": mid, "half": int(half), "match_type": int(mtype),
             "type": TYPE_NAME.get(int(mtype), str(mtype)), "map": map_name, "server": int(sid),
             "start": start, "player_id": int(pid), "player": latest_name, "match_name": name,
             "kills": k, "deaths": d, "headshots": hs, "damage": dmg, "shots": shots,
+            "stats_missing": stats_missing,
             "k100": 100 * k / shots if shots else None,
             "on_target": traced / shots if shots else None,
             "reg": reg / traced if traced else None,
@@ -522,8 +535,8 @@ def no_activity(r: dict) -> bool:
     """A half with no kills, deaths, damage or fired shot is a roster stub, not a game played:
     the stats row exists for every player of the match, including one who joined at half 2 or
     left after half 1. Scored, its deaths=0 reads as a -5 sigma outlier and it drags the
-    player's baseline toward zero."""
-    return not (r["kills"] or r["deaths"] or r["damage"] or r["shots"])
+    player's baseline toward zero. A half whose stats row is NULL is the same: nothing to score."""
+    return bool(r.get("stats_missing")) or not (r["kills"] or r["deaths"] or r["damage"] or r["shots"])
 
 
 def zscores(rows: list[dict], min_prior: int) -> None:
@@ -620,7 +633,7 @@ def report(rows: list[dict], window: list[dict], top: int, alert_z: float, min_p
     idle = [r for r in window if r.get("no_data")]
     if idle:
         L += ["", f"{len(idle)} player-halves with no data (0 kills, 0 deaths, 0 damage, no shots: on the roster "
-                  f"but not playing that half), not scored: "
+                  f"but not playing that half; or no stats recorded), not scored: "
                   + ", ".join(f"{r['player']} {r['match_id']} h{r['half']}" for r in idle[:12])
                   + ("…" if len(idle) > 12 else "") + "."]
     # match-level
@@ -811,5 +824,22 @@ def main() -> int:
     return 1 if worst >= a.alert_z else 0
 
 
+CRASH = 3  # never 1: the unit reads exit 1 as "this week's report was written and alerts"
+
+
+def run() -> int:
+    try:
+        return main()
+    except SystemExit as e:
+        if not isinstance(e.code, str):
+            raise
+        print(f"weekly outliers: FAILED (exit {CRASH}): {e.code}", file=sys.stderr)
+        return CRASH
+    except Exception:
+        traceback.print_exc()
+        print(f"weekly outliers: FAILED (exit {CRASH})", file=sys.stderr)
+        return CRASH
+
+
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(run())

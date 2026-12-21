@@ -399,3 +399,74 @@ def test_every_plugin_the_fleet_loads_is_compared(drift):
     assert "stats_logging.amxx" in fleet, "positive control: the parser read the load list"
     covered = {Path(p).name for p in drift.PLUGINS_STRICT + drift.PLUGINS_TESTMODE}
     assert sorted(fleet - covered) == []
+
+
+# ------------------------------------------- recorded test-mode builds (manifest)
+
+def test_plus_test_build_level_with_the_fleet_is_not_drift(drift):
+    """The runner's KTPPracticeMode/KTPAdminAudit are `+test` builds of the
+    fleet's version. Level is level; the suffix must not make it unorderable."""
+    drifts, errors = _testmode(drift, "1.4.14+test", "1.4.14")
+    assert drifts == [] and errors == []
+
+
+def test_plus_test_build_behind_the_fleet_is_still_drift(drift):
+    drifts, errors = _testmode(drift, "1.4.14+test", "1.4.15")
+    assert not errors
+    [(_path, msg, _sig)] = drifts
+    assert "runner holds 1.4.14+test" in msg
+
+
+def _manifest_case(drift, decoded, disk_md5, manifest):
+    return drift.runner_version_or_record(
+        "/opt/runner/dod/addons/ktpamx/plugins/KTPPracticeMode.amxx", manifest,
+        decode_fn=lambda _p: decoded, md5_fn=lambda _p: disk_md5)
+
+
+MANIFEST = {"KTPPracticeMode.amxx": {"version": "1.4.14+test", "md5": "C81EB36E"}}
+
+
+def test_recorded_build_stands_in_when_the_decoder_reads_nothing(drift):
+    assert _manifest_case(drift, None, "c81eb36e", MANIFEST) == "1.4.14+test"
+
+
+def test_a_stale_record_is_no_answer(drift):
+    """Bytes changed since staging: the record describes a file that is gone."""
+    assert _manifest_case(drift, None, "deadbeef", MANIFEST) is None
+
+
+def test_decoded_version_outranks_the_record(drift):
+    assert _manifest_case(drift, "1.4.15", "c81eb36e", MANIFEST) == "1.4.15"
+
+
+@pytest.mark.parametrize("manifest", [
+    {},
+    {"KTPPracticeMode.amxx": {"md5": "c81eb36e"}},
+    {"KTPPracticeMode.amxx": {"version": "1.4.14"}},
+    {"KTPPracticeMode.amxx": "1.4.14"},
+])
+def test_incomplete_record_is_no_answer(drift, manifest):
+    assert _manifest_case(drift, None, "c81eb36e", manifest) is None
+
+
+def test_no_record_and_no_decode_stays_inconclusive(drift):
+    """The fallback must not turn an unknown into green."""
+    md5_fn, exists_fn, _ = _fake_fs(present={"KTPPracticeMode.amxx"})
+    drifts, errors = drift.compute_drift(
+        [], ["KTPPracticeMode.amxx"], {}, {"KTPPracticeMode.amxx": "1.4.14"},
+        "/opt/runner", "reference-host", md5_fn=md5_fn, exists_fn=exists_fn,
+        version_fn=lambda p: drift.runner_version_or_record(
+            p, {}, decode_fn=lambda _p: None, md5_fn=md5_fn),
+    )
+    assert drifts == []
+    assert len(errors) == 1 and "cannot order versions" in errors[0]
+
+
+def test_load_manifest_tolerates_absent_and_garbage(drift, tmp_path):
+    assert drift.load_manifest(str(tmp_path / "absent.json")) == {}
+    bad = tmp_path / "bad.json"
+    bad.write_text("{not json", encoding="utf-8")
+    assert drift.load_manifest(str(bad)) == {}
+    good = tmp_path / "good.json"
+    good.write_text('{"KTPAdminAudit.amxx": {"version": "2.11.1+test", "md5": "01e0"}}', encoding="utf-8")
+    assert drift.load_manifest(str(good))["KTPAdminAudit.amxx"]["version"] == "2.11.1+test"

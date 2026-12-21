@@ -251,7 +251,7 @@ def test_staff_move_a_friday_round_to_saturday_and_back(ed, staff):
     rnd = friday[0]
     staff.post("/admin/schedule/round-day", data={"round": str(rnd), "day": SAT.isoformat()},
                follow_redirects=False)
-    assert json.loads(ed[S.round_days_key()]) == {str(rnd): 0}
+    assert json.loads(ed[S.round_days_key()]) == {str(rnd): {"off": 0, "wd": SAT.weekday()}}
     assert rnd not in S.round_days()
     staff.post("/admin/schedule/round-day", data={"round": str(rnd), "day": ""},
                follow_redirects=False)
@@ -259,11 +259,59 @@ def test_staff_move_a_friday_round_to_saturday_and_back(ed, staff):
     assert S.round_days()[rnd] == FRI
 
 
-def test_a_staff_pick_is_kept_as_days_from_the_group_day(ed, staff):
+def test_a_staff_pick_is_kept_as_its_weekday_and_offset(ed, staff):
     staff.post("/admin/schedule/round-day", data={"round": "6", "day": FRI.isoformat()},
                follow_redirects=False)
-    assert json.loads(ed[S.round_days_key()]) == {"6": -1}
+    assert json.loads(ed[S.round_days_key()]) == {"6": {"off": -1, "wd": FRI.weekday()}}
     assert S.round_days()[6] == FRI
+
+
+THU = FRI - datetime.timedelta(1)
+
+
+@pytest.mark.parametrize("stored", [{"off": -1, "wd": 4}, "2027-07-16"])
+def test_a_friday_pick_stays_on_friday_when_the_event_grows_a_thursday(ed, monkeypatch, stored):
+    """Thursday to Sunday: the day before the group day is still Friday, but the
+    first day is Thursday. The pick keeps its weekday rather than its position."""
+    assert FRI.weekday() == 4
+    ed[S.round_days_key()] = json.dumps({"6": stored})
+    monkeypatch.setattr(ics, "days", lambda: ics.Days("philly-2027", "x", "", SAT, SUN, (THU, FRI)))
+    assert S.round_days()[6] == FRI
+    assert S.stranded_round_days() == []
+
+
+def test_a_friday_pick_keeps_its_weekday_when_the_dates_shift_a_day(ed, monkeypatch):
+    """Friday to Monday: the group day is now Sunday, so the old offset (-1) would
+    land on Saturday. The weekday wins while the event still has a Friday."""
+    sat, sun, mon = SAT, SUN, SUN + datetime.timedelta(1)
+    ed[S.round_days_key()] = json.dumps({"6": {"off": -1, "wd": 4}})
+    monkeypatch.setattr(ics, "days", lambda: ics.Days("philly-2027", "x", "", sun, mon, (FRI, sat)))
+    assert S.round_days()[6] == FRI
+
+
+def test_an_older_iso_pick_follows_its_weekday_to_the_new_dates(ed, monkeypatch):
+    later = ics.Days("philly-2027", "x", "", SAT + datetime.timedelta(7), SUN + datetime.timedelta(7),
+                     (FRI + datetime.timedelta(7),))
+    ed[S.round_days_key()] = json.dumps({"6": FRI.isoformat()})
+    monkeypatch.setattr(ics, "days", lambda: later)
+    assert S.round_days()[6] == FRI + datetime.timedelta(7)
+
+
+def test_a_pick_whose_day_is_gone_is_flagged_on_the_schedule_page(ed, staff, monkeypatch):
+    """Saturday and Sunday only: Friday is gone, so the round plays on the group
+    day, and staff are told instead of finding it moved."""
+    ed[S.round_days_key()] = json.dumps({"6": {"off": -1, "wd": 4}})
+    monkeypatch.setattr(ics, "days", lambda: ics.Days("philly-2027", "x", "", SAT, SUN, ()))
+    assert 6 not in S.round_days()
+    assert S.stranded_round_days() == [6]
+    page = staff.get("/schedule").text
+    assert "Round 6 was set to a day the event" in page
+
+
+def test_no_stranded_warning_while_every_pick_has_its_day(ed, staff):
+    ed[S.round_days_key()] = json.dumps({"6": {"off": -1, "wd": 4}})
+    assert S.stranded_round_days() == []
+    assert "set to a day the event" not in staff.get("/schedule").text
 
 
 # ── draws at seven rounds ────────────────────────────────────────────────

@@ -145,7 +145,7 @@ def _seeds_view(request: Request, code: int = 200, **extra):
 
 
 # ── admin controls (staff only) ──────────────────────────────────────────
-SEEDS_FIXED = "The Saturday matches are already built from these seeds. Seeds can no longer change."
+SEEDS_FIXED = "The group matches are already built from these seeds. Seeds can no longer change."
 
 
 def hand_seed_problem(typed: dict[int, int | None], team_ids: list[int]) -> str:

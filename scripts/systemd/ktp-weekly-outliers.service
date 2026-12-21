@@ -9,13 +9,13 @@ Type=oneshot
 # copy so a half flagged in week 3 can still be read beside week 9's. Read-only on MySQL.
 # StateDirectory= replaces an ExecStartPre mkdir and survives a hardening change.
 StateDirectory=ktp-weekly-outliers
-# `case $rc in 0|1)` rather than an unconditional cp, which is what this line used to do.
-# weekly_outliers.py writes --out before it decides its exit code, so 0 and 1 are exactly
-# the codes that mean "this run wrote the report" -- and 1 is the INTERESTING week, the one
-# where a half scored at or above --alert-z. Exit 2 (no official halves) and a crash leave
-# last week's latest.md in place, and copying that under today's date re-dated a stale
-# report as this week's. Only the records wrapper sees that run now, which is correct.
-ExecStart=/usr/local/bin/ktp-run-record.sh /bin/sh -c '/usr/local/bin/weekly_outliers.py --out /var/lib/ktp-weekly-outliers/latest.md --tsv /var/lib/ktp-weekly-outliers/latest.tsv --cache /var/lib/ktp-weekly-outliers/detail-cache.tsv; rc=$?; case $rc in 0|1) cp /var/lib/ktp-weekly-outliers/latest.md "/var/lib/ktp-weekly-outliers/week-$(date +%%F).md" ;; esac; exit $rc'
+# weekly_outliers.py writes --out before it decides its exit code, so 0 and 1 are the codes
+# that mean "this run wrote the report" -- 1 is the INTERESTING week, a half at or above
+# --alert-z. Exit 2 (no halves) and 3 (the script caught its own crash) leave last week's
+# latest.md in place. Python also exits 1 on a traceback it never reaches its handler for
+# (an import or syntax error after an install), so the copy additionally requires latest.md
+# to have been written during this run: copying a stale one re-dates last week's report.
+ExecStart=/usr/local/bin/ktp-run-record.sh /bin/sh -c 'd=/var/lib/ktp-weekly-outliers; start=$(date +%%s); /usr/local/bin/weekly_outliers.py --out $d/latest.md --tsv $d/latest.tsv --cache $d/detail-cache.tsv; rc=$?; case $rc in 0|1) if [ "$(stat -c %%Y $d/latest.md 2>/dev/null || echo 0)" -ge "$start" ]; then cp $d/latest.md "$d/week-$(date +%%F).md"; else echo "weekly outliers: latest.md predates this run (exit $rc); not dated as this week" >&2; fi ;; esac; exit $rc'
 # Weekly, so the whole season of runs is ~57 files at the default horizon.
 # Type=oneshot disables the start timeout BY DEFAULT: without this line a report wedged on
 # MySQL never fails, never fires OnFailure and leaves nothing. It pages the whole season's
@@ -23,8 +23,8 @@ ExecStart=/usr/local/bin/ktp-run-record.sh /bin/sh -c '/usr/local/bin/weekly_out
 # The first run after --cache was added reads the whole season's detail; later runs read
 # only matches not yet cached, and a killed run keeps every batch it finished.
 TimeoutStartSec=30min
-# Exits 1 when a half scores at or above the alert threshold. That fails the unit, which
-# fires the existing ktp-systemd-alert OnFailure wiring -- the same delivery path as
+# Exits 1 when a half scores at or above the alert threshold, and 2 or 3 when there is no
+# report; every non-zero code fails the unit, which fires the existing ktp-systemd-alert OnFailure wiring -- the same delivery path as
 # hlstatsx-ingest-monitor. A weekly outlier that only lands in a file nobody opens is the
 # failure this report exists to fix.
 SuccessExitStatus=0
