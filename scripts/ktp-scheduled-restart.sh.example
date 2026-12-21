@@ -482,25 +482,34 @@ fi
 # ============================================================================
 log "Applying CPU pinning + SCHED_FIFO 50 to all game servers..."
 
-# Fixed PORT-keyed maps — MUST match /usr/local/bin/ktp-apply-chrt.sh (the
-# 5-min ktp-chrt timer, deploy-chrt-service.sh). The old code built the map
-# by INDEX over the dynamic PORTS array, which diverged from the timer's
-# fixed map whenever a mid-list instance was disabled: this script pinned one
-# core at restart, then the timer re-pinned a different core every 5 minutes,
-# migrating a live game process between physical cores each cycle. Ports
-# outside the map (e.g. a 6-instance LAN layout) skip the taskset here — the
-# per-host ktp-chrt timer, whose generated map covers them, is authoritative;
-# SCHED_FIFO still applies to every instance.
+# PORT-keyed maps that MUST equal /usr/local/bin/ktp-apply-chrt.sh (the 5-min
+# ktp-chrt timer). Any disagreement migrates a live game process between
+# physical cores every cycle, because the timer re-pins what this sets. Ports
+# outside the map skip the taskset here and are left to the timer; SCHED_FIFO
+# still applies to every instance.
 NUM_CPUS=$(nproc --all)
+CHRT_SCRIPT=/usr/local/bin/ktp-apply-chrt.sh
 if [ "$NUM_CPUS" -le 4 ]; then
     # Chicago 4-vCPU layout (deploy-chrt-service.sh --chicago)
     declare -A PORT_CPU_MAP=([27015]=1 [27016]=2 [27017]=3 [27018]=0 [27019]=0)
 else
     # Baremetal 4c/8t layout: sibling pairs (0,4)(1,5)(2,6)(3,7); 0,1=housekeeping.
-    # NB: a non-fleet >4-CPU box (e.g. the LAN W-2245) gets this map too, which
-    # may differ from its provision-generated ktp-apply-chrt.sh — one migration
-    # per restart, corrected by the 5-min timer. Fleet behavior is exact.
     declare -A PORT_CPU_MAP=([27015]=2 [27016]=5 [27017]=4 [27018]=3 [27019]=7)
+    # A box provisioned with its own layout (the LAN box) carries it in the
+    # timer's script; read it as data, never source or eval it.
+    CHRT_MAP_LINE=$(grep -m1 -oP '^declare -A PORT_CPU_MAP=\(\K[^)]*(?=\)\s*$)' "$CHRT_SCRIPT" 2>/dev/null || true)
+    CHRT_MAP_RE='^( *\[[0-9]+\]=[0-9]+ *)+$'
+    if [[ $CHRT_MAP_LINE =~ $CHRT_MAP_RE ]]; then
+        PORT_CPU_MAP=()
+        read -ra CHRT_KV <<< "$CHRT_MAP_LINE"
+        for kv in "${CHRT_KV[@]}"; do
+            k=${kv%%]*}
+            PORT_CPU_MAP[${k#[}]=${kv#*=}
+        done
+        log "Pin map read from $CHRT_SCRIPT: $CHRT_MAP_LINE"
+    else
+        log "No usable pin map in $CHRT_SCRIPT — using the baremetal 4c/8t map"
+    fi
 fi
 
 for pid in $(pgrep -f hlds_linux); do
