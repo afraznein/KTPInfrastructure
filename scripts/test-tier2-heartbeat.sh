@@ -167,6 +167,7 @@ run_hb_env() {  # env: STATE preloaded by caller
     KTP_RELAY_CONFIG="$T/relay.conf" \
     KTP_TIER2_MARKER="$T/marker" \
     KTP_TIER2_MARKER_PREPROD="$T/marker-preprod" \
+    KTP_TIER2_WATCH_PREPROD="${KTP_TIER2_WATCH_PREPROD-1}" \
     KTP_TIER2_HEARTBEAT_STATE="$T/state" \
     KTP_TIER2_RUNNERS="${KTP_TIER2_RUNNERS:-ktp-tier2-neindataatl:$T/r1 ktp-tier2-neindataatl-2:$T/r2:optional}" \
     KTP_TIER2_DRIFT_CHECKER="$T/checker" \
@@ -378,9 +379,9 @@ mk_listeners 1
 
 echo "== 13. A BARE RUN MUST NOT MOVE THE ALERTER'S EDGE =="
 # Running this by hand recomputes the verdict under an environment the cron run
-# never had: cron env lines reach only cron's own child, so KTP_TIER2_WATCH_PREPROD=0
-# is back at its default of 1 and the retired leg re-engages. Saving that is the
-# fault. The alerter keys on transitions, so a stored verdict for a program nobody
+# never had: cron env lines reach only cron's own child, so any switch set there is
+# back at its default. Here that is modelled by a bare run that watches the retired
+# leg (the harness opts it in) while cron did not. Saving that is the fault. The alerter keys on transitions, so a stored verdict for a program nobody
 # is running can mask the next real change as a return to normal.
 mk_marker success 3600; mk_checker 0 "in sync"; mk_parent bash
 rm -f "$T/marker-preprod" "$T/state"                 # retired leg: marker frozen
@@ -446,6 +447,19 @@ for notcron in bash sshd; do
     else echo "  ok   parent '$notcron' wrote nothing"; pass=$((pass+1)); fi
 done
 mk_parent bash
+
+echo "== 13g. the retired preprod leg is off by DEFAULT, so a hand run agrees with cron =="
+# Empty means "use the script's default". Before this the default was 1, and every
+# hand dry run reported the frozen preprod marker as a stopped lane.
+mk_marker success 3600; mk_checker 0 "in sync"; mk_parent bash
+_write_marker "$T/marker-preprod" success $(( 90 * 86400 ))   # frozen months ago
+rm -f "$T/state"
+out="$(KTP_TIER2_WATCH_PREPROD= run_hb_bare)"
+check "default leaves the leg unwatched" "preprod: not watched" "$out"
+check "and the verdict is cron's"        "this run   : main=ok,preprod=ok" "$out"
+# Control: the same frozen marker IS stale when the leg is opted back in.
+out="$(KTP_TIER2_WATCH_PREPROD=1 run_hb_bare)"
+check "opted in, the frozen marker is stale" "preprod=stale" "$out"
 
 echo "== 13f. an unknown flag is refused, not treated as a bare run =="
 # A typo'd flag falling through to the default would be the quiet half of this bug
