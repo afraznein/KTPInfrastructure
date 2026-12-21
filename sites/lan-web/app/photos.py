@@ -68,6 +68,24 @@ def image_check(path) -> bool | None:
         return False
 
 
+# The stored file's extension, from what the file is rather than what it was called.
+# An MPO is a JPEG by the time it is stored.
+FORMAT_EXT = {"JPEG": "jpg", "MPO": "jpg", "PNG": "png", "WEBP": "webp", "GIF": "gif"}
+
+
+def detected_ext(path) -> str | None:
+    """The extension for the image's real format, or None if it is not one we keep."""
+    try:
+        from PIL import Image
+    except ImportError:
+        return None
+    try:
+        with Image.open(path) as im:
+            return FORMAT_EXT.get(im.format)
+    except Exception:
+        return None
+
+
 # Formats that can carry EXIF or XMP and that Pillow writes back faithfully when still.
 _STRIP_FORMATS = {"JPEG", "PNG", "WEBP"}
 _META_KEYS = ("exif", "xmp", "XML:com.adobe.xmp", "comment", "photoshop", "Raw profile type exif")

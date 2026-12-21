@@ -27,8 +27,8 @@ router = APIRouter()
 # WATCH_BASE_PORT + N - 1. The names must match the hostnames the HUD overlay reports.
 WATCH_HOST = "74.91.112.242"
 WATCH_BASE_PORT = 28020
-# The LAN box's servers, for an edition that has not recorded its own count.
-DEFAULT_FEEDS = 5
+# The LAN box's servers (the MS-A2 runs 7), for an edition that has not recorded its own count.
+DEFAULT_FEEDS = 7
 
 
 def watch_feeds() -> list[dict]:

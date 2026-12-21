@@ -105,9 +105,10 @@ def group_match(station=2, status="live"):
             "score_a": 2, "score_b": 1}
 
 
-def test_with_no_server_count_the_five_box_feeds_stand(client, watch):
+def test_with_no_server_count_the_lan_box_feeds_stand(client, watch):
     feeds = client.get("/watch/servers.json").json()["servers"]
-    assert [f["connect"] for f in feeds] == [f"74.91.112.242:{28020 + i}" for i in range(5)]
+    assert [f["connect"] for f in feeds] == [f"74.91.112.242:{28020 + i}" for i in range(public.DEFAULT_FEEDS)]
+    assert public.DEFAULT_FEEDS == 7
 
 
 def test_the_feeds_follow_the_editions_server_count(client, watch):

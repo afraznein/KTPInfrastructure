@@ -160,6 +160,25 @@ def withhold(html: str) -> str:
     return out
 
 
+_UPLOAD_BLOCK = re.compile(r"[ \t]*<!--upload-forms-->.*?<!--/upload-forms-->\r?\n?", re.S)
+# A build from before the block was marked still carries the two forms themselves.
+_UPLOAD_FORM = re.compile(r'<form[^>]*\bid="(?:photo|demo)-form"[^>]*>.*?</form>', re.S)
+
+
+def _past_edition_page(html: str) -> bool:
+    body = _BODY.search(html)
+    m = body and re.search(r'\bdata-edition="([^"]+)"', body.group(0))
+    return bool(m) and m.group(1) != gated_edition()
+
+
+def drop_past_uploads(html: str) -> str:
+    """A finished edition's page without its upload forms: an upload files into
+    the running edition, so offering one on an archive files it under the wrong event."""
+    if not _past_edition_page(html):
+        return html
+    return _UPLOAD_FORM.sub("", _UPLOAD_BLOCK.sub("", html))
+
+
 _cache: dict[tuple[str, bool, str], tuple[tuple[int, int], bytes]] = {}
 
 
@@ -173,6 +192,7 @@ def page_bytes(path: Path, gated: bool) -> bytes:
     if hit and hit[0] == stamp:
         return hit[1]
     raw = path.read_text(encoding="utf-8")
+    raw = drop_past_uploads(raw)
     out = (withhold(raw) if gated else raw).encode("utf-8")
     _cache[key] = (stamp, out)
     return out
