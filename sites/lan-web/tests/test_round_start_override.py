@@ -8,7 +8,7 @@ from app import schedule as sched
 from app.config import edition
 from conftest import sign_in
 
-ME = 218890328273321984
+ME = 111111111111111111  # a fake snowflake; this repo is public
 PLAN = sched.match_slots(sched.SCHEDULE_10, 5)
 
 

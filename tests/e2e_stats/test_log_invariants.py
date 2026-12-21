@@ -826,9 +826,7 @@ def test_restart_queue_dispatch_expects_one_exact_frag_diagnostic():
     marker = (
         TS + "[KTPBreakDrive.amxx] [BD] restart_queue seq=4 flag=1 "
         "fname=POINT_BRIDGE capteam=1 victim=2 vname=Lara killer=7 "
-        "killer_userid=41 kname=Master dist=238 count_before=2 "
-        "count_queued=2 owner_before=0 restart_timer=1.00 "
-        "round_before=702.50 drained=1"
+        "killer_userid=41 kname=Master dist=238"
     )
     log = "\n".join([MATCH_START, marker, MATCH_END])
     daemon = "\n".join([
