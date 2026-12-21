@@ -61,6 +61,7 @@
       {% if can_upload %}
       <h3>Add a photo</h3>
       <form method="post" action="{{ url_for('gallery_upload') }}" enctype="multipart/form-data" id="photoform">
+        <input type="hidden" name="edition" value="{{ edition_key() }}">
         <label class="dz" id="dz" for="photofile">
           <input id="photofile" type="file" name="file" accept="image/*" required hidden>
           <div class="dz-stamp">&#9660; Drop photo here &#9660;</div>

@@ -237,3 +237,17 @@ def held_page(request: Request, ctx: dict, title: str, what: str, tab: str | Non
     from .templating import templates
     ctx.update(held_title=title, held_what=what, held_tab=tab, held_note=note)
     return templates.TemplateResponse(request, "held.html", ctx)
+
+
+def require_running_edition(raw: str | None) -> None:
+    """Uploads file into the running edition only. A form that names another (a
+    past edition's archive page) is refused rather than filed under the wrong event;
+    a form that names none is the running edition's own page."""
+    from . import config
+    try:
+        asked = config.asked_edition(raw)
+    except ValueError:
+        raise HTTPException(400, "That is not an edition.")
+    if asked != config.edition():
+        raise HTTPException(409, "That edition is finished, so it takes no more uploads. "
+                                 "Photos and demos go to the current event's pages.")

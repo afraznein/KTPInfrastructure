@@ -202,7 +202,9 @@ def _check_photo_limits(discord_id) -> None:
 
 
 @router.post("/gallery/upload", name="gallery_upload")
-async def gallery_upload(request: Request, file: UploadFile = File(...), caption: str = Form("")):
+async def gallery_upload(request: Request, file: UploadFile = File(...), caption: str = Form(""),
+                         edition_key: str = Form("", alias="edition")):
+    common.require_running_edition(edition_key)
     su = auth.session_user(request)
     if not su:
         raise HTTPException(403, "Sign in with Discord to post photos.")
@@ -234,6 +236,9 @@ async def gallery_upload(request: Request, file: UploadFile = File(...), caption
             await run_in_threadpool(photos.strip_metadata, tmp)
         except Exception:
             raise HTTPException(400, "That image could not be processed. Try saving it again, or as a jpg.")
+        ext = await run_in_threadpool(photos.detected_ext, tmp)
+        if ext is None:
+            raise HTTPException(400, "That file is not a readable jpg, png, webp or gif image.")
         pid = db.execute(
             "INSERT INTO lan_photos (edition, stored_name, caption, uploaded_by, uploaded_ip, "
             "uploaded_name) VALUES (%s,%s,%s,%s,%s,%s)",

@@ -1071,6 +1071,18 @@ ARCHIVES = {
 SECTION_ANCHORS = {"teams", "results", "bracket", "stats", "awards", "rules", "archive",
                    "stats-25", "ed-teams", "ed-bracket"}
 _ID = re.compile(r'\sid="([^"]+)"')
+# The upload forms file into the running edition, so a finished edition's pages
+# carry none. lan-web strips the same block from any past edition's page it serves.
+UPLOAD_FORMS = re.compile(r"[ \t]*<!--upload-forms-->.*?<!--/upload-forms-->\r?\n?", re.S)
+UPLOAD_FORM_IDS = ('id="photo-form"', 'id="demo-form"')
+
+
+def strip_upload_forms(page_html):
+    out = UPLOAD_FORMS.sub("", page_html)
+    left = [i for i in UPLOAD_FORM_IDS if i in out]
+    if left:
+        sys.exit("archive: upload form %s survived the strip" % left[0])
+    return out
 HERO_BLOCK = re.compile(r'<header class="hero">.*?</header>', re.S)
 
 
@@ -1160,6 +1172,7 @@ def build_archive_pages(dist, eid, shell, sections, data, editions, sponsors, ma
         for k, s in sections.items():
             keep = s["eds"] is None or k in secs
             out = out.replace("\x00%s\x00" % id(s), s["html"] if keep else "")
+        out = strip_upload_forms(out)
         if render:
             out = out.replace('<section id="edition" hidden></section>',
                               '<section id="edition" hidden></section>\n  ' + render(ed), 1)

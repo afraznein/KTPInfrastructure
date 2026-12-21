@@ -419,3 +419,24 @@ def test_the_stats_filters_are_one_row_of_selects(dist):
     assert 'el("button", "chip"' not in script
     assert script.count("function fill(sel, allLabel, items, current, onPick)") == 2, \
         "control: both boards' renderers shipped"
+
+
+def test_a_finished_editions_photos_page_offers_no_upload(dist):
+    """Uploads file into the running edition, so the 2026 archive keeps its photos
+    and demos but loses the two forms that would file new ones under 2027."""
+    page = (dist / "2026" / "photos" / "index.html").read_text(encoding="utf-8")
+    assert 'id="photogrid"' in page and 'id="uploadtable"' in page, "control: the record is still there"
+    for gone in ('id="photo-form"', 'id="demo-form"', "Add to the record", "upload-forms"):
+        assert gone not in page
+    proto = (SITE / "design" / "prototype.html").read_text(encoding="utf-8")
+    assert proto.count("<!--upload-forms-->") == 1 and 'id="photo-form"' in proto, \
+        "control: the prototype still carries the block the build strips"
+    for year in TABS:
+        for p in [dist / year / "index.html"] + [dist / year / t / "index.html" for t in TABS[year]]:
+            assert 'id="photo-form"' not in p.read_text(encoding="utf-8"), p
+
+
+def test_the_upload_strip_refuses_a_form_outside_the_block(build_site):
+    with pytest.raises(SystemExit):
+        build_site.strip_upload_forms('<!--upload-forms--><p></p><!--/upload-forms--><form id="demo-form"></form>')
+    assert build_site.strip_upload_forms('a<!--upload-forms--><form id="photo-form"></form><!--/upload-forms-->b') == "ab"

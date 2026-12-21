@@ -56,6 +56,7 @@ def _schedule_view(request: Request, echo: dict | None = None, code: int = 200):
         format_form=_format_form() if ctx["is_admin"] else None,
         round_times=sched.round_times(plan=plan),
         round_day_names=_round_day_names(),
+        stranded_round_days=sched.stranded_round_days() if ctx["is_admin"] else [],
         event_days=_event_days(),
         result=request.session.pop(SCHEDULE_RESULT, None) if ctx["is_admin"] else None,
         round_states=weekend.round_states(matches, weekend.group_day()),
@@ -377,7 +378,7 @@ async def set_round_time(request: Request):
 async def set_round_day(request: Request):
     """Staff: put one group round on another event day (a Friday evening, say).
     An empty choice puts it back on the day the edition's format gives it. The
-    pick is kept as days from the group day, so it moves with the edition's dates."""
+    pick keeps its weekday when the edition's dates move."""
     auth.require_admin(request)
     f = await request.form()
     rnd = parse.as_int(f.get("round"))
@@ -405,7 +406,7 @@ async def set_round_day(request: Request):
     picks.pop(rnd, None)
     if now != defaults.get(rnd, days.group):
         picks[rnd] = now
-    value = json.dumps({str(k): (v - days.group).days for k, v in sorted(picks.items())})
+    value = json.dumps({str(k): sched.stored_pick(v, days) for k, v in sorted(picks.items())})
     db.execute_all([
         seeding.set_setting_stmt(sched.round_days_key(), value),
         admin_audit.stmt_request(request, "schedule_round_day", f"round:{rnd}",
