@@ -436,6 +436,9 @@ new const Float:DD_PARK[3] = { -124.0, -820.0, -76.0 }
 
 new g_ddDoor, g_ddBot, g_ddBotUserid, g_ddLeft, Float:g_ddYaw
 new bool:g_ddHolding, bool:g_ddWalking
+// Facing south as he walks into the leaf is what makes the door swing away from him, to -90.
+#define DD_OPEN_YAW -90.0
+new HookChain:g_ddPin, Float:g_ddPinYaw
 // The flag bits this drive set on each slot, so freeing it never clears someone else's.
 new g_ddAdded[33], g_ddAddedUserid[33]
 
@@ -477,6 +480,42 @@ stock dd_put(id, const Float:at[3]) {
 	o[2] = at[2]
 	dodx_set_user_origin(id, o)
 	set_entvar(id, var_velocity, still)
+}
+
+// new_bot turns its bot toward the next waypoint before each move, so a yaw set once is gone a
+// frame later. This hook runs inside that move, after the turn and before the door's pusher frame
+// reads its activator's facing; fixangle keeps the engine from copying the move's angles back.
+public dd_pin_facing(const entity, const client) {
+	if (client != g_ddBot)
+		return HC_CONTINUE
+	dd_face(client, g_ddPinYaw)
+	if (g_ddWalking) {
+		new Float:avel[3]
+		get_entvar(g_ddDoor, var_avelocity, avel)
+		// Freeze him the moment the leaf moves, or his AI walks him after it into its sweep.
+		// Origin and velocity are not written here: the move in progress copies its own back.
+		if (avel[1] != 0.0 || floatabs(dd_door_yaw()) > 1.0) {
+			g_ddWalking = false
+			dd_set(client, FL_GODMODE | FL_FROZEN)
+			log_amx("[DD] TOUCHED door_yaw=%.1f door_avel=%.1f", dd_door_yaw(), avel[1])
+		}
+	}
+	return HC_CONTINUE
+}
+
+stock dd_pin_on(Float:yaw) {
+	g_ddPinYaw = yaw
+	if (g_ddPin)
+		EnableHookChain(g_ddPin)
+	else
+		g_ddPin = RegisterHookChain(RH_SV_AllowPhysent, "dd_pin_facing")
+	if (!g_ddPin)
+		log_amx("[DD] PIN unavailable, the bot's AI keeps its facing")
+}
+
+stock dd_pin_off() {
+	if (g_ddPin)
+		DisableHookChain(g_ddPin)
 }
 
 stock bool:dd_bot_ok() {
@@ -565,6 +604,7 @@ stock bool:dd_hold_start() {
 // Parked frozen: a drive bot left to roam between legs walks into the arc and blocks the next.
 stock dd_release(const reason[]) {
 	g_ddWalking = false
+	dd_pin_off()
 	if (is_user_connected(g_ddBot)) {
 		set_entvar(g_ddBot, var_fixangle, 0)
 		dd_put(g_ddBot, DD_PARK)
@@ -596,6 +636,7 @@ public cmd_door_hold() {
 public cmd_door_free() {
 	remove_task(DD_HOLD_TASK)
 	remove_task(DD_TASK)
+	dd_pin_off()
 	g_ddHolding = false
 	g_ddWalking = false
 	new players[32], num
@@ -659,7 +700,8 @@ public cmd_door() {
 	g_ddWalking = true
 	dd_clear(g_ddBot, FL_FROZEN)
 	dd_put(g_ddBot, DD_OPENER)
-	dd_face(g_ddBot, -90.0)
+	dd_face(g_ddBot, DD_OPEN_YAW)
+	dd_pin_on(DD_OPEN_YAW)
 	new Float:push[3]
 	push[1] = -400.0
 	set_entvar(g_ddBot, var_velocity, push)
@@ -670,6 +712,7 @@ public cmd_door() {
 public dd_place() {
 	g_ddWalking = false
 	if (!dd_bot_ok()) {
+		dd_pin_off()
 		log_amx("[DD] ABORT the bot died or left")
 		return
 	}
@@ -682,6 +725,7 @@ public dd_place() {
 	log_amx("[DD] OPENED door_yaw=%.1f", yaw)
 	dd_put(g_ddBot, DD_VICTIM)
 	dd_face(g_ddBot, g_ddYaw)
+	g_ddPinYaw = g_ddYaw
 	// Frozen in the leaf's arc: the door may still push him, his own AI may not walk him off.
 	dd_set(g_ddBot, FL_GODMODE | FL_FROZEN)
 	log_amx("[DD] PLACED yaw=%.1f", g_ddYaw)
@@ -691,6 +735,7 @@ public dd_place() {
 
 public dd_sample() {
 	if (!dd_bot_ok()) {
+		dd_pin_off()
 		log_amx("[DD] ABORT the bot died or left")
 		return
 	}
