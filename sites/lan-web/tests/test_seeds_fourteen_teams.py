@@ -1,5 +1,5 @@
 """A fourteen-team field, end to end: the seeding poll, the Saturday draw staff
-can choose (balanced by default), the group stage played out, and the Sunday
+can choose (fairest by default), the group stage played out, and the Sunday
 bracket drawn from its standings."""
 import re
 from collections import Counter
@@ -64,7 +64,7 @@ def test_the_frozen_fourteen_is_what_the_generator_draws():
 def test_ten_and_twelve_keep_locked_as_their_default_and_share_one_setting():
     assert S.default_draw(10) == S.default_draw(12) == "locked"
     assert S.draw_setting(10) == S.draw_setting(12) == "active_draw"
-    assert S.default_draw(14) == "balanced"
+    assert S.default_draw(14) == "fairest"
     assert S.draw_setting(14) == "active_draw_14"
     assert seeding.setting_key("active_draw_14", "x") == "active_draw_14:x"
 
@@ -150,26 +150,26 @@ def test_a_fourteen_team_weekend_end_to_end(client, event):
     seeding.compute_and_store()
     assert [event["seed_of"](t) for t in TEAM_IDS] == list(range(1, N + 1))
 
-    # The draw: balanced unless staff pick otherwise.
+    # The draw: fairest unless staff pick otherwise.
     assert S.team_count() == N and S.seeds_locked()
-    assert S.active_draw_key(N) == "balanced"
+    assert S.active_draw_key(N) == "fairest"
     S.materialize_matches()
     played = _seed_pairs(event)
-    assert played == [sorted(r) for r in S.SCHEDULE_14_BALANCED]
+    assert played == [sorted(r) for r in S.SCHEDULE_14_FAIREST]
     _legal(played)
     games = Counter(t for m in event["schedule"] for t in (m["team_a_id"], m["team_b_id"]))
     assert set(games.values()) == {6} and len(games) == N
 
-    # Staff switch to fairest: the setting is the fourteen-team field's own, and the draw follows.
+    # Staff switch to balanced: the setting is the fourteen-team field's own, and the draw follows.
     sign_in(client, STAFF)
-    assert _set_draw(client, "fairest").status_code == 303
-    assert event["settings"] == {f"active_draw_14:{edition()}": "fairest"}
-    assert S.active_draw_key(N) == "fairest" and S.active_draw_key(12) == "locked"
+    assert _set_draw(client, "balanced").status_code == 303
+    assert event["settings"] == {f"active_draw_14:{edition()}": "balanced"}
+    assert S.active_draw_key(N) == "balanced" and S.active_draw_key(12) == "locked"
     S.materialize_matches()
     switched = _seed_pairs(event)
-    assert switched == [sorted(r) for r in S.SCHEDULE_14_FAIREST] and switched != played
+    assert switched == [sorted(r) for r in S.SCHEDULE_14_BALANCED] and switched != played
     _legal(switched)
-    assert _set_draw(client, "balanced").status_code == 303
+    assert _set_draw(client, "fairest").status_code == 303
     S.materialize_matches()
     assert _seed_pairs(event) == played
 
@@ -209,7 +209,7 @@ def test_a_pick_for_a_field_with_no_choice_is_refused(client, event):
 def test_a_pick_made_at_twelve_does_not_carry_to_fourteen(event):
     event["settings"][f"active_draw:{edition()}"] = "locked"
     assert S.active_draw_key(12) == "locked"
-    assert S.active_draw_key(14) == "balanced"
+    assert S.active_draw_key(14) == "fairest"
 
 
 def test_saturday_fits_a_ninety_seat_venue(event, monkeypatch):
@@ -246,30 +246,52 @@ def seeds_page(client, event, monkeypatch):
     return render
 
 
-def test_the_page_shows_the_panel_with_balanced_active(seeds_page):
+def _sections(page):
+    sos = page.split('id="sos-audit"', 1)[1].split('id="sched-decision"', 1)[0]
+    panel = page.split('id="sched-decision"', 1)[1].split('</section>', 1)[0]
+    return sos, panel
+
+
+def test_the_page_shows_the_panel_with_fairest_active(seeds_page):
     page = seeds_page()
     assert 'id="sos-audit"' in page and 'id="sched-decision"' in page
     assert page.count('class="opt-block') == 3
-    assert "Currently set to generate: <strong>Balanced draw</strong>" in page
-    assert "Generated draw" in page and "Locked draw" not in page
-    assert "<strong>balanced draw</strong> is the default for a field this size" in page
-    assert '<input type="hidden" name="n" value="14">' in page
-    # The public essay states the balanced draw's own figures, and only what is true of it.
-    assert "{:,}".format(S.draw_count(14)) in page and "14-team" in page
-    assert "every team lands between <strong>41</strong> and <strong>50</strong>" in page
-    assert "all six meetings between the top four seeds are on the card" in page
-    assert "provably out of reach" in page
-    assert "best it found rather than a proven best" in page
-    for false_claim in ("as even as it could", "every one of them was searched", "for every legal draw"):
-        assert false_claim not in page, false_claim
-
-
-def test_the_page_follows_a_switch_to_fairest(seeds_page, event):
-    event["settings"][f"active_draw_14:{edition()}"] = "fairest"
-    page = seeds_page()
     assert "Currently set to generate: <strong>Fairest draw</strong>" in page
-    assert "every team lands between <strong>44</strong> and <strong>46</strong>" in page
-    assert "every one of them was searched" in page
+    assert "Generated draw" in page and "Locked draw" not in page
+    assert "<strong>fairest draw</strong> is the default for a field this size" in page
+    assert "group stage over 6 rounds" in page
+    assert '<input type="hidden" name="n" value="14">' in page
+    # The public essay states the fairest draw's own figures, and only what is true of it.
+    sos, _panel = _sections(page)
+    assert "{:,}".format(S.draw_count(14)) in sos and "14-team" in sos
+    assert "every team lands between <strong>44</strong> and <strong>46</strong>" in sos
+    assert "Four of the six games between the top four seeds are played, with 1&nbsp;v&nbsp;2 in the last round" in sos
+    assert "1 v 4 and 2 v 3 are left out" in sos
+    assert "provably out of reach" in sos
+    assert "No draw is more even than the one in use" in sos
+    assert "smallest spread there is" in sos
+    for false_claim in ("best it found", "All six games", "Saturday", "every one of them", "every legal draw"):
+        assert false_claim not in sos, false_claim
+
+
+def test_the_page_follows_a_switch_to_balanced(seeds_page, event):
+    event["settings"][f"active_draw_14:{edition()}"] = "balanced"
+    page = seeds_page()
+    sos, _panel = _sections(page)
+    assert "Currently set to generate: <strong>Balanced draw</strong>" in page
+    assert "every team lands between <strong>41</strong> and <strong>50</strong>" in sos
+    assert "All six games between the top four seeds are played, with 1&nbsp;v&nbsp;2 in the last round" in sos
+    assert "best it found rather than a proven best" in sos
+    for false_claim in ("every one of them", "for every legal draw", "No draw is more even", "left out"):
+        assert false_claim not in sos, false_claim
+
+
+@pytest.mark.parametrize("draw", ["locked", "balanced", "fairest"])
+def test_the_essay_and_panel_carry_no_em_dash(seeds_page, event, draw):
+    event["settings"][f"active_draw_14:{edition()}"] = draw
+    sos, panel = _sections(seeds_page())
+    for text in (sos, panel):
+        assert "&mdash;" not in text and "\u2014" not in text
 
 
 def test_the_generated_fourteen_claims_no_search(seeds_page, event):
@@ -277,4 +299,24 @@ def test_the_generated_fourteen_claims_no_search(seeds_page, event):
     page = seeds_page()
     sos = page.split('id="sos-audit"', 1)[1].split('id="sched-decision"', 1)[0]
     assert "between <strong>40</strong> and <strong>49</strong>" in sos
+    assert "Three of the six games" in sos and "1 v 4, 2 v 3 and 3 v 4 are left out" in sos
     assert not re.search(r"search|as even as it could", sos)
+
+
+def test_at_seven_rounds_the_page_uses_the_seven_round_figures(seeds_page, monkeypatch):
+    monkeypatch.setattr(S, "group_rounds", lambda n, rounds=None: 7)
+    page = seeds_page()
+    sos, panel = _sections(page)
+    assert "{:,}".format(S.draw_count(14)) in sos and "plays 7 of the other 13" in sos
+    assert "average slate, <strong>52.5</strong>" in sos
+    assert "every team lands between <strong>52</strong> and <strong>53</strong>" in sos
+    assert "Four of the six games" in sos and "1 v 4 and 2 v 3 are left out" in sos
+    assert "group stage over 7 rounds" in panel
+    assert "Currently set to generate: <strong>Fairest draw</strong>" in panel
+
+
+def test_the_count_of_draws_follows_a_change_of_round_count(monkeypatch):
+    # Six and seven give the same count at fourteen (complements), so compare five.
+    six = S.draw_count(14)
+    monkeypatch.setattr(S, "group_rounds", lambda n, rounds=None: 5)
+    assert S.draw_count(14) != six

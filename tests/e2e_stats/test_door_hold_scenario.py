@@ -397,3 +397,44 @@ def test_the_drive_bot_is_frozen_except_while_it_walks_into_the_door():
     assert door.index("g_ddWalking = true") < door.index("dd_put(g_ddBot, DD_OPENER)")
     place = sma.split("public dd_place()", 1)[1].split("public dd_sample()", 1)[0]
     assert place.lstrip("{\n\t ").startswith("g_ddWalking = false")
+
+
+def _drive_source() -> str:
+    from pathlib import Path
+    return (Path(scenario.__file__).parent / "diagnostics/KTPAssistDrive.sma").read_text(
+        encoding="utf-8")
+
+
+def test_the_drive_pins_the_facing_inside_the_bots_move():
+    # new_bot turns its bot toward the next waypoint before each move, so a yaw written once
+    # from a task lasted a frame; release passed in 1 of 5 runs on that coin flip.
+    sma = _drive_source()
+    assert 'RegisterHookChain(RH_SV_AllowPhysent, "dd_pin_facing")' in sma
+    pin = sma.split("public dd_pin_facing(", 1)[1].split("\n}\n", 1)[0]
+    assert "if (client != g_ddBot)" in pin and "dd_face(client, g_ddPinYaw)" in pin
+    door = sma.split("public cmd_door()", 1)[1].split("public dd_place()", 1)[0]
+    assert "dd_pin_on(DD_OPEN_YAW)" in door
+    place = sma.split("public dd_place()", 1)[1].split("public dd_sample()", 1)[0]
+    assert place.index('log_amx("[DD] OPENED') < place.index("g_ddPinYaw = g_ddYaw") \
+        < place.index('log_amx("[DD] PLACED')
+
+
+def test_the_walk_stops_when_the_leaf_moves_without_writing_origin_inside_the_move():
+    # A bot left walking blocked the opening swing itself and the door stayed near closed
+    # (release leg, run 50158290012, aborted at door yaw -10.1).
+    pin = _drive_source().split("public dd_pin_facing(", 1)[1].split("\n}\n", 1)[0]
+    assert "g_ddWalking = false" in pin and "dd_set(client, FL_GODMODE | FL_FROZEN)" in pin
+    # The move in progress copies its own origin and velocity back over anything set here.
+    assert "dd_put(" not in pin and "var_velocity" not in pin and "set_user_origin" not in pin
+
+
+def test_every_way_out_of_a_drive_turns_the_pin_off():
+    sma = _drive_source()
+    release = sma.split("stock dd_release(", 1)[1].split("\n}\n", 1)[0]
+    assert release.index("dd_pin_off()") < release.index("var_fixangle, 0")
+    free = sma.split("public cmd_door_free()", 1)[1].split("\n}\n", 1)[0]
+    assert "dd_pin_off()" in free
+    for fn in ("public dd_place()", "public dd_sample()"):
+        body = sma.split(fn, 1)[1].split("\n}\n", 1)[0]
+        died = body.split('log_amx("[DD] ABORT the bot died or left")', 1)[0]
+        assert died.rstrip().endswith("dd_pin_off()"), fn

@@ -39,7 +39,8 @@ PLUGIN_DISPLAY_NAMES = {
     "ktp_file.amxx": "KTP File Checker",
 }
 
-_VERSION_RE = re.compile(r"\d+\.\d+(?:\.\d+)*(?:[-\w.]*)?$")
+# `+` is semver build metadata: test-mode builds declare e.g. "1.4.14+test".
+_VERSION_RE = re.compile(r"\d+\.\d+(?:\.\d+)*(?:[-+\w.]*)?$")
 
 
 def inflate(path: str) -> list[bytes]:
