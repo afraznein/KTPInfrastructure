@@ -959,14 +959,36 @@ def round_days_key(ed: str | None = None) -> str:
 
 
 def _stored_day(value, days) -> _date | None:
-    """A staff pick as stored: a day offset from the group day, or (as older picks
-    were kept) an ISO date. An offset follows the edition when its dates move."""
-    if isinstance(value, int) and not isinstance(value, bool):
-        return days.group + _timedelta(days=value)
-    try:
-        return _date.fromisoformat(str(value))
-    except ValueError:
-        return None
+    """A staff pick as stored, placed on this edition's days. A pick keeps its
+    weekday when the dates move (a Friday round stays on Friday while the event
+    has one); failing that its offset from the group day. Stored as
+    {"off", "wd"}; older picks are a bare offset or an ISO date."""
+    off = wd = None
+    if isinstance(value, dict):
+        off, wd = value.get("off"), value.get("wd")
+    elif isinstance(value, int):
+        off = value
+    else:
+        try:
+            picked = _date.fromisoformat(str(value))
+        except ValueError:
+            return None
+        if picked in (*days.before, days.group):
+            return picked
+        wd = picked.weekday()
+        off = (picked - days.group).days
+    off = off if isinstance(off, int) and not isinstance(off, bool) else None
+    wd = wd if isinstance(wd, int) and not isinstance(wd, bool) and 0 <= wd <= 6 else None
+    if wd is not None:
+        for d in (*days.before, days.group):
+            if d.weekday() == wd:
+                return d
+    return days.group + _timedelta(days=off) if off is not None else None
+
+
+def stored_pick(d: _date, days) -> dict:
+    """How a pick is kept: its weekday, and its offset for when that day is gone."""
+    return {"off": (d - days.group).days, "wd": d.weekday()}
 
 
 def staff_round_days(days) -> dict[int, _date]:
@@ -981,6 +1003,21 @@ def staff_round_days(days) -> dict[int, _date]:
         if str(k).isdigit() and d is not None:
             out[int(k)] = d
     return out
+
+
+def stranded_round_days(days=None) -> list[int]:
+    """Rounds staff put on a day the edition's dates no longer hold. They play
+    on the format's day until staff set them again, so the schedule page says so."""
+    from . import ics
+    try:
+        days = ics.days() if days is None else days
+        if days is None:
+            return []
+        picks = staff_round_days(days)
+    except Exception:
+        return []
+    event = {*days.before, days.group}
+    return sorted(r for r, d in picks.items() if d not in event)
 
 
 def default_round_days(days) -> dict[int, _date]:

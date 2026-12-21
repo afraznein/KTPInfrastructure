@@ -48,6 +48,10 @@ app/
   team_exit.py     a captain withdrawing, removing a player or handing over, a player
                    leaving; each logged
   uploads.py       spools demo and photo uploads to disk in chunks, off the event loop
+                   Uploads file into the running edition only: a form naming another
+                   is refused (409), and a past edition's built pages are served
+                   without their upload forms. A photo is stored under the extension
+                   of its detected format, not the one in its filename.
   sheet.py         the one spreadsheet-formula guard every CSV export uses
 migrations/      applied in filename order by migrate.py. Awards framework is 0015-0018;
                  0020 scopes rosters by edition; 0021 adds team registration and invite
@@ -213,9 +217,11 @@ single-day 2026 shape.
 Staff change it on `/schedule` (staff only): the round count, slot length and
 each day's first start (`lan_settings` row `event_format:<edition>`); the day
 and start of any one round at that round; the draw on Seeds. The round count is
-locked once group matches are generated. A per-round day pick is stored as days
-from the group day (an older pick may be an ISO date), so it survives a date
-change. The 2027 entry starts at seven rounds of 75 minutes, two on Friday
+locked once group matches are generated. A per-round day pick is stored as its
+weekday and its offset from the group day (an older pick may be a bare offset or
+an ISO date). When the edition's dates move, the pick keeps its weekday while the
+event still has that day, then its offset; a pick that lands on no event day plays
+on the format's day, and `/schedule` tells staff which rounds to set again. The 2027 entry starts at seven rounds of 75 minutes, two on Friday
 evening, the Play-in best of three on Saturday night, and the Fairest
 seven-round draw.
 
