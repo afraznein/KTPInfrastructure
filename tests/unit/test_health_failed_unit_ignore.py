@@ -105,7 +105,7 @@ def test_203_exec_reports_and_names_the_status(tmp_path):
     assert "exit=203" in out, out
 
 
-@pytest.mark.parametrize("status", [0, 2, 7, 127, 200, 226])
+@pytest.mark.parametrize("status", [0, 2, 3, 7, 127, 200, 226])
 def test_no_other_exit_from_that_unit_is_ignored(tmp_path, status):
     assert verdict(tmp_path, "ktp-weekly-outliers.service",
                    status=status, code=1).startswith("report")
