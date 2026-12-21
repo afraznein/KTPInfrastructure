@@ -11,6 +11,8 @@
 #                       recorded to /root/ktp-gameserver-credentials.txt)
 #   --num-servers <N>   Number of game server instances (default: 5)
 #   --with-hltv         Set up co-located HLTV proxies + API on the same machine
+#   --hltv-notrack <lo:hi>  Conntrack bypass for an HLTV UDP range that another
+#                       script installs (lan-deploy.sh's dataserver phase)
 #
 # This script:
 # 1. Creates dodserver user
@@ -46,6 +48,7 @@ NON_INTERACTIVE=false
 DODSERVER_PASSWORD=""
 NUM_SERVERS=5
 WITH_HLTV=false
+HLTV_NOTRACK=false
 
 while [[ $# -gt 0 ]]; do
     case $1 in
@@ -67,6 +70,15 @@ while [[ $# -gt 0 ]]; do
         --with-hltv)
             WITH_HLTV=true
             shift
+            ;;
+        --hltv-notrack)
+            if ! [[ "${2:-}" =~ ^[0-9]+:[0-9]+$ ]]; then
+                echo "--hltv-notrack needs a <lo:hi> UDP port range"
+                exit 1
+            fi
+            HLTV_NOTRACK=true
+            HLTV_PORT_RANGE="$2"
+            shift 2
             ;;
         *)
             echo "Unknown option: $1"
@@ -93,6 +105,7 @@ if [ "$WITH_HLTV" = true ]; then
     HLTV_BASE_PORT=$((MAX_PORT + 1))
     HLTV_MAX_PORT=$((HLTV_BASE_PORT + NUM_SERVERS - 1))
     HLTV_PORT_RANGE="$HLTV_BASE_PORT:$HLTV_MAX_PORT"
+    HLTV_NOTRACK=true
 fi
 
 # For non-interactive apt
@@ -486,7 +499,7 @@ if command -v iptables &>/dev/null; then
     iptables -t raw -A PREROUTING -p udp --dport $GAME_PORT_RANGE -j NOTRACK 2>/dev/null || true
     iptables -t raw -A OUTPUT -p udp --sport $GAME_PORT_RANGE -j NOTRACK 2>/dev/null || true
     # HLTV conntrack bypass (if co-located)
-    if [ "$WITH_HLTV" = true ]; then
+    if [ "$HLTV_NOTRACK" = true ]; then
         iptables -t raw -D PREROUTING -p udp --dport $HLTV_PORT_RANGE -j NOTRACK 2>/dev/null || true
         iptables -t raw -D OUTPUT -p udp --sport $HLTV_PORT_RANGE -j NOTRACK 2>/dev/null || true
         iptables -t raw -A PREROUTING -p udp --dport $HLTV_PORT_RANGE -j NOTRACK 2>/dev/null || true
@@ -506,7 +519,7 @@ if [ -f "$UFW_BEFORE" ] && ! grep -q "KTP NOTRACK" "$UFW_BEFORE"; then
 # KTP NOTRACK - bypass conntrack for game UDP (survives ufw reload)
 -A PREROUTING -p udp --dport ${GAME_PORT_RANGE} -j NOTRACK
 -A OUTPUT -p udp --sport ${GAME_PORT_RANGE} -j NOTRACK"
-    if [ "$WITH_HLTV" = true ]; then
+    if [ "$HLTV_NOTRACK" = true ]; then
         RAW_BLOCK="${RAW_BLOCK}
 -A PREROUTING -p udp --dport ${HLTV_PORT_RANGE} -j NOTRACK
 -A OUTPUT -p udp --sport ${HLTV_PORT_RANGE} -j NOTRACK"
@@ -517,6 +530,17 @@ COMMIT
     # Prepend the complete *raw block above before.rules' existing *filter block.
     printf '%s\n%s\n' "$RAW_BLOCK" "$(cat "$UFW_BEFORE")" > "$UFW_BEFORE"
     log_info "Added KTP NOTRACK *raw block to $UFW_BEFORE (survives ufw reload)"
+elif [ "$HLTV_NOTRACK" = true ] && [ -f "$UFW_BEFORE" ] && \
+     ! grep -qF -- "--dport ${HLTV_PORT_RANGE} -j NOTRACK" "$UFW_BEFORE"; then
+    # A box provisioned before its HLTV range was bypassed keeps the old block.
+    sed -i "/^-A OUTPUT -p udp --sport ${GAME_PORT_RANGE} -j NOTRACK$/a\\
+-A PREROUTING -p udp --dport ${HLTV_PORT_RANGE} -j NOTRACK\\
+-A OUTPUT -p udp --sport ${HLTV_PORT_RANGE} -j NOTRACK" "$UFW_BEFORE"
+    if grep -qF -- "--dport ${HLTV_PORT_RANGE} -j NOTRACK" "$UFW_BEFORE"; then
+        log_info "Added HLTV NOTRACK rules to the existing *raw block in $UFW_BEFORE"
+    else
+        log_warn "$UFW_BEFORE has a KTP NOTRACK block without a ${GAME_PORT_RANGE} rule; add the HLTV ${HLTV_PORT_RANGE} rules by hand"
+    fi
 fi
 
 # Create rc.local for persistence across reboots. A foreign rc.local is kept aside, not lost.
@@ -623,9 +647,10 @@ chmod +x /etc/rc.local
 # Substitute dynamic port range into rc.local (heredoc is single-quoted, so variables don't expand)
 sed -i "s|GAME_PORT_RANGE_PLACEHOLDER|$GAME_PORT_RANGE|g" /etc/rc.local
 
-# Add HLTV conntrack bypass to rc.local if co-located
-if [ "$WITH_HLTV" = true ]; then
-    sed -i "/NOTRACK$/a\\
+# Add HLTV conntrack bypass to rc.local if co-located. Anchored on the game
+# OUTPUT add rule alone: a bare NOTRACK$ also matches PREROUTING and doubles the block.
+if [ "$HLTV_NOTRACK" = true ]; then
+    sed -i "/-A OUTPUT -p udp --sport $GAME_PORT_RANGE -j NOTRACK$/a\\
     # HLTV conntrack bypass\\
     iptables -t raw -D PREROUTING -p udp --dport $HLTV_PORT_RANGE -j NOTRACK 2>/dev/null\\
     iptables -t raw -D OUTPUT -p udp --sport $HLTV_PORT_RANGE -j NOTRACK 2>/dev/null\\

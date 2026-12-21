@@ -350,7 +350,7 @@ DRAW_OPTIONS_BY_ROUNDS = {
 }
 # By (field, rounds). Where a field has no hand-verified table, its frozen
 # generated draw is the weakest of the three, so another one is the default.
-DEFAULT_DRAW = {(14, 6): "balanced", (14, 7): "fairest"}
+DEFAULT_DRAW = {(14, 6): "fairest", (14, 7): "fairest"}
 DRAW_TITLES = {"locked": "Locked draw", "balanced": "Balanced draw", "fairest": "Fairest draw"}
 FIELD_DRAW_TITLES = {14: {"locked": "Generated draw"}}
 # How the public essay may describe each draw: 'exhaustive' (an exact search
@@ -409,12 +409,16 @@ def sos_field(n: int) -> bool:
     return field_ok(n) and n % 2 == 0 and group_rounds(n) < n - 1
 
 
-@lru_cache(maxsize=None)
 def draw_count(n: int) -> int:
     """Ways to give every seed of an even field group_rounds(n) opponents with no rematch: the
     labelled regular graphs of that degree on n seeds, counted exactly. Ignores
     the round order, which never changes a slate."""
-    k = group_rounds(n)
+    return _draw_count(n, group_rounds(n))
+
+
+# Keyed on the round count too: staff can change it while the app runs.
+@lru_cache(maxsize=None)
+def _draw_count(n: int, k: int) -> int:
 
     @lru_cache(maxsize=None)
     def go(need: tuple[int, ...]) -> int:
@@ -507,7 +511,7 @@ def _draw_note(key: str, st: dict, n: int | None = None) -> str:
         marquee = "All six top-four games are played"
     else:
         marquee = f"{', '.join(st['top4_missing'])} never happen{'s' if len(st['top4_missing']) == 1 else ''}"
-    finale = ", with 1 v 2 closing the day." if st["has_1v2"] else ", and there is no 1 v 2 finale."
+    finale = ", with 1 v 2 in the last round." if st["has_1v2"] else ", and 1 v 2 is not played."
     return f"{lead} {spread} {marquee}{finale}"
 
 
@@ -600,6 +604,7 @@ def strength_of_schedule():
         # alternatives (which are staff-only and must never be published).
         "top4_clashes": stats["top4_clashes"],
         "has_1v2": stats["has_1v2"],
+        "top4_missing": stats["top4_missing"],
         "active_draw": active_draw_key(n) if options else "locked",
         "provenance": draw_provenance(n, active_draw_key(n) if options else "locked"),
         # Field facts, not comparisons: whether an identical slate for all is

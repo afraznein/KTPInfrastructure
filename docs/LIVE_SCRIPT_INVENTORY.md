@@ -357,7 +357,7 @@ DRIFT 1, TEMPLATED 1, EXTERNAL 5, MATCH 217 (11 of them RETIRED).
 | `/opt/hud-observer/backend/src/app.ts` | `93f7d7d6` | EXTERNAL | — | KTPHudObserver, maintained upstream by a collaborator; md5 re-read 2026-12-02 (was `b8e5e0c3`), not compared with upstream since |
 | `/opt/ktp-tier2-runner/actions-runner/runsvc.sh` | `54a82414` | EXTERNAL | — | GitHub Actions runner; md5 re-read 2026-12-02 (was `aa5d79f1`) |
 | `/opt/hlstatsx/scripts/selftest-getproperties.pl` | `ef4e9542` | MATCH | `KTPHLStatsX:scripts/selftest-getproperties.pl` @ `7ca69892b4` | an older version than the repo's tip |
-| `/usr/local/bin/ktp-tier2-stack-drift.py` | `3b9d88a6` | MATCH | `KTPInfrastructure:scripts/ktp-tier2-stack-drift.py` @ `4451c81445` | full md5 `3b9d88a6ac4abe927b2d2586646200e6`; installed 2026-12-10 12:41 ET by `ktp-install` from `a461f5e1b3`, read 2026-12-11 |
+| `/usr/local/bin/ktp-tier2-stack-drift.py` | `3b9d88a6` | MATCH | `KTPInfrastructure:scripts/ktp-tier2-stack-drift.py` @ `4451c81445` | full md5 `3b9d88a6ac4abe927b2d2586646200e6`; installed 2026-12-10 12:41 ET by `ktp-install` from `a461f5e1b3`, read 2026-12-11 SUPERSEDED by #1234 until the next install and a read on the host |
 
 <details><summary>161 files match the tip of their source</summary>
 
@@ -429,8 +429,8 @@ DRIFT 1, TEMPLATED 1, EXTERNAL 5, MATCH 217 (11 of them RETIRED).
 - `/opt/lan-web/app/routes/match_routes.py` `c02462de` = `KTPInfrastructure:sites/lan-web/app/routes/match_routes.py` @ `4794d5e007` (deployed late 2026-12-12 ET from `5cb152d78c`, read the same night; new row)
 - `/opt/lan-web/app/routes/paid_routes.py` `c57354fd` = `KTPInfrastructure:sites/lan-web/app/routes/paid_routes.py` @ `8a3e95001b` (deployed late 2026-12-12 ET from `5cb152d78c`, read the same night; new row)
 - `/opt/lan-web/app/routes/placements_routes.py` `8b1bbd8f` = `KTPInfrastructure:sites/lan-web/app/routes/placements_routes.py` @ `8a1372db61` (deployed late 2026-12-12 ET from `5cb152d78c`, read the same night; new row)
-- `/opt/lan-web/app/routes/poll_routes.py` `10cd20c6` = `KTPInfrastructure:sites/lan-web/app/routes/poll_routes.py` @ `83e70c9484` (deployed late 2026-12-12 ET from `5cb152d78c`, read the same night; new row)
-- `/opt/lan-web/app/routes/public.py` `8968d16b` = `KTPInfrastructure:sites/lan-web/app/routes/public.py` @ `7009b1bb37` (deployed 2026-12-17 18:57 ET by `provision/deploy-lan-web.sh` from `3081daffb2`, read 2026-12-17)
+- `/opt/lan-web/app/routes/poll_routes.py` `10cd20c6` = `KTPInfrastructure:sites/lan-web/app/routes/poll_routes.py` @ `83e70c9484` (deployed late 2026-12-12 ET from `5cb152d78c`, read the same night; new row) SUPERSEDED by #1233 until the next install and a read on the host
+- `/opt/lan-web/app/routes/public.py` `8968d16b` = `KTPInfrastructure:sites/lan-web/app/routes/public.py` @ `7009b1bb37` (deployed 2026-12-17 18:57 ET by `provision/deploy-lan-web.sh` from `3081daffb2`, read 2026-12-17) SUPERSEDED by #1235 until the next deploy and a read on the host
 - `/opt/lan-web/app/routes/registration_routes.py` `dfbba167` = `KTPInfrastructure:sites/lan-web/app/routes/registration_routes.py` @ `e51bbe6d72` (deployed 2026-12-17 13:38 ET by `provision/deploy-lan-web.sh` from `8f6676e5c8`, read 2026-12-17)
 - `/opt/lan-web/app/routes/report_routes.py` `07ce64a3` = `KTPInfrastructure:sites/lan-web/app/routes/report_routes.py` @ `5955fabff6` (deployed late 2026-12-12 ET from `5cb152d78c`, read the same night; new row)
 - `/opt/lan-web/app/routes/rules_routes.py` `a69febf1` = `KTPInfrastructure:sites/lan-web/app/routes/rules_routes.py` @ `9f797049f5` (deployed late 2026-12-12 ET from `5cb152d78c`, read the same night; new row)
@@ -440,7 +440,7 @@ DRIFT 1, TEMPLATED 1, EXTERNAL 5, MATCH 217 (11 of them RETIRED).
 - `/opt/lan-web/app/routes/terms_routes.py` `2fab103b` = `KTPInfrastructure:sites/lan-web/app/routes/terms_routes.py` @ `3b87cd8026` (deployed late 2026-12-12 ET from `5cb152d78c`, read the same night; new row)
 - `/opt/lan-web/app/routes/veto_routes.py` `2dd8bfbe` = `KTPInfrastructure:sites/lan-web/app/routes/veto_routes.py` @ `2beb56c87a` (deployed late 2026-12-12 ET from `5cb152d78c`, read the same night; new row)
 - `/opt/lan-web/app/rules_text.py` `bddc43c8` = `KTPInfrastructure:sites/lan-web/app/rules_text.py` @ `9f797049f5` (deployed late 2026-12-12 ET from `5cb152d78c`, read the same night; new row)
-- `/opt/lan-web/app/schedule.py` `0d3e1bd1` = `KTPInfrastructure:sites/lan-web/app/schedule.py` @ `2643323117` (deployed 2026-12-17 18:57 ET by `provision/deploy-lan-web.sh` from `3081daffb2`, read 2026-12-17) SUPERSEDED by #1227 and #1236 until the next deploy and a read on the host
+- `/opt/lan-web/app/schedule.py` `0d3e1bd1` = `KTPInfrastructure:sites/lan-web/app/schedule.py` @ `2643323117` (deployed 2026-12-17 18:57 ET by `provision/deploy-lan-web.sh` from `3081daffb2`, read 2026-12-17) SUPERSEDED by #1227, #1233 and #1236 until the next deploy and a read on the host
 - `/opt/lan-web/app/security.py` `9609bd8e` = `KTPInfrastructure:sites/lan-web/app/security.py` @ `620e1c4a9b` (deployed 2026-12-14 by `provision/deploy-lan-web.sh` from `a3d385628f`, read the same day)
 - `/opt/lan-web/app/seeding.py` `8552641a` = `KTPInfrastructure:sites/lan-web/app/seeding.py` @ `08fa5af685` (deployed 2026-12-17 18:57 ET by `provision/deploy-lan-web.sh` from `3081daffb2`, read 2026-12-17)
 - `/opt/lan-web/app/sheet.py` `9b833f57` = `KTPInfrastructure:sites/lan-web/app/sheet.py` @ `f36b49e560` (new row; deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07)
@@ -470,7 +470,7 @@ DRIFT 1, TEMPLATED 1, EXTERNAL 5, MATCH 217 (11 of them RETIRED).
 - `/opt/support-web/app/hostname.py` `82766609` = `KTPInfrastructure:services/support-poller/app/hostname.py` @ `3e9e398e5d`
 - `/opt/support-web/app/poller.py` `b0d0063a` = `KTPInfrastructure:services/support-poller/app/poller.py` @ `aaff71d112`
 - `/opt/support-web/tools/run_poller.py` `f1f9d466` = `KTPInfrastructure:services/support-poller/tools/run_poller.py` @ `aaff71d112`
-- `/usr/local/bin/amxx_version.py` `14ab2761` = `KTPInfrastructure:scripts/amxx_version.py` @ `fb5615d5a4`
+- `/usr/local/bin/amxx_version.py` `14ab2761` = `KTPInfrastructure:scripts/amxx_version.py` @ `fb5615d5a4` SUPERSEDED by #1234 until the next install and a read on the host
 - `/usr/local/bin/check-hltv-api-drift.py` `7e4840af` = `KTPInfrastructure:scripts/check-hltv-api-drift.py` @ `229b3c339f`
 - `/usr/local/bin/hlstatsx-ingest-monitor.py` `ebf48dfe` = `KTPInfrastructure:scripts/hlstatsx-ingest-monitor.py` @ `c66e0bf2f9` (installed 2026-12-06, read 2026-12-06) SUPERSEDED by #1230 until the next install and a read on the host
 - `/usr/local/bin/hltv-demo-renamer.py` `63096d0a` = `KTPInfrastructure:scripts/hltv-demo-renamer.py` @ `4da22aac7b` (installed 2026-12-10 12:41 ET by `ktp-install` from `a461f5e1b3`, read 2026-12-11)
@@ -511,7 +511,7 @@ DRIFT 1, TEMPLATED 1, EXTERNAL 5, MATCH 217 (11 of them RETIRED).
 - `/usr/local/bin/ktp-spike-digest` `1a053588` = `KTPInfrastructure:scripts/ktp-spike-digest.py` @ `34ad51644c`
 - `/usr/local/bin/ktp-stats-export.py` `0d8cad98` = `KTPInfrastructure:scripts/ktp-stats-export.py` @ `c66e0bf2f9` (installed 2026-12-10 12:41 ET by `ktp-install` from `a461f5e1b3`, read 2026-12-11)
 - `/usr/local/bin/ktp-systemd-alert` `fb0bd766` = `KTPInfrastructure:scripts/ktp-systemd-alert.py` @ `17d086b926` (installed 2026-12-02)
-- `/usr/local/bin/ktp-tier2-heartbeat.sh` `4a0fd711` = `KTPInfrastructure:scripts/ktp-tier2-heartbeat.sh` @ `7d258b8284` (installed 2026-12-10 17:52 ET by `ktp-install` from `4a80d6fd87` (#1149), read 2026-12-11)
+- `/usr/local/bin/ktp-tier2-heartbeat.sh` `4a0fd711` = `KTPInfrastructure:scripts/ktp-tier2-heartbeat.sh` @ `7d258b8284` (installed 2026-12-10 17:52 ET by `ktp-install` from `4a80d6fd87` (#1149), read 2026-12-11) SUPERSEDED by #1234 until the next install and a read on the host
 - `/usr/local/bin/ktp-verify-deploy` `4d0d0759` = `KTPInfrastructure:scripts/ktp-verify-deploy.py` @ `be20af473a` (installed 2026-12-02)
 - `/usr/local/bin/ktp_alert_routing.py` `4f34e4e5` = `KTPInfrastructure:scripts/ktp_alert_routing.py` @ `dd96b8b8c6` (installed 2026-12-11 21:47 ET by `ktp-install` from `4506329c96`, read 2026-12-13; new row)
 - `/usr/local/bin/ktp_fleet_topology.py` `0f5f22a6` = `KTPInfrastructure:scripts/ktp_fleet_topology.py` @ `be20af473a` (new row; installed 2026-12-02)
@@ -558,7 +558,7 @@ GENERATED 1, TEMPLATED 1, MATCH 4, THIRD-PARTY 10.
 |---|---|---|---|---|
 | `/etc/rc.local` | `f7fe55f8` | MATCH | `KTPInfrastructure:ops/rc-local/atlanta/rc.local` @ `8d8fdccf21` | full md5 `f7fe55f8d489986412233664af6cf3f7`; root 755; same bytes as New York; missed on 2026-09-11, see the update note |
 | `/usr/local/bin/ktp-apply-chrt.sh` | `59a4efaf` | GENERATED | `KTPInfrastructure:scripts/deploy-chrt-service.sh` | written by an unquoted heredoc in deploy-chrt-service.sh with the host's CPU map expanded in; regenerated 2026-12-05, md5 read 2026-12-06 |
-| `/home/dodserver/ktp-scheduled-restart.sh` | `eb319691` | TEMPLATED | `KTPInfrastructure:scripts/ktp-scheduled-restart.sh.example` @ `3726204ef2` | full md5 `eb3196913c5dd96fc88618849aec6387`, the same on all five; installed 2026-12-05 from `42c53ab640`, whose template is byte-identical to the one pinned here; read 2026-12-06 |
+| `/home/dodserver/ktp-scheduled-restart.sh` | `eb319691` | TEMPLATED | `KTPInfrastructure:scripts/ktp-scheduled-restart.sh.example` @ `3726204ef2` | full md5 `eb3196913c5dd96fc88618849aec6387`, the same on all five; installed 2026-12-05 from `42c53ab640`, whose template is byte-identical to the one pinned here; read 2026-12-06; SUPERSEDED by #1235 until the next install and a read on the host |
 
 <details><summary>3 files match the tip of their source</summary>
 
@@ -578,7 +578,7 @@ GENERATED 1, TEMPLATED 1, MATCH 4, THIRD-PARTY 10.
 |---|---|---|---|---|
 | `/etc/rc.local` | `f7fe55f8` | MATCH | `KTPInfrastructure:ops/rc-local/dallas/rc.local` @ `8d8fdccf21` | full md5 `f7fe55f8d489986412233664af6cf3f7`; root 755; same bytes as New York; missed on 2026-09-11, see the update note |
 | `/usr/local/bin/ktp-apply-chrt.sh` | `59a4efaf` | GENERATED | `KTPInfrastructure:scripts/deploy-chrt-service.sh` | written by an unquoted heredoc in deploy-chrt-service.sh with the host's CPU map expanded in; regenerated 2026-12-05, md5 read 2026-12-06 |
-| `/home/dodserver/ktp-scheduled-restart.sh` | `eb319691` | TEMPLATED | `KTPInfrastructure:scripts/ktp-scheduled-restart.sh.example` @ `3726204ef2` | full md5 `eb3196913c5dd96fc88618849aec6387`, the same on all five; installed 2026-12-05 from `42c53ab640`, whose template is byte-identical to the one pinned here; read 2026-12-06 |
+| `/home/dodserver/ktp-scheduled-restart.sh` | `eb319691` | TEMPLATED | `KTPInfrastructure:scripts/ktp-scheduled-restart.sh.example` @ `3726204ef2` | full md5 `eb3196913c5dd96fc88618849aec6387`, the same on all five; installed 2026-12-05 from `42c53ab640`, whose template is byte-identical to the one pinned here; read 2026-12-06; SUPERSEDED by #1235 until the next install and a read on the host |
 
 <details><summary>3 files match the tip of their source</summary>
 
@@ -598,7 +598,7 @@ GENERATED 1, TEMPLATED 1, MATCH 4, THIRD-PARTY 10.
 |---|---|---|---|---|
 | `/etc/rc.local` | `5384a5b8` | MATCH | `KTPInfrastructure:ops/rc-local/denver/rc.local` @ `8d8fdccf21` | full md5 `5384a5b81c13cc79feb957b3a7a70069`; root 755; differs from Atlanta/Dallas/New York only in the NIC name (`enp2s0f0`) |
 | `/usr/local/bin/ktp-apply-chrt.sh` | `59a4efaf` | GENERATED | `KTPInfrastructure:scripts/deploy-chrt-service.sh` | written by an unquoted heredoc in deploy-chrt-service.sh with the host's CPU map expanded in; regenerated 2026-12-05, md5 read 2026-12-06 |
-| `/home/dodserver/ktp-scheduled-restart.sh` | `eb319691` | TEMPLATED | `KTPInfrastructure:scripts/ktp-scheduled-restart.sh.example` @ `3726204ef2` | full md5 `eb3196913c5dd96fc88618849aec6387`, the same on all five; installed 2026-12-05 from `42c53ab640`, whose template is byte-identical to the one pinned here; read 2026-12-06 |
+| `/home/dodserver/ktp-scheduled-restart.sh` | `eb319691` | TEMPLATED | `KTPInfrastructure:scripts/ktp-scheduled-restart.sh.example` @ `3726204ef2` | full md5 `eb3196913c5dd96fc88618849aec6387`, the same on all five; installed 2026-12-05 from `42c53ab640`, whose template is byte-identical to the one pinned here; read 2026-12-06; SUPERSEDED by #1235 until the next install and a read on the host |
 
 <details><summary>3 files match the tip of their source</summary>
 
@@ -618,7 +618,7 @@ GENERATED 1, TEMPLATED 1, MATCH 4, THIRD-PARTY 10.
 |---|---|---|---|---|
 | `/etc/rc.local` | `f7fe55f8` | MATCH | `KTPInfrastructure:ops/rc-local/newyork/rc.local` @ `8d8fdccf21` | full md5 `f7fe55f8d489986412233664af6cf3f7`; root 755; same bytes as Atlanta and Dallas |
 | `/usr/local/bin/ktp-apply-chrt.sh` | `59a4efaf` | GENERATED | `KTPInfrastructure:scripts/deploy-chrt-service.sh` | written by an unquoted heredoc in deploy-chrt-service.sh with the host's CPU map expanded in; regenerated 2026-12-05, md5 read 2026-12-06 |
-| `/home/dodserver/ktp-scheduled-restart.sh` | `eb319691` | TEMPLATED | `KTPInfrastructure:scripts/ktp-scheduled-restart.sh.example` @ `3726204ef2` | full md5 `eb3196913c5dd96fc88618849aec6387`, the same on all five; installed 2026-12-05 from `42c53ab640`, whose template is byte-identical to the one pinned here; read 2026-12-06 |
+| `/home/dodserver/ktp-scheduled-restart.sh` | `eb319691` | TEMPLATED | `KTPInfrastructure:scripts/ktp-scheduled-restart.sh.example` @ `3726204ef2` | full md5 `eb3196913c5dd96fc88618849aec6387`, the same on all five; installed 2026-12-05 from `42c53ab640`, whose template is byte-identical to the one pinned here; read 2026-12-06; SUPERSEDED by #1235 until the next install and a read on the host |
 
 <details><summary>3 files match the tip of their source</summary>
 
@@ -638,7 +638,7 @@ GENERATED 1, TEMPLATED 1, MATCH 4, THIRD-PARTY 8.
 |---|---|---|---|---|
 | `/etc/rc.local` | `73286230` | MATCH | `KTPInfrastructure:ops/rc-local/chicago/rc.local` @ `8d8fdccf21` | full md5 `73286230706f9107f6ce1017005532c5`; root 755; the older `provision-gameserver.sh` layout plus appended `eth0` lines; no IRQ affinity block |
 | `/usr/local/bin/ktp-apply-chrt.sh` | `ecc6e253` | GENERATED | `KTPInfrastructure:scripts/deploy-chrt-service.sh` | written by an unquoted heredoc in deploy-chrt-service.sh with the host's CPU map expanded in; regenerated 2026-12-05 with `--chicago`, md5 read 2026-12-06 |
-| `/home/dodserver/ktp-scheduled-restart.sh` | `eb319691` | TEMPLATED | `KTPInfrastructure:scripts/ktp-scheduled-restart.sh.example` @ `3726204ef2` | full md5 `eb3196913c5dd96fc88618849aec6387`, the same on all five; installed 2026-12-05 from `42c53ab640`, whose template is byte-identical to the one pinned here; read 2026-12-06 |
+| `/home/dodserver/ktp-scheduled-restart.sh` | `eb319691` | TEMPLATED | `KTPInfrastructure:scripts/ktp-scheduled-restart.sh.example` @ `3726204ef2` | full md5 `eb3196913c5dd96fc88618849aec6387`, the same on all five; installed 2026-12-05 from `42c53ab640`, whose template is byte-identical to the one pinned here; read 2026-12-06; SUPERSEDED by #1235 until the next install and a read on the host |
 
 <details><summary>3 files match the tip of their source</summary>
 

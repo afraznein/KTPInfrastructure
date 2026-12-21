@@ -223,7 +223,7 @@ an ISO date). When the edition's dates move, the pick keeps its weekday while th
 event still has that day, then its offset; a pick that lands on no event day plays
 on the format's day, and `/schedule` tells staff which rounds to set again. The 2027 entry starts at seven rounds of 75 minutes, two on Friday
 evening, the Play-in best of three on Saturday night, and the Fairest
-seven-round draw.
+seven-round draw. At six rounds the default is the Fairest six-round draw.
 
 ## Local dev
 

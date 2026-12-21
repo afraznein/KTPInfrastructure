@@ -42,6 +42,10 @@ THREE COMPARISONS, because one invariant does not fit every artifact:
   regression. Version is the property; mtime rides along in the message as
   context only, and never triggers.
 
+  When the decoder reads no version, the one stage-runner.py recorded in the
+  stage manifest stands in -- but only while the runner's md5 still equals the
+  recorded md5. A recorded test-mode build is the intended state, not unknown.
+
   Runner AHEAD of the fleet is not drift. A pre-activation gate is supposed
   to lead, and KTPHudObserver is rebuilt from upstream master on every run,
   so it leads the fleet routinely and correctly.
@@ -124,6 +128,9 @@ REF_TREE = os.environ.get("KTP_DRIFT_REF_TREE", "dod-27015/serverfiles")
 SSH_USER = os.environ.get("GAME_SSH_USER", "dodserver")
 SSH_PASSWORD = os.environ.get("GAME_SSH_PASSWORD", "")
 DRIFT_STATE_PATH = os.environ.get("KTP_TIER2_DRIFT_STATE", "/var/lib/ktp-tier2-stack-drift.state.json")
+# Written by stage-runner.py beside the tree; same default it uses.
+RUNNER_MANIFEST = os.environ.get(
+    "KTP_TIER2_MANIFEST", os.path.join(os.path.dirname(RUNNER_TREE), "stage-manifest.json"))
 
 # Paths relative to the serverfiles root.
 #
@@ -431,6 +438,37 @@ def runner_version(path: str) -> str | None:
     return AMXX_VERSION.extract_for_basename(path, os.path.basename(path))
 
 
+def load_manifest(path: str) -> dict:
+    """The stage manifest, or {} if absent or unreadable. Never fatal: it only
+    rescues a version the decoder could not read."""
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def recorded_version(path: str, manifest: dict, md5_fn=local_md5) -> str | None:
+    """The version stage-runner.py recorded for this artifact, but only while the
+    bytes on disk are still the bytes it recorded. A stale record is no answer."""
+    entry = manifest.get(os.path.basename(path))
+    if not isinstance(entry, dict) or not entry.get("version") or not entry.get("md5"):
+        return None
+    try:
+        on_disk = md5_fn(path)
+    except OSError:
+        return None
+    return entry["version"] if on_disk.lower() == str(entry["md5"]).lower() else None
+
+
+def runner_version_or_record(path: str, manifest: dict, decode_fn=None, md5_fn=local_md5) -> str | None:
+    """Decoded version first; the staged record only when the decoder finds nothing.
+    A recorded test-mode build is the runner's intended state, not an unknown."""
+    decoded = (decode_fn or runner_version)(path)
+    return decoded or recorded_version(path, manifest, md5_fn)
+
+
 def fetch_fleet_versions(sftp, ref_root: str, paths: list[str]) -> dict[str, str]:
     """Decode each test-mode plugin's version off the reference instance.
 
@@ -522,10 +560,12 @@ def main() -> int:
         return 2
 
     fleet_md5 = parse_md5sum(raw, hashed)
+    manifest = load_manifest(RUNNER_MANIFEST)
 
     drift_items, errors = compute_drift(
         hashed, PLUGINS_TESTMODE, fleet_md5, fleet_version,
-        RUNNER_TREE, REF_HOST, version_fn=runner_version,
+        RUNNER_TREE, REF_HOST,
+        version_fn=lambda p: runner_version_or_record(p, manifest),
     )
     cfg_items, cfg_errors = compute_config_drift(
         fleet_configs, RUNNER_TREE, CONFIG_DIR, CONFIGS_RUNNER_LOCAL,
