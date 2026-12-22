@@ -374,7 +374,7 @@ DRIFT 1, TEMPLATED 1, EXTERNAL 5, MATCH 217 (11 of them RETIRED).
 | `/opt/hud-observer/backend/src/app.ts` | `93f7d7d6` | EXTERNAL | — | KTPHudObserver, maintained upstream by a collaborator; md5 re-read 2026-12-02 (was `b8e5e0c3`), not compared with upstream since |
 | `/opt/ktp-tier2-runner/actions-runner/runsvc.sh` | `54a82414` | EXTERNAL | — | GitHub Actions runner; md5 re-read 2026-12-02 (was `aa5d79f1`) |
 | `/opt/hlstatsx/scripts/selftest-getproperties.pl` | `ef4e9542` | MATCH | `KTPHLStatsX:scripts/selftest-getproperties.pl` @ `7ca69892b4` | an older version than the repo's tip |
-| `/usr/local/bin/ktp-tier2-stack-drift.py` | `4759a2da` | MATCH | `KTPInfrastructure:scripts/ktp-tier2-stack-drift.py` @ `4824378014` | full md5 `4759a2da7540ed779f6fb8e28cbefdd9`; installed 2026-12-21 about 17:50 ET by `ktp-install` from `b2ea3cd24b`, read 2026-12-21 |
+| `/usr/local/bin/ktp-tier2-stack-drift.py` | `4759a2da` | MATCH | `KTPInfrastructure:scripts/ktp-tier2-stack-drift.py` @ `4824378014` | full md5 `4759a2da7540ed779f6fb8e28cbefdd9`; installed 2026-12-21 about 17:50 ET by `ktp-install` from `b2ea3cd24b`, read 2026-12-21 SUPERSEDED by #1242 until the next install and a read on the host |
 
 <details><summary>161 files match the tip of their source</summary>
 
