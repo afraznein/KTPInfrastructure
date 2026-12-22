@@ -84,12 +84,26 @@ ktp-install --record-only --repo /opt/ktp-infra             --commit <sha> --src
 
 It hashes what is on disk, resolves the blob at that commit, and appends the row
 **only if they are equal**. It writes no file, banks no backup and changes no
-mode. It refuses: bytes that are not that blob; no `--repo` (without the blob
-here the row would be your word rather than a check); `--template` (a filled
-template cannot equal any blob, so there is nothing to verify against); `--file`,
-`--blob-md5` or `--mode` (each names something other than the file being
-recorded); a missing file; an `--expect-md5` that does not match; a duplicate of
-the path's existing last row; and a manifest that does not parse.
+mode.
+
+Where there is no checkout holding the commit, supply the blob's md5 instead:
+
+```bash
+ktp-install --record-only --source-repo KTPInfrastructure --commit <full sha> \
+            --src scripts/foo.sh --blob-md5 <md5 of that blob> --dest /usr/local/bin/foo.sh
+```
+
+The file on disk is still hashed and must equal `--blob-md5`. That the commit holds
+those bytes is then your statement, the same trust a `--file` install places in you;
+`--report --repo <a checkout of that repo>` prints `SOURCE-MISMATCH` if it was wrong.
+
+It refuses: bytes that are not that blob; neither `--repo` nor both `--source-repo`
+and `--blob-md5`; without `--repo`, a commit that is not 40 hex or an md5 that is not
+32; `--blob-md5` together with `--repo` (the blob is read there); `--template` (a
+filled template cannot equal any blob, so there is nothing to verify against);
+`--file` or `--mode` (each names something other than the file being recorded); a
+missing file; an `--expect-md5` that does not match; a duplicate of the path's
+existing last row; and a manifest that does not parse.
 
 A recorded row carries `previous_md5` **equal to** `md5`. The install path
 refuses a no-op, so it can never write one — that is how a recorded row is told
@@ -98,6 +112,25 @@ from an installed one, with no new column.
 ⚠️ **Recording says which blob these bytes are, not that they are the newest.**
 Record an old commit and `--against-ref` still reports `STALE`. The row is
 honest; the file is still behind.
+
+## Retiring a path deleted on purpose: `ktp-install --record-removed`
+
+A file that was recorded and then deleted on purpose reads `MISSING` for ever, and
+deleting its rows by hand would break the append-only rule. This appends a tombstone:
+
+```bash
+ktp-install --record-removed --source-repo KTPInfrastructure --commit <full sha that dropped it> \
+            --dest /usr/local/bin/foo.sh
+```
+
+It deletes nothing. The row keeps the last row's `source_repo` and `source_path`, and
+its md5 is 32 zeros: a `ktp-install` older than this mode rejects a whole manifest over
+any md5 that is not 32 hex, so with zeros it keeps working and still says `MISSING`.
+
+It refuses: anything still at the path, a dangling symlink included; a path with no row;
+a path already retired; a `--source-repo` that is not the last row's; without `--repo`, a
+commit that is not 40 hex; with `--repo`, a commit that still holds the source; and any
+flag that describes a file. Installing or recording the path again ends the retirement.
 
 ## Checking: `ktp-install --report`
 
@@ -110,6 +143,8 @@ current md5 to its last row.
 | `TEMPLATED` | a filled template, bytes match the last row | 0 |
 | `DRIFT` | the file changed since it was recorded | 1 |
 | `MISSING` | the file is gone | 1 |
+| `REMOVED` | the file is gone, and its last row says that was on purpose | 0 |
+| `REAPPEARED` | the last row says removed, but something is at the path again | 1 |
 | `SOURCE-MISMATCH` | with `--repo`: the recorded commit does not hold those bytes | 1 |
 | `UNTRUSTED` | no manifest, an empty one, or one that does not parse | 2 |
 
