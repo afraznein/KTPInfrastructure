@@ -123,7 +123,7 @@
         <span class="sched-note">
           {{ 'Public: everyone can see the bracket.' if schedule_sun_published else 'Staff only: the public sees a "being finalised" note until you publish.' }}</span>
         <form method="post" action="{{ url_for('bracket_regenerate') }}"
-              data-confirm="Regenerate the bracket from current Saturday standings? This re-freezes the playoff seeds. It is refused automatically once any series has a reported result.">
+              data-confirm="Regenerate the bracket from the current group standings? This re-freezes the playoff seeds. It is refused automatically once any series has a reported result.">
           <button type="submit">Regenerate bracket</button>
         </form>
         <span class="sched-note">Re-seeds from standings after a result correction; refused once any series has a result.</span>
@@ -136,7 +136,7 @@
       {% endif %}
 
       {% if generated and not show_bracket %}
-      <div class="pending-note u-mb22">The Sunday bracket is being finalised by staff. It posts here once published.</div>
+      <div class="pending-note u-mb22">The playoff bracket is being finalised by staff. It posts here once published.</div>
       {% endif %}
 
       {% if not generated %}
@@ -145,7 +145,7 @@
         Group stage complete. <form method="post" action="{{ url_for('bracket_generate') }}" class="u-inline" data-confirm="Generate the playoff bracket from the group-stage standings?"><button type="submit">Generate playoff bracket</button></form>
         to seed teams into the slots below.
         {% else %}
-        Structure shown below. Teams seed in automatically from Saturday's final standings once the group
+        Structure shown below. Teams seed in automatically from the final group standings once the group
         stage concludes{% if not group_complete %} (all group matches must be final){% endif %}.
         {% endif %}
       </div>

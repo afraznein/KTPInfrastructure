@@ -111,8 +111,8 @@
       {% endif %}
 
       <h3 class="ev-h3">Clear all check-ins</h3>
-      <p class="ev-hint">Clears every check-in so the next pass starts fresh, for example between Friday's headcount and
-        Saturday's group play. Now {{ ns.here }} player{{ '' if ns.here == 1 else 's' }} and {{ teams_in }} team{{ '' if teams_in == 1 else 's' }} are checked in.</p>
+      <p class="ev-hint">Clears every check-in so the next pass starts fresh, for example between the draft's headcount and
+        group play. Now {{ ns.here }} player{{ '' if ns.here == 1 else 's' }} and {{ teams_in }} team{{ '' if teams_in == 1 else 's' }} are checked in.</p>
       <form method="post" action="{{ url_for('checkin_reset') }}" class="ev-row"
             data-confirm="Clear ALL check-ins ({{ ns.here }} players, {{ teams_in }} teams)? This cannot be undone.">
         <button type="submit" class="btn btn--outline btn--sm btn--destructive">Clear all check-ins</button>
