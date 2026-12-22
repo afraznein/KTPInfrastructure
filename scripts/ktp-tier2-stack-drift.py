@@ -64,6 +64,10 @@ the live HUD ingest URL and key; restoring it points the test harness at the
 real ingest. It is in CONFIGS_RUNNER_LOCAL for that reason, not by oversight —
 an automated sweep has already tried to "fix" it once.
 
+⛔ reservations.ini must be ABSENT too: it holds live feed and handoff secrets,
+written straight to each game server. The runner HAVING it is what gets
+reported (CONFIGS_FORBIDDEN_ON_RUNNER), by path only.
+
 Invoked by ktp-tier2-heartbeat.sh via the ktp-profile-aggregator venv (for
 paramiko) with the aggregator's .env sourced (GAME_SSH_USER/GAME_SSH_PASSWORD).
 
@@ -219,7 +223,16 @@ CONFIGS_RUNNER_LOCAL = {
     # The runner loads KTPWitness, which must never appear on a fleet instance.
     "plugins.ini": "structurally runner-local — it loads the test-only witness",
     "sql.cfg": "DB credentials; mirroring would demand the runner hold the fleet's",
+    "reservations.ini": "absent on purpose — live feed + handoff secrets, written per game server",
 }
+
+# Presence on the runner is the finding. Read by path and mtime only, so no part
+# of a secret can reach an alert.
+CONFIGS_FORBIDDEN_ON_RUNNER = ("reservations.ini",)
+
+# The reservations test writes a fake copy mid-run and removes it. This outlasts
+# the workflow's job timeout, so a live run is not reported and a leftover is.
+FORBIDDEN_GRACE_S = 3600
 
 # Backups and hand-kept copies sitting in the same directory. A name-shaped
 # filter, not an extension one: the estate's convention puts the marker at the
@@ -379,6 +392,36 @@ def compute_config_drift(
         if lm != fleet_md5[name]:
             sig = f"{lm}:{fleet_md5[name]}"
             drifts.append((rel, f"{rel}: runner {lm[:8]}… vs fleet {fleet_md5[name][:8]}…", sig))
+    return drifts, errors
+
+
+def compute_forbidden_configs(
+    runner_tree: str,
+    config_dir: str,
+    forbidden: tuple[str, ...],
+    now: float,
+    mtime_fn=os.path.getmtime,
+) -> tuple[list[tuple[str, str, str]], list[str]]:
+    """Configs that must not exist on the runner, reported when they do.
+
+    Independent of the fleet listing: a copy is a leak whether or not the
+    reference instance still holds the file.
+    """
+    drifts: list[tuple[str, str, str]] = []
+    errors: list[str] = []
+    for name in forbidden:
+        rel = f"{config_dir}/{name}"
+        try:
+            mtime = mtime_fn(os.path.join(runner_tree, config_dir, name))
+        except FileNotFoundError:
+            continue
+        except OSError as exc:
+            errors.append(f"{rel}: cannot tell whether it is on the runner ({type(exc).__name__})")
+            continue
+        if now - mtime < FORBIDDEN_GRACE_S:
+            continue
+        drifts.append((rel, f"{rel}: PRESENT on the runner and must not be (live secrets, or a "
+                            "test leftover) — delete it there, a re-sync will not", "present"))
     return drifts, errors
 
 
@@ -572,6 +615,10 @@ def main() -> int:
     )
     drift_items += cfg_items
     errors += cfg_errors
+    forbidden_items, forbidden_errors = compute_forbidden_configs(
+        RUNNER_TREE, CONFIG_DIR, CONFIGS_FORBIDDEN_ON_RUNNER, time.time())
+    drift_items += forbidden_items
+    errors += forbidden_errors
 
     checked = (len(hashed) + len(PLUGINS_TESTMODE)
                + len([n for n in fleet_configs if n not in CONFIGS_RUNNER_LOCAL]))

@@ -28,6 +28,8 @@ time but none of the functions under test touch it.
 from __future__ import annotations
 
 import importlib.util
+import os
+import re
 import sys
 import types
 from pathlib import Path
@@ -289,6 +291,97 @@ def test_hud_observer_cfg_is_actually_in_the_shipped_allowlist(drift):
     """The test above proves the MECHANISM. This proves the shipped list uses
     it -- a guard exercised only against a fixture protects nothing."""
     assert "hud_observer.cfg" in drift.CONFIGS_RUNNER_LOCAL
+
+
+def test_reservations_ini_absent_on_the_runner_is_not_drift(drift):
+    """It holds live secrets, so the runner lacking it is the correct state. A
+    sibling config stays compared: the exemption is one name, not a pattern."""
+    md5_fn, exists_fn, _ = _fake_fs(present=set())
+    drifts, errors = drift.compute_config_drift(
+        {"reservations.ini": "aaaa", "reservations_extra.ini": "bbbb"},
+        "/opt/runner", drift.CONFIG_DIR, drift.CONFIGS_RUNNER_LOCAL,
+        md5_fn=md5_fn, exists_fn=exists_fn,
+    )
+    assert not errors
+    assert [d[0] for d in drifts] == [f"{drift.CONFIG_DIR}/reservations_extra.ini"]
+
+
+def _forbidden(drift, tree, now):
+    return drift.compute_forbidden_configs(
+        str(tree), drift.CONFIG_DIR, drift.CONFIGS_FORBIDDEN_ON_RUNNER, now)
+
+
+def _write_reservations(drift, tree):
+    path = tree / drift.CONFIG_DIR / "reservations.ini"
+    path.parent.mkdir(parents=True)
+    path.write_text("feed_secret = SENTINEL-VALUE\n", encoding="ascii")
+    return path.stat().st_mtime
+
+
+def test_reservations_ini_present_on_the_runner_is_reported_by_path_only(drift, tmp_path):
+    mtime = _write_reservations(drift, tmp_path)
+    drifts, errors = _forbidden(drift, tmp_path, mtime + drift.FORBIDDEN_GRACE_S)
+    assert not errors
+    [(path, msg, sig)] = drifts
+    assert path == f"{drift.CONFIG_DIR}/reservations.ini"
+    assert "PRESENT" in msg
+    assert "SENTINEL" not in msg + sig and "feed_secret" not in msg + sig
+
+
+def test_a_reservations_ini_a_test_run_just_wrote_is_not_reported(drift, tmp_path):
+    mtime = _write_reservations(drift, tmp_path)
+    assert _forbidden(drift, tmp_path, mtime + 60) == ([], [])
+
+
+def test_no_reservations_ini_on_the_runner_is_clean(drift, tmp_path):
+    assert _forbidden(drift, tmp_path, 10_000) == ([], [])
+
+
+def test_an_unreadable_configs_dir_is_inconclusive_not_clean(drift):
+    def denied(_path):
+        raise PermissionError
+    drifts, errors = drift.compute_forbidden_configs(
+        "/opt/runner", drift.CONFIG_DIR, drift.CONFIGS_FORBIDDEN_ON_RUNNER, 0, mtime_fn=denied)
+    assert drifts == [] and len(errors) == 1
+
+
+def test_forbidden_grace_outlasts_the_tier2_job_timeout(drift):
+    """A run may hold the fake file for its whole length; a shorter grace would
+    report a healthy run as a leak."""
+    text = (REPO / ".github" / "workflows" / "tier2-integration.yml").read_text(encoding="utf-8")
+    minutes = [int(m) for m in re.findall(r"timeout-minutes:\s*(\d+)", text)]
+    assert minutes, "positive control: the workflow declares a timeout"
+    assert drift.FORBIDDEN_GRACE_S > max(minutes) * 60
+
+
+def test_main_reports_a_forbidden_config_the_fleet_does_not_hold(drift, tmp_path, monkeypatch, capsys):
+    """The wiring, not just the helper: exit 1 with the path on stdout."""
+    _write_reservations(drift, tmp_path)
+    os.utime(tmp_path / drift.CONFIG_DIR / "reservations.ini", (1, 1))
+
+    class _Out:
+        def read(self):
+            return b"/home/x"
+
+    class _Ssh:
+        def set_missing_host_key_policy(self, _p): pass
+        def connect(self, *a, **k): pass
+        def exec_command(self, *a, **k): return None, _Out(), None
+        def open_sftp(self): return self
+        def close(self): pass
+
+    monkeypatch.setattr(drift.paramiko, "SSHClient", _Ssh, raising=False)
+    monkeypatch.setattr(drift, "pinned_host_key_policy", lambda: None)
+    monkeypatch.setattr(drift, "SSH_PASSWORD", "x")
+    monkeypatch.setattr(drift, "RUNNER_TREE", str(tmp_path))
+    monkeypatch.setattr(drift, "DRIFT_STATE_PATH", str(tmp_path / "state.json"))
+    monkeypatch.setattr(drift, "fetch_fleet_versions", lambda *a: {})
+    monkeypatch.setattr(drift, "fetch_fleet_configs", lambda *a: {"amxx.cfg": "aaaa"})
+    monkeypatch.setattr(drift, "compute_drift", lambda *a, **k: ([], []))
+    monkeypatch.setattr(drift, "compute_config_drift", lambda *a, **k: ([], []))
+    assert drift.main() == 1
+    out = capsys.readouterr().out
+    assert "reservations.ini" in out and "SENTINEL" not in out
 
 
 def test_every_runner_local_config_carries_a_reason(drift):
