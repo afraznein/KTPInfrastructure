@@ -46,7 +46,7 @@ def _group(team_id: int, staff: bool, captain: bool) -> dict | None:
     clock = sched.match_time(plan, sched.slot_times(plan=plan), sched.round_times(plan=plan),
                              m["round"], m.get("a_seed"), m.get("b_seed"))
     report = captain and not sched.results_locked()
-    day = sched.round_day(m["round"])
+    day = sched.played_on(sched.round_day(m["round"]), clock)
     return {"stage": "Group stage", "label": f"Round {m['round']}",
             "opponent": m["b_name"] if us_a else m["a_name"], "pending": None,
             "day": _day_name(day),

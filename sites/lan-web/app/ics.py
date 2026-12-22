@@ -57,20 +57,15 @@ def _esc(s: str) -> str:
     return (s or "").replace("\\", "\\\\").replace(";", "\\;").replace(",", "\\,").replace("\n", "\\n")
 
 
-def _dt(date: str, hhmm: str) -> str:
-    h, m = hhmm.split(":")
-    return f"{date}T{int(h):02d}{int(m):02d}00"
+def _at(day: _dtm.date, minutes: int) -> str:
+    """A local stamp `minutes` after that day's midnight; past 24 hours is the next date."""
+    return (datetime.combine(day, _dtm.time()) + _dtm.timedelta(minutes=minutes)).strftime("%Y%m%dT%H%M%S")
 
 
-def _to24(label: str) -> str:
-    """'1:30 PM' -> '13:30'."""
-    return datetime.strptime(label.strip(), "%I:%M %p").strftime("%H:%M")
-
-
-def _plus(hhmm: str, hours: float) -> str:
-    h, m = (int(x) for x in hhmm.split(":"))
-    total = h * 60 + m + int(round(hours * 60))
-    return f"{(total // 60) % 24:02d}:{total % 60:02d}"
+def _stamps(day: _dtm.date, label: str) -> tuple[str, str]:
+    """Start and end stamps for a timetable label on the event day it belongs to."""
+    a, b = sched.label_span(label)
+    return _at(day, a), _at(day, b)
 
 
 def _event(uid: str, start: str, end: str, summary: str, location: str = "", desc: str = "",
@@ -94,20 +89,9 @@ def _wrap(name: str, events: list[str]) -> str:
     return "\r\n".join(head + events + ["END:VCALENDAR"]) + "\r\n"
 
 
-def _range(slot: str) -> tuple[str, str]:
-    """'12:00 PM – 3:00 PM' -> ('12:00', '15:00')."""
-    a, b = slot.replace("–", "-").split("-")
-    return _to24(a), _to24(b)
-
-
-def _sat_round_times() -> dict[int, tuple[str, str]]:
-    """Group round -> (start24, end24) parsed from the field's group-day timetable."""
-    return {n: _range(slot) for n, slot in sorted(sched.round_times().items())}
-
-
-def _sun_dur(best_of: int) -> float:
+def _sun_minutes(best_of: int | None) -> int:
     """A full hour per map — a best-of-three books three hours."""
-    return float(best_of or 1)
+    return 60 * (best_of or 1)
 
 
 def schedule_feed() -> str | None:
@@ -119,30 +103,24 @@ def schedule_feed() -> str | None:
     for day in d.before:
         ev += _event(f"{d.edition}-day-{_ymd(day)}", _ymd(day), _ymd(day + _dtm.timedelta(days=1)),
                      f"{_title(d.name)} — {_day(day)}", d.location, all_day=True)
-    p = _ymd(d.playoffs)
     chosen = sched.round_days(d)
-    for n, (a, b) in _sat_round_times().items():
+    for n, label in sorted(sched.round_times().items()):
         day = chosen.get(n, d.group)
-        ev += _event(f"{d.edition}-sat-r{n}", _dt(_ymd(day), a), _dt(_ymd(day), b),
-                     f"{_day(day)} — Round {n} (group)", d.location)
+        ev += _event(f"{d.edition}-sat-r{n}", *_stamps(day, label),
+                     f"{_day(sched.played_on(day, label))} — Round {n} (group)", d.location)
     for i, (slot, name, _kind) in enumerate(bkt.sunday_timetable(), 1):
-        a, b = _range(slot)
-        ev += _event(f"{d.edition}-sun-b{i}", _dt(p, a), _dt(p, b),
-                     f"{_day(d.playoffs)} — {name}", d.location)
+        ev += _event(f"{d.edition}-sun-b{i}", *_stamps(d.playoffs, slot),
+                     f"{_day(sched.played_on(d.playoffs, slot))} — {name}", d.location)
     eve = d.playoffs - _dtm.timedelta(days=1)
     for i, (a, b, name) in enumerate(bkt.eve_rows(), 1):
-        ev += _event(f"{d.edition}-eve-b{i}", _dt(_ymd(eve), _hhmm(a)), _dt(_ymd(eve), _hhmm(b)),
+        ev += _event(f"{d.edition}-eve-b{i}", _at(eve, a), _at(eve, b),
                      f"{_day(eve)} — {name}", d.location)
     from . import event_format
     for i, blk in enumerate(event_format.current(d).blocks, 1):
         day = d.group + _dtm.timedelta(days=blk.day)
-        ev += _event(f"{d.edition}-block{i}", _dt(_ymd(day), _hhmm(blk.start)),
-                     _dt(_ymd(day), _hhmm(blk.end)), f"{_day(day)} — {blk.label}", d.location)
+        ev += _event(f"{d.edition}-block{i}", _at(day, blk.start), _at(day, blk.end),
+                     f"{_day(day)} — {blk.label}", d.location)
     return _wrap(f"{_title(d.name)} — Schedule", ev)
-
-
-def _hhmm(minutes: int) -> str:
-    return f"{minutes // 60:02d}:{minutes % 60:02d}"
 
 
 def team_feed(team_id: int, team_name: str) -> str | None:
@@ -165,14 +143,14 @@ def team_feed(team_id: int, team_name: str) -> str | None:
 
 
 def _sat_events(ev: list[str], d: Days, team_id: int, team_name: str) -> None:
+    chosen = sched.round_days(d)
     for m in sched.team_schedule(team_id):
         if not m.get("time"):
             continue
-        g = _ymd(m.get("day") or d.group)
-        rng = _range(m["time"])
+        start, end = _stamps(sched.round_day(m["round"], d, chosen), m["time"])
         opp = m.get("opponent") or "TBD"
         where = f"Server {m['station']}" if m.get("station") else d.location
-        ev += _event(f"{d.edition}-team{team_id}-sat-r{m['round']}", _dt(g, rng[0]), _dt(g, rng[1]),
+        ev += _event(f"{d.edition}-team{team_id}-sat-r{m['round']}", start, end,
                      f"{team_name} vs {opp} — R{m['round']}", where,
                      m.get("map") or "")
 
@@ -181,11 +159,10 @@ def _sun_events(ev: list[str], d: Days, team_id: int, team_name: str) -> None:
     for m in bkt.team_bracket(team_id):
         if not m.get("time"):
             continue
-        p = _ymd(d.playoffs + _dtm.timedelta(days=m.get("day_offset") or 0))
-        start = _to24(m["time"])
-        dur = _sun_dur(m.get("best_of"))
+        day = d.playoffs + _dtm.timedelta(days=m.get("day_offset") or 0)
+        start = sched.night_minutes(m["time"])
         opp = m.get("opponent") or m.get("pending") or "TBD"
         where = f"Server {m['station']}" if m.get("station") else d.location
-        ev += _event(f"{d.edition}-team{team_id}-{_esc(m['label'])}", _dt(p, start),
-                     _dt(p, _plus(start, dur)),
+        ev += _event(f"{d.edition}-team{team_id}-{_esc(m['label'])}", _at(day, start),
+                     _at(day, start + _sun_minutes(m.get("best_of"))),
                      f"{team_name} — {m['label']} vs {opp}", where, m.get("map") or "")

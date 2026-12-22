@@ -96,15 +96,15 @@ def test_friday_rounds_follow_the_edition_when_its_dates_move(ed, monkeypatch):
 def test_the_timetable_runs_seventy_five_minute_slots_across_two_days(ed):
     plan = S.slot_plan()
     days = S.timetable_days(plan)
-    assert [d for d, _rows in days] == ["Friday", "Saturday"]
+    assert [d for d, _rows in days] == [FRI, SAT]
     rounds = [(d, t, lab) for d, rows in days for t, lab, k in rows if k == "round"]
     assert [lab for _d, _t, lab in rounds] == [f"Round {n}" for n in range(1, FMT.group_rounds + 1)]
     for _d, t, _lab in rounds:
         a, b = (_min(x) for x in t.split(" – "))
         assert b - a == 75
     starts = dict(FMT.day_starts)
-    fri = [t for d, t, _l in rounds if d == "Friday"]
-    sat = [t for d, t, _l in rounds if d == "Saturday"]
+    fri = [t for d, t, _l in rounds if d == FRI]
+    sat = [t for d, t, _l in rounds if d == SAT]
     assert fri[0].startswith(_clock(starts[-1])) and sat[0].startswith(_clock(starts[0]))
     friday_rows = dict((lab, (t, k)) for t, lab, k in days[0][1])
     assert friday_rows["Draft tournament (unofficial)"] == ("1:00 PM – 5:30 PM", "side")
@@ -398,11 +398,11 @@ def test_the_default_2027_draw_is_fairest_7_with_no_group_rematch(ed):
 def test_the_2027_default_timetable(ed):
     days = S.timetable_days(S.slot_plan())
     assert days == [
-        ("Friday", [("1:00 PM – 5:30 PM", "Draft tournament (unofficial)", "side"),
+        (FRI, [("1:00 PM – 5:30 PM", "Draft tournament (unofficial)", "side"),
                     ("6:30 PM – 7:00 PM", "Player Check In / Setup", "setup"),
                     ("7:00 PM – 8:15 PM", "Round 1", "round"),
                     ("8:15 PM – 9:30 PM", "Round 2", "round")]),
-        ("Saturday", [("11:30 AM – 12:00 PM", "Player Check In / Setup", "setup"),
+        (SAT, [("11:30 AM – 12:00 PM", "Player Check In / Setup", "setup"),
                       ("12:00 PM – 1:15 PM", "Round 3", "round"),
                       ("1:15 PM – 2:30 PM", "Round 4", "round"),
                       ("2:30 PM – 3:45 PM", "Round 5", "round"),
@@ -466,7 +466,8 @@ def test_the_schedule_page_shows_both_days_and_the_staff_format_form(ed, staff, 
     fake_db.add("FROM lan_teams", []).add("FROM lan_schedule", []).add("FROM lan_bracket", [])
     page = staff.get("/schedule").text
     assert 'id="sched-format"' in page and 'name="start_-1"' in page and 'value="19:00"' in page
-    assert "<h4>Friday</h4>" in page and "<h4>Saturday</h4>" in page
+    assert '<h4><time datetime="2027-07-16">Friday 16 July</time></h4>' in page
+    assert '<h4><time datetime="2027-07-17">Saturday 17 July</time></h4>' in page
     assert "Draft tournament (unofficial)" in page and "not part of the team competition" in page
     assert "Round 1, Friday" in page and "seven rounds" in page
 
