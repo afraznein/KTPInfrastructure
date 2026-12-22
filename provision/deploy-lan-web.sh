@@ -48,6 +48,11 @@
 # --migrations-only --apply, then migrate.py on the box (as the service, via
 # systemd-run with the env file; see sites/lan-web/README.md), then --apply. Or pass
 # --allow-pending-migrations if you mean it.
+#
+# Last, it records what it shipped in the box's deploy manifest, so
+# `ktp-install --report` does not call every deployed file DRIFT. Only files whose
+# last row is out of date get one. This never fails a deploy: it warns.
+# --force-unreviewed-source records nothing, since no reviewed commit holds the bytes.
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -159,7 +164,10 @@ if [ "$APPLY" -eq 1 ] && [ "$FORCE_SRC" -ne 1 ]; then
     echo "— refusing to deploy a tree of unknown provenance." >&2
     exit 2
   fi
-  if git -C "$REPO_ROOT" diff --quiet "$BASE_REF" -- "${SRC_RELS[@]}"; then
+  # Pinned here: a fetch by someone else mid-deploy moves BASE_REF, and the manifest
+  # rows written at the end must name the commit this gate compared.
+  SOURCE_COMMIT="$(git -C "$REPO_ROOT" rev-parse --verify "$BASE_REF^{commit}")"
+  if git -C "$REPO_ROOT" diff --quiet "$SOURCE_COMMIT" -- "${SRC_RELS[@]}"; then
     echo "$SRC_REL matches $BASE_REF"
   else
     echo >&2
@@ -232,6 +240,60 @@ sync_all() {
 }
 # <<< lan-web-sync-all
 
+# >>> lan-web-record
+KTP_INSTALL="${KTP_INSTALL:-/usr/local/bin/ktp-install}"
+
+record_warn() {
+  echo "WARNING: $1" >&2
+  echo "The deploy itself is not affected. Until these files are recorded, ktp-install --report" >&2
+  echo "on the box shows DRIFT or MISSING for them; the next deploy tries again." >&2
+}
+
+# Always returns 0: the new code is already live, so a missing row is worth a
+# warning and never a failed deploy.
+record_deploy() {
+  local rows plan
+  echo
+  echo "== deploy manifest =="
+  if [ "$FORCE_SRC" -eq 1 ]; then
+    echo "NOT RECORDED: --force-unreviewed-source was given, so no reviewed commit holds these bytes."
+    return 0
+  fi
+  if ! rows="$(ssh "${SSH_OPTS[@]}" "$USER@$HOST" "
+      [ -x '$KTP_INSTALL' ] || { echo KTP_INSTALL=missing; exit 0; }
+      grep -q -- --record-removed '$KTP_INSTALL' || { echo KTP_INSTALL=old; exit 0; }
+      echo KTP_INSTALL=ok
+      m=/usr/local/share/ktp-infra/DEPLOYED.tsv
+      [ \"\$(id -u)\" -eq 0 ] || m=\"\$HOME/.ktp/DEPLOYED.tsv\"
+      m=\"\${KTP_MANIFEST:-\$m}\"
+      [ ! -e \"\$m\" ] || cat \"\$m\"")"; then
+    record_warn "could not read the deploy manifest on the box; nothing was recorded."
+    return 0
+  fi
+  case "${rows%%$'\n'*}" in
+    KTP_INSTALL=ok) ;;
+    KTP_INSTALL=old)
+      record_warn "$KTP_INSTALL on the box is too old to record a deploy (it has no --record-removed); install the current scripts/ktp-install. Nothing was recorded."
+      return 0 ;;
+    *)
+      record_warn "$KTP_INSTALL is not on the box; nothing was recorded."
+      return 0 ;;
+  esac
+  if ! plan="$(python3 "$REPO_ROOT/scripts/ktp-lan-web-record.py" --commit "$SOURCE_COMMIT" \
+        --home "$DST_HOME" --ktp-install "$KTP_INSTALL" "${SRC_RELS[@]}" <<< "$rows")"; then
+    record_warn "could not work out which files to record; nothing was recorded."
+    return 0
+  fi
+  if [ -z "$plan" ]; then
+    echo "every shipped file is already recorded"
+    return 0
+  fi
+  ssh "${SSH_OPTS[@]}" "$USER@$HOST" "bash -s" <<< "$plan" \
+    || record_warn "some files were not recorded; the reasons are above."
+  return 0
+}
+# <<< lan-web-record
+
 if [ "$APPLY" -ne 1 ]; then
   echo
   echo "== DRY RUN — what would change =="
@@ -263,6 +325,7 @@ if [ "$MIG_ONLY" -eq 1 ]; then
   echo "Run it as the service, or it reads the development defaults (sites/lan-web/README.md):"
   echo "  systemd-run --quiet --wait --pipe --collect -p EnvironmentFile=/etc/ktp/lan-web.env \\"
   echo "    -p User=lanweb -p WorkingDirectory=$DST_HOME $DST_HOME/venv/bin/python migrate.py"
+  record_deploy
   exit 0
 fi
 
@@ -290,6 +353,7 @@ case "$VERIFY_RC" in
   3) echo "post-deploy: BOX-ONLY files remain — see above" >&2 ;;
   *) echo "post-deploy: drift check did not run (exit $VERIFY_RC)" >&2 ;;
 esac
+record_deploy
 if [ "$HEALTH_RC" -ne 0 ]; then
   echo "post-deploy: the service is NOT healthy — see the health line above" >&2
   exit 4

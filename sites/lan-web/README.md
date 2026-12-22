@@ -279,6 +279,12 @@ that carries a new migration is three steps:
 2. On the box, apply them as the service (see below).
 3. `./provision/deploy-lan-web.sh --apply` ships everything, restarts the service and re-checks.
 
+Its last step records what it shipped in the box's deploy manifest: a row for each file whose last
+row is not already these bytes, and a tombstone for each recorded file it deleted. If that fails it
+prints a warning and the deploy still counts as good; the next one tries again. It needs a
+`ktp-install` on the box that has `--record-removed`. A deploy with `--force-unreviewed-source`
+records nothing and says so.
+
 ### Running migrate.py on the box
 
 `app.config` reads its settings from the environment only, and the database credentials
