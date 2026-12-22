@@ -114,7 +114,7 @@ def generated_schedule(n: int, trials: int = 150, rounds: int | None = None) -> 
     at most once. Hard rules first (1v2 closes; top-4 clashes out of rounds 1-3),
     then the most even mean-opponent seed. Seeded by n, so a draw never moves."""
     if not MIN_TEAMS <= n <= MAX_TEAMS:
-        raise ValueError(f"Saturday supports {MIN_TEAMS}–{MAX_TEAMS} teams.")
+        raise ValueError(f"The group stage supports {MIN_TEAMS}–{MAX_TEAMS} teams.")
     return _generated_schedule(n, trials, group_rounds(n, rounds))
 
 
@@ -650,7 +650,7 @@ def materialize_matches(staff_request=None):
     from . import admin_audit, db
     n = team_count(scheduled=False)
     if not field_ok(n):
-        raise ValueError(f"Saturday supports {MIN_TEAMS}–{MAX_TEAMS} teams — adjust the field first.")
+        raise ValueError(f"The group stage supports {MIN_TEAMS}–{MAX_TEAMS} teams — adjust the field first.")
     smap = seed_map(scheduled=False)
     if set(smap) != set(range(1, n + 1)):
         raise ValueError("Seeds are not locked — cannot generate matches.")

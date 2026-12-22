@@ -556,6 +556,29 @@ def format_facts(n: int | None = None) -> dict:
         "playin_bo": first.best_of if first and playins else 1,
         "playin_eve": bool(first and playins),
         "early_rounds": _early_rounds(sched),
+        **_day_names(sched),
+    }
+
+
+def _day_names(sched) -> dict[str, str]:
+    """The weekday of each part of the event. An edition with no dates reads as
+    the usual Friday draft, Saturday groups and Sunday playoffs."""
+    import datetime
+
+    from . import ics
+    try:
+        days = ics.days()
+    except Exception:
+        days = None
+    if days is None:
+        return {"draft_day": "Friday", "early_day": "Friday", "group_day": "Saturday", "playoff_day": "Sunday"}
+    draft = (days.group - datetime.timedelta(days=1)).strftime("%A")
+    early = sorted(set(sched.round_days(days).values()))
+    return {
+        "draft_day": draft,
+        "early_day": " and ".join(d.strftime("%A") for d in early) or draft,
+        "group_day": days.group.strftime("%A"),
+        "playoff_day": days.playoffs.strftime("%A"),
     }
 
 
@@ -697,7 +720,7 @@ def generate_bracket(staff_request=None, action: str = "bracket_generate"):
     if not MIN_TEAMS <= n <= MAX_TEAMS:
         raise ValueError(f"Need {MIN_TEAMS}–{MAX_TEAMS} ranked teams — generate and play the group stage first.")
     if incomplete:
-        raise ValueError("Group stage isn't complete — every Saturday match must be final first.")
+        raise ValueError("Group stage isn't complete — every group match must be final first.")
     layout = layout_for(n)
     slots = resolve_slots(rank_map, {}, layout["matches"])
     # A veto log belongs to the pairing it was made for, and every pairing is new.

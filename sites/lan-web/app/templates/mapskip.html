@@ -12,8 +12,8 @@
       {% else %}
       <p>The group stage plays {{ group_rounds }} rounds, one map each, from a {{ ordered|length }}-map pool, so one map sits out.
          Every captain votes for the one map to skip. The skipped map is <strong>not</strong> the
-         play-in map — Sunday's play-in is a <strong>best-of-one live veto from all
-         {{ ordered|length }} maps</strong>, so a map skipped on Saturday can still be played on Sunday.</p>
+         play-in map — the play-in is a <strong>best-of-one live veto from all
+         {{ ordered|length }} maps</strong>, so a map skipped in the group stage can still be played in the playoffs.</p>
       {% endif %}
 
       <div class="units-meta">
@@ -27,7 +27,7 @@
 
       {% if locked and show_results %}
         <div class="pending-note u-bsolid u-bc-alert">
-          <strong class="u-stencil u-ls14 u-alert">LOCKED — SATURDAY SKIP MAP:</strong>
+          <strong class="u-stencil u-ls14 u-alert">LOCKED — GROUP STAGE SKIP MAP:</strong>
           {{ locked }}
         </div>
       {% endif %}
@@ -73,7 +73,7 @@
             {% endfor %}
             </tbody>
           </table>
-          <p class="u-fs13 u-faint">Most-voted map is skipped on Saturday. Staff lock it with “Compute &amp; lock”.</p>
+          <p class="u-fs13 u-faint">Most-voted map is skipped in the group stage. Staff lock it with “Compute &amp; lock”.</p>
         {% else %}
           <div class="pending-note">No ballots yet — the tally appears once captains submit.</div>
         {% endif %}
