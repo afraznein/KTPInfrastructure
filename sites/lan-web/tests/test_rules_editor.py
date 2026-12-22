@@ -119,6 +119,14 @@ def test_the_shipped_text_survives_the_sanitizer_unchanged():
     assert [b for b in bodies if rules_text.clean(b) != b] == []
 
 
+def test_the_shipped_rules_name_no_client_version(client, rdb):
+    numbered = re.compile(r"\bv?\d+\.\d+\.\d+\b")
+    assert numbered.search("client (v1.2.3) running")         # control: the pattern finds one
+    assert numbered.findall(rules_text.DEFAULT_PATH.read_text(encoding="utf-8")) == []
+    page = _rules_page(client)
+    assert "KTP AntiCheat client (the current version) running" in page
+
+
 def test_the_shipped_anchors_are_the_cited_ones():
     assert rules_text.anchors(rules_text.default_doc()) == CITED
 
@@ -165,17 +173,17 @@ def test_the_rules_page_links_staff_to_the_editor(client, rdb):
 def test_an_edit_shows_on_the_rules_page_and_is_logged(client, rdb):
     sign_in(client, MASTER, "nein")
     before = rules_text.section(rules_text.default_doc(), "rules-3")["rules"][2]
-    assert before["no"] == "3.3" and "v0.7.5" in before["body"]
-    new_body = before["body"].replace("v0.7.5", "v0.8.4")
+    assert before["no"] == "3.3" and "(the current version)" in before["body"]
+    new_body = before["body"].replace("the current version", "v9.9.9 or newer")
     r = _save(client, _form("rules-3", body_2=new_body))
     assert r.status_code == 303 and r.headers["location"].endswith("?saved=1&s=rules-3#rules-3")
     page = _rules_page(client)
-    assert "v0.8.4" in page and "v0.7.5" not in page
+    assert "v9.9.9 or newer" in page and "(the current version)" not in page
     assert re.findall(r'id="((?:rules|conduct)-[0-9]+)"', page) == CITED   # anchors unchanged
     (row,) = rdb.audits()
     assert row["action"] == "rules_edit" and row["actor"] == MASTER and row["actor_name"] == "nein"
     assert row["target"] == f"{ED}:rules-3 3.3"
-    assert "v0.7.5" in row["old_value"] and "v0.8.4" in row["new_value"]
+    assert "the current version" in row["old_value"] and "v9.9.9 or newer" in row["new_value"]
     assert rdb.stored()["version"] == 1 and rdb.txns == 1
 
 
