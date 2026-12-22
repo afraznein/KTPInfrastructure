@@ -135,6 +135,15 @@ def test_runner_local_configs_are_never_written(add_missing):
     assert write == [] and skipped == []
 
 
+@pytest.mark.parametrize("runner", [{}, {"reservations.ini": "stale"}])
+def test_reservations_ini_is_never_copied_to_the_runner(runner):
+    """It holds live secrets. Before it was allowlisted, --add-missing-configs
+    copied it, and a runner that already had one was updated with no flag."""
+    write, skipped = sync.plan_config_sync(
+        {"reservations.ini": "fleet"}, runner, CFG, drift.CONFIGS_RUNNER_LOCAL, add_missing=True)
+    assert write == [] and skipped == []
+
+
 def test_an_empty_config_listing_is_a_failed_probe(monkeypatch):
     class _Drift:
         @staticmethod
