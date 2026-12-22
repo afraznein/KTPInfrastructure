@@ -65,8 +65,9 @@ real ingest. It is in CONFIGS_RUNNER_LOCAL for that reason, not by oversight —
 an automated sweep has already tried to "fix" it once.
 
 ⛔ reservations.ini must be ABSENT too: it holds live feed and handoff secrets,
-written straight to each game server. The runner HAVING it is what gets
-reported (CONFIGS_FORBIDDEN_ON_RUNNER), by path only.
+written straight to each game server. The runner HAVING either file, or a
+suffixed copy of one such as `<name>.bak`, is what gets reported
+(CONFIGS_FORBIDDEN_ON_RUNNER), by path only.
 
 Invoked by ktp-tier2-heartbeat.sh via the ktp-profile-aggregator venv (for
 paramiko) with the aggregator's .env sourced (GAME_SSH_USER/GAME_SSH_PASSWORD).
@@ -227,8 +228,8 @@ CONFIGS_RUNNER_LOCAL = {
 }
 
 # Presence on the runner is the finding. Read by path and mtime only, so no part
-# of a secret can reach an alert.
-CONFIGS_FORBIDDEN_ON_RUNNER = ("reservations.ini",)
+# of a secret can reach an alert. sync-runner-stack.py refuses the same set.
+CONFIGS_FORBIDDEN_ON_RUNNER = ("hud_observer.cfg", "reservations.ini")
 
 # The reservations test writes a fake copy mid-run and removes it. This outlasts
 # the workflow's job timeout, so a live run is not reported and a leftover is.
@@ -245,6 +246,22 @@ _CONFIG_IGNORE = re.compile(
 
 def is_config_backup(name: str) -> bool:
     return bool(_CONFIG_IGNORE.search(name))
+
+
+def is_forbidden_on_runner(name: str) -> bool:
+    """A forbidden config, or a copy of one under a suffixed or dot-hidden name.
+
+    Any suffix counts, not only the backup markers above: a copy holds the same
+    secret whatever it is called.
+    """
+    bare = name.lstrip(".")
+    return any(
+        bare == f or (bare.startswith(f) and not bare[len(f)].isalnum())
+        for f in CONFIGS_FORBIDDEN_ON_RUNNER)
+
+
+def is_never_mirrored(name: str, runner_local: dict[str, str]) -> bool:
+    return name in runner_local or is_forbidden_on_runner(name)
 
 
 def parse_version(text: str | None) -> tuple[int, ...] | None:
@@ -381,7 +398,7 @@ def compute_config_drift(
     drifts: list[tuple[str, str, str]] = []
     errors: list[str] = []
     for name in sorted(fleet_md5):
-        if name in runner_local:
+        if is_never_mirrored(name, runner_local):
             continue
         rel = f"{config_dir}/{name}"
         local_path = os.path.join(runner_tree, config_dir, name)
@@ -398,18 +415,26 @@ def compute_config_drift(
 def compute_forbidden_configs(
     runner_tree: str,
     config_dir: str,
-    forbidden: tuple[str, ...],
     now: float,
     mtime_fn=os.path.getmtime,
+    listdir_fn=os.listdir,
 ) -> tuple[list[tuple[str, str, str]], list[str]]:
     """Configs that must not exist on the runner, reported when they do.
 
     Independent of the fleet listing: a copy is a leak whether or not the
-    reference instance still holds the file.
+    reference instance still holds the file. Listed from the runner's own
+    directory, because a backup's suffix cannot be guessed.
     """
     drifts: list[tuple[str, str, str]] = []
     errors: list[str] = []
-    for name in forbidden:
+    try:
+        names = listdir_fn(os.path.join(runner_tree, config_dir))
+    except FileNotFoundError:
+        return drifts, errors
+    except OSError as exc:
+        errors.append(f"{config_dir}: cannot list it on the runner ({type(exc).__name__})")
+        return drifts, errors
+    for name in sorted(n for n in names if is_forbidden_on_runner(n)):
         rel = f"{config_dir}/{name}"
         try:
             mtime = mtime_fn(os.path.join(runner_tree, config_dir, name))
@@ -616,12 +641,12 @@ def main() -> int:
     drift_items += cfg_items
     errors += cfg_errors
     forbidden_items, forbidden_errors = compute_forbidden_configs(
-        RUNNER_TREE, CONFIG_DIR, CONFIGS_FORBIDDEN_ON_RUNNER, time.time())
+        RUNNER_TREE, CONFIG_DIR, time.time())
     drift_items += forbidden_items
     errors += forbidden_errors
 
     checked = (len(hashed) + len(PLUGINS_TESTMODE)
-               + len([n for n in fleet_configs if n not in CONFIGS_RUNNER_LOCAL]))
+               + len([n for n in fleet_configs if not is_never_mirrored(n, CONFIGS_RUNNER_LOCAL)]))
     if errors:
         print("; ".join(errors))
         return 2

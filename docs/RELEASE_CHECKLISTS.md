@@ -79,7 +79,17 @@ Without `--apply` the tool only reports. With it, it backs up each drifted file 
 
 - **Test-mode plugins.** KTPMatchHandler and KTPPracticeMode are `KTP_TEST_MODE` builds; byte-equality with the fleet would be *wrong*, so md5 says nothing about them. Check with `stage-runner.py --show`.
 - **KTPHudObserver.** `tier2-integration.yml` rebuilds it from upstream every run, so a copy from the fleet is overwritten within one run.
-- **Configs.** Excluded by the tripwire and by this tool alike. `ktp_maps.ini` once went stale unnoticed while everything binary was in sync — sweep `configs/` by hand.
+- **Runner-local configs.** The tripwire and this tool cover every other config; the names in `CONFIGS_RUNNER_LOCAL` (`ktp-tier2-stack-drift.py`) are neither compared nor copied, each for the reason written there.
+
+**No live key belongs on the runner.** `hud_observer.cfg` and `reservations.ini`, and any suffixed copy of either, must be absent; the tripwire reports one that is an hour old. `hltv_recorder.ini` came across with the first hand copy of a fleet tree, and no workflow writes it. Nothing reads it in a run, because the runner's `plugins.ini` does not load KTPHLTVRecorder. After any hand copy of a fleet tree, replace it with the blank `config/local/hltv_recorder.ini`, which leaves the plugin's API calls off even if it is loaded later. The live file also names a real proxy, so a dummy key alone would still send that proxy requests:
+
+```bash
+# on the data server, from an up-to-date checkout, with no Tier-2 run in flight
+for t in serverfiles serverfiles-2; do
+  install -o ktp-tier2 -g ktp-tier2 -m 600 config/local/hltv_recorder.ini \
+    /opt/ktp-tier2-runner/$t/dod/addons/ktpamx/configs/hltv_recorder.ini
+done
+```
 
 **Confirm it landed** by making the tripwire agree, not by re-reading the tool's own output:
 
