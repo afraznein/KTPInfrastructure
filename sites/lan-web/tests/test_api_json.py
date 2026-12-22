@@ -59,7 +59,7 @@ def test_session_rostered_carries_team_and_matches(client, rostered):
     assert body["is_captain"] is True
     assert body["can_post_photos"] is True
     assert body["matches"] == [
-        {"value": "sat:12", "label": "Sat R3 vs dicE"},
+        {"value": "sat:12", "label": "Group R3 vs dicE"},
         {"value": "bkt:QF1", "label": f"{bracket.BY_KEY['QF1']['label']} vs icyHOT"},
     ]
 
@@ -118,7 +118,7 @@ def test_demos_shape_and_no_uploader_leak(client, fake_db, monkeypatch):
     r = client.get("/api/demos")
     assert r.status_code == 200
     item = r.json()[0]
-    assert item["match_label"] == "Sat R3: A v B"
+    assert item["match_label"] == "Group R3: A v B"
     assert item["download_url"] == "/demos/12/download"
     assert item["size_bytes"] == 123456
     assert "uploaded_by" not in item and "uploaded_ip" not in item

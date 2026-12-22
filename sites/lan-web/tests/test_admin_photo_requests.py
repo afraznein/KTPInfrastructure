@@ -135,5 +135,5 @@ def test_demos_page_still_renders(client, page_db, monkeypatch):
     sign_in(client, DID)
     r = client.get("/demos")
     assert r.status_code == 200
-    assert "Sat R3: A v dicE" in r.text          # resolved match label
-    assert "Sat R3 vs dicE" in r.text            # the attach dropdown option
+    assert "Group R3: A v dicE" in r.text          # resolved match label
+    assert "Group R3 vs dicE" in r.text            # the attach dropdown option

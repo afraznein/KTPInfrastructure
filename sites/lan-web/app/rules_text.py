@@ -13,18 +13,30 @@ import json
 from html.parser import HTMLParser
 from pathlib import Path
 
-from . import admin_audit, db
+from . import admin_audit, db, schedule as sched
 
 DEFAULT_PATH = Path(__file__).with_name("rules_default.json")
 
 TITLE_MAX = 120
 NO_MAX = 16
 BODY_MAX = 4000
+FIRST_ROUND = "find Nein before the first round"
 ACTIONS = ("rules_edit", "rules_add", "rules_remove", "rules_retitle")
 
 
 def default_doc() -> dict:
     return json.loads(DEFAULT_PATH.read_text(encoding="utf-8"))
+
+
+def shipped_doc() -> dict:
+    """The default as the running edition reads it: the AntiCheat setup deadline
+    names the day only when group play opens before the group day."""
+    text = DEFAULT_PATH.read_text(encoding="utf-8")
+    early = sched.round_days()
+    if early:
+        day = min(early.values()).strftime("%A")
+        text = text.replace(FIRST_ROUND, f"find Nein before {day}'s first round")
+    return json.loads(text)
 
 
 def _row(edition: str):
@@ -45,7 +57,7 @@ def load(edition: str) -> tuple[dict, int]:
                 return doc, int(row.get("version") or 0)
         except (ValueError, TypeError):
             pass
-    return default_doc(), int((row or {}).get("version") or 0)
+    return shipped_doc(), int((row or {}).get("version") or 0)
 
 
 def anchors(doc: dict) -> list[str]:
