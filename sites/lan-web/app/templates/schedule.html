@@ -10,7 +10,7 @@
 <form method="post" action="{{ url_for('schedule_set_round_day') }}" class="u-flex u-g4 u-aic">
   <input type="hidden" name="round" value="{{ rnum }}">
   <select name="day" aria-label="Day for round {{ rnum }}" class="u-fs12">
-    {% for d in event_days %}<option value="{{ d.isoformat() }}"{% if round_day_names.get(rnum, event_days[-1].strftime('%A')) == d.strftime('%A') %} selected{% endif %}>{{ d.strftime('%A') }}</option>{% endfor %}
+    {% for d in event_days %}<option value="{{ d.isoformat() }}"{% if round_event_days.get(rnum, event_days[-1]) == d %} selected{% endif %}>{{ d.strftime('%A') }}</option>{% endfor %}
   </select>
   <button type="submit" class="u-fs11">Set day</button>
 </form>
@@ -121,14 +121,14 @@
     <div class="callout sched-staff">
       <strong>Staff</strong>
       <form method="post" action="{{ url_for('admin_publish') }}"
-            data-confirm="{{ 'Hide the Saturday schedule from the public again?' if schedule_sat_published else 'Publish the Saturday schedule for everyone to see?' }}">
+            data-confirm="{{ 'Hide the group schedule from the public again?' if schedule_sat_published else 'Publish the group schedule for everyone to see?' }}">
         <input type="hidden" name="flag" value="schedule_sat_published">
         {% if not schedule_sat_published %}<input type="hidden" name="publish" value="1">{% endif %}
         <input type="hidden" name="next" value="{{ request.url.path }}">
         <button type="submit">{{ 'Unpublish schedule' if schedule_sat_published else 'Publish schedule to public' }}</button>
       </form>
       <span class="sched-note">
-        {{ 'Public: everyone can see the Saturday schedule.' if schedule_sat_published else 'Staff only: the public sees a "being finalised" line until you publish.' }}</span>
+        {{ 'Public: everyone can see the group schedule.' if schedule_sat_published else 'Staff only: the public sees a "being finalised" line until you publish.' }}</span>
     </div>
     {% endif %}
 
@@ -157,8 +157,8 @@
       {% elif is_admin %}
       <div class="callout sched-staff">
         Seeds are locked. <form method="post" action="{{ url_for('schedule_generate') }}" class="u-inline"
-        data-confirm="Generate the Saturday matches from the locked seeds and the active draw?">
-        <button type="submit">Generate Saturday matches</button></form>
+        data-confirm="Generate the group matches from the locked seeds and the active draw?">
+        <button type="submit">Generate group matches</button></form>
       </div>
       {% endif %}
 
@@ -175,7 +175,7 @@
 
     {% elif not show_schedule %}
       {# ---- generated but not yet published: public waits ---- #}
-      <p>The Saturday schedule is being finalised by staff. It posts here once published.</p>
+      <p>The group schedule is being finalised by staff. It posts here once published.</p>
 
     {% else %}
       {# ---- live mode: matches materialized, results + standings ---- #}
@@ -215,18 +215,20 @@
       {#- A link to a match in a finished round opens the round it sits in. -#}
       <script nonce="{{ csp_nonce(request) }}">(function(){var t=location.hash&&document.getElementById(location.hash.slice(1));var d=t&&t.closest&&t.closest("details.sched-done");if(d){d.open=true;t.scrollIntoView();}})();</script>
       <details class="sched-times" id="sched-times" data-view>
-        {% if timetable_days|length > 1 %}<summary>Timetable: {% for day, _rows in timetable_days %}{{ day }}{% if not loop.last %}, {% endif %}{% endfor %}</summary>
-        {% else %}<summary>Saturday timetable: check-in, rounds and the food break</summary>{% endif %}
+        {% if timetable_days|length > 1 %}<summary>Timetable: {% for day, _rows in timetable_days %}{{ day.strftime('%A') }}{% if not loop.last %}, {% endif %}{% endfor %}</summary>
+        {% else %}<summary>{{ timetable_days[0][0].strftime('%A') if timetable_days[0][0] else 'Saturday' }} timetable: check-in, rounds and the food break</summary>{% endif %}
+        {% if timetable_zone %}<p class="sched-note">Venue time ({{ timetable_zone }}).</p>{% endif %}
         {% for day, rows in timetable_days %}
-        {% if day %}<h4>{{ day }}</h4>{% endif %}
-        <table class="table">
+        {% if day %}<h4><time datetime="{{ day.isoformat() }}">{{ day.strftime('%A') }} {{ day.day }} {{ day.strftime('%B') }}</time></h4>{% endif %}
+        <table class="table cells-wrap">
           <tbody>
           {% for time, label, kind in rows %}
-            <tr><td>{{ time }}</td><td>{{ label }}{% if kind == 'side' %} <span class="u-faint">not part of the team competition</span>{% endif %}</td></tr>
+            <tr><td class="u-nowrap">{{ time }}</td><td>{{ label }}{% if kind == 'side' %} <span class="u-faint">not part of the team competition</span>{% endif %}</td></tr>
           {% endfor %}
           </tbody>
         </table>
         {% endfor %}
+        {% if playoff_day %}<p class="sched-note">{{ playoff_day.strftime('%A') }} {{ playoff_day.day }} {{ playoff_day.strftime('%B') }}: playoffs, timed on the <a href="{{ url_for('bracket') }}">Playoffs tab</a>.</p>{% endif %}
       </details>
       <p class="sched-note u-mt24">Times are allotted, not guaranteed: a round can start early or late, and changes go out on Discord and in <a href="{{ url_for('announcements') }}">News</a>.
         Box scores for each match are in the <a href="{{ url_for('match_reports_index') }}">match reports</a>, posted the night after each day's last match.</p>

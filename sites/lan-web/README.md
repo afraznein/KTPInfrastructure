@@ -221,7 +221,10 @@ locked once group matches are generated. A per-round day pick is stored as its
 weekday and its offset from the group day (an older pick may be a bare offset or
 an ISO date). When the edition's dates move, the pick keeps its weekday while the
 event still has that day, then its offset; a pick that lands on no event day plays
-on the format's day, and `/schedule` tells staff which rounds to set again. The 2027 entry starts at seven rounds of 75 minutes, two on Friday
+on the format's day, and `/schedule` tells staff which rounds to set again.
+The timetable, team pages and calendars go by the date a match starts on: a start
+before 6 AM belongs to the evening before, so a Friday round moved to 12:30 AM is
+listed under Saturday and stays a Friday round in the staff picker. The 2027 entry starts at seven rounds of 75 minutes, two on Friday
 evening, the Play-in best of three on Saturday night, and the Fairest
 seven-round draw. At six rounds the default is the Fairest six-round draw.
 

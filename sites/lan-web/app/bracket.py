@@ -493,11 +493,13 @@ def day_offset(mkey: str, layout: dict | None = None) -> int:
 
 
 def match_day(mkey: str, days):
-    """The date a series plays on, or None until the edition has dates."""
+    """The date a series starts on, or None until the edition has dates."""
     if days is None:
         return None
     import datetime
-    return days.playoffs + datetime.timedelta(days=day_offset(mkey))
+
+    from . import schedule as sched
+    return sched.played_on(days.playoffs + datetime.timedelta(days=day_offset(mkey)), match_time(mkey))
 
 
 def live_capacity() -> int:
