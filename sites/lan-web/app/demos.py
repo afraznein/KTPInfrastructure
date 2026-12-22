@@ -18,7 +18,7 @@ def generic_options() -> list[dict]:
 def label_maps(ed: str | None = None) -> tuple[dict, dict]:
     """(schedule id -> label, bracket mkey -> label) for a demo's linked match,
     from the matches of the demo's own edition."""
-    s_lbl = {m["id"]: f"Sat R{m['round']}: {m['a_name']} v {m['b_name']}"
+    s_lbl = {m["id"]: f"Group R{m['round']}: {m['a_name']} v {m['b_name']}"
              for m in sched.get_matches(ed)}
     b_lbl = {b["mkey"]: bracket.BY_KEY.get(b["mkey"], {}).get("label", b["mkey"])
              for b in bracket.get_bracket(ed)}
@@ -71,7 +71,7 @@ def team_matches(team_id) -> list[dict]:
     for m in sched.get_matches():
         if team_id in (m["team_a_id"], m["team_b_id"]):
             opp = m["b_name"] if m["team_a_id"] == team_id else m["a_name"]
-            out.append({"value": f"sat:{m['id']}", "label": f"Sat R{m['round']} vs {opp}"})
+            out.append({"value": f"sat:{m['id']}", "label": f"Group R{m['round']} vs {opp}"})
     for b in bracket.get_bracket():
         if team_id in (b["team_a_id"], b["team_b_id"]):
             lbl = bracket.BY_KEY.get(b["mkey"], {}).get("label", b["mkey"])
