@@ -512,8 +512,8 @@ DRIFT 1, TEMPLATED 1, EXTERNAL 5, MATCH 217 (11 of them RETIRED).
 - `/usr/local/bin/ktp-hltv-correlate.py` `ae51ed0d` = `KTPInfrastructure:scripts/ktp-hltv-correlate.py` @ `ca6d4046de`
 - `/usr/local/bin/ktp-hltv-liveness.sh` `a6eb2520` = `KTPInfrastructure:scripts/ktp-hltv-liveness.sh` @ `9aecea8752`
 - `/usr/local/bin/ktp-hud-archive-retention.sh` `f2e31404` = `KTPInfrastructure:scripts/ktp-hud-archive-retention.sh` @ `7f142acc4d`
-- `/usr/local/bin/ktp-install` `0cb2279f` = `KTPInfrastructure:scripts/ktp-install` @ `f4ded9314a`
-- `/usr/local/bin/ktp-install-freshness.sh` `e04a81ff` = `KTPInfrastructure:scripts/ktp-install-freshness.sh` @ `06e999c6b2` (installed 2026-12-04, read 2026-12-06)
+- `/usr/local/bin/ktp-install` `0cb2279f` = `KTPInfrastructure:scripts/ktp-install` @ `f4ded9314a` SUPERSEDED by #1244 until the next install and a read on the host
+- `/usr/local/bin/ktp-install-freshness.sh` `e04a81ff` = `KTPInfrastructure:scripts/ktp-install-freshness.sh` @ `06e999c6b2` (installed 2026-12-04, read 2026-12-06) SUPERSEDED by #1244 until the next install and a read on the host
 - `/usr/local/bin/ktp-lan-traffic.py` `90fd5aab` = `KTPInfrastructure:scripts/ktp-lan-traffic.py` @ `fcdcec8df2` (installed 2026-12-14 13:06 ET by `ktp-install` from `a3d385628f`, read the same day)
 - `/usr/local/bin/ktp-map-coefficients-refit.sh` `1e428f58` = `KTPInfrastructure:scripts/ktp-map-coefficients-refit.sh` @ `2fba159d6a`
 - `/usr/local/bin/ktp-match-retention.py` `e9636385` = `KTPInfrastructure:scripts/ktp-match-retention.py` @ `930c5434a0`

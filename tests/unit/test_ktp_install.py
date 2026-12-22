@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import os
+import re
 import subprocess
 import sys
 
@@ -518,11 +519,62 @@ def test_record_only_refuses_a_template(env):
     assert not env["manifest"].exists()
 
 
-def test_record_only_refuses_without_a_repo(env):
+def test_record_only_without_a_repo_needs_the_source_repo_and_the_blob_md5(env):
     place(env, V2)
-    p = record(env, env["c2"], "--source-repo", "KTPInfrastructure", repo=False)
-    assert p.returncode != 0 and "needs --repo" in p.stderr
+    for given in (["--source-repo", "KTPInfrastructure"], ["--blob-md5", md5(V2)], []):
+        p = record(env, env["c2"], *given, repo=False)
+        assert p.returncode != 0 and "--source-repo and --blob-md5" in p.stderr, (given, p.stderr)
     assert not env["manifest"].exists()
+
+
+def record_no_repo(env, commit, blob_md5, *extra):
+    return record(env, commit, "--source-repo", "KTPInfrastructure", "--blob-md5", blob_md5, *extra, repo=False)
+
+
+def test_record_only_without_a_repo_records_what_is_on_disk(env):
+    place(env, V2)
+    p = record_no_repo(env, env["c2"], md5(V2))
+    assert p.returncode == 0, p.stderr
+    [r] = rows(env)
+    assert r[1] == r[6] == md5(V2)
+    assert r[2:5] == ["KTPInfrastructure", env["c2"], "scripts/tool.sh"]
+    assert (env["dest"] / "tool.sh").read_bytes() == V2
+    p = run(env, "--report")
+    assert p.returncode == 0 and p.stdout.startswith("OK"), p.stdout
+
+
+def test_record_only_without_a_repo_still_hashes_the_file(env):
+    place(env, V1)
+    p = record_no_repo(env, env["c2"], md5(V2))
+    assert p.returncode != 0 and "refusing to record" in p.stderr, p.stderr
+    p = run(env, "--record-only", "--source-repo", "KTPInfrastructure", "--blob-md5", md5(V2), "--commit",
+            env["c2"], "--src", "scripts/tool.sh", "--dest", str(env["dest"] / "absent.sh"))
+    assert p.returncode != 0 and "nothing installed to record" in p.stderr
+    assert not env["manifest"].exists()
+
+
+@pytest.mark.parametrize("short", [True, False])
+def test_record_only_without_a_repo_needs_a_full_commit(env, short):
+    place(env, V2)
+    p = record_no_repo(env, env["c2"][:12] if short else "origin/main", md5(V2))
+    assert p.returncode != 0 and "40-hex" in p.stderr
+    assert not env["manifest"].exists()
+
+
+@pytest.mark.parametrize("bad", ["abc123", "z" * 32, "-"])
+def test_record_only_without_a_repo_refuses_a_malformed_md5(env, bad):
+    place(env, V2)
+    p = record_no_repo(env, env["c2"], bad)
+    assert p.returncode != 0 and "32 lowercase hex" in p.stderr, p.stderr
+    assert not env["manifest"].exists()
+
+
+def test_a_false_commit_recorded_without_a_repo_is_caught_by_a_report_with_one(env):
+    """The one thing the caller vouches for is testable later, wherever the repo is."""
+    place(env, V2)
+    assert record_no_repo(env, env["c1"], md5(V2)).returncode == 0
+    p = run(env, "--report", "--repo", str(env["repo"]))
+    assert p.returncode == 1 and p.stdout.startswith("SOURCE-MISMATCH"), p.stdout
 
 
 def test_record_only_refuses_the_flags_that_would_make_it_a_claim(env):
@@ -609,6 +661,151 @@ def test_record_only_does_not_weaken_the_install_no_op_refusal(env):
     p = install(env, env["c1"], md5(V1))
     assert p.returncode != 0 and "nothing to install" in p.stderr
     assert len(rows(env)) == 1
+
+
+# --- --record-removed: a recorded path deleted on purpose -------------------
+
+ZEROS = "0" * 32
+
+
+def retire(env, *extra, commit=None, source_repo="repo"):
+    args = ["--record-removed", "--commit", commit or env["c3"], "--dest", str(env["dest"] / "tool.sh")]
+    return run(env, *args, *(["--source-repo", source_repo] if source_repo else []), *extra)
+
+
+@pytest.fixture
+def gone(env):
+    """A recorded file that a later commit dropped and a deploy deleted."""
+    assert install(env, env["c2"], "-").returncode == 0
+    git(env["repo"], "rm", "-q", "scripts/tool.sh")
+    git(env["repo"], "commit", "-q", "-m", "drop it")
+    env["c3"] = git(env["repo"], "rev-parse", "HEAD")
+    (env["dest"] / "tool.sh").unlink()
+    return env
+
+
+def test_a_retired_path_reports_removed_and_counts_as_fine(gone):
+    p = run(gone, "--report")
+    assert p.returncode == 1 and p.stdout.startswith("MISSING"), p.stdout
+    p = retire(gone)
+    assert p.returncode == 0, p.stderr
+    first, last = rows(gone)
+    assert last[1] == ZEROS and last[6] == md5(V2)
+    assert last[2] == first[2] and last[4] == first[4] and last[3] == gone["c3"]
+    p = run(gone, "--report")
+    assert p.returncode == 0 and p.stdout.startswith("REMOVED"), p.stdout
+    p = run(gone, "--report", "--repo", str(gone["repo"]), "--against-ref", "HEAD")
+    assert p.returncode == 0 and after_baseline(p).startswith("REMOVED"), p.stdout
+
+
+@pytest.mark.parametrize("back", ["same bytes", "other bytes", "directory", "dangling link"])
+def test_anything_back_at_a_retired_path_is_a_finding(gone, back):
+    assert retire(gone).returncode == 0
+    path = gone["dest"] / "tool.sh"
+    if back == "directory":
+        path.mkdir()
+    elif back == "dangling link":
+        path.symlink_to(gone["tmp"] / "nowhere")
+    else:
+        path.write_bytes(V2 if back == "same bytes" else b"new\n")
+    p = run(gone, "--report")
+    assert p.returncode == 1 and p.stdout.startswith("REAPPEARED"), p.stdout + p.stderr
+
+
+def test_a_reappeared_path_is_never_planned(gone):
+    assert retire(gone).returncode == 0
+    place(gone, V2)
+    p = run(gone, "--plan", "--repo", str(gone["repo"]), "--against-ref", "HEAD")
+    assert p.returncode == 0 and "REAPPEARED" in p.stdout and "\nktp-install" not in p.stdout, p.stdout
+
+
+def test_a_retired_path_can_be_installed_or_recorded_again(gone):
+    assert retire(gone).returncode == 0
+    assert install(gone, gone["c2"], "-").returncode == 0
+    p = run(gone, "--report")
+    assert p.returncode == 0 and p.stdout.startswith("OK"), p.stdout
+    (gone["dest"] / "tool.sh").unlink()
+    assert retire(gone).returncode == 0
+    place(gone, V1)
+    assert record(gone, gone["c1"]).returncode == 0
+    assert run(gone, "--report").stdout.startswith("OK")
+
+
+def refused(env, p, want):
+    assert p.returncode != 0 and want in p.stderr, p.stderr
+    assert len(rows(env)) == 1
+
+
+@pytest.mark.parametrize("what", ["file", "dangling link"])
+def test_record_removed_refuses_while_something_is_there(gone, what):
+    if what == "file":
+        place(gone, V2)
+    else:
+        (gone["dest"] / "tool.sh").symlink_to(gone["tmp"] / "nowhere")
+    refused(gone, retire(gone), "still exists")
+
+
+def test_record_removed_refuses_a_path_that_was_never_recorded(gone):
+    refused(gone, run(gone, "--record-removed", "--commit", gone["c3"], "--source-repo", "repo",
+                      "--dest", str(gone["dest"] / "never.sh")), "nothing to retire")
+
+
+def test_record_removed_refuses_twice(gone):
+    assert retire(gone).returncode == 0
+    p = retire(gone)
+    assert p.returncode != 0 and "already recorded as removed" in p.stderr
+    assert len(rows(gone)) == 2
+
+
+def test_record_removed_needs_to_know_whose_commit_it_is(gone):
+    refused(gone, retire(gone, source_repo=None), "needs --repo or --source-repo")
+    refused(gone, retire(gone, source_repo="SomeOtherRepo"), "another repo cannot retire it")
+    assert retire(gone, source_repo="owner/repo").returncode == 0
+
+
+def test_record_removed_without_a_repo_needs_a_full_commit(gone):
+    refused(gone, retire(gone, commit=gone["c3"][:12]), "40-hex")
+
+
+def test_record_removed_with_a_repo_checks_the_commit_dropped_the_source(gone):
+    refused(gone, retire(gone, "--repo", str(gone["repo"]), commit=gone["c2"], source_repo=None), "still holds")
+    assert retire(gone, "--repo", str(gone["repo"]), commit="HEAD", source_repo=None).returncode == 0
+
+
+@pytest.mark.parametrize("extra", [["--src", "x"], ["--file", "x"], ["--template"], ["--blob-md5", ZEROS],
+                                   ["--expect-md5", "-"], ["--mode", "755"]])
+def test_record_removed_refuses_flags_that_describe_a_file(gone, extra):
+    refused(gone, retire(gone, *extra), "takes no %s" % extra[0])
+
+
+def test_record_removed_refuses_an_unreadable_manifest(gone):
+    gone["manifest"].write_text(HEADER + "\n/x\tshort\n")
+    p = retire(gone)
+    assert p.returncode != 0 and "cannot read back" in p.stderr
+    assert gone["manifest"].read_text() == HEADER + "\n/x\tshort\n"
+
+
+@pytest.mark.parametrize("other", ["--report", "--record-only", "--plan"])
+def test_record_removed_is_its_own_job(gone, other):
+    p = retire(gone, other)
+    assert p.returncode == 2 and "different jobs" in p.stderr, p.stderr
+    assert len(rows(gone)) == 1
+
+
+def test_a_tombstone_keeps_the_manifest_readable_by_an_older_ktp_install(gone):
+    """An older copy rejects the whole manifest over one row whose md5 is not 32 hex.
+    These are its two checks, held here because the old program is not in the tree."""
+    assert retire(gone).returncode == 0
+    for r in rows(gone):
+        assert len(r) == 8
+        assert re.fullmatch("[0-9a-f]{32}", r[1]) and re.fullmatch("[0-9a-f]{40}", r[3])
+
+
+def test_the_daily_check_treats_as_fine_exactly_what_the_report_does():
+    text = open(TOOL, encoding="utf-8").read()
+    fine = set(re.findall('"([A-Z-]+)"', re.search(r"^FRESH_OK = \((.*)\)$", text, re.M).group(1)))
+    daily = open(os.path.join(_ROOT, "scripts", "ktp-install-freshness.sh"), encoding="utf-8").read()
+    assert fine and fine == set(re.findall(r'\$1 != "([A-Z-]+)"', daily))
 
 
 # --- the never-pulled deploy checkout ---------------------------------------
