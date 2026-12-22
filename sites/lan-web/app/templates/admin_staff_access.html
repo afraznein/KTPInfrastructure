@@ -16,7 +16,7 @@
          Grants and revocations are recorded in the <a href="{{ url_for('admin_audit_log') }}">staff action log</a>.
          <strong>Clear row</strong> shows when a config admin also has a leftover row in the table, from before their id went into the
          environment. It deletes that row and nothing else — their access is unaffected.</p>
-      <table>
+      <table class="adm-roster">
         <tbody>
         {% for a in admins %}
           <tr>
@@ -44,7 +44,7 @@
         {% if admin_candidates %}
         <form method="post" action="{{ url_for('admin_grant') }}" class="u-flex u-wrap u-g6 u-aic">
           <label class="u-fs12 u-soft">Promote a player&nbsp;
-            <select name="discord_id" required class="u-ml4">
+            <select name="discord_id" required>
               {% for c in admin_candidates %}<option value="{{ c.discord_id }}">{{ c.display_name }}{% if c.team %} · {{ c.team }}{% endif %}</option>{% endfor %}
             </select>
           </label>

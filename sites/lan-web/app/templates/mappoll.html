@@ -23,7 +23,7 @@
            This only affects the group stage: the play-in is a best-of-one veto from the full pool, so
            the skipped map can still come back.</p>
         <form method="post" action="{{ url_for('mappoll') }}">
-          <table>
+          <table class="cells-wrap">
             <tbody>
             {% for m in pool %}
               <tr>

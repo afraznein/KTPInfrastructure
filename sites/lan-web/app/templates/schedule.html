@@ -135,7 +135,7 @@
     {% if format_form %}
     <details class="callout sched-staff" id="sched-format">
       <summary><strong>Staff</strong>: weekend format</summary>
-      <form method="post" action="{{ url_for('schedule_set_format') }}" class="u-flex u-g4 u-aic">
+      <form method="post" action="{{ url_for('schedule_set_format') }}" class="u-flex u-wrap u-g8 u-aic">
         <label>Rounds <input type="number" name="group_rounds" min="1" max="{{ format_form.rounds_max }}" value="{{ format_form.rounds }}" class="u-w4-5"></label>
         <label>Slot (minutes) <input type="number" name="slot_minutes" min="30" max="180" step="15" value="{{ format_form.slot }}" class="u-w4-5"></label>
         {% for d in format_form.days %}<label>{{ d.name }} first round <input type="time" name="start_{{ d.off }}" value="{{ d.start }}" class="u-fs12"></label>

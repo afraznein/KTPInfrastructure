@@ -8,13 +8,13 @@
 {% endmacro %}
 {#- Typed ids first: a mistyped id and a new player look the same here, and the typed ones are the likelier typo. -#}
 {% macro rows(players) %}
-      <table>
+      <div class="table-wrap"><table class="table">
         <thead><tr><th scope="col">Player</th><th scope="col">Team</th><th scope="col">SteamID</th><th scope="col">How we got it</th><th scope="col">Earlier LANs</th></tr></thead>
         <tbody>
           {% for p in players if not p.steam_verified_at %}{{ row(p) }}{% endfor %}
           {% for p in players if p.steam_verified_at %}{{ row(p) }}{% endfor %}
         </tbody>
-      </table>
+      </table></div>
 {% endmacro %}
 {% block staff_body %}
   <section>
@@ -55,7 +55,7 @@
     <p class="sc-faint">Listed before the Steam sign-in was required. Placing one seats the typed id;
       the player can confirm it by signing in through Steam on their listing.
       <a href="{{ url_for('admin_free_agents') }}">Free agents</a>.</p>
-    <table>
+    <div class="table-wrap"><table class="table">
       <thead><tr><th scope="col">Player</th><th scope="col">SteamID</th><th scope="col">Discord</th></tr></thead>
       <tbody>
         {% for a in typed_agents %}
@@ -63,7 +63,7 @@
           <td class="sc-id">{{ a.discord_name or a.discord_id }}</td></tr>
         {% endfor %}
       </tbody>
-    </table>
+    </table></div>
     {% endif %}
 
     {% if check.unreadable %}
