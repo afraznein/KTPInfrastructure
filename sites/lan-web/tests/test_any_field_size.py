@@ -8,7 +8,6 @@ from pathlib import Path
 import pytest
 
 from app import bracket as B
-from app import ics
 from app import schedule as S
 from app import stations
 
@@ -135,9 +134,9 @@ def test_saturday_timetable_matches_the_slots(n):
     assert sum(1 for _t, _l, kind in table if kind == "round") == slots
     ends = []
     for t, _l, _k in table:
-        a, b = ics._range(t)                        # the .ics feed must parse every row
+        _a, b = S.label_span(t)                     # the .ics feed must parse every row
         ends.append(b)
-    assert max(ends) <= "21:00"
+    assert max(ends) <= 21 * 60
     assert set(S.round_times(n)) == set(range(1, len(S.schedule_for(n)) + 1))
 
 

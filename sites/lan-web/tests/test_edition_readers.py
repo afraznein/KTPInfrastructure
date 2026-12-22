@@ -20,7 +20,8 @@ def record(fake_db, monkeypatch):
     monkeypatch.setattr(event_format, "FORMATS", {})
     row = {c: None for c in terms.EDITION_COLUMNS}
     fake_db.add("FROM lan_editions WHERE edition=%s", lambda p: dict(row))
-    monkeypatch.setattr(ics, "_sat_round_times", lambda: {1: ("13:00", "14:00"), 2: ("14:00", "15:00")})
+    monkeypatch.setattr(ics.sched, "round_times",
+                        lambda *a, **k: {1: "1:00 PM – 2:00 PM", 2: "2:00 PM – 3:00 PM"})
     monkeypatch.setattr(bracket, "sunday_timetable",
                         lambda n=None: [("12:00 PM – 3:00 PM", "Quarterfinals", "round")])
     return row

@@ -6,7 +6,7 @@ from fastapi.responses import RedirectResponse
 from starlette.concurrency import run_in_threadpool
 
 from .. import admin_audit, auth, bracket, common, db, event_field, forfeits, notify, parse, result_flags, seeding, standings, stations
-from .. import next_match, weekend
+from .. import next_match, team_matches, weekend
 from .. import schedule as sched
 from ..config import edition
 from ..templating import templates
@@ -47,19 +47,24 @@ def _schedule_view(request: Request, echo: dict | None = None, code: int = 200):
     n = sched.team_count() or 10
     field = n if sched.field_ok(n) else 10
     plan = sched.slot_plan()
+    timetable = sched.timetable_days(plan)
     rounds = sched.rounds_with_teams()            # seed-slot template fallback
     ctx.update(
         matches=matches,
         rounds=rounds,
         timetable=sched.display_timetable(plan),
-        timetable_days=sched.timetable_days(plan),
+        timetable_days=timetable,
+        timetable_zone=_timetable_zone(timetable),
+        playoff_day=getattr(_edition_days(), "playoffs", None),
         format_form=_format_form() if ctx["is_admin"] else None,
         round_times=sched.round_times(plan=plan),
         round_day_names=_round_day_names(),
+        round_event_days=_round_event_days(),
         stranded_round_days=sched.stranded_round_days() if ctx["is_admin"] else [],
         event_days=_event_days(),
         result=request.session.pop(SCHEDULE_RESULT, None) if ctx["is_admin"] else None,
-        round_states=weekend.round_states(matches, weekend.group_day()),
+        round_states=weekend.round_states(matches, weekend.group_day(),
+                                          dates=weekend.round_dates(matches)),
         weekend=weekend.stages(ctx["is_admin"], matches),
         comp_maps=sched.map_pool(),
         n_rounds=len(rounds),
@@ -110,30 +115,44 @@ def _format_form() -> dict | None:
             "rounds_max": event_format.ROUNDS_MAX}
 
 
-def _event_days() -> list:
-    """The days a group round may be put on, earliest first; empty with one day or none."""
+def _edition_days():
     from .. import ics
     try:
-        d = ics.days()
+        return ics.days()
     except Exception:
-        return []
+        return None
+
+
+def _timetable_zone(timetable) -> str:
+    """The venue's zone on the timetable's dates; '' until the edition has dates."""
+    zones = [team_matches.zone_at(day, sched.parse_clock(rows[0][0].split(" – ")[0]))
+             for day, rows in timetable if day]
+    return "/".join(dict.fromkeys(z for z in zones if z))
+
+
+def _event_days() -> list:
+    """The days a group round may be put on, earliest first; empty with one day or none."""
+    d = _edition_days()
     return [*d.before, d.group] if d and d.before else []
 
 
+def _round_event_days() -> dict:
+    """Round -> the event day the format or staff put it on; {} until the edition has dates."""
+    d = _edition_days()
+    if d is None:
+        return {}
+    chosen = sched.round_days(d)
+    return {r: chosen.get(r, d.group) for r in sched.round_times(plan=sched.slot_plan())}
+
+
 def _round_day_names() -> dict[int, str]:
-    """Round -> weekday name for every round, but only once the rounds span days."""
-    from .. import ics
-    try:
-        d = ics.days()
-        if d is None or not d.before:
-            return {}
-        chosen = sched.round_days(d)
-    except Exception:
+    """Round -> the weekday it starts on, but only when some round leaves the group day."""
+    d = _edition_days()
+    times = sched.round_times(plan=sched.slot_plan())
+    starts = {r: sched.played_on(day, times.get(r)) for r, day in _round_event_days().items()}
+    if d is None or set(starts.values()) <= {d.group}:
         return {}
-    if not chosen:
-        return {}
-    rounds = sched.round_times(plan=sched.slot_plan(), moved=False)
-    return {r: f"{chosen.get(r, d.group):%A}" for r in rounds}
+    return {r: f"{day:%A}" for r, day in starts.items()}
 
 
 @router.post("/schedule/report", name="report_result")

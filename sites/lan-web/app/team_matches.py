@@ -52,10 +52,12 @@ def _row(stage: str, label: str, day, time, m: dict, link: str, order: int) -> d
 
 
 def _playoff_day(days, m: dict):
-    """The playoff day, or the day before for a series the edition plays that evening."""
+    """The date a series starts on: the playoff day, or the day before for one the
+    edition plays that evening."""
     if not days:
         return None
-    return days.playoffs + _dtm.timedelta(days=m.get("day_offset") or 0)
+    return sched.played_on(days.playoffs + _dtm.timedelta(days=m.get("day_offset") or 0),
+                           m.get("time"))
 
 
 def for_team(team_id: int, staff: bool = False) -> dict:

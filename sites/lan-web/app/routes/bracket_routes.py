@@ -89,8 +89,8 @@ def bracket_view(request: Request, echo: dict | None = None, code: int = 200):
     def _when(mkey):
         """The allotted start, with its weekday when it is not the playoff day."""
         clock = bracket.match_time(mkey)
-        day = bracket.match_day(mkey, event_days) if clock and bracket.day_offset(mkey) else None
-        return f"{day:%A} {clock}" if day else clock
+        day = bracket.match_day(mkey, event_days) if clock else None
+        return f"{day:%A} {clock}" if day and day != event_days.playoffs else clock
 
     def _match(mkey):
         s = by[mkey]
