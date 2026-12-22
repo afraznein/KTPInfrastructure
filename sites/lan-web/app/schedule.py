@@ -813,21 +813,30 @@ def _event_days():
         return None
 
 
+def _slot_offsets(plan, days) -> dict[int, int]:
+    """Time slot -> days from the group day: a slot plays on the day of the
+    earliest round in it. Empty until the edition has dates."""
+    if days is None:
+        return {}
+    earliest: dict[int, int] = {}
+    for (rnd, _a, _b), slot in plan.items():
+        earliest[slot] = min(earliest.get(slot, rnd), rnd)
+    chosen = round_days(days)
+    return {slot: (chosen.get(rnd, days.group) - days.group).days for slot, rnd in earliest.items()}
+
+
 def _format_rows(fmt, days, plan, n: int | None) -> list[tuple]:
     """(day offset, start, end, label, kind, slot) for a format that sets its own clock.
     Each slot plays on the day of the earliest round in it; a day's slots run
     back to back from the format's start for that day."""
     rounds = len({r for r, _a, _b in plan})
     slots = max(plan.values())
-    earliest: dict[int, int] = {}
-    for (rnd, _a, _b), slot in plan.items():
-        earliest[slot] = min(earliest.get(slot, rnd), rnd)
-    chosen = round_days(days)
+    offsets = _slot_offsets(plan, days)
     starts = dict(fmt.day_starts)
     word = "Round" if slots == rounds else "Block"
     rows, cursor = [], {}
     for slot in range(1, slots + 1):
-        off = (chosen.get(earliest[slot], days.group) - days.group).days
+        off = offsets[slot]
         t = cursor.get(off, starts.get(off, starts.get(0, 13 * 60)))
         rows.append((off, t, t + fmt.slot_minutes, f"{word} {slot}", "round", slot))
         cursor[off] = t + fmt.slot_minutes
@@ -856,10 +865,12 @@ def _timetable(n: int | None = None, plan=None) -> list[tuple]:
     if fmt.day_starts and days is not None:
         return [(off, f"{_clock(a)} – {_clock(b)}", label, kind, slot)
                 for off, a, b, label, kind, slot in _format_rows(fmt, days, plan, n)]
+    slot_days = _slot_offsets(plan, days)
     out, k = [], 0
     for time, label, kind in _default_timetable(plan):
         k += kind == "round"
-        out.append((0, time, label, kind, k if kind == "round" else None))
+        slot = k if kind == "round" else None
+        out.append((slot_days.get(slot, 0), time, label, kind, slot))
     return out
 
 
@@ -925,17 +936,40 @@ def parse_clock(text) -> int | None:
     return h * 60 + int(m[2])
 
 
-def _span(label: str) -> tuple[int, int] | None:
+# A start before this hour belongs to the evening before it: nothing is played at dawn.
+NIGHT_ENDS = 6 * 60
+
+
+def night_minutes(label) -> int | None:
+    """When a clock or timetable label starts, in minutes from the event day's
+    midnight; a start past midnight is over 1440."""
+    at = parse_clock(str(label or "").split(" – ")[0])
+    return at if at is None or at >= NIGHT_ENDS else at + 24 * 60
+
+
+def label_span(label: str) -> tuple[int, int] | None:
+    """A label as (start, end) in night_minutes(); the end is always after the start."""
     parts = str(label or "").split(" – ")
     if len(parts) != 2:
         return None
-    a, b = parse_clock(parts[0]), parse_clock(parts[1])
-    return None if a is None or b is None else (a, b)
+    a, b = night_minutes(parts[0]), parse_clock(parts[1])
+    if a is None or b is None:
+        return None
+    while b <= a:
+        b += 24 * 60
+    return a, b
+
+
+def played_on(day: _date | None, label) -> _date | None:
+    """The calendar date something starts on, given the event day it belongs to:
+    the next date when the start is past midnight."""
+    at = night_minutes(label) if day is not None else None
+    return day if at is None else day + _timedelta(days=at // (24 * 60))
 
 
 def moved_label(label: str, start: int) -> str:
     """A timetable label moved to start at `start`, keeping its length."""
-    sp = _span(label)
+    sp = label_span(label)
     if sp is None:
         return label
     return f"{_clock(start)} – {_clock(start + sp[1] - sp[0])}"
@@ -1098,16 +1132,19 @@ def display_timetable(plan) -> list[tuple[str, str, str]]:
     return [(time, label, kind) for _o, time, label, kind in _display_rows(plan)]
 
 
-def timetable_days(plan) -> list[tuple[str | None, list[tuple[str, str, str]]]]:
-    """display_timetable() split by day: [(weekday name, rows)]. One day, or no
-    dates, is a single group with no name."""
+def timetable_days(plan) -> list[tuple[_date | None, list[tuple[str, str, str]]]]:
+    """display_timetable() by calendar date, each date's rows in time order:
+    [(date, rows)]. A row that starts past midnight sits under the date it starts
+    on. An edition with no dates is a single group under None."""
     rows = _display_rows(plan)
-    offs = sorted({r[0] for r in rows})
     days = _event_days()
-    if len(offs) < 2 or days is None:
+    if days is None:
         return [(None, [(t, lab, k) for _o, t, lab, k in rows])]
-    return [(f"{days.group + _timedelta(days=o):%A}",
-             [(t, lab, k) for oo, t, lab, k in rows if oo == o]) for o in offs]
+    rows = sorted(rows, key=lambda r: r[0] * 24 * 60 + (night_minutes(r[1]) or 0))
+    out: dict[_date, list] = {}
+    for off, t, lab, k in rows:
+        out.setdefault(played_on(days.group + _timedelta(days=off), t), []).append((t, lab, k))
+    return list(out.items())
 
 
 def match_time(plan, st, rt, rnd: int, seed_a, seed_b):
@@ -1122,8 +1159,8 @@ def match_time(plan, st, rt, rnd: int, seed_a, seed_b):
 def _with_round_move(plan, st, rt, rnd: int, label):
     """A slot label shifted by however far staff moved its round's start."""
     first = min((s for (r, _a, _b), s in plan.items() if r == rnd), default=None)
-    was, now = _span(st.get(first)) if first else None, _span(rt.get(rnd))
-    sp = _span(label)
+    was, now = label_span(st.get(first)) if first else None, label_span(rt.get(rnd))
+    sp = label_span(label)
     if not (was and now and sp) or was[0] == now[0]:
         return label
     d = now[0] - was[0]
@@ -1132,7 +1169,7 @@ def _with_round_move(plan, st, rt, rnd: int, label):
 
 def team_schedule(team_id: int) -> list[dict]:
     """This team's group matches, normalized to us/opponent, in round order.
-    Each carries the day its round plays on (None until the edition has dates)."""
+    Each carries the date it starts on (None until the edition has dates)."""
     from . import ics
     plan = slot_plan()
     st, rt = slot_times(plan=plan), round_times(plan=plan)
@@ -1149,15 +1186,17 @@ def team_schedule(team_id: int) -> list[dict]:
         result = None
         if m["status"] == "final" and m["winner_team_id"]:
             result = "W" if m["winner_team_id"] == team_id else "L"
+        time = match_time(plan, st, rt, m["round"], m.get("a_seed"), m.get("b_seed"))
+        event_day = round_day(m["round"], days, chosen) if days else None
         out.append({
-            "round": m["round"], "time": match_time(plan, st, rt, m["round"], m.get("a_seed"), m.get("b_seed")),
+            "round": m["round"], "time": time,
             "opponent": m["b_name"] if us_a else m["a_name"],
             "opp_tag": m["b_tag"] if us_a else m["a_tag"],
             "our_score": m["score_a"] if us_a else m["score_b"],
             "opp_score": m["score_b"] if us_a else m["score_a"],
             "result": result, "station": m["station"], "map": m["map"], "status": m["status"],
             "forfeit": result is not None and m["score_a"] is None and m["score_b"] is None,
-            "id": m["id"], "day": round_day(m["round"], days, chosen) if days else None,
+            "id": m["id"], "day": played_on(event_day, time),
         })
     out.sort(key=lambda r: r["round"])
     return out

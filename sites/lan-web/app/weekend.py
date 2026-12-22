@@ -15,9 +15,24 @@ def _safe(read, fallback):
         return fallback
 
 
-def _today():
+def _today(now=None):
+    """The event day at the venue: a night that runs past midnight is still its own day."""
     from . import common
-    return _dtm.datetime.now(_dtm.timezone.utc).astimezone(common.event_tz()).date()
+    from . import schedule as sched
+    now = now or _dtm.datetime.now(_dtm.timezone.utc)
+    wall = now.astimezone(common.event_tz()).replace(tzinfo=None)
+    return (wall - _dtm.timedelta(minutes=sched.NIGHT_ENDS)).date()
+
+
+def round_dates(matches: list[dict], d=None) -> dict:
+    """Round number -> the event day it plays on; {} until the edition has dates."""
+    from . import ics
+    from . import schedule as sched
+    d = d or _safe(ics.days, None)
+    if not d:
+        return {}
+    chosen = _safe(lambda: sched.round_days(d), {})
+    return {m["round"]: chosen.get(m["round"], d.group) for m in matches}
 
 
 def group_day():
@@ -40,11 +55,12 @@ def _group_day_names(d) -> str:
     return " and ".join(x.strftime("%A") for x in days)
 
 
-def round_states(matches: list[dict], group_day=None, today=None) -> dict[int, str]:
+def round_states(matches: list[dict], group_day=None, today=None, dates=None) -> dict[int, str]:
     """Round number -> "done" | "now" | "next" | "".
 
     A round is done once every match in it is final. Once any result or live
     match exists, the first unfinished round is on now and the one after it is
+    next, unless `dates` puts that round on a later day: overnight it is only
     next. Before that, round 1 is next only on the group day itself, so a
     schedule published weeks early does not say "next" for a month."""
     rounds: dict[int, list[dict]] = {}
@@ -56,7 +72,12 @@ def round_states(matches: list[dict], group_day=None, today=None) -> dict[int, s
     if not open_rounds:
         return out
     started = any(m["status"] in ("final", "live") for m in matches)
-    if started:
+    first = open_rounds[0]
+    day = (dates or {}).get(first)
+    under_way = any(m["status"] in ("final", "live") for m in rounds[first])
+    if started and not under_way and day is not None and day > (today or _today()):
+        out[first] = "next"
+    elif started:
         out[open_rounds[0]] = "now"
         if len(open_rounds) > 1:
             out[open_rounds[1]] = "next"
@@ -98,14 +119,17 @@ def stages(is_admin: bool, matches: list[dict] | None = None) -> list[dict]:
     playoff_day = days.playoffs.strftime("%A") if days else "Sunday"
 
     group_done = bool(matches) and all(m["status"] == "final" for m in matches)
-    states = round_states(matches, group_day_first(days)) if matches else {}
+    states = round_states(matches, group_day_first(days), dates=round_dates(matches, days)) if matches else {}
     now_round = next((r for r, s in states.items() if s == "now"), None)
+    # Between two days of group play no round is on, but the stage is.
+    resumes = None if now_round is not None or "done" not in states.values() else next(
+        (r for r, s in states.items() if s == "next"), None)
 
     if champion:
         st = ["done", "done", "done", "done", "done"]
     elif bracket_up and group_done:
         st = ["done", "done", "done", "now", "next"]
-    elif now_round is not None:
+    elif now_round is not None or resumes is not None:
         st = ["done", "done", "now", "next", "next"]
     elif group_done:
         st = ["done", "done", "done", "next", "next"]
@@ -118,6 +142,8 @@ def stages(is_admin: bool, matches: list[dict] | None = None) -> list[dict]:
 
     if now_round is not None:
         group_note = f"round {now_round} of {len(states)} now"
+    elif resumes is not None:
+        group_note = f"round {resumes} of {len(states)} next"
     elif group_done:
         group_note = f"{len(states)} rounds played"
     else:

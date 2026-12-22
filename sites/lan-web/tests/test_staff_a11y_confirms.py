@@ -149,7 +149,7 @@ def test_make_captain_asks_first(rosters_page):
 def test_every_publish_toggle_asks_and_names_what_it_shows(admin_page):
     forms = re.findall(r'<form[^>]*action="[^"]*/admin/publish"[^>]*>', admin_page)
     assert len(forms) == 6 and all("data-confirm=" in f for f in forms)
-    assert any("Publish the Saturday schedule" in f for f in forms)
+    assert any("Publish the group schedule" in f for f in forms)
 
 
 def test_grant_staff_asks_first(access_page):
