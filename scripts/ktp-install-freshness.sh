@@ -158,7 +158,7 @@ esac
 # The baseline header is not a row: left in, it enters the non-fresh set on the
 # first run and posts a transition about a line that is working as intended.
 awk 'NR == 1 && $1 == "baseline" { next }
-     $1 != "OK" && $1 != "TEMPLATED" && $1 != "CURRENT" && $1 != "OTHER-REPO" \
+     $1 != "OK" && $1 != "TEMPLATED" && $1 != "CURRENT" && $1 != "OTHER-REPO" && $1 != "REMOVED" \
      { print $1 "\t" $2 }' "$REPORT_FILE" | sort > "$STATE_DIR/non-fresh.new"
 
 previous_exists=0

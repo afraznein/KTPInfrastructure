@@ -337,6 +337,21 @@ def test_check_outside_catches_a_recorded_script_removed_upstream(box, capsys):
 
 
 @posix_only
+def test_check_outside_is_quiet_about_a_retired_script(box, capsys):
+    """Retiring the path is what ends the REMOVED-UPSTREAM finding above."""
+    human_install_current(box, "other.sh")
+    (box["repo"] / "scripts" / "other.sh").unlink()
+    c3 = commit_all(box["repo"], "remove other")
+    (box["bin"] / "other.sh").unlink()
+    p = subprocess.run([sys.executable, KTP_INSTALL, "--record-removed", "--source-repo", "KTPInfrastructure",
+                        "--commit", c3, "--dest", str(box["bin"] / "other.sh")],
+                       env=box["env"], capture_output=True, text=True)
+    assert p.returncode == 0, p.stderr
+    assert run_check(box, "outside", ref=c3) == 0
+    assert "other.sh" not in capsys.readouterr().out
+
+
+@posix_only
 def test_check_ignores_rows_from_other_repos(box, capsys):
     human_install_current(box, "other.sh")
     with open(box["manifest"], "a") as f:
