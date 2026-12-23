@@ -324,7 +324,7 @@ venue NAT. Run the relay side first on a public host (the KTP data server), then
 the client side on the box with the token it prints:
 
 ```bash
-# on the public relay host (NUM_INSTANCES must match the box; 5 if unset):
+# on the public relay host (NUM_INSTANCES must match the box; it refuses to run unset):
 sudo NUM_INSTANCES=7 ./lan-hltv-tunnel.sh relay  # prints the client command
 
 # on the LAN box (reads the HLTV ports from the generated hltv-*.cfg):
@@ -335,8 +335,9 @@ sudo RELAY_HOST=<relay-public-ip> TUNNEL_TOKEN=<token> ./lan-hltv-tunnel.sh clie
 Public port N is `28020 + N - 1` whatever the box's HLTV ports are, so the
 LAN site's `/watch` mapping does not change with the HLTV base. A relay set
 up for 5 only allows 28020-28024: re-running relay mode with
-`NUM_INSTANCES=7` rewrites `allowPorts`, opens 28025-28026/udp and restarts
-`frps`, which drops the live tunnel for a few seconds. That is a write on
+`NUM_INSTANCES=7` rewrites `allowPorts`, replaces the firewall range with
+28020-28026/udp (the 28020-28024 rule is removed after the new one is in) and
+restarts `frps`, which drops the live tunnel for a few seconds. That is a write on
 the data server, so it is the operator's call; check first that nothing
 else there holds 28025-28026/udp.
 

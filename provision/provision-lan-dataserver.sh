@@ -60,18 +60,18 @@ HLTV_PROXY_PASSWORD="${HLTV_PROXY_PASSWORD:-$(gen_pw)}"
 HLTV_API_KEY="${HLTV_API_KEY:-$(gen_pw)}"
 
 # Number of HLTV instances (one per game server) + base port. Env-overridable so
-# the LAN orchestrator can match the game-server count/ports — e.g. 6 servers on
-# 27015-27020 need HLTV at 27021-27026, NOT the old 5/27020 default which both
-# undercounts and collides with game port 27020.
-NUM_HLTV_INSTANCES="${NUM_HLTV_INSTANCES:-5}"
-HLTV_BASE_PORT="${HLTV_BASE_PORT:-27020}"
+# the LAN orchestrator can match the game-server count/ports. HLTV starts right
+# after the last game port, as lan-deploy.sh places it, so a standalone run with
+# only the count set still pairs with the game box (7 -> 27022-27028).
+GAME_BASE_PORT="${GAME_BASE_PORT:-27015}"
+NUM_HLTV_INSTANCES="${NUM_HLTV_INSTANCES:-${NUM_INSTANCES:-5}}"
+HLTV_BASE_PORT="${HLTV_BASE_PORT:-$((GAME_BASE_PORT + NUM_HLTV_INSTANCES))}"
 
 # Game-server pairing for the generated HLTV configs (KTPHLTVRecorder 1.7.0
 # always-on architecture: each proxy autoconnects to its game server and
 # records continuously). Empty GAME_SERVER_IP = configs are generated with
 # the connect line commented (operator fills in later).
 GAME_SERVER_IP="${GAME_SERVER_IP:-}"
-GAME_BASE_PORT="${GAME_BASE_PORT:-27015}"
 GAME_SV_PASSWORD="${GAME_SV_PASSWORD:-}"
 HLTV_NAME_PREFIX="${HLTV_NAME_PREFIX:-KTP LAN}"
 
@@ -297,11 +297,11 @@ cat > "$HLTV_HOME/generate-hltv-configs.sh" << 'SCRIPT'
 
 HLTV_DIR="/home/hltvserver/hlds"
 NUM_INSTANCES=${NUM_INSTANCES:-5}
-BASE_PORT=${BASE_PORT:-27020}
+GAME_BASE_PORT=${GAME_BASE_PORT:-27015}
+BASE_PORT=${BASE_PORT:-$((GAME_BASE_PORT + NUM_INSTANCES))}
 ADMIN_PASS=${ADMIN_PASS:?ADMIN_PASS required}
 PROXY_PASS=${PROXY_PASS:?PROXY_PASS required}
 GAME_IP=${GAME_IP:-}
-GAME_BASE_PORT=${GAME_BASE_PORT:-27015}
 GAME_SV_PASSWORD=${GAME_SV_PASSWORD:-}
 NAME_PREFIX=${NAME_PREFIX:-KTP LAN}
 

@@ -16,7 +16,7 @@ Produces under OUT_DIR (default: ./lan-prep-<date>):
   bundles/fastdl-bundle.tar.gz        (data server: package-fastdl-bundle.sh --maps-only)
   bundles/dod-base.tar.gz             (local test tree, via WSL)
   sql/schema-prod.sql                 (data server: mysqldump --no-data hlstatsx)
-  sql/hlstats-servers.sql             (generated: the 5 competitive server rows)
+  sql/hlstats-servers.sql             (generated: one row per competitive server)
   MANIFEST.txt                        (md5s + how to point lan-deploy.conf at it)
 
 Then in lan-deploy.conf:
@@ -36,12 +36,16 @@ Usage:
   python3 prep-lan-artifacts.py --only artifacts        # run a single stage
   python3 prep-lan-artifacts.py --lan-ip 192.168.1.50   # bake the venue IP into the server rows now
   python3 prep-lan-artifacts.py --dry-run               # print the plan, touch nothing
+
+The server count is NUM_INSTANCES from provision/lan-deploy.conf (the .example until
+you copy it), so the stats rows match what lan-deploy.sh builds; --instances overrides.
 """
 
 import argparse
 import hashlib
 import os
 import posixpath
+import re
 import subprocess
 import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -227,19 +231,32 @@ def stage_schema(args, out):
         ssh.close()
 
 
+def conf_int(key, conf_dir=None):
+    """An integer from lan-deploy.conf, or from the shipped .example before it is copied."""
+    conf_dir = conf_dir or os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "provision")
+    for name in ("lan-deploy.conf", "lan-deploy.conf.example"):
+        path = os.path.join(conf_dir, name)
+        if os.path.isfile(path):
+            with open(path, encoding="utf-8") as f:
+                m = re.search(rf'^{key}="?(\d+)"?\s*(?:#.*)?$', f.read(), re.M)
+            if m:
+                return int(m.group(1))
+    raise SystemExit(f"no {key} in lan-deploy.conf or its .example; pass --instances / --base-port")
+
+
 def stage_serverrows(args, out):
-    """Generate the 5 competitive hlstats_Servers rows. Without these (and with
+    """Generate one hlstats_Servers row per competitive server. Without these (and with
     AllowOnlyConfigServers on) HLStatsX drops every packet from the LAN servers."""
     ip = args.lan_ip or "<LAN_IP>"
     rcon = "<RCON_PASSWORD>"
     lines = [
-        "-- Register the 5 competitive LAN servers with HLStatsX.",
+        f"-- Register the {args.instances} competitive LAN servers with HLStatsX.",
         "-- Replace <LAN_IP> and <RCON_PASSWORD> if not already filled in, then:",
         "--   MYSQL_PWD=... mysql -u hlstatsx hlstatsx < hlstats-servers.sql",
         "",
     ]
-    for i in range(5):
-        port = 27015 + i
+    for i in range(args.instances):
+        port = args.base_port + i
         name = f"KTP LAN {i + 1}"
         lines.append(
             "INSERT INTO hlstats_Servers (address, port, name, game, publicaddress, rcon_password) "
@@ -248,13 +265,13 @@ def stage_serverrows(args, out):
         )
     content = "\n".join(lines) + "\n"
     if args.dry_run:
-        log(f"[dry] write sql/hlstats-servers.sql (5 rows, ip={ip})")
+        log(f"[dry] write sql/hlstats-servers.sql ({args.instances} rows, ip={ip})")
         return
     path = os.path.join(out, "sql", "hlstats-servers.sql")
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w", encoding="utf-8", newline="\n") as f:
         f.write(content)
-    log(f"hlstats-servers.sql written (ip={ip})")
+    log(f"hlstats-servers.sql written ({args.instances} rows, ip={ip})")
 
 
 def stage_dodbase(args, out):
@@ -324,9 +341,13 @@ def main():
     ap.add_argument("--data-host", default="74.91.112.242", help="production data server (bundles + schema)")
     ap.add_argument("--out", default=None, help="output staging dir (default ./lan-prep-<date>)")
     ap.add_argument("--lan-ip", default=None, help="venue LAN IP to bake into the server rows (optional)")
+    ap.add_argument("--instances", type=int, default=None, help="game servers (default: NUM_INSTANCES from lan-deploy.conf)")
+    ap.add_argument("--base-port", type=int, default=None, help="first game port (default: BASE_PORT from lan-deploy.conf)")
     ap.add_argument("--only", choices=STAGES, help="run a single stage")
     ap.add_argument("--dry-run", action="store_true", help="print the plan, change nothing")
     args = ap.parse_args()
+    args.instances = args.instances or conf_int("NUM_INSTANCES")
+    args.base_port = args.base_port or conf_int("BASE_PORT")
 
     if not args.out:
         from datetime import date
