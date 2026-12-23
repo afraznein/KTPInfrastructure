@@ -112,3 +112,47 @@ def test_no_staff_control_demands_more_than_a_phone(tpl):
     for m in re.finditer(r"min-width:\s*([\d.]+)(rem|px)", tpl.read_text(encoding="utf-8")):
         size = float(m.group(1)) * (16 if m.group(2) == "rem" else 1)
         assert size <= 240, (tpl.name, m.group(0))
+
+
+def _site_phone():
+    return phone_blocks((STATIC / "site.css").read_text(encoding="utf-8"))
+
+
+def test_small_text_utilities_do_not_undo_16px_controls():
+    """.u-fs11 and .u-fs12 are !important, so the plain 16px rule lost to them."""
+    assert re.search(r":is\(input, select\):is\([^)]*\.u-fs11[^)]*\.u-fs12[^)]*\)\s*"
+                     r"\{[^}]*font-size:\s*16px !important", _site_phone())
+    pages = (STATIC / "pages.css").read_text(encoding="utf-8")
+    assert re.search(r"\.bkt-li \.bkt-rep input \{[^}]*font-size:16px", pages)
+
+
+def test_team_link_and_sign_out_are_separate_tap_targets():
+    """They sit on two touching lines, and a miss on the team link signs you out."""
+    phone = (STATIC / "chrome.css").read_text(encoding="utf-8").split("/* Phones: brand and sign-in", 1)[1]
+    for selector in (r"#nav-team-link", r"#nav-signedin \.signout button"):
+        assert re.search(selector + r" \{[^}]*display: block;[^}]*line-height: 24px", phone), selector
+
+
+def test_card_grids_fit_a_320px_screen():
+    """A fixed 300px minimum is wider than the 288px a 320px phone leaves."""
+    css = (STATIC / "site.css").read_text(encoding="utf-8")
+    assert css.count("minmax(min(300px, 100%), 1fr)") == 2
+    assert "minmax(300px" not in css
+
+
+def test_captain_dms_stack_on_phones():
+    """What to do about a failed message is the last column."""
+    tpl = (TEMPLATES / "admin_captain_dms.html").read_text(encoding="utf-8")
+    assert tpl.count('class="table dm-stack"') == tpl.count("<table")
+    assert re.search(r"table\.dm-stack, table\.dm-stack :is\(tbody, tr, td\) \{[^}]*display: block", _site_phone())
+
+
+def test_identity_tables_scroll_inside_their_own_box():
+    tpl = (TEMPLATES / "admin_identity.html").read_text(encoding="utf-8")
+    assert tpl.count("<table") == len(re.findall(r'<div class="table-wrap">\s*<table', tpl))
+
+
+@pytest.mark.parametrize("tpl", ["poll.html", "mappoll.html"])
+def test_ballot_tables_wrap_long_names_on_phones(tpl):
+    """An unwrapped name pushes that row's rank box off the screen."""
+    assert '<table class="cells-wrap">' in (TEMPLATES / tpl).read_text(encoding="utf-8")

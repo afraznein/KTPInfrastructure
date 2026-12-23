@@ -117,7 +117,7 @@ a:hover { color: var(--foreground); }
 a.card, .card--link { display: block; color: var(--foreground); text-decoration: none; }
 a.card, .card--link { transition: border-color .15s ease; }
 a.card:hover, .card--link:hover, a.card:focus-visible { border-color: var(--event); }
-.card-title { font-size: var(--text-base); font-weight: 700; margin: 0 0 var(--space-1); }
+.card-title { font-size: var(--text-base); font-weight: 700; margin: 0 0 var(--space-1); overflow-wrap: anywhere; }
 .card-desc { font-size: var(--text-sm); color: var(--muted-foreground); }
 .panel .head {
   font-size: var(--text-sm); font-weight: 700; color: var(--foreground);
@@ -167,7 +167,8 @@ a.card:hover, .card--link:hover, a.card:focus-visible { border-color: var(--even
 .badge--primary { background: var(--primary); color: var(--primary-foreground); }
 
 /* ── Table ────────────────────────────────────────────────────────────── */
-.table-wrap { width: 100%; overflow-x: auto; }
+/* Positioned, or an .sr-only heading inside escapes the scroller and widens the page. */
+.table-wrap { position: relative; width: 100%; overflow-x: auto; }
 .table { width: 100%; border-collapse: collapse; font-size: var(--text-sm); }
 .table th {
   height: 40px; padding: 0 var(--space-2); text-align: left; font-weight: 400;
@@ -197,7 +198,7 @@ a.card:hover, .card--link:hover, a.card:focus-visible { border-color: var(--even
 .empty h2 { margin-bottom: var(--space-2); }
 .dl { display: grid; grid-template-columns: max-content 1fr; gap: var(--space-2) var(--space-6); font-size: var(--text-sm); }
 .dl dt { color: var(--muted-foreground); }
-.dl dd { color: var(--foreground); margin: 0; }
+.dl dd { color: var(--foreground); margin: 0; overflow-wrap: anywhere; }
 
 /* ── Header ───────────────────────────────────────────────────────────── */
 .site-wrap { max-width: var(--shell); margin: 0 auto; padding-inline: var(--space-6); width: 100%; box-sizing: border-box; }
@@ -306,6 +307,7 @@ nav.site-nav {
   .site-burger span::after { top: 5px; }
   .site-drawer-toggle:focus-visible + .site-burger { outline: 2px solid var(--ring); outline-offset: 2px; }
   .site-nav .who { margin-left: auto; order: 1; }
+  .site-nav .signout button, .site-nav .signout button:hover { padding: 4px 0; }
   .site-burger { order: 2; }
   .site-links {
     display: none; position: absolute; top: var(--header-h); left: 0; right: 0;
@@ -330,12 +332,16 @@ nav.site-nav {
   .site-brand .brand-short { display: inline; }
   .who-long, .site-nav .who .who-name { display: none; }
   .site-nav .who .who-sep { display: none; }
-  /* Team over sign-out, so the team keeps a readable width beside the brand. */
+  .site-nav a.who { padding-inline: 5px; }
+  /* Team over sign-out, so the team keeps a readable width beside the brand. Each
+     line is a full tap target: they touch, and one of them signs you out. */
   .site-nav #nav-signedin {
     flex-direction: column; align-items: flex-start; justify-content: center; gap: 0;
-    height: auto; min-height: 36px; padding: 2px var(--space-2); font-size: var(--text-xs); line-height: 1.3;
+    height: auto; min-height: 36px; padding: 0 var(--space-2); font-size: var(--text-xs); line-height: 1.3;
   }
   .site-nav #nav-signedin .who-team { max-width: 100%; }
+  .site-nav #nav-team-link { display: block; overflow: hidden; text-overflow: ellipsis; line-height: 24px; }
+  .site-nav #nav-signedin .signout button { display: block; padding: 0; line-height: 24px; }
 }
 
 /* ── Footer ───────────────────────────────────────────────────────────── */

@@ -16,7 +16,7 @@
           {% elif not team_approved %}
           <div class="ci-closed u-mt8">Your team is still awaiting staff approval, so it cannot check in yet. Ask staff at the desk.</div>
           {% elif not my_checkin or (ident.is_captain and not my_team_in) %}
-          <div class="u-mt8">
+          <div class="u-flex u-wrap u-g8 u-mt8">
             {% if not my_checkin %}
             <form method="post" action="{{ url_for('checkin_me') }}" class="u-inline"><button type="submit">Check me in</button></form>
             {% endif %}

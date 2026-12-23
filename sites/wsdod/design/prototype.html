@@ -246,7 +246,7 @@ header.hero .home-title {
 .home-last p b { color: var(--foreground); }
 .home-count { color: var(--foreground); }
 .home-teams { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0 0; padding: 0; list-style: none; }
-.home-teams a { display: inline-block; border: 1px solid var(--border); border-radius: var(--radius-full); padding: 4px 12px; color: var(--foreground); text-decoration: none; }
+.home-teams a { display: inline-block; border: 1px solid var(--border); border-radius: var(--radius-full); padding: 4px 12px; color: var(--foreground); text-decoration: none; overflow-wrap: anywhere; }
 .home-teams a:hover { border-color: var(--event); }
 .home-teams .tag { margin-left: 6px; color: var(--muted-foreground); font-size: var(--text-xs); }
 .home-news { margin-top: 48px; border-top: 1px solid var(--border); padding-top: 32px; }
@@ -444,7 +444,7 @@ section.folded > .sec-body { display: none; }
 .bkt-veto .vm { color: var(--dim); font-size: var(--text-xs); }
 .bkt-veto .vs { color: var(--faint); font-size: var(--text-xs); margin-left: 5px; }
 .bkt-veto .vmwrap { overflow: hidden; text-overflow: ellipsis; }
-@media (hover: none) { .bkt-veto { display: none; } }
+@media (hover: none) { .bkt-veto, .hover-tip { display: none; } }
 .bkt-c { display: flex; align-items: center; height: 30px; font-size: var(--text-xs); }
 .bkt-c + .bkt-c { border-top: 1px solid var(--rule); }
 .bkt-seed { width: 22px; min-width: 22px; align-self: stretch; line-height: 30px; text-align: center; font-size: var(--text-xs); color: var(--faint); background: var(--panel-2); }
@@ -540,6 +540,8 @@ a.chip { text-decoration: none; display: inline-block; }
 .filter select:disabled { opacity: 0.45; cursor: not-allowed; }
 .filter-row .chiphint { flex-basis: 100%; margin: 0; }
 @media (max-width: 480px) { .filter { flex: 1 1 100%; } .filter select { width: 100%; } }
+/* Below 16px, iOS Safari zooms the page on focus and leaves it zoomed. */
+@media (max-width: 640px) { .filter select { font-size: 16px; } }
 
 .leader { width: 100%; border-collapse: collapse; font-size: var(--text-xs); min-width: 1080px; }
 .leader th, .leader td { padding-right: 9px; }
@@ -1395,7 +1397,7 @@ body[data-stats="off"] [data-stats-link] { display: none; }
          come from veto.json's "played" (keyed by mkey) and render as a
          footer row inside each card — 14 of 15 matches have them. -->
     <div class="panel">
-      <div class="head">Sunday playoff bracket <span class="n">Single elimination, best of three from the quarter-finals. Hover a map line for the picks and bans.</span></div>
+      <div class="head">Sunday playoff bracket <span class="n">Single elimination, best of three from the quarter-finals.<span class="hover-tip"> Hover a map line for the picks and bans.</span></span></div>
       <div class="body">
         <div class="scrollbox">
           <div class="bkt-tree bkt-upper">

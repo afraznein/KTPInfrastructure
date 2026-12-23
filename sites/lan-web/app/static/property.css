@@ -58,7 +58,7 @@ section { padding: 40px 0 0; }
 .teamgrid > .panel { margin-top: 0; }
 .teamcard { display: flex; flex-direction: column; }
 .teamcard > .body { flex: 1; }
-.teamcard .head b { color: var(--text);text-transform: none; font-size: var(--text-sm); }
+.teamcard .head b { min-width: 0; overflow-wrap: anywhere; color: var(--text);text-transform: none; font-size: var(--text-sm); }
 .roster { list-style: none; }
 .roster li { display: flex; align-items: baseline; gap: 8px; padding: 4px 0; border-bottom: 1px solid var(--rule); font-size: var(--text-sm); flex-wrap: wrap; }
 .roster li:last-child { border-bottom: none; }

@@ -28,7 +28,7 @@
     <h2>Captains the bot cannot reach</h2>
     {% if problems %}
     <div class="table-wrap">
-      <table class="table">
+      <table class="table dm-stack">
         <thead><tr><th scope="col">Captain</th><th scope="col">Team</th><th scope="col">Why, and what to do</th></tr></thead>
         <tbody>
           {% for r in problems %}
@@ -49,7 +49,7 @@
     <h2>Refused DMs, last 48 hours</h2>
     {% if failed %}
     <div class="table-wrap">
-      <table class="table">
+      <table class="table dm-stack">
         <thead><tr><th scope="col">When</th><th scope="col">Captain</th><th scope="col">Discord</th><th scope="col">Discord said</th></tr></thead>
         <tbody>
           {% for f in failed %}
@@ -71,7 +71,7 @@
       Discord channel. Repost them by hand.</p>
     {% if post_failed %}
     <div class="table-wrap">
-      <table class="table">
+      <table class="table dm-stack">
         <thead><tr><th scope="col">When</th><th scope="col">Where</th><th scope="col">Message</th><th scope="col">Discord said</th></tr></thead>
         <tbody>
           {% for f in post_failed %}

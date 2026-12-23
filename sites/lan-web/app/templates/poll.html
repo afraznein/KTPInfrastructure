@@ -17,7 +17,7 @@
            Use each rank 1–{{ n }} exactly once.</p>
         {% if error %}<p role="alert" class="pending-note">{{ error }}</p>{% endif %}
         <form method="post" action="{{ url_for('poll') }}">
-          <table>
+          <table class="cells-wrap">
             <tbody>
             {% for t in others %}
               <tr>
