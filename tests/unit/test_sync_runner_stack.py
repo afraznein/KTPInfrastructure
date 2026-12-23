@@ -144,6 +144,18 @@ def test_reservations_ini_is_never_copied_to_the_runner(runner):
     assert write == [] and skipped == []
 
 
+@pytest.mark.parametrize("name", ["hud_observer.cfg-20260806", "reservations.ini.copy"])
+@pytest.mark.parametrize("held", [False, True])
+def test_a_copy_of_a_forbidden_config_is_never_written(name, held):
+    """The drift checker's own definition, with a near miss that is still copied."""
+    assert drift.is_forbidden_on_runner(name)
+    near = "hud_observer_extra.cfg"
+    write, skipped = sync.plan_config_sync(
+        {name: "fleet", near: "fleet"}, {name: "stale"} if held else {}, CFG,
+        drift.CONFIGS_RUNNER_LOCAL, add_missing=True)
+    assert write == [f"{CFG}/{near}"] and skipped == []
+
+
 def test_an_empty_config_listing_is_a_failed_probe(monkeypatch):
     class _Drift:
         @staticmethod
