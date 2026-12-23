@@ -54,6 +54,13 @@ do for `shot_ping`, `net_lerp` and the others.
 | 4 | `pushed` | the target time was clamped to `realtime` (`sv_unlagpush`), so the depth is 0 by construction |
 | 5 | `estimator` | `sv_unlag_estimator` was on for this packet (see §7) |
 | 6 | `interp_adjusted` | the interp term was capped at 0.1 s or floored at `next_messageinterval` |
+| 7 | `per_command` | `sv_unlag_percmd` was on for this packet, so a firing command's rewind is moved back to its own time and `rw_depth`/`rw_want` include that shift |
+
+Bit 7 was added after this design, in KTP-ReHLDS #85 (sets it; the cvar defaults to 0), KTPAMXX #216
+(dodx masks to 8 bits, was 7) and KTPHLStatsX #219 (accepts 0–255, was 0–127). All three are merged;
+**merged is not deployed**, so check what a host runs. Deploy the daemon before the module: a daemon
+that stops at 127 stores the whole rw group NULL for a shot with bit 7. An older dodx masks the bit
+off, so a 0 there does not prove the cvar was off.
 
 Derived values, so nothing redundant goes on the wire:
 
@@ -71,7 +78,7 @@ value (hitgroup 0 is "generic", depth 0 is "not rewound"). Presence keys:
 
 - `hitgroup` is gated on `$has_target` (`tgt_dead` in {0,1}), exactly like the rest of the target
   group, because it is stamped in the same first-wins window.
-- `rw_*` get their own key, `$has_rw`: `rw_flags` is an integer 0–127. They cannot share
+- `rw_*` get their own key, `$has_rw`: `rw_flags` is an integer 0–255. They cannot share
   `$has_target`, because a miss has no target state but does have a rewind record, and misses are
   half of what §6 needs. `rw_depth` and `rw_want` are additionally NULL unless bit0 is set.
 
@@ -153,7 +160,7 @@ free. No engine work is needed for this item.
     cmd-paired read discipline as its siblings and needs no weapon argument, because the record
     belongs to the cmd, not to a weapon.
 - Clamps at the capture site: depth and want to 0–9999 ms (the real maximum is about 1.6 s: the
-  1.5 s cap plus 0.1 s of interp), flags to 7 bits.
+  1.5 s cap plus 0.1 s of interp), flags to 8 bits.
 
 ### 3.4 Plugin (KTPAMXX stats_logging, 1.27.0, `KSC_SCHEMA_CONTRACT 26`)
 
@@ -173,7 +180,7 @@ free. No engine work is needed for this item.
   is added.
 - The shot event branch passes the four new properties, and the shot row builder writes them with
   the presence keys from §2. An absent property is NULL (schema 21–25 producers). A `-1` is NULL.
-  A `rw_flags` outside 0–127, or a non-integer, is NULL for the whole rw group.
+  A `rw_flags` outside 0–255, or a non-integer, is NULL for the whole rw group.
 - The batch INSERT names the four columns, so **the migration must be applied before this daemon
   runs**, or every shot batch fails and the queue is discarded.
 
@@ -328,7 +335,7 @@ Consequences:
 **KTPAMXX:**
 
 - `test_shot_wire_line_fits_shot_buffer`: add the four `int_literal` bounds (`hitgroup` 99,
-  `rw_flags` 127, `rw_depth`/`rw_want` 9999). They are provable from the capture-site clamps.
+  `rw_flags` 255, `rw_depth`/`rw_want` 9999). They are provable from the capture-site clamps.
 - Contract tests: `target3` is `target2` plus one cell; `dodx.inc` declares `target[22]`; the
   plugin never calls a widened `target2`.
 - Build against the real `amxxpc`. A green corpus lane does not compile the plugin.

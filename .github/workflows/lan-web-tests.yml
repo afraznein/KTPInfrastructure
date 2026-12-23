@@ -56,12 +56,12 @@ jobs:
           base="${{ github.event.pull_request.base.sha }}"
           head="${{ github.event.pull_request.head.sha }}"
           if git diff --name-only "$base" "$head" \
-              | grep -qE '^(sites/lan-web/|\.github/workflows/lan-web-tests\.yml$)'; then
+              | grep -qE '^(sites/(lan-web|wsdod)/|\.github/workflows/lan-web-tests\.yml$)'; then
             echo "run=1" >> "$GITHUB_OUTPUT"
-            echo "lan-web files changed; will run pytest."
+            echo "lan-web or wsdod files changed; will run pytest."
           else
             echo "run=0" >> "$GITHUB_OUTPUT"
-            echo "::notice::No sites/lan-web changes in this PR; skipping pytest (job still passes so the required check is satisfied)."
+            echo "::notice::No sites/lan-web or sites/wsdod changes in this PR; skipping pytest (job still passes so the required check is satisfied)."
           fi
 
       - name: Set up Python
@@ -94,6 +94,11 @@ jobs:
             echo "::error::Only $n tests collected (expected 120+). Tests were lost, not fixed."
             exit 1
           fi
+
+      # build_site.py imports only jinja2, which lan-web's requirements bring in.
+      - name: Run the static site's build tests
+        if: steps.changes.outputs.run == '1'
+        run: python -m pytest sites/wsdod/tests -v --tb=short
 
   # The job above answers SQL with fakes, so a typo in a key, a foreign key, a
   # generated column or an INSERT ... SELECT guard passes it. This one builds the

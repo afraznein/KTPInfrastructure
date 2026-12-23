@@ -363,9 +363,21 @@ That closed every row that carried `SUPERSEDED`: ten lan-web app modules, `ktp-t
 `ktp-install` and `ktp-install-freshness.sh`. The `hlstats.pl` row, which this repo's checker cannot test
 without a host read, moved too: `ktp-install` put `0fd6327064` of `KTPHLStatsX` on the box at 06:11 ET.
 
+## Rows re-pinned by a host read, 2026-12-22 (evening)
+
+After the `ktp-install` of `ktp-tier2-stack-drift.py` at 21:09 ET and the lan-web deploy at 21:11 ET, both
+from `b3fb92b1fb`, the live path of every row in the data server section and every `.py` under
+`/opt/lan-web/app` and `/opt/lan-web/tools`, plus `/opt/lan-web/migrate.py`, was hashed read-only with
+`md5sum`. Controls: a nonexistent path under `/opt/lan-web/app` reported missing, and `/etc/hostname`
+hashed. The drift checker's live md5 equals the blob at `b3fb92b1fb`, so its row pins the last commit to
+touch it and drops `SUPERSEDED`; no other row had moved. The lan-web deploy changed static files, templates
+and `rules_default.json`, none of which have rows, and every lan-web `.py` equals its blob at `b3fb92b1fb`.
+
+New row (1): `app/event_format.py`, on the box from an earlier lan-web deploy without a row.
+
 ## Data server
 
-DRIFT 1, TEMPLATED 1, EXTERNAL 5, MATCH 217 (11 of them RETIRED).
+DRIFT 1, TEMPLATED 1, EXTERNAL 5, MATCH 218 (11 of them RETIRED).
 
 | path | md5 | verdict | source | note |
 |---|---|---|---|---|
@@ -386,9 +398,9 @@ DRIFT 1, TEMPLATED 1, EXTERNAL 5, MATCH 217 (11 of them RETIRED).
 | `/opt/hud-observer/backend/src/app.ts` | `93f7d7d6` | EXTERNAL | — | KTPHudObserver, maintained upstream by a collaborator; md5 re-read 2026-12-02 (was `b8e5e0c3`), not compared with upstream since |
 | `/opt/ktp-tier2-runner/actions-runner/runsvc.sh` | `54a82414` | EXTERNAL | — | GitHub Actions runner; md5 re-read 2026-12-02 (was `aa5d79f1`) |
 | `/opt/hlstatsx/scripts/selftest-getproperties.pl` | `ef4e9542` | MATCH | `KTPHLStatsX:scripts/selftest-getproperties.pl` @ `7ca69892b4` | an older version than the repo's tip |
-| `/usr/local/bin/ktp-tier2-stack-drift.py` | `f8c63cba` | MATCH | `KTPInfrastructure:scripts/ktp-tier2-stack-drift.py` @ `89d80a470c` | full md5 `f8c63cbaba242ab0daf74bce5b9a27af`; installed 2026-12-22 06:08 ET by `ktp-install` from `ca77394c78`, read 2026-12-22 SUPERSEDED by #1251 until the next install and a read on the host |
+| `/usr/local/bin/ktp-tier2-stack-drift.py` | `4aa9d263` | MATCH | `KTPInfrastructure:scripts/ktp-tier2-stack-drift.py` @ `e7cd28dc74` | full md5 `4aa9d2639c941449a0a7201e26014fca`; installed 2026-12-22 21:09 ET by `ktp-install` from `b3fb92b1fb`, read 2026-12-22 |
 
-<details><summary>161 files match the tip of their source</summary>
+<details><summary>162 files match the tip of their source</summary>
 
 - `/etc/apt/apt.conf.d/52ktp-unattended-mysql-blacklist` `72530cea` = `KTPInfrastructure:ops/data-server/apt/apt.conf.d/52ktp-unattended-mysql-blacklist` @ `a719914f19` (installed 2026-12-14 13:06 ET by `ktp-install` from `a3d385628f`, read the same day; new row)
 - `/etc/logrotate.d/ktp-mysql-slow-log` `37b5736e` = `KTPInfrastructure:scripts/ktp-mysql-slow-log.logrotate` @ `c56b614679` (installed 2026-12-14 13:06 ET by `ktp-install` from `a3d385628f`, read the same day; new row)
@@ -418,6 +430,7 @@ DRIFT 1, TEMPLATED 1, EXTERNAL 5, MATCH 217 (11 of them RETIRED).
 - `/opt/lan-web/app/demos.py` `4fca1608` = `KTPInfrastructure:sites/lan-web/app/demos.py` @ `7beb3ee022` (deployed 2026-12-22 06:10 ET by `provision/deploy-lan-web.sh` from `ca77394c78`, read 2026-12-22)
 - `/opt/lan-web/app/errors.py` `943d64ef` = `KTPInfrastructure:sites/lan-web/app/errors.py` @ `b305a0a143` (deployed 2026-12-10, read 2026-12-11)
 - `/opt/lan-web/app/event_field.py` `11d22b76` = `KTPInfrastructure:sites/lan-web/app/event_field.py` @ `b4545b48db` (new row; deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07)
+- `/opt/lan-web/app/event_format.py` `6d82ef20` = `KTPInfrastructure:sites/lan-web/app/event_format.py` @ `295122ed85` (new row; on the box from an earlier lan-web deploy, read 2026-12-22)
 - `/opt/lan-web/app/exports.py` `caceda35` = `KTPInfrastructure:sites/lan-web/app/exports.py` @ `2797587ddd` (deployed late 2026-12-12 ET from `5cb152d78c`, read the same night; new row)
 - `/opt/lan-web/app/forfeits.py` `002b4831` = `KTPInfrastructure:sites/lan-web/app/forfeits.py` @ `7f40a0ba42` (new row; deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07)
 - `/opt/lan-web/app/free_agents.py` `7fe6cc91` = `KTPInfrastructure:sites/lan-web/app/free_agents.py` @ `26ec199e31` (deployed 2026-12-11 from `4506329c96`, read 2026-12-11)
