@@ -43,6 +43,8 @@ WHAT IT REFUSES TO TOUCH, and this is the point of the tool rather than an
   - Every config in CONFIGS_RUNNER_LOCAL. `hud_observer.cfg` above all: it
     is absent ON PURPOSE -- it carries the live ingest URL and a production
     key, and restoring it points the test harness at the real HUD ingest.
+  - Anything the checker's CONFIGS_FORBIDDEN_ON_RUNNER covers, including a
+    suffixed copy such as `hud_observer.cfg.bak`.
 
 GUARDS, each of which is a way a hand-run `scp` has gone wrong here:
 
@@ -168,13 +170,14 @@ def plan_config_sync(fleet_cfg, runner_cfg, config_dir, runner_local, add_missin
     """Configs to write, and fleet configs the runner lacks that were left alone.
 
     Both maps are basename -> md5, as the drift checker's fetch_fleet_configs
-    returns them. The allowlist is skipped before anything else, so no flag
-    can bring hud_observer.cfg back. Returns (write, skipped_missing), as
-    paths relative to the serverfiles root.
+    returns them. The allowlist and the checker's forbidden set are skipped
+    before anything else, so no flag can bring hud_observer.cfg back. Returns
+    (write, skipped_missing), as paths relative to the serverfiles root.
     """
+    drift = _load_drift_module()
     write, skipped = [], []
     for name in sorted(fleet_cfg):
-        if name in runner_local:
+        if drift.is_never_mirrored(name, runner_local):
             continue
         rel = f"{config_dir}/{name}"
         if name not in runner_cfg:
@@ -382,7 +385,7 @@ def main():
             fleet_cfg, runner_cfg, drift.CONFIG_DIR, drift.CONFIGS_RUNNER_LOCAL,
             add_missing=args.add_missing_configs)
         cfg_paths = [f"{drift.CONFIG_DIR}/{n}" for n in sorted(fleet_cfg)
-                     if n not in drift.CONFIGS_RUNNER_LOCAL]
+                     if not drift.is_never_mirrored(n, drift.CONFIGS_RUNNER_LOCAL)]
         for name, md5 in fleet_cfg.items():
             fleet[f"{drift.CONFIG_DIR}/{name}"] = md5
             held[f"{drift.CONFIG_DIR}/{name}"] = runner_cfg.get(name, MISSING)

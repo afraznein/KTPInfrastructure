@@ -308,12 +308,12 @@ def test_reservations_ini_absent_on_the_runner_is_not_drift(drift):
 
 def _forbidden(drift, tree, now):
     return drift.compute_forbidden_configs(
-        str(tree), drift.CONFIG_DIR, drift.CONFIGS_FORBIDDEN_ON_RUNNER, now)
+        str(tree), drift.CONFIG_DIR, now)
 
 
-def _write_reservations(drift, tree):
-    path = tree / drift.CONFIG_DIR / "reservations.ini"
-    path.parent.mkdir(parents=True)
+def _write_reservations(drift, tree, name="reservations.ini"):
+    path = tree / drift.CONFIG_DIR / name
+    path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text("feed_secret = SENTINEL-VALUE\n", encoding="ascii")
     return path.stat().st_mtime
 
@@ -337,12 +337,74 @@ def test_no_reservations_ini_on_the_runner_is_clean(drift, tmp_path):
     assert _forbidden(drift, tmp_path, 10_000) == ([], [])
 
 
-def test_an_unreadable_configs_dir_is_inconclusive_not_clean(drift):
+@pytest.mark.parametrize("denied_call", ["listdir_fn", "mtime_fn"])
+def test_an_unreadable_configs_dir_is_inconclusive_not_clean(drift, denied_call):
     def denied(_path):
         raise PermissionError
-    drifts, errors = drift.compute_forbidden_configs(
-        "/opt/runner", drift.CONFIG_DIR, drift.CONFIGS_FORBIDDEN_ON_RUNNER, 0, mtime_fn=denied)
+    fns = {"listdir_fn": lambda _p: ["reservations.ini"], "mtime_fn": lambda _p: 0,
+           denied_call: denied}
+    drifts, errors = drift.compute_forbidden_configs("/opt/runner", drift.CONFIG_DIR, 0, **fns)
     assert drifts == [] and len(errors) == 1
+
+
+FORBIDDEN_NAMES = [
+    "hud_observer.cfg",
+    "hud_observer.cfg.bak",
+    "hud_observer.cfg.prod-stale-bak",             # the shape that leaked
+    "hud_observer.cfg-20260806",                   # no backup marker, same secret
+    "hud_observer.cfg~",
+    ".hud_observer.cfg.swp",
+    "reservations.ini.bak-20260101",
+    "reservations.ini.test-backup",
+]
+NEAR_MISS_NAMES = [
+    "hud_observer.cfgx",
+    "hud_observer.ini",
+    "hud_observer_extra.cfg",
+    "my_hud_observer.cfg",
+    "reservations_extra.ini",
+    "xreservations.ini.bak",
+    "reservations.inix.bak",
+    "plugins.ini.bak-20260421-202333",             # a backup, of an allowed config
+    "ktp_maps.ini",
+]
+
+
+@pytest.mark.parametrize("name", FORBIDDEN_NAMES)
+def test_a_forbidden_config_or_its_copy_is_reported_by_path_only(drift, tmp_path, name):
+    mtime = _write_reservations(drift, tmp_path, name)
+    assert _forbidden(drift, tmp_path, mtime + drift.FORBIDDEN_GRACE_S - 1) == ([], [])
+    drifts, errors = _forbidden(drift, tmp_path, mtime + drift.FORBIDDEN_GRACE_S)
+    assert not errors
+    [(path, msg, sig)] = drifts
+    assert path == f"{drift.CONFIG_DIR}/{name}"
+    assert "SENTINEL" not in msg + sig and "feed_secret" not in msg + sig
+
+
+def test_near_miss_names_are_not_reported(drift, tmp_path):
+    for name in NEAR_MISS_NAMES:
+        mtime = _write_reservations(drift, tmp_path, name)
+    now = mtime + 10 * drift.FORBIDDEN_GRACE_S
+    assert _forbidden(drift, tmp_path, now) == ([], [])
+    _write_reservations(drift, tmp_path)                   # control: the scan does see this dir
+    assert len(_forbidden(drift, tmp_path, now)[0]) == 1
+
+
+def test_a_fleet_copy_of_a_forbidden_config_is_not_reported_as_missing(drift):
+    """Reporting it absent would invite someone to copy it across."""
+    md5_fn, exists_fn, _ = _fake_fs(present=set())
+    drifts, errors = drift.compute_config_drift(
+        {"hud_observer.cfg-20260806": "aaaa", "hud_observer_extra.cfg": "bbbb"},
+        "/opt/runner", drift.CONFIG_DIR, drift.CONFIGS_RUNNER_LOCAL,
+        md5_fn=md5_fn, exists_fn=exists_fn,
+    )
+    assert not errors
+    assert [d[0] for d in drifts] == [f"{drift.CONFIG_DIR}/hud_observer_extra.cfg"]
+
+
+def test_every_forbidden_config_carries_a_runner_local_reason(drift):
+    assert set(drift.CONFIGS_FORBIDDEN_ON_RUNNER) <= set(drift.CONFIGS_RUNNER_LOCAL)
+    assert {"hud_observer.cfg", "reservations.ini"} <= set(drift.CONFIGS_FORBIDDEN_ON_RUNNER)
 
 
 def test_forbidden_grace_outlasts_the_tier2_job_timeout(drift):
