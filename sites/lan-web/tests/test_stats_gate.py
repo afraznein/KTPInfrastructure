@@ -16,6 +16,7 @@ from fastapi.testclient import TestClient
 
 from app import config, site_gate
 from conftest import sign_in
+from test_header_parity import dist  # noqa: F401  (fixture: a real build in a temp dir)
 
 DID = 218890328273321984
 PLAYER = "iH.hildebrand?"
@@ -285,36 +286,41 @@ def test_the_assets_still_come_off_the_mount(site, flags):
 
 
 # ── against the real built page ───────────────────────────────────────────
-REAL_DIST = Path(__file__).resolve().parents[2] / "wsdod" / "dist"
+@pytest.fixture
+def running_2026(monkeypatch):
+    monkeypatch.setattr(site_gate, "settings",
+                        replace(config.settings, edition="philly-2026"))
 
 
-def _real(name):
-    p = REAL_DIST / name
-    if not p.is_file():
-        pytest.skip(f"no built site at {p}")
-    return p.read_text(encoding="utf-8")
+def _data_blocks(html):
+    return dict(re.findall(
+        r'<script id="([a-z0-9_-]+)" type="application/json">(.*?)</script>', html, re.S))
 
 
-def test_the_strip_matches_the_real_built_markup():
+@pytest.mark.parametrize("with_manifest", [True, False])
+def test_the_strip_matches_the_real_built_markup(dist, running_2026, monkeypatch, with_manifest):
     """The fixture page is written to match; the shipped one is the one that can
     drift. Values below are read out of the real dataset, so this fails if the
     build stops emitting them rather than passing vacuously."""
-    raw = _real("2026/stats/index.html")
-    blocks = dict(re.findall(
-        r'<script id="([a-z0-9_-]+)" type="application/json">(.*?)</script>', raw, re.S))
-    data = json.loads(blocks["lan-data"])
-    player = data["days"][0]["players"][0]
+    manifest = site_gate.load_manifest(dist)
+    names = manifest["philly-2026"]
+    monkeypatch.setattr(site_gate, "_manifest", manifest if with_manifest else None)
+    raw = (dist / "2026/stats/index.html").read_text(encoding="utf-8")
+    blocks = _data_blocks(raw)
+    player = json.loads(blocks["lan-data"])["days"][0]["players"][0]
     name, damage = player["n"], str(player["dm"])
     assert name in raw and damage in raw          # control: present before the strip
+    assert names and set(names) <= set(blocks)
 
     out = site_gate.withhold(raw)
     assert damage not in out, "a real stat value survived the strip"
-    for block in site_gate.STATS_BLOCKS:
-        assert f'id="{block}"' not in out
+    assert not set(names) & set(_data_blocks(out))
     assert 'data-stats="off"' in out
     assert "<section id=\"stats\"" in out
 
 
-def test_the_real_2025_page_is_left_alone():
-    raw = _real("2025/index.html")
+def test_the_real_2025_board_is_left_alone(dist, running_2026, monkeypatch):
+    monkeypatch.setattr(site_gate, "_manifest", site_gate.load_manifest(dist))
+    raw = (dist / "2025/stats/index.html").read_text(encoding="utf-8")
+    assert "lan-data-2025" in _data_blocks(raw)
     assert site_gate.withhold(raw) == raw
