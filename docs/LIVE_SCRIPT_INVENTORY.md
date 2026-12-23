@@ -412,7 +412,7 @@ DRIFT 1, TEMPLATED 1, EXTERNAL 5, MATCH 218 (11 of them RETIRED).
 - `/etc/systemd/system/ktp-pending-restarts.service` `02f772fd` = `KTPInfrastructure:scripts/systemd/ktp-pending-restarts.service` @ `b01411c52b` (installed 2026-12-11 21:47 ET by `ktp-install` from `4506329c96`, read 2026-12-13; new row)
 - `/etc/systemd/system/ktp-pending-restarts.timer` `b9ec5b8f` = `KTPInfrastructure:scripts/systemd/ktp-pending-restarts.timer` @ `b01411c52b` (installed 2026-12-11 21:47 ET by `ktp-install` from `4506329c96`, read 2026-12-13; new row)
 - `/home/hltvserver/hltv-wrapper.sh` `26f31b0a` = `KTPInfrastructure:scripts/hltv-wrapper.sh` @ `5df1d26d2a`
-- `/opt/hlstatsx/scripts/hlstats.pl` `8e33f879` = `KTPHLStatsX:scripts/hlstats.pl` @ `6b07259934` (installed 2026-12-22 06:11 ET by `ktp-install` from `0fd6327064`, read 2026-12-22)
+- `/opt/hlstatsx/scripts/hlstats.pl` `76033525` = `KTPHLStatsX:scripts/hlstats.pl` @ `2c3077412c` (installed 2026-12-22 22:42 ET by `ktp-install` from `d21cf8f664`, read 2026-12-22)
 - `/opt/lan-web/app/__init__.py` `50d47166` = `KTPInfrastructure:sites/lan-web/app/__init__.py` @ `400fc02df7` (new row; deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07)
 - `/opt/lan-web/app/admin_audit.py` `011f7a8e` = `KTPInfrastructure:sites/lan-web/app/admin_audit.py` @ `295122ed85` (on the box since the lan-web deploy of 2026-12-20 about 14:04 ET, unchanged by the 2026-12-21 deploy; read 2026-12-21)
 - `/opt/lan-web/app/admin_registration_view.py` `33ed8ad0` = `KTPInfrastructure:sites/lan-web/app/admin_registration_view.py` @ `19d5fa1ce1` (deployed late 2026-12-12 ET from `5cb152d78c`, read the same night)
