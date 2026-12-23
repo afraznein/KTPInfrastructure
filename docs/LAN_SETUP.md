@@ -222,8 +222,10 @@ quotes as part of the value); the key comes from
 hltv_enabled = 1
 hltv_api_url = http://192.168.1.100:8087
 hltv_api_key = <HLTV_API_KEY from the credentials file>
-hltv_port = 27020
+hltv_port = 27022
 ```
+`hltv_port` is the game port plus the instance count: 27015 pairs with 27022 on a
+7-server box and with 27020 on a 5-server one.
 
 **dodserver.cfg:**
 ```
@@ -244,12 +246,15 @@ sv_downloadurl "http://192.168.1.100/"
 #### 3. Apply to All Instances
 
 ```bash
-# Copy configs to all instances
-for port in 27015 27016 27017 27018 27019; do
-    cp ~/dod-27015/serverfiles/dod/addons/ktpamx/configs/*.ini \
-       ~/dod-$port/serverfiles/dod/addons/ktpamx/configs/
-    cp ~/dod-27015/serverfiles/dod/dodserver.cfg \
-       ~/dod-$port/serverfiles/dod/
+# Copy configs to every other instance, then give each its own HLTV proxy
+N=$(ls -d ~/dod-270* | wc -l)
+for dir in ~/dod-270*; do
+    port=${dir##*-}
+    [ "$port" = 27015 ] || cp ~/dod-27015/serverfiles/dod/addons/ktpamx/configs/*.ini \
+        "$dir/serverfiles/dod/addons/ktpamx/configs/"
+    [ "$port" = 27015 ] || cp ~/dod-27015/serverfiles/dod/dodserver.cfg "$dir/serverfiles/dod/"
+    sed -i "s/^hltv_port *=.*/hltv_port = $((port + N))/" \
+        "$dir/serverfiles/dod/addons/ktpamx/configs/hltv_recorder.ini"
 done
 ```
 
@@ -265,11 +270,13 @@ done
 │  │  Game Server 1   │        │   Data Server    │          │
 │  │  192.168.1.10    │        │  192.168.1.100   │          │
 │  ├──────────────────┤        ├──────────────────┤          │
-│  │ Port 27015 ──────┼───────►│ HLTV 27020       │          │
-│  │ Port 27016 ──────┼───────►│ HLTV 27021       │          │
-│  │ Port 27017 ──────┼───────►│ HLTV 27022       │          │
-│  │ Port 27018 ──────┼───────►│ HLTV 27023       │          │
-│  │ Port 27019 ──────┼───────►│ HLTV 27024       │          │
+│  │ Port 27015 ──────┼───────►│ HLTV 27022       │          │
+│  │ Port 27016 ──────┼───────►│ HLTV 27023       │          │
+│  │ Port 27017 ──────┼───────►│ HLTV 27024       │          │
+│  │ Port 27018 ──────┼───────►│ HLTV 27025       │          │
+│  │ Port 27019 ──────┼───────►│ HLTV 27026       │          │
+│  │ Port 27020 ──────┼───────►│ HLTV 27027       │          │
+│  │ Port 27021 ──────┼───────►│ HLTV 27028       │          │
 │  │                  │        │                  │          │
 │  │ Logs ────────────┼───────►│ HLStatsX :27500  │          │
 │  │ FastDL ◄─────────┼────────┤ Nginx :80        │          │

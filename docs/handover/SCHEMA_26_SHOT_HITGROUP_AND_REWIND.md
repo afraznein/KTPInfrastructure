@@ -1,12 +1,13 @@
 # Schema 26: shot-row `hitgroup` and the per-shot rewind record
 
-Status: **design only, no code.** Build work is tracked in the coordination repo under
-`infra-stat-capture` (box "schema 26: hitgroup + per-shot rewind"). Nothing here ships
-until schema 25 is verified live on the daemon and the fleet: stats_logging 1.26.x on 24/24,
-schema-25 manifests accepted, `ktp_score_events.round_time_left` populated. One undeployed
-schema bump is never stacked on another.
+Status: **built and merged in all four repos.** This is the design it was built from; where the two
+differ, the code wins. The migration is KTPHLStatsX `sql/migrate_041_shot_hitgroup_rewind.sql`
+(040 went to `migrate_040_flag_captures_provenance.sql`), the producer is stats_logging 1.27.0, and
+the engine side is `ktp_rewind_v1`. The gate it waited on, which still applies to the next bump: the
+previous schema is verified live on the daemon and the fleet first, because one undeployed schema
+bump is never stacked on another.
 
-All code references were read from `origin/main` on 2026-09-29:
+The design's code references were read from `origin/main` on 2026-09-29:
 KTP-ReHLDS `d9880f6`, KTPAMXX `84190c3dd`, KTPHLStatsX `ae30057`, KTPInfrastructure `13d68b4`.
 
 **Why this file lives here.** `docs/handover/` is where this repo keeps cross-repo capture
@@ -184,13 +185,12 @@ free. No engine work is needed for this item.
 - The batch INSERT names the four columns, so **the migration must be applied before this daemon
   runs**, or every shot batch fails and the queue is discarded.
 
-### 3.6 Storage (KTPHLStatsX `sql/migrate_040_shot_hitgroup_rewind.sql`)
+### 3.6 Storage (KTPHLStatsX `sql/migrate_041_shot_hitgroup_rewind.sql`)
 
 - Four `ADD COLUMN ... DEFAULT NULL` with `COMMENT`s carrying the unit and the NULL meaning,
   guarded per column through `information_schema`. It is idempotent, the same shape as
   migrations 032/039.
-- 040 is the next free ordinal at the time of writing. Take whichever is free at implementation
-  time; nothing here reserves it.
+- The design said 040, the next free ordinal when it was written; another migration took it first.
 - No index. The analyses in §6 scan by `match_id`/time, which the existing keys already serve.
 
 ---
@@ -211,12 +211,12 @@ free. No engine work is needed for this item.
 ## 5. Deploy order
 
 Merge order, as for every capture change: **harness → daemon → producer.** The harness must
-register migration 040 before daemon Lane B sees a daemon ref that carries it.
+register migration 041 before daemon Lane B sees a daemon ref that carries it.
 
 Deploy order:
 
-1. **Prerequisite:** schema 25 verified live, as in the status line at the top.
-2. **Migration 040** applied to prod (root migration queue, recorded in `APPLIED.md`). Schema ahead
+1. **Prerequisite:** schema 25 verified live, the gate in the status note at the top.
+2. **Migration 041** applied to prod (root migration queue, recorded in `APPLIED.md`). Schema ahead
    of code is inert.
 3. **Daemon accepting 26** deployed, and a schema-25 half confirmed to still ingest cleanly.
    🔴 **The daemon has to go before any schema-26 producer.** `ktpValidateCaptureManifestPayload`
@@ -312,7 +312,7 @@ Consequences:
   `match_readiness.py` imports the former. Without this, schema-26 halves are silently excluded
   from analytics and readiness.
 - `tests/e2e_stats/artifacts.py` and `tests/e2e_stats/test_artifacts.py`: register
-  `sql/migrate_040_*` in apply order.
+  `sql/migrate_041_*` in apply order.
 - Lane B: a new `check_shot_hitgroup_and_rewind` modelled on `check_hit_registration`, which
   checks plumbing only, never a rate:
   - Probe `information_schema` for the table **and** columns first. The daemon corpus lane replays
@@ -330,7 +330,7 @@ Consequences:
   a schema-26 line with `rw_flags -1` stores the rw group NULL; bit0 clear stores depth and want
   NULL; out-of-range `rw_flags` stores the group NULL; a miss (target `-1`) keeps a populated rw
   group.
-- Migration 040 applied twice is a `DO 0` the second time.
+- Migration 041 applied twice is a `DO 0` the second time.
 
 **KTPAMXX:**
 
