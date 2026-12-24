@@ -35,6 +35,9 @@ string untouched and every version-based identity check agrees that nothing move
 It has happened: six lowered weapon models (`p_*_l.mdl`) went review -> violation
 between the 2026-05-07 manifest and the installed one.
 
+The manifest's own `_meta` settings gate too, by value rather than by count. They
+change without touching any file entry, and `_meta.version` does not cover them either.
+
 ⚠️ It does NOT gate a changed sha256 on a path already in scope, which re-scores every
 player still on the old bytes. That is inherited from the generator's ruling (files
 legitimately change on the fleet tree, and a gate that fires on every one becomes noise
@@ -85,6 +88,10 @@ DEFAULT_APPSETTINGS = "/opt/ktp-ac-api/appsettings.json"
 # Deliberately not a dict lookup with a default: an unrecognised severity must not
 # be ranked as harmless. See `classify_severity_change`.
 SEVERITY_RANK = {"review": 0, "violation": 1}
+
+# The settings an operator can acknowledge here. Must equal the generator's
+# MANIFEST_SETTINGS; one missing from this list has no flag, so a change to it refuses.
+SETTINGS = ("trailing_search_scan", "shadow_search_scan")
 
 
 # --------------------------------------------------------------------------
@@ -235,7 +242,7 @@ def format_severity_verdict(buckets):
 # --------------------------------------------------------------------------
 
 class Acknowledgements:
-    """The four counts an operator can supply, and whether any were.
+    """What an operator can acknowledge: counts for entries, a value per setting.
 
     Counts rather than booleans, for the reason the generator's gate uses counts: a
     `--accept-added 12` pasted out of a runbook stops agreeing the moment the install
@@ -244,13 +251,47 @@ class Acknowledgements:
     """
 
     def __init__(self, added=None, removed=None, widened=None, narrowed=None,
-                 alternates_dropped=None, alternates_gained=None):
+                 alternates_dropped=None, alternates_gained=None, settings=None):
         self.added = added
         self.removed = removed
         self.widened = widened
         self.narrowed = narrowed
         self.alternates_dropped = alternates_dropped
         self.alternates_gained = alternates_gained
+        self.settings = {k: v for k, v in (settings or {}).items() if v is not None}
+
+
+def accept_setting_flag(name):
+    return "--accept-" + name.replace("_", "-")
+
+
+def gate_settings(changed, accepted, out):
+    """True unless a changed setting lacks an acknowledgement naming its new value.
+
+    The value, not a boolean, so a flag pasted from an earlier run cannot approve the
+    opposite change, and one for a change that is no longer there refuses.
+    """
+    ok = True
+    pending = dict(accepted)
+    for name, before, after in changed:
+        flag, value = accept_setting_flag(name), pending.pop(name, None)
+        effective = "on" if after == "on" else "off"
+        if value == effective:
+            print(f"  accepted: setting {name} {before} -> {after} ({flag} {value})", file=out)
+            continue
+        ok = False
+        if value is None:
+            print(f"  REFUSED: setting {name} would change, {before} -> {after}. If that is "
+                  f"intended, re-run with {flag} {effective}. If not, rebuild with --baseline "
+                  "pointing at the installed manifest.", file=out)
+        else:
+            print(f"  REFUSED: {flag} {value} does not match the change in this manifest, "
+                  f"{before} -> {after}.", file=out)
+    for name, value in pending.items():
+        print(f"  REFUSED: {accept_setting_flag(name)} {value} was given but {name} does not "
+              "change. The manifest changed since you looked.", file=out)
+        ok = False
+    return ok
 
 
 def gate_install(diff, ack, enforced_changes, alternates=((), ()), out=None):
@@ -312,9 +353,13 @@ def gate_install(diff, ack, enforced_changes, alternates=((), ()), out=None):
               "scripts/install-game-files-manifest.py first.", file=out)
         ok = False
 
-    if ok and not any(observed for _, observed, _, _ in checks):
-        print("  gate: nothing enforced entered or left scope, no severity moved, and no "
-              "allowed alternate changed.", file=out)
+    settings_changed = diff.get("settings_changed", [])
+    if not gate_settings(settings_changed, ack.settings, out):
+        ok = False
+
+    if ok and not settings_changed and not any(observed for _, observed, _, _ in checks):
+        print("  gate: nothing enforced entered or left scope, no severity moved, no "
+              "allowed alternate changed, and no setting changed.", file=out)
     return ok
 
 
@@ -561,6 +606,9 @@ def build_arg_parser():
                          "hash. Dropping one makes a legitimate community file score.")
     ap.add_argument("--accept-alternates-gained", type=int, default=None, metavar="N",
                     help="Acknowledge exactly N enforced paths gaining an allowed alternate hash.")
+    for name in SETTINGS:
+        ap.add_argument(accept_setting_flag(name), choices=("on", "off"), default=None,
+                        help=f"Acknowledge that _meta.{name} changes to this value.")
     return ap
 
 
@@ -589,6 +637,7 @@ def main(argv=None):
 
     gen = load_generator()
     err = sys.stderr
+    accepted_settings = {name: getattr(args, "accept_" + name) for name in SETTINGS}
 
     if not args.server:
         sys.exit("--server is required (or set $KTP_AC_API_HOST). No host is compiled in: "
@@ -596,14 +645,19 @@ def main(argv=None):
     if args.no_gate and any(v is not None for v in
                             (args.accept_added, args.accept_removed, args.accept_widened,
                              args.accept_narrowed, args.accept_alternates_dropped,
-                             args.accept_alternates_gained)):
-        sys.exit("--no-gate with an --accept count is contradictory: the counts ARE the "
+                             args.accept_alternates_gained,
+                             *accepted_settings.values())):
+        sys.exit("--no-gate with an --accept flag is contradictory: the flags ARE the "
                  "acknowledgement. Drop --no-gate and let them be checked.")
 
     try:
         candidate, payload = load_local_manifest(args.manifest)
     except (OSError, ValueError) as exc:
         sys.exit(f"candidate manifest unusable: {exc}")
+    bad = [n for n in gen.MANIFEST_SETTINGS if gen.setting_state(candidate, n) == "unreadable"]
+    if bad:
+        sys.exit(f"candidate manifest unusable: _meta.{', _meta.'.join(bad)} must be true, "
+                 "false or absent")
 
     key_path = (args.ssh_key or os.environ.get("KTP_AC_API_SSH_KEY")
                 or str(Path.home() / ".ssh" / "id_ed25519"))
@@ -649,6 +703,8 @@ def main(argv=None):
         for line in gen.scope_diff_lines(previous, candidate, installed_path, unavailable,
                                          limit, diff=diff):
             print(line, file=err)
+        for line in gen.settings_lines(previous, candidate):
+            print(line, file=err)
 
         alternates = alternate_transitions(diff) if diff is not None else ((), ())
         if diff is not None:
@@ -663,6 +719,9 @@ def main(argv=None):
             # record that an install went in unexamined.
             print("  GATE DISARMED (--no-gate). Nothing about this change was "
                   "acknowledged.", file=err)
+            for name, before, after in (diff["settings_changed"] if diff else ()):
+                print(f"  WARNING: this install changes setting {name}: {before} -> {after}.",
+                      file=err)
         elif diff is None:
             # The generator warns and writes anyway here. This refuses. A regeneration
             # with no baseline reaches nobody; an install with no baseline puts an
@@ -676,7 +735,8 @@ def main(argv=None):
             ack = Acknowledgements(args.accept_added, args.accept_removed,
                                    args.accept_widened, args.accept_narrowed,
                                    args.accept_alternates_dropped,
-                                   args.accept_alternates_gained)
+                                   args.accept_alternates_gained,
+                                   settings=accepted_settings)
             if not gate_install(diff, ack, gen.enforced_changes, alternates, out=err):
                 print(f"  {installed_path} left UNCHANGED.", file=err)
                 return 2
@@ -696,6 +756,9 @@ def main(argv=None):
         print(f"  version:   {meta.get('version')}   (severity is NOT in this hash)", file=err)
         print(f"  severity:  {meta.get('by_severity')}", file=err)
         print(f"  total:     {meta.get('total_files')} files", file=err)
+        for name in gen.MANIFEST_SETTINGS:
+            state = gen.describe_setting(gen.setting_state(candidate, name))
+            print(f"  setting:   {name} = {state}", file=err)
         print(f"  sha256:    {sha256_bytes(payload)}", file=err)
         if backup:
             print(f"  rollback:  cp {backup} {installed_path}", file=err)

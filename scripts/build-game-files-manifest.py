@@ -789,6 +789,95 @@ def load_previous_manifest(path):
     return data, None
 
 
+# --------------------------------------------------------------------------
+# Settings carried by the manifest rather than derived from the game tree
+# --------------------------------------------------------------------------
+
+# Boolean `_meta` keys a person sets. Nothing on the source server implies a value, so
+# one that is not carried over is lost on the next rebuild. The consumer reads an
+# absent key as off.
+MANIFEST_SETTINGS = ("trailing_search_scan", "shadow_search_scan")
+
+
+def setting_state(manifest, name):
+    """'on', 'off', 'absent' or 'unreadable'.
+
+    A value that is not a JSON boolean is 'unreadable' rather than off: the consumer
+    cannot parse it, so ranking it as either answer would be a guess.
+    """
+    meta = manifest.get("_meta")
+    if not isinstance(meta, dict):
+        return "unreadable"
+    value = meta.get(name)
+    if value is None:
+        return "absent"
+    if value is True:
+        return "on"
+    return "off" if value is False else "unreadable"
+
+
+def setting_changed(before, after):
+    """Whether the consumer would act differently. Absent and off are the same to it."""
+    def effective(state):
+        return "off" if state == "absent" else state
+    return effective(before) != effective(after)
+
+
+def describe_setting(state):
+    return "absent (off)" if state == "absent" else state
+
+
+def setting_flag(name):
+    return "--" + name.replace("_", "-")
+
+
+def resolve_settings(previous, requested, unavailable_reason=None):
+    """{name: 'on' | 'off' | 'absent'} for the manifest about to be built.
+
+    An explicit request wins, otherwise the previous manifest's value is carried over.
+    With neither, this raises: a default here is a setting changed by nobody.
+    """
+    resolved, missing = {}, []
+    for name in MANIFEST_SETTINGS:
+        state = requested.get(name)
+        if state is None:
+            state = "unreadable" if previous is None else setting_state(previous, name)
+        if state == "unreadable":
+            missing.append(name)
+        resolved[name] = state
+    if missing:
+        reason = unavailable_reason or "the baseline does not hold a usable value"
+        raise ValueError(
+            f"no value to carry over for {', '.join(missing)}: {reason}. "
+            "Point --baseline at the installed manifest, or state each one: "
+            + " ".join(f"{setting_flag(n)} on|off" for n in missing))
+    return resolved
+
+
+def apply_settings(manifest, settings):
+    """Write the resolved settings into `_meta`. Absent stays absent."""
+    for name, state in settings.items():
+        if state == "absent":
+            manifest["_meta"].pop(name, None)
+        else:
+            manifest["_meta"][name] = state == "on"
+
+
+def settings_lines(previous, current):
+    """Every setting on every run, changed or not, so silence never means "off"."""
+    lines = []
+    for name in MANIFEST_SETTINGS:
+        after = setting_state(current, name)
+        if previous is None:
+            lines.append(f"  setting:   {name} = {describe_setting(after)}  (no baseline)")
+            continue
+        before = setting_state(previous, name)
+        verdict = "CHANGED" if setting_changed(before, after) else "unchanged"
+        lines.append(f"  setting:   {name}: {describe_setting(before)} -> "
+                     f"{describe_setting(after)}  ({verdict})")
+    return lines
+
+
 def diff_manifests(previous, current):
     """Scope diff between two manifests, keyed on path.
 
@@ -837,6 +926,11 @@ def diff_manifests(previous, current):
         "severity_changed": severity_changed,
         "alternates_changed": alternates_changed,
         "rehashed": rehashed,
+        "settings_changed": [
+            (name, setting_state(previous, name), setting_state(current, name))
+            for name in MANIFEST_SETTINGS
+            if setting_changed(setting_state(previous, name), setting_state(current, name))
+        ],
         "total_before": len(prev),
         "total_after": len(cur),
     }
@@ -959,8 +1053,15 @@ def format_scope_diff(diff, baseline_label, limit=DIFF_LIST_LIMIT_DEFAULT):
         lines.append(f"  RE-HASHED {_plural(diff['rehashed'], 'path')} "
                      f"(in scope before and after, new bytes)")
 
+    settings = diff.get("settings_changed") or []
+    if settings:
+        lines.append(f"  SETTINGS CHANGED {len(settings)} "
+                     "(_meta.version does NOT move for these):")
+        lines += [f"    {name}: {describe_setting(was)} -> {describe_setting(now)}"
+                  for name, was, now in settings]
+
     if not (diff["added"] or diff["removed"] or diff["severity_changed"]
-            or alternates or diff["rehashed"]):
+            or alternates or diff["rehashed"] or settings):
         lines.append("  no change: same paths, same severities, same hashes, "
                      "same allowed alternates")
     return lines
@@ -1079,6 +1180,10 @@ def main():
                     help="Acknowledge exactly N enforced paths entering scope. A wrong N refuses.")
     ap.add_argument("--accept-removed", type=int, default=None, metavar="N",
                     help="Acknowledge exactly N enforced paths leaving scope. A wrong N refuses.")
+    for name in MANIFEST_SETTINGS:
+        ap.add_argument(setting_flag(name), choices=("on", "off"), default=None,
+                        help=f"Set _meta.{name}. Default: carried over from --baseline; "
+                             "required when there is no baseline to carry it from.")
     args = ap.parse_args()
 
     # Before the SSH connect and the tree walk, not after: the stock list is only read once the
@@ -1110,6 +1215,12 @@ def main():
     out_path = Path(args.out).resolve()
     baseline_path = Path(args.baseline).resolve() if args.baseline else out_path
     previous, baseline_unavailable = load_previous_manifest(baseline_path)
+    try:
+        settings = resolve_settings(
+            previous, {name: getattr(args, name) for name in MANIFEST_SETTINGS},
+            baseline_unavailable)
+    except ValueError as exc:
+        sys.exit(str(exc))
 
     if not args.ssh_password:
         args.ssh_password = os.environ.get("KTP_FLEET_SSH_PASSWORD")
@@ -1130,12 +1241,15 @@ def main():
         entries = build_manifest(ssh, args.source_port_dir, args.filelist)
         manifest = assemble_manifest(entries, f"{args.source_server} {args.source_port_dir}",
                                       args.source_port_dir, args.stock_paths)
+        apply_settings(manifest, settings)
 
         # One comparison, reported and then decided on, so the gate can only refuse over
         # the delta the operator was just shown.
         diff = diff_manifests(previous, manifest) if previous is not None else None
         for line in scope_diff_lines(previous, manifest, baseline_path,
                                      baseline_unavailable, args.diff_limit, diff=diff):
+            print(line, file=sys.stderr)
+        for line in settings_lines(previous, manifest):
             print(line, file=sys.stderr)
 
         # The gate decides BEFORE anything reaches --out. Writing first and refusing after
