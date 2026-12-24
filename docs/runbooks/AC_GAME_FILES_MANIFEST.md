@@ -50,9 +50,21 @@ possibly nothing. The comparison worth reading is against the copy the fleet is
 actually serving, and that copy lives on the data server. Pass `--baseline`
 explicitly, every time.
 
-With no baseline at all the diff prints one line saying so, and an armed gate
-prints `GATE ARMED BUT NOT RUN` and writes anyway. A gate that cannot compare
-does not protect anything; this step is what gives it something to compare.
+**The baseline also supplies two settings.** `_meta.trailing_search_scan` and
+`_meta.shadow_search_scan` are set by a person, not derived from the game tree, so
+the generator carries both over from the baseline unchanged. An absent key stays
+absent, which reads as off. If there is no baseline, or it cannot be read, the run
+exits before connecting and asks for each value explicitly. Every run prints both
+values, old and new.
+
+To change one on purpose, pass `--trailing-search-scan on|off` or
+`--shadow-search-scan on|off`. That is a policy decision, not part of a routine
+rebuild. ⚠️ A baseline that is not the installed manifest carries over the wrong
+values without complaint here; §5 compares against the installed file and refuses.
+
+With no baseline but both settings stated, the diff prints one line saying so,
+and an armed gate prints `GATE ARMED BUT NOT RUN` and writes anyway. A gate that
+cannot compare does not protect anything; this step is what gives it something to compare.
 
 ## 3a. Exploratory run — looking, not shipping
 
@@ -181,6 +193,13 @@ added, no severity moved, no hash changed. The generator's diff does not compare
 alternates at all, so such an install prints *"no change: same paths, same
 severities, same hashes"* — the single worst case, described in reassuring words.
 
+**A changed setting refuses too**, and is acknowledged by its new value instead of
+a count: `--accept-trailing-search-scan on|off`, `--accept-shadow-search-scan
+on|off`. If you did not mean to change one, do not accept it: rebuild with
+`--baseline` pointing at the installed manifest. A value that is not `true`,
+`false` or absent is rejected before connecting. Under `--no-gate` a change is
+printed as a warning and goes through.
+
 What the script does that the old `scp` + `cp` pair did not:
 
 - **Resolves the target from the API's own config.** `GameFilesManifestPath` in
@@ -247,14 +266,15 @@ served, wrong for the copy players are enforced against.
 ## 6. Verify
 
 ```bash
-ssh root@<data-server> "python3 -c \"import json;m=json.load(open('/opt/ktp-ac-api/game_files_manifest.json'))['_meta'];print(m['version'],m['total_files'],m['by_severity'])\""
+ssh root@<data-server> "python3 -c \"import json;m=json.load(open('/opt/ktp-ac-api/game_files_manifest.json'))['_meta'];print(m['version'],m['total_files'],m['by_severity'],{k:m.get(k) for k in ('trailing_search_scan','shadow_search_scan')})\""
 curl -sI https://<ac-api-host>/api/game-files-manifest | grep -i etag
 ```
 
 `_meta.version` is derived from the content, not the clock, so it matching the
 version the run printed is good evidence the file you built is the file
 installed — but it covers paths, hashes and alternates only, which is why the
-command also prints `by_severity`. Check both against the run's summary. A
+command also prints `by_severity` and the two settings (`None` means absent).
+Check all of them against the run's summary. A
 missing file gives a 404 from the endpoint rather than a stale serve, so check
 the endpoint too, not just the disk.
 

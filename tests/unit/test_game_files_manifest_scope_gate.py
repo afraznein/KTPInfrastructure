@@ -250,7 +250,8 @@ def test_an_armed_gate_with_no_baseline_says_it_did_not_run(mod, tmp_path, monke
     out = tmp_path / "fresh.json"
 
     run_main(mod, tmp_path, monkeypatch, manifest([entry("models/a.mdl")]),
-             ["--out", str(out), "--gate-scope"])
+             ["--out", str(out), "--gate-scope",
+              "--trailing-search-scan", "off", "--shadow-search-scan", "off"])
 
     assert "GATE ARMED BUT NOT RUN" in capsys.readouterr().err
     assert out.exists()

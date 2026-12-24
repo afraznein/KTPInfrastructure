@@ -541,6 +541,7 @@ def test_baseline_is_read_before_the_output_is_truncated(mod, tmp_path, monkeypa
 def test_a_run_with_no_prior_output_still_writes(mod, tmp_path, monkeypatch, capsys):
     out = tmp_path / "fresh.json"
     built = manifest([entry("models/a.mdl")])
+    stated = ["--trailing-search-scan", "off", "--shadow-search-scan", "off"]
 
     monkeypatch.setattr(mod, "build_manifest", lambda *a, **k: built["files"])
     monkeypatch.setattr(mod, "assemble_manifest", lambda *a, **k: built)
@@ -549,7 +550,7 @@ def test_a_run_with_no_prior_output_still_writes(mod, tmp_path, monkeypatch, cap
     monkeypatch.setattr(sys, "argv",
                         ["build-game-files-manifest.py", "--out", str(out),
                          "--filelist", str(tmp_path / "ktp_file.ini"),
-                         "--ssh-password", "unused-by-the-fake-client"])
+                         "--ssh-password", "unused-by-the-fake-client", *stated])
 
     mod.main()
 
