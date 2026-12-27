@@ -75,10 +75,10 @@ def _group(days, tz) -> list[dict]:
     return out
 
 
-def _playoffs(days, tz) -> list[dict]:
-    """Series with both teams known. One with a map already reported is kept even
+def _playoffs(days, tz, undrawn: bool = False) -> list[dict]:
+    """Series with both teams known, or every series with `undrawn`. One with a map already reported is kept even
     when the edition has no dates to time it by."""
-    rows = [r for r in bkt.get_bracket() if r["team_a_id"] and r["team_b_id"]]
+    rows = [r for r in bkt.get_bracket() if undrawn or (r["team_a_id"] and r["team_b_id"])]
     if not rows:
         return []
     layout = bkt.active_layout()

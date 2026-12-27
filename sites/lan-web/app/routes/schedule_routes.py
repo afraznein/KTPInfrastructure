@@ -1,11 +1,11 @@
 """Group-stage schedule: template view, result reporting, live standings."""
 import json
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Request
 from fastapi.responses import RedirectResponse
 from starlette.concurrency import run_in_threadpool
 
-from .. import admin_audit, auth, bracket, common, db, event_field, forfeits, notify, parse, result_flags, seeding, standings, stations
+from .. import admin_audit, auth, bracket, common, db, event_field, event_format, forfeits, notify, parse, result_flags, seeding, servers, standings, stations
 from .. import next_match, team_matches, weekend
 from .. import schedule as sched
 from ..config import edition
@@ -20,7 +20,7 @@ SCHEDULE_RESULT = "schedule_result"
 def _schedule_back(request: Request, text: str, ok: bool = True,
                    rnd: int | None = None) -> RedirectResponse:
     """Back to /schedule with one result line for staff, at the round acted on."""
-    request.session[SCHEDULE_RESULT] = {"text": text[:300], "ok": bool(ok)}
+    request.session[SCHEDULE_RESULT] = {"text": text[:600], "ok": bool(ok)}
     anchor = f"#round-{rnd}" if rnd is not None else ""
     return RedirectResponse(str(request.url_for("schedule")) + anchor, status_code=303)
 
@@ -60,6 +60,7 @@ def _schedule_view(request: Request, echo: dict | None = None, code: int = 200):
         round_times=sched.round_times(plan=plan),
         round_day_names=_round_day_names(),
         round_event_days=_round_event_days(),
+        format_misfit=event_format.misfit(_edition_days()) if ctx["is_admin"] else "",
         stranded_round_days=sched.stranded_round_days() if ctx["is_admin"] else [],
         event_days=_event_days(),
         result=request.session.pop(SCHEDULE_RESULT, None) if ctx["is_admin"] else None,
@@ -69,6 +70,8 @@ def _schedule_view(request: Request, echo: dict | None = None, code: int = 200):
         comp_maps=sched.map_pool(),
         n_rounds=len(rounds),
         station_count=stations.capacity(),
+        no_server={m["round"] for m in matches if servers.without_server(servers.GROUP, [m])}
+        if ctx["is_admin"] else set(),
         first_round=bracket.first_round_name(field),
         n_teams=n, bye_seeds=bracket.bye_count(field), fmt=bracket.format_facts(field),
         seeds_locked=sched.seeds_locked(),
@@ -97,7 +100,7 @@ def _schedule_view(request: Request, echo: dict | None = None, code: int = 200):
 def _format_form() -> dict | None:
     """What the staff weekend-format form shows: the values in force, and each
     event day's first start. None when the edition has no dates."""
-    from .. import event_format, ics
+    from .. import ics
     try:
         d = ics.days()
     except Exception:
@@ -304,8 +307,11 @@ async def set_draw(request: Request):
         raise HTTPException(400, "Unknown draw.")
     n = parse.as_int(f.get("n"))
     n = sched.team_count() if n is None else n
-    if n not in sched.DRAW_OPTIONS:
-        raise HTTPException(400, f"No draw choice for a {n}-team field.")
+    if not sched.field_ok(n) or draw not in (sched.draw_options(n) or {}):
+        raise HTTPException(400, f"No such draw for a {n}-team field at this round count.")
+    if any(m["status"] != "pending" or m["score_a"] is not None for m in sched.get_matches()):
+        raise HTTPException(400, "Group matches already have results, so the draw cannot change: "
+                                 "the Seeds page would describe a draw nobody is playing.")
     admin_audit.setting_change(request, "schedule_set_draw", sched.draw_setting(n), draw)
     return RedirectResponse(url=request.url_for("seeds"), status_code=303)
 
@@ -321,23 +327,33 @@ async def set_station(request: Request):
         station = stations.picked(f.get("station"))
     except ValueError as e:
         raise HTTPException(400, str(e))
+    m = db.query_one(
+        "SELECT m.round, m.team_a_id, m.team_b_id, ta.name a_name, tb.name b_name FROM lan_schedule m "
+        "JOIN lan_teams ta ON ta.id=m.team_a_id JOIN lan_teams tb ON tb.id=m.team_b_id "
+        "WHERE m.id=%s AND m.edition=%s",
+        (match_id, edition()),
+    ) if station else None
+    taken = servers.refusal(servers.GROUP, match_id, station)
+    if taken:
+        return _schedule_back(request, taken, ok=False, rnd=m["round"] if m else None)
     sched.set_station(match_id, station)
     admin_audit.log_request(request, "schedule_station", f"match:{match_id}", None, station)
-    if station:  # ping both captains: you're up on Server N
-        m = db.query_one(
-            "SELECT m.round, m.team_a_id, m.team_b_id, ta.name a, tb.name b FROM lan_schedule m "
-            "JOIN lan_teams ta ON ta.id=m.team_a_id JOIN lan_teams tb ON tb.id=m.team_b_id "
-            "WHERE m.id=%s AND m.edition=%s",
-            (match_id, edition()),
-        )
-        if m:
-            # notify_captains does blocking urllib I/O — keep it off the event loop.
-            await run_in_threadpool(
-                notify.notify_captains,
-                [m["team_a_id"], m["team_b_id"]],
-                f"\U0001f3ae You're up — Round {m['round']}: **{notify.md(m['a'])}** vs **{notify.md(m['b'])}** on **Server {station}**. Report to your station.",
-            )
+    if m:  # ping both captains: you're up on Server N
+        await run_in_threadpool(servers.call, f"Round {m['round']}", m, station)
     return RedirectResponse(url=request.url_for("schedule"), status_code=303)
+
+
+@router.post("/admin/schedule/round-servers", name="schedule_round_servers")
+async def round_servers(request: Request, background: BackgroundTasks):
+    """Staff: a server for every match of one round that has none, in match order."""
+    auth.require_admin(request)
+    rnd = parse.as_int((await request.form()).get("round"))
+    refs = [m["id"] for m in sched.get_matches() if m["round"] == rnd]
+    if not refs:
+        return _schedule_back(request, "There is no such round in this draw.", ok=False)
+    given, left = servers.assign_round(servers.GROUP, refs, request)
+    background.add_task(servers.call_all, given)
+    return _schedule_back(request, *servers.said(given, left, f"Round {rnd}"), rnd=rnd)
 
 
 @router.post("/admin/schedule/round-map", name="schedule_set_round_map")
@@ -444,7 +460,7 @@ async def set_format(request: Request):
     """Staff: the edition's round count, slot length and each day's first start.
     An empty start goes back to the format's own. The round count cannot change
     once matches are generated, since the drawn rounds would no longer match it."""
-    from .. import event_format, ics
+    from .. import ics
     auth.require_admin(request)
     f = await request.form()
     days = ics.days()

@@ -12,7 +12,6 @@ from . import auth, config, db, seeding
 FLAG = "stats_published"
 # lan_report_scope.decision for a report whose game could not be told apart.
 UNLINKED = "unlinked"
-SECTIONS = ("box", "weapons", "duels")
 
 
 def access(request) -> tuple[bool, bool]:

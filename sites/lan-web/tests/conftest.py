@@ -46,7 +46,9 @@ class FakeDB:
                          ("SELECT s.k, s.v FROM lan_settings s", []),
                          ("FROM lan_editions WHERE edition=%s", None),
                          # No paid marks: the /admin run sheet counts unpaid players.
-                         ("FROM lan_players p LEFT JOIN lan_invites i ON i.id = p.invite_id WHERE p.edition", [])]
+                         ("FROM lan_players p LEFT JOIN lan_invites i ON i.id = p.invite_id WHERE p.edition", []),
+                         # No team marked as dropped.
+                         ("WHERE action IN ('team_drop', 'team_return')", [])]
         self.writes = []
         self.txns = []
 

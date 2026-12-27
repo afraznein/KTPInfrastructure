@@ -93,7 +93,7 @@ def tree(home, files):
 
 
 RELEASE = {"app/main.py": "app\n", "app/routes/public.py": "routes\n",
-           "tools/reset_for_event.py": "reset\n", "migrations/0001_init.sql": "create\n",
+           "tools/lan_admin.py": "seed\n", "migrations/0001_init.sql": "create\n",
            "migrate.py": "migrate\n"}
 
 
@@ -135,7 +135,7 @@ def test_a_box_only_file_in_a_shipped_directory_is_the_box_only_refusal(tmp_path
     assert re.search(r"^BOX-ONLY", report, re.M) and "   + %s" % stray in report
 
 
-@pytest.mark.parametrize("path", ["tools/reset_for_event.py", "migrations/0001_init.sql", "migrate.py"])
+@pytest.mark.parametrize("path", ["tools/lan_admin.py", "migrations/0001_init.sql", "migrate.py"])
 def test_a_stale_copy_beside_the_app_is_drift(tmp_path, excludes, path):
     report, code, _ = check(tmp_path, excludes, {**RELEASE, path: "an older release\n"})
     assert code == drift.EXIT_DRIFT and "   ! %s" % path in report
@@ -153,7 +153,7 @@ def test_a_directory_never_shipped_reads_as_repo_only_and_is_named(tmp_path, exc
     report, code, absent = check(tmp_path, excludes, box)
     assert sorted(absent) == ["migrate.py", "migrations", "tools"]
     assert code == drift.EXIT_DRIFT
-    assert "not on the box yet: tools" in report and "   - tools/reset_for_event.py" in report
+    assert "not on the box yet: tools" in report and "   - tools/lan_admin.py" in report
     assert "   - migrate.py" in report
 
 
@@ -164,7 +164,7 @@ def test_a_directory_that_cannot_be_read_is_a_failure_not_an_empty_one(tmp_path,
 
 
 def test_the_same_exclude_list_applies_in_the_new_directories(tmp_path, excludes):
-    box = {**RELEASE, "tools/__pycache__/reset_for_event.cpython-312.pyc": "x",
+    box = {**RELEASE, "tools/__pycache__/lan_admin.cpython-312.pyc": "x",
            "tools/.deploy-bak-20260101/old.py": "x", "migrations/venv/x.py": "x"}
     report, code, _ = check(tmp_path, excludes, box)
     assert code == drift.EXIT_SYNC, report
@@ -172,8 +172,8 @@ def test_the_same_exclude_list_applies_in_the_new_directories(tmp_path, excludes
 
 def test_a_bak_fossil_in_tools_is_visible(tmp_path, excludes):
     report, code, _ = check(tmp_path, excludes,
-                            {**RELEASE, "tools/reset_for_event.py.bak-20261130": "x\n"})
-    assert code == drift.EXIT_BOX_ONLY and "reset_for_event.py.bak-20261130" in report
+                            {**RELEASE, "tools/lan_admin.py.bak-20261130": "x\n"})
+    assert code == drift.EXIT_BOX_ONLY and "lan_admin.py.bak-20261130" in report
 
 
 def test_what_sits_beside_the_shipped_paths_is_not_the_checks_business(tmp_path, excludes):

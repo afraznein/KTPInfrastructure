@@ -39,15 +39,6 @@ AXIS = frozenset({
 # The match id is the only parameter. hlstatsx_lan mixes collations, so every
 # comparison names one.
 C = "COLLATE utf8mb4_unicode_ci"
-STEAM_MATCH = (
-    "mp.steam_id {c} IN ({col} {c}, REPLACE({col},'STEAM_0:','') {c}, "
-    "REPLACE({col},'STEAM_1:','') {c})"
-)
-
-
-def _steam_join(col: str) -> str:
-    return STEAM_MATCH.format(c=C, col=col)
-
 
 QUERIES = {
     "halves": f"SELECT half, map_name, start_time, end_time, "

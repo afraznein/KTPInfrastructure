@@ -163,7 +163,7 @@ LABELS = {
     "staff_add": "Added staff", "staff_remove": "Removed staff", "staff_row_clear": "Cleared a staff row",
     "station_add": "Added a server", "station_delete": "Deleted a server", "station_edit": "Edited a server",
     "stream_delete": "Deleted a stream", "team_add": "Added a team", "team_approve": "Approved team",
-    "team_delete": "Deleted a team", "team_drop": "Dropped a team (forfeits)",
+    "team_delete": "Deleted a team", "team_drop": "Dropped a team (forfeits)", "team_return": "Took back a team drop",
     "team_edit": "Edited a team", "team_invite": "Made an invite link for a team",
     "team_rename_confirm": "Accepted a team rename", "team_rename_reject": "Turned down a team rename",
     "team_unapprove": "Sent a team back", "team_withdraw": "Team withdrew",
