@@ -58,8 +58,9 @@ def test_there_is_no_eighth_server_to_pick(client, box, monkeypatch):
     seen = []
     monkeypatch.setattr(S, "set_station", lambda mid, st: seen.append(st))
     sign_in(client, STAFF)
-    client.post("/admin/schedule/station", data={"match_id": "1", "station": "8"}, follow_redirects=False)
-    assert 8 not in seen
+    r = client.post("/admin/schedule/station", data={"match_id": "1", "station": "8"}, follow_redirects=False)
+    # refused, not read as "no server": that would take the match off the one it has
+    assert r.status_code == 400 and seen == []
 
 
 def test_the_form_takes_seven_and_each_server_gets_its_own_feed(box):
