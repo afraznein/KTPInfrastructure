@@ -282,7 +282,10 @@ async def set_station(request: Request):
     if not db.query_one("SELECT 1 FROM lan_bracket WHERE mkey=%s AND edition=%s",
                         (mkey, edition())):
         raise HTTPException(404, "No such bracket match.")
-    station = parse.bounded(f.get("station"), 1, stations.capacity())
+    try:
+        station = stations.picked(f.get("station"))
+    except ValueError as e:
+        raise HTTPException(400, str(e))
     bracket.set_station(mkey, station)
     admin_audit.log_request(request, "bracket_station", f"bracket:{mkey}", None, station)
     if station:
@@ -298,6 +301,6 @@ async def set_station(request: Request):
             await run_in_threadpool(
                 notify.notify_captains,
                 [row["team_a_id"], row["team_b_id"]],
-                f"\U0001f3ae You're up — {label}: **{row['a']}** vs **{row['b']}** on **Server {station}**. Report to your station.",
+                f"\U0001f3ae You're up — {label}: **{notify.md(row['a'])}** vs **{notify.md(row['b'])}** on **Server {station}**. Report to your station.",
             )
     return RedirectResponse(url=request.url_for("bracket"), status_code=303)
