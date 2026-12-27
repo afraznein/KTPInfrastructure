@@ -7,6 +7,7 @@ timer run with nothing to send therefore POSTs an empty `matches` list, and a
 failed heartbeat must fail the unit exactly as a failed match post does.
 """
 import importlib.util
+import json
 import sys
 from pathlib import Path
 
@@ -39,7 +40,9 @@ def _wire(mod, monkeypatch, *, matches, post_ok=True):
 
     def post(url, secret, payload, quiet):
         posts.append((url, secret, payload))
-        return post_ok
+        return mod.PostResult(post_ok, json.dumps({"matches": [
+            {"gameMatchId": m["gameMatchId"], "result": "staged"}
+            for m in payload["matches"]]}) if post_ok else "")
 
     monkeypatch.setattr(mod, "post", post)
     return posts

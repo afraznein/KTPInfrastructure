@@ -30,58 +30,112 @@ def sched(id_, a, b, status="final", reported_at=SAT, round_=3):
 
 
 def brk(id_, a, b, status="final", stage="QF", slot=1):
-    return {"id": id_, "bracket": "upper", "stage": stage, "slot": slot,
+    return {"id": id_, "mkey": f"{stage}{slot}", "bracket": "upper", "stage": stage, "slot": slot,
             "team_a_id": a, "team_b_id": b, "status": status}
 
 
-def fx(schedule=(), bracket=()):
+def entry(at, new="final", prev="pending", action="report"):
+    return {"action": action, "prev_status": prev, "new_status": new, "created_at": at}
+
+
+def fx(schedule=(), bracket=(), results=None, shift=dt.timedelta(0)):
     return {"teams": {batch._team_key(t["name"]): t["id"] for t in TEAMS},
-            "schedule": list(schedule), "bracket": list(bracket)}
+            "schedule": list(schedule), "bracket": list(bracket), "results": results or {}, "shift": shift}
 
 
 NAMES = {"team_a": "Red Squad", "team_b": "Blue Squad"}
 
 
+def sat(clock):
+    h, m = map(int, clock.split(":"))
+    return dt.datetime(2027, 7, 31, h, m)
+
+
 # ── matching a report to its game ───────────────────────────────────────
 def test_the_one_group_game_between_the_two_teams_is_linked_either_way_round():
-    found = batch.link(NAMES, DAY, fx([sched(7, BLUE, RED), sched(8, RED, GREEN)]))
-    assert found[0] == "schedule" and found[1]["id"] == 7
+    found, why = batch.link(NAMES, SAT, fx([sched(7, BLUE, RED), sched(8, RED, GREEN)]))
+    assert found[0] == "schedule" and found[1]["id"] == 7 and why is None
     assert batch.link_label(found) == "group round 3"
 
 
 def test_a_playoff_series_is_linked_to_its_bracket_row():
-    found = batch.link(NAMES, SUN, fx(bracket=[brk(4, RED, BLUE, stage="SF", slot=2)]))
+    found, _ = batch.link(NAMES, SAT, fx(bracket=[brk(4, RED, BLUE, stage="SF", slot=2)]))
     assert found[0] == "bracket" and found[1]["id"] == 4
     assert batch.link_label(found) == "upper SF2"
 
 
-def test_saturday_ignores_a_playoff_row_that_has_not_started():
-    found = batch.link(NAMES, DAY, fx([sched(7, RED, BLUE)], [brk(4, RED, BLUE, status="pending")]))
-    assert found[0] == "schedule" and found[1]["id"] == 7
+# Round 3 at noon and the Play-in at 7:30 the same evening, both already final.
+TWICE = {("schedule", "7"): [entry(sat("13:05"))],
+         ("bracket", "PI1"): [entry(sat("20:20"), new="live"), entry(sat("21:15"), prev="live")]}
 
 
-def test_sunday_ignores_the_group_game_reported_the_day_before():
-    found = batch.link(NAMES, SUN, fx([sched(7, RED, BLUE)], [brk(4, RED, BLUE, status="live")]))
-    assert found[0] == "bracket" and found[1]["id"] == 4
+@pytest.mark.parametrize("start,kind", [("12:04", "schedule"), ("19:33", "bracket"), ("20:25", "bracket")])
+def test_two_games_on_one_day_are_told_apart_by_when_each_was_played(start, kind):
+    pair = fx([sched(7, RED, BLUE)], [brk(4, RED, BLUE, stage="PI")], TWICE)
+    found, why = batch.link(NAMES, sat(start), pair)
+    assert (found[0], why) == (kind, None)
 
 
-def test_two_games_it_cannot_tell_apart_link_to_neither():
-    unreported = sched(7, RED, BLUE, status="pending", reported_at=None)
-    assert batch.link(NAMES, SUN, fx([unreported], [brk(4, RED, BLUE)])) is None
-    assert batch.link_label(None) == "no schedule or bracket row"
+def test_the_play_in_is_linked_before_anyone_enters_its_result():
+    pair = fx([sched(7, RED, BLUE)], [brk(4, RED, BLUE, status="pending", stage="PI")],
+              {("schedule", "7"): [entry(sat("13:05"))]})
+    assert batch.link(NAMES, sat("12:04"), pair)[0][0] == "schedule"
+    assert batch.link(NAMES, sat("19:33"), pair)[0][0] == "bracket"
+
+
+def test_the_two_databases_need_not_share_a_clock():
+    """The site's database on UTC, the stats one on Eastern: four hours apart."""
+    utc = {k: [dict(e, created_at=e["created_at"] + dt.timedelta(hours=4)) for e in v]
+           for k, v in TWICE.items()}
+    games = ([sched(7, RED, BLUE)], [brk(4, RED, BLUE, stage="PI")], utc)
+    assert batch.link(NAMES, sat("19:33"), fx(*games, dt.timedelta(hours=-4)))[0][0] == "bracket"
+    assert batch.link(NAMES, sat("13:30"), fx(*games))[0][0] == "schedule"   # control: unshifted is wrong
+
+
+def test_a_group_result_corrected_after_the_play_in_began_moves_nothing():
+    log = dict(TWICE)
+    log[("schedule", "7")] = [entry(sat("13:05")), entry(sat("21:40"), new="pending", prev="final", action="undo"),
+                              entry(sat("21:41"))]
+    pair = fx([sched(7, RED, BLUE, reported_at=sat("21:41"))], [brk(4, RED, BLUE, stage="PI")], log)
+    assert batch.link(NAMES, sat("19:33"), pair)[0][0] == "bracket"
+    assert batch.link(NAMES, sat("12:04"), pair)[0][0] == "schedule"
+
+
+def test_a_result_taken_back_and_entered_again_around_the_match_links_to_neither_and_says_so():
+    log = {("schedule", "7"): [entry(sat("11:50")), entry(sat("11:55"), new="pending", prev="final", action="undo"),
+                               entry(sat("13:05"))]}
+    found, why = batch.link(NAMES, sat("12:04"),
+                            fx([sched(7, RED, BLUE)], [brk(4, RED, BLUE, status="pending", stage="PI")], log))
+    assert found is None
+    assert "met 2 times (group round 3, upper PI1)" in why and "entered more than once" in why
+
+
+def test_results_from_before_a_series_changed_teams_are_not_its_own():
+    log = dict(TWICE)
+    log[("bracket", "PI1")] = [entry(sat("12:00")), entry(sat("12:01"), new="pending", prev="final", action="reset"),
+                               *TWICE[("bracket", "PI1")]]
+    pair = fx([sched(7, RED, BLUE)], [brk(4, RED, BLUE, stage="PI")], log)
+    assert batch.link(NAMES, sat("19:33"), pair)[0][0] == "bracket"
+
+
+@pytest.mark.parametrize("start,says", [(None, "no start time"), (sat("23:00"), "after all of them had a result")])
+def test_two_games_it_cannot_tell_apart_link_to_neither_and_say_why(start, says):
+    found, why = batch.link(NAMES, start, fx([sched(7, RED, BLUE)], [brk(4, RED, BLUE, stage="PI")], TWICE))
+    assert found is None and says in why
 
 
 def test_a_side_that_is_not_a_rostered_team_links_nothing():
-    assert batch.link({"team_a": "Red Squad"}, DAY, fx([sched(7, RED, BLUE)])) is None
-    assert batch.link({"team_a": "Red Squad", "team_b": "Team B"}, DAY,
-                      fx([sched(7, RED, BLUE)])) is None
-    assert batch.link({"team_a": "Red Squad", "team_b": "Red Squad"}, DAY,
-                      fx([sched(7, RED, RED)])) is None
+    nothing = (None, None)
+    assert batch.link({"team_a": "Red Squad"}, SAT, fx([sched(7, RED, BLUE)])) == nothing
+    assert batch.link({"team_a": "Red Squad", "team_b": "Team B"}, SAT,
+                      fx([sched(7, RED, BLUE)])) == nothing
+    assert batch.link({"team_a": "Red Squad", "team_b": "Red Squad"}, SAT,
+                      fx([sched(7, RED, RED)])) == nothing
 
 
 def test_team_names_match_through_case_and_width():
-    found = batch.link({"team_a": "RED SQUAD ", "team_b": "Ｂｌｕｅ Squad"}, DAY,
-                       fx([sched(7, RED, BLUE)]))
+    found, _ = batch.link({"team_a": "RED SQUAD ", "team_b": "Ｂｌｕｅ Squad"}, SAT,
+                          fx([sched(7, RED, BLUE)]))
     assert found[1]["id"] == 7
 
 
@@ -90,7 +144,10 @@ def test_fixtures_are_read_for_the_reports_edition_only(fake_db):
                 lambda p: TEAMS + [{"id": 99, "name": "red squad"}] if p == (EDITION,) else [])
     fake_db.add("FROM lan_schedule WHERE edition=%s", lambda p: [sched(7, RED, BLUE)] if p == (EDITION,) else [])
     fake_db.add("FROM lan_bracket WHERE edition=%s", lambda p: [] if p == (EDITION,) else [brk(1, RED, BLUE)])
+    fake_db.add("FROM lan_result_audit WHERE edition=%s", lambda p: [
+        dict(entry(SAT), scope="schedule", ref="7")] if p == (EDITION,) else [])
     got = batch.fixtures(EDITION)
+    assert list(got["results"]) == [("schedule", "7")]
     assert [r["id"] for r in got["schedule"]] == [7] and got["bracket"] == []
     # two teams whose names collide once normalised name neither of them
     assert "red squad" not in got["teams"] and got["teams"]["blue squad"] == BLUE
@@ -110,6 +167,9 @@ def ktp_lan(fake_db):
     fake_db.add("SELECT id, name FROM lan_teams WHERE edition=%s", TEAMS)
     fake_db.add("FROM lan_schedule WHERE edition=%s", [sched(7, RED, BLUE)])
     fake_db.add("FROM lan_bracket WHERE edition=%s", [brk(4, RED, BLUE, status="pending")])
+    fake_db.log = []
+    fake_db.add("FROM lan_result_audit WHERE edition=%s", lambda p: fake_db.log)
+    fake_db.add("SELECT NOW() AS now", {"now": dt.datetime(2027, 8, 1, 1, 0)})
     return fake_db
 
 
@@ -136,6 +196,22 @@ def test_a_side_that_fell_back_is_not_linked_and_its_fallback_is_stored(ktp_lan)
     assert r["schedule_id"] is None and r["bracket_id"] is None
     assert json.loads(r["fallback_names"]) == ["team_b"]
     assert built["summaries"][0]["link"] == "no schedule or bracket row"
+
+
+def test_a_report_it_cannot_tell_apart_is_built_and_noted_for_staff(ktp_lan, monkeypatch, capsys):
+    ktp_lan.log = [dict(entry(sat(at), new=new, prev=prev), scope="schedule", ref="7")
+                   for at, new, prev in (("13:00", "final", "pending"), ("13:10", "pending", "final"),
+                                         ("15:05", "final", "pending"))]
+    built = batch.run_build(FakeStats(), DAY, EDITION, rerun=False, dry_run=False, generator=GEN)
+    assert len(built["reports"]) == 1 and report_insert(ktp_lan)["schedule_id"] is None
+    [note] = [p for sql, p in ktp_lan.writes if sql.startswith("INSERT INTO lan_report_scope")]
+    assert note[1:6] == (KEY, 0, DAY, "unlinked", "met_twice")
+    assert "group round 3" in note[6] and len(note[6]) <= 200 and len(note[4]) <= 8 and len(note[5]) <= 16
+    monkeypatch.setattr(batch, "stats_connect", lambda: None)
+    monkeypatch.setattr(batch, "StatsSource", lambda conn: FakeStats())
+    monkeypatch.setattr(batch.report_build, "load_generator", lambda: GEN)
+    batch.main(["build", "--day", str(DAY), "--edition", EDITION, "--dry-run"])
+    assert "no schedule or bracket row: these teams met 2 times" in capsys.readouterr().out
 
 
 def test_a_failed_match_is_stored_with_its_reason(ktp_lan):
@@ -206,6 +282,18 @@ def test_staff_see_each_batch_its_failures_and_the_fallback_names(client, pages)
     assert 'data-failed="1900000001-KTP2"' in html and "both team slots need players" in html
     assert "fallback names: player 3" in html
     assert "no schedule or bracket row" in html
+
+
+def test_staff_read_which_games_an_untied_report_could_be(client, pages):
+    pages.add("FROM lan_report_batches WHERE edition=%s ORDER BY day", [])
+    pages.add("SELECT match_key, fallback_names, schedule_id, bracket_id FROM lan_match_reports",
+              [{"match_key": KEY, "fallback_names": "[]", "schedule_id": None, "bracket_id": None}])
+    pages.add("SELECT match_key, detail FROM lan_report_scope", lambda p: [
+        {"match_key": KEY, "detail": "these teams met 2 times"}] if p[1] == "unlinked" else [])
+    assert "these teams met" not in client.get("/reports/").text      # the public
+    pages.admins = [{"discord_id": DID}]
+    sign_in(client, DID)
+    assert "no schedule or bracket row: these teams met 2 times" in client.get("/reports/").text
 
 
 def test_a_linked_report_carries_no_unlinked_tag(client, pages):

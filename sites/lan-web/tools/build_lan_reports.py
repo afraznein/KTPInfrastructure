@@ -86,6 +86,9 @@ class StatsSource:
             cur.execute(sql, params)
             return list(cur.fetchall())
 
+    def now(self) -> dt.datetime:
+        return self._all("SELECT NOW() AS now")[0]["now"]
+
     def live_matches(self) -> list[str]:
         rows = self._all(
             "SELECT DISTINCT match_id FROM ktp_matches WHERE end_time IS NULL "
@@ -135,46 +138,87 @@ def _team_key(name) -> str:
 
 
 def fixtures(edition: str) -> dict:
-    """This edition's teams by name, and its group and playoff rows, so each
-    report can be tied to the game it was."""
+    """This edition's teams by name, its group and playoff rows and its result
+    log, so each report can be tied to the game it was."""
     by_name: dict[str, set] = {}
     for t in db.query_all("SELECT id, name FROM lan_teams WHERE edition=%s", (edition,)) or []:
         by_name.setdefault(_team_key(t["name"]), set()).add(t["id"])
+    results: dict[tuple, list] = {}
+    for e in db.query_all(
+            "SELECT scope, ref, action, prev_status, new_status, created_at FROM lan_result_audit "
+            "WHERE edition=%s ORDER BY id", (edition,)) or []:
+        results.setdefault((e["scope"], str(e["ref"])), []).append(e)
     return {
         "teams": {k: next(iter(ids)) for k, ids in by_name.items() if len(ids) == 1},
         "schedule": db.query_all(
             "SELECT id, round, team_a_id, team_b_id, status, reported_at FROM lan_schedule "
             "WHERE edition=%s", (edition,)) or [],
         "bracket": db.query_all(
-            "SELECT id, bracket, stage, slot, team_a_id, team_b_id, status FROM lan_bracket "
+            "SELECT id, mkey, bracket, stage, slot, team_a_id, team_b_id, status FROM lan_bracket "
             "WHERE edition=%s AND team_a_id IS NOT NULL AND team_b_id IS NOT NULL",
             (edition,)) or [],
+        "results": results,
     }
 
 
-def _could_be_that_day(kind: str, row: dict, day: dt.date) -> bool:
-    if kind == "bracket":
-        return row.get("status") != "pending"
-    at = row.get("reported_at")
-    if at is None:
-        return True
-    return (at.date() if isinstance(at, dt.datetime) else at) == day
+def _became_final(entries: list[dict]) -> list[dt.datetime]:
+    """When a game went from open to final, from its result log in order. More than
+    one time means the result was taken back and entered again."""
+    out = []
+    for e in entries:
+        if e["action"] == "reset":   # other teams played what came before
+            out = []
+        elif e["new_status"] == "final" and e["prev_status"] != "final":
+            out.append(e["created_at"])
+    return out
 
 
-def link(team_names: dict, day: dt.date, fx: dict) -> tuple[str, dict] | None:
-    """("schedule" | "bracket", row) for the one game these two teams played,
-    or None when either side is not a rostered team or the game cannot be told
-    apart. A pair that met twice is narrowed to the row that can be this day's:
-    a playoff series that has started, a group game reported that day."""
+def _finals(kind: str, row: dict, games: list, fx: dict) -> list[dt.datetime]:
+    """The times one of the pair's games was made final, on the stats clock."""
+    log = fx.get("results", {})
+    times = _became_final(log.get((kind, str(row["mkey"] if kind == "bracket" else row["id"])), []))
+    if kind == "schedule":
+        if not times and row.get("reported_at"):
+            times = [row["reported_at"]]
+        # The bracket is drawn from final group results, so a group result entered
+        # once their series was under way is a correction, not when it was played.
+        began = [e["created_at"] for k, r in games if k == "bracket"
+                 for e in log.get(("bracket", str(r["mkey"])), []) if e["new_status"] in ("live", "final")]
+        times = [x for x in times if not began or x < min(began)] or times
+    return [x + fx.get("shift", dt.timedelta(0)) for x in times]
+
+
+def link(team_names: dict, started: dt.datetime | None, fx: dict) -> tuple[tuple[str, dict] | None, str | None]:
+    """(game, why not): the ("schedule" | "bracket", row) this match was, or None.
+
+    A pair that met once is that game. A pair that met more than once is told
+    apart by the clock: their second game cannot start until the first is final,
+    so a match belongs to the first game that was made final after it started.
+    `why not` is set only when the pair met more than once and that fails."""
     ids = [fx["teams"].get(_team_key(team_names.get(k))) for k in ("team_a", "team_b")]
     if None in ids or ids[0] == ids[1]:
-        return None
+        return None, None
     pair = frozenset(ids)
-    found = [(kind, r) for kind in ("schedule", "bracket") for r in fx[kind]
+    games = [(kind, r) for kind in ("schedule", "bracket") for r in fx[kind]
              if frozenset((r["team_a_id"], r["team_b_id"])) == pair]
-    if len(found) > 1:
-        found = [(kind, r) for kind, r in found if _could_be_that_day(kind, r, day)]
-    return found[0] if len(found) == 1 else None
+    if len(games) < 2:
+        return (games[0] if games else None), None
+    met = f"these teams met {len(games)} times ({', '.join(link_label(g) for g in games)})"
+    if started is None:
+        return None, f"{met} and the match has no start time"
+    timed = [(g, _finals(*g, games, fx)) for g in games]
+    done = sorted((x for x in timed if x[1]), key=lambda x: x[1][-1])
+    for game, times in done:
+        if started < times[0]:
+            return game, None
+        if started <= times[-1]:
+            return None, f"{met}; the result of {link_label(game)} was entered more than once around this match"
+    still_open = [g for g, times in timed if not times]
+    if len(still_open) == 1:
+        return still_open[0], None
+    if still_open:
+        return None, f"{met} and more than one of those has no result yet"
+    return None, f"{met} and it started after all of them had a result"
 
 
 def link_label(found) -> str:
@@ -184,6 +228,13 @@ def link_label(found) -> str:
     if kind == "schedule":
         return f"group round {r['round']}"
     return f"{r['bracket']} {r['stage']}{r['slot']}"
+
+
+def clock_shift(source) -> dt.timedelta:
+    """Stats database clock minus this site's, to the minute: a match's start is
+    read from one and its result from the other."""
+    ours = db.query_one("SELECT NOW() AS now")["now"]
+    return dt.timedelta(minutes=round((source.now() - ours).total_seconds() / 60))
 
 
 def staff_scope(edition: str) -> tuple[set, set]:
@@ -197,7 +248,8 @@ def staff_scope(edition: str) -> tuple[set, set]:
 
 def plan_batch(source, day: dt.date, held=frozenset(), included=frozenset()) -> tuple[list, list]:
     """(match ids to build, held matches with why), or Refused. Read-only.
-    The ids are (match id, is official): an included match builds without being one."""
+    The ids are (match id, is official, start): an included match builds without
+    being official."""
     live = [m for m in source.live_matches() if m not in held]
     if live:
         raise Refused(f"still live: {', '.join(live)}; run after the last match ends. "
@@ -220,7 +272,7 @@ def plan_batch(source, day: dt.date, held=frozenset(), included=frozenset()) -> 
             holds.append({"match_key": key, "reason": HELD_UNFINISHED,
                           "detail": "a half has no end time"})
         else:
-            build.append((key, bool(int(m.get("official_halves") or 0))))
+            build.append((key, bool(int(m.get("official_halves") or 0)), m.get("started")))
     return build, holds
 
 
@@ -231,7 +283,7 @@ def build_day(source, day: dt.date, edition: str, generator, roster_map,
     rest still build."""
     reports, failed, summaries = [], [], []
     ids, holds = plan_batch(source, day, held, included)
-    for match_id, official in ids:
+    for match_id, official, started in ids:
         try:
             report, summary = report_build.build_report(
                 match_id, source.match_rows(match_id), roster_map, generator)
@@ -243,9 +295,9 @@ def build_day(source, day: dt.date, edition: str, generator, roster_map,
                              separators=(",", ":"))
         teams = {t["team_key"]: t["display_name"] for t in report["teams"]}
         # A side that fell back to "Team A" names no team, whatever it is called.
-        found = link({k: v for k, v in teams.items() if k not in fell}, day,
-                     fx or {"teams": {}, "schedule": [], "bracket": []})
-        summary["link"] = link_label(found)
+        found, why = link({k: v for k, v in teams.items() if k not in fell}, started,
+                          fx or {"teams": {}, "schedule": [], "bracket": []})
+        summary["link"] = link_label(found) + (f": {why}" if why else "")
         reports.append({
             "match_key": match_id, "edition": edition, "day": day,
             "map_name": report["match"]["map_name"],
@@ -262,6 +314,7 @@ def build_day(source, day: dt.date, edition: str, generator, roster_map,
             "schedule_id": found[1]["id"] if found and found[0] == "schedule" else None,
             "bracket_id": found[1]["id"] if found and found[0] == "bracket" else None,
             "fallback_names": json.dumps(summary["fallback_names"]),
+            "unlinked": why,
         })
         summaries.append(summary)
     return {"reports": reports, "failed": failed, "summaries": summaries, "held": holds}
@@ -280,7 +333,8 @@ _SCOPE_UPSERT = (
 
 
 def scope_statements(edition: str, day: dt.date, built: dict, exclude=(), include=()) -> list:
-    """This run's staff decisions, then the day's own holds rewritten."""
+    """This run's staff decisions, then the day's own notes rewritten: what it held,
+    and each report whose teams met more than once that it could not tie to a game."""
     out = [(_SCOPE_UPSERT, (edition, key, 1, day, "hold", HELD_EXCLUDED, "--exclude"))
            for key in sorted(exclude)]
     out += [(_SCOPE_UPSERT, (edition, key, 1, day, "include", "included", "--include"))
@@ -289,6 +343,9 @@ def scope_statements(edition: str, day: dt.date, built: dict, exclude=(), includ
                 (edition, day)))
     out += [(_SCOPE_UPSERT, (edition, h["match_key"], 0, day, "hold", h["reason"], h["detail"]))
             for h in built.get("held", []) if h["reason"] != HELD_EXCLUDED]
+    out += [(_SCOPE_UPSERT, (edition, r["match_key"], 0, day, match_reports.UNLINKED, "met_twice",
+                             r["unlinked"][:200]))
+            for r in built["reports"] if r.get("unlinked")]
     return out
 
 
@@ -339,7 +396,7 @@ def run_build(source, day: dt.date, edition: str, *, rerun: bool, dry_run: bool,
     held = (was_held - include) | exclude
     included = (was_included - exclude) | include
     built = build_day(source, day, edition, generator, roster(edition), held, included,
-                      roster_ids(edition), fixtures(edition))
+                      roster_ids(edition), {**fixtures(edition), "shift": clock_shift(source)})
     if not built["reports"] and not built["held"]:
         raise Refused(f"no report could be built for {day}: {built['failed']}")
     if not dry_run:

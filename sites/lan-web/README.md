@@ -59,10 +59,24 @@ migrations/      applied in filename order by migrate.py. Awards framework is 00
                  identity fixes; 0026 rules acceptance; 0027 one SteamID per edition (run
                  tools/check_duplicate_steam_ids.sql first; the key will not build over
                  duplicates); 0028 holds a captain's rename for staff; 0029 makes
-                 stats_published one row per edition.
+                 stats_published one row per edition; 0030 Steam sign-in nonces; 0031
+                 announcements; 0032 the edition record (dates, venue, map pool, server
+                 count); 0033 report scope; 0034 result flags; 0035 awards_published per
+                 edition; 0036 report pooling; 0037 failed DMs; 0038 gives every event
+                 table its edition (DDL, so each statement commits on its own: if it
+                 fails part-way, finish by hand from SHOW CREATE TABLE, do not re-run);
+                 0039 report links; 0040 failed relay posts; 0041 renames the 2027 key to
+                 philly-2027 (run tools/check_0041_philly_2027_key.sql first); 0042
+                 staff-edited rules text.
 migrate.py       idempotent migration runner (tracks applied files)
 tools/lan_admin.py   CLI to seed teams/players + link Discord IDs
 tools/load_match_scoreboard.py  loads the generated per-match scoreboard
+tools/build_lan_reports.py  nightly match-report batch; runbook
+                 docs/runbooks/LAN_MATCH_REPORTS.md
+tools/seed_awards.py  creates the running edition's voted award categories from awards.json
+tools/backfill_thumbs.py  thumbnails for photos uploaded before thumbnails existed
+tools/check_0041_philly_2027_key.sql, tools/check_duplicate_steam_ids.sql  read-only
+                 checks to run before 0041 and 0027
 tools/strip_photo_exif.py  strips EXIF from gallery photos stored before uploads were
                  stripped on arrival; lists only, unless --apply. It writes a new
                  file and renames it over the old, so other hard links to a photo
@@ -102,7 +116,7 @@ and nothing else about payment). Everything is scoped to `LAN_EDITION`.
   `/teams`, the team page, the captain's page and `/admin/registration` mark a
   smaller one "short (k of N)". Staff adding a player on `/admin` can mark them a
   substitute.
-- `LAN_TIMEZONE` (an IANA name such as `America/Denver`) sets the zone for page
+- `LAN_TIMEZONE` (an IANA name such as `America/New_York`) sets the zone for page
   footers and staff Discord posts, with its own abbreviation and daylight saving.
   Unset, or a name the system does not know, keeps the fixed UTC-4 "EDT" stamp.
 - `LAN_PAYMENT_INFO` is how to pay, shown beside each player's own paid mark on
@@ -319,10 +333,8 @@ The vhost `/etc/nginx/sites-enabled/lan-web` is the exception: certbot writes it
 place, so it cannot equal a file here. `deploy/nginx-lan.conf.example` is its shape, and
 `docs/LIVE_SCRIPT_INVENTORY.md` records how the live file differs.
 
-The first run after this change will report every file under `tools/` and `migrations/` as
-never deployed or as differing, and any file someone left there by hand as box-only. Read that
-list before forcing anything: a box-only file is either something to commit or something to
-remove on purpose.
+A file reported as box-only is either something to commit or something to remove on purpose; a
+deploy refuses until it is one or the other. Read the list before forcing anything.
 
 Deploy from a Linux checkout or with CR stripped. A Windows-side copy lands as CRLF and every file then
 looks behind `main` when it is not; `docs/LIVE_SCRIPT_INVENTORY.md` has the comparison that tells the two apart.

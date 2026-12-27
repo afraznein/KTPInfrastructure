@@ -42,6 +42,19 @@ def capacity() -> int:
     return min(servers, pcs) if servers else pcs
 
 
+def picked(raw) -> int | None:
+    """The server number a staff form sent, None for the blank choice. Anything else
+    raises: reading a typo as blank would take the match off its server."""
+    from . import parse
+    text = (raw or "").strip()
+    if not text:
+        return None
+    n = parse.bounded(text, 1, capacity())
+    if n is None:
+        raise ValueError(f"Pick a server from 1 to {capacity()}, or none.")
+    return n
+
+
 def get_stations() -> list[dict]:
     """The running edition's stations."""
     from . import db

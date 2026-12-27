@@ -116,12 +116,17 @@ def ktp_lan(fake_db):
     fake_db.add("SELECT id, name FROM lan_teams WHERE edition=%s", [])
     fake_db.add("FROM lan_schedule WHERE edition=%s", [])
     fake_db.add("FROM lan_bracket WHERE edition=%s", [])
+    fake_db.add("FROM lan_result_audit WHERE edition=%s", [])
+    fake_db.add("SELECT NOW() AS now", {"now": dt.datetime(2027, 8, 1, 1, 0)})
     fake_db.add("FROM lan_report_scope WHERE edition=%s AND by_staff=1", [])
     return fake_db
 
 
 def test_the_dry_run_names_what_the_database_does_not_record(ktp_lan, monkeypatch, capsys):
     class Stats:
+        def now(self):
+            return dt.datetime(2027, 8, 1, 1, 0)
+
         def live_matches(self):
             return []
 

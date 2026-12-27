@@ -122,10 +122,6 @@ def set_vote_stmt(edition: str, slug: str, match_key: str, voted: bool, voter):
             (edition, slug, match_key, int(voter)))
 
 
-def set_vote(edition: str, slug: str, match_key: str, voted: bool, voter) -> None:
-    db.execute(*set_vote_stmt(edition, slug, match_key, voted, voter))
-
-
 def group_of(scope: str, kind: str, render: str) -> str:
     """Which section of the page an award belongs in.
 
@@ -267,10 +263,6 @@ def set_selected_stmt(edition: str, slug: str, match_key: str, selected: bool, a
             "ON DUPLICATE KEY UPDATE selected=VALUES(selected), "
             "selected_by=VALUES(selected_by), selected_at=VALUES(selected_at)",
             (edition, slug, match_key, 1 if selected else 0, int(actor)))
-
-
-def set_selected(edition: str, slug: str, match_key: str, selected: bool, actor) -> None:
-    db.execute(*set_selected_stmt(edition, slug, match_key, selected, actor))
 
 
 def rename_stmt(slug: str, title: str | None, sting: str | None, actor):

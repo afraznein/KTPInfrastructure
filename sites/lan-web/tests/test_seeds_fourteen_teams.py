@@ -219,7 +219,7 @@ def test_saturday_fits_a_ninety_seat_venue(event, monkeypatch):
     assert stations.capacity() == 7 == N // 2
     plan = S.slot_plan()
     assert all(slot == rnd for (rnd, _a, _b), slot in plan.items())
-    assert S.saturday_timetable(plan=plan) is S.SATURDAY_TIMETABLE
+    assert S.display_timetable(plan) == S.SATURDAY_TIMETABLE
 
 
 # ── the page ──────────────────────────────────────────────────────────────
