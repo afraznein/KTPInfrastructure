@@ -36,13 +36,12 @@ if [ -z "${AUTH_SECRET:-}" ]; then
     echo "[WARN] AUTH_SECRET unset ($RELAY_CONF missing or unreadable) - Discord notification will fail; restart continues." >&2
 fi
 
-# Detect game server instances dynamically from ~/dod-* directories.
-# An instance can be excluded from the restart cycle by creating a
-# `.ktp-disabled` marker file in its directory — used on Chicago VPS to
-# skip port 27019 (4-instance trial, disabled 2026-04-10).
+# Detect game server instances from ~/dod-<port>, ports 27015-27021 (the LAN box
+# runs seven). Exact names only: a copy such as dod-27015.bak is not an instance.
+# A `.ktp-disabled` file in the directory excludes it from the restart cycle.
 PORTS=()
 SKIPPED=()
-for dir in ~/dod-2701*; do
+for dir in ~/dod-2701[5-9] ~/dod-2702[01]; do
     [ -d "$dir" ] || continue
     if [ -f "$dir/.ktp-disabled" ]; then
         SKIPPED+=($(basename "$dir" | sed 's/dod-//'))
@@ -491,7 +490,7 @@ NUM_CPUS=$(nproc --all)
 CHRT_SCRIPT=/usr/local/bin/ktp-apply-chrt.sh
 if [ "$NUM_CPUS" -le 4 ]; then
     # Chicago 4-vCPU layout (deploy-chrt-service.sh --chicago)
-    declare -A PORT_CPU_MAP=([27015]=1 [27016]=2 [27017]=3 [27018]=0 [27019]=0)
+    declare -A PORT_CPU_MAP=([27015]=1 [27016]=2 [27017]=3 [27018]=0)
 else
     # Baremetal 4c/8t layout: sibling pairs (0,4)(1,5)(2,6)(3,7); 0,1=housekeeping.
     declare -A PORT_CPU_MAP=([27015]=2 [27016]=5 [27017]=4 [27018]=3 [27019]=7)

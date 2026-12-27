@@ -600,7 +600,7 @@ GENERATED 1, TEMPLATED 1, MATCH 4, THIRD-PARTY 10.
 |---|---|---|---|---|
 | `/etc/rc.local` | `f7fe55f8` | MATCH | `KTPInfrastructure:ops/rc-local/atlanta/rc.local` @ `8d8fdccf21` | full md5 `f7fe55f8d489986412233664af6cf3f7`; root 755; same bytes as New York; missed on 2026-09-11, see the update note |
 | `/usr/local/bin/ktp-apply-chrt.sh` | `59a4efaf` | GENERATED | `KTPInfrastructure:scripts/deploy-chrt-service.sh` | written by an unquoted heredoc in deploy-chrt-service.sh with the host's CPU map expanded in; regenerated 2026-12-05, md5 read 2026-12-06 |
-| `/home/dodserver/ktp-scheduled-restart.sh` | `d8703f28` | TEMPLATED | `KTPInfrastructure:scripts/ktp-scheduled-restart.sh.example` @ `975cd66b70` | full md5 `d8703f28f5f7d1fe7ea6002d49f1dbb0`, the same on all five; installed 2026-12-21 17:52 ET by `deploy-restart-script.py` from `b2ea3cd24b`; read 2026-12-21 |
+| `/home/dodserver/ktp-scheduled-restart.sh` | `d8703f28` | TEMPLATED | `KTPInfrastructure:scripts/ktp-scheduled-restart.sh.example` @ `975cd66b70` | full md5 `d8703f28f5f7d1fe7ea6002d49f1dbb0`, the same on all five; installed 2026-12-21 17:52 ET by `deploy-restart-script.py` from `b2ea3cd24b`; read 2026-12-21 SUPERSEDED by #1261 until the next install and a read on the host |
 
 <details><summary>3 files match the tip of their source</summary>
 
@@ -620,7 +620,7 @@ GENERATED 1, TEMPLATED 1, MATCH 4, THIRD-PARTY 10.
 |---|---|---|---|---|
 | `/etc/rc.local` | `f7fe55f8` | MATCH | `KTPInfrastructure:ops/rc-local/dallas/rc.local` @ `8d8fdccf21` | full md5 `f7fe55f8d489986412233664af6cf3f7`; root 755; same bytes as New York; missed on 2026-09-11, see the update note |
 | `/usr/local/bin/ktp-apply-chrt.sh` | `59a4efaf` | GENERATED | `KTPInfrastructure:scripts/deploy-chrt-service.sh` | written by an unquoted heredoc in deploy-chrt-service.sh with the host's CPU map expanded in; regenerated 2026-12-05, md5 read 2026-12-06 |
-| `/home/dodserver/ktp-scheduled-restart.sh` | `d8703f28` | TEMPLATED | `KTPInfrastructure:scripts/ktp-scheduled-restart.sh.example` @ `975cd66b70` | full md5 `d8703f28f5f7d1fe7ea6002d49f1dbb0`, the same on all five; installed 2026-12-21 17:52 ET by `deploy-restart-script.py` from `b2ea3cd24b`; read 2026-12-21 |
+| `/home/dodserver/ktp-scheduled-restart.sh` | `d8703f28` | TEMPLATED | `KTPInfrastructure:scripts/ktp-scheduled-restart.sh.example` @ `975cd66b70` | full md5 `d8703f28f5f7d1fe7ea6002d49f1dbb0`, the same on all five; installed 2026-12-21 17:52 ET by `deploy-restart-script.py` from `b2ea3cd24b`; read 2026-12-21 SUPERSEDED by #1261 until the next install and a read on the host |
 
 <details><summary>3 files match the tip of their source</summary>
 
@@ -640,7 +640,7 @@ GENERATED 1, TEMPLATED 1, MATCH 4, THIRD-PARTY 10.
 |---|---|---|---|---|
 | `/etc/rc.local` | `5384a5b8` | MATCH | `KTPInfrastructure:ops/rc-local/denver/rc.local` @ `8d8fdccf21` | full md5 `5384a5b81c13cc79feb957b3a7a70069`; root 755; differs from Atlanta/Dallas/New York only in the NIC name (`enp2s0f0`) |
 | `/usr/local/bin/ktp-apply-chrt.sh` | `59a4efaf` | GENERATED | `KTPInfrastructure:scripts/deploy-chrt-service.sh` | written by an unquoted heredoc in deploy-chrt-service.sh with the host's CPU map expanded in; regenerated 2026-12-05, md5 read 2026-12-06 |
-| `/home/dodserver/ktp-scheduled-restart.sh` | `d8703f28` | TEMPLATED | `KTPInfrastructure:scripts/ktp-scheduled-restart.sh.example` @ `975cd66b70` | full md5 `d8703f28f5f7d1fe7ea6002d49f1dbb0`, the same on all five; installed 2026-12-21 17:52 ET by `deploy-restart-script.py` from `b2ea3cd24b`; read 2026-12-21 |
+| `/home/dodserver/ktp-scheduled-restart.sh` | `d8703f28` | TEMPLATED | `KTPInfrastructure:scripts/ktp-scheduled-restart.sh.example` @ `975cd66b70` | full md5 `d8703f28f5f7d1fe7ea6002d49f1dbb0`, the same on all five; installed 2026-12-21 17:52 ET by `deploy-restart-script.py` from `b2ea3cd24b`; read 2026-12-21 SUPERSEDED by #1261 until the next install and a read on the host |
 
 <details><summary>3 files match the tip of their source</summary>
 
@@ -660,7 +660,7 @@ GENERATED 1, TEMPLATED 1, MATCH 4, THIRD-PARTY 10.
 |---|---|---|---|---|
 | `/etc/rc.local` | `f7fe55f8` | MATCH | `KTPInfrastructure:ops/rc-local/newyork/rc.local` @ `8d8fdccf21` | full md5 `f7fe55f8d489986412233664af6cf3f7`; root 755; same bytes as Atlanta and Dallas |
 | `/usr/local/bin/ktp-apply-chrt.sh` | `59a4efaf` | GENERATED | `KTPInfrastructure:scripts/deploy-chrt-service.sh` | written by an unquoted heredoc in deploy-chrt-service.sh with the host's CPU map expanded in; regenerated 2026-12-05, md5 read 2026-12-06 |
-| `/home/dodserver/ktp-scheduled-restart.sh` | `d8703f28` | TEMPLATED | `KTPInfrastructure:scripts/ktp-scheduled-restart.sh.example` @ `975cd66b70` | full md5 `d8703f28f5f7d1fe7ea6002d49f1dbb0`, the same on all five; installed 2026-12-21 17:52 ET by `deploy-restart-script.py` from `b2ea3cd24b`; read 2026-12-21 |
+| `/home/dodserver/ktp-scheduled-restart.sh` | `d8703f28` | TEMPLATED | `KTPInfrastructure:scripts/ktp-scheduled-restart.sh.example` @ `975cd66b70` | full md5 `d8703f28f5f7d1fe7ea6002d49f1dbb0`, the same on all five; installed 2026-12-21 17:52 ET by `deploy-restart-script.py` from `b2ea3cd24b`; read 2026-12-21 SUPERSEDED by #1261 until the next install and a read on the host |
 
 <details><summary>3 files match the tip of their source</summary>
 
@@ -680,7 +680,7 @@ GENERATED 1, TEMPLATED 1, MATCH 4, THIRD-PARTY 8.
 |---|---|---|---|---|
 | `/etc/rc.local` | `73286230` | MATCH | `KTPInfrastructure:ops/rc-local/chicago/rc.local` @ `8d8fdccf21` | full md5 `73286230706f9107f6ce1017005532c5`; root 755; the older `provision-gameserver.sh` layout plus appended `eth0` lines; no IRQ affinity block |
 | `/usr/local/bin/ktp-apply-chrt.sh` | `ecc6e253` | GENERATED | `KTPInfrastructure:scripts/deploy-chrt-service.sh` | written by an unquoted heredoc in deploy-chrt-service.sh with the host's CPU map expanded in; regenerated 2026-12-05 with `--chicago`, md5 read 2026-12-06 |
-| `/home/dodserver/ktp-scheduled-restart.sh` | `d8703f28` | TEMPLATED | `KTPInfrastructure:scripts/ktp-scheduled-restart.sh.example` @ `975cd66b70` | full md5 `d8703f28f5f7d1fe7ea6002d49f1dbb0`, the same on all five; installed 2026-12-21 17:52 ET by `deploy-restart-script.py` from `b2ea3cd24b`; read 2026-12-21 |
+| `/home/dodserver/ktp-scheduled-restart.sh` | `d8703f28` | TEMPLATED | `KTPInfrastructure:scripts/ktp-scheduled-restart.sh.example` @ `975cd66b70` | full md5 `d8703f28f5f7d1fe7ea6002d49f1dbb0`, the same on all five; installed 2026-12-21 17:52 ET by `deploy-restart-script.py` from `b2ea3cd24b`; read 2026-12-21 SUPERSEDED by #1261 until the next install and a read on the host |
 
 <details><summary>3 files match the tip of their source</summary>
 
