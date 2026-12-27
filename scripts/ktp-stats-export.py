@@ -38,6 +38,7 @@ import json
 import os
 import subprocess
 import sys
+import tempfile
 import time
 import urllib.error
 import urllib.request
@@ -46,6 +47,7 @@ from typing import NamedTuple
 
 CONF = "/etc/ktp/stats-export.conf"
 DB_NAME = "hlstatsx"
+DEFAULT_HOURS = 48
 BATCH = 50  # the endpoint's own ceiling; a larger payload is a 400
 
 # League play only. 0 is `.ktp`, 4 is `.ktpOT`; 1/2/3/5 are scrim, 12-man and
@@ -112,15 +114,28 @@ class Db:
     """
 
     def __init__(self, user: str, password: str, db: str = DB_NAME):
-        self.args = ["mysql", "--default-character-set=utf8mb4", "--batch",
-                     "--raw", "-N", "-u", user]
-        if password:
-            self.args.append(f"-p{password}")
-        self.args.append(db)
+        self.password = password
+        self.args = ["--default-character-set=utf8mb4", "--batch",
+                     "--raw", "-N", "-u", user, db]
+
+    def _run(self, first: list[str], sql: str):
+        return subprocess.run(["mysql", *first, *self.args, "-e", sql],
+                              capture_output=True, text=True,
+                              encoding="utf-8", errors="replace")
+
+    def _query(self, sql: str):
+        if not self.password:
+            return self._run([], sql)
+        # Created 600 by tempfile. `--defaults-file`, not `-extra-file`: a
+        # ~/.my.cnf is read after the extra file and would win over it.
+        with tempfile.NamedTemporaryFile("w", encoding="utf-8",
+                                         suffix=".cnf") as fh:
+            fh.write(option_file(self.password))
+            fh.flush()
+            return self._run([f"--defaults-file={fh.name}"], sql)
 
     def json_rows(self, sql: str) -> list:
-        out = subprocess.run(self.args + ["-e", sql], capture_output=True,
-                             text=True, encoding="utf-8", errors="replace")
+        out = self._query(sql)
         if out.returncode != 0:
             raise SystemExit(f"mysql failed: {out.stderr.strip()[:400]}")
         body = out.stdout.strip()
@@ -129,6 +144,12 @@ class Db:
         if not body or body == "NULL":
             return []
         return json.loads(body)
+
+
+def option_file(password: str) -> str:
+    """A MySQL client option file. Quoted, since a bare `#` starts a comment."""
+    quoted = password.replace("\\", "\\\\").replace('"', '\\"')
+    return f'[client]\npassword="{quoted}"\n'
 
 
 def sql_str(value: str) -> str:
@@ -186,6 +207,8 @@ def fetch_matches(db: Db, hours: int, match_id: str | None) -> list[dict]:
     """One row per match_id, with its half count and window.
 
     ktp_matches is per HALF -- a two-half match is two rows sharing a match_id.
+    The window picks matches, and a picked match counts all its finished halves:
+    filtering the rows instead drops the first half on its own as it ages out.
     """
     types = ", ".join(str(t) for t in OFFICIAL_MATCH_TYPES)
     if match_id:
@@ -198,11 +221,13 @@ def fetch_matches(db: Db, hours: int, match_id: str | None) -> list[dict]:
         # League play only -- see OFFICIAL_MATCH_TYPES. Without this the window
         # carries every pracc, scrim and 12-man match that happened to end in
         # it, and they reach the site as if they were results.
-        where = (f"end_time is not null and match_type in ({types}) "
-                 f"and end_time >= now() - interval {int(hours)} hour")
+        where = ("end_time is not null and match_id in ("
+                 "select match_id from ktp_matches "
+                 f"where end_time is not null and match_type in ({types}) "
+                 f"and end_time >= now() - interval {int(hours)} hour)")
     # UNIX_TIMESTAMP resolves each DATETIME in the session zone, so it is right
-    # per row across a DST boundary -- which a single run-wide offset would not
-    # be on the nightly 14-day sweep.
+    # per row across a DST boundary, which a single run-wide offset would not
+    # be on any window that spans one.
     #
     # `mtype` is per MATCH out of a per-HALF table, so halves that disagree need
     # a rule: a non-official half wins, because the site's gate fails to an
@@ -763,8 +788,9 @@ def is_waiting(entry: dict | None, digest: str, now: float) -> bool:
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--hours", type=int, default=48,
-                    help="export matches ending within this window (default 48)")
+    ap.add_argument("--hours", type=int, default=DEFAULT_HOURS,
+                    help="export matches ending within this window "
+                         f"(default {DEFAULT_HOURS})")
     ap.add_argument("--match-id", help="export exactly one match, ignoring --hours")
     ap.add_argument("--dry-run", action="store_true",
                     help="build and print the payload; POST nothing")
@@ -893,6 +919,11 @@ def main() -> int:
             if not (final and repeat):
                 ok = False
     if not skip_state:
+        # A match outside the window is not looked up again. A narrower window
+        # than the timer's would forget matches the next tick still asks about.
+        if args.hours >= DEFAULT_HOURS:
+            in_window = {m["gameMatchId"] for m in matches}
+            sent = {mid: d for mid, d in sent.items() if mid in in_window}
         save_sent(sent)
         _save_state(refused_path(), refused)
 

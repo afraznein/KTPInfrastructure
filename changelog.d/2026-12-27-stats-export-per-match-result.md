@@ -16,5 +16,13 @@ marked as sent and never posted again.
   reply carries `correlationError`, the whole chunk is sent again, as before.
 - A tick with only waiting matches still posts the heartbeat.
 
+Three more in the same script:
+
+- The 48-hour window picks matches, not halves. The first half used to leave the
+  window before the second, so the last send of a match carried one half and the
+  second half's start time. When a match is first sent does not change.
+- `sent.json` keeps only the matches still in the window.
+- The database credential is read from an option file.
+
 No order against the site change: a site without `retryable`, which answers 200 with
 a rejection, works too. Takes effect when the script is installed on the data server.
