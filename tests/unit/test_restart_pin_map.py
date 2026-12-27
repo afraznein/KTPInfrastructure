@@ -12,6 +12,7 @@ either one fails here rather than on a host.
 """
 from __future__ import annotations
 
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -29,7 +30,7 @@ BASH = shutil.which("bash")
 pytestmark = pytest.mark.skipif(BASH is None, reason="needs bash")
 
 FLEET_MAP = {27015: 2, 27016: 5, 27017: 4, 27018: 3, 27019: 7}
-CHICAGO_MAP = {27015: 1, 27016: 2, 27017: 3, 27018: 0, 27019: 0}
+CHICAGO_MAP = {27015: 1, 27016: 2, 27017: 3, 27018: 0}
 
 
 def _between(text: str, start: str, end: str) -> str:
@@ -111,6 +112,9 @@ def test_chicago_ignores_the_timer_script(tmp_path):
     got, out = _restart_map(4, timer)
     assert got == CHICAGO_MAP
     assert "Pin map read from" not in out
+    # The restart's own copy must still say what the timer re-applies.
+    declared = _between(timer.read_text(encoding="utf-8"), "declare -A PORT_CPU_MAP=(", ")")
+    assert {int(p): int(c) for p, c in re.findall(r"\[(\d+)\]=(\d+)", declared)} == got
 
 
 def test_the_lan_box_follows_its_own_seven_server_map(tmp_path):
