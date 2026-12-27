@@ -190,13 +190,13 @@
         {% for r in upper_rounds %}
         {% set ms = playin if r.playin else r.matches %}
         {% if ms %}
-        <h4>{{ r.title }}{% if r.time %} · {{ r.time }}{% endif %}</h4>
+        <h4>{{ r.title }}{% if r.when or r.time %} · {{ r.when or r.time }}{% endif %}</h4>
         {{ servers_form(r) }}
         <ol>{% for m in ms %}{{ listmatch(m, is_admin, am_captain, my_team_id) }}{% endfor %}</ol>
         {% endif %}
         {% endfor %}
         {% for r in consolation_rounds %}
-        <h4>{{ r.title }}{% if r.time %} · {{ r.time }}{% endif %}</h4>
+        <h4>{{ r.title }}{% if r.when or r.time %} · {{ r.when or r.time }}{% endif %}</h4>
         {{ servers_form(r) }}
         <ol>{% for m in r.matches %}{{ listmatch(m, is_admin, am_captain, my_team_id) }}{% endfor %}</ol>
         {% endfor %}

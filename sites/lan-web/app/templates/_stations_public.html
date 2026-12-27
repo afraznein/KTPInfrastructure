@@ -22,12 +22,13 @@
       {% if stations %}
       <div class="stn-grid">
         {% for s in stations %}
-        <div class="stn {{ s.status }}">
+        <div class="stn {{ s.status }}" id="srv-{{ s.number }}">
           <div class="stn-top">
             <span class="stn-label">{{ s.label }}</span>
-            <span class="stn-badge {{ s.status }}">{{ s.status }}</span>
+            <span class="stn-badge {{ s.status }}">{{ 'assigned' if s.match and s.status == 'idle' else s.status }}</span>
           </div>
-          <div class="stn-now {{ 'idle' if not s.now_playing }}">{{ s.now_playing or 'Idle — no match assigned' }}</div>
+          {# What staff typed wins; the match given this server fills an empty line. #}
+          <div class="stn-now {{ 'idle' if not (s.now_playing or s.match) }}">{{ s.now_playing or s.match or 'Idle — no match assigned' }}</div>
           {% if logged_in %}
             {% if s.connect %}<div class="stn-meta"><span class="lbl">connect</span> {{ s.connect }}</div>{% endif %}
             {% if is_admin and s.password %}<div class="stn-meta"><span class="lbl">password</span> {{ s.password }}</div>{% endif %}

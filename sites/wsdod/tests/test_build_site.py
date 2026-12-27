@@ -177,6 +177,18 @@ def test_home_degrades_to_the_teams_link_until_the_feed_answers(dist):
     assert "j.edition !== page" in js and "innerHTML" not in js[js.index('getElementById("home-field")'):]
 
 
+def test_the_hero_and_timeline_can_follow_the_event(dist):
+    """The built hero says "Register a team"; /api/home's state replaces it once
+    sign-ups close, and the script needs the timeline's steps in this order."""
+    page = (dist / "index.html").read_text(encoding="utf-8")
+    line = re.search(r'<ol class="wline".*?</ol>', page, re.S).group(0)
+    assert re.findall(r'class="wl-label"[^>]*>([^<]+)<', line) == [
+        "Registration", "Field set", "Group stage", "Playoffs", "Champion"]
+    js = (dist / "assets/site.js").read_text(encoding="utf-8")
+    assert 'STAGES = ["registration", "field", "group", "playoffs", "done"]' in js
+    assert 'typeof j.registration_open !== "boolean"' in js and '"See the teams"' in js
+
+
 def test_home_facts_are_built_and_marked_for_the_feed(dist):
     """The dates, venue, fee and close date read from /api/home. Built, the page
     states the static facts, so with no script or no answer it still reads whole."""

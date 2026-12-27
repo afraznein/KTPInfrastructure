@@ -6,7 +6,7 @@
   {%- else -%}<span class="tm-quiet">Time TBA</span>{%- endif -%}
 {%- endmacro %}
 {% macro versus(m) -%}
-  {%- if m.opponent %}{{ m.opponent }}{% if m.opp_tag %} <span class="team-tag">[{{ m.opp_tag }}]</span>{% endif %}
+  {%- if m.opponent %}{{ m.opponent }}{% if m.opp_tag %} <span class="team-tag">{{ m.opp_tag }}</span>{% endif %}
   {%- elif m.pending %}<span class="tm-quiet">{{ m.pending }}</span>
   {%- else %}<span class="tm-quiet">Opponent to be decided</span>{% endif -%}
 {%- endmacro %}

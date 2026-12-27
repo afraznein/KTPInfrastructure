@@ -155,7 +155,7 @@ def status(now: datetime.datetime | None = None) -> dict:
     """Whether sign-ups and invite links work right now, and why not."""
     now = now or datetime.datetime.now(datetime.timezone.utc)
     t = terms()
-    out = {"open": False, "reason": "", "closes_at": None, "bad_close": False,
+    out = {"open": False, "reason": "", "closes_at": None, "bad_close": False, "late": False,
            "roster_max": t.roster_max, "team_cap": t.team_cap,
            "entry_fee": t.entry_fee, "edition": settings.edition,
            "edition_name": config.edition_name(settings),
@@ -173,7 +173,9 @@ def status(now: datetime.datetime | None = None) -> dict:
         out["reason"] = "Registration is closed."
         return out
     if not t.registration_enabled:
-        out["reason"] = "Registration is not open yet."
+        # Switched off with teams already in is a registration that has ended.
+        out["late"] = _any_team()
+        out["reason"] = "Registration is closed." if out["late"] else "Registration is not open yet."
     elif out["closes_at"] is not None and now >= out["closes_at"]:
         out["reason"] = "Registration has closed."
     elif event_started(now):
@@ -250,6 +252,13 @@ def pending_invites(team_id) -> list[dict]:
         "SELECT id, label, steam_hint, is_sub, created_at, sent_at, send_count FROM lan_invites "
         "WHERE team_id=%s AND edition=%s AND accepted_at IS NULL AND revoked_at IS NULL "
         "ORDER BY id", (team_id, settings.edition))
+
+
+def _any_team() -> bool:
+    try:
+        return team_count() > 0
+    except Exception:
+        return False  # the wording must not be why the page fails
 
 
 def roster_used(team_id) -> int:

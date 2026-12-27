@@ -462,7 +462,7 @@ pre.rules-log-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; 
 .ev-result { margin: 0 0 var(--space-4); padding: var(--space-2) var(--space-3); border-left: 3px solid var(--accent-ink); color: var(--foreground); }
 /* The page is often entered at the block acted on, so the line follows the reader there. */
 .ev-result--stay { position: sticky; top: calc(var(--header-h) + var(--space-2)); z-index: 20; background: var(--card); box-shadow: 0 2px 8px rgba(0,0,0,.35); }
-.ci-team, .sched-round-block, .bkt-card, .bkt-li-head, .adm-team-sum, .sv-row, .awd { scroll-margin-top: 64px; }
+.stn, .ci-team, .sched-round-block, .bkt-card, .bkt-li-head, .adm-team-sum, .sv-row, .awd { scroll-margin-top: 64px; }
 .ev-result--error { border-left-color: var(--destructive-ink); color: var(--destructive-ink); }
 .staff-ask { margin: 0 0 var(--space-6); padding: var(--space-4); border: 1px solid var(--accent-ink); border-radius: var(--radius); background: var(--card); }
 .staff-ask p { margin: 0 0 var(--space-3); max-width: 72ch; }

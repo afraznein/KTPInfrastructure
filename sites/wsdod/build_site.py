@@ -143,9 +143,10 @@ HEADER_SCRIPT = """\
       a.textContent = s.team_name + (s.is_captain ? " (CPT)" : "");
       a.title = "Your team, " + s.team_name + ": roster, schedule and bracket";
     }
-    $("nav-manage").hidden = !(team && s.is_captain);
     var reg = $("nav-register");
-    if (reg) reg.hidden = !!(team && s.is_captain);
+    $("nav-manage").hidden = !(team && (s.is_captain || reg));
+    $("nav-manage").textContent = s && s.is_captain ? "Manage team" : "My team";
+    if (reg) reg.hidden = !!team;
     $("nav-staff").hidden = !(on && s.is_admin);
   }
   function settle(s) {

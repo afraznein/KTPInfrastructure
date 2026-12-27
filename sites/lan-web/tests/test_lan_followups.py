@@ -199,10 +199,10 @@ def test_the_captain_keeps_the_event_button_outside_the_register_phase(client, s
     assert cta(client.get("/registration").text) == ["Today&#39;s matches"]
 
 
-def test_the_static_header_hides_register_a_team_for_a_captain():
+def test_the_static_header_hides_register_a_team_for_a_roster():
     from test_header_parity import SITE
     src = (SITE / "build_site.py").read_text(encoding="utf-8")
-    assert 'var reg = $("nav-register");' in src and "reg.hidden = !!(team && s.is_captain);" in src
+    assert 'var reg = $("nav-register");' in src and "reg.hidden = !!team;" in src
 
 
 def test_the_roster_head_counts_signed_in_and_staff_added(client, sdb, cfg, monkeypatch):

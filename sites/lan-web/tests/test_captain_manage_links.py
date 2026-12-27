@@ -6,6 +6,7 @@ import re
 
 import pytest
 
+from app.templating import templates
 from conftest import sign_in
 from test_header_parity import STATIC_PAGES, dist, header, shape  # noqa: F401  (fixture)
 from test_match_views import CAPTAIN, PLAYER, STRANGER, event  # noqa: F401  (fixture)
@@ -23,8 +24,20 @@ def test_a_rostered_captain_has_manage_team_in_the_header(client, event):
         assert manage(client.get(path).text) == ["http://testserver/register"], path
 
 
-@pytest.mark.parametrize("who", [None, PLAYER, STRANGER])
-def test_nobody_else_has_it(client, event, who):
+def test_a_rostered_player_has_my_team_and_no_register_button(client, event, monkeypatch):
+    monkeypatch.setitem(templates.env.globals, "event_phase", lambda: "register")
+    sign_in(client, STRANGER)
+    assert "Register a team</a>" in header(client.get("/rules").text)      # control: no team
+    sign_in(client, PLAYER)
+    html = header(client.get("/rules").text)
+    assert re.search(r'<a id="nav-manage" href="[^"]*/register">My team</a>', html)
+    assert "Register a team</a>" not in html
+    monkeypatch.setitem(templates.env.globals, "event_phase", lambda: "event")
+    assert "nav-manage" not in header(client.get("/rules").text)           # its place is taken again
+
+
+@pytest.mark.parametrize("who", [None, STRANGER])
+def test_nobody_without_a_team_has_it(client, event, who):
     if who:
         sign_in(client, who)
     html = client.get("/rules").text
@@ -41,11 +54,12 @@ def test_the_register_page_marks_it_current_once_the_team_exists(client, sdb, cf
 
 
 @pytest.mark.parametrize("eid", list(STATIC_PAGES))
-def test_static_pages_carry_it_hidden_and_paint_it_for_a_captain(dist, eid):
+def test_static_pages_carry_it_hidden_and_paint_it_for_a_roster(dist, eid):
     html = (dist / STATIC_PAGES[eid]).read_text(encoding="utf-8")
     assert '<a id="nav-manage" href="/register" hidden>Manage team</a>' in header(html)
     assert "nav-manage" not in [r[3] for r in shape(html)]  # hidden from a signed-out visitor
-    assert '$("nav-manage").hidden = !(team && s.is_captain);' in html
+    assert '$("nav-manage").hidden = !(team && (s.is_captain || reg));' in html
+    assert 's.is_captain ? "Manage team" : "My team"' in html
 
 
 def test_the_team_page_offers_its_captain_the_manage_link(client, event):

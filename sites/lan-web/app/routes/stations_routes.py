@@ -20,8 +20,18 @@ def stations_page(request: Request):
     held = common.held_page(request, ctx, "Servers", "The server board")
     if held:
         return held
+    rows = stations.get_stations()
+    try:
+        on = stations.assigned({
+            "schedule": seeding.reveal_schedule(ctx["is_admin"], seeding.is_published("schedule_sat_published")),
+            "bracket": seeding.reveal_schedule(ctx["is_admin"], seeding.is_published("schedule_sun_published"))})
+    except Exception:
+        on = {}  # the connect lines still show
+    for place, row in enumerate(rows, 1):
+        row["number"] = stations.number(row, place)
+        row["match"] = on.get(row["number"])
     ctx.update(
-        stations=stations.get_stations(),
+        stations=rows,
         statuses=STATUSES,
         streams=db.query_all("SELECT * FROM lan_streams WHERE edition=%s "
                              "ORDER BY live DESC, sort_order, id", (edition(),)),

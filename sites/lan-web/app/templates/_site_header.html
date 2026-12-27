@@ -61,14 +61,14 @@
           {% endfor %}
         </div>
       </details>
-      {% if _static or (_ident and _ident.is_captain) %}<a id="nav-manage" href="{{ url_for('register_team') }}"{% if request.url.path == '/register' %} class="on" aria-current="page"{% endif %}{% if _static %} hidden{% endif %}>Manage team</a>{% endif %}
-      {% if _admin or _static %}<a id="nav-staff" href="{{ url_for('admin') }}" class="staff{{ ' on' if _primary == 'admin' }}"{% if _primary == 'admin' %} aria-current="page"{% endif %}{% if _static %} hidden{% endif %}>Staff</a>{% endif %}
       {%- set _phase = event_phase() %}
+      {% if _static or (_ident and (_ident.is_captain or _phase == 'register')) %}<a id="nav-manage" href="{{ url_for('register_team') }}"{% if request.url.path == '/register' %} class="on" aria-current="page"{% endif %}{% if _static %} hidden{% endif %}>{{ 'My team' if _ident and not _ident.is_captain else 'Manage team' }}</a>{% endif %}
+      {% if _admin or _static %}<a id="nav-staff" href="{{ url_for('admin') }}" class="staff{{ ' on' if _primary == 'admin' }}"{% if _primary == 'admin' %} aria-current="page"{% endif %}{% if _static %} hidden{% endif %}>Staff</a>{% endif %}
       {%- set _cta = {'register': ['registration', 'Register a team', 'register'],
                       'event': ['schedule', "Today's matches", 'schedule'],
                       'results': ['placements', 'Results', 'placements']}.get(_phase) %}
-      {#- A captain already has a team; Manage team is their link. #}
-      {%- set _cta_hidden = _phase == 'register' and _ident and _ident.is_captain %}
+      {#- Anyone on a roster already has a team; the link above is theirs. #}
+      {%- set _cta_hidden = _phase == 'register' and _ident %}
       {% if _cta and not _cta_hidden %}<a class="site-cta{{ ' on' if _primary == _cta[2] }}" href="{{ url_for(_cta[0]) }}"{% if _phase == 'register' %} id="nav-register"{% endif %}{% if _primary == _cta[2] %} aria-current="page"{% endif %}>{{ _cta[1] }}</a>{% endif %}
     </div>
     {% if _static or not _in %}

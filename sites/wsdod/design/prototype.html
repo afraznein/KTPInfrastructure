@@ -6106,7 +6106,48 @@ if (el25) {
     if (addr && ev.address) addr.textContent = ev.address;
   }
 
+  // The built hero invites a registration. Once that is over, its button, the
+  // header's and the timeline say what a visitor can do now instead.
+  var STAGES = ["registration", "field", "group", "playoffs", "done"];
+  function showNow(j) {
+    if (typeof j.registration_open !== "boolean") return;
+    var acts = j.phase === "event" ? [["/schedule", "Today's matches"], ["/watch", "Watch"]]
+      : j.phase === "results" ? [["/placements", "Results"]]
+      : j.registration_open ? null : [["/teams", "See the teams"]];
+    var cta = document.querySelector(".home-actions .btn");
+    if (acts && cta) {
+      cta.href = acts[0][0];
+      cta.textContent = acts[0][1];
+      if (acts[1]) {
+        var more = el("a", null, acts[1][1]);
+        more.href = acts[1][0];
+        cta.parentNode.insertBefore(more, cta.nextSibling);
+      }
+      var top = document.getElementById("nav-register");
+      if (top) {
+        // The session script hides this id for a rostered player; the new link is for everyone.
+        top.removeAttribute("id");
+        top.hidden = j.phase !== "event" && j.phase !== "results";
+        top.href = acts[0][0];
+        top.textContent = acts[0][1];
+        var mine = document.getElementById("nav-manage");
+        if (mine && mine.textContent === "My team") mine.hidden = true;
+      }
+    }
+    var at = STAGES.indexOf(j.stage), steps = document.querySelectorAll(".wline li");
+    if (at < 0 || steps.length !== STAGES.length) return;
+    steps.forEach(function (li, i) {
+      li.className = i < at || j.stage === "done" ? "done" : i === at ? "now" : "next";
+      var label = li.querySelector(".wl-label"), note = li.querySelector(".wl-note");
+      if (li.className === "now") label.setAttribute("aria-current", "step");
+      else label.removeAttribute("aria-current");
+      if (i === 0 && note) note.textContent = j.registration_open ? "open now" : "closed";
+      if (i === 1 && note && !j.registration_open) note.textContent = plural(j.taken, "team", "teams");
+    });
+  }
+
   function show(j) {
+    try { showNow(j); } catch (e) { /* the built hero stays */ }
     if (j.event && typeof j.event === "object") {
       try { showEvent(j.event, j.cap); } catch (e) { /* the built facts stay */ }
     }
@@ -6182,7 +6223,9 @@ if (el25) {
     box.appendChild(what);
     var facts = el("p", "next-match-facts");
     if (nm.time) facts.appendChild(el("span", null, nm.time + " (allotted)"));
-    facts.appendChild(el("span", null, nm.server ? "Server " + nm.server : "Server not set yet"));
+    var where = el("span", null, nm.server ? null : "Server not set yet");
+    if (nm.server) where.appendChild(link("/stations#srv-" + nm.server, "Server " + nm.server));
+    facts.appendChild(where);
     facts.appendChild(el("span", null, nm.map ? "Map " + nm.map : "Map not set yet"));
     box.appendChild(facts);
     // Plain links: the hero's one button stays the edition's own.

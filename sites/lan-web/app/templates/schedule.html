@@ -74,7 +74,7 @@
                 {% if m.forfeit %}<strong class="ff u-alert">{{ m.forfeit }}</strong>{% elif m.status == 'final' %}{{ m.score_a }}–{{ m.score_b }}{% else %}<span class="u-faint">pending</span>{% endif %}
               </td>
               <td class="u-w7">
-                {% if m.station %}{{ m.station }}{% endif %}
+                {% if not is_admin %}{% if m.station %}<a href="{{ url_for('stations') }}#srv-{{ m.station }}">Server {{ m.station }}</a>{% else %}<span class="u-faint">Server not set yet</span>{% endif %}{% endif %}
                 {% if is_admin %}
                 <form method="post" action="{{ url_for('schedule_set_station') }}" class="u-inline">
                   <input type="hidden" name="match_id" value="{{ m.id }}">

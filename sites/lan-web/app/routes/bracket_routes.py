@@ -136,6 +136,12 @@ def bracket_view(request: Request, echo: dict | None = None, code: int = 200, as
         day = bracket.match_day(mkey, event_days) if clock else None
         return f"{day:%A} {clock}" if day and day != event_days.playoffs else clock
 
+    def _on(mkey):
+        """The start with its weekday always named, for the phone list, which has no day head."""
+        clock = bracket.match_time(mkey)
+        day = bracket.match_day(mkey, event_days) if clock else None
+        return f"{day:%A} {clock}" if day else clock
+
     def _match(mkey):
         s = by[mkey]
         return {"top": _comp(s, "a"), "bottom": _comp(s, "b"), "slot": s,
@@ -200,6 +206,9 @@ def bracket_view(request: Request, echo: dict | None = None, code: int = 200, as
             return None
         return row["b_name"] if row["winner_team_id"] == row["team_a_id"] else row["a_name"]
 
+    for r in upper_rounds + consolation_rounds:
+        series = playin if r.get("playin") else r["matches"]
+        r["when"] = _on(series[0]["slot"]["mkey"]) if series else None
     if auth.is_admin(request):
         for r in upper_rounds + consolation_rounds:
             r["no_server"] = servers.without_server(

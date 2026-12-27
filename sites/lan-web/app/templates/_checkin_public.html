@@ -25,7 +25,7 @@
               {%- endif %}</td>
             <td class="ci-present">{{ t.present }}/{{ t.total }}</td>
             <td class="ci-status {{ 'u-blue' if t.checked_in_at else 'u-faint' }}">
-              {{ 'CHECKED IN' if t.checked_in_at else 'not yet' }}</td>
+              {{ 'CHECKED IN' if t.checked_in_at else 'not yet' }}{% if t.checked_in_at and t.present < t.total %}<span class="u-fs12 u-faint">, {{ t.present }} of {{ t.total }} here</span>{% endif %}</td>
           </tr>
         {% endfor %}
         </tbody>

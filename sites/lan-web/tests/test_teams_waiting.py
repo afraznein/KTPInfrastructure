@@ -54,8 +54,8 @@ def field(client, sdb, cfg, monkeypatch):  # noqa: F811
 def test_waiting_teams_show_name_tag_and_count_only(client, field):
     page = client.get("/teams").text
     sec = _text(_waiting_section(page))
-    assert "Fresh Five [ALP]" in sec
-    assert "Many Hands [MH]" in sec and "3 players" in sec
+    assert "Fresh Five ALP" in sec
+    assert "Many Hands MH" in sec and "3 players" in sec
     assert sec.count("Not confirmed") == 2
     # Registration order, oldest first.
     assert sec.index("Fresh Five") < sec.index("Many Hands")
