@@ -1,0 +1,2 @@
+{# What the last staff action did; common.say sets it for one page view. #}
+<p class="ev-result{{ '' if staff_result.ok else ' ev-result--error' }}" role="{{ 'status' if staff_result.ok else 'alert' }}">{{ staff_result.text }}</p>

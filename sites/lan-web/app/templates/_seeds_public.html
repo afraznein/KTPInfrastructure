@@ -6,10 +6,14 @@
     {% endif %}
     <div class="chapter-body">
 
+      {% if locked and locked.by_staff and not submitted_count %}
+      <p>Seeds were set by staff.</p>
+      {% else %}
       <div class="units-meta">
         <span>Poll: <strong>{{ 'OPEN' if poll_open else 'CLOSED' }}</strong></span>
         <span>Ballots in: <strong>{{ submitted_count }}/{{ teams|length }}</strong></span>
       </div>
+      {% endif %}
 
       {% if ident and ident.is_captain and poll_open %}
         <p><a href="{{ url_for('poll') }}">→ Submit or revise your team's ballot</a></p>
@@ -17,7 +21,17 @@
 
 
       {% if show_results %}
-        {% if standing %}
+        {% if locked %}
+          <h3>Seeds</h3>
+          {% include "_seeds_locked.html" %}
+          {% if locked.by_staff and submitted_count %}
+          <p class="u-fs13 u-faint">These are the locked seeds. They were set by staff, not by the vote.</p>
+          {% elif locked.from_count and not locked.by_staff %}
+          <p class="u-fs13 u-faint">These are the locked seeds, from the captains' vote. Lower score = stronger.</p>
+          {% else %}
+          <p class="u-fs13 u-faint">These are the locked seeds. The group draw uses this order.</p>
+          {% endif %}
+        {% elif standing %}
           <h3>Consensus seeds</h3>
           <table>
             <thead><tr><td>Seed</td><td>Team</td><td>Score</td></tr></thead>
@@ -31,7 +45,7 @@
             {% endfor %}
             </tbody>
           </table>
-          <p class="u-fs13 u-faint">Lower score = stronger. Seeds shown are the live consensus; staff lock them onto the bracket with “Compute &amp; lock”.</p>
+          <p class="u-fs13 u-faint">Lower score = stronger. This is the captains' vote; the seeds are not locked yet.</p>
         {% else %}
           <div class="pending-note">No ballots yet — standings appear once captains submit.</div>
         {% endif %}

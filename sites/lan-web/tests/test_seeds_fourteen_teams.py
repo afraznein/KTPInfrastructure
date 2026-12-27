@@ -163,7 +163,8 @@ def test_a_fourteen_team_weekend_end_to_end(client, event):
     # Staff switch to balanced: the setting is the fourteen-team field's own, and the draw follows.
     sign_in(client, STAFF)
     assert _set_draw(client, "balanced").status_code == 303
-    assert event["settings"] == {f"active_draw_14:{edition()}": "balanced"}
+    assert event["settings"] == {f"active_draw_14:{edition()}": "balanced",
+                                 f"seeds_from:{edition()}": "vote"}
     assert S.active_draw_key(N) == "balanced" and S.active_draw_key(12) == "locked"
     S.materialize_matches()
     switched = _seed_pairs(event)

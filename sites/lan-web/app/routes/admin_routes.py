@@ -304,6 +304,8 @@ async def admin_publish(request: Request):
     if now != was:
         stmts.append(admin_audit.stmt_request(request, "publish_flag", key, int(was), int(now)))
     db.execute_all(stmts)
+    if flag == "seeding_results_published" and now and seeding.poll_is_open():
+        common.say(request, "Saved. The seeds will show once the vote is closed.")
     target = common.safe_next(f.get("next")) or str(request.url_for("admin"))
     return RedirectResponse(target, status_code=303)
 

@@ -1,0 +1,11 @@
+{# A staff act that would lose something, put back as a question; see common.ask. #}
+<section class="staff-ask" role="alert" aria-label="Please confirm">
+  <p>{{ ask.text }}</p>
+  <form method="post" action="{{ ask.action }}" class="ev-row">
+    {% for k, v in ask.fields %}<input type="hidden" name="{{ k }}" value="{{ v }}">
+    {% endfor %}
+    <input type="hidden" name="confirmed" value="1">
+    <button type="submit" class="btn btn--sm">{{ ask.yes }}</button>
+    <a href="{{ ask.back }}">No, change nothing</a>
+  </form>
+</section>

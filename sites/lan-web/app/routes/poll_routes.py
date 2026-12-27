@@ -1,6 +1,7 @@
 """Captain seeding poll + public results + admin controls."""
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import RedirectResponse
+from starlette.concurrency import run_in_threadpool
 
 from .. import admin_audit, auth, common, config, db, event_field, notify, parse, seeding
 from .. import schedule as sched
@@ -104,6 +105,11 @@ def _seeds_view(request: Request, code: int = 200, **extra):
     # admin publishes the result.
     show_results = seeding.reveal_poll_results(
         auth.is_admin(request), poll_open, published, viewer_on_team=bool(ident and ident["team_id"]))
+    # While the vote is open the count is what staff watch; the locked seeds are the
+    # ones the draw uses, so from then on they are the table, whoever chose them.
+    seeds_locked = sched.seeds_locked()
+    locked = seeding.locked_table(sched.seed_map(), all_ballots) \
+        if show_results and seeds_locked and not poll_open else None
     if show_results and all_ballots:
         standing, score, weight = seeding.compute_seeds(all_ballots, list(teams.keys()))
     else:
@@ -127,7 +133,8 @@ def _seeds_view(request: Request, code: int = 200, **extra):
         is_admin=auth.is_admin(request),
         # Staff chase captains by name, so they see who has voted (never how) while the vote is open.
         voted=sorted(all_ballots) if auth.is_admin(request) else [],
-        seeds_locked=sched.seeds_locked() if auth.is_admin(request) else False,
+        seeds_locked=seeds_locked if auth.is_admin(request) else False,
+        locked=locked,
         # Strength-of-schedule fairness audit — revealed on the same gate as the
         # seeds themselves (it names who each team draws). None until seeds lock.
         sos=sched.strength_of_schedule() if show_results else None,
@@ -179,13 +186,18 @@ async def seeds_set(request: Request):
 
 
 @router.post("/admin/poll/open")
-def poll_open(request: Request):
+async def poll_open(request: Request):
     auth.require_admin(request)
     was_open = seeding.poll_is_open()
+    if not was_open and sched.seeds_locked() and not (await request.form()).get("confirmed"):
+        return _seeds_view(request, code=409, ask=common.ask(
+            "Seeds are already locked. Opening the vote hides the published seeds until you close it "
+            "again. The locked seeds themselves do not change. Open the vote anyway?",
+            "Open the vote anyway", request.url_for("poll_open"), request.url_for("seeds"), {}))
     admin_audit.setting_change(request, "poll_open", "poll_open", "1")
     if not was_open and config.settings.discord_bot_token:
-        notify.notify_captains(
-            list(_teams_by_id()),
+        await run_in_threadpool(
+            notify.notify_captains, list(_teams_by_id()),
             f"The seeding vote for {config.edition_name()} is open. Rank the other teams at "
             f"{common.discord_url(request, 'poll')}")
     return RedirectResponse(url=request.url_for("seeds"), status_code=303)
@@ -201,6 +213,9 @@ def poll_close(request: Request):
 @router.post("/admin/poll/compute")
 def poll_compute(request: Request):
     auth.require_admin(request)
+    if seeding.poll_is_open():
+        return _seeds_view(request, code=400, seed_error=(
+            "Close the vote first. Locking now would leave out every ballot still to come."))
     if sched.matches_exist():
         # A drawn team that is no longer seedable would lose its seed and the rest would
         # renumber under a schedule drawn from the old numbers.

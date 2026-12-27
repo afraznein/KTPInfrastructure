@@ -1,0 +1,10 @@
+      <div class="table-wrap">
+      <table class="table sd-table">
+        <thead><tr><th scope="col">Seed</th><th scope="col">Team</th>{% if locked.from_count %}<th scope="col">Vote score</th>{% endif %}</tr></thead>
+        <tbody>
+        {% for r in locked.rows %}
+          <tr><td>{{ r.seed }}</td><td>{{ r.team.name }}{% if r.team.tag %} · {{ r.team.tag }}{% endif %}</td>{% if locked.from_count %}<td>{{ '%.2f'|format(r.score) }}</td>{% endif %}</tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      </div>
