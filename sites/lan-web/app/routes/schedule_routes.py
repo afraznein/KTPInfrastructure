@@ -14,6 +14,8 @@ from ..templating import templates
 router = APIRouter()
 # Well past any real score and inside the INT column.
 SCORE_MAX = 9999
+# A group match is scored in flag captures; past this it is more likely a slipped key.
+SCORE_ASK = 30
 SCHEDULE_RESULT = "schedule_result"
 
 
@@ -30,7 +32,28 @@ def schedule_page(request: Request):
     return _schedule_view(request)
 
 
-def _schedule_view(request: Request, echo: dict | None = None, code: int = 200):
+def _ask_about_score(match_id: int, row: dict, sa: int, sb: int) -> str:
+    """The question a score needs before it is saved, or ''."""
+    if max(sa, sb) <= SCORE_ASK and not forfeits.is_forfeit(row):
+        return ""
+    m = next((x for x in sched.get_matches() if x["id"] == match_id), None)
+    if m is None:
+        return ""
+    ask = []
+    if forfeits.is_forfeit(m):
+        kind = forfeits.label(m, m["id"], forfeits.kinds("schedule")).lower()
+        winner = m["a_name"] if m["winner_team_id"] == m["team_a_id"] else m["b_name"]
+        ask.append(f"This match is recorded as a {kind} win for {winner}. "
+                   f"Replace it with a played score of {sa}–{sb}?")
+    high = [str(x) for x in (sa, sb) if x > SCORE_ASK]
+    if high:
+        ask.append(f"You typed {' and '.join(high)}, which is high for one match. "
+                   f"Is {m['a_name']} {sa}, {m['b_name']} {sb} right?")
+    return " ".join(ask)
+
+
+def _schedule_view(request: Request, echo: dict | None = None, code: int = 200,
+                   ask: dict | None = None):
     """The schedule page; `echo` puts a refused form back with what was typed and why."""
     ctx = common.base_ctx(request, "schedule")
     held = common.held_page(request, ctx, "Schedule", "The schedule", tab="schedule")
@@ -86,8 +109,9 @@ def _schedule_view(request: Request, echo: dict | None = None, code: int = 200):
         am_captain=bool(ident and ident["is_captain"]),
         preview=seeding.get_setting("preview_banner") == "1",
         # A reload would drop the refused form's typed values.
-        auto_refresh=None if echo else 60,
+        auto_refresh=None if echo or ask else 60,
         echo=echo,
+        ask=ask,
         next_match=next_match.for_ident(ident, ctx["is_admin"], ctx["schedule_drawn"]),
         result_notices=result_flags.notices("schedule", [
             dict(m, ref=m["id"], label=f"Round {m['round']}") for m in matches], ident),
@@ -177,8 +201,8 @@ async def report(request: Request):
     if sa is None or sb is None:
         return _schedule_view(request, dict(
             echo, error=f"Enter both scores as whole numbers from 0 to {SCORE_MAX}."), 400)
-    m = db.query_one("SELECT team_a_id, team_b_id FROM lan_schedule WHERE id=%s AND edition=%s",
-                     (match_id, edition()))
+    m = db.query_one("SELECT team_a_id, team_b_id, score_a, score_b, winner_team_id, status "
+                     "FROM lan_schedule WHERE id=%s AND edition=%s", (match_id, edition()))
     if not m:
         raise HTTPException(404, "No such match.")
     can = staff or (
@@ -186,6 +210,13 @@ async def report(request: Request):
     )
     if not can:
         raise HTTPException(403, "Only a captain of one of the two teams (or staff) may report.")
+    # A score that will be refused anyway goes straight to its refusal.
+    if sa != sb and not form.get("confirmed") and (staff or not sched.results_locked()):
+        question = _ask_about_score(match_id, m, sa, sb)
+        if question:
+            return _schedule_view(request, echo, 409, ask=common.ask(
+                question, "Yes, save this score", request.url_for("report_result"),
+                f"{request.url_for('schedule')}", dict(form)))
     try:
         reporter = request.session.get(auth.SESSION_ID) if staff else ident["discord_id"]
         sched.report_result(match_id, sa, sb, reporter,
