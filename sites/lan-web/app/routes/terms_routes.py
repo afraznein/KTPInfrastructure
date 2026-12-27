@@ -31,6 +31,15 @@ def _closes_shown(raw: str, tz) -> str:
         return raw
 
 
+def _format_misfit() -> str:
+    """The warning for dates that cannot hold the edition's weekend format, or ''."""
+    from .. import event_format, ics
+    try:
+        return event_format.misfit(ics.days())
+    except Exception:
+        return ""
+
+
 def _page(request: Request, status_code: int = 200, errors=(), term_form=None, edition_form=None):
     ed = reg.settings.edition
     tz = common.event_tz()
@@ -51,7 +60,7 @@ def _page(request: Request, status_code: int = 200, errors=(), term_form=None, e
                term_form=term_form, edition_form=edition_form, record=record, errors=list(errors),
                zone=getattr(tz, "key", None) or tz.tzname(None), edition_key=ed,
                saved=request.query_params.get("saved"), limits=terms,
-               when=admin_registration_view.when)
+               when=admin_registration_view.when, format_misfit=_format_misfit())
     return templates.TemplateResponse(request, "admin_terms.html", ctx, status_code=status_code)
 
 

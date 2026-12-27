@@ -905,13 +905,14 @@ def _default_timetable(plan) -> list[tuple[str, str, str]]:
         return out
     start = 21 * 60 - slots * 60 - 120
     before = (slots + 1) // 2
+    word = "Round" if slots == len({r for r, _a, _b in plan}) else "Block"
     rows = [(f"{_clock(start - 30)} – {_clock(start)}", "Player Check In / Setup", "setup")]
     t = start
     for k in range(1, slots + 1):
         if k == before + 1:
             rows.append((f"{_clock(t)} – {_clock(t + 120)}", "Food Break", "break"))
             t += 120
-        rows.append((f"{_clock(t)} – {_clock(t + 60)}", f"Block {k}", "round"))
+        rows.append((f"{_clock(t)} – {_clock(t + 60)}", f"{word} {k}", "round"))
         t += 60
     return rows
 

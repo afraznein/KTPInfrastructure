@@ -113,6 +113,10 @@
       {% include "_result_notices.html" %}
       {% if result %}<p role="{{ 'status' if result.ok else 'alert' }}" class="{{ 'u-olive' if result.ok else 'u-alert' }}">{{ result.text }}</p>{% endif %}
 
+    {% if format_misfit %}
+    <p role="alert" class="u-alert">Staff: {{ format_misfit }} <a href="{{ url_for('admin_terms') }}">Edition and terms</a></p>
+    {% endif %}
+
     {% if stranded_round_days %}
     <p role="alert" class="u-alert">Staff: {% for r in stranded_round_days %}Round {{ r }}{{ ', ' if not loop.last }}{% endfor %} {{ 'was' if stranded_round_days|length == 1 else 'were' }} set to a day the event's dates no longer include, so {{ 'it plays' if stranded_round_days|length == 1 else 'they play' }} on the usual day. Set the day again at the round below.</p>
     {% endif %}

@@ -23,12 +23,17 @@
             <input name="tag" value="{{ t.tag or '' }}" placeholder="tag" aria-label="Team tag" class="u-w5">
             <button type="submit">Rename</button>
           </form>
-          {% if t.scheduled %}
+          {% if t.dropped %}
+          <span class="u-fs12 u-alert">DROPPED · playoff series are forfeited by themselves</span>
+          <form method="post" action="{{ url_for('admin_team_return') }}" class="u-inline"
+                data-confirm="{{ t.name }} did not drop out? Later series are no longer forfeited. Forfeits already recorded stay until you correct them.">
+            <input type="hidden" name="team_id" value="{{ t.id }}"><button type="submit">Not dropped</button>
+          </form>
+          {% elif t.scheduled %}
           <form method="post" action="{{ url_for('admin_team_drop') }}" class="u-inline"
-                data-confirm="{{ t.name }} has dropped out? Every match it has not played, group and playoff, is recorded as a forfeit win for its opponent. Results it already played stand.">
+                data-confirm="{{ t.name }} has dropped out? Every match it has not played, group and playoff, is recorded as a forfeit win for its opponent. Results it already played stand, and it keeps the playoff seed it earned.">
             <input type="hidden" name="team_id" value="{{ t.id }}"><button type="submit">Team dropped</button>
           </form>
-          {% if t.dropped %}<span class="u-fs12 u-alert">DROPPED · press again if it is drawn into a new playoff series</span>{% endif %}
           {% else %}
           <form method="post" action="{{ url_for('admin_team_delete') }}" data-confirm="Delete {{ t.name }} and its roster?" class="u-inline">
             <input type="hidden" name="team_id" value="{{ t.id }}"><button type="submit">Delete team</button>

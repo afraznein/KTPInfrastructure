@@ -5,7 +5,7 @@
 {% macro competitor(c) %}
   <div class="bkt-c {{ 'win' if c.win }} {{ 'tbd' if c.tbd }}">
     <span class="bkt-seed">{{ c.seed if c.seed is not none else '' }}</span>
-    <span class="bkt-name">{% if c.team_id %}<a href="{{ url_for('team', team_id=c.team_id) }}">{{ c.name }}</a>{% else %}{{ c.name }}{% endif %}</span>
+    <span class="bkt-name">{% if c.team_id %}<a href="{{ url_for('team', team_id=c.team_id) }}">{{ c.name }}</a>{% else %}{{ c.name }}{% endif %}{% if c.dropped %} <span class="u-fs11 u-alert">DROPPED</span>{% endif %}</span>
     <span class="bkt-score">{{ c.score if c.score is not none else '' }}</span>
   </div>
 {% endmacro %}
@@ -108,6 +108,7 @@
       {% with sched_tab='bracket' %}{% include "_schedule_head.html" %}{% endwith %}
       {% include "_form_error.html" %}
       {% include "_result_notices.html" %}
+      {% if result %}<p role="{{ 'status' if result.ok else 'alert' }}" class="{{ 'u-olive' if result.ok else 'u-alert' }}">{{ result.text }}</p>{% endif %}
       {% if preview %}<div class="preview-banner">Preview: sample data, not real results</div>{% endif %}
 
       {% if is_admin and generated %}

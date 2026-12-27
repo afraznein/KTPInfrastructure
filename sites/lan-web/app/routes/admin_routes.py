@@ -10,7 +10,7 @@ from fastapi.responses import RedirectResponse, Response
 from starlette.concurrency import run_in_threadpool
 
 from .. import (admin_audit, admin_registration_view, admin_runsheet, audit, auth, bracket,
-                captain_reach, common, db, exports, insights, mapskip, notify, paid, parse,
+                captain_reach, common, db, dropped, exports, insights, mapskip, notify, paid, parse,
                 placements, seeding)
 from .. import registration as reg
 from .. import schedule as sched
@@ -261,10 +261,10 @@ def admin_rosters(request: Request):
     waiting = {r["team_id"]: int(r["n"]) for r in db.query_all(
         "SELECT team_id, COUNT(*) AS n FROM lan_invites WHERE edition=%s AND accepted_at IS NULL "
         "AND revoked_at IS NULL GROUP BY team_id", (settings.edition,))}
-    dropped = dropped_team_ids()
+    gone = dropped.teams()
     for t in teams:
         t["used"] = len(t["players"]) + waiting.get(t["id"], 0)
-        t["dropped"] = t["id"] in dropped
+        t["dropped"] = t["id"] in gone
     ctx = common.base_ctx(request, "admin")
     ctx.update(teams=teams, total_players=sum(len(t["players"]) for t in teams),
                stats_edition=edition_name(), roster_max=reg.terms().roster_max,
@@ -608,43 +608,11 @@ async def team_delete(request: Request):
     return RedirectResponse(request.url_for("admin_rosters"), status_code=303)
 
 
-def _other_side(row: dict, team_id: int) -> str:
-    return "b" if row["team_a_id"] == team_id else "a"
-
-
-def _forfeit_remaining(team_id: int, request: Request) -> tuple[int, int, int]:
-    """Every unplayed group match and every playoff series the team is seated in goes
-    to its opponent as a forfeit. Returns (group, playoff, series still waiting on an
-    opponent). A forfeit can seat the team in a later series, so the bracket is re-read
-    until nothing is left to forfeit."""
-    group = 0
-    for m in sched.get_matches():
-        if m["status"] != "final" and team_id in (m["team_a_id"], m["team_b_id"]):
-            sched.record_forfeit(m["id"], _other_side(m, team_id), "forfeit", request)
-            group += 1
-    playoff = 0
-    for _ in range(len(bracket.get_bracket()) + 1):
-        seated = [r for r in bracket.get_bracket() if r["status"] != "final"
-                  and team_id in (r["team_a_id"], r["team_b_id"])]
-        ready = [r for r in seated if r["team_a_id"] and r["team_b_id"]]
-        if not ready:
-            return group, playoff, len(seated)
-        bracket.record_forfeit(ready[0]["mkey"], _other_side(ready[0], team_id), "forfeit", request)
-        playoff += 1
-    return group, playoff, 0
-
-
-def dropped_team_ids() -> set[int]:
-    """Teams staff have marked as dropped; the Staff log row is the only record."""
-    rows = db.query_all("SELECT DISTINCT target FROM lan_admin_audit WHERE action='team_drop'")
-    return {int(r["target"][5:]) for r in rows or []
-            if str(r.get("target") or "").startswith("team:") and r["target"][5:].isdigit()}
-
-
 @router.post("/admin/team/drop", name="admin_team_drop")
 async def team_drop(request: Request):
     """A team that left mid-event: its unplayed matches become forfeit wins for its
-    opponents. Results it already played stand, and it stays in the tables."""
+    opponents. Results it already played stand, and it keeps its place and the seed
+    it earned; a playoff series it is drawn into later is forfeited by itself."""
     auth.require_admin(request)
     f = await request.form()
     team_id = parse.as_int(f.get("team_id"))
@@ -656,20 +624,35 @@ async def team_drop(request: Request):
     if not sched.matches_exist():
         return _rosters_back(request, f"There is no draw yet, so {t['name']} has no matches to "
                                       "forfeit. Delete the team instead.", ok=False, team=team_id)
+    again = team_id in dropped.teams()
     try:
-        group, playoff, waiting = _forfeit_remaining(team_id, request)
+        group = dropped.forfeit_group(team_id, request)
+        if not again:
+            admin_audit.log_request(request, "team_drop", f"team:{team_id}", None, t["name"])
+        playoff = dropped.settle().get(team_id, 0)
     except ValueError as e:
         return _rosters_back(request, f"Stopped: {e}", ok=False, team=team_id)
-    later = (f" It is still drawn into {waiting} playoff series without an opponent yet; press "
-             "Team dropped again once that opponent is known." if waiting else "")
+    later = "Any playoff series it is drawn into later is forfeited by itself."
     if not (group or playoff):
-        return _rosters_back(request, f"{t['name']} has no unplayed match to forfeit.{later}",
-                             ok=not waiting, team=team_id)
+        return _rosters_back(request, f"{t['name']} is marked as dropped and has no unplayed match to "
+                                      f"forfeit now. {later}", team=team_id)
     done = f"{group} group match{'' if group == 1 else 'es'} and {playoff} playoff series"
-    admin_audit.log_request(request, "team_drop", f"team:{team_id}", None,
-                            f"{t['name']}: {done} forfeited")
     return _rosters_back(request, f"Dropped {t['name']}: {done} recorded as forfeit wins for "
-                                  f"the opponents.{later}", team=team_id)
+                                  f"the opponents. {later}", team=team_id)
+
+
+@router.post("/admin/team/return", name="admin_team_return")
+async def team_return(request: Request):
+    """Takes the dropped mark off, for a team dropped by mistake. Forfeits already
+    recorded stay until staff correct them."""
+    auth.require_admin(request)
+    team_id = parse.as_int((await request.form()).get("team_id"))
+    t = reg.team(team_id) if team_id is not None else None
+    if t is None or team_id not in dropped.teams():
+        return _rosters_back(request, "That team is not marked as dropped.", ok=False)
+    admin_audit.log_request(request, "team_return", f"team:{team_id}", None, t["name"])
+    return _rosters_back(request, f"{t['name']} is no longer marked as dropped. Forfeits already "
+                                  "recorded stand; undo or correct them one by one.", team=team_id)
 
 
 @router.post("/admin/player/add", name="admin_player_add")
