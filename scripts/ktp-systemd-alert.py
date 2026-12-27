@@ -295,9 +295,8 @@ def main() -> int:
         print(f"Posted alert for {args.unit}{extra}")
         return 0
     else:
-        # If the relay POST failed, write a sentinel to /var/log so the next
-        # ktp-data-server-health run can flag it. We don't retry here — the
-        # alert is best-effort and the periodic health check is the safety net.
+        # No retry here: ktp-data-server-health reads this file's age and reports
+        # systemd-alert-page=undelivered. The capture itself is already on disk.
         print(f"Discord POST failed for {args.unit}: {resp}", file=sys.stderr)
         try:
             with open("/var/log/ktp-systemd-alert-failed.log", "a") as f:

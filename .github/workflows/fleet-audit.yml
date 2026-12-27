@@ -542,12 +542,11 @@ jobs:
     name: Failure notice
     needs: [collect, triage, notify, promote]
     # A red run used to post nothing, so a broken audit looked like a quiet week.
-    # Fires on a failed or cancelled job; a skipped one is a clean week. Not when
-    # notify already posted, so one run never posts twice. A dry run posts nothing.
+    # Fires on a failed or cancelled job; a skipped one is a clean week. Also after
+    # notify posted: a promote that failed then repeats the same news next week.
     if: >-
       always()
       && (github.event_name == 'schedule' || inputs.dry_run == false)
-      && needs.notify.result != 'success'
       && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled'))
     runs-on: [self-hosted, ktp-ops]
     timeout-minutes: 5
