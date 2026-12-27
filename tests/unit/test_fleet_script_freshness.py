@@ -89,6 +89,8 @@ EXEMPT = {
         "library; no entry point to gate",
     "ktp_hostkeys.py":
         "library; its CLI only reads a local known_hosts file",
+    "ktp_hosts_connect.py":
+        "library; opens the connection for scripts that gate themselves",
     "build-game-files-manifest.py":
         "builds a local manifest; its remote reads do not change fleet state",
     "audit-distribute-drift.py":

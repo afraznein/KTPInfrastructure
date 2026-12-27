@@ -287,3 +287,58 @@ def test_a_leftover_partial_is_reported_and_never_fails():
     assert [f.instances for f in found] == [["dallas:27015"]]
     assert not wl.failing(found)
     assert any("PARTIAL_LEFTOVER: engine_i486.so" in ln for ln in wl.format_sweep(r, found, "read"))
+
+
+# -- the closing advice fits the finding -----------------------------------
+
+FLIP = "Flip the row, then re-run."
+
+
+def _reconcile_err(claude_md, monkeypatch, capsys, read):
+    _fleet(read, monkeypatch)
+    assert _run(["--claude-md", claude_md, "reconcile"]) == 1
+    return capsys.readouterr().err
+
+
+def test_a_partial_swap_is_never_told_to_flip_the_row(claude_md, monkeypatch, capsys):
+    _stage(("ktp_cvar.amxx", CVAR_738))
+    split = {INSTS[0]: CVAR_738, INSTS[1]: CVAR_738, INSTS[2]: CVAR_737}
+    err = _reconcile_err(claude_md, monkeypatch, capsys, _read({**CONSISTENT, "ktp_cvar.amxx": split}))
+    assert FLIP not in err
+    assert "Do not flip a row" in err and "ktp_cvar.amxx" in err
+
+
+def test_an_unrecorded_staged_file_is_not_a_row_problem(claude_md, monkeypatch, capsys):
+    os.makedirs(wl.ledger_dir())
+    err = _reconcile_err(claude_md, monkeypatch, capsys,
+                         _read(CONSISTENT, staged={"ktp_cvar.amxx": CVAR_738}))
+    assert FLIP not in err
+    assert "in no pending wave: ktp_cvar.amxx" in err
+
+
+def test_an_unrecorded_live_build_is_traced_before_its_row_moves(claude_md, monkeypatch, capsys):
+    os.makedirs(wl.ledger_dir())
+    err = _reconcile_err(claude_md, monkeypatch, capsys,
+                         _read({**CONSISTENT, "ktp_cvar.amxx": CVAR_738}))
+    assert FLIP not in err
+    assert "no recorded wave" in err
+
+
+def test_a_row_left_behind_by_a_full_swap_is_told_to_flip(claude_md, monkeypatch, capsys):
+    _stage(("ktp_cvar.amxx", CVAR_738))
+    err = _reconcile_err(claude_md, monkeypatch, capsys,
+                         _read({**CONSISTENT, "ktp_cvar.amxx": CVAR_738}))
+    assert FLIP in err and "Do not flip" not in err
+
+
+def test_the_et_clock_agrees_with_and_without_a_tz_database(monkeypatch):
+    for iso in ("2026-07-01T06:55:00+00:00", "2026-12-01T07:55:00+00:00"):
+        epoch = dt.datetime.fromisoformat(iso).timestamp()
+        monkeypatch.setattr(wl, "_ET", None)
+        local = wl.et_local(epoch)
+        assert (local.hour, local.minute) == (2, 55)
+
+
+def test_a_failure_with_no_advice_of_its_own_still_says_failed(claude_md):
+    assert wl.closing_lines([], claude_md) == [
+        "FAILED: see the findings above. No row flip clears them."]

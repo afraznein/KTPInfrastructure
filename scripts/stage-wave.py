@@ -59,7 +59,7 @@ holding it true):
      place" must not be indistinguishable.
 
   6. ROW-FLIP GATE. Refuses to stage while an EARLIER wave has already activated
-     and the root `CLAUDE.md` version row still names the build it replaced. The
+     and its version row still names the build it replaced. The
      bump checklist puts that flip after activation, so it depended on someone
      coming back the next morning -- on 2026-09-01 two rows were skipped out of
      one wave and nothing noticed for a day, with the table reading as
@@ -187,7 +187,7 @@ Usage:
   stage-wave.py --preflight-only
   # take a staged wave back off the fleet before its swap
   stage-wave.py --unstage 20261201T221500Z --reason "regression found in review"
-  # inspect intent without connecting
+  # run every read-only gate, stage nothing (it does connect, to read the fleet)
   stage-wave.py -f foo.amxx --dry-run
   # a plugin wave gated on the runner holding the matching TEST-mode build
   stage-wave.py -f compiled/KTPMatchHandler.amxx \
@@ -211,15 +211,12 @@ import importlib.util
 import os
 import posixpath
 import re
-import shutil
 import struct
 import subprocess
 import sys
-import tempfile
 import threading
 import time
 import zlib
-from datetime import datetime, timedelta, timezone
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from typing import NamedTuple, Optional
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -282,16 +279,9 @@ SWAP_WINDOW_ET = ((2, 50), (3, 15))
 _REMOTE_DONE = "__KTP_STAGE_DONE__"
 
 
-def _et_local(epoch):
-    if ledger._ET is not None:
-        return datetime.fromtimestamp(epoch, tz=ledger._ET)
-    utc = datetime.fromtimestamp(epoch, tz=timezone.utc)
-    return utc - timedelta(hours=ledger._et_offset_hours(utc))
-
-
 def in_swap_window(now=None):
     """True between SWAP_WINDOW_ET's bounds, ET, when a stage can race the swap."""
-    local = _et_local(time.time() if now is None else now)
+    local = ledger.et_local(time.time() if now is None else now)
     hm = (local.hour, local.minute)
     return SWAP_WINDOW_ET[0] <= hm < SWAP_WINDOW_ET[1]
 
@@ -473,12 +463,7 @@ def activation_day(now=None):
     """(epoch, weekday name) of the 03:00 ET swap a stage made at `now` activates on."""
     now = time.time() if now is None else now
     epoch = ledger.next_activation(now)
-    if ledger._ET is not None:
-        local = datetime.fromtimestamp(epoch, tz=ledger._ET)
-    else:
-        local = (datetime.fromtimestamp(epoch, tz=timezone.utc)
-                 - timedelta(hours=ledger._et_offset_hours(datetime.fromtimestamp(epoch, tz=timezone.utc))))
-    return epoch, local.strftime("%A")
+    return epoch, ledger.et_local(epoch).strftime("%A")
 
 
 def match_day_activation(now=None):
@@ -1074,8 +1059,9 @@ def dropped_natives(host_keys, artifacts, port_filter=None):
     one of those is seen too. Only a native that some OUTGOING module offered and
     nothing on the instance offers after the swap is reported.
 
-    Every distinct file is downloaded once (cached by md5) and read locally, so
-    the before and after token sets come from one tokenizer.
+    Every distinct file is read once (cached by md5) and parsed here in memory, so
+    the before and after token sets come from one tokenizer and nothing is written
+    to this machine.
 
     Returns (findings, errors): findings as (hk, port, plugin, [(native, module)]),
     errors as (hk, port, name, message). An instance that cannot be read, has no
@@ -1127,8 +1113,7 @@ def dropped_natives(host_keys, artifacts, port_filter=None):
             if rel.endswith(".so") or is_plugin(rel):
                 want.setdefault(md5, (hk, f"/home/{d2f.SERVERS[hk]['user']}/dod-{p}/{KTPAMX_ROOT}/{rel}"))
 
-    tmp = tempfile.mkdtemp(prefix="ktp-dropnat-")
-    fetched = {}
+    tokens, natives = {}, {}
 
     def fetch(hk):
         got, bad = {}, []
@@ -1143,37 +1128,29 @@ def dropped_natives(host_keys, artifacts, port_filter=None):
             sftp = ssh.open_sftp()
             try:
                 for m, path in mine:
-                    local = os.path.join(tmp, m)
                     try:
-                        sftp.get(path, local)
+                        blob = natgate.remote_bytes(sftp, path)
                     except Exception as e:
-                        bad.append((hk, None, posixpath.basename(path), f"download: {e!r}"))
+                        bad.append((hk, None, posixpath.basename(path), f"read: {e!r}"))
                         continue
-                    got[m] = local
+                    if hashlib.md5(blob).hexdigest() != m:
+                        bad.append((None, None, m, "file read does not match its listed md5"))
+                        continue
+                    got[m] = (natgate.tokens_in(blob) | natgate.registered_in(blob),
+                              set(natgate.natives_in(blob)))
             finally:
                 sftp.close()
         finally:
             ssh.close()
         return got, bad
 
-    try:
-        holders = sorted({h for h, _ in want.values()})
-        if holders:
-            with ThreadPoolExecutor(max_workers=len(holders)) as ex:
-                for got, bad in ex.map(fetch, holders):
-                    fetched.update(got)
-                    errors.extend(bad)
-        tokens, natives = {}, {}
-        for m, local in fetched.items():
-            with open(local, "rb") as fh:
-                actual = hashlib.md5(fh.read()).hexdigest()
-            if actual != m:
-                errors.append((None, None, m, "downloaded file does not match its listed md5"))
-                continue
-            tokens[m] = natgate.module_tokens(local) | natgate.registered_natives(local)
-            natives[m] = set(natgate.required_natives(local))
-    finally:
-        shutil.rmtree(tmp, ignore_errors=True)
+    holders = sorted({h for h, _ in want.values()})
+    if holders:
+        with ThreadPoolExecutor(max_workers=len(holders)) as ex:
+            for got, bad in ex.map(fetch, holders):
+                errors.extend(bad)
+                for m, (toks, needs) in got.items():
+                    tokens[m], natives[m] = toks, needs
 
     findings = []
     for hk, p in targets:
@@ -1330,9 +1307,13 @@ def stage(host_keys, artifacts, parallel, port_filter=None):
                                                                 str(e)[:80]))
             except KeyboardInterrupt:
                 if not stop.is_set():
-                    print("\nInterrupted: finishing the instance in progress on each host, then "
-                          "taking back what this wave landed...", file=sys.stderr)
+                    print("\nInterrupted: finishing the instance in progress on each host. If that "
+                          "leaves the wave incomplete, what it landed is taken back.",
+                          file=sys.stderr)
                 stop.set()
+    if stop.is_set() and not any(o.status in d2f.FAIL_STATUSES for o in outcomes):
+        print("\nThe interrupt came too late to stop anything: the WHOLE wave is staged and "
+              "stays staged. Use --unstage to take it back.", file=sys.stderr)
 
     missing = d2f.print_summary(outcomes, artifacts, dry_run=False, expected_instances=targets)
     return outcomes, missing
@@ -1582,11 +1563,11 @@ def main():
                     help="Silence the missing --expect-runner warning (you have decided the runner "
                          "does not need to match this wave).")
     ap.add_argument("--row-version", action="append", default=[], metavar="BASENAME=VERSION",
-                    help="The version this artifact's CLAUDE.md row should read after activation. "
+                    help="The version this artifact's version row should read after activation. "
                          "Recorded in the wave ledger and quoted back if the row goes stale. "
                          "Repeatable; optional (the md5 is the identity either way).")
     ap.add_argument("--allow-unreconciled", action="store_true",
-                    help="Skip the row-flip gate (a previous wave activated and its CLAUDE.md row "
+                    help="Skip the row-flip gate (a previous wave activated and its version row "
                          "is still stale). Fix the row instead -- that clears the gate by itself.")
     ap.add_argument("--emergency", metavar="REASON",
                     help="Operator's named call to stage a wave whose swap lands on a Sunday, "
@@ -1603,7 +1584,10 @@ def main():
     ap.add_argument("--reason", help="Why the wave is being unstaged (with --unstage). Stored "
                                      "on the ledger entry.")
     ap.add_argument("--preflight-only", action="store_true", help="Run the attribution gate and exit.")
-    ap.add_argument("--dry-run", action="store_true", help="Print intent, do not connect to stage.")
+    ap.add_argument("--dry-run", action="store_true",
+                    help="Read-only check: connect, run every gate that reads the fleet, print what "
+                         "would stage, and stop. Nothing is written to the fleet or the wave ledger "
+                         "and no build is saved here. --expect-runner and --pull-live are not run.")
     ap.add_argument("--parallel", type=int, default=5)
     args = ap.parse_args()
     freshness.require_current(
@@ -1672,7 +1656,7 @@ def main():
     # push cannot go out until the last one's row agrees, and flipping the row
     # clears it with no second command to run.
     if not args.allow_unreconciled:
-        gate = ledger.gate()
+        gate = ledger.gate(auto_clear=not args.dry_run)
         stream = sys.stderr if gate.status != "clear" else sys.stdout
         for ln in gate.lines:
             print(ln, file=stream)
@@ -1997,7 +1981,10 @@ def main():
         print(f"WARNING: staged but not runner-checked: {', '.join(unchecked)}\n")
 
     if args.dry_run:
-        print("DRY-RUN: no connection made. Above is what would stage.")
+        print("DRY-RUN: nothing staged and nothing written. The gates above read the fleet; "
+              "run again without --dry-run to stage.")
+        if args.pull_live:
+            print("  --pull-live was not run: no live build was downloaded.")
         return
 
     # ---- Pull the live artifacts before overwriting them ----
@@ -2074,34 +2061,14 @@ def main():
                  f"wave at 03:00 ({why}): {', '.join(will)}. Take it back with --unstage, or "
                  "finish the stage. ***")
 
-    print("\nMode-matching .new permissions to the live files...")
-    mm_err = mode_match(host_keys, artifacts, port_filter)
-    if mm_err:
-        for hk, e in mm_err.items():
-            print(f"  [{hk}] mode-match error: {e}", file=sys.stderr)
-        print("  (files ARE staged + md5-correct; only the chmod pass hit an error -- verify perms.)")
-    else:
-        print("  done.")
-
-    print("\nWriting each instance's staged manifest (the nightly swap checks every .new against it)...")
-    unwritten, man_err = write_manifests(host_keys, artifacts, port_filter)
-    for hk, e in man_err.items():
-        print(f"  [{hk}] manifest error: {e}", file=sys.stderr)
-    if unwritten:
-        print(f"  WARNING: no manifest line on {len(unwritten)} instance(s): "
-              f"{', '.join(f'{hk}:{p}' for hk, p in unwritten)}", file=sys.stderr)
-        print("  Those .new files are staged and md5-correct; the swap takes them unchecked "
-              "and logs that it did.", file=sys.stderr)
-    else:
-        print("  done.")
-
     # ---- Record the intent, so the row flip has something to be gated against ----
     # Written after the stage succeeds: a wave that did not land has no row to
-    # flip, and a ledger entry for it would block the next stage over nothing.
+    # flip. Written before the steps below, so an interrupt there cannot leave a
+    # staged wave that the ledger does not know about.
     try:
         ledger_path = record()
         print(f"\nWave recorded: {ledger_path}")
-    except Exception as ex:
+    except (Exception, KeyboardInterrupt) as ex:
         print(f"\nWARNING: could not record the wave for the row-flip gate: {ex!r}", file=sys.stderr)
         print("  The stage is fine; only the morning-after gate is unarmed. Record it by hand:",
               file=sys.stderr)
@@ -2110,6 +2077,32 @@ def main():
         # line that drops it loses the field permanently.
         print("  " + hand_record_command(artifacts, bases, host_keys, targets,
                                          port_filter is not None), file=sys.stderr)
+
+    try:
+        print("\nMode-matching .new permissions to the live files...")
+        mm_err = mode_match(host_keys, artifacts, port_filter)
+        if mm_err:
+            for hk, e in mm_err.items():
+                print(f"  [{hk}] mode-match error: {e}", file=sys.stderr)
+            print("  (files ARE staged + md5-correct; only the chmod pass hit an error -- verify perms.)")
+        else:
+            print("  done.")
+
+        print("\nWriting each instance's staged manifest (the nightly swap checks every .new against it)...")
+        unwritten, man_err = write_manifests(host_keys, artifacts, port_filter)
+        for hk, e in man_err.items():
+            print(f"  [{hk}] manifest error: {e}", file=sys.stderr)
+        if unwritten:
+            print(f"  WARNING: no manifest line on {len(unwritten)} instance(s): "
+                  f"{', '.join(f'{hk}:{p}' for hk, p in unwritten)}", file=sys.stderr)
+            print("  Those .new files are staged and md5-correct; the swap takes them unchecked "
+                  "and logs that it did.", file=sys.stderr)
+        else:
+            print("  done.")
+    except KeyboardInterrupt:
+        sys.exit("\n*** INTERRUPTED after the stage. The wave IS staged and activates at the next "
+                 "03:00 ET swap; its permissions and staged manifests may be incomplete, and the "
+                 "swap takes a file with no manifest line unchecked. --unstage takes it back. ***")
 
     # ---- Next-step hint ----
     is_module = any(a.remote_dir.endswith(("dlls", "modules")) for a in artifacts)
@@ -2124,10 +2117,12 @@ def main():
     for line in morning_after_commands():
         print(line)
     if is_module or is_engine:
-        print("  + re-sync the tier-2 runner STACK (module/engine changed) -- see the runner note in CLAUDE.md.")
+        print("  + re-sync the tier-2 runner STACK (module/engine changed) -- see scripts/README.md, "
+              "sync-runner-stack.py.")
     if is_plugin:
-        print("  + if this wave includes a plugin with a KTP_TEST_MODE runner build (KTPMatchHandler;")
-        print("    also KTPPracticeMode / KTPHudObserver), restage that plugin's TEST-mode binary to")
+        testmode = ", ".join(sorted(p.removesuffix(".amxx") for p in RUNNER_TESTMODE_PLUGINS))
+        print("  + if this wave includes a plugin with a KTP_TEST_MODE runner build")
+        print(f"    ({testmode}), restage that plugin's TEST-mode binary to")
         print("    the tier-2 runner + bump its pin (e.g. EXPECTED_KTPMATCHHANDLER_VERSION). Others need nothing.")
     print("=" * 70)
 

@@ -69,9 +69,9 @@ must not look like a run that found nothing wrong:
      and already documented as 3 in the deploy ledger's verify leg
   4  refused before starting: a required credential is not configured
 
-The credential is $KTP_FLEET_SSH_PASSWORD (a password; $KTP_FLEET_SSH_KEY is
-not read here), plus $KTP_RCON_PASSWORD for --check-runtime.
-scripts/run-fleet-script.py supplies the first from ktp_hosts.
+The credential is $KTP_FLEET_SSH_KEY (a per-person key, with no fallback) if set,
+else $KTP_FLEET_SSH_PASSWORD, plus $KTP_RCON_PASSWORD for --check-runtime.
+scripts/run-fleet-script.py supplies the passwords from ktp_hosts.
 """
 
 from __future__ import annotations
@@ -136,7 +136,10 @@ CREDENTIALS = {
 # SSH one. Empty here means nothing has resolved them yet, and every path that
 # needs one raises rather than connecting.
 GAME_PASS = ""
+GAME_KEY = ""
 RCON_PASS = ""
+
+SSH_KEY_LABEL = "fleet SSH key file"
 
 
 def _lookup_secret(env_var: str, dotfile: str) -> str:
@@ -165,12 +168,18 @@ def resolve_credentials(need_rcon: bool) -> list[str]:
     second credential after supplying the first is another round trip against a
     fleet already waiting on a verdict.
     """
-    global GAME_PASS, RCON_PASS
-    required = ["fleet SSH password"]
-    if need_rcon:
-        required.append("rcon password")
+    global GAME_PASS, GAME_KEY, RCON_PASS
     found: dict[str, str] = {}
     missing: list[str] = []
+    # A configured key replaces the password outright. Falling back to it would
+    # let a revoked key keep working and hide whose run this was.
+    GAME_KEY = os.path.expanduser(os.environ.get("KTP_FLEET_SSH_KEY", "").strip())
+    required = [] if GAME_KEY else ["fleet SSH password"]
+    if GAME_KEY and not os.path.isfile(GAME_KEY):
+        missing.append(SSH_KEY_LABEL)
+        GAME_KEY = ""
+    if need_rcon:
+        required.append("rcon password")
     for label in required:
         val = _lookup_secret(*CREDENTIALS[label])
         if val:
@@ -218,14 +227,18 @@ def ssh_connect(host: str, user: str = GAME_USER, password: Optional[str] = None
     """
     if password is None:
         password = GAME_PASS
-    if not password:
-        raise RuntimeError("fleet SSH password not resolved — resolve_credentials() "
+    if GAME_KEY:
+        auth = {"key_filename": GAME_KEY, "allow_agent": False, "look_for_keys": False}
+    elif password:
+        auth = {"password": password}
+    else:
+        raise RuntimeError("fleet SSH credential not resolved — resolve_credentials() "
                            "must run before any host is contacted")
     for attempt in range(retries):
         try:
             ssh = paramiko.SSHClient()
             ssh.set_missing_host_key_policy(pinned_host_key_policy())
-            ssh.connect(host, username=user, password=password, timeout=15)
+            ssh.connect(host, username=user, timeout=15, **auth)
             return ssh
         except Exception as e:
             if attempt == retries - 1:
@@ -745,14 +758,14 @@ def main() -> int:
         print("[verify-deploy] REFUSING TO RUN — NO HOST WAS CONTACTED AND NO "
               "VERDICT WAS REACHED.", file=sys.stderr)
         for label in missing:
+            if label == SSH_KEY_LABEL:
+                print("[verify-deploy]   $KTP_FLEET_SSH_KEY names a file that does not "
+                      "exist, and a configured key has no password fallback",
+                      file=sys.stderr)
+                continue
             env_var, dotfile = CREDENTIALS[label]
             print(f"[verify-deploy]   missing {label}: set ${env_var} or write it "
                   f"to {dotfile}", file=sys.stderr)
-        if os.environ.get("KTP_FLEET_SSH_KEY", "").strip():
-            print("[verify-deploy]   $KTP_FLEET_SSH_KEY is set and this script does "
-                  "not read it — it authenticates with a password, and "
-                  "run-fleet-script.py stops importing one once a key is present.",
-                  file=sys.stderr)
         print(f"[verify-deploy] exit {EXIT_NO_CREDENTIAL} — this is NOT a green "
               "fleet. scripts/run-fleet-script.py supplies the SSH password from "
               "ktp_hosts.", file=sys.stderr)
