@@ -20,6 +20,9 @@ late Steam link be re-derived from staged rows instead of another trip here.
 A timer run with nothing new still POSTs an empty `matches` list: the site's
 ingest-health alert ages from the last clean run, so silence would page.
 
+A match counts as sent only when the site's reply names it as stored. One the
+site refused is tried again later, further apart each time.
+
 Config: /etc/ktp/stats-export.conf (mode 600), or the environment.
     STATS_INGEST_URL     https://ktpleague.gg/api/internal/stats-ingest
     STATS_INGEST_SECRET  shared secret, matches Vercel's env of the same name
@@ -30,13 +33,16 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import http.client
 import json
 import os
 import subprocess
 import sys
+import time
 import urllib.error
 import urllib.request
 from datetime import datetime, timedelta, timezone
+from typing import NamedTuple
 
 CONF = "/etc/ktp/stats-export.conf"
 DB_NAME = "hlstatsx"
@@ -54,6 +60,19 @@ OFFICIAL_MATCH_TYPES = (0, 4)
 # whose stats are still being corrected is re-sent and a settled one is not.
 STATE_PATH = os.environ.get(
     "STATS_EXPORT_STATE", "/var/lib/ktp-stats-export/sent.json")
+
+# A refused match is retried on the next two ticks, since most refusals are a
+# database blip, then at doubling gaps. A changed payload is sent at once.
+RETRY_FREE_ATTEMPTS = 2
+RETRY_BASE_SECONDS = 20 * 60
+RETRY_CAP_SECONDS = 12 * 3600
+# For a payload the site says it will never take (`retryable: false`).
+FINAL_RETRY_SECONDS = 24 * 3600
+REFUSED_KEEP_SECONDS = 30 * 86400
+
+# Well above a full batch's report. A longer body is cut, fails to parse and is
+# treated as no answer.
+MAX_REPLY_BYTES = 4 * 1024 * 1024
 
 # The two DoD objective actions. ⚠️ DoD writes `dod_control_point` /
 # `dod_capture_area` -- grepping for CS's `Captured` returns 0 against millions
@@ -549,7 +568,12 @@ def build_match(db: Db, m: dict, quiet: bool) -> dict | None:
     }
 
 
-def post(url: str, secret: str, payload: dict, quiet: bool) -> bool:
+class PostResult(NamedTuple):
+    ok: bool    # a 2xx, fully read
+    body: str   # the reply, also on an HTTP error: a 500 carries the report too
+
+
+def post(url: str, secret: str, payload: dict, quiet: bool) -> PostResult:
     body = json.dumps(payload).encode("utf-8")
     req = urllib.request.Request(
         url,
@@ -559,18 +583,64 @@ def post(url: str, secret: str, payload: dict, quiet: bool) -> bool:
     )
     try:
         with urllib.request.urlopen(req, timeout=60) as resp:
-            log(f"  -> {resp.status} {resp.read(400).decode('utf-8', 'replace')}",
-                quiet=quiet)
-            return True
+            reply = resp.read(MAX_REPLY_BYTES).decode("utf-8", "replace")
+            log(f"  -> {resp.status} {reply[:400]}", quiet=quiet)
+            return PostResult(True, reply)
     except urllib.error.HTTPError as exc:
         # Print the body: the endpoint names the failing fields deliberately,
         # and a bare status against an unattended exporter is indistinguishable
         # from the site being down.
-        detail = exc.read(800).decode("utf-8", "replace")
-        print(f"  !! HTTP {exc.code}: {detail}", file=sys.stderr)
-    except (urllib.error.URLError, TimeoutError) as exc:
+        try:
+            reply = exc.read(MAX_REPLY_BYTES).decode("utf-8", "replace")
+        except (OSError, http.client.HTTPException) as read_exc:
+            reply = ""
+            print(f"  !! reply not readable: {read_exc}", file=sys.stderr)
+        print(f"  !! HTTP {exc.code}: {reply[:800]}", file=sys.stderr)
+        return PostResult(False, reply)
+    except (OSError, http.client.HTTPException) as exc:
         print(f"  !! {exc}", file=sys.stderr)
-    return False
+    return PostResult(False, "")
+
+
+class Verdict(NamedTuple):
+    stored: set[str]            # safe to record as sent
+    refused: dict[str, tuple]   # id -> (reason, final)
+    unanswered: list[str]       # the reply does not say; send again
+
+
+def read_verdict(chunk: list[dict], reply: str) -> Verdict:
+    """What the site did with each match, from its reply.
+
+    `final` is the site's `retryable: false`. A site that does not send the
+    field yet leaves it False, so its refusals are retried at growing gaps.
+    """
+    asked = [b["gameMatchId"] for b in chunk]
+    try:
+        report = json.loads(reply)
+    except ValueError:
+        report = None
+    results = report.get("matches") if isinstance(report, dict) else None
+    if not isinstance(results, list):
+        return Verdict(set(), {}, asked)
+
+    stored: set[str] = set()
+    refused: dict[str, tuple] = {}
+    for item in results:
+        if not isinstance(item, dict) or item.get("gameMatchId") not in asked:
+            continue
+        mid = item["gameMatchId"]
+        if item.get("result") == "rejected":
+            refused[mid] = (str(item.get("reason") or "no reason given"),
+                            item.get("retryable") is False)
+        elif item.get("result") in ("staged", "unchanged"):
+            stored.add(mid)
+    stored -= refused.keys()
+    # Staged, but a later step failed on the site. Sending the chunk again is
+    # what makes a site without an idle pass redo that step.
+    if report.get("correlationError"):
+        stored = set()
+    return Verdict(stored, refused,
+                   [m for m in asked if m not in stored and m not in refused])
 
 
 def skips_sent_state(args) -> bool:
@@ -604,9 +674,9 @@ def heartbeat(args, conf: dict) -> int:
     if not sends_heartbeat(args):
         return 0
     log("POST heartbeat (0 matches)", quiet=args.quiet)
-    ok = post(conf["STATS_INGEST_URL"], conf["STATS_INGEST_SECRET"],
-              build_payload([]), args.quiet)
-    return 0 if ok else 1
+    result = post(conf["STATS_INGEST_URL"], conf["STATS_INGEST_SECRET"],
+                  build_payload([]), args.quiet)
+    return 0 if result.ok else 1
 
 
 def build_payload(chunk: list[dict], *, rederive: bool = False) -> dict:
@@ -631,26 +701,64 @@ def payload_digest(built: dict) -> str:
         built, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()
 
 
-def load_sent() -> dict[str, str]:
+def _load_state(path: str) -> dict:
     try:
-        with open(STATE_PATH, encoding="utf-8") as fh:
+        with open(path, encoding="utf-8") as fh:
             state = json.load(fh)
     except (FileNotFoundError, ValueError):
         return {}
     return state if isinstance(state, dict) else {}
 
 
+def _save_state(path: str, state: dict) -> None:
+    try:
+        os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+        tmp = f"{path}.tmp"
+        with open(tmp, "w", encoding="utf-8") as fh:
+            json.dump(state, fh, indent=1, sort_keys=True)
+        os.replace(tmp, path)
+    except OSError as exc:
+        print(f"warning: could not write {path}: {exc}", file=sys.stderr)
+
+
+def load_sent() -> dict[str, str]:
+    return _load_state(STATE_PATH)
+
+
 def save_sent(sent: dict[str, str]) -> None:
     """Best effort. Losing this costs a redundant POST, never a missing match,
     so a read-only state directory must not fail the export."""
-    try:
-        os.makedirs(os.path.dirname(STATE_PATH) or ".", exist_ok=True)
-        tmp = f"{STATE_PATH}.tmp"
-        with open(tmp, "w", encoding="utf-8") as fh:
-            json.dump(sent, fh, indent=1, sort_keys=True)
-        os.replace(tmp, STATE_PATH)
-    except OSError as exc:
-        print(f"warning: could not write {STATE_PATH}: {exc}", file=sys.stderr)
+    _save_state(STATE_PATH, sent)
+
+
+def refused_path() -> str:
+    """Beside sent.json, not inside it, so an older exporter still reads that."""
+    return os.path.join(os.path.dirname(STATE_PATH), "refused.json")
+
+
+def load_refused(now: float) -> dict[str, dict]:
+    """Refusals by match id. A malformed or old entry is dropped, which costs
+    one early retry."""
+    return {
+        mid: e for mid, e in _load_state(refused_path()).items()
+        if isinstance(e, dict) and isinstance(e.get("digest"), str)
+        and isinstance(e.get("attempts"), int)
+        and isinstance(e.get("next"), (int, float))
+        and now - e["next"] < REFUSED_KEEP_SECONDS
+    }
+
+
+def retry_delay(attempts: int, final: bool) -> int:
+    if final:
+        return FINAL_RETRY_SECONDS
+    if attempts <= RETRY_FREE_ATTEMPTS:
+        return 0
+    doublings = min(attempts - RETRY_FREE_ATTEMPTS - 1, 10)
+    return min(RETRY_BASE_SECONDS * 2 ** doublings, RETRY_CAP_SECONDS)
+
+
+def is_waiting(entry: dict | None, digest: str, now: float) -> bool:
+    return entry is not None and entry["digest"] == digest and now < entry["next"]
 
 
 def main() -> int:
@@ -721,16 +829,25 @@ def main() -> int:
     # same settled payload is POSTed on every tick -- the endpoint answers
     # "unchanged" and nothing is learned. Re-send only what actually changed.
     skip_state = skips_sent_state(args)
+    now = time.time()
     sent = {} if skip_state else load_sent()
+    refused = {} if skip_state else load_refused(now)
     digests = {b["gameMatchId"]: payload_digest(b) for b in built}
-    fresh = [b for b in built
-             if sent.get(b["gameMatchId"]) != digests[b["gameMatchId"]]]
-    if not fresh:
-        log(f"nothing new to export ({len(built)} already sent unchanged)",
+    unsent = [b for b in built
+              if sent.get(b["gameMatchId"]) != digests[b["gameMatchId"]]]
+    fresh = [b for b in unsent
+             if not is_waiting(refused.get(b["gameMatchId"]),
+                               digests[b["gameMatchId"]], now)]
+    waiting = len(unsent) - len(fresh)
+    if waiting:
+        log(f"{waiting} refused by the site, waiting to retry",
             quiet=args.quiet)
+    if not fresh:
+        log(f"nothing new to export ({len(built) - waiting} already sent "
+            "unchanged)", quiet=args.quiet)
         return heartbeat(args, conf)
     if len(fresh) != len(built):
-        log(f"{len(fresh)} new or changed, {len(built) - len(fresh)} unchanged",
+        log(f"{len(fresh)} to send, {len(built) - len(unsent)} unchanged",
             quiet=args.quiet)
     built = fresh
 
@@ -745,16 +862,39 @@ def main() -> int:
         chunk = built[i:i + BATCH]
         log(f"POST {len(chunk)} match(es)", quiet=args.quiet)
         payload = build_payload(chunk, rederive=args.rederive)
-        if post(conf["STATS_INGEST_URL"], conf["STATS_INGEST_SECRET"],
-                payload, args.quiet):
-            # Per chunk, not per run: a later chunk failing must not discard
-            # the record of an earlier one the site already accepted.
-            for b in chunk:
-                sent[b["gameMatchId"]] = digests[b["gameMatchId"]]
-        else:
+        # Forgotten before the post: a refusal or a lost reply can leave the site
+        # part-way through this version, so the older one is not stored either.
+        for b in chunk:
+            sent.pop(b["gameMatchId"], None)
+        result = post(conf["STATS_INGEST_URL"], conf["STATS_INGEST_SECRET"],
+                      payload, args.quiet)
+        verdict = read_verdict(chunk, result.body)
+        if not result.ok:
             ok = False
+        elif verdict.unanswered:
+            print(f"  !! the reply does not account for "
+                  f"{len(verdict.unanswered)} match(es); they will be sent again",
+                  file=sys.stderr)
+            ok = False
+        for mid in verdict.stored:
+            sent[mid] = digests[mid]
+            refused.pop(mid, None)
+        for mid, (reason, final) in verdict.refused.items():
+            seen = refused.get(mid)
+            repeat = seen is not None and seen["digest"] == digests[mid]
+            attempts = seen["attempts"] + 1 if repeat else 1
+            refused[mid] = {"digest": digests[mid], "attempts": attempts,
+                            "next": now + retry_delay(attempts, final)}
+            print(f"  !! refused {mid} (attempt {attempts}"
+                  f"{', will not change on retry' if final else ''}): {reason}",
+                  file=sys.stderr)
+            # A final refusal fails the unit once per payload. Repeating it
+            # would alert on something no retry can fix.
+            if not (final and repeat):
+                ok = False
     if not skip_state:
         save_sent(sent)
+        _save_state(refused_path(), refused)
 
     # Non-zero on failure so the systemd OnFailure wiring carries it to Discord.
     # An exporter that fails silently is the same defect as the stats it exists
