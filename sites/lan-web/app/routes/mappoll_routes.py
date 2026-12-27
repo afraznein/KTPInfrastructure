@@ -30,6 +30,12 @@ def _group_rounds() -> int:
     return sched.group_rounds(n if sched.field_ok(n) else 10)
 
 
+def every_map_played() -> bool:
+    """The group stage plays the whole pool, so there is no map to skip."""
+    pool = mapskip.pool_maps()
+    return bool(pool) and _group_rounds() >= len(pool)
+
+
 def _ballot_page(request: Request, ident: dict, current, error: str = "", code: int = 200):
     ctx = common.base_ctx(request, "mapskip")
     ctx.update(
@@ -58,7 +64,7 @@ async def mappoll_submit(request: Request):
     _require_field_team(ident)
     form = await request.form()
     skip_map = (form.get("skip_map") or "").strip()
-    if _group_rounds() >= len(mapskip.pool_maps()):
+    if every_map_played():
         return _ballot_page(request, ident, None, "Every map in the pool is played, so there is "
                             "no map to skip.", 400)
     if skip_map not in mapskip.pool_maps():
@@ -101,6 +107,7 @@ def mapskip_page(request: Request):
         total=sum(counts.values()) if show_results else 0,
         poll_open=poll_open,
         locked=mapskip.locked_skip_map(),
+        every_map_played=every_map_played(),
         show_results=show_results,
         published=published,
         is_admin=auth.is_admin(request),

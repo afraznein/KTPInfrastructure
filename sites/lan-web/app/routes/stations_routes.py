@@ -16,6 +16,17 @@ STATUSES = ("idle", "live", "done")
 
 @router.get("/stations", name="stations")
 def stations_page(request: Request):
+    return _stations_view(request)
+
+
+def _refuse(request: Request, error: str, form) -> object:
+    """The page again with the refused form as it was typed; nothing was saved."""
+    typed = {k: common.typed(v, 255) for k, v in form.items() if isinstance(v, str)}
+    return _stations_view(request, echo=dict(typed, error=error, act=request.url.path.rsplit("/", 1)[-1],
+                                             kind=request.url.path.rsplit("/", 2)[-2]), code=400)
+
+
+def _stations_view(request: Request, echo: dict | None = None, ask: dict | None = None, code: int = 200):
     ctx = common.base_ctx(request, "stations")
     held = common.held_page(request, ctx, "Servers", "The server board")
     if held:
@@ -30,19 +41,44 @@ def stations_page(request: Request):
     for place, row in enumerate(rows, 1):
         row["number"] = stations.number(row, place)
         row["match"] = on.get(row["number"])
+    streams = db.query_all("SELECT * FROM lan_streams WHERE edition=%s "
+                           "ORDER BY live DESC, sort_order, id", (edition(),))
+    if echo and echo["act"] == "edit":
+        mine = rows if echo["kind"] == "station" else streams
+        for row in mine:
+            if str(row["id"]) == echo.get(f"{echo['kind']}_id"):
+                row.update({k: v for k, v in echo.items() if k in row and k != "id"}, typed=True)
     ctx.update(
+        echo=echo, ask=ask,
+        typed_new={k: echo if echo and echo["act"] == "add" and echo["kind"] == k else {}
+                   for k in ("station", "stream")},
         stations=rows,
         statuses=STATUSES,
-        streams=db.query_all("SELECT * FROM lan_streams WHERE edition=%s "
-                             "ORDER BY live DESC, sort_order, id", (edition(),)),
+        streams=streams,
         logged_in=ctx["session_user"] is not None,
         is_admin=auth.is_admin(request),
         preview=seeding.get_setting("preview_banner") == "1",
         feed_servers=[f["server"] for f in public.watch_feeds()],
         pinned_server=public.pinned_server(),
-        auto_refresh=30,  # projector/spectator board — refresh for non-admins
+        auto_refresh=None if echo or ask else 30,  # projector/spectator board — refresh for non-admins
     )
-    return templates.TemplateResponse(request, "stations.html", ctx)
+    return templates.TemplateResponse(request, "stations.html", ctx, status_code=code)
+
+
+def _bad_order(f) -> str:
+    raw = (f.get("sort_order") or "").strip()
+    return "Order must be a whole number, like 1." if raw and parse.as_int(raw) is None else ""
+
+
+def _same_name(request: Request, f, label: str, but: int = 0) -> dict | None:
+    """The question a second server of the same name raises, unless already answered."""
+    if f.get("confirmed"):
+        return None
+    if not db.query_one("SELECT id FROM lan_stations WHERE edition=%s AND LOWER(label)=LOWER(%s) AND id<>%s",
+                        (edition(), label, but)):
+        return None
+    return common.ask(f"There is already a server called {label}. Players would see two with the same name.",
+                      "Save it with that name anyway", request.url.path, request.url_for("stations"), dict(f))
 
 
 def _fields(f):
@@ -60,9 +96,15 @@ def _fields(f):
 @router.post("/admin/station/add", name="station_add")
 async def station_add(request: Request):
     auth.require_admin(request)
-    label, connect, password, now_playing, status, sort_order = _fields(await request.form())
+    f = await request.form()
+    label, connect, password, now_playing, status, sort_order = _fields(f)
     if not label:
         raise HTTPException(400, "Give the server a name.")
+    if _bad_order(f):
+        return _refuse(request, _bad_order(f), f)
+    twin = _same_name(request, f, label)
+    if twin:
+        return _stations_view(request, ask=twin, code=409)
     new = db.execute_all([
         ("INSERT INTO lan_stations (edition, label, connect, password, now_playing, status, "
          "sort_order) VALUES (%s,%s,%s,%s,%s,%s,%s)",
@@ -87,6 +129,12 @@ async def station_edit(request: Request):
                          (sid, edition()))
     if prior is None:  # nothing to edit; a row would assert a change that never happened
         return common.done(request, "stations", "That server is not on the list any more. Nothing changed.", ok=False)
+    if _bad_order(f):
+        return _refuse(request, _bad_order(f), f)
+    # Only a new name is asked about: a round change saves this form with the name untouched.
+    twin = _same_name(request, f, label, sid) if label != prior["label"] else None
+    if twin:
+        return _stations_view(request, ask=twin, code=409)
     # The password is left out of both notes: the audit log is wider than the station page.
     db.execute_all([
         ("UPDATE lan_stations SET label=%s, connect=%s, password=%s, now_playing=%s, status=%s, "
@@ -120,6 +168,12 @@ async def station_delete(request: Request):
 
 
 # ── caster / stream links ────────────────────────────────────────────────
+def _stream_problem(f, url: str) -> str:
+    if not url.lower().startswith(("https://", "http://")):
+        return "A stream link must start with https://."
+    return _bad_order(f)
+
+
 def _stream_fields(f):
     return (
         (f.get("label") or "").strip()[:80],
@@ -133,9 +187,12 @@ def _stream_fields(f):
 @router.post("/admin/stream/add", name="stream_add")
 async def stream_add(request: Request):
     auth.require_admin(request)
-    label, url, caster, live, order = _stream_fields(await request.form())
+    f = await request.form()
+    label, url, caster, live, order = _stream_fields(f)
     if not label or not url:
         raise HTTPException(400, "Give the stream a name and a link.")
+    if _stream_problem(f, url):
+        return _refuse(request, _stream_problem(f, url), f)
     db.execute(
         "INSERT INTO lan_streams (edition, label, url, caster, live, sort_order) "
         "VALUES (%s,%s,%s,%s,%s,%s)",
@@ -154,6 +211,8 @@ async def stream_edit(request: Request):
     label, url, caster, live, order = _stream_fields(f)
     if not label or not url:
         raise HTTPException(400, "Give the stream a name and a link.")
+    if _stream_problem(f, url):
+        return _refuse(request, _stream_problem(f, url), f)
     db.execute(
         "UPDATE lan_streams SET label=%s, url=%s, caster=%s, live=%s, sort_order=%s "
         "WHERE id=%s AND edition=%s",

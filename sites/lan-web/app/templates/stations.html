@@ -10,6 +10,7 @@
       <h1 class="chapter-title">Servers</h1>
     </header>
     <div class="chapter-body">
+      {% if echo and echo.error %}<p role="alert" class="ev-result ev-result--stay ev-result--error"><strong>Not saved.</strong> {{ echo.error }}</p>{% endif %}
       <p class="ev-state-line">
         {%- if stations %}{{ stations|length }} server{{ '' if stations|length == 1 else 's' }}. {{ n_live }} live, {{ n_idle }} idle{% if n_done %}, {{ n_done }} done{% endif %}.
         {%- else %}No servers yet. Add the first one below.{% endif %}</p>
@@ -29,7 +30,7 @@
           </div>
           <button type="submit" class="btn btn--outline btn--sm">Save</button>
         </div>
-        <details class="sv-details">
+        <details class="sv-details"{% if s.typed %} open{% endif %}>
           <summary>Edit details{% if s.connect %} <span class="sv-connect">connect {{ s.connect }}</span>{% endif %}</summary>
           <div class="sv-grid">
             <div class="field"><label for="sv-label-{{ s.id }}">Name</label>
@@ -50,21 +51,22 @@
       </form>
       {% endfor %}
 
-      <details class="sv-add"{% if not stations %} open{% endif %}>
+      {% set new = typed_new.station %}
+      <details class="sv-add"{% if new or not stations %} open{% endif %}>
         <summary>Add a server</summary>
         <form method="post" action="{{ url_for('station_add') }}" class="sv-grid">
           <div class="field"><label for="sv-add-label">Name</label>
-            <input id="sv-add-label" name="label" placeholder="Server 1" required></div>
+            <input id="sv-add-label" name="label" value="{{ new.label or '' }}" placeholder="Server 1" required></div>
           <div class="field"><label for="sv-add-connect">Connect</label>
-            <input id="sv-add-connect" name="connect" placeholder="ip:port"></div>
+            <input id="sv-add-connect" name="connect" value="{{ new.connect or '' }}" placeholder="ip:port"></div>
           <div class="field"><label for="sv-add-pw">Password</label>
-            <input id="sv-add-pw" name="password"></div>
+            <input id="sv-add-pw" name="password" value="{{ new.password or '' }}"></div>
           <div class="field"><label for="sv-add-now">Now playing</label>
-            <input id="sv-add-now" name="now_playing"></div>
+            <input id="sv-add-now" name="now_playing" value="{{ new.now_playing or '' }}"></div>
           <div class="field"><label for="sv-add-status">Status</label>
-            <select id="sv-add-status" name="status">{% for st in statuses %}<option value="{{ st }}">{{ st }}</option>{% endfor %}</select></div>
+            <select id="sv-add-status" name="status">{% for st in statuses %}<option value="{{ st }}"{{ ' selected' if new.status == st }}>{{ st }}</option>{% endfor %}</select></div>
           <div class="field"><label for="sv-add-order">Order</label>
-            <input id="sv-add-order" name="sort_order" type="number" value="0"></div>
+            <input id="sv-add-order" name="sort_order" value="{{ new.sort_order or '0' }}" type="number"></div>
           <div class="ev-row"><button type="submit" class="btn btn--outline btn--sm">Add server</button></div>
         </form>
       </details>
@@ -103,21 +105,22 @@
       {% else %}
       <p class="ev-empty">No streams yet.</p>
       {% endfor %}
-      <details class="sv-add">
+      {% set new = typed_new.stream %}
+      <details class="sv-add"{% if new %} open{% endif %}>
         <summary>Add a stream</summary>
         <form method="post" action="{{ url_for('stream_add') }}">
           <div class="sv-grid">
             <div class="field"><label for="st-add-label">Name</label>
-              <input id="st-add-label" name="label" placeholder="Main stage" required></div>
+              <input id="st-add-label" name="label" value="{{ new.label or '' }}" placeholder="Main stage" required></div>
             <div class="field"><label for="st-add-url">Link</label>
-              <input id="st-add-url" name="url" placeholder="https://twitch.tv/…" required></div>
+              <input id="st-add-url" name="url" value="{{ new.url or '' }}" placeholder="https://twitch.tv/…" required></div>
             <div class="field"><label for="st-add-caster">Caster</label>
-              <input id="st-add-caster" name="caster"></div>
+              <input id="st-add-caster" name="caster" value="{{ new.caster or '' }}"></div>
             <div class="field"><label for="st-add-order">Order</label>
-              <input id="st-add-order" name="sort_order" type="number" value="0"></div>
+              <input id="st-add-order" name="sort_order" value="{{ new.sort_order or '0' }}" type="number"></div>
           </div>
           <div class="ev-row">
-            <label class="sv-check"><input type="checkbox" name="live"> Live now</label>
+            <label class="sv-check"><input type="checkbox" name="live"{{ ' checked' if new.live }}> Live now</label>
             <button type="submit" class="btn btn--outline btn--sm">Add stream</button>
           </div>
         </form>

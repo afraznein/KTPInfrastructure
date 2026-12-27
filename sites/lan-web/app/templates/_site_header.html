@@ -14,11 +14,11 @@
 {%- set _early = open_early if (not _static and not _drawn and open_early is defined) else [] -%}
 {%- if _primary == 'briefing' %}{% set _primary = 'home' %}{% endif -%}
 {%- if request.url.path.startswith('/admin') %}{% set _primary = 'admin' %}{% endif -%}
-{#- Every edition, newest first; the first is the one lan-web's pages belong to. -#}
-{%- set _editions = editions if editions is defined else [
-      ('', 'Philly 2027', 'philly-2027'),
+{#- Every edition, newest first; the first is the one lan-web's pages belong to,
+    named as staff named it. -#}
+{%- set _editions = editions if editions is defined else [('', edition_name(), edition_key())] + [
       ('2026/', 'Philly 2026', 'philly-2026'),
-      ('2025/', 'Philly 2025', 'philly-2025')] -%}
+      ('2025/', 'Philly 2025', 'philly-2025')]|rejectattr(2, 'equalto', edition_key())|list -%}
 {%- set _edition_here = edition_page if edition_page is defined else _editions[0][2] -%}
 {#- The event-weekend pages hold only an earlier event's results until this
     edition's schedule is drawn, so nobody sees them before then, staff included;

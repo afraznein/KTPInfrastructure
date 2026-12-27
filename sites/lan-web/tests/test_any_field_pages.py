@@ -48,7 +48,7 @@ def test_schedule_and_playoffs_carry_one_head(client, fake_db, path, tab):
     _field(fake_db, 10)
     html = client.get(path).text
     main = html.split("<main", 1)[1]
-    assert re.findall(r"<h1[^>]*>([^<]+)</h1>", main) == ["Schedule"]
+    assert re.findall(r"<h1[^>]*>([^<]+)</h1>", main) == ["Playoffs" if path == "/bracket" else "Schedule"]
     assert re.search(r'<a href="[^"]+" aria-current="page">' + tab + "</a>", main)
     assert main.count("pending-note") <= 1
 

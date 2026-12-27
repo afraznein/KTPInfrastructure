@@ -52,6 +52,8 @@
               <style nonce="{{ csp_nonce(request) }}">.awd-w{{ w }} { width:{{ w }}px !important; }</style>
             </div>
             {% endfor %}
+            {% set tied = a.results|selectattr('votes', 'equalto', top)|map(attribute='label')|list %}
+            {% if not a.is_open and tied|length > 1 %}<p class="u-fs13 u-mt4"><strong>Tied: {{ tied|join(', ') }}.</strong> Staff decide.</p>{% endif %}
             <p class="u-fs12 u-faint u-mt4">{{ a.total }} vote{{ '' if a.total == 1 else 's' }} cast{% if not a.is_open %} · final{% endif %}.</p>
           {% else %}
           <p class="u-fs13 u-faint">No votes yet.</p>

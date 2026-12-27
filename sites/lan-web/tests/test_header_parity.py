@@ -30,7 +30,8 @@ def dist(tmp_path_factory):
 @pytest.fixture
 def lan_page(client, fake_db, monkeypatch):
     monkeypatch.setattr(config, "settings",
-                        dataclasses.replace(config.settings, registration_enabled=True))
+                        dataclasses.replace(config.settings, registration_enabled=True,
+                                            edition="philly-2027"))
     fake_db.add("FROM lan_settings", None)
     # Undrawn, as the static pages always are: the event pages join the Event menu
     # only on lan-web, once the schedule is drawn.

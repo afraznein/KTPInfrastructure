@@ -3,6 +3,7 @@
 Every changed value is written with its staff-log row in one transaction, and
 a save that changes nothing writes nothing."""
 import datetime
+import re
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import RedirectResponse
@@ -55,7 +56,7 @@ def _page(request: Request, status_code: int = 200, errors=(), term_form=None, e
     ctx = common.base_ctx(request, "admin")
     ctx.update(reg=reg.status(), defaults=terms.env_defaults(reg.settings), unreadable=stored is None,
                term_form=term_form, edition_form=edition_form, record=record, errors=list(errors),
-               zone=getattr(tz, "key", None) or tz.tzname(None), edition_key=ed,
+               zone=getattr(tz, "key", None) or tz.tzname(None),
                saved=request.query_params.get("saved"), limits=terms,
                when=admin_registration_view.when, format_misfit=_format_misfit())
     return templates.TemplateResponse(request, "admin_terms.html", ctx, status_code=status_code)
@@ -67,7 +68,44 @@ def admin_terms(request: Request):
     return _page(request)
 
 
-def _done(request: Request, what: str) -> RedirectResponse:
+MANY_SERVERS = 20
+
+
+def _odd_terms() -> list[str]:
+    """Saved terms that contradict each other or the dates. Staff may mean them, so they only read this."""
+    out, now = [], reg.terms()
+    if 0 < now.roster_max < reg.min_roster():
+        out.append(f"roster max {now.roster_max} is below the {reg.min_roster()} a team needs")
+    out += _odd_dates("registration closes", reg.closes_at())
+    return out
+
+
+def _odd_edition(new: dict, typed_maps: str) -> list[str]:
+    out = _odd_dates("rosters lock", new["rosters_lock_at"])
+    if (new["server_count"] or 0) > MANY_SERVERS:
+        out.append(f"{new['server_count']} servers is a lot for one event")
+    pool = [m for m in (new["map_pool"] or "").split(",") if m]
+    if len(pool) == 1:
+        out.append("the map pool holds only one map")
+    typed = re.split(r"[\s,]+", typed_maps.strip().lower())
+    twice = [m for m in pool if typed.count(m) > 1]
+    if twice:
+        out.append(f"{common.listed(twice)} was listed more than once and is kept once")
+    return out
+
+
+def _odd_dates(what: str, at) -> list[str]:
+    last = terms.edition_record(reg.settings.edition).ends_on
+    if not at or not last:
+        return []
+    if at.tzinfo is None:
+        at = at.replace(tzinfo=datetime.timezone.utc)
+    return [f"{what} after the event's last day"] if at.astimezone(common.event_tz()).date() > last else []
+
+
+def _done(request: Request, what: str, check: list[str] = ()) -> RedirectResponse:
+    if check:
+        common.say(request, f"Saved. Check: {'; '.join(check)}.", ok=False)
     return RedirectResponse(str(request.url_for("admin_terms")) + f"?saved={what}", status_code=303)
 
 
@@ -93,7 +131,7 @@ async def admin_terms_save(request: Request):
                                               old or None, new[name] or None))
     if stmts:
         db.execute_all(stmts)
-    return _done(request, "terms" if stmts else "same")
+    return _done(request, "terms" if stmts else "same", _odd_terms() if stmts else [])
 
 
 VETO_HOLDS_POOL = ("The map pool cannot change once a veto has started this edition: every veto is "
@@ -134,4 +172,4 @@ async def admin_edition_save(request: Request):
     stmts += [admin_audit.stmt_request(request, "edition_set", f"edition:{ed}:{c}", was[c], new[c])
               for c in changed]
     db.execute_all(stmts)
-    return _done(request, "edition")
+    return _done(request, "edition", _odd_edition(new, f.get("map_pool") or ""))

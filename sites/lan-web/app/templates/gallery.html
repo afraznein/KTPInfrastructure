@@ -6,6 +6,7 @@
       <h1 class="chapter-title">Photos</h1>
     </header>
     <div class="chapter-body">
+      {% if photo_result %}<p role="{{ 'status' if photo_result.ok else 'alert' }}" class="ev-result{{ '' if photo_result.ok else ' ev-result--error' }}">{{ photo_result.text }}</p>{% endif %}
 
       {% if is_admin and takedowns_shown %}
       {#- Staff only: requests to take a photo down, with both actions beside each photo. -#}
@@ -59,18 +60,18 @@
       {% endif %}
 
       {% if can_upload %}
-      <h3>Add a photo</h3>
-      <form method="post" action="{{ url_for('gallery_upload') }}" enctype="multipart/form-data" id="photoform">
+      <h3>Add photos</h3>
+      <form method="post" action="{{ url_for('gallery_upload') }}" enctype="multipart/form-data" id="photoform" data-disable-on-submit>
         <input type="hidden" name="edition" value="{{ edition_key() }}">
         <label class="dz" id="dz" for="photofile">
-          <input id="photofile" type="file" name="file" accept="image/*" required hidden>
-          <div class="dz-stamp">&#9660; Drop photo here &#9660;</div>
-          <div class="dz-sub">or click to select &mdash; jpg / png / webp / gif &middot; max {{ max_mb }} MB</div>
+          <input id="photofile" type="file" name="file" accept="image/*" multiple required hidden>
+          <div class="dz-stamp">&#9660; Drop photos here &#9660;</div>
+          <div class="dz-sub">or click to select &mdash; jpg / png / webp / gif &middot; max {{ max_mb }} MB each, {{ max_files }} at a time</div>
           <div class="dz-file" id="dzfile"></div>
           <div class="dz-prev" id="dzprev"></div>
         </label>
         <div class="gal-fields">
-          <input name="caption" placeholder="caption — optional" class="u-w16" aria-label="Caption">
+          <input name="caption" placeholder="caption for all of them, optional" class="u-w16" aria-label="Caption">
           <button type="submit">Upload</button>
         </div>
         <p class="u-fs12-5 u-soft u-mt8">
@@ -83,8 +84,9 @@
               out = document.getElementById('dzfile'), prev = document.getElementById('dzprev');
           function show() {
             if (inp.files && inp.files.length) {
-              var f = inp.files[0];
-              out.textContent = 'LOADED — ' + f.name + ' (' + (f.size / 1048576).toFixed(1) + ' MB)';
+              var f = inp.files[0], size = 0;
+              for (var i = 0; i < inp.files.length; i++) size += inp.files[i].size;
+              out.textContent = 'LOADED — ' + (inp.files.length > 1 ? inp.files.length + ' photos' : f.name) + ' (' + (size / 1048576).toFixed(1) + ' MB)';
               dz.classList.add('has');
               prev.innerHTML = '';
               if (f.type && f.type.indexOf('image/') === 0) {

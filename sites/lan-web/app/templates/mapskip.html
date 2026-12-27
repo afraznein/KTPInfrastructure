@@ -7,7 +7,7 @@
     </header>
     <div class="chapter-body">
 
-      {% if ordered and group_rounds >= ordered|length %}
+      {% if every_map_played %}
       <p id="no-skip">The group stage plays {{ group_rounds }} rounds, one map each, from a {{ ordered|length }}-map pool, so every map is played and no map sits out.</p>
       {% else %}
       <p>The group stage plays {{ group_rounds }} rounds, one map each, from a {{ ordered|length }}-map pool, so one map sits out.
@@ -32,7 +32,8 @@
         </div>
       {% endif %}
 
-      {% if is_admin %}
+      {# With every map played there is no vote to run; one already open or locked can still be dealt with. #}
+      {% if is_admin and not (every_map_played and not poll_open and not locked) %}
       <div class="pending-note u-bsolid u-bc-blue">
         <strong class="u-stencil u-ls14 u-blue u-block u-mb6">STAFF CONTROLS</strong>
         <form method="post" action="{{ url_for('mappoll_open') }}"    class="u-inline"><button type="submit">Open poll</button></form>

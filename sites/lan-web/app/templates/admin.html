@@ -17,7 +17,7 @@
   'seeds': [('seeding_results_published', 'seeding poll results', 'Results')],
   'group': [('schedule_sat_published', 'group schedule', 'Schedule')],
   'bracket': [('schedule_sun_published', 'playoff bracket', 'Bracket')],
-  'release': [('stats_published', 'stats board', 'Stats board'), ('awards_published', 'awards board', 'Awards board')]} %}
+  'release': [('stats_published', 'stats board', 'Stats board'), ('awards_published', 'awards board', 'Awards board (the stat awards page)')]} %}
   <section class="chapter">
     <header class="chapter-head">
       <h1 class="chapter-title">Staff: {{ stats_edition }}</h1>
@@ -46,7 +46,7 @@
         {% endif %}
         {% for f in result_flags %}
         <li class="needs-flag"><strong>Score flagged as wrong:</strong>
-          <a href="{{ url_for('bracket' if f.scope == 'bracket' else 'schedule') }}">{{ 'Series' if f.scope == 'bracket' else 'Group match' }} {{ f.ref }}</a>,
+          <a href="{{ url_for('bracket' if f.scope == 'bracket' else 'schedule') }}">{% if f.scope == 'bracket' %}Series {{ f.ref }}{% elif f.match.round %}Round {{ f.match.round }}{% else %}Group match{% endif %}</a>,
           {{ f.match.a_name or '?' }} v {{ f.match.b_name or '?' }},
           stands as {{ f.match.score_a }}–{{ f.match.score_b }}{% if f.match.score_a != f.score_a or f.match.score_b != f.score_b %} <span class="u-faint">(was {{ f.score_a }}–{{ f.score_b }} when flagged)</span>{% endif %}.
           Flagged by {{ f.flagged_name or f.flagged_by }} <span class="u-faint u-fs12">{{ f.created_at }}</span>{% if f.note %}: {{ f.note }}{% endif %}
@@ -59,7 +59,7 @@
 
       <h2 id="run-sheet"{% if not (result_flags or pending_teams or pending_takedowns or stalls) %} class="u-mt0"{% endif %}>Run sheet</h2>
       <p class="u-fs13 u-faint u-m0-0-8">The weekend in order. The marked step is where the event is now;
-        each links to the page that moves it on. Event pages stay hidden from the public until the schedule is drawn, so work from here.</p>
+        each links to the page that moves it on.{% if not schedule_drawn %} Event pages stay hidden from the public until the schedule is drawn, so work from here.{% endif %}</p>
       <ol class="run-sheet">
         {% for s in run_sheet %}
         <li class="rs-step{{ ' rs-done' if s.done }}{{ ' rs-now' if s.current }}"{% if s.current %} aria-current="step"{% endif %}>

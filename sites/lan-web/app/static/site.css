@@ -410,7 +410,28 @@ pre.rules-log-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; 
   /* The small-text utilities would bring back the iOS zoom on focus. */
   :is(input, select):is(.u-fs11, .u-fs12, .u-fs13) { font-size: 16px !important; }
   table.sched-matches form { flex-wrap: wrap; }
+  /* A result row reads as what changed, then who, when and the Undo, all on screen. */
+  .chapter-body table.log-results, table.log-results, table.log-results tbody { display: block; white-space: normal; }
+  table.log-results thead { display: none; }
+  table.log-results tr { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; padding: 8px 0; border-bottom: 1px solid var(--border); }
+  table.log-results tr::after { content: ""; flex: 0 0 100%; order: 5; }
+  table.log-results td { display: block; border: 0; padding: 2px 0; overflow-wrap: anywhere; }
+  table.log-results .log-match { order: 1; flex: 0 0 100%; }
+  table.log-results .log-act { order: 2; }
+  table.log-results .log-was { order: 3; }
+  table.log-results .log-now { order: 4; }
+  table.log-results .log-now::before { content: "→ "; }
+  table.log-results .log-by { order: 6; }
+  table.log-results .log-when { order: 7; }
+  table.log-results .log-undo { order: 8; margin-left: auto; }
+  /* Staff press these on their feet, one-handed. */
+  .adm-acts summary.u-inline:not([hidden]) { display: inline-flex !important; align-items: center; justify-content: center;
+    min-height: 44px; min-width: 44px; font-size: var(--text-sm) !important; }
+  .ci-team summary { padding: 11px 0; min-height: 44px; box-sizing: border-box; }
+  .rs-gate { white-space: normal; }
+  .run-sheet button, .sched-page button, .adm-acts button { min-height: 44px; font-size: var(--text-sm) !important; }
 }
+@media (min-width: 681px) { .log-to { display: none; } }
 
 /* ── News: a dated list, newest first ───────────────────────────────── */
 .news-list { list-style: none; margin: 0; padding: 0; }

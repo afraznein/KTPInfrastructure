@@ -39,7 +39,7 @@
         </select></div>
       <div class="field"><label for="t-closes">Closes</label>
         <input type="text" id="t-closes" name="closes" value="{{ term_form.closes or '' }}" maxlength="40">
-        <p class="hint">{{ zone }} time, like 2027-06-01 23:59; "none" for no close date; default {{ defaults.registration_closes or 'none' }}.</p></div>
+        <p class="hint">In {{ zone }}, like 2027-06-01 23:59; "none" for no close date; default {{ defaults.registration_closes or 'none' }}.</p></div>
       <div class="field"><label for="t-roster-max">Roster max</label>
         <input type="text" id="t-roster-max" name="roster_max" value="{{ term_form.roster_max or '' }}" inputmode="numeric" maxlength="3">
         <p class="hint">Players per team, subs included; default {{ defaults.roster_max }}.</p></div>

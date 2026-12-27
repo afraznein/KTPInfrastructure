@@ -27,6 +27,7 @@ def staff(client, fake_db, monkeypatch):
                                        "a_name": "Alpha", "b_name": "Bravo", "id": 4})
     fake_db.add("SELECT label, connect, status FROM lan_stations", {"label": "S1", "connect": "c",
                                                                     "status": "idle"})
+    fake_db.add("SELECT id FROM lan_stations", None)
     fake_db.add("SELECT COUNT(*) AS n FROM lan_teams", {"n": 2})
     for mod, fn in ((sched, "set_station"), (sched, "set_round_map"), (bracket, "set_station")):
         monkeypatch.setattr(mod, fn, lambda *a, **k: None)

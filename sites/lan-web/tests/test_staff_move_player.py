@@ -109,4 +109,4 @@ def test_the_seat_is_counted_again_inside_the_write(staff, sdb, field, cap, monk
 def test_the_picker_marks_a_full_team(staff, sdb, field, cap):
     cap(1)
     page = staff.get("/admin/rosters").text
-    assert f'<option value="{_red(sdb)}" disabled>Red, full</option>' in page
+    assert f'<option value="{_red(sdb)}" data-name="Red" disabled>Red, full</option>' in page

@@ -33,7 +33,7 @@ def _veto_view(request: Request, mkey: str, echo: dict | None = None, code: int 
               "supported": st.get("supported", True), "ready": False}
     my_turn = _can_act(st, ctx["ident"], ctx["is_admin"])
     ctx.update(
-        st=st, my_turn=my_turn,
+        st=st, my_turn=my_turn, own_turn=_can_act(st, ctx["ident"], False),
         # whoever is waiting auto-refreshes to watch the veto fill in; the party
         # on the clock does NOT (so a refresh can't wipe a half-made selection).
         auto_refresh=(6 if (st.get("ready") and not st["complete"] and not my_turn) else None),

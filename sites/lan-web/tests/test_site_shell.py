@@ -28,7 +28,7 @@ def cfg(monkeypatch):
 def pages(client, fake_db, monkeypatch, cfg):
     """One page per shell, rendered against stand-ins."""
     from app import registration as reg
-    cfg(registration_enabled=True)
+    cfg(registration_enabled=True, edition="philly-2027")
     fake_db.add("FROM lan_settings", None)
     fake_db.add("FROM lan_announcements", [])
     monkeypatch.setattr(reg, "public_teams", lambda: [])

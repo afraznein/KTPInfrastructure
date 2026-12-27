@@ -47,10 +47,10 @@ def test_a_full_team_says_so_in_the_list(client, sdb, cfg, listed, team_id):
     cfg(roster_max=1)
     sign_in(client, ADMIN, "staff")
     html = client.get("/admin/free-agents").text
-    assert re.search(r'<option value="\d+" disabled>Alpha, full</option>', html)
+    assert re.search(r'<option value="\d+" data-name="Alpha" disabled>Alpha, full</option>', html)
     cfg(roster_max=10)
     html = client.get("/admin/free-agents").text                  # control: room is a count
-    assert re.search(r'<option value="\d+">Alpha \(1 of 10\)</option>', html)
+    assert re.search(r'<option value="\d+" data-name="Alpha">Alpha \(1 of 10\)</option>', html)
 
 
 def test_no_agents_is_one_sentence_and_no_form(client, sdb, cfg):
