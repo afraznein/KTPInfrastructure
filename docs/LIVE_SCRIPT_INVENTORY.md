@@ -551,7 +551,7 @@ DRIFT 1, TEMPLATED 1, EXTERNAL 5, MATCH 218 (11 of them RETIRED).
 - `/usr/local/bin/ktp-restore-test.sh` `5da906c6` = `KTPInfrastructure:scripts/ktp-restore-test.sh` @ `e6646c7fa0`
 - `/usr/local/bin/ktp-soak-verify` `41b4fdac` = `KTPInfrastructure:scripts/ktp-soak-verify.py` @ `c99b8c3924` (installed 2026-12-05, read 2026-12-06)
 - `/usr/local/bin/ktp-spike-digest` `1a053588` = `KTPInfrastructure:scripts/ktp-spike-digest.py` @ `34ad51644c`
-- `/usr/local/bin/ktp-stats-export.py` `0d8cad98` = `KTPInfrastructure:scripts/ktp-stats-export.py` @ `c66e0bf2f9` (installed 2026-12-10 12:41 ET by `ktp-install` from `a461f5e1b3`, read 2026-12-11)
+- `/usr/local/bin/ktp-stats-export.py` `0d8cad98` = `KTPInfrastructure:scripts/ktp-stats-export.py` @ `c66e0bf2f9` (installed 2026-12-10 12:41 ET by `ktp-install` from `a461f5e1b3`, read 2026-12-11) SUPERSEDED by the per-match reply change until the next install and a read on the host
 - `/usr/local/bin/ktp-systemd-alert` `fb0bd766` = `KTPInfrastructure:scripts/ktp-systemd-alert.py` @ `17d086b926` (installed 2026-12-02)
 - `/usr/local/bin/ktp-tier2-heartbeat.sh` `37f74d5b` = `KTPInfrastructure:scripts/ktp-tier2-heartbeat.sh` @ `4824378014` (installed 2026-12-21 about 17:50 ET by `ktp-install` from `b2ea3cd24b`, read 2026-12-21)
 - `/usr/local/bin/ktp-verify-deploy` `4d0d0759` = `KTPInfrastructure:scripts/ktp-verify-deploy.py` @ `be20af473a` (installed 2026-12-02)
