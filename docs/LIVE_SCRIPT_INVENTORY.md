@@ -512,7 +512,7 @@ DRIFT 1, TEMPLATED 1, EXTERNAL 5, MATCH 218 (11 of them RETIRED).
 - `/opt/support-web/app/hostname.py` `82766609` = `KTPInfrastructure:services/support-poller/app/hostname.py` @ `3e9e398e5d`
 - `/opt/support-web/app/poller.py` `b0d0063a` = `KTPInfrastructure:services/support-poller/app/poller.py` @ `aaff71d112`
 - `/opt/support-web/tools/run_poller.py` `f1f9d466` = `KTPInfrastructure:services/support-poller/tools/run_poller.py` @ `aaff71d112`
-- `/usr/local/bin/amxx_version.py` `bfdb2ced` = `KTPInfrastructure:scripts/amxx_version.py` @ `4824378014` (installed 2026-12-21 about 17:50 ET by `ktp-install` from `b2ea3cd24b`, read 2026-12-21)
+- `/usr/local/bin/amxx_version.py` `bfdb2ced` = `KTPInfrastructure:scripts/amxx_version.py` @ `4824378014` (installed 2026-12-21 about 17:50 ET by `ktp-install` from `b2ea3cd24b`, read 2026-12-21) SUPERSEDED by #1262 until the next install and a read on the host
 - `/usr/local/bin/check-hltv-api-drift.py` `7e4840af` = `KTPInfrastructure:scripts/check-hltv-api-drift.py` @ `229b3c339f`
 - `/usr/local/bin/hlstatsx-ingest-monitor.py` `feb12662` = `KTPInfrastructure:scripts/hlstatsx-ingest-monitor.py` @ `5964fdf986` (installed 2026-12-21 about 17:50 ET by `ktp-install` from `b2ea3cd24b`, read 2026-12-21)
 - `/usr/local/bin/hltv-demo-renamer.py` `63096d0a` = `KTPInfrastructure:scripts/hltv-demo-renamer.py` @ `4da22aac7b` (installed 2026-12-10 12:41 ET by `ktp-install` from `a461f5e1b3`, read 2026-12-11)
@@ -554,7 +554,7 @@ DRIFT 1, TEMPLATED 1, EXTERNAL 5, MATCH 218 (11 of them RETIRED).
 - `/usr/local/bin/ktp-stats-export.py` `0d8cad98` = `KTPInfrastructure:scripts/ktp-stats-export.py` @ `c66e0bf2f9` (installed 2026-12-10 12:41 ET by `ktp-install` from `a461f5e1b3`, read 2026-12-11)
 - `/usr/local/bin/ktp-systemd-alert` `fb0bd766` = `KTPInfrastructure:scripts/ktp-systemd-alert.py` @ `17d086b926` (installed 2026-12-02)
 - `/usr/local/bin/ktp-tier2-heartbeat.sh` `37f74d5b` = `KTPInfrastructure:scripts/ktp-tier2-heartbeat.sh` @ `4824378014` (installed 2026-12-21 about 17:50 ET by `ktp-install` from `b2ea3cd24b`, read 2026-12-21)
-- `/usr/local/bin/ktp-verify-deploy` `4d0d0759` = `KTPInfrastructure:scripts/ktp-verify-deploy.py` @ `be20af473a` (installed 2026-12-02)
+- `/usr/local/bin/ktp-verify-deploy` `4d0d0759` = `KTPInfrastructure:scripts/ktp-verify-deploy.py` @ `be20af473a` (installed 2026-12-02) SUPERSEDED by #1262 until the next install and a read on the host
 - `/usr/local/bin/ktp_alert_routing.py` `4f34e4e5` = `KTPInfrastructure:scripts/ktp_alert_routing.py` @ `dd96b8b8c6` (installed 2026-12-11 21:47 ET by `ktp-install` from `4506329c96`, read 2026-12-13; new row)
 - `/usr/local/bin/ktp_fleet_topology.py` `0f5f22a6` = `KTPInfrastructure:scripts/ktp_fleet_topology.py` @ `be20af473a` (new row; installed 2026-12-02)
 - `/usr/local/bin/ktp_hostkeys.py` `6676f36d` = `KTPInfrastructure:scripts/ktp_hostkeys.py` @ `939d3f32b9` (installed 2026-12-06, mtime 19:28 ET; read 2026-12-07)
