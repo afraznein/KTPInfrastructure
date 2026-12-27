@@ -24,7 +24,7 @@ def empty():
 
 
 def _write(built, exclude=(), include=()):
-    db.execute_all(batch.scope_statements(EDITION, DAY, built, exclude, include))
+    db.execute_all(batch.scope_statements(EDITION, DAY, {"reports": [], **built}, exclude, include))
 
 
 def test_holds_and_decisions_round_trip_and_a_rebuild_keeps_staff_rows():
@@ -67,3 +67,19 @@ def test_the_leaderboard_reads_only_official_released_reports():
     finally:
         for t in ("lan_match_reports", "lan_report_batches"):
             db.execute(f"DELETE FROM {t}")
+
+
+def test_the_result_log_and_an_untied_reports_note_fit_the_schema(client):
+    db.execute("DELETE FROM lan_result_audit")
+    db.execute("INSERT INTO lan_result_audit (edition, scope, ref, action, prev_status, new_status) "
+               "VALUES (%s,'schedule','7','report','pending','final')", (EDITION,))
+    try:
+        [entry] = batch.fixtures(EDITION)["results"][("schedule", "7")]
+        assert len(batch._became_final([entry])) == 1
+    finally:
+        db.execute("DELETE FROM lan_result_audit")
+    built = {"reports": [{"match_key": "m-twice", "unlinked": "x" * 300}], "held": []}
+    db.execute_all(batch.scope_statements(EDITION, DAY, built))
+    [note] = rows("SELECT decision, reason, detail FROM lan_report_scope WHERE match_key='m-twice'")
+    assert (note["decision"], note["reason"], len(note["detail"])) == ("unlinked", "met_twice", 200)
+    assert batch.held_matches(EDITION) == []
