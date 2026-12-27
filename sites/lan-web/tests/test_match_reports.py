@@ -176,6 +176,9 @@ class FakeStats:
         self.open = set(open)
         self.reads = []
 
+    def now(self):
+        return dt.datetime(2027, 8, 1, 1, 0)
+
     def live_matches(self):
         return list(self.live)
 
@@ -183,7 +186,7 @@ class FakeStats:
         out = []
         for k in self.rows:
             t = self.types.get(k, 0)
-            out.append({"match_id": k,
+            out.append({"match_id": k, "started": dt.datetime(2027, 7, 31, 14, 0),
                         "open_halves": 1 if k in self.open else self.open_halves,
                         "official_halves": None if t is None else int(t in batch.OFFICIAL_MATCH_TYPES) * 2,
                         "match_types": None if t is None else str(t)})
@@ -206,6 +209,8 @@ def ktp_lan(fake_db):
     fake_db.add("SELECT id, name FROM lan_teams WHERE edition=%s", [])
     fake_db.add("FROM lan_schedule WHERE edition=%s", [])
     fake_db.add("FROM lan_bracket WHERE edition=%s", [])
+    fake_db.add("FROM lan_result_audit WHERE edition=%s", [])
+    fake_db.add("SELECT NOW() AS now", {"now": dt.datetime(2027, 8, 1, 1, 0)})
     fake_db.scope = []
     fake_db.add("FROM lan_report_scope WHERE edition=%s AND by_staff=1", lambda p: fake_db.scope)
     return fake_db

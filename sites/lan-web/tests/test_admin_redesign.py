@@ -194,7 +194,7 @@ OLD_ADMIN_ACTIONS = {
     "admin_grant", "admin_revoke", "admin_clear_stale_row",
     "admin_team_add", "admin_team_edit", "admin_team_delete",
     "admin_player_add", "admin_player_edit", "admin_player_delete", "admin_player_captain",
-    "admin_player_move", "admin_team_drop", "admin_player_sub", "admin_team_invite",
+    "admin_player_move", "admin_team_drop", "admin_team_return", "admin_player_sub", "admin_team_invite",
 }
 # Result audit and Photo takedowns were folded into Logs and Photos on 2026-12-14
 # (their old URLs redirect there), and Watch page left the sidebar the same day.
