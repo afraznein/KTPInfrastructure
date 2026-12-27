@@ -10,6 +10,8 @@ import json
 from . import auth, config, db, seeding
 
 FLAG = "stats_published"
+# lan_report_scope.decision for a report whose game could not be told apart.
+UNLINKED = "unlinked"
 SECTIONS = ("box", "weapons", "duels")
 
 
@@ -108,15 +110,23 @@ def batches(edition: str | None = None) -> list[dict]:
 
 
 def report_notes(edition: str | None = None) -> dict[str, dict]:
-    """{match key: {fallback_names, linked}} for staff. Empty if the columns are
-    not there yet, so the page still renders before the migration."""
+    """{match key: {fallback_names, linked, why}} for staff; `why` says which games
+    an untied report could be. Empty if the columns are not there yet, so the page
+    still renders before the migration."""
     try:
         rows = db.query_all(
             "SELECT match_key, fallback_names, schedule_id, bracket_id FROM lan_match_reports "
             "WHERE edition=%s", (edition or config.edition(),)) or []
     except Exception:
         return {}
+    try:
+        why = {r["match_key"]: r["detail"] for r in db.query_all(
+            "SELECT match_key, detail FROM lan_report_scope WHERE edition=%s AND decision=%s",
+            (edition or config.edition(), UNLINKED)) or []}
+    except Exception:
+        why = {}
     return {r["match_key"]: {
+        "why": why.get(r["match_key"]),
         "fallback_names": [str(n) for n in _json(r.get("fallback_names")) or []],
         "linked": r.get("schedule_id") is not None or r.get("bracket_id") is not None,
     } for r in rows}
