@@ -14,7 +14,7 @@ from fastapi.responses import JSONResponse, RedirectResponse, Response
 from starlette.routing import NoMatchFound
 
 from .. import auth, bracket as bkt
-from .. import common, db, demos, ics, match_reports, next_match, registration, roster_history, seeding, team_matches
+from .. import common, db, demos, ics, match_reports, next_match, on_now, registration, roster_history, seeding, team_matches
 from .. import rules_text
 from .. import terms as terms_mod
 from .. import schedule as sched
@@ -45,31 +45,32 @@ def _side(request: Request, team_id, name, score) -> dict:
 
 
 def live_matches(request: Request, is_admin: bool) -> dict[int, dict]:
-    """Server number -> the match live on it, from the group schedule and the
-    bracket, each only once staff have published it (staff see it before).
-    rank orders them for the broadcast: group 0, placement 1, then each playoff
-    round above the one before it."""
+    """Server number -> the match under way on it (see on_now), from the group
+    schedule and the bracket, each only once staff have published it (staff see
+    it before). rank orders them for the broadcast: group 0, placement 1, then
+    each playoff round above the one before it."""
+    flags = {on_now.GROUP: "schedule_sat_published", on_now.PLAYOFF: "schedule_sun_published"}
+    shown = {kind: seeding.reveal_schedule(is_admin, seeding.is_published(flag))
+             for kind, flag in flags.items()}
+    live = [e for e in on_now.current() if e["row"]["station"] and shown[e["kind"]]]
+    by = bkt.active_by_key() if any(e["kind"] == on_now.PLAYOFF for e in live) else {}
+    upper = list(dict.fromkeys(m.get("stage") for m in by.values() if m.get("bracket") == "upper"))
     out: dict[int, dict] = {}
-    if seeding.reveal_schedule(is_admin, seeding.is_published("schedule_sat_published")):
-        for m in sched.get_matches():
-            if m["status"] == "live" and m["station"]:
-                out[m["station"]] = {
-                    "label": f"Round {m['round']}", "map": m.get("map"), "rank": 0,
-                    "a": _side(request, m["team_a_id"], m["a_name"], m["score_a"]),
-                    "b": _side(request, m["team_b_id"], m["b_name"], m["score_b"])}
-    if seeding.reveal_schedule(is_admin, seeding.is_published("schedule_sun_published")):
-        live = [r for r in bkt.get_bracket()
-                if r["status"] == "live" and r["station"] and r["team_a_id"] and r["team_b_id"]]
-        by = bkt.active_by_key() if live else {}
-        upper = list(dict.fromkeys(m.get("stage") for m in by.values() if m.get("bracket") == "upper"))
-        for r in live:
-            meta = by.get(r["mkey"], {})
+    # Two on one server: a series with a map reported is certain, else the earlier one.
+    for e in sorted(live, key=lambda e: e["row"]["status"] != "live"):
+        m = e["row"]
+        if m["station"] in out:
+            continue
+        label, rank = f"Round {m.get('round')}", 0
+        if e["kind"] == on_now.PLAYOFF:
+            meta = by.get(m["mkey"], {})
             stage = meta.get("stage")
+            label = meta.get("label", m["mkey"])
             rank = 2 + upper.index(stage) if stage in upper else 1
-            out[r["station"]] = {
-                "label": meta.get("label", r["mkey"]), "map": r.get("map"), "rank": rank,
-                "a": _side(request, r["team_a_id"], r["a_name"], r["score_a"]),
-                "b": _side(request, r["team_b_id"], r["b_name"], r["score_b"])}
+        out[m["station"]] = {
+            "label": label, "map": m.get("map"), "rank": rank,
+            "a": _side(request, m["team_a_id"], m["a_name"], m["score_a"]),
+            "b": _side(request, m["team_b_id"], m["b_name"], m["score_b"])}
     return out
 
 
