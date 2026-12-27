@@ -135,10 +135,18 @@ def clean_text(raw, limit: int) -> str:
 STAFF_RESULT = "staff_result"
 
 
-def say(request: Request, text: str, ok: bool = True, at: str | None = None) -> None:
-    """One result line for the staff page the redirect lands on. `at` is the id of
-    the block it belongs in; without one it shows at the top of the page."""
-    request.session[STAFF_RESULT] = {"text": text[:600], "ok": bool(ok), "at": at}
+def say(request: Request, text: str, ok: bool = True) -> None:
+    """One result line for the next page staff see. It stays in view while the page
+    is scrolled, so it reads the same wherever the redirect lands."""
+    request.session[STAFF_RESULT] = {"text": text[:600], "ok": bool(ok)}
+
+
+def done(request: Request, route: str, text: str, ok: bool = True, at: str = "", **params):
+    """Back to one of this site's pages, at the block acted on, with a result line."""
+    from fastapi.responses import RedirectResponse
+    say(request, text, ok)
+    url = str(request.url_for(route, **params))
+    return RedirectResponse(f"{url}#{at}" if at else url, status_code=303)
 
 
 def ask(text: str, yes: str, action: str, back: str, fields: dict) -> dict:

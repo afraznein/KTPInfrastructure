@@ -4,7 +4,7 @@ from collections import Counter
 
 import pytest
 
-from app import bracket, stations, terms
+from app import bracket, db, servers, stations, terms
 from app import schedule as S
 from conftest import sign_in
 from test_lan_2027_format import ed  # noqa: F401  (fixture)
@@ -47,6 +47,11 @@ def test_the_bracket_never_needs_an_eighth_server(box):
 @pytest.mark.parametrize("station,stored", [("7", 7), ("6", 6)])
 def test_staff_can_put_a_match_on_the_last_servers(client, box, monkeypatch, station, stored):
     seen = []
+    match = {"round": 1, "team_a_id": 1, "team_b_id": 2, "a_name": "Alpha", "b_name": "Bravo"}
+    real = db.query_one
+    monkeypatch.setattr(db, "query_one", lambda sql, params=None: dict(match)
+                        if sql.startswith("SELECT m.round, m.team_a_id") else real(sql, params))
+    monkeypatch.setattr(servers, "call", lambda *a: None)
     monkeypatch.setattr(S, "set_station", lambda mid, st: seen.append((mid, st)))
     sign_in(client, STAFF)
     r = client.post("/admin/schedule/station", data={"match_id": "1", "station": station},

@@ -17,7 +17,7 @@ STRANGER = 999000111222333444
 def desk(client, fake_db):
     fake_db.players = {7: {"id": 7, "display_name": "rifle", "checked_in_at": None}}
     fake_db.add("FROM lan_admins ORDER BY added_at", [{"discord_id": ME, "label": "nein"}])
-    fake_db.add("SELECT id, display_name, checked_in_at FROM lan_players WHERE id=%s AND edition=%s",
+    fake_db.add("SELECT id, display_name, checked_in_at, team_id FROM lan_players WHERE id=%s AND edition=%s",
                 lambda p: fake_db.players.get(p[0]))
     return fake_db
 

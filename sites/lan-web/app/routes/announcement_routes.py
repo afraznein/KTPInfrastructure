@@ -63,6 +63,11 @@ def news_redirect(request: Request):
     return RedirectResponse(request.url_for("announcements").path, status_code=301)
 
 
+def _already_posted(title: str, body: str) -> bool:
+    return db.query_one("SELECT id FROM lan_announcements WHERE edition=%s AND title=%s AND body=%s LIMIT 1",
+                        (edition(), title, body)) is not None
+
+
 @router.post("/admin/announcements/add", name="announcement_add")
 async def announcement_add(request: Request):
     actor = auth.require_admin(request)
@@ -70,6 +75,11 @@ async def announcement_add(request: Request):
     title, body, error = announcements.clean(f.get("title"), f.get("body"))
     if error:
         return _page(request, 400, error=error, draft={"title": title, "body": body})
+    if not f.get("confirmed") and _already_posted(title, body):
+        return _page(request, 409, draft={"title": title, "body": body}, ask=common.ask(
+            f"A post called {title} with the same text is already up. Post it again?", "Post it again",
+            request.url_for("announcement_add"), request.url_for("announcements"),
+            {"title": title, "body": body, "crosspost": f.get("crosspost") or ""}))
     db.execute_all([
         ("INSERT INTO lan_announcements (edition, title, body, posted_at, posted_by) "
          "VALUES (%s, %s, %s, %s, %s)",
@@ -77,6 +87,7 @@ async def announcement_add(request: Request):
         admin_audit.stmt_request(request, "announcement_add", f"announcement:{title}",
                                  None, announcements.as_logged(title, body)),
     ])
+    common.say(request, f"Posted: {title}.")
     target = str(request.url_for("announcements"))
     if f.get("crosspost") and config.settings.discord_webhook_url:
         ok = await run_in_threadpool(notify.post_announcement,
@@ -105,7 +116,8 @@ async def announcement_edit(request: Request, post_id: int):
                                      announcements.as_logged(was["title"], was["body"]),
                                      announcements.as_logged(title, body)),
         ])
-    return RedirectResponse(request.url_for("announcements"), status_code=303)
+        return common.done(request, "announcements", f"Saved the changes to {title}.")
+    return common.done(request, "announcements", "Nothing changed: the post already reads that way.")
 
 
 @router.post("/admin/announcements/{post_id}/delete", name="announcement_delete")
@@ -117,4 +129,4 @@ def announcement_delete(request: Request, post_id: int):
         admin_audit.stmt_request(request, "announcement_delete", f"announcement:{post_id}",
                                  announcements.as_logged(was["title"], was["body"]), None),
     ])
-    return RedirectResponse(request.url_for("announcements"), status_code=303)
+    return common.done(request, "announcements", f"Deleted {was['title']}.")

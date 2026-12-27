@@ -33,12 +33,39 @@ def _ask_lost(request: Request, route: str, lost: list[str], form) -> dict:
         request.url_for(route), request.url_for("bracket"), dict(form))
 
 
-def _say_cleared(request: Request, lost: list[str]) -> None:
-    if lost:
-        kept = " The old scores are in the result log." if any("result (" in x for x in lost) else ""
-        request.session[BRACKET_RESULT] = {"ok": True, "text": (
-            f"Saved. {common.listed(lost)} {'were' if len(lost) > 1 else 'was'} cleared, "
-            f"because the teams changed.{kept}")[:600]}
+def _at(request: Request, mkey: str, form=None) -> RedirectResponse:
+    """Back to the bracket at one series: its row in the phone list when the form
+    was there, since the tree's box is hidden on a phone."""
+    url = str(request.url_for("bracket"))
+    if mkey in bracket.BY_KEY:
+        url += f"#bkt-{'list-' if form and form.get('seen') == 'list' else ''}{mkey}"
+    return RedirectResponse(url, status_code=303)
+
+
+def _back(request: Request, text: str, ok: bool = True, mkey: str = "", form=None) -> RedirectResponse:
+    """_at(), with one result line for staff."""
+    request.session[BRACKET_RESULT] = {"ok": bool(ok), "text": text[:600]}
+    return _at(request, mkey, form)
+
+
+def _label(mkey: str) -> str:
+    return bracket.BY_KEY.get(mkey, {}).get("label", mkey)
+
+
+def _standing(mkey: str) -> str:
+    """'Alpha 2–0 Bravo' as the series stands now, or '' when it cannot be read."""
+    try:
+        return result_flags.stands("bracket", mkey)
+    except Exception:
+        return ""  # the result is saved; a failed read must not say otherwise
+
+
+def _cleared(lost: list[str]) -> str:
+    if not lost:
+        return ""
+    kept = " The old scores are in the result log." if any("result (" in x for x in lost) else ""
+    return (f" {common.listed(lost)} {'were' if len(lost) > 1 else 'was'} cleared, "
+            f"because the teams changed.{kept}")
 
 
 def bracket_view(request: Request, echo: dict | None = None, code: int = 200, ask: dict | None = None):
@@ -258,13 +285,14 @@ async def report(request: Request):
         raise HTTPException(403, str(e))
     except ValueError as e:
         return bracket_view(request, dict(echo, error=str(e)), 400)
-    _say_cleared(request, lost)
     dropped.settle_quietly()
-    if not staff:
-        other = row["team_b_id"] if ident["team_id"] == row["team_a_id"] else row["team_a_id"]
-        await run_in_threadpool(result_flags.tell_other_captain, "bracket", mkey, other,
-                                sa, sb, common.discord_url(request, "bracket"))
-    return RedirectResponse(url=request.url_for("bracket"), status_code=303)
+    if staff:
+        return _back(request, f"Saved {_label(mkey)}: {_standing(mkey) or f'{sa}–{sb}'}.{_cleared(lost)}",
+                     mkey=mkey, form=form)
+    other = row["team_b_id"] if ident["team_id"] == row["team_a_id"] else row["team_a_id"]
+    await run_in_threadpool(result_flags.tell_other_captain, "bracket", mkey, other,
+                            sa, sb, common.discord_url(request, "bracket"))
+    return _at(request, mkey, form)
 
 
 @router.post("/admin/bracket/forfeit", name="bracket_forfeit")
@@ -280,9 +308,9 @@ async def bracket_forfeit(request: Request):
         bracket.record_forfeit(mkey, winner, (f.get("kind") or "").strip(), request)
     except ValueError as e:
         raise HTTPException(400, str(e))
-    _say_cleared(request, lost)
     dropped.settle_quietly()
-    return RedirectResponse(url=request.url_for("bracket"), status_code=303)
+    return _back(request, f"Saved {_label(mkey)}: {_standing(mkey) or 'not played'}.{_cleared(lost)}",
+                 mkey=mkey)
 
 
 def _drawn(request: Request) -> RedirectResponse:
@@ -294,6 +322,9 @@ def _drawn(request: Request) -> RedirectResponse:
         text = ", ".join(f"{names.get(t, 'a dropped team')} ({n} series)" for t, n in gone.items())
         request.session[BRACKET_RESULT] = {"ok": True, "text": (
             f"Bracket drawn. Forfeited for dropped teams: {text}.")[:300]}
+    else:
+        request.session[BRACKET_RESULT] = {"ok": True, "text": (
+            "Bracket drawn from the group standings.")}
     return RedirectResponse(url=request.url_for("bracket"), status_code=303)
 
 
@@ -333,10 +364,10 @@ async def set_station(request: Request):
         raise HTTPException(400, str(e))
     taken = servers.refusal(servers.PLAYOFF, mkey, station)
     if taken:
-        request.session[BRACKET_RESULT] = {"ok": False, "text": taken}
-        return RedirectResponse(url=request.url_for("bracket"), status_code=303)
+        return _back(request, taken, ok=False, mkey=mkey)
     bracket.set_station(mkey, station)
     admin_audit.log_request(request, "bracket_station", f"bracket:{mkey}", None, station)
+    row = None
     if station:
         row = db.query_one(
             "SELECT b.team_a_id, b.team_b_id, ta.name a_name, tb.name b_name FROM lan_bracket b "
@@ -347,7 +378,9 @@ async def set_station(request: Request):
         if row and row["team_a_id"] and row["team_b_id"]:
             await run_in_threadpool(servers.call, bracket.BY_KEY.get(mkey, {}).get("label", mkey),
                                     row, station)
-    return RedirectResponse(url=request.url_for("bracket"), status_code=303)
+    names = f" ({row['a_name']} v {row['b_name']})" if row and row["a_name"] and row["b_name"] else ""
+    return _back(request, f"{_label(mkey)}{names} is on Server {station}." if station else
+                 f"{_label(mkey)} has no server now.", mkey=mkey)
 
 
 @router.post("/admin/bracket/round-servers", name="bracket_round_servers")

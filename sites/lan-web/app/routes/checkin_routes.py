@@ -226,6 +226,20 @@ def checkin_team(request: Request):
     return RedirectResponse(request.url_for("checkin"), status_code=303)
 
 
+def _team_tally(team_id) -> str:
+    """' (Lima Beans, 4 of 6).' for the desk's result line."""
+    try:
+        t = db.query_one(
+            "SELECT t.name, COUNT(p.id) AS total, COUNT(p.checked_in_at) AS here FROM lan_teams t "
+            "JOIN lan_players p ON p.team_id = t.id WHERE t.id=%s GROUP BY t.id, t.name", (team_id,))
+    except Exception:
+        t = None  # the check-in is saved; a failed count must not say otherwise
+    if not t:
+        return "."
+    whole = " Everyone is here, so the team is folded below." if t["here"] == t["total"] else ""
+    return f" ({t['name']}, {t['here']} of {t['total']}).{whole}"
+
+
 @router.post("/admin/checkin/player", name="checkin_staff")
 async def checkin_staff(request: Request):
     """Staff: check a player in for them, or take them back off. Works whether or
@@ -233,14 +247,16 @@ async def checkin_staff(request: Request):
     auth.require_admin(request)
     f = await request.form()
     pid = parse.as_int(f.get("player_id"))
-    p = db.query_one("SELECT id, display_name, checked_in_at FROM lan_players WHERE id=%s AND edition=%s",
+    p = db.query_one("SELECT id, display_name, checked_in_at, team_id FROM lan_players WHERE id=%s AND edition=%s",
                      (pid, edition())) if pid is not None else None
     if p is None:
         raise HTTPException(400, "No such player in this edition.")
     undo = bool(f.get("undo"))
-    back = RedirectResponse(request.url_for("checkin"), status_code=303)
+    name = p["display_name"] or "?"
+    at = f"team-{p['team_id']}" if p.get("team_id") else ""
     if undo != bool(p["checked_in_at"]):
-        return back
+        return common.done(request, "checkin", f"{name} was already "
+                           + ("off the board." if undo else "checked in."), at=at)
     if undo:
         stmt = ("UPDATE lan_players SET checked_in_at=NULL WHERE id=%s AND edition=%s", (pid, edition()))
     else:
@@ -249,21 +265,22 @@ async def checkin_staff(request: Request):
     db.execute_all([stmt, admin_audit.stmt_request(
         request, "checkin_staff_undo" if undo else "checkin_staff", f"player:{pid}",
         "in" if undo else "out", "out" if undo else "in")])
-    return back
+    return common.done(request, "checkin", f"{'Took off' if undo else 'Checked in'} {name}"
+                       f"{_team_tally(p.get('team_id'))}", at=at)
 
 
 @router.post("/admin/checkin/open", name="checkin_open")
 def checkin_open(request: Request):
     auth.require_admin(request)
     admin_audit.setting_change(request, "checkin_open", open_key(), "1")
-    return RedirectResponse(request.url_for("checkin"), status_code=303)
+    return common.done(request, "checkin", "Check-in is open. Players can check in now.")
 
 
 @router.post("/admin/checkin/close", name="checkin_close")
 def checkin_close(request: Request):
     auth.require_admin(request)
     admin_audit.setting_change(request, "checkin_close", open_key(), "0")
-    return RedirectResponse(request.url_for("checkin"), status_code=303)
+    return common.done(request, "checkin", "Check-in is closed.")
 
 
 @router.post("/admin/checkin/draft-pool", name="checkin_draft_pool")
@@ -273,6 +290,7 @@ async def checkin_draft_pool(request: Request):
     f = await request.form()
     on = "1" if f.get("on") == "1" else "0"
     admin_audit.setting_change(request, "checkin_draft_pool", draft_key(), on)
+    common.say(request, "The draft pool is on." if on == "1" else "The draft pool is off.")
     return RedirectResponse(str(request.url_for("checkin")) + "#desk-tools", status_code=303)
 
 
@@ -287,4 +305,4 @@ def checkin_reset(request: Request):
          (edition(),)),
         admin_audit.stmt_request(request, "checkin_reset", f"edition:{edition()}"),
     ])
-    return RedirectResponse(request.url_for("checkin"), status_code=303)
+    return common.done(request, "checkin", "Every check-in was cleared.")

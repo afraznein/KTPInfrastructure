@@ -23,7 +23,8 @@ def staff(client, fake_db, monkeypatch):
     fake_db.add("FROM lan_settings", None)
     fake_db.add("SELECT 1 FROM lan_bracket", {"1": 1})
     fake_db.add("FROM lan_bracket b", None)
-    fake_db.add("FROM lan_schedule m", None)
+    fake_db.add("FROM lan_schedule m", {"round": 1, "team_a_id": 1, "team_b_id": 2,
+                                       "a_name": "Alpha", "b_name": "Bravo", "id": 4})
     fake_db.add("SELECT label, connect, status FROM lan_stations", {"label": "S1", "connect": "c",
                                                                     "status": "idle"})
     fake_db.add("SELECT COUNT(*) AS n FROM lan_teams", {"n": 2})

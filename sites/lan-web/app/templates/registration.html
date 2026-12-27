@@ -14,7 +14,7 @@
   <p class="page-desc" id="closed">{{ reg.reason }}</p>
   {% endif %}
   <p class="page-desc" id="field">{{ reg.edition_name }}.
-    {% if reg.team_cap %}{{ taken }} of {{ reg.team_cap }} places taken{% else %}{{ taken }} team{{ '' if taken == 1 else 's' }} registered{% endif %}{% if pending %}, {{ pending }} of them waiting for staff approval{% endif %}.</p>
+    {% if reg.team_cap %}{{ [taken, reg.team_cap]|min }} of {{ reg.team_cap }} places taken{% else %}{{ taken }} team{{ '' if taken == 1 else 's' }} registered{% endif %}{% if pending %}, {{ pending }} of them waiting for staff approval{% endif %}.</p>
   {% if mine %}
   <p class="reg-act"><a class="btn" href="{{ url_for('register_team') }}">Manage registration</a></p>
   {% elif reg.open and full %}

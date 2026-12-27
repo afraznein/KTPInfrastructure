@@ -8,6 +8,11 @@
     </header>
     <div class="chapter-body">
       {% if message %}<p>{{ message }}</p>{% endif %}
+      {% if back %}
+      {% if unchanged %}<p>Nothing was changed.</p>{% endif %}
+      <p><a class="btn" href="{{ back }}">Go back to {{ back_name }}</a></p>
+      <p class="u-fs13 u-faint">Your browser's Back button also brings back what you typed.</p>
+      {% endif %}
       <p class="mt16">
         <a href="{{ home or request.base_url }}">Back to the home page</a>
         {% if status in (401, 403) and not session_user %} · <a href="{{ url_for('login') }}?next={{ here|urlencode }}">Sign in with Discord</a>{% endif %}

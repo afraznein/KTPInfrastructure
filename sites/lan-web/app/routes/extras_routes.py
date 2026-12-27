@@ -84,11 +84,11 @@ async def award_add(request: Request):
     f = await request.form()
     title = (f.get("title") or "").strip()
     if not title:
-        raise HTTPException(400, "Award title required.")
+        raise HTTPException(400, "Give the award a title.")
     slug = _SAFE.sub("-", (f.get("slug") or title).strip().lower())[:48] or "award"
     kind = "team" if (f.get("kind") == "team") else "player"
     try:
-        db.execute_all([
+        new = db.execute_all([
             ("INSERT INTO lan_awards (edition, slug, title, kind, sort_order) "
              "VALUES (%s,%s,%s,%s,%s)",
              (edition(), slug, title[:96], kind, parse.as_int(f.get("sort_order"), 0))),
@@ -96,8 +96,8 @@ async def award_add(request: Request):
                                      f"{title[:96]} ({kind})"),
         ])
     except db.IntegrityError:
-        raise HTTPException(400, f"Could not add (slug {slug!r} may already exist).")
-    return RedirectResponse(request.url_for("awards"), status_code=303)
+        raise HTTPException(400, f"An award called {title[:96]} already exists.")
+    return common.done(request, "awards", f"Added {title[:96]}. Voting is closed until you open it.", at=f"award-{new}")
 
 
 @router.post("/admin/awards/toggle", name="award_toggle")
@@ -112,7 +112,7 @@ async def award_toggle(request: Request):
     prior = db.query_one("SELECT title, is_open FROM lan_awards WHERE id=%s AND edition=%s",
                          (aid, edition()))
     if prior is None:  # the UPDATE matches nothing; a row would assert a flip that never happened
-        return RedirectResponse(request.url_for("awards"), status_code=303)
+        return common.done(request, "awards", "That award is not on the list any more. Nothing changed.", ok=False)
     was = "open" if prior["is_open"] else "closed"
     db.execute_all([
         ("UPDATE lan_awards SET is_open = 1 - is_open WHERE id=%s AND edition=%s",
@@ -120,7 +120,8 @@ async def award_toggle(request: Request):
         admin_audit.stmt_request(request, "award_toggle", f"award:{aid}",
                                  was, "closed" if prior["is_open"] else "open"),
     ])
-    return RedirectResponse(request.url_for("awards"), status_code=303)
+    now = "closed, and its result shows to everyone" if prior["is_open"] else "open"
+    return common.done(request, "awards", f"Voting on {prior['title']} is {now}.", at=f"award-{aid}")
 
 
 @router.post("/admin/awards/delete", name="award_delete")
@@ -133,14 +134,14 @@ async def award_delete(request: Request):
     prior = db.query_one("SELECT title FROM lan_awards WHERE id=%s AND edition=%s",
                          (aid, edition()))
     if prior is None:
-        return RedirectResponse(request.url_for("awards"), status_code=303)
+        return common.done(request, "awards", "That award was already gone.", ok=False)
     db.execute_all([
         ("DELETE FROM lan_award_votes WHERE award_id=%s", (aid,)),
         ("DELETE FROM lan_awards WHERE id=%s AND edition=%s", (aid, edition())),
         admin_audit.stmt_request(request, "award_delete", f"award:{aid}",
                                  prior["title"], None),
     ])
-    return RedirectResponse(request.url_for("awards"), status_code=303)
+    return common.done(request, "awards", f"Deleted {prior['title']} and its votes.")
 
 
 # ── photo gallery ────────────────────────────────────────────────────────
@@ -292,6 +293,7 @@ async def gallery_delete(request: Request):
     row = db.query_one(
         "SELECT stored_name, caption, uploaded_by FROM lan_photos WHERE id=%s", (pid,))
     if row is None:  # already gone; the file unlink and the DELETE both no-op
+        common.say(request, "That photo was already gone.", ok=False)
         return RedirectResponse(_gallery_back(request, f), status_code=303)
     if row["stored_name"]:
         for p in (Path(settings.photo_dir) / row["stored_name"],
@@ -307,6 +309,7 @@ async def gallery_delete(request: Request):
             f"{row['stored_name'] or '?'} / {row['caption'] or '-'} / "
             f"uploaded by {row['uploaded_by'] or '-'}", None),
     ])
+    common.say(request, "Photo removed.")
     return RedirectResponse(_gallery_back(request, f), status_code=303)
 
 

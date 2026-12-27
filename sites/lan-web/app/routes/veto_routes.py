@@ -77,6 +77,7 @@ async def veto_undo(request: Request, mkey: str):
         veto.undo_last(mkey, int(raw), request)
     except ValueError as e:
         raise HTTPException(400, str(e))
+    common.say(request, "The last step was undone.")
     return RedirectResponse(request.url_for("veto", mkey=mkey), status_code=303)
 
 
@@ -84,4 +85,5 @@ async def veto_undo(request: Request, mkey: str):
 def veto_reset(request: Request, mkey: str):
     auth.require_admin(request)
     veto.reset(mkey, request)
+    common.say(request, "The map veto starts again from the first step.")
     return RedirectResponse(request.url_for("veto", mkey=mkey), status_code=303)

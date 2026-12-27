@@ -28,6 +28,23 @@ def match(scope: str, ref) -> dict | None:
     return None
 
 
+def stands(scope: str, ref) -> str:
+    """The result as it stands: 'Alpha 2–0 Bravo', or 'no-show, Alpha wins'."""
+    m = db.query_one(
+        "SELECT m.score_a, m.score_b, m.status, m.winner_team_id, m.team_a_id, ta.name AS a_name, "
+        f"tb.name AS b_name FROM {'lan_schedule' if scope == 'schedule' else 'lan_bracket'} m "
+        "JOIN lan_teams ta ON ta.id=m.team_a_id JOIN lan_teams tb ON tb.id=m.team_b_id "
+        f"WHERE m.{'id' if scope == 'schedule' else 'mkey'}=%s AND m.edition=%s", (ref, edition()))
+    if not m:
+        return ""
+    if m["score_a"] is None:
+        from . import forfeits
+        kind = forfeits.label(m, ref, forfeits.kinds(scope)).lower()
+        won = m["a_name"] if m["winner_team_id"] == m["team_a_id"] else m["b_name"]
+        return f"{kind}, {won} wins" if kind else ""
+    return f"{m['a_name']} {m['score_a']}–{m['score_b']} {m['b_name']}"
+
+
 def last_reports(scope: str) -> dict[str, dict]:
     """{ref: the newest result-log row} for one scope: who set the score that stands."""
     rows = db.query_all(

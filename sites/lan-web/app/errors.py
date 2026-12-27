@@ -20,6 +20,20 @@ _PAGES = {
     500: ("Something went wrong", "The page failed on our side. Try again in a minute; if it keeps happening, tell staff in the WSDoD Discord."),
 }
 STAFF_ONLY = "LAN staff only"
+# What a refused form's page is called; the names the staff sidebar uses.
+_FORM_PAGES = (
+    ("/admin/registration", "Registration"), ("/admin/rosters", "Rosters"),
+    ("/admin/staff-access", "Staff access"), ("/admin/audit-log", "Logs"),
+    ("/admin/terms", "Edition and terms"), ("/admin/rules", "Rules text"),
+    ("/admin/identity", "Player identity"), ("/admin/free-agents", "Free agents"),
+    ("/admin/captain-dms", "Captain DMs"), ("/admin", "the run sheet"),
+    ("/checkin", "Check-in"), ("/seeds", "Seeds"), ("/stations", "Servers"),
+    ("/placements", "Placements"), ("/schedule", "Schedule"), ("/bracket", "Playoffs"),
+    ("/veto", "the map veto"), ("/mapskip", "the map-skip poll"), ("/awards", "Awards"),
+    ("/gallery", "Photos"), ("/announcements", "News"), ("/poll", "the seeding ballot"),
+)
+# A refusal raised before anything is written; a failure on our side may come after.
+_UNCHANGED = (400, 404, 409, 413, 422, 429)
 
 
 def _rel_path(request: Request) -> str:
@@ -50,12 +64,21 @@ def _form_page(request: Request) -> str:
     return common.safe_next(ref.path + (f"?{ref.query}" if ref.query else "")) or ""
 
 
+def _form_page_name(path: str) -> str:
+    path = urlsplit(path).path
+    return next((name for start, name in _FORM_PAGES
+                 if path == start or path.startswith(start + "/")), "the page you were on")
+
+
 def _page(request: Request, status: int, heading: str, message: str, headers=None, here=None):
     from .templating import templates
     ctx = common.nav_ctx(request)
     if here is None:
         here = request.url.path + (f"?{request.url.query}" if request.url.query else "")
     ctx.update(status=status, heading=heading, message=message, here=here)
+    back = _form_page(request) if request.method == "POST" and not _signed_out(request) else ""
+    if back:
+        ctx.update(back=back, back_name=_form_page_name(back), unchanged=status in _UNCHANGED)
     return templates.TemplateResponse(request, "error.html", ctx, status_code=status, headers=headers)
 
 

@@ -52,15 +52,15 @@ async def station_add(request: Request):
     auth.require_admin(request)
     label, connect, password, now_playing, status, sort_order = _fields(await request.form())
     if not label:
-        raise HTTPException(400, "Station label required.")
-    db.execute_all([
+        raise HTTPException(400, "Give the server a name.")
+    new = db.execute_all([
         ("INSERT INTO lan_stations (edition, label, connect, password, now_playing, status, "
          "sort_order) VALUES (%s,%s,%s,%s,%s,%s,%s)",
          (edition(), label, connect, password, now_playing, status, sort_order)),
         admin_audit.stmt_request(request, "station_add", f"station:{label}", None,
                                  f"{label} / {connect or '-'}"),
     ])
-    return RedirectResponse(request.url_for("stations"), status_code=303)
+    return common.done(request, "stations", f"Added {label}.", at=f"server-{new}")
 
 
 @router.post("/admin/station/edit", name="station_edit")
@@ -72,11 +72,11 @@ async def station_edit(request: Request):
         raise HTTPException(400, "A station id is required.")
     label, connect, password, now_playing, status, sort_order = _fields(f)
     if not label:
-        raise HTTPException(400, "Station label required.")
+        raise HTTPException(400, "Give the server a name.")
     prior = db.query_one("SELECT label, connect, status FROM lan_stations WHERE id=%s AND edition=%s",
                          (sid, edition()))
     if prior is None:  # nothing to edit; a row would assert a change that never happened
-        return RedirectResponse(request.url_for("stations"), status_code=303)
+        return common.done(request, "stations", "That server is not on the list any more. Nothing changed.", ok=False)
     # The password is left out of both notes: the audit log is wider than the station page.
     db.execute_all([
         ("UPDATE lan_stations SET label=%s, connect=%s, password=%s, now_playing=%s, status=%s, "
@@ -87,7 +87,7 @@ async def station_edit(request: Request):
             f"{prior['label'] or '?'} / {prior['connect'] or '-'} / {prior['status']}",
             f"{label} / {connect or '-'} / {status}"),
     ])
-    return RedirectResponse(request.url_for("stations"), status_code=303)
+    return common.done(request, "stations", f"Saved {label}.", at=f"server-{sid}")
 
 
 @router.post("/admin/station/delete", name="station_delete")
@@ -100,13 +100,13 @@ async def station_delete(request: Request):
     prior = db.query_one("SELECT label, connect FROM lan_stations WHERE id=%s AND edition=%s",
                          (sid, edition()))
     if prior is None:  # already gone; a row would assert a delete that never ran
-        return RedirectResponse(request.url_for("stations"), status_code=303)
+        return common.done(request, "stations", "That server was already gone.", ok=False)
     db.execute_all([
         ("DELETE FROM lan_stations WHERE id=%s AND edition=%s", (sid, edition())),
         admin_audit.stmt_request(request, "station_delete", f"station:{sid}",
                                  f"{prior['label'] or '?'} / {prior['connect'] or '-'}", None),
     ])
-    return RedirectResponse(request.url_for("stations"), status_code=303)
+    return common.done(request, "stations", f"Deleted {prior['label'] or 'the server'}.")
 
 
 # ── caster / stream links ────────────────────────────────────────────────
@@ -125,13 +125,13 @@ async def stream_add(request: Request):
     auth.require_admin(request)
     label, url, caster, live, order = _stream_fields(await request.form())
     if not label or not url:
-        raise HTTPException(400, "Stream label and URL required.")
+        raise HTTPException(400, "Give the stream a name and a link.")
     db.execute(
         "INSERT INTO lan_streams (edition, label, url, caster, live, sort_order) "
         "VALUES (%s,%s,%s,%s,%s,%s)",
         (edition(), label, url, caster, live, order),
     )
-    return RedirectResponse(request.url_for("stations"), status_code=303)
+    return common.done(request, "stations", f"Added the stream {label}.", at="streams")
 
 
 @router.post("/admin/stream/edit", name="stream_edit")
@@ -143,13 +143,13 @@ async def stream_edit(request: Request):
         raise HTTPException(400, "A stream id is required.")
     label, url, caster, live, order = _stream_fields(f)
     if not label or not url:
-        raise HTTPException(400, "Stream label and URL required.")
+        raise HTTPException(400, "Give the stream a name and a link.")
     db.execute(
         "UPDATE lan_streams SET label=%s, url=%s, caster=%s, live=%s, sort_order=%s "
         "WHERE id=%s AND edition=%s",
         (label, url, caster, live, order, stream_id, edition()),
     )
-    return RedirectResponse(request.url_for("stations"), status_code=303)
+    return common.done(request, "stations", f"Saved the stream {label}.", at="streams")
 
 
 @router.post("/admin/stream/delete", name="stream_delete")
@@ -162,13 +162,13 @@ async def stream_delete(request: Request):
     prior = db.query_one("SELECT label, url FROM lan_streams WHERE id=%s AND edition=%s",
                          (stream_id, edition()))
     if prior is None:  # already gone; a row would assert a delete that never ran
-        return RedirectResponse(request.url_for("stations"), status_code=303)
+        return common.done(request, "stations", "That stream was already gone.", ok=False, at="streams")
     db.execute_all([
         ("DELETE FROM lan_streams WHERE id=%s AND edition=%s", (stream_id, edition())),
         admin_audit.stmt_request(request, "stream_delete", f"stream:{stream_id}",
                                  f"{prior['label'] or '?'} / {prior['url'] or '-'}", None),
     ])
-    return RedirectResponse(request.url_for("stations"), status_code=303)
+    return common.done(request, "stations", f"Deleted the stream {prior['label'] or prior['url']}.", at="streams")
 
 
 @router.post("/admin/stream/featured", name="stream_featured")
@@ -187,4 +187,5 @@ async def stream_featured(request: Request):
             admin_audit.stmt_request(request, "featured_server", "watch",
                                      str(prior) if prior else "auto", str(server) if server else "auto"),
         ])
-    return RedirectResponse(request.url_for("stations"), status_code=303)
+    now = f"Server {server}" if server else "automatic"
+    return common.done(request, "stations", f"The main stream on Watch is {now}.", at="streams")

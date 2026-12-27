@@ -32,6 +32,9 @@ def site(fake_db, monkeypatch):
     fake_db.add("SELECT id, title, body FROM lan_announcements WHERE id=%s AND edition=%s",
                 lambda p: next(({"id": r["id"], "title": r["title"], "body": r["body"]}
                                 for r in fake_db.posts if r["id"] == p[0]), None))
+    fake_db.add("SELECT id FROM lan_announcements WHERE edition=%s AND title=%s AND body=%s",
+                lambda p: next(({"id": r["id"]} for r in fake_db.posts
+                                if (r["title"], r["body"]) == p[1:3]), None))
     monkeypatch.setattr(config, "settings", replace(config.settings, timezone="America/Denver"))
     return fake_db
 
@@ -208,3 +211,13 @@ def test_the_migration_creates_the_table_the_code_reads():
     for col in ("edition", "title", "body", "posted_at", "edited_at", "posted_by"):
         assert re.search(rf"^\s+{col}\s", sql, re.M), col
     assert "VARCHAR(120)" in sql and str(announcements.TITLE_MAX) == "120"
+
+
+def test_the_same_post_a_second_time_asks_before_it_goes_up_twice(client, site):
+    sign_in(client, STAFF)
+    again = {"title": ROWS[1]["title"], "body": ROWS[1]["body"]}
+    r = client.post("/admin/announcements/add", data=again, follow_redirects=False)
+    assert r.status_code == 409 and "is already up. Post it again?" in text(r)
+    assert site.writes == []
+    r = client.post("/admin/announcements/add", data={**again, "confirmed": "1"}, follow_redirects=False)
+    assert r.status_code == 303 and len(audits(site)) == 1
