@@ -13,9 +13,6 @@ from ..templating import templates
 
 router = APIRouter()
 
-TERM_LABELS = {"registration": "Registration", "closes": "Closes", "roster_max": "Roster max",
-               "team_cap": "Team cap", "seats": "Seats", "entry_fee": "Entry fee"}
-
 
 def _local(dt: datetime.datetime | None, tz) -> str:
     return dt.astimezone(tz).strftime("%Y-%m-%d %H:%M") if dt else ""

@@ -10,7 +10,6 @@ import json
 from . import auth, config, db, seeding
 
 FLAG = "stats_published"
-SECTIONS = ("box", "weapons", "duels")
 
 
 def access(request) -> tuple[bool, bool]:
