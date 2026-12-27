@@ -2092,6 +2092,7 @@ def main() -> int:
                 db,
                 match_id=((report.get("match") or {}).get("match_id")),
                 half=((report.get("match") or {}).get("half")),
+                shielded=own_weapon_scenario.shield_windows(log_text),
             ),
             assertions.check_shot_hitgroup_and_rewind(
                 db,

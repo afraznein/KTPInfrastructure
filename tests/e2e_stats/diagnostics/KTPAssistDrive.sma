@@ -247,6 +247,7 @@ new g_owLifePick[33], Float:g_owSpawnAt[33]
 #define OW_MAX_REDROPS 2
 #define OW_AWAY 160.0   // A must die at least this far from the spot where B takes the gun
 #define OW_CLEAR 96.0   // C's gun nearer than this to the spot could be the one B touches
+#define OW_WATCHDOG 18.0   // longer than every step together, shorter than the harness waits
 
 stock bool:ow_is_primary(w) {
 	switch (w) {
@@ -276,10 +277,25 @@ stock bool:ow_is_player_held(e) {
 	return owner >= 1 && owner <= get_maxplayers() && owner != g_owA
 }
 
+// get_entvar reads a removed entity, but set_entvar stops the plugin on one. A removed entity keeps
+// its owner and classname; the engine sets nextthink to -1 on it, which no live gun or box has.
+// Not is_entity(): it makes a CS vtable call and crashes the DoD server.
+stock bool:ow_writable(e) {
+	if (e >= 1 && e <= get_maxplayers())
+		return bool:is_user_connected(e)
+	new ec[4], Float:next
+	ec[0] = 0
+	if (e < 1)
+		return false
+	get_entvar(e, var_classname, ec, charsmax(ec))
+	get_entvar(e, var_nextthink, next)
+	return ec[0] != 0 && next != -1.0
+}
+
 stock ow_box_of(id) {
 	for (new e = get_maxplayers() + 1; e < 900; e++) {
 		new ec[40]
-		if (get_entvar(e, var_owner) != id)
+		if (get_entvar(e, var_owner) != id || !ow_writable(e))
 			continue
 		get_entvar(e, var_classname, ec, charsmax(ec))
 		if (equal(ec, "weaponbox") && !(get_entvar(e, var_flags) & FL_KILLME))
@@ -291,19 +307,24 @@ stock ow_box_of(id) {
 // The box and the gun packed in it, the way the game removes them: both leave together.
 stock ow_remove_box(box) {
 	for (new e = get_maxplayers() + 1; e < 900; e++)
-		if (e == box || get_entvar(e, var_owner) == box)
+		if ((e == box || get_entvar(e, var_owner) == box) && ow_writable(e))
 			set_entvar(e, var_flags, get_entvar(e, var_flags) | FL_KILLME)
 }
 
 // A box at rest is not relinked, so a small push up makes the engine move it from here.
-stock ow_move_box(box, const Float:to[3]) {
+stock bool:ow_move_box(box, const Float:to[3]) {
+	if (!ow_writable(box))
+		return false
 	new Float:v[3]
 	v[2] = 20.0
 	set_entvar(box, var_origin, to)
 	set_entvar(box, var_velocity, v)
+	return true
 }
 
 stock ow_put_still(id, Float:to[3]) {
+	if (!ow_writable(id))
+		return
 	new Float:still[3]
 	dodx_set_user_origin(id, to)
 	set_entvar(id, var_velocity, still)
@@ -321,7 +342,7 @@ stock ow_find_box() {
 		ec[0] = 0
 		get_entvar(e, var_classname, ec, charsmax(ec))
 		new bool:box = bool:equal(ec, "weaponbox")
-		if (!box && !equal(ec, wcls))
+		if ((!box && !equal(ec, wcls)) || !ow_writable(e))
 			continue
 		if (ow_is_player_held(e) || (bestBox && !box))
 			continue
@@ -353,7 +374,7 @@ stock ow_put_b_on_gun() {
 		new ec[40]
 		ec[0] = 0
 		get_entvar(g_owBox, var_classname, ec, charsmax(ec))
-		if (equal(ec, g_owBoxCls)) {
+		if (equal(ec, g_owBoxCls) && ow_writable(g_owBox)) {
 			get_entvar(g_owBox, var_origin, o)
 			dodx_set_user_origin(g_owB, o)
 			return
@@ -370,20 +391,34 @@ public dod_client_spawn(id) {
 }
 
 // Enemy fire must not end a turn mid-window; only a flag this drive set is cleared again.
+// The SHIELD lines tell the hit-registration check which hits could not do damage.
 stock ow_shield(id, bool:on) {
-	if (!id || !is_user_connected(id))
+	if (!ow_writable(id)) {
+		if (id >= 1 && id <= 32)
+			g_owGodAdded[id] = false
 		return
-	new flags = get_entvar(id, var_flags)
-	if (on) {
-		g_owGodAdded[id] = !(flags & FL_GODMODE)
-		set_entvar(id, var_flags, flags | FL_GODMODE)
-	} else if (g_owGodAdded[id]) {
-		g_owGodAdded[id] = false
-		set_entvar(id, var_flags, flags & ~FL_GODMODE)
 	}
+	new flags = get_entvar(id, var_flags)
+	if (on == g_owGodAdded[id] || (on && (flags & FL_GODMODE)))
+		return
+	g_owGodAdded[id] = on
+	set_entvar(id, var_flags, on ? (flags | FL_GODMODE) : (flags & ~FL_GODMODE))
+	new name[32]
+	get_user_name(id, name, charsmax(name))
+	log_amx("[OW] SHIELD %s id=%d name=%s t=%.3f", on ? "on" : "off", id, name, get_gametime())
+}
+
+// A step that hits a run time error never schedules the next one, so nothing else would end the window.
+public ow_watchdog() {
+	if (!g_owActive)
+		return
+	remove_task(77302)
+	ow_end_window()
+	log_amx("[OW] ABORT the drive did not finish in %.0f s", OW_WATCHDOG)
 }
 
 stock ow_end_window() {
+	remove_task(77303)
 	ow_shield(g_owA, false)
 	ow_shield(g_owB, false)
 	g_owActive = false
@@ -445,6 +480,7 @@ public cmd_own_weapon() {
 	g_owPicked = false
 	g_owRedrops = 0
 	g_owOlder = false
+	set_task(OW_WATCHDOG, "ow_watchdog", 77303)
 	ow_shield(g_owB, true)
 	if (!g_owC) {
 		log_amx("[OW] OLDER off no third player holds that gun")
@@ -459,7 +495,8 @@ public cmd_own_weapon() {
 	push[0] = 300.0
 	push[2] = 100.0
 	dodx_set_user_origin(g_owC, g_owSpot)
-	set_entvar(g_owC, var_velocity, push)
+	if (ow_writable(g_owC))
+		set_entvar(g_owC, var_velocity, push)
 	user_kill(g_owC)
 	g_owOlder = true
 	log_amx("[OW] OLDER c=%d cname=%s at %.0f %.0f %.0f", g_owC, cname, g_owSpot[0], g_owSpot[1], g_owSpot[2])
@@ -540,9 +577,7 @@ public ow_drop() {
 	// Before B's drop, so B's own gun cannot be the one found.
 	g_owBox = ow_find_box()
 	if (g_owOlder) {
-		if (g_owBox && equal(g_owBoxCls, "weaponbox"))
-			ow_move_box(g_owBox, g_owSpot)
-		else
+		if (!equal(g_owBoxCls, "weaponbox") || !ow_move_box(g_owBox, g_owSpot))
 			ow_older_off("a's gun was not found to move")
 	}
 	ow_press_drop()

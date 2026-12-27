@@ -16,3 +16,8 @@
 - A pickup that never happened is `not_exercised` even when no line was logged: B holds no gun for the
   ledger to follow. It still fails the nightly, as before.
 - A no longer runs while it dies, so its gun lands at its feet instead of off a ledge.
+- The drive skips a removed entity before every write. `set_entvar` stops the plugin on one, and a
+  removed gun still names its old box as its owner, so one run stopped half way through the staging.
+- A watchdog takes the shields off and logs `[OW] ABORT` after 18 s if a step died. The verdict names
+  a run time error in the drive instead of "no [OW] END within 30 s".
+- `hit_registration` leaves out hits on a bot the drive had in god mode, for the logged window only.
