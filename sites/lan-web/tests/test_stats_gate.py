@@ -189,7 +189,7 @@ def test_staff_see_the_page_ungated(site, flags):
 
 
 # ── the other editions ────────────────────────────────────────────────────
-@pytest.mark.parametrize("url", ["/2025/", "/2025/index.html", "/2026/2025/"])
+@pytest.mark.parametrize("url", ["/2025/", "/2025/index.html"])
 def test_philly_2025_keeps_its_own_board(site, flags, url):
     """A past event's published record, not what this flag governs — and the
     page's CSS gate cannot hide #stats-25, so withholding it would leave exactly
@@ -209,10 +209,20 @@ def test_a_deploy_backup_in_the_docroot_is_gated_too(site, flags, prefix):
     assert not carries_dataset(r.text)
 
 
-@pytest.mark.parametrize("url", ["/next/", "/next/index.html"])
-def test_the_coming_soon_page_carries_no_dataset_either_way(site, flags, url):
-    assert site.get(url).status_code == 200
-    assert not carries_dataset(site.get(url).text)
+@pytest.mark.parametrize("old,new", [
+    ("/next/", "/"), ("/next", "/"), ("/next/index.html", "/"), ("/2026/next/", "/"),
+    ("/2026/2025/", "/2025/"), ("/2026/2025", "/2025/"),
+    ("/2026/2025/index.html?x=1", "/2025/index.html?x=1")])
+def test_an_old_edition_address_redirects_to_its_page(site, flags, old, new):
+    """Even with a page left at the old address by an earlier build."""
+    r = site.get(old, follow_redirects=False)
+    assert (r.status_code, r.headers["location"]) == (301, new)
+    assert site.get(new).status_code == 200
+
+
+@pytest.mark.parametrize("path", ["/2025/", "/2026/", "/nextdoor", "/2026/20255/"])
+def test_a_current_address_does_not_redirect(site, flags, path):
+    assert site.get(path, follow_redirects=False).status_code != 301
 
 
 # ── failing closed ────────────────────────────────────────────────────────

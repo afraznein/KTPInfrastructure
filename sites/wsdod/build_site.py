@@ -23,8 +23,8 @@ bar as real links. Sections are flat in the source (verified: max nesting depth
   dist/favicon.ico         copied from static/, with the icon and the share card
 
 Philly 2026 used to sit at the root while the site was also mounted at /2026, so
-its pages were shared under both. Redirect stubs keep every old address
-answering: LEGACY_REDIRECTS for edition pages, build_match_pages for matches.
+its pages were shared under both. lan-web redirects the old edition addresses
+(legacy_editions.py); build_match_pages writes a redirect stub for each old match one.
 
 CSS and JS move to shared files rather than being inlined three times: the point
 of a multi-page site is that moving between editions re-fetches only the page.
@@ -290,14 +290,6 @@ def copy_static(dist):
                 sys.exit("static: %s would overwrite a built file" % os.path.relpath(dst, dist))
             os.makedirs(os.path.dirname(dst), exist_ok=True)
             shutil.copyfile(src, dst)
-
-# Old edition address -> where it lives now, both relative to dist/. The 2026/
-# keys exist because the old site was served at /2026 as well as at the root.
-LEGACY_REDIRECTS = {
-    "next": "",
-    "2026/2025": "2025",
-    "2026/next": "",
-}
 
 MATCH_DIR = "2026/match"
 
@@ -1361,12 +1353,6 @@ def main():
         os.makedirs(os.path.dirname(path), exist_ok=True)
         open(path, "w", encoding="utf-8", newline="").write(page)
         built.append((eid, path, len(page)))
-
-    by_slug = {v[0]: eid for eid, v in PAGE.items()}
-    for old, new in LEGACY_REDIRECTS.items():
-        eid = by_slug[new]
-        write_redirect(DIST, old, new, page_title(eid), PAGE[eid][2],
-                       SITE_URL + (new + "/" if new else ""))
 
     print("assets: site.css %.0f KB   site.js %.0f KB" % (len(css) / 1024, len(js) / 1024))
     for eid, path, n in built:
