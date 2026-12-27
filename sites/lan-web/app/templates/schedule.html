@@ -32,6 +32,13 @@
   <button type="submit" class="u-fs11">Set start</button>
 </form>
 {{ day_form(rnum) }}
+{% if rnum in no_server %}
+<form method="post" action="{{ url_for('schedule_round_servers') }}" class="u-flex u-g4 u-aic"
+      data-confirm="Give every Round {{ rnum }} match that has no server a free one, in match order, and message both captains of each?">
+  <input type="hidden" name="round" value="{{ rnum }}">
+  <button type="submit" class="u-fs11">Give this round its servers</button>
+</form>
+{% endif %}
 {% endif %}{% endset %}
       {%- if state == 'done' %}
       <details class="sched-round-block sched-done" id="round-{{ rnum }}" data-view>

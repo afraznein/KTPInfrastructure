@@ -1,11 +1,11 @@
 """Sunday bracket: auto-fed view, BO3 series reporting, admin generate."""
 import json
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Request
 from fastapi.responses import RedirectResponse
 from starlette.concurrency import run_in_threadpool
 
-from .. import admin_audit, auth, bracket, common, db, dropped, forfeits, notify, parse, result_flags, seeding, stations
+from .. import admin_audit, auth, bracket, common, db, dropped, forfeits, notify, parse, result_flags, seeding, servers, stations
 from .. import next_match, weekend
 from .. import schedule as sched
 from ..config import edition
@@ -158,6 +158,10 @@ def bracket_view(request: Request, echo: dict | None = None, code: int = 200):
             return None
         return row["b_name"] if row["winner_team_id"] == row["team_a_id"] else row["a_name"]
 
+    if auth.is_admin(request):
+        for r in upper_rounds + consolation_rounds:
+            r["no_server"] = servers.without_server(
+                servers.PLAYOFF, [m["slot"] for m in (playin if r.get("playin") else r["matches"])])
     matches = sched.get_matches()
     ident = ctx["ident"]
     byes = bracket.bye_count(n)
@@ -303,21 +307,33 @@ async def set_station(request: Request):
         station = stations.picked(f.get("station"))
     except ValueError as e:
         raise HTTPException(400, str(e))
+    taken = servers.refusal(servers.PLAYOFF, mkey, station)
+    if taken:
+        request.session[BRACKET_RESULT] = {"ok": False, "text": taken}
+        return RedirectResponse(url=request.url_for("bracket"), status_code=303)
     bracket.set_station(mkey, station)
     admin_audit.log_request(request, "bracket_station", f"bracket:{mkey}", None, station)
     if station:
         row = db.query_one(
-            "SELECT b.team_a_id, b.team_b_id, ta.name a, tb.name b FROM lan_bracket b "
+            "SELECT b.team_a_id, b.team_b_id, ta.name a_name, tb.name b_name FROM lan_bracket b "
             "LEFT JOIN lan_teams ta ON ta.id=b.team_a_id LEFT JOIN lan_teams tb ON tb.id=b.team_b_id "
             "WHERE b.mkey=%s AND b.edition=%s",
             (mkey, edition()),
         )
         if row and row["team_a_id"] and row["team_b_id"]:
-            label = bracket.BY_KEY.get(mkey, {}).get("label", mkey)
-            # notify_captains does blocking urllib I/O — keep it off the event loop.
-            await run_in_threadpool(
-                notify.notify_captains,
-                [row["team_a_id"], row["team_b_id"]],
-                f"\U0001f3ae You're up — {label}: **{notify.md(row['a'])}** vs **{notify.md(row['b'])}** on **Server {station}**. Report to your station.",
-            )
+            await run_in_threadpool(servers.call, bracket.BY_KEY.get(mkey, {}).get("label", mkey),
+                                    row, station)
+    return RedirectResponse(url=request.url_for("bracket"), status_code=303)
+
+
+@router.post("/admin/bracket/round-servers", name="bracket_round_servers")
+async def round_servers(request: Request, background: BackgroundTasks):
+    """Staff: a server for every listed series that has both teams and no server."""
+    auth.require_admin(request)
+    f = await request.form()
+    refs = (f.get("mkeys") or "").split(",")
+    given, left = servers.assign_round(servers.PLAYOFF, refs, request)
+    text, ok = servers.said(given, left, "This round")
+    request.session[BRACKET_RESULT] = {"ok": ok, "text": text[:600]}
+    background.add_task(servers.call_all, given)
     return RedirectResponse(url=request.url_for("bracket"), status_code=303)

@@ -197,12 +197,13 @@ def test_a_series_under_way_shows_even_with_no_event_dates(weekend, monkeypatch)
 @pytest.mark.parametrize("path,data", [("/admin/schedule/station", {"match_id": "1"}),
                                        ("/admin/bracket/station", {"mkey": "PI1"})])
 def test_a_team_name_cannot_put_a_link_in_the_call(client, fake_db, monkeypatch, path, data):
-    from app import notify
+    from app import notify, servers
     sent = []
     monkeypatch.setattr(notify, "notify_captains", lambda ids, text: sent.append(text))
-    row = {"round": 1, "team_a_id": 1, "team_b_id": 2, "a": "[rules](https://example.test)", "b": "Bravo"}
+    monkeypatch.setattr(servers, "refusal", lambda *a: "")
+    row = {"round": 1, "team_a_id": 1, "team_b_id": 2, "a_name": "[rules](https://example.test)", "b_name": "Bravo"}
     fake_db.add("FROM lan_admins ORDER BY added_at", [{"discord_id": STAFF, "label": "staff"}])
-    fake_db.add("ta.name a, tb.name b", row)
+    fake_db.add("ta.name a_name, tb.name b_name", row)
     fake_db.add("SELECT 1 FROM lan_bracket WHERE mkey", {"1": 1})
     sign_in(client, STAFF)
     client.post(path, data={**data, "station": "3"}, follow_redirects=False)

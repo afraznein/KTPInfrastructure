@@ -83,8 +83,19 @@
   <div class="bkt-m {{ cls }}">{{ matchcard(m, is_admin, am_captain, my_team_id) }}</div>
 {% endmacro %}
 
+{% macro servers_form(r) %}
+  {%- if r.no_server %}
+  <form class="bkt-srv-set" method="post" action="{{ url_for('bracket_round_servers') }}"
+        data-confirm="Give every {{ r.title }} series that has both teams and no server a free one, in order, and message both captains of each?">
+    <input type="hidden" name="mkeys" value="{{ r.no_server|join(',') }}">
+    <button type="submit">Give this round its servers</button>
+  </form>
+  {%- endif %}
+{% endmacro %}
+
 {% macro roundhead(r) %}
   <div class="bkt-round-head">{{ r.title }}<span>{% if r.time %}{{ r.time }} · {% endif %}Best of {{ r.bo or 3 }}</span></div>
+  {{ servers_form(r) }}
 {% endmacro %}
 
 {# lower bracket — columns of centered cards in the same style, no merge tree #}
@@ -179,11 +190,13 @@
         {% set ms = playin if r.playin else r.matches %}
         {% if ms %}
         <h4>{{ r.title }}{% if r.time %} · {{ r.time }}{% endif %}</h4>
+        {{ servers_form(r) }}
         <ol>{% for m in ms %}{{ listmatch(m, is_admin, am_captain, my_team_id) }}{% endfor %}</ol>
         {% endif %}
         {% endfor %}
         {% for r in consolation_rounds %}
         <h4>{{ r.title }}{% if r.time %} · {{ r.time }}{% endif %}</h4>
+        {{ servers_form(r) }}
         <ol>{% for m in r.matches %}{{ listmatch(m, is_admin, am_captain, my_team_id) }}{% endfor %}</ol>
         {% endfor %}
       </section>
