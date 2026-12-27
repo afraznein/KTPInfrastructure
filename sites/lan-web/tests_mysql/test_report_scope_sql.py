@@ -24,7 +24,7 @@ def empty():
 
 
 def _write(built, exclude=(), include=()):
-    db.execute_all(batch.scope_statements(EDITION, DAY, built, exclude, include))
+    db.execute_all(batch.scope_statements(EDITION, DAY, {"reports": [], **built}, exclude, include))
 
 
 def test_holds_and_decisions_round_trip_and_a_rebuild_keeps_staff_rows():
