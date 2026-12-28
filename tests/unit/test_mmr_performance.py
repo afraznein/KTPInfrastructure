@@ -47,6 +47,21 @@ class ComponentsFromReport(unittest.TestCase):
         payload = report([{"name": "A", "components": {"swing": None, "output": 2.0}}])
         self.assertEqual(self.PF.components_by_alias(payload), {"a": {"output": 2.0}})
 
+    def test_published_components_come_back_as_z_scores(self):
+        # Shaped by the producer itself: the published report carries components
+        # on the display index and describes that index beside them.
+        sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
+        import analytics_report_dto as DTO
+        z = {"Carry": 1.5, "Passenger": -1.0}
+        payload = report([{"name": name, "components": {"swing": DTO.ktpr_display(v)}}
+                          for name, v in z.items()])
+        payload["ratings"]["ktpr_v2"]["display_scale"] = DTO.KTPR_DISPLAY_SCALE
+        scores = self.PF.player_scores(self.PF.components_by_alias(payload))
+        self.assertAlmostEqual(scores["carry"], 1.5)
+        self.assertAlmostEqual(scores["passenger"], -1.0)
+        shares = self.PF.team_shares(["carry", "passenger"], scores)
+        self.assertGreater(shares["carry"], shares["passenger"])
+
 
 class Shares(unittest.TestCase):
     def setUp(self):
@@ -146,6 +161,21 @@ class Redistribution(unittest.TestCase):
         equally informative about who you are."""
         m = self._mu_after({1: 1.9, 2: 0.1, 3: 1.0, 4: 1.0, 5: 1.0, 6: 1.0})
         self.assertAlmostEqual(m.r[1].sigma, m.r[2].sigma, places=9)
+
+
+class SplitCount(unittest.TestCase):
+    def test_an_even_split_is_not_counted_as_a_split(self):
+        import importlib
+        from unittest import mock
+        if importlib.util.find_spec("openskill") is None:
+            self.skipTest("openskill not installed")
+        import run_weekly as RW
+        scores = {1: {"a": 1.0, "b": -1.0, "c": 0.5, "d": -0.5},
+                  2: {"a": 9.0, "b": 9.0, "c": 9.0, "d": 9.0}}   # everyone past MAX_SHARE
+        matches = [{"match_id": f"s10-{fx}", "t1": ["a", "b"], "t2": ["c", "d"]} for fx in scores]
+        with mock.patch.object(RW, "performance_scores", return_value=scores):
+            self.assertEqual(RW.apply_performance("key", matches, {}, 0.35), 1)
+        self.assertEqual(set(matches[1]["shares"].values()), {1.0})
 
 
 if __name__ == "__main__":

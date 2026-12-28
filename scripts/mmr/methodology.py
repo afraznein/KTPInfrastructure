@@ -82,7 +82,7 @@ MMR = {
     "performance_weighting": {
         "enabled": False, "strength": PF.DEFAULT_STRENGTH,
         "what": "when on, a side's rating change is split by each player's KTPR contribution "
-                "instead of evenly. Off until measured to predict better than even splits.",
+                "instead of evenly.",
     },
     "status": "provisional",
 }
@@ -262,7 +262,8 @@ def merge_history(prior, entry):
 
 
 def build(params, *, generated_at, season, source_report_count=0, report_schema_version=9,
-          summary=None, prior_history=None, prior_season=None, division_seed=None):
+          summary=None, prior_history=None, prior_season=None, division_seed=None,
+          performance_enabled=False):
     """The payload. `params` is momentum_params.json as a dict.
 
     `season` is resolve_season()'s answer and is required: week numbers count
@@ -295,7 +296,9 @@ def build(params, *, generated_at, season, source_report_count=0, report_schema_
         "notice": "All values are refit as matches land and may change week to week. "
                   "Sample sizes and fit quality are shown so the reader can judge each number.",
         "ktpr_v2": KTPR_V2,
-        "mmr": {**MMR, "division_seeding": _division_seeding(division_seed)},
+        "mmr": {**MMR, "division_seeding": _division_seeding(division_seed),
+                "performance_weighting": {**MMR["performance_weighting"],
+                                          "enabled": bool(performance_enabled)}},
         "momentum": {
             **MOMENTUM,
             "definitions": params.get("definitions", {}),

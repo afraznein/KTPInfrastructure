@@ -60,12 +60,18 @@ def components_by_alias(report_payload):
     ktpr = ((report_payload or {}).get("ratings") or {}).get("ktpr_v2") or {}
     if ktpr.get("status") != "available":
         return {}
+    # The published report carries components on its display index, not as
+    # z-scores, and says so in `display_scale`. Read as z-scores they put every
+    # player past MAX_SHARE, which normalises to an even split. A payload with
+    # no scale is the engine-side report, whose components are z already.
+    scale = (ktpr.get("display_scale") or {}).get("components") or {}
+    center, per_z = scale.get("center", 0.0), scale.get("per_z") or 1.0
     out = {}
     for player in ktpr.get("players") or []:
         alias = normalize_name(player.get("name"))
         if alias is None:
             continue
-        comps = {k: v for k, v in (player.get("components") or {}).items()
+        comps = {k: (v - center) / per_z for k, v in (player.get("components") or {}).items()
                  if isinstance(v, (int, float))}
         if comps:
             out[alias] = comps

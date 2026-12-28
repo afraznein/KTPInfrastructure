@@ -208,10 +208,11 @@ def public_body(digest, dossier_span):
 def apply_performance(key, matches, bindings, strength):
     """Attach per-player shares to each match that has a usable report.
 
-    Returns how many matches got them, so the digest can say what fraction of
-    the week was actually split by performance rather than evenly -- a number
-    that silently drops to zero if the report pipeline stalls is exactly the
-    kind of thing that should be visible, not assumed.
+    Returns how many matches were actually split, so the digest can say what
+    fraction of the week was split by performance rather than evenly -- a
+    number that silently drops to zero if the report pipeline stalls is exactly
+    the kind of thing that should be visible, not assumed. A match whose shares
+    all came out equal is an even split and is not counted.
     """
     scores_by_fixture = performance_scores(key, bindings)
     applied = 0
@@ -222,7 +223,7 @@ def apply_performance(key, matches, bindings, strength):
             continue
         home, away = PF.match_shares(m["t1"], m["t2"], scores, strength)
         m["shares"] = {**home, **away}
-        applied += 1
+        applied += len({round(s, 6) for s in m["shares"].values()}) > 1
     return applied
 
 
@@ -733,7 +734,8 @@ def main():
                          season=season,
                          source_report_count=counts.get("rated_on_actual_participants", 0),
                          summary=summary, prior_history=prior_history,
-                         prior_season=prior_season, division_seed=seed_state)
+                         prior_season=prior_season, division_seed=seed_state,
+                         performance_enabled=counts["performance_weighted"] > 0)
         (HERE / "rating_methodology_payload.json").write_text(
             json.dumps(doc, ensure_ascii=False, indent=1), encoding="utf-8")
         print(f"wrote rating_methodology_payload.json ({len(doc['momentum']['maps'])} maps, "
