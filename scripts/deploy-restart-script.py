@@ -42,13 +42,15 @@ Usage:
     deploy-restart-script.py [--hosts atlanta,dallas] [--force] [--dry-run]
                              [--override-example-guard REASON] [--allow-swap-window]
 
-Password: $KTP_FLEET_SSH_PASSWORD or ~/.ktp_fleet_ssh_password (never hardcoded).
+Credential: $KTP_FLEET_SSH_KEY (a per-person key, no fallback), else
+$KTP_FLEET_SSH_PASSWORD or ~/.ktp_fleet_ssh_password (never hardcoded).
 """
 
 import argparse
 import collections
 import difflib
 import hashlib
+import importlib.util
 import os
 import re
 import subprocess
@@ -299,11 +301,23 @@ def gate_on_example(canonical_text, override_reason):
 SWAP_WINDOW_ET = ((2, 50), (3, 15))
 
 
+def _sibling(name, filename):
+    """Load a hyphenated script beside this one."""
+    if name not in sys.modules:
+        spec = importlib.util.spec_from_file_location(
+            name, os.path.join(os.path.dirname(os.path.abspath(__file__)), filename))
+        sys.modules[name] = importlib.util.module_from_spec(spec)
+        try:
+            spec.loader.exec_module(sys.modules[name])
+        except BaseException:
+            del sys.modules[name]
+            raise
+    return sys.modules[name]
+
+
 def in_swap_window(now=None):
-    from datetime import datetime
-    from zoneinfo import ZoneInfo
-    local = datetime.fromtimestamp(time.time() if now is None else now,
-                                   tz=ZoneInfo("America/New_York"))
+    local = _sibling("ktp_wave_ledger", "ktp-wave-ledger.py").et_local(
+        time.time() if now is None else now)
     return SWAP_WINDOW_ET[0] <= (local.hour, local.minute) < SWAP_WINDOW_ET[1]
 
 
@@ -314,27 +328,20 @@ def refuse_in_swap_window(allowed):
                          "--allow-swap-window. (Nothing written.)")
 
 
-def fleet_password():
-    pw = os.environ.get('KTP_FLEET_SSH_PASSWORD')
-    if not pw:
-        p = os.path.expanduser('~/.ktp_fleet_ssh_password')
-        if os.path.exists(p):
-            pw = open(p).read().strip()
-    if not pw:
-        raise SystemExit('SSH password not configured — set $KTP_FLEET_SSH_PASSWORD '
-                         'or write it to ~/.ktp_fleet_ssh_password')
-    return pw
+def fleet_auth():
+    """connect() credentials: $KTP_FLEET_SSH_KEY alone when set, else the password."""
+    return _sibling("deploy_to_fleet", "deploy-to-fleet.py").fleet_ssh_auth()
 
 
 def md5_bytes(data: bytes) -> str:
     return hashlib.md5(data).hexdigest()
 
 
-def fetch_deployed(host, pw):
+def fetch_deployed(host, auth):
     """Return (md5, content) of the deployed script on a host, or (None, None)."""
     ssh = paramiko.SSHClient()
     ssh.set_missing_host_key_policy(pinned_host_key_policy())
-    ssh.connect(host, username='dodserver', password=pw, timeout=20)
+    ssh.connect(host, username='dodserver', timeout=20, **auth)
     try:
         sftp = ssh.open_sftp()
         try:
@@ -377,7 +384,8 @@ def main():
     ap.add_argument('--allow-swap-window', action='store_true',
                     help='run a live deploy inside the 02:50-03:15 ET window anyway')
     args = ap.parse_args()
-    require_current(__file__, also=["ktp_hostkeys.py", "ktp_fleet_topology.py"],
+    require_current(__file__, also=["ktp_hostkeys.py", "ktp_fleet_topology.py",
+                                    "deploy-to-fleet.py", "ktp-wave-ledger.py"],
                     purpose="replace the nightly restart script on every game host")
     override_reason = validated_override(args.override_example_guard)
 
@@ -396,7 +404,7 @@ def main():
     # has been touched is a report, not a gate.
     gate_on_example(local.decode('utf-8'), override_reason)
 
-    pw = fleet_password()
+    auth = fleet_auth()
 
     # Phase 1: fleet-consensus drift baseline, read from every host
     print("\nPhase 1: fetching deployed copies from every host for the consensus check...")
@@ -404,7 +412,7 @@ def main():
     contents = {}
     for name in SERVERS:
         try:
-            m, data = fetch_deployed(SERVERS[name], pw)
+            m, data = fetch_deployed(SERVERS[name], auth)
             deployed_md5[name] = m
             if data is not None:
                 contents.setdefault(m, data)
@@ -454,7 +462,7 @@ def main():
         ssh = paramiko.SSHClient()
         ssh.set_missing_host_key_policy(pinned_host_key_policy())
         try:
-            ssh.connect(host, username='dodserver', password=pw, timeout=20)
+            ssh.connect(host, username='dodserver', timeout=20, **auth)
             sftp = ssh.open_sftp()
 
             dep_md5 = deployed_md5.get(name)

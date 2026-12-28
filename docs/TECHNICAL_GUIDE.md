@@ -3178,7 +3178,7 @@ Nothing deploys to a live server directly, and nothing restarts one. Binaries an
 
 - `status` lists pending waves; `check` gates on the version table alone (and marks a satisfied wave reconciled unless `--no-clear` is passed).
 - `reconcile` reads the fleet, then gates on the table. The unit is the restart, not the wave: the swap activates every staged `.new` including ones no wave recorded, so it reads every pinned artifact and every staged `.new` on every instance and names what it finds (`UNLEDGERED_LIVE`, `LIVE_NOT_ON_ROW`, `ROW_NOT_LIVE`, `NOT_UNIFORM`, `STAGED_UNLEDGERED`). The row must *claim* the build as live; a checksum appearing elsewhere on the row does not satisfy the gate.
-- `sweep` is the same whole-fleet read for a timer, and marks nothing.
+- `sweep` is the same whole-fleet read and marks nothing. No timer runs it; `scripts/ktp-wave-sweep.py` runs it by hand from the workstation.
 - `cancel WAVE_ID --reason` resolves a wave that was unstaged before its swap. It reads the fleet and refuses unless the artifact is not live and no matching `.new` remains.
 - `repin-expected [--write]` re-pins `provision/expected-binaries.conf`, the weekly audit's baseline, to what the whole fleet uniformly runs; `reconcile` and `sweep` report a stale pin as `EXPECTED_STALE`.
 - `record` writes an entry by hand for a stage that bypassed the tool.

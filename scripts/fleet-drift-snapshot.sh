@@ -129,8 +129,8 @@ crontab -l 2>/dev/null | grep -vE '^\s*#|^\s*$' | sort
 
 echo ""
 echo "=== DOD-2701x COUNT ==="
-echo "dod-dirs: $(ls -d ~/dod-2701* 2>/dev/null | wc -l)"
-echo "ktp-disabled: $(ls ~/dod-2701*/.ktp-disabled 2>/dev/null | wc -l)"
+echo "dod-dirs: $(ls -d ~/dod-2701[5-9] ~/dod-2702[01] 2>/dev/null | wc -l)"
+echo "ktp-disabled: $(ls ~/dod-2701[5-9]/.ktp-disabled ~/dod-2702[01]/.ktp-disabled 2>/dev/null | wc -l)"
 
 echo ""
 echo "=== KTP SAMPLE PORT ==="
