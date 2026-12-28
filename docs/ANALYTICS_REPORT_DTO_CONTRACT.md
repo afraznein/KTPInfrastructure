@@ -715,6 +715,24 @@ reports regenerate; `definition_versions` on the aggregate lists both. The
 class swing offsets (`config/class_swing_offsets.json`) were fitted on v1
 swing and are owed a refit once reports regenerate at schema 43.
 
+### Fitted weights (`definition_version` 3, schema 46)
+
+Operator ruling 2026-12-28: the blend weights are fitted to which team won the
+map, not hand-set. `parameters` carries them: `swing_weight` 0.55,
+`output_weight` 0.45, `kast_weight` 0 and `multikill_weight` 0. `calibration`
+is `fitted_to_map_result`.
+
+- No key is added or removed, so the contract version does not change.
+- `components` still carries all four. A component at weight 0 is measured and
+  shown, and is not in `rating`. Read the weight from `parameters`; do not
+  assume a listed component contributes.
+- `rating` moves for every player in every match. A season mixes definition 2
+  and 3 rows until reports regenerate; `definition_versions` on the aggregate
+  lists both.
+- A match where only zero-weight components had a source is `unavailable`.
+- The ratings stay provisional: the fit is on one season, and the same
+  walk-forward test on the next season alone is the out-of-sample check.
+
 ## `lane_analytics.depth_profiles`
 
 `units` names the unit of each player field:

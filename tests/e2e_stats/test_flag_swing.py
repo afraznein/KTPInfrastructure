@@ -181,7 +181,7 @@ def test_ktpr_blend_ranks_and_lists_components():
                                          "swing"]
     ratings = [p["player_id"] for p in result["players"]]
     assert ratings[0] == 1 and ratings[-1] == 3
-    assert result["calibration"] == "uncalibrated_baseline"
+    assert result["calibration"] == "fitted_to_map_result"
 
 
 def test_ktpr_missing_component_redistributes_not_zeroes():
