@@ -49,8 +49,8 @@ FORBIDDEN_KEY_PARTS = (
 )
 
 PROVISIONAL_NOTICE = (
-    "Provisional rating: uncalibrated model, recomputed as calibration "
-    "matures. Published values change retroactively."
+    "Provisional rating: weights fitted on one season, recomputed as "
+    "calibration matures. Published values change retroactively."
 )
 
 
