@@ -32,7 +32,8 @@ inlined in the shipped site bundle). **No game-server credentials.** That is
 what lets `.github/workflows/mmr-weekly.yml` run this on a hosted runner.
 
 Outputs `ratings_current.json`, `weekly_digest.md`, `weekly_summary.json`.
-The workflow commits those and opens an issue when there is a finding.
+The workflow commits those and posts the digest to one open issue every week,
+whether or not anything stood out.
 
 ## Rules this code follows
 

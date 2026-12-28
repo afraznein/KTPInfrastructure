@@ -53,12 +53,29 @@ def load_matches():
 
 
 # ---------------------------------------------------------------- metrics
+def called_side(p):
+    """The side a forecast favours: 1.0 home, 0.0 away, None for an exact 50%."""
+    if abs(p - 0.5) < 1e-9:   # float noise around a tie is still a tie
+        return None
+    return 1.0 if p > 0.5 else 0.0
+
+
+def format_accuracy(acc, spec=".1%"):
+    return "n/a" if acc is None else format(acc, spec)
+
+
 def metrics(preds, ys, bins=5):
+    """Scores over every forecast, except `acc`, which is over the calls made.
+
+    An exact 50% names no side, so it is neither right nor wrong. `acc` is
+    None when no forecast made a call.
+    """
     n = len(ys)
     eps = 1e-6
     ll = -sum(y * math.log(max(p, eps)) + (1 - y) * math.log(max(1 - p, eps)) for p, y in zip(preds, ys)) / n
     brier = sum((p - y) ** 2 for p, y in zip(preds, ys)) / n
-    acc = sum((p > 0.5) == (y == 1.0) for p, y in zip(preds, ys)) / n
+    calls = [(side, y) for side, y in zip(map(called_side, preds), ys) if side is not None]
+    acc = round(sum(side == y for side, y in calls) / len(calls), 3) if calls else None
     ece, diag = 0.0, []
     for i in range(bins):
         lo, hi = i / bins, (i + 1) / bins
@@ -69,7 +86,8 @@ def metrics(preds, ys, bins=5):
         obs = sum(ys[j] for j in idx) / len(idx)
         ece += len(idx) / n * abs(conf - obs)
         diag.append((round(lo, 2), round(hi, 2), len(idx), round(conf, 3), round(obs, 3)))
-    return dict(n=n, log_loss=round(ll, 4), brier=round(brier, 4), acc=round(acc, 3), ece=round(ece, 4), reliability=diag)
+    return dict(n=n, calls=len(calls), log_loss=round(ll, 4), brier=round(brier, 4), acc=acc,
+                ece=round(ece, 4), reliability=diag)
 
 
 # ------------------------------------------------- confidence damping
@@ -321,7 +339,7 @@ def backtest(model, matches, warmup=0):
 
 def _selfcheck():
     m = metrics([0.9, 0.1, 0.5, 0.5], [1, 0, 1, 0], bins=2)
-    assert abs(m["log_loss"] - 0.3993) < 1e-3 and abs(m["brier"] - 0.13) < 1e-3 and m["acc"] == 0.75, m
+    assert abs(m["log_loss"] - 0.3993) < 1e-3 and abs(m["brier"] - 0.13) < 1e-3 and m["acc"] == 1.0 and m["calls"] == 2, m
     e = Elo(); init = e.r[999]; e.update([1], [2], 1.0)
     assert e.r[1] > init > e.r[2] and e.predict([1], [2]) > 0.5
 
@@ -347,7 +365,7 @@ def main():
                 {str(p): dict(**r, matches=players[p]) for p, r in sorted(model.ratings().items(), key=lambda kv: -kv[1]["mu"])}, indent=1))
     print(f"\n{'model':22s} n   logloss brier  acc   ece   (warmup={warmup})")
     for name, r in results.items():
-        print(f"{name:22s} {r['n']:<3d} {r['log_loss']:.4f}  {r['brier']:.4f} {r['acc']:.3f} {r['ece']:.4f}")
+        print(f"{name:22s} {r['n']:<3d} {r['log_loss']:.4f}  {r['brier']:.4f} {format_accuracy(r['acc'], '.3f'):5s} {r['ece']:.4f}")
     print("\nreliability openskill_pl:", results["openskill_pl"]["reliability"])
 
     # Splits promised in the original methodology doc, run on openskill_pl.
@@ -365,10 +383,10 @@ def main():
     })
     print(f"\nopenskill_pl by map (median familiarity={fam_median:.2f}):")
     for mp, met in sorted(by_map.items(), key=lambda kv: -kv[1]["n"]):
-        print(f"  {mp:20s} n={met['n']:<3d} logloss={met['log_loss']:.4f} brier={met['brier']:.4f} acc={met['acc']:.3f}")
+        print(f"  {mp:20s} n={met['n']:<3d} logloss={met['log_loss']:.4f} brier={met['brier']:.4f} acc={format_accuracy(met['acc'], '.3f')}")
     print("openskill_pl by roster familiarity:")
     for label, met in by_fam.items():
-        print(f"  {label:16s} n={met['n']:<3d} logloss={met['log_loss']:.4f} brier={met['brier']:.4f} acc={met['acc']:.3f}")
+        print(f"  {label:16s} n={met['n']:<3d} logloss={met['log_loss']:.4f} brier={met['brier']:.4f} acc={format_accuracy(met['acc'], '.3f')}")
 
     Path(__file__).with_name("backtest.json").write_text(json.dumps(
         dict(results=results, per_match=per_match, splits=dict(by_map=by_map, by_familiarity=by_fam)), indent=1))

@@ -222,10 +222,11 @@ def week_entry(summary, season_start):
     if week is None or not matches:
         return None
     upsets = summary.get("upsets") or 0
+    accuracy = summary.get("accuracy")   # None when no forecast made a call
     return {
         "week": week,
         "date": as_date(summary["generated_at"]).isoformat(),
-        "accuracy_pct": round((summary.get("accuracy") or 0) * 100, 1),
+        "accuracy_pct": None if accuracy is None else round(accuracy * 100, 1),
         "log_loss": summary.get("log_loss"),
         # Absent on weeks published before the prediction model was named;
         # those weeks were scored by the rating model.

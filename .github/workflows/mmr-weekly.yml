@@ -2,8 +2,8 @@
 #
 # Runs Monday morning after Sunday-night matches, updates ratings from the
 # league's own reported results, commits the new numbers so every week's
-# change is diffable in git history, and comments on one open issue when
-# there is something a human should actually look at.
+# change is diffable in git history, and posts the week's digest to one open
+# issue. It posts every week: a silent week reads the same as a dead job.
 #
 # Credentials: only the website publishable/anon key, which is public by
 # design (it is inlined in the shipped site bundle). No game-server access,
@@ -97,12 +97,7 @@ jobs:
         run: |
           set -euo pipefail
           cd scripts/mmr
-          HAS_FINDINGS=$(python -c "import json;print(json.load(open('weekly_summary.json'))['has_findings'])")
           HEADLINE=$(python -c "import json;print(json.load(open('weekly_summary.json'))['headline'])")
-          if [ "$HAS_FINDINGS" != "True" ]; then
-            echo "nothing worth an issue this week: $HEADLINE"
-            exit 0
-          fi
           existing="$(gh issue list --repo "$REPO" --label mmr --state open \
                         --json number --jq '.[0].number // empty')"
           if [ -n "$existing" ]; then

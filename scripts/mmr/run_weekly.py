@@ -412,16 +412,17 @@ def run(matches, model_factory, division_seed=None):
     for m in matches:
         p = model.predict(m["t1"], m["t2"])
         # The lean survives damping; the confidence does not. Scoring uses the
-        # damped value (it is what we actually claim), but "did it pick the
-        # right side" reads the lean, so a fully-damped 0.500 is not silently
-        # counted as a pick for the away team.
+        # damped value (it is what we actually claim); the per-match row reads
+        # the lean. An exact 50% is a call for neither side in both.
         raw = model.predict_raw(m["t1"], m["t2"]) if hasattr(model, "predict_raw") else p
         evidence = model.evidence(m["t1"], m["t2"]) if hasattr(model, "evidence") else None
+        side = L.called_side(raw)
         rows.append(dict(match_id=m["match_id"], when=m["when"], home=m["home_team"], away=m["away_team"],
                           division=m["division"], p_home=round(p, 3), p_raw=round(raw, 3),
                           evidence=round(evidence, 2) if evidence is not None else None,
                           y=m["y"], home_score=m["home_score"], away_score=m["away_score"],
-                          correct=bool((raw > 0.5) == (m["y"] == 1.0)), margin=m["margin"]))
+                          lean=None if side is None else m["home_team"] if side else m["away_team"],
+                          correct=None if side is None else side == m["y"], margin=m["margin"]))
         preds.append(p)
         ys.append(m["y"])
         model.update(m["t1"], m["t2"], m["y"], shares=m.get("shares"))
@@ -582,7 +583,8 @@ def main():
                   f"{counts['pending']} fixtures are scheduled and awaiting results.\n",
                   "The pipeline ran clean; there is simply nothing to rate yet. "
                   "This is the expected state before the season's first results are in."]
-        (HERE / "weekly_digest.md").write_text("\n".join(digest) + "\n", encoding="utf-8")
+        for name in ("weekly_digest.md", "weekly_issue.md"):
+            (HERE / name).write_text("\n".join(digest) + "\n", encoding="utf-8")
         (HERE / "weekly_summary.json").write_text(json.dumps(
             dict(generated_at=now, completed_matches=0, pending=counts["pending"],
                  has_findings=False, headline="No completed matches yet"), indent=1), encoding="utf-8")
@@ -646,7 +648,8 @@ def main():
     digest += ["## Prediction accuracy to date\n",
               f"| Metric | Value |", "|---|---|",
               f"| Matches predicted | {metrics['n']} |",
-              f"| Accuracy | {metrics['acc']:.1%} |",
+              f"| Calls made (an exact 50% is no call) | {metrics['calls']} |",
+              f"| Accuracy of those calls | {L.format_accuracy(metrics['acc'])} |",
               f"| Log-loss | {metrics['log_loss']:.4f} |",
               f"| Brier | {metrics['brier']:.4f} |",
               f"| Calibration error (ECE) | {metrics['ece']:.4f} |",
@@ -655,7 +658,8 @@ def main():
               "",
               "Predictions come from an Elo ladder over the same results; the ratings come from",
               f"OpenSkill, which scored {rating_metrics['log_loss']:.4f} log-loss and "
-              f"{rating_metrics['acc']:.1%} accuracy on these matches.",
+              f"{L.format_accuracy(rating_metrics['acc'])} accuracy on the {rating_metrics['calls']} "
+              "of these matches it made a call on.",
               "",
               "**Lean** is the side the Elo favours. **Confidence** is its win probability for that",
               "side. Every player starts level and moves a bounded step per match, so early in a",
@@ -665,12 +669,12 @@ def main():
               "| Match | Division | Lean | Confidence | Result | Side called |",
               "|---|---|---|---|---|---|"]
     for r in rows[-10:]:
-        lean = r["home"] if r["p_raw"] > 0.5 else r["away"]
         conf = max(r["p_home"], 1 - r["p_home"])
         ev = "" if r["evidence"] is None else f" · {r['evidence']:.0f} match{'' if r['evidence'] == 1 else 'es'} of evidence"
         winner = r["home"] if r["y"] == 1.0 else r["away"]
-        digest.append(f"| {r['home']} vs {r['away']} | {r['division']} | {lean} | {conf:.0%}{ev} | "
-                      f"{winner} {r['home_score']}-{r['away_score']} | {'yes' if r['correct'] else 'NO'} |")
+        called = {None: "no call", True: "yes", False: "NO"}[r["correct"]]
+        digest.append(f"| {r['home']} vs {r['away']} | {r['division']} | {r['lean'] or 'even'} | {conf:.0%}{ev} | "
+                      f"{winner} {r['home_score']}-{r['away_score']} | {called} |")
     dossier_span = (0, 0)
     if upsets:
         digest += ["", f"## Upsets worth a look ({len(upsets)})\n",
@@ -678,13 +682,15 @@ def main():
                    "either a real signal the rating is missing or a genuine surprise.\n",
                    "| Match | Lean | Confidence | Actually won | Margin |", "|---|---|---|---|---|"]
         for r in upsets[-8:]:
-            lean = r["home"] if r["p_raw"] > 0.5 else r["away"]
             winner = r["home"] if r["y"] == 1.0 else r["away"]
-            digest.append(f"| {r['home']} vs {r['away']} | {lean} | "
+            digest.append(f"| {r['home']} vs {r['away']} | {r['lean']} | "
                           f"{max(r['p_home'], 1-r['p_home']):.0%} | {winner} | {r['margin']} |")
         start = len(digest)
         digest += upset_dossiers(args.key, upsets[-8:], counts.get("bindings") or {}, matches)
         dossier_span = (start, len(digest))
+    elif not beat_champion:
+        digest += ["", f"Nothing stood out: no call at {CONFIDENT_MISS:.0%} or more was wrong, "
+                       "and no challenger beat the champion."]
     if cand:
         scored = cand[0]["n"] if cand else 0
         how = (f"trained on the first {WALK_FORWARD_BURN_IN} matches, then scored on every one of "
@@ -696,7 +702,7 @@ def main():
                    "cannot be seeded, so elo arms do not. Nothing is adopted automatically.\n",
                    "| Variant | Log-loss | Brier | Accuracy |", "|---|---|---|---|"]
         for c in cand:
-            digest.append(f"| {c['name']} | {c['log_loss']:.4f} | {c['brier']:.4f} | {c['acc']:.1%} |")
+            digest.append(f"| {c['name']} | {c['log_loss']:.4f} | {c['brier']:.4f} | {L.format_accuracy(c['acc'])} |")
         if beat_champion:
             b = beat_champion[0]
             digest += ["", f"**A challenger beat the champion**: {b['name']}, by "
@@ -715,19 +721,20 @@ def main():
         generated_at=now, completed_matches=len(matches), pending=counts["pending"],
         ringer_appearances=counts.get("ringer_appearances", 0),
         prediction_model=PREDICTION_MODEL,
-        accuracy=metrics["acc"], log_loss=metrics["log_loss"], brier=metrics["brier"], ece=metrics["ece"],
+        accuracy=metrics["acc"], calls=metrics["calls"],
+        log_loss=metrics["log_loss"], brier=metrics["brier"], ece=metrics["ece"],
         rating_model_accuracy=rating_metrics["acc"], rating_model_log_loss=rating_metrics["log_loss"],
         upsets=len(upsets), challenger_beat_champion=bool(beat_champion),
         challenger_name=beat_champion[0]["name"] if beat_champion else None,
         has_findings=bool(upsets or beat_champion),
         division_seeded=seed_state["enabled"],
         division_offsets=seed_state["offsets"],
-        headline=(f"{len(matches)} matches rated, {metrics['acc']:.0%} accuracy"
+        headline=(f"{len(matches)} matches rated, {L.format_accuracy(metrics['acc'], '.0%')} accuracy"
                   + (f", {len(upsets)} upsets" if upsets else "")
                   + (", challenger beat champion" if beat_champion else "")),
     )
     (HERE / "weekly_summary.json").write_text(json.dumps(summary, indent=1), encoding="utf-8")
-    print(f"accuracy={metrics['acc']:.1%} log_loss={metrics['log_loss']:.4f} upsets={len(upsets)}")
+    print(f"accuracy={L.format_accuracy(metrics['acc'])} log_loss={metrics['log_loss']:.4f} upsets={len(upsets)}")
     print("wrote weekly_digest.md, weekly_summary.json, ratings_current.json")
 
     # The transparency document: equations, variables and current per-map
