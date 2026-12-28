@@ -1,10 +1,12 @@
-"""KTPR v2 shadow blend (Tier 3, definition v2).
+"""KTPR v2 blend (Tier 3, definition v3).
 
 An HLTV-style composite: per-match z-scores of four components — attributed
-flag swing, KAST-F, per-life output, and fast multikills — combined with
-UNCALIBRATED weights. Shadow only: published beside nothing, ranked by
-nothing, until the comparison review against the historical Excel KTPR
-signs off (umbrella goal, Tier 3 gates).
+flag swing, KAST-F, per-life output, and fast multikills. The weights are
+fitted to which team won the map, walk-forward over a season of officials.
+KAST-F and multikill fitted to zero: neither says anything about the result
+that swing and output do not already say. Both are still computed and
+published as components, so a refit can bring them back without a new
+collection.
 """
 from __future__ import annotations
 
@@ -15,10 +17,10 @@ from typing import Any
 
 @dataclass
 class KtprV2Config:
-    swing_weight: float = 0.4
-    kast_weight: float = 0.25
-    output_weight: float = 0.25
-    multikill_weight: float = 0.1
+    swing_weight: float = 0.55
+    kast_weight: float = 0.0
+    output_weight: float = 0.45
+    multikill_weight: float = 0.0
     # Divisor floor for the per-minute count components. A rate over a
     # minute of play is noise, so a 60 s cameo is divided as if he played
     # this long -- floored, not excluded: he still played. Same 300 s the
@@ -213,17 +215,19 @@ def build_ktpr_v2_shadow(
     config.validate()
     envelope: dict[str, Any] = {
         "definition": "ktpr_v2_blend_v1",
-        "definition_version": 2,
+        "definition_version": 3,
         "parameters": {**asdict(config),
                        "normalization": "per_match_z_scores"},
         "status": "available",
-        "calibration": "uncalibrated_baseline",
+        "calibration": "fitted_to_map_result",
         "visibility": "private_shadow_only",
         "writes": False,
         "rating_effect": False,
         "caveats": [
-            "Weights are uncalibrated priors; compare against historical "
-            "KTPR before any adoption decision.",
+            "Weights are fitted to map results from one season; the same "
+            "test on the next season alone is the out-of-sample check.",
+            "A component with weight 0 is published but is not in the "
+            "rating.",
         ],
         "players": [],
         "components_used": [],
@@ -283,6 +287,12 @@ def build_ktpr_v2_shadow(
         envelope["caveats"].append("No component source was available.")
         return envelope
     total_weight = sum(weight_of[name] for name in used)
+    if not total_weight:
+        # Only zero-weight components had a source. Averaging them would
+        # publish a rating the weights say carries no signal.
+        envelope["status"] = "unavailable"
+        envelope["caveats"].append("No weighted component source was available.")
+        return envelope
     z = {name: _z_scores({pid: components[name].get(pid, 0.0)
                           for pid in ids})
          for name in used}

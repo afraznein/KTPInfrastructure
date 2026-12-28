@@ -22,8 +22,8 @@
         </label>
         <div class="demo-fields">
           {% if my_matches %}
-          <select name="match" class="u-w15" aria-label="Match this demo is from">
-            <option value="">— attach to a match (optional) —</option>
+          <select name="match" class="u-w15" aria-label="Match this demo is from"{{ ' required' if as_staff }}>
+            <option value="">{{ '— pick the match —' if as_staff else '— attach to a match (optional) —' }}</option>
             {% for mm in my_matches %}<option value="{{ mm.value }}">{{ mm.label }}</option>{% endfor %}
           </select>
           {% endif %}
@@ -31,9 +31,14 @@
           <button type="submit">Upload</button>
         </div>
         <p class="u-fs12-5 u-soft u-mt10 u-lh155">
+          {% if as_staff %}
+          Signed in as <strong>{{ session_user.discord_name }}</strong>. This upload is filed under <strong>Staff</strong>, with no team, on the
+          match you pick. An unzipped <strong>.dem</strong> is zipped for you; an already-zipped demo is stored as-is.
+          {% else %}
           Signed in as <strong>{{ session_user.discord_name }}</strong> — this upload is filed under your registered alias
           <strong>{{ ident.display_name }}</strong> ({{ ident.team_name }}). An unzipped <strong>.dem</strong> is
           auto-zipped for you; an already-zipped demo is stored as-is. Either way it's attributed to your alias.
+          {% endif %}
         </p>
       </form>
       <script nonce="{{ csp_nonce(request) }}">

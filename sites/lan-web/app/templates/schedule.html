@@ -63,7 +63,7 @@
           </thead>
           <tbody>
           {% for m in group %}
-            {% set can = is_admin or (not results_locked and am_captain and (my_team_id == m.team_a_id or my_team_id == m.team_b_id)) %}
+            {% set can = is_admin or (not results_locked and am_captain and m.id|string not in (flag_only or []) and (my_team_id == m.team_a_id or my_team_id == m.team_b_id)) %}
             <tr id="match-{{ m.id }}">
               <td class="u-wauto u-ink">
                 <span class="{{ 'u-bold' if m.winner_team_id == m.team_a_id }}">{{ m.a_name }}</span>
@@ -80,7 +80,7 @@
                   <input type="hidden" name="match_id" value="{{ m.id }}">
                   <select name="station" data-autosubmit class="u-fs11" title="Assign server / station" aria-label="Server for {{ m.a_name }} v {{ m.b_name }}">
                     <option value="">—</option>
-                    {% for n in range(1, station_count + 1) %}<option value="{{ n }}"{{ ' selected' if m.station == n }}>Server {{ n }}</option>{% endfor %}
+                    {% for n, name in server_choices.for_match(m.station) %}<option value="{{ n }}"{{ ' selected' if m.station == n }}>{{ name }}</option>{% endfor %}
                   </select>
                 </form>
                 {% endif %}
@@ -121,6 +121,7 @@
       {% include "_result_notices.html" %}
       {% if result %}<p role="{{ 'status' if result.ok else 'alert' }}" class="ev-result ev-result--stay{{ '' if result.ok else ' ev-result--error' }}">{{ result.text }}</p>{% endif %}
 
+    {% include "_seeds_moved.html" %}
     {% if format_misfit %}
     <p role="alert" class="u-alert">Staff: {{ format_misfit }} <a href="{{ url_for('admin_terms') }}">Edition and terms</a></p>
     {% endif %}
@@ -194,7 +195,7 @@
 
       <h3 class="u-mt0">Matches</h3>
       <p class="u-fs13 u-faint">Each map is best-of-one. Report the two <strong>flag scores</strong> — the
-         higher score wins the map, and a level score is played out in overtime before it is reported. The left box is the team listed first.{% if results_locked %} <strong>The bracket is drawn, so these results are locked; staff correct any that are wrong.</strong>{% endif %}{% if is_admin %} Every match in a round is on the <strong>same map</strong>, set once at the round header; staff also set each match's <strong>server</strong> (1–{{ station_count }}).{% endif %}</p>
+         higher score wins the map, and a level score is played out in overtime before it is reported. The left box is the team listed first.{% if results_locked %} <strong>The bracket is drawn, so these results are locked; staff correct any that are wrong.</strong>{% endif %}{% if is_admin %} Every match in a round is on the <strong>same map</strong>, set once at the round header; staff also set each match's <strong>server</strong>, from the list on the <a href="{{ url_for('stations') }}">Servers</a> page.{% endif %}</p>
       <datalist id="comp-maps">{% for mp in comp_maps %}<option value="{{ mp }}">{% endfor %}</datalist>
       {% set states = round_states %}
       {% for rnum, group in matches|groupby('round') if states.get(rnum) != 'done' %}{{ round_block(rnum, group, states.get(rnum)) }}

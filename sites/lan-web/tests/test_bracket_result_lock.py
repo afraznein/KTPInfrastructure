@@ -32,6 +32,7 @@ def board(fake_db, monkeypatch):
                            "display_name": "cap", "steam_id": "STEAM_0:0:1", "is_captain": 1,
                            "team_id": TEAM_A, "team_name": "A", "team_tag": "A", "seed": 1}
                 if p[0] == CAPTAIN else None)
+    fake_db.add("SELECT actor FROM lan_result_audit", {"actor": CAPTAIN})
     fake_db.add("FROM lan_bracket WHERE mkey=%s", lambda p: dict(fake_db.series))
 
     def downstream(p):
@@ -64,7 +65,7 @@ def test_a_captain_can_change_a_series_before_anything_it_feeds_is_played(client
     assert post(client, 1, 2).status_code == 303
     (sql, params), = writes(board, "UPDATE lan_bracket")
     assert params[:4] == (1, 2, TEAM_B, "final")
-    assert params[4:] == ("QF1", config.edition(), *fed())
+    assert params[4:] == ("QF1", config.edition(), 2, 0, "final", *fed())
     assert "NOT EXISTS" in sql
     (audit_sql, audit_params), = writes(board, "INSERT INTO lan_result_audit")
     assert "NOT EXISTS" in audit_sql and audit_params[-5:] == fed()
@@ -110,7 +111,7 @@ def test_the_lock_is_also_held_in_the_write(board):
     guard, guard_params = bracket.unlocked("QF1")
     assert guard_params == fed()
     assert sql.endswith(f"AND {guard}") and params[-5:] == guard_params
-    assert audit_sql.endswith(f"WHERE {guard}") and audit_params[-5:] == guard_params
+    assert audit_sql.endswith(f"AND {guard}") and audit_params[-5:] == guard_params
     assert "d.status <> 'pending'" in guard
     assert "FROM (SELECT COUNT(*)" in guard
 

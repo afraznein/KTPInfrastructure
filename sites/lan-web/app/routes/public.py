@@ -220,6 +220,7 @@ def team_detail(request: Request, team_id: int):
     ctx.update(
         team=team,
         pending=pending,
+        refused=pending and _safe(lambda: bool(registration.refusals([team_id])), False),
         players=players,
         short=registration.short_of(len(players)),
         # A team nobody has approved is not public, so it gets no public links.
