@@ -793,10 +793,11 @@ class ModuleDependency(NamedTuple):
     debug_symbol: Optional[str] = None  # applies to any build carrying this function
 
 
-# KTPAMXXCurl 1.4.0 (the NY 27019 soak build) and 1.4.1, its replacement.
+# KTPAMXXCurl builds that ship the CA bundle fallback, 1.4.0 onwards.
 CURL_1_4_MD5 = frozenset({
     "cdbb655bd66d58075eedca627ceffd01",  # 1.4.0
     "2d6bae678c22db65660645b6d7f57a69",  # 1.4.1
+    "ea35613d9341606d5a0189ed24993eac",  # 1.4.2
 })
 
 # A plugin build that only works on top of a specific module build. The native
