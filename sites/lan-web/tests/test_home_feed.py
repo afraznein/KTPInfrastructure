@@ -135,6 +135,7 @@ def test_staff_set_facts_reach_the_home_page(client, sdb, field):
     assert j["cap"] == 14
     assert j["event"] == {
         "dates": "16\u201318 July 2027", "starts_on": "2027-07-16", "ends_on": "2027-07-18",
+        "first_match": "Round 1 starts Friday at 7:00 PM. Times can still move.",
         "venue": "TAP Esports Center", "address": "924 Cherry St, Philadelphia, PA",
         "entry_fee": "$300 per team", "closes_at": "2027-07-01T03:59:00+00:00",
         # 23:59 on the venue's clock is still the 30th there.
@@ -151,7 +152,8 @@ def test_a_staff_edit_shows_once_the_held_answer_expires(client, sdb, field):
 def test_nothing_set_leaves_every_fact_to_the_built_page(client, sdb, field):
     ev = client.get("/api/home").json()["event"]
     assert {k: v for k, v in ev.items() if k != "roster_max"} == dict.fromkeys(
-        ("dates", "starts_on", "ends_on", "venue", "address", "entry_fee", "closes_at", "closes"))
+        ("dates", "starts_on", "ends_on", "first_match", "venue", "address", "entry_fee",
+         "closes_at", "closes"))
 
 
 def test_an_unreadable_close_date_is_left_out_not_an_error(client, sdb, field):

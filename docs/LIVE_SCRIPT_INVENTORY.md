@@ -495,7 +495,7 @@ DRIFT 1, TEMPLATED 1, EXTERNAL 5, MATCH 218 (11 of them RETIRED).
 - `/opt/lan-web/app/steam_openid.py` `c68f7ae4` = `KTPInfrastructure:sites/lan-web/app/steam_openid.py` @ `9f2b13d197` (new row; deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07)
 - `/opt/lan-web/app/team_exit.py` `808292fc` = `KTPInfrastructure:sites/lan-web/app/team_exit.py` @ `08aafe5862` (deployed 2026-12-10, read 2026-12-11)
 - `/opt/lan-web/app/team_matches.py` `28fb2655` = `KTPInfrastructure:sites/lan-web/app/team_matches.py` @ `53949c35b2` (deployed 2026-12-22 06:10 ET by `provision/deploy-lan-web.sh` from `ca77394c78`, read 2026-12-22)
-- `/opt/lan-web/app/templating.py` `d4b17462` = `KTPInfrastructure:sites/lan-web/app/templating.py` @ `bb5a800cf2` (deployed 2026-12-21 17:52 ET by `provision/deploy-lan-web.sh` from `b2ea3cd24b`, read 2026-12-21)
+- `/opt/lan-web/app/templating.py` `d4b17462` = `KTPInfrastructure:sites/lan-web/app/templating.py` @ `bb5a800cf2` (deployed 2026-12-21 17:52 ET by `provision/deploy-lan-web.sh` from `b2ea3cd24b`, read 2026-12-21) SUPERSEDED by #1277 until the next deploy and a read on the host
 - `/opt/lan-web/app/terms.py` `781887b1` = `KTPInfrastructure:sites/lan-web/app/terms.py` @ `db7ddaddd2` (new row; deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07)
 - `/opt/lan-web/app/uploads.py` `37ce51ce` = `KTPInfrastructure:sites/lan-web/app/uploads.py` @ `2ad0119394` (new row; deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07)
 - `/opt/lan-web/app/veto.py` `d8cea009` = `KTPInfrastructure:sites/lan-web/app/veto.py` @ `f0aa6f2495` (deployed late 2026-12-12 ET from `5cb152d78c`, read the same night)
