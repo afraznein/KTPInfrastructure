@@ -15,7 +15,7 @@ def match(scope: str, ref) -> dict | None:
     """The two teams and the score as it stands, or None for no such match."""
     if scope == "schedule":
         return db.query_one(
-            "SELECT m.team_a_id, m.team_b_id, m.score_a, m.score_b, m.status, "
+            "SELECT m.round, m.team_a_id, m.team_b_id, m.score_a, m.score_b, m.status, "
             "ta.name AS a_name, tb.name AS b_name FROM lan_schedule m "
             "JOIN lan_teams ta ON ta.id=m.team_a_id JOIN lan_teams tb ON tb.id=m.team_b_id "
             "WHERE m.id=%s AND m.edition=%s", (ref, edition()))

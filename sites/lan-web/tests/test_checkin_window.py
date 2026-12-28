@@ -34,7 +34,7 @@ def desk(client, fake_db, monkeypatch):
                 lambda p: ident if p[0] == PLAYER else None)
     fake_db.add("SELECT checked_in_at FROM lan_players WHERE id=%s",
                 lambda p: {"checked_in_at": state["me_in"]})
-    fake_db.add("SELECT id, name, tag, checked_in_at FROM lan_teams",
+    fake_db.add("SELECT id, name, tag, checked_in_at, registered_by, approved_at FROM lan_teams",
                 lambda p: [{"id": 3, "name": "Tourist", "tag": "TRS",
                             "checked_in_at": state["team_in"]}])
     fake_db.add("FROM lan_players WHERE team_id=%s",

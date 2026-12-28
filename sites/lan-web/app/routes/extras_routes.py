@@ -145,6 +145,10 @@ async def award_delete(request: Request):
 
 
 # ── photo gallery ────────────────────────────────────────────────────────
+PHOTO_RESULT = "photo_result"
+PHOTOS_AT_ONCE = 20
+
+
 @router.get("/gallery", name="gallery")
 def gallery_page(request: Request):
     ctx = common.base_ctx(request, "gallery")
@@ -164,7 +168,8 @@ def gallery_page(request: Request):
     ctx.update(photos=rows, can_upload=_may_post_photos(request),
                awaiting_approval=ctx["ident"] is not None and not _may_post_photos(request),
                is_admin=staff,
-               max_mb=settings.photo_max_bytes // (1024 * 1024))
+               max_mb=settings.photo_max_bytes // (1024 * 1024), max_files=PHOTOS_AT_ONCE,
+               photo_result=request.session.pop(PHOTO_RESULT, None))
     if staff:
         ctx.update(takedowns(), takedowns_shown=True)
     return templates.TemplateResponse(request, "gallery.html", ctx)
@@ -203,7 +208,7 @@ def _check_photo_limits(discord_id) -> None:
 
 
 @router.post("/gallery/upload", name="gallery_upload")
-async def gallery_upload(request: Request, file: UploadFile = File(...), caption: str = Form(""),
+async def gallery_upload(request: Request, file: list[UploadFile] = File(...), caption: str = Form(""),
                          edition_key: str = Form("", alias="edition")):
     common.require_running_edition(edition_key)
     su = auth.session_user(request)
@@ -213,6 +218,36 @@ async def gallery_upload(request: Request, file: UploadFile = File(...), caption
         if auth.current_identity(request):
             raise HTTPException(403, "Photo uploads open once staff approve your team.")
         raise HTTPException(403, "Photo uploads are open to players on approved teams and staff.")
+    if len(file) > PHOTOS_AT_ONCE:
+        raise HTTPException(400, f"Send at most {PHOTOS_AT_ONCE} photos at a time.")
+    if len(file) == 1:
+        pid = await _store_photo(request, su, file[0], caption)
+        if common.wants_json(request):
+            return JSONResponse({"ok": True, "id": pid})
+        return _photos_back(request, "Posted your photo.")
+    ids, refused = [], []
+    for one in file:  # a bad file in the batch must not cost the good ones
+        try:
+            ids.append(await _store_photo(request, su, one, caption))
+        except HTTPException as e:
+            refused.append(f"{(one.filename or 'a file')[:60]}: {e.detail}")
+    if common.wants_json(request):
+        return JSONResponse({"ok": not refused, "ids": ids, "refused": refused},
+                            status_code=200 if ids else 400)
+    text = f"Posted {len(ids)} photo{'' if len(ids) == 1 else 's'}."
+    if refused:
+        more = f" and {len(refused) - 5} more" if len(refused) > 5 else ""
+        text += f" Not posted: {'; '.join(refused[:5])}{more}"
+    return _photos_back(request, text, ok=not refused)
+
+
+def _photos_back(request: Request, text: str, ok: bool = True) -> RedirectResponse:
+    request.session[PHOTO_RESULT] = {"text": text[:900], "ok": ok}
+    return RedirectResponse(request.url_for("gallery"), status_code=303)
+
+
+async def _store_photo(request: Request, su: dict, file: UploadFile, caption: str) -> int:
+    """Check, strip and file one image. Returns its id; raises HTTPException with the reason."""
     ext = (file.filename or "").rsplit(".", 1)[-1].lower()
     if ext not in _IMG_EXT:
         raise HTTPException(400, "Image must be jpg, png, webp, or gif.")
@@ -256,9 +291,7 @@ async def gallery_upload(request: Request, file: UploadFile = File(...), caption
         await run_in_threadpool(uploads.discard, tmp)
     db.execute("UPDATE lan_photos SET stored_name=%s WHERE id=%s", (stored, pid))
     await run_in_threadpool(photos.make, stored)
-    if common.wants_json(request):
-        return JSONResponse({"ok": True, "id": pid})
-    return RedirectResponse(request.url_for("gallery"), status_code=303)
+    return pid
 
 
 @router.get("/gallery/{photo_id}/img", name="gallery_img")

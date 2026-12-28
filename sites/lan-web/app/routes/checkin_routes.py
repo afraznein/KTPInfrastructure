@@ -122,7 +122,8 @@ def checkin_page(request: Request):
         if held:
             return held
     cond, params = event_field.where()
-    teams = db.query_all(f"SELECT id, name, tag, checked_in_at FROM lan_teams WHERE {cond} ORDER BY name",
+    teams = db.query_all(f"SELECT id, name, tag, checked_in_at, registered_by, approved_at FROM lan_teams "
+                         f"WHERE {cond} ORDER BY name",
                          params)
     for t in teams:
         roster = db.query_all(
@@ -130,6 +131,7 @@ def checkin_page(request: Request):
             "WHERE team_id=%s ORDER BY is_captain DESC, display_name",
             (t["id"],),
         )
+        t["waiting"] = bool(t.get("registered_by")) and not t.get("approved_at")
         t["roster"] = roster
         t["checked_in"] = [p for p in roster if p["checked_in_at"]]
         t["present"] = len(t["checked_in"])

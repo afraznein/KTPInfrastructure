@@ -142,4 +142,4 @@ def test_a_loser_slot_locks_its_source_too():
 def test_the_page_hides_the_captains_form_on_a_locked_series():
     tpl = (Path(bracket.__file__).resolve().parent / "templates" / "bracket.html").read_text(
         encoding="utf-8")
-    assert "am_captain and ready and not s.locked" in tpl
+    assert "am_captain and not s.locked" in tpl

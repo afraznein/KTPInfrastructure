@@ -31,12 +31,12 @@
           {{ rh.line(h) }}{{ rh.suspension(h) }}
           <div class="fa-act">
             <form method="post" action="{{ url_for('admin_free_agent_place') }}" class="fa-place"
-                  data-confirm="Place {{ a.display_name }} on the chosen team now? It takes effect at once and DMs the player and the captain.">
+                  data-confirm="Place {{ a.display_name }} on {team_id} now? It takes effect at once and DMs the player and the captain." data-confirm-fill>
               <input type="hidden" name="agent_id" value="{{ a.id }}">
               <label class="fa-field">Place on
                 <select name="team_id" required>
                   <option value="">Choose a team</option>
-                  {% for t in teams %}{% set full = t.used >= reg.roster_max %}<option value="{{ t.id }}"{{ ' disabled' if full }}>{{ t.name }}{% if full %}, full{% else %} ({{ t.used }} of {{ reg.roster_max }}){% endif %}</option>{% endfor %}
+                  {% for t in teams %}{% set full = t.used >= reg.roster_max %}<option value="{{ t.id }}" data-name="{{ t.name }}"{{ ' disabled' if full }}>{{ t.name }}{% if full %}, full{% else %} ({{ t.used }} of {{ reg.roster_max }}){% endif %}</option>{% endfor %}
                 </select></label>
               <label class="fa-check"><input type="checkbox" name="is_sub" value="1"> as a sub</label>
               <button type="submit" class="btn btn--outline btn--sm">Place</button>

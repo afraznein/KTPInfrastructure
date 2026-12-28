@@ -29,7 +29,7 @@
           <button type="submit" class="btn btn--outline btn--sm">Close check-in</button>
         </form>
         {% else %}
-        <p class="ev-state-line">Closed. Nobody can check in until you open it.{% if ns.here %} {{ ns.here }} of {{ ns.players }} players are still on the board.{% endif %}</p>
+        <p class="ev-state-line">Closed. Players cannot check themselves in; you still can.{% if ns.here %} {{ ns.here }} of {{ ns.players }} players are still on the board.{% endif %}</p>
         <form method="post" action="{{ url_for('checkin_open') }}"
               data-confirm="Open check-in for {{ edition_name() }}? Players can check in from this moment.">
           <button type="submit" class="btn">Open check-in</button>
@@ -42,6 +42,7 @@
       {% for t in teams %}
       <details class="ci-team" id="team-{{ t.id }}"{% if not (t.total and t.present == t.total) %} open{% endif %}>
         <summary><span class="ci-team-name">{{ t.name }}{% if t.tag %} · {{ t.tag }}{% endif %}</span>
+          {%- if t.waiting %} <span class="u-fs12 u-alert">not approved yet</span>{% endif %}
           <span class="ci-count">{{ t.present }} of {{ t.total }}{% if t.checked_in_at %}, team confirmed{% endif %}</span></summary>
         <div class="ci-desk">
           {%- for p in t.roster %}

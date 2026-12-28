@@ -12,6 +12,8 @@ from __future__ import annotations
 from fractions import Fraction
 from itertools import groupby
 
+TIEBREAKS = ("head-to-head", "Buchholz", "differential", "seed")
+
 
 def compute_standings(teams: list[dict], matches: list[dict]) -> list[dict]:
     by_id = {t["id"]: t for t in teams}
@@ -70,6 +72,7 @@ def compute_standings(teams: list[dict], matches: list[dict]) -> list[dict]:
         return Fraction(stat[tid]["wins"], p) if p else Fraction(0)
 
     ordered: list[int] = []
+    over: dict[int, dict] = {}  # team -> the tied team right below it, and what split them
     ids_by_pct = sorted((t["id"] for t in teams), key=lambda t: -win_pct(t))
     for _pct, grp in groupby(ids_by_pct, key=win_pct):
         g = list(grp)
@@ -79,7 +82,13 @@ def compute_standings(teams: list[dict], matches: list[dict]) -> list[dict]:
             members = list(g)
             def h2h(tid, group=members):  # wins against others in this tied group
                 return sum(1 for o in group if o != tid and stat[tid]["results"].get(o) == "W")
-            g.sort(key=lambda tid: (-h2h(tid), -stat[tid]["buchholz"], -stat[tid]["diff"], seed_key(tid)))
+            def ladder(tid):
+                return (-h2h(tid), -stat[tid]["buchholz"], -stat[tid]["diff"], seed_key(tid))
+            g.sort(key=ladder)
+            for hi, lo in zip(g, g[1:]):
+                split = next((on for on, x, y in zip(TIEBREAKS, ladder(hi), ladder(lo)) if x != y), None)
+                if split and stat[hi]["played"] and stat[lo]["played"]:
+                    over[hi] = {"team": by_id[lo], "on": split}
         ordered.extend(g)
 
-    return [dict(rank=i + 1, **stat[tid]) for i, tid in enumerate(ordered)]
+    return [dict(rank=i + 1, over=over.get(tid), **stat[tid]) for i, tid in enumerate(ordered)]

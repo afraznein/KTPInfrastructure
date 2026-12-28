@@ -26,7 +26,7 @@
 {% macro can_report(m, is_admin, am_captain, my_team_id) -%}
   {%- set s = m.slot -%}
   {%- set ready = s and s.team_a_id and s.team_b_id -%}
-  {{- 'y' if s and (is_admin or (am_captain and ready and not s.locked and (my_team_id == s.team_a_id or my_team_id == s.team_b_id))) else '' -}}
+  {{- 'y' if ready and (is_admin or (am_captain and not s.locked and (my_team_id == s.team_a_id or my_team_id == s.team_b_id))) else '' -}}
 {%- endmacro %}
 
 {# inner of a match box — card + server + report/veto controls (no .bkt-m wrapper) #}
@@ -52,7 +52,7 @@
       <button type="submit">Record</button>
     </form>
     {% endif %}
-    {% if is_admin %}
+    {% if is_admin and ready %}
     <form class="bkt-srv-set" method="post" action="{{ url_for('bracket_set_station') }}">
       <input type="hidden" name="mkey" value="{{ s.mkey }}">
       <select name="station" data-autosubmit title="Assign server / station" aria-label="Server for {{ m.top.name }} v {{ m.bottom.name }}">
@@ -158,8 +158,7 @@
         Group stage complete. <form method="post" action="{{ url_for('bracket_generate') }}" class="u-inline" data-confirm="Generate the playoff bracket from the group-stage standings?"><button type="submit">Generate playoff bracket</button></form>
         to seed teams into the slots below.
         {% else %}
-        Structure shown below. Teams seed in automatically from the final group standings once the group
-        stage concludes{% if not group_complete %} (all group matches must be final){% endif %}.
+        Structure shown below. Staff generate the bracket from the final group standings once every group match has a result.
         {% endif %}
       </div>
       {% endif %}

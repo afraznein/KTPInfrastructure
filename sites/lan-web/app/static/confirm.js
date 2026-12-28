@@ -4,9 +4,14 @@
   document.addEventListener("submit", function (e) {
     var form = e.target;
     var msg = form.getAttribute("data-confirm");
-    // Opt-in: {field} reads that control's current choice, so the prompt names what was picked.
+    // Opt-in: {field} reads that control's current choice (its data-name, when the
+    // value is an id), so the prompt names what was picked.
     if (msg !== null && form.hasAttribute("data-confirm-fill")) {
-      msg = msg.replace(/\{(\w+)\}/g, function (m, k) { var f = form.elements[k]; return f ? f.value : m; });
+      msg = msg.replace(/\{(\w+)\}/g, function (m, k) { var f = form.elements[k];
+        if (!f) return m;
+        var o = f.selectedOptions && f.selectedOptions[0];
+        return (o && o.getAttribute("data-name")) || f.value;
+      });
     }
     if (msg !== null && !window.confirm(msg)) { e.preventDefault(); return; }
     if (form.hasAttribute("data-disable-on-submit")) {

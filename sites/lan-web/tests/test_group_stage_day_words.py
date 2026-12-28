@@ -71,5 +71,5 @@ def test_an_edition_with_no_dates_keeps_the_usual_days(ed, monkeypatch):  # noqa
 
 def test_the_playoffs_page_seeds_from_the_group_standings(pages, monkeypatch):
     text = _text(pages.get("/bracket"))
-    assert "Teams seed in automatically from the final group standings" in text
+    assert "Staff generate the bracket from the final group standings" in text
     assert "Saturday's" not in text and "Saturday standings" not in text

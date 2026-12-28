@@ -210,7 +210,7 @@
         {% for s in standings %}
           <tr>
             <td class="u-ink">{{ s.rank }}</td>
-            <td class="u-wauto u-ink">{{ s.team.name }}{% if s.team.tag %} · {{ s.team.tag }}{% endif %}</td>
+            <td class="u-wauto u-ink">{{ s.team.name }}{% if s.team.tag %} · {{ s.team.tag }}{% endif %}{% if s.over %}<span class="sched-note u-block">above {{ s.over.team.name }} on {{ s.over.on }}</span>{% endif %}</td>
             <td>{{ s.wins }}–{{ s.losses }}{% if s.draws %}–{{ s.draws }}{% endif %}</td>
             <td>{{ '%+d'|format(s.diff) }}</td>
             <td>{{ s.buchholz }}</td>

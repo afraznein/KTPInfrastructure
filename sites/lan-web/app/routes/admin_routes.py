@@ -16,7 +16,7 @@ from .. import registration as reg
 from .. import schedule as sched
 from ..config import edition_name, settings
 from ..templating import templates
-from . import checkin_routes
+from . import checkin_routes, mappoll_routes
 
 router = APIRouter()
 
@@ -173,7 +173,8 @@ def admin_home(request: Request):
         seed_poll_open=seeding.poll_is_open(), seeds_locked=sched.seeds_locked(),
         matches=matches, bracket_rows=bracket.get_bracket(),
         champion=placements.bracket_champion(), placements_set=bool(placements.get_placements()),
-        stats_published=published["stats_published"], awards_published=published["awards_published"])
+        stats_published=published["stats_published"], awards_published=published["awards_published"],
+        every_map_played=mappoll_routes.every_map_played())
     ctx = common.base_ctx(request, "admin")
     ctx.update(
         run_sheet=run_sheet,

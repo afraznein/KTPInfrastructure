@@ -38,7 +38,7 @@
       {% set who = st.ts_name if c.actor == 'TS' else st.ls_name %}
       <div class="vt-turn {{ 'you' if my_turn }}">
         <h2 class="vt-h">
-          {%- if my_turn %}Your turn: {% else %}{{ who }} ({{ 'top seed' if c.actor == 'TS' else 'lower seed' }}) to {% endif -%}
+          {%- if own_turn %}Your turn: {% else %}{{ who }} ({{ 'top seed' if c.actor == 'TS' else 'lower seed' }}) to {% endif -%}
           {% if c.action == 'ban' %}ban a map{% elif c.action == 'pick' %}pick a map and side{% else %}choose the decider side{% endif %}</h2>
         {% if my_turn %}
           {% if c.action == 'ban' %}

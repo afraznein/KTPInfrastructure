@@ -39,10 +39,11 @@ def test_the_heading_and_tab_title_use_the_nav_label(route, template):
     assert "{% block title %}" + label + " · " in html
 
 
-def test_schedule_and_playoffs_share_one_head_named_schedule():
+def test_schedule_and_playoffs_share_one_head_named_for_the_open_tab():
     labels = nav_labels()
     head = src("_schedule_head.html")
-    assert re.search(r'<h1 class="chapter-title">([^<]+)</h1>', head).group(1) == labels["schedule"] == "Schedule"
+    named = re.search(r'<h1 class="chapter-title">([^<]+)</h1>', head).group(1)
+    assert named == "{{ '%s' if sched_tab == 'bracket' else '%s' }}" % (labels["bracket"], labels["schedule"])
     assert ">Group stage</a>" in head and ">" + labels["bracket"] + "</a>" in head
     for template, tab in (("schedule.html", "schedule"), ("bracket.html", "bracket")):
         html = src(template)

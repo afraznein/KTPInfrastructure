@@ -67,7 +67,7 @@ def test_only_staff_check_someone_else_in(client, desk):
 
 
 def test_the_board_offers_staff_a_button_per_player(client, desk, monkeypatch):
-    desk.add("SELECT id, name, tag, checked_in_at FROM lan_teams WHERE", [{"id": 3, "name": "Tourist",
+    desk.add("SELECT id, name, tag, checked_in_at, registered_by, approved_at FROM lan_teams WHERE", [{"id": 3, "name": "Tourist",
                                                                           "tag": "TRS", "checked_in_at": None}])
     desk.add("SELECT id, display_name, is_captain, checked_in_at FROM lan_players WHERE team_id",
              [{"id": 7, "display_name": "rifle", "is_captain": 0, "checked_in_at": None}])

@@ -25,7 +25,7 @@ def build(*, reg: dict, teams: int, pending: int, unpaid: int,
           checkin_open: bool, not_checked_in: int,
           skip_poll_open: bool, skip_map, seed_poll_open: bool, seeds_locked: bool,
           matches: list[dict], bracket_rows: list[dict], champion, placements_set: bool,
-          stats_published: bool, awards_published: bool) -> list[dict]:
+          stats_published: bool, awards_published: bool, every_map_played: bool = False) -> list[dict]:
     """Ordered steps: {key, title, state, counts, link, action, done}. The first
     step not done is the current one."""
     g = group_progress(matches)
@@ -68,9 +68,11 @@ def build(*, reg: dict, teams: int, pending: int, unpaid: int,
         {"key": "release", "title": "Stats and awards release",
          "state": ", ".join(f"{n} {'public' if v else 'staff-only'}"
                             for n, v in (("stats", stats_published), ("awards", awards_published))),
-         "counts": [], "link": None, "action": "Publish in the table below",
+         "counts": [], "link": None, "action": "Publish each with the button beside it",
          "done": stats_published and awards_published},
     ]
+    if every_map_played and not (skip_poll_open or skip_map):
+        steps = [s for s in steps if s["key"] != "mapskip"]  # nothing to vote on
     current = next((s for s in steps if not s["done"]), None)
     for s in steps:
         s["current"] = s is current

@@ -94,7 +94,7 @@ def test_a_closed_desk_leads_with_open_and_it_is_the_only_main_button(client, dr
     assert acts[0] == "/admin/checkin/open"
     assert page.index("/admin/checkin/open") < page.index("/admin/checkin/player")
     assert len(_btn_main(page)) == 1
-    assert "Closed. Nobody can check in until you open it." in page
+    assert "Closed. Players cannot check themselves in; you still can." in page
 
 
 def test_an_open_desk_has_no_main_button_and_one_control_per_player(client, drawn, field, staff):
