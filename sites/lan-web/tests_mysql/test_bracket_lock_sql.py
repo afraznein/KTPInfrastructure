@@ -3,7 +3,7 @@ table it writes, which MySQL refuses outright unless the read is materialized,
 and a fake db cannot tell the difference."""
 import pytest
 
-from app import bracket, db
+from app import bracket, db, result_flags
 from mysql_helpers import EDITION, STAFF, make_team, one, rows
 
 CAPTAIN = 100000000000000931
@@ -36,25 +36,40 @@ def audit_rows():
     return rows("SELECT action, actor FROM lan_result_audit WHERE scope='bracket' AND ref='QF1'")
 
 
+def captain_reported_it():
+    db.execute("INSERT INTO lan_result_audit (edition, scope, ref, action, new_a, new_b, actor) "
+               "VALUES (%s, 'bracket', 'QF1', 'report', 2, 0, %s)", (EDITION, CAPTAIN))
+
+
 def play_sf1():
     db.execute("UPDATE lan_bracket SET score_a=1, score_b=0, status='live' WHERE mkey='SF1'")
 
 
 def test_a_captain_changes_a_series_while_what_it_feeds_is_pending(series):
     _, b = series
+    captain_reported_it()
     assert not bracket.series_locked("QF1")
     bracket.report_series("QF1", 0, 2, actor=CAPTAIN)
     assert qf1() == {"score_a": 0, "score_b": 2, "winner_team_id": b, "status": "final"}
-    assert audit_rows() == [{"action": "edit", "actor": CAPTAIN}]
+    assert audit_rows() == [{"action": "report", "actor": CAPTAIN}, {"action": "edit", "actor": CAPTAIN}]
+
+
+def test_the_other_captain_cannot_change_a_reported_series(series):
+    captain_reported_it()
+    with pytest.raises(result_flags.AlreadyReported):
+        bracket.report_series("QF1", 0, 2, actor=CAPTAIN + 1)
+    assert qf1()["score_a"] == 2
+    assert audit_rows() == [{"action": "report", "actor": CAPTAIN}]
 
 
 def test_a_report_that_raced_the_downstream_result_writes_nothing(series, monkeypatch):
+    captain_reported_it()
     play_sf1()
     assert bracket.series_locked("QF1")
     monkeypatch.setattr(bracket, "series_locked", lambda mkey: False)
     bracket.report_series("QF1", 0, 2, actor=CAPTAIN)
     assert qf1()["score_a"] == 2
-    assert audit_rows() == []
+    assert audit_rows() == [{"action": "report", "actor": CAPTAIN}]
 
 
 def test_staff_correct_a_locked_series_with_both_records(series, staff_request):

@@ -25,7 +25,7 @@
     <div class="chapter-body">
 
       {% set stalls = stalled and (stalled.stale_invites or stalled.short) %}
-      {% if result_flags or pending_teams or pending_takedowns or stalls %}
+      {% if result_flags or seeds_moved or stranded or pending_teams or pending_takedowns or stalls %}
       <h2 id="needs-you" class="u-mt0">Needs you now</h2>
       <ul class="needs-you">
         {% if pending_teams %}
@@ -44,6 +44,14 @@
         <li><strong>{{ pending_takedowns }}</strong> photo takedown request{{ '' if pending_takedowns == 1 else 's' }}
           <a href="{{ url_for('gallery') }}#takedowns">Open</a></li>
         {% endif %}
+        {% if seeds_moved %}
+        <li class="needs-flag"><strong>The group standings changed after the bracket was drawn.</strong> The bracket still uses the old seeds
+          <a href="{{ url_for('bracket') }}#seeds-moved">Decide</a></li>
+        {% endif %}
+        {% for x in stranded %}
+        <li class="needs-flag"><strong>Needs another server:</strong> {{ x.what }}. Server {{ x.server }} {{ x.why }}
+          <a href="{{ url_for(x.page) }}#{{ x.anchor }}">Move it</a></li>
+        {% endfor %}
         {% for f in result_flags %}
         <li class="needs-flag"><strong>Score flagged as wrong:</strong>
           <a href="{{ url_for('bracket' if f.scope == 'bracket' else 'schedule') }}">{% if f.scope == 'bracket' %}Series {{ f.ref }}{% elif f.match.round %}Round {{ f.match.round }}{% else %}Group match{% endif %}</a>,
@@ -57,7 +65,7 @@
       {% if result_flags %}<p class="u-fs13 u-faint u-m0-0-8">A flagged score stands until you change it on the page linked; then mark the flag resolved. Both are in the <a href="{{ url_for('admin_audit_log') }}">staff log</a>.</p>{% endif %}
       {% endif %}
 
-      <h2 id="run-sheet"{% if not (result_flags or pending_teams or pending_takedowns or stalls) %} class="u-mt0"{% endif %}>Run sheet</h2>
+      <h2 id="run-sheet"{% if not (result_flags or seeds_moved or stranded or pending_teams or pending_takedowns or stalls) %} class="u-mt0"{% endif %}>Run sheet</h2>
       <p class="u-fs13 u-faint u-m0-0-8">The weekend in order. The marked step is where the event is now;
         each links to the page that moves it on.{% if not schedule_drawn %} Event pages stay hidden from the public until the schedule is drawn, so work from here.{% endif %}</p>
       <ol class="run-sheet">
