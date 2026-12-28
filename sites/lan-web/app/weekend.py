@@ -5,8 +5,6 @@ from __future__ import annotations
 
 import datetime as _dtm
 
-STATES = ("done", "now", "next")
-
 
 def _safe(read, fallback):
     try:

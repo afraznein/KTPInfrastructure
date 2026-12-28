@@ -1,13 +1,11 @@
 """Captain map-skip poll — tally + ballot storage.
 
-Saturday plays only 6 matches over a 7-map pool, so one map sits out. Each
-captain casts a single ballot naming the map their team wants skipped; the
-most-voted map wins. Plain plurality — no weighting (unlike the seeding poll),
-since this is a single-choice vote, not a ranking.
+When the group stage has fewer rounds than the pool has maps, one map sits out
+and captains vote which. Each captain casts a single ballot naming the map their
+team wants skipped; the most-voted map wins. Plain plurality — no weighting
+(unlike the seeding poll), since this is a single-choice vote, not a ranking.
 
-The skipped map is NOT the play-in map. Sunday's play-in is a BO1 live veto over
-the full 7-map pool like every other bracket match, so a map voted out of
-Saturday can still be vetoed back in on Sunday."""
+The vote does not touch the playoffs' veto, which runs over the full pool."""
 from __future__ import annotations
 
 # db/settings are imported lazily inside the helpers so the pure tally below is
@@ -88,11 +86,6 @@ def compute_and_store(staff_request=None):
 def get_setting(key: str, default=None):
     from . import seeding
     return seeding.get_setting(key, default)
-
-
-def set_setting(key: str, value):
-    from . import seeding
-    seeding.set_setting(key, value)
 
 
 def poll_is_open() -> bool:

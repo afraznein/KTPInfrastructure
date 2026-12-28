@@ -6023,7 +6023,8 @@ if (el25) {
         inn.appendChild(WS.el("p", "hint mt8", turnoutLine(a.turnout)));
       }
 
-      // Ending a vote is the owner's alone, so the control only exists for them.
+      // Any staff may close a vote on the staff awards page; this page offers
+      // the button to the owner's account only.
       if (r.body.is_owner && inn) {
         var p = WS.el("p", "mt16");
         var cb = WS.el("button", "btn danger", "Close voting");
