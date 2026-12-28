@@ -5,7 +5,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from app import audit, bracket, db, veto
+from app import audit, bracket, config, db, veto
 
 from test_edition_isolation import sdb  # noqa: F401  (fixture)
 
@@ -147,6 +147,8 @@ def test_undo_refuses_a_result_from_a_pairing_that_has_since_changed(played):
 def test_a_captain_report_still_reseats_an_unplayed_series(played):
     played.execute("UPDATE lan_bracket SET score_a=NULL, score_b=NULL, winner_team_id=NULL, "
                    "status='pending' WHERE mkey IN ('SF','F')")
+    played.execute("INSERT INTO lan_result_audit (edition, scope, ref, action, actor) "
+                   "VALUES (%s,'bracket','QF2','report',%s)", (config.edition(), CAPTAIN))
     bracket.report_series("QF2", 0, 2, actor=CAPTAIN)
     assert series(played, "SF") == pending(T1, T3)
     assert logged(played, "reset") == []

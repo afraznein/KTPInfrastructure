@@ -63,7 +63,7 @@
           </thead>
           <tbody>
           {% for m in group %}
-            {% set can = is_admin or (not results_locked and am_captain and (my_team_id == m.team_a_id or my_team_id == m.team_b_id)) %}
+            {% set can = is_admin or (not results_locked and am_captain and m.id|string not in (flag_only or []) and (my_team_id == m.team_a_id or my_team_id == m.team_b_id)) %}
             <tr id="match-{{ m.id }}">
               <td class="u-wauto u-ink">
                 <span class="{{ 'u-bold' if m.winner_team_id == m.team_a_id }}">{{ m.a_name }}</span>

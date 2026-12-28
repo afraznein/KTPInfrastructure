@@ -26,6 +26,7 @@ def board(fake_db):
                            "display_name": "cap", "steam_id": "STEAM_0:0:1", "is_captain": 1,
                            "team_id": TEAM_A, "team_name": "A", "team_tag": "A", "seed": 1}
                 if p[0] == CAPTAIN else None)
+    fake_db.add("SELECT actor FROM lan_result_audit", {"actor": CAPTAIN})
     fake_db.add("FROM lan_schedule WHERE id=%s", lambda p: dict(fake_db.match))
     fake_db.add("FROM lan_bracket WHERE edition=%s LIMIT 1", lambda p: {"x": 1} if fake_db.locked else None)
     return fake_db
@@ -53,7 +54,7 @@ def test_a_captain_can_report_before_the_bracket_is_drawn(client, board):
     assert params[:3] == (100, 90, TEAM_A)
     assert sql.endswith(f"AND {sched.UNLOCKED}")
     (audit_sql, _), = writes(board, "INSERT INTO lan_result_audit")
-    assert audit_sql.endswith(f"WHERE {sched.UNLOCKED}")
+    assert audit_sql.endswith(f"AND {sched.UNLOCKED}")
     assert len(board.txns) == 1 and len(board.txns[0]) == 2
 
 

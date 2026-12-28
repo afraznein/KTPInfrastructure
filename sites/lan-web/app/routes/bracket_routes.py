@@ -90,9 +90,10 @@ def bracket_view(request: Request, echo: dict | None = None, code: int = 200, as
             "station": r.get("station"), "map": r.get("map"),
         })
     locked = bracket.locked_series(slots)
+    flag_only = result_flags.closed_to("bracket", [dict(s, ref=s["mkey"]) for s in slots], ctx["ident"])
     known = forfeits.kinds("bracket") if any(forfeits.is_forfeit(s) for s in slots) else {}
     for s in slots:
-        s["locked"] = s["mkey"] in locked
+        s["locked"] = s["mkey"] in locked or s["mkey"] in flag_only
         s["forfeit"] = forfeits.label(s, s["mkey"], known)
     by = {s["mkey"]: s for s in slots}
 
@@ -290,8 +291,12 @@ async def report(request: Request):
             return bracket_view(request, echo, 409, ask=_ask_lost(request, "bracket_report", lost, form))
         bracket.report_series(mkey, sa, sb, actor=actor,
                               staff_request=request if staff else None)
+        if not staff and result_flags.beaten_to_it("bracket", mkey, actor):
+            raise result_flags.AlreadyReported(result_flags.REPORTED)
     except bracket.SeriesLocked as e:
         raise HTTPException(403, str(e))
+    except result_flags.AlreadyReported as e:
+        return bracket_view(request, {"form": "", "error": str(e)}, 409)
     except ValueError as e:
         return bracket_view(request, dict(echo, error=str(e)), 400)
     dropped.settle_quietly()
