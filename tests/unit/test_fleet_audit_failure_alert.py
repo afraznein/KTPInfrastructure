@@ -61,8 +61,9 @@ CASES = [
     (_results(triage="failure", promote="skipped"), "schedule", None, True),
     (_results(triage="success", notify="failure", promote="skipped"), "schedule", None, True),
     (_results(promote="failure"), "schedule", None, True),
-    # notify already posted: a second message for the same run is noise.
-    (_results(triage="success", notify="success", promote="failure"), "schedule", None, False),
+    # The news was posted but the baselines did not advance, so next week repeats it.
+    (_results(triage="success", notify="success", promote="failure"), "schedule", None, True),
+    (_results(triage="success", notify="success", promote="cancelled"), "schedule", None, True),
     (_results(collect="failure", promote="skipped"), "workflow_dispatch", True, False),
     (_results(collect="failure", promote="skipped"), "workflow_dispatch", False, True),
 ]
@@ -106,9 +107,9 @@ def test_control_without_the_job():
 @pytest.mark.parametrize("cond, wrong", [
     # failure() alone misses a cancelled (timed-out) collect.
     ("failure()", "collect': 'cancelled"),
-    # Dropping the notify guard double-posts when promote fails after a notice.
+    # Staying quiet once notify posted hides a promote that failed after it.
     ("always() && (github.event_name == 'schedule' || inputs.dry_run == false)"
-     " && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled'))",
+     " && needs.notify.result != 'success' && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled'))",
      "notify': 'success', 'promote': 'failure"),
 ])
 def test_control_weaker_conditions_are_rejected(cond, wrong):
