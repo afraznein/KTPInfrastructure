@@ -17,9 +17,14 @@ from __future__ import annotations
 
 from collections import defaultdict
 
-METHOD_VERSION = "ktpr_v2.2"
+METHOD_VERSION = "ktpr_v2.3"
 BETA = 0.975          # self-consistent + duel-optimal on the 71-match corpus
-SHRINKAGE_K = 1.3     # within-var / between-var ratio on the same corpus
+# Within-player variance over between-player variance on a full season, with
+# each mean's own sampling noise taken out of the between figure first.
+# Leaving it in overstates how far apart players really are and shrinks thin
+# records too little. A held-out fit of the same constant lands beside it.
+# The website ports this method; change its copy in the same step.
+SHRINKAGE_K = 4.0
 MIN_MATCHES = 3
 MAX_ITER = 500
 TOLERANCE = 1e-9
