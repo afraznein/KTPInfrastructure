@@ -40,6 +40,7 @@ PARAMS = HERE / "momentum_params.json"
 _W = KtprV2Config()
 _SCALE = {"center": int(DTO.KTPR_DISPLAY_CENTER), "scale": int(DTO.KTPR_DISPLAY_PER_Z), "floor": int(DTO.KTPR_DISPLAY_FLOOR)}
 _INIT = ladder.OpenSkill().m.rating()
+_ELO = ladder.prediction_model()
 
 KTPR_V2 = {
     "name": "KTPR v2",
@@ -73,11 +74,22 @@ MMR = {
                   "what": "conservative is the value you are very likely at least as good as"},
     "min_matches": MMRP.MIN_MATCHES_FOR_DISPLAY,
     "prediction": {
-        "equation": "p_damped = 0.5 + (p − 0.5) · n / (n + k)",
-        "k": ladder.EVIDENCE_K,
-        "n": "the thinner side's mean matches played",
-        "what": "a prediction between two barely-rated sides is pulled toward a coin flip; "
-                "confidence is earned by evidence, not asserted by the model",
+        "model": "Elo over the same results: team strength is the mean of its players' ratings",
+        "equation": "p = 1 / (1 + 10^(−d / 400)), d = home mean − away mean",
+        "initial": _ELO.r.default_factory(),
+        "k": {"established": _ELO.k, "provisional": _ELO.k_provisional,
+              "provisional_matches": _ELO.provisional_games},
+        "what": "match predictions come from a second ladder, not from the ratings shown. "
+                "Over a season it called results better than the rating model did. "
+                "It carries no uncertainty, which is why it is not the rating.",
+        # The rating model's own prediction: still scored every week beside the Elo.
+        "rating_model": {
+            "equation": "p_damped = 0.5 + (p − 0.5) · n / (n + k)",
+            "k": ladder.EVIDENCE_K,
+            "n": "the thinner side's mean matches played",
+            "what": "a prediction between two barely-rated sides is pulled toward a coin flip; "
+                    "confidence is earned by evidence, not asserted by the model",
+        },
     },
     "performance_weighting": {
         "enabled": False, "strength": PF.DEFAULT_STRENGTH,
@@ -213,6 +225,10 @@ def week_entry(summary, season_start):
         "date": as_date(summary["generated_at"]).isoformat(),
         "accuracy_pct": round((summary.get("accuracy") or 0) * 100, 1),
         "log_loss": summary.get("log_loss"),
+        # Absent on weeks published before the prediction model was named;
+        # those weeks were scored by the rating model.
+        **({"prediction_model": summary["prediction_model"]}
+           if summary.get("prediction_model") else {}),
         "completed_matches": matches,
         "upsets": upsets,
         "upsets_pct": round(upsets / matches * 100, 1),

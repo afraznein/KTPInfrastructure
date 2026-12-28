@@ -6,6 +6,10 @@ predict the winner BEFORE looking at the result, then compare against what
 actually happened and update every player's rating accordingly. Over weeks
 this is what makes the rating converge.
 
+Two ladders run over the same results. OpenSkill produces the ratings that
+are published. An Elo produces the predictions, their scores and the upsets,
+because it calls results better.
+
 Everything it needs is public website data (anon key): official results from
 ktp.match, rosters from season_team_member, divisions from division. No
 game-server credentials -- which is what makes running this in CI practical.
@@ -424,7 +428,9 @@ def run(matches, model_factory, division_seed=None):
     return model, rows, (L.metrics(preds, ys) if preds else None)
 
 
-CHAMPION = "champion (openskill default)"
+PREDICTION_MODEL = "elo K=30/provisional 15"
+CHAMPION = f"champion ({PREDICTION_MODEL})"
+RATING_MODEL = "openskill default (rating model)"
 WALK_FORWARD_BURN_IN = 10
 MIN_SIGMAS = 2.0
 
@@ -444,6 +450,10 @@ def challengers(matches, holdout_n, division_seed=None):
     which is the season rather than its tail. The tail is what three digests in a
     row could not resolve -- at ten matches the standard error of the log-loss gap
     is wider than the gap.
+
+    The champion is the Elo that makes the published predictions. The model
+    behind the published ratings is an arm, so the digest keeps reporting the
+    gap between the two.
 
     Variants vary `damping` as well as beta. Beta is the predicted spread; it moves
     log-loss by ~0.002 here, which is why every openskill arm used to land on top of
@@ -466,13 +476,13 @@ def challengers(matches, holdout_n, division_seed=None):
             return []
         train_n = WALK_FORWARD_BURN_IN
     variants = {
-        CHAMPION: L.OpenSkill,
+        CHAMPION: L.prediction_model,
+        RATING_MODEL: L.OpenSkill,
         "openskill damping k=2": lambda: L.OpenSkill(damping=2.0),
         "openskill damping k=12": lambda: L.OpenSkill(damping=12.0),
         "openskill beta x1.5": lambda: L.OpenSkill(beta=25 / 6 * 1.5),
         "openskill beta x2": lambda: L.OpenSkill(beta=25 / 6 * 2),
         "elo chess-anchored": L.Elo,
-        "elo K=30/provisional 15": lambda: L.Elo(30, 50, 15),
     }
     results = []
     for name, factory in variants.items():
@@ -596,7 +606,10 @@ def main():
     seed_state = dict(enabled=bool(seed),
                       offsets=(seed[1] if seed else {}),
                       labelled_players=len(seed[0]) if seed else 0)
-    model, rows, metrics = run(matches, L.OpenSkill, division_seed=seed)
+    model, _, rating_metrics = run(matches, L.OpenSkill, division_seed=seed)
+    # Predictions, their scores and the upsets come from the Elo; the ratings
+    # written below come from OpenSkill. Two ladders over the same results.
+    _, rows, metrics = run(matches, L.prediction_model)
     ratings = model.ratings()
     (HERE / "ratings_current.json").write_text(json.dumps(
         {str(p): r for p, r in sorted(ratings.items(), key=lambda kv: -kv[1]["ordinal"])}, indent=1), encoding="utf-8")
@@ -640,11 +653,13 @@ def main():
               "",
               "Baseline for comparison: a coin flip scores 0.693 log-loss, 0.25 Brier, 50% accuracy.",
               "",
-              "**Lean** is the side the ladder favours. **Confidence** is how much of that lean it",
-              "has earned: it is pulled toward 50% by how few matches back the thinner of the two",
-              "rosters, so early in a season most calls read near 50% on purpose. A confident wrong",
-              "call costs far more than an uncertain one, so the ladder does not claim certainty it",
-              "cannot support.",
+              "Predictions come from an Elo ladder over the same results; the ratings come from",
+              f"OpenSkill, which scored {rating_metrics['log_loss']:.4f} log-loss and "
+              f"{rating_metrics['acc']:.1%} accuracy on these matches.",
+              "",
+              "**Lean** is the side the Elo favours. **Confidence** is its win probability for that",
+              "side. Every player starts level and moves a bounded step per match, so early in a",
+              "season most calls read near 50%.",
               "",
               "## Most recent results vs predictions\n",
               "| Match | Division | Lean | Confidence | Result | Side called |",
@@ -659,8 +674,7 @@ def main():
     dossier_span = (0, 0)
     if upsets:
         digest += ["", f"## Upsets worth a look ({len(upsets)})\n",
-                   "Matches the model called confidently and got wrong -- confident meaning after "
-                   "damping, so these are misses it actually had the evidence to avoid. Each is "
+                   f"Matches the model called at {CONFIDENT_MISS:.0%} or more and got wrong. Each is "
                    "either a real signal the rating is missing or a genuine surprise.\n",
                    "| Match | Lean | Confidence | Actually won | Margin |", "|---|---|---|---|---|"]
         for r in upsets[-8:]:
@@ -700,7 +714,9 @@ def main():
     summary = dict(
         generated_at=now, completed_matches=len(matches), pending=counts["pending"],
         ringer_appearances=counts.get("ringer_appearances", 0),
+        prediction_model=PREDICTION_MODEL,
         accuracy=metrics["acc"], log_loss=metrics["log_loss"], brier=metrics["brier"], ece=metrics["ece"],
+        rating_model_accuracy=rating_metrics["acc"], rating_model_log_loss=rating_metrics["log_loss"],
         upsets=len(upsets), challenger_beat_champion=bool(beat_champion),
         challenger_name=beat_champion[0]["name"] if beat_champion else None,
         has_findings=bool(upsets or beat_champion),

@@ -148,6 +148,16 @@ class Elo:
             self.games[p] = int(self.games[p] * fraction)
 
 
+# The ladder that predicts matches. Over a season it called results better
+# than the rating model did, by more than the sample's noise. The ratings
+# players are shown stay OpenSkill: it carries an uncertainty and Elo does not.
+PREDICTION_ELO = dict(k=30, k_provisional=50, provisional_games=15)
+
+
+def prediction_model():
+    return Elo(**PREDICTION_ELO)
+
+
 class OpenSkill:
     """`damping` is the evidence constant for damped_probability(); pass
     None to predict raw (what the ladder did before 2026-09-14, kept so a
