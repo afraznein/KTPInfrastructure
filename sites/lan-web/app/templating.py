@@ -106,6 +106,12 @@ def calendar_ready() -> bool:
         return False
 
 
+def first_match_line() -> str:
+    """When Round 1 starts, or "" while there are no dates to say it with."""
+    from . import weekend
+    return weekend.first_match_line()
+
+
 def page_url(request) -> str:
     from . import common
     return common.page_url(request)
@@ -124,6 +130,7 @@ templates.env.globals["dm_bot_configured"] = dm_bot_configured
 templates.env.globals["registration_enabled"] = registration_enabled
 templates.env.globals["event_phase"] = event_phase
 templates.env.globals["calendar_ready"] = calendar_ready
+templates.env.globals["first_match_line"] = first_match_line
 templates.env.globals["edition_name"] = lambda: config.edition_name()
 templates.env.globals["edition_key"] = lambda: config.edition()
 templates.env.globals["is_master_admin"] = auth.is_master_admin

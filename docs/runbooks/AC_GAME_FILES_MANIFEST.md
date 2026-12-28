@@ -81,7 +81,8 @@ is why you can run this to find out what would happen without arming anything.
 
 - `--source-server` — the game host whose `dod/` tree is read and hashed. Value
   is in the operator's notes; the script's own default is ATL1 :27015.
-- `--filelist` — `ktp_file.ini` from `origin/main` of `KTPFileChecker`. **Pass
+- `--filelist` — `serverfiles/dod/addons/ktpamx/configs/ktp_file.ini` from
+  `origin/main` of `KTPDoDServerConfig`, the list the fleet runs. **Pass
   it.** The default is resolved relative to the script's location and will not
   find anything from a throwaway workdir.
 - SSH password comes from `--ssh-password`, `$KTP_FLEET_SSH_PASSWORD`, or

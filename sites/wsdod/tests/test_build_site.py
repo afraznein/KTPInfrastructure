@@ -207,6 +207,27 @@ def test_home_facts_are_built_and_marked_for_the_feed(dist):
     assert "innerHTML" not in live
 
 
+def test_home_tells_teams_the_first_match_is_friday(dist):
+    page = (dist / "index.html").read_text(encoding="utf-8")
+    line = re.search(r'<ol class="wline".*?</ol>', page, re.S).group(0)
+    assert re.findall(r'class="wl-note">([^<]+)<', line)[2:] == [
+        "Friday evening and Saturday", "Saturday evening and Sunday"]
+    assert ('<dd data-fact="first_match">Round 1 starts Friday at 7:00 PM. Times can still move.</dd>'
+            in _no_scripts(page))
+    js = (dist / "assets" / "site.js").read_text(encoding="utf-8")
+    assert 'fact(dl, "first_match", "First match", ev.first_match)' in js
+
+
+def test_the_2026_awards_page_says_a_vote_was_held(dist):
+    js = (dist / "assets" / "site.js").read_text(encoding="utf-8")
+    assert "being configured" not in js
+    assert "Four awards went to a player vote; the results are below." in js
+    page = (dist / "2026" / "awards" / "index.html").read_text(encoding="utf-8")
+    assert "These need a vote" not in page and ">Player votes</h3>" in page
+    data = json.loads(re.search(r'id="awards-data"[^>]*>(.*?)</script>', page, re.S).group(1))
+    assert len(data["vote"]) == len(data["ballots"]) == 4
+
+
 def test_home_body_marks_only_the_facts_that_name_one(build_site):
     body = build_site.home_body({"settled": [{"k": "Venue", "v": "A & B", "fact": "venue"},
                                              {"k": "Entry", "v": "by invite"}],
