@@ -9,6 +9,7 @@ import datetime as _dtm
 
 from . import bracket as bkt
 from . import db, ics, on_now, stations
+from . import schedule as sched
 from .config import edition
 
 GROUP, PLAYOFF = on_now.GROUP, on_now.PLAYOFF
@@ -66,7 +67,7 @@ def assign_round(kind: str, refs, request) -> tuple[list[dict], list[str]]:
     the order listed. Matches that have a server keep it, so pressing twice is safe.
     Returns (the matches given a server, the ones there was no free server for)."""
     from . import admin_audit
-    entries = _open_matches()
+    entries, usable = _open_matches(), stations.Choices().usable
     by_ref = {e["ref"]: e for e in entries if e["kind"] == kind}
     given, left, stmts = [], [], []
     table, key = _TABLE[kind]
@@ -74,7 +75,7 @@ def assign_round(kind: str, refs, request) -> tuple[list[dict], list[str]]:
         e = by_ref.get(ref)
         if e is None or e["row"]["station"] or not (e["row"]["team_a_id"] and e["row"]["team_b_id"]):
             continue
-        n = next((n for n in range(1, stations.capacity() + 1) if not _holder(e, n, entries)), None)
+        n = next((n for n in usable if not _holder(e, n, entries)), None)
         if n is None:
             left.append(_named(e))
             continue
@@ -94,6 +95,33 @@ def without_server(kind: str, rows) -> list[str]:
     key = _TABLE[kind][1]
     return [str(r[key]) for r in rows if r["status"] != "final" and not r["station"]
             and r["team_a_id"] and r["team_b_id"]]
+
+
+def unfinished_on(wanted) -> list[dict]:
+    """Matches and series with no result whose server passes `wanted(number)`, as
+    {server, what, page, anchor}. Series need both teams known."""
+    out = []
+    for m in sorted(sched.get_matches(), key=lambda m: (m["round"], m["id"])):
+        if m["station"] and m["status"] != "final" and wanted(m["station"]):
+            out.append({"server": m["station"], "page": "schedule", "anchor": f"match-{m['id']}",
+                        "what": f"Round {m['round']}: {m['a_name']} v {m['b_name']}"})
+    for s in bkt.get_bracket():
+        if s["station"] and s["status"] != "final" and wanted(s["station"]):
+            name = bkt.BY_KEY.get(s["mkey"], {}).get("label", s["mkey"])
+            pair = f": {s['a_name']} v {s['b_name']}" if s["a_name"] and s["b_name"] else ""
+            out.append({"server": s["station"], "page": "bracket", "anchor": f"bkt-{s['mkey']}",
+                        "what": name + pair})
+    return out
+
+
+def stranded() -> list[dict]:
+    """Unfinished matches on a server that is down or no longer on the Servers page."""
+    try:
+        known = stations.Choices()
+        return [dict(x, why="is down" if x["server"] in known.down else "is not on the Servers page")
+                for x in unfinished_on(lambda n: n not in known.usable)]
+    except Exception:
+        return []  # a warning is an extra; the page it sits on must still open
 
 
 def call(what: str, row: dict, server: int) -> None:

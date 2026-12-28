@@ -106,7 +106,8 @@ def _schedule_view(request: Request, echo: dict | None = None, code: int = 200,
         weekend=weekend.stages(ctx["is_admin"], matches),
         comp_maps=sched.map_pool(),
         n_rounds=len(rounds),
-        station_count=stations.capacity(),
+        server_choices=stations.Choices() if ctx["is_admin"] else None,
+        seeds_moved=bracket.seeds_moved_quietly() if ctx["is_admin"] else None,
         no_server={m["round"] for m in matches if servers.without_server(servers.GROUP, [m])}
         if ctx["is_admin"] else set(),
         first_round=bracket.first_round_name(field),
@@ -121,6 +122,7 @@ def _schedule_view(request: Request, echo: dict | None = None, code: int = 200,
         results_locked=bool(matches) and bracket.bracket_exists(),
         my_team_id=ident["team_id"] if ident else None,
         am_captain=bool(ident and ident["is_captain"]),
+        flag_only=result_flags.closed_to("schedule", [dict(m, ref=m["id"]) for m in matches], ident),
         preview=seeding.get_setting("preview_banner") == "1",
         # A reload would drop the refused form's typed values.
         auto_refresh=None if echo or ask else 60,
@@ -228,7 +230,9 @@ async def report(request: Request):
     if staff and m["status"] == "final" and (m["score_a"], m["score_b"]) == (sa, sb):
         return _schedule_back(request, f"Nothing changed: that score was already {sa}–{sb}.", rnd=rnd)
     # A score that will be refused anyway goes straight to its refusal.
-    if sa != sb and not form.get("confirmed") and (staff or not sched.results_locked()):
+    if sa != sb and not form.get("confirmed") and (staff or (
+            not sched.results_locked()
+            and result_flags.may_report("schedule", match_id, m, sa, sb, ident["discord_id"]))):
         question = _ask_about_score(match_id, m, sa, sb)
         if question:
             return _schedule_view(request, echo, 409, ask=common.ask(
@@ -238,8 +242,12 @@ async def report(request: Request):
         reporter = request.session.get(auth.SESSION_ID) if staff else ident["discord_id"]
         sched.report_result(match_id, sa, sb, reporter,
                             staff_request=request if staff else None)
+        if not staff and result_flags.beaten_to_it("schedule", match_id, reporter):
+            raise result_flags.AlreadyReported(result_flags.REPORTED)
     except sched.ResultsLocked as e:
         raise HTTPException(403, str(e))
+    except result_flags.AlreadyReported as e:
+        return _schedule_view(request, {"form": "", "error": str(e)}, 409)
     except ValueError as e:
         return _schedule_view(request, dict(echo, error=str(e)), 400)
     if staff:
