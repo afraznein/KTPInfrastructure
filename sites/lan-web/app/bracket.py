@@ -700,6 +700,34 @@ def _stored_rank_map() -> dict[int, int]:
     return {int(k): v for k, v in json.loads(raw).items()} if raw else {}
 
 
+def seeds_moved() -> dict | None:
+    """Teams whose group standing no longer matches the seed the bracket was drawn from,
+    and whether a series already has a result. None when there is nothing to decide."""
+    if not bracket_exists():
+        return None
+    drawn = {team: rank for rank, team in _stored_rank_map().items()}
+    if not drawn:
+        return None
+    now, _incomplete = _rank_map_from_standings()
+    moved = [(team, drawn[team], rank) for rank, team in sorted(now.items())
+             if team in drawn and drawn[team] != rank]
+    if not moved:
+        return None
+    from . import db
+    names = {t["id"]: t["name"] for t in db.query_all(
+        "SELECT id, name FROM lan_teams WHERE edition=%s", (edition(),))}
+    return {"played": _played(edition()) > 0,
+            "teams": [{"name": names.get(t, "?"), "seed": was, "rank": rank} for t, was, rank in moved]}
+
+
+def seeds_moved_quietly() -> dict | None:
+    """seeds_moved() for a page that must open even when the check cannot run."""
+    try:
+        return seeds_moved()
+    except Exception:
+        return None
+
+
 _PLAYED = ("SELECT COUNT(*) AS c FROM lan_bracket WHERE edition=%s AND (status<>'pending' "
            "OR score_a IS NOT NULL OR score_b IS NOT NULL OR winner_team_id IS NOT NULL)")
 

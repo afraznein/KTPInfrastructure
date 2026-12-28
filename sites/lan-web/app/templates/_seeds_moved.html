@@ -1,0 +1,12 @@
+{# Staff only: a group result changed after the bracket was drawn. Nothing moves by itself. #}
+{% if seeds_moved %}
+<div role="alert" class="callout sched-staff" id="seeds-moved">
+  <strong class="u-alert">Staff: the group standings changed after the bracket was drawn.</strong>
+  <span>The bracket still uses the old seeds:
+    {% for t in seeds_moved.teams %}{{ t.name }} is seeded {{ t.seed }} and now stands {{ t.rank }}{{ '; ' if not loop.last else '.' }}{% endfor %}</span>
+  <span class="sched-note">
+    {%- if seeds_moved.played %}A series already has a result, so the bracket cannot be regenerated. Decide whether the drawn bracket stands.
+    {%- else %}Regenerate the bracket to use the new order, or leave it as drawn.{% endif %}
+    {% if not on_bracket %}<a href="{{ url_for('bracket') }}">Open the bracket</a>{% endif %}</span>
+</div>
+{% endif %}

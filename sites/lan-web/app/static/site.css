@@ -525,9 +525,11 @@ button.ci-name.is-in:hover { background: var(--accent-ink); }
 .stn { border:1px solid var(--ink-margin); background:var(--paper); padding:14px 16px; }
 .stn.live { border-color:var(--wsdod-blue); border-left-width:4px; }
 .stn.done { opacity:.7; }
+.stn.down { border-style:dashed; }
 .stn-top { display:flex; justify-content:space-between; align-items:baseline; gap:8px; }
 .stn-label { font-family:var(--stencil); letter-spacing:.06em; font-size:16px; color:var(--ink); }
 .stn-badge { font-family:var(--typed); font-size:11px; letter-spacing:.16em; text-transform:uppercase; padding:1px 7px; border:1px solid var(--ink-margin); color:var(--ink-soft); }
+.stn-badge.down { color:var(--alert); border-color:var(--alert); }
 .stn-badge.live { background:var(--wsdod-blue); color:var(--paper); border-color:var(--wsdod-blue); }
 .stn-badge.done { color:var(--ink-faint); }
 .stn-now { font-family:var(--typed); font-size:15px; color:var(--ink); margin:10px 0 4px; min-height:1.2em; }
