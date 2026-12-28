@@ -225,6 +225,8 @@ document, which is how four of them sat here unlisted until 2026-10-12.
 | `ktp-telemetry-export.timer` | **no** | the baseline export stops; the last baseline stays in place and reads current, so the site's telemetry page goes stale with no error. A failing RUN alerts (`OnFailure=` present). Hourly at `:40` |
 | `ktp-lan-traffic.timer` | **no** | the nightly dodworldseries.com counts stop; `/admin/insights` keeps the last days and its traffic panel simply ends there. A failing RUN alerts (`OnFailure=` via `dropins/ktp-lan-traffic.service.d/`); a timer that stops firing does not. Nightly `00:20` ET |
 | `ktp-ac-flagged-payload-retention.timer` | **no** | the weekly flagged-payload sweep stops, so payloads are retained past their window — the direction that keeps evidence rather than losing it, which is why this is the least urgent of the four. ⚠️ **No `OnFailure=`** (measured 2026-10-12, against `ktp-stats-export.service` as a control that has one), so a failing run is caught only by the hourly sweep's generic `failed-unit:` leg — and only because it is weekly, so the oneshot sits `failed` long enough to be seen. `Sun 05:30` ET |
+| `ktp-match-retention.timer` | **no** | the daily sweep of non-official matches stops and scrim, 12-man and test rows stay past their 14-day window, with no error. ⚠️ **No `OnFailure=` in the shipped unit**, so a failing run is caught only by the hourly `failed-unit:` sweep. The script is installed; whether the timer is enabled was not read when this row was added, so check `systemctl list-timers ktp-match-retention.timer` before adding it to `CRITICAL_TIMERS`: an entry for a timer that is not running pages every hour. Daily `05:20 UTC` |
+| `ktp-wave-sweep.timer` | **no** — retired, not installed anywhere | nothing: the sweep runs from the workstation through `scripts/ktp-wave-sweep.py`, and the unit file only stays in the repo to say so |
 | `support-poller.timer` | **no** | the `/servers` push stops and the site goes stale. ⚠️ **No `OnFailure=`, and at `OnUnitActiveSec=60s` an intermittent failure is re-run and cleared long before the hourly `failed-unit:` sweep looks.** Watched by work done instead: the poller writes `/var/lib/support-web/last-push` after each accepted push, and `ktp-data-server-health.sh` leg `support-poller-push` pages when it is missing or older than 15 minutes. A missing push secret now exits 8 rather than 0, so it also stops the stamp |
 
 🔑 **THE LAST FOUR ROWS WERE ADDED 2026-10-12 AND THEIR ABSENCE WAS THE FINDING.** This
@@ -645,6 +647,11 @@ keep it honest:
   is still worth keeping** — it is the only immediate signal — but it is the weaker
   half, and the `CRITICAL_TIMERS` row for the timer is cover for neither: that
   service is in no allowlist.
+- **A unit-failure alert that could not be posted has the same shape.** `ktp-systemd-alert.py`
+  exits non-zero, but it runs as the `OnFailure=` unit, so nothing reads that exit. It appends a
+  line to `/var/log/ktp-systemd-alert-failed.log`, and this script emits
+  `systemd-alert-page=undelivered` while that file is non-empty and was written in the last six
+  hours (`SYSTEMD_ALERT_FAILED_SEC`). The capture itself is in `/var/log/ktp-systemd-alert.log`.
 - ⚠️ **A send that returns success is not a send that arrived.** `curl -s` exits
   **0** on an HTTP error, so without `--fail` a page the relay refused is recorded
   as sent and whatever cooldown the producer keeps is consumed on a message nobody

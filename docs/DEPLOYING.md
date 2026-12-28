@@ -28,9 +28,22 @@ morning after. The full checklist is
 [scripts/README.md](../scripts/README.md).
 
 ```bash
-python3 scripts/stage-wave.py --preflight-only     # is the fleet clean to stage into?
-python3 scripts/stage-wave.py -f KTPMatchHandler.amxx --expect KTPMatchHandler.amxx=<md5>
-python3 scripts/ktp-verify-deploy.py --help        # the morning-after check
+# From a detached worktree at origin/main. KTP_HOSTS_DIR is the directory that
+# holds ktp_hosts.py, which is not in this repo.
+git fetch origin && git worktree add --detach <worktree> origin/main && cd <worktree>
+export KTP_HOSTS_DIR=<project root>
+
+# is the fleet clean to stage into?
+python scripts/run-fleet-script.py stage-wave.py --preflight-only
+
+# stage: --expect is the reviewed md5, --base the commit it was built from,
+# --pull-live saves the outgoing build (the fleet keeps no copy)
+python scripts/run-fleet-script.py stage-wave.py --pull-live <rollback dir> \
+    -f <path>/KTPMatchHandler.amxx --expect KTPMatchHandler.amxx=<md5> \
+    --base KTPMatchHandler.amxx=afraznein/KTPMatchHandler@<sha>
+
+# the morning after
+python scripts/run-fleet-script.py ktp-verify-deploy.py --check-runtime
 ```
 
 The fleet-writing scripts check themselves against `origin/main` before they run

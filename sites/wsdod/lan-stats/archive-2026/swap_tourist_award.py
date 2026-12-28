@@ -31,7 +31,7 @@ import os
 import re
 import sys
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 AWARDS = os.path.join(HERE, "awards.json")
 PAGE = os.path.normpath(os.path.join(HERE, "..", "design", "prototype.html"))
 OLD_SLUG, NEW_SLUG = "no-cap", "tourist"

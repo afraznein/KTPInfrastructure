@@ -36,6 +36,7 @@ import json
 import os
 import subprocess
 import sys
+import tempfile
 import time
 import urllib.error
 import urllib.request
@@ -50,6 +51,17 @@ DEFAULT_DB_USER = "support_web"
 DEFAULT_DAYS = 30
 
 
+def option_file(password: str) -> str:
+    """A MySQL option file holding just the password.
+
+    Quoted so `#` does not start a comment; backslash is the only escape inside.
+    """
+    if "\n" in password or "\r" in password:
+        raise SystemExit("the database password contains a line break")
+    escaped = password.replace("\\", "\\\\")
+    return f'[client]\npassword="{escaped}"\n'
+
+
 class Db:
     """Thin wrapper over the `mysql` CLI, returning JSON.
 
@@ -60,11 +72,9 @@ class Db:
     """
 
     def __init__(self, user: str, password: str, db: str = DB_NAME):
-        self.args = ["mysql", "--default-character-set=utf8mb4", "--batch",
-                     "--raw", "-N", "-u", user]
-        if password:
-            self.args.append(f"-p{password}")
-        self.args.append(db)
+        self.args = ["--default-character-set=utf8mb4", "--batch",
+                     "--raw", "-N", "-u", user, db]
+        self.password = password
 
     def scalar(self, sql: str) -> str | None:
         out = self._run(sql)
@@ -79,7 +89,20 @@ class Db:
         return json.loads(body)
 
     def _run(self, sql: str) -> str:
-        out = subprocess.run(self.args + ["-e", sql], capture_output=True,
+        if not self.password:
+            return self._mysql(["mysql"], sql)
+        # mkstemp creates it 0600. --defaults-file, not --defaults-extra-file: the
+        # user's own ~/.my.cnf is read after the extra file and would override it.
+        fd, path = tempfile.mkstemp(prefix="ktp-telemetry-", suffix=".cnf")
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as fh:
+                fh.write(option_file(self.password))
+            return self._mysql(["mysql", f"--defaults-file={path}"], sql)
+        finally:
+            os.unlink(path)
+
+    def _mysql(self, command: list[str], sql: str) -> str:
+        out = subprocess.run(command + self.args + ["-e", sql], capture_output=True,
                              text=True, encoding="utf-8", errors="replace")
         if out.returncode != 0:
             raise SystemExit(f"mysql failed: {out.stderr.strip()[:400]}")

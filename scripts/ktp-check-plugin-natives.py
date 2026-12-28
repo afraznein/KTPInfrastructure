@@ -51,6 +51,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import io
 import os
 import posixpath
 import re
@@ -60,7 +61,7 @@ import tempfile
 import zlib
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from amxx_version import inflate  # noqa: E402  the XXMA container reader already here
+from amxx_version import inflate_bytes  # noqa: E402  the XXMA container reader already here
 
 # Below this the provider set cannot be a module string table, and calling every
 # native unresolved would be a broken probe wearing a finding's clothes.
@@ -74,8 +75,14 @@ MODULE_ROOT = "serverfiles/dod/addons/ktpamx"
 
 def required_natives(path):
     """Native names the compiled plugin asks AMXX to resolve at load."""
+    with open(path, "rb") as fh:
+        return natives_in(fh.read())
+
+
+def natives_in(blob):
+    """`required_natives` for a plugin already in memory."""
     out = []
-    for image in inflate(path):
+    for image in inflate_bytes(blob):
         # amx_header: size(4) magic(2) file_version(1) amx_version(1) flags(2)
         # defsize(2) then cod dat hea stp cip publics natives libraries pubvars
         # tags nametable -- so defsize is at 10, and natives/libraries at 36.
@@ -124,8 +131,12 @@ _IDENT_OK = re.compile(rb"[A-Za-z_][A-Za-z0-9_]{2,}\Z")
 def module_tokens(path):
     """The identifier tokens of a local `.so`, split the way `_PROBE` splits on a host."""
     with open(path, "rb") as fh:
-        data = fh.read()
-    return {t.decode("ascii") for t in _IDENT_RUN.findall(data) if _IDENT_OK.match(t)}
+        return tokens_in(fh.read())
+
+
+def tokens_in(blob):
+    """`module_tokens` for a module already in memory."""
+    return {t.decode("ascii") for t in _IDENT_RUN.findall(blob) if _IDENT_OK.match(t)}
 
 
 _R_386_32, _R_386_RELATIVE = 1, 8
@@ -148,7 +159,7 @@ def registered_natives(path):
     """
     try:
         with open(path, "rb") as fh:
-            return _registered_natives_safe(fh.read())
+            return registered_in(fh.read())
     except OSError:
         return set()
 
@@ -235,8 +246,8 @@ _SO_LIST = (
 def instance_registered_natives(run, sftp, home, instance, cache):
     """Union of `registered_natives` over every `.so` an instance loads from.
 
-    Each distinct module is downloaded once per `cache` (keyed by md5), and the
-    download is checked against the listed md5. Returns (names, error); on any
+    Each distinct module is read once per `cache` (keyed by md5), in memory, and
+    checked against the listed md5. Returns (names, error); on any
     error the names are not to be trusted and the caller keeps the native missing.
     """
     out = run(_SO_LIST.replace("@INST@", instance))
@@ -251,34 +262,31 @@ def instance_registered_natives(run, sftp, home, instance, cache):
         remote = posixpath.join(home, instance, MODULE_ROOT, posixpath.normpath(rel))
         count += 1
         if md5 not in cache:
-            fd, local = tempfile.mkstemp(prefix="ktpng-", suffix=".so")
-            os.close(fd)
             try:
-                try:
-                    sftp.get(remote, local)
-                except IOError as exc:
-                    return set(), "download %s: %r" % (remote, exc)
-                with open(local, "rb") as fh:
-                    blob = fh.read()
-                if hashlib.md5(blob).hexdigest() != md5:
-                    return set(), "%s does not match its listed md5" % remote
-                cache[md5] = _registered_natives_safe(blob)
-            finally:
-                try:
-                    os.remove(local)
-                except OSError:
-                    pass
+                blob = remote_bytes(sftp, remote)
+            except IOError as exc:
+                return set(), "read %s: %r" % (remote, exc)
+            if hashlib.md5(blob).hexdigest() != md5:
+                return set(), "%s does not match its listed md5" % remote
+            cache[md5] = registered_in(blob)
         names |= cache[md5]
     if not count:
         return set(), "no modules listed"
     return names, None
 
 
-def _registered_natives_safe(blob):
+def registered_in(blob):
     try:
         return _registered_natives(blob)
     except (struct.error, ValueError, IndexError):
         return set()
+
+
+def remote_bytes(sftp, remote):
+    """A remote file's contents, read into memory: a check leaves nothing on this machine."""
+    buf = io.BytesIO()
+    sftp.getfo(remote, buf)
+    return buf.getvalue()
 
 
 def provided_natives(run, instance):
@@ -293,26 +301,11 @@ def provided_natives(run, instance):
 
 
 def _fetch_natives(sftp, home, instance, name):
-    """Required-natives set of a remote artifact, or None if it is not there.
-
-    mkstemp, not a name built from the instance: the instance dirs repeat across
-    hosts (every baremetal has a dod-27015), and the per-host workers run
-    concurrently, so a composed name has two threads writing one path.
-    """
-    remote = posixpath.join(home, instance, PLUGIN_DIR, name)
-    fd, local = tempfile.mkstemp(prefix="ktpng-", suffix="-" + os.path.basename(name))
-    os.close(fd)
+    """Required-natives set of a remote artifact, or None if it is not there."""
     try:
-        try:
-            sftp.get(remote, local)
-        except IOError:
-            return None
-        return set(required_natives(local))
-    finally:
-        try:
-            os.remove(local)
-        except OSError:
-            pass
+        return set(natives_in(remote_bytes(sftp, posixpath.join(home, instance, PLUGIN_DIR, name))))
+    except IOError:
+        return None
 
 
 def _synth_amxx(names, defsize=8):
@@ -464,7 +457,7 @@ def selftest():
     so_blob = _synth_so(["mb_strtolower", "strtolower", "copy"],
                         merged={"strtolower": "mb_strtolower", "copy": "strcopy"},
                         strings=["tolower_unregistered"], via_symbol=["copy"])
-    reg = _registered_natives_safe(so_blob)
+    reg = registered_in(so_blob)
     check("a tail-merged native is found through its registration entry",
           reg == {"mb_strtolower", "strtolower", "copy"})
     fd, so = tempfile.mkstemp(suffix=".so")
@@ -480,9 +473,9 @@ def selftest():
     check("a literal no table points at is NOT registered",
           "tolower_unregistered" not in reg)
     check("a non-ELF yields nothing rather than raising",
-          _registered_natives_safe(b"not an elf" * 10) == set())
+          registered_in(b"not an elf" * 10) == set())
     check("a truncated ELF yields nothing rather than raising",
-          _registered_natives_safe(so_blob[:80]) == set())
+          registered_in(so_blob[:80]) == set())
 
     print("\nselftest: %d check(s) failed" % len(fails))
     return 1 if fails else 0

@@ -23,9 +23,10 @@ import json
 import os
 import sys
 
-import award_catalog
+HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, HERE)
+import award_catalog  # noqa: E402
 
-HERE = os.path.dirname(os.path.abspath(__file__))
 AWARDS = os.path.join(HERE, "awards.json")
 EDITION = "philly-2026"
 
