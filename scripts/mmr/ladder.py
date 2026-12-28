@@ -124,13 +124,15 @@ class Elo:
         d = sum(self.r[p] for p in t1) / len(t1) - sum(self.r[p] for p in t2) / len(t2)
         return 1 / (1 + 10 ** (-d / 400))
 
-    def update(self, t1, t2, y):
+    def update(self, t1, t2, y, shares=None):
+        """`shares` splits each side's movement between team-mates, as in OpenSkill.update."""
         margin = y - self.predict(t1, t2)
+        share = (shares or {}).get
         for p in t1:
-            self.r[p] += self._k(p) * margin
+            self.r[p] += self._k(p) * margin * share(p, 1.0)
             self.games[p] += 1
         for p in t2:
-            self.r[p] -= self._k(p) * margin
+            self.r[p] -= self._k(p) * margin * share(p, 1.0)
             self.games[p] += 1
 
     def ratings(self):
@@ -144,6 +146,16 @@ class Elo:
         fraction=1.0 is a no-op; fraction=0.0 fully re-provisions everyone."""
         for p in list(self.games):
             self.games[p] = int(self.games[p] * fraction)
+
+
+# The ladder that predicts matches. Over a season it called results better
+# than the rating model did, by more than the sample's noise. The ratings
+# players are shown stay OpenSkill: it carries an uncertainty and Elo does not.
+PREDICTION_ELO = dict(k=30, k_provisional=50, provisional_games=15)
+
+
+def prediction_model():
+    return Elo(**PREDICTION_ELO)
 
 
 class OpenSkill:

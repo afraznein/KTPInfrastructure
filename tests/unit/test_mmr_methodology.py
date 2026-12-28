@@ -382,10 +382,18 @@ class PinnedToSource(unittest.TestCase):
         import mmr_payload as MMRP
         import performance as PF
         m = build()["mmr"]
-        self.assertEqual(m["prediction"]["k"], ladder.EVIDENCE_K)
+        self.assertEqual(m["prediction"]["rating_model"]["k"], ladder.EVIDENCE_K)
+        self.assertEqual(m["prediction"]["k"],
+                         {"established": ladder.PREDICTION_ELO["k"],
+                          "provisional": ladder.PREDICTION_ELO["k_provisional"],
+                          "provisional_matches": ladder.PREDICTION_ELO["provisional_games"]})
+        self.assertEqual(m["prediction"]["initial"], ladder.prediction_model().r[0])
         self.assertEqual(m["min_matches"], MMRP.MIN_MATCHES_FOR_DISPLAY)
         self.assertEqual(m["performance_weighting"]["strength"], PF.DEFAULT_STRENGTH)
         self.assertFalse(m["performance_weighting"]["enabled"])
+
+    def test_performance_weighting_reports_what_the_run_did(self):
+        self.assertTrue(build(performance_enabled=True)["mmr"]["performance_weighting"]["enabled"])
 
     def test_display_scale_matches_the_dto(self):
         d = build()["ktpr_v2"]["display"]

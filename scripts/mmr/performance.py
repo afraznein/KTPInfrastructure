@@ -17,10 +17,9 @@ This is the TrueSkill-2-shaped idea from the original research -- feed
 individual performance into the update so the credit for a win is not split
 evenly between the player who carried it and the player who was carried.
 
-Wiring only. Nothing here is switched on by default: run_weekly takes
---use-performance, and the weights are not tuned. Tuning against nine
-matches would fit noise, so the honest sequence is to land the plumbing
-now, measure later, and turn it on only if held-out calibration improves.
+run_weekly takes --use-performance. The components are blended with the
+KTPR blend's own weights (ktpr_blend), so a component the rating fit found
+no outcome signal in does not steer the split either.
 
 How the join works
 ------------------
@@ -35,6 +34,12 @@ on that would miss nearly everyone. Verified on real data: 0 of 12 join by
 in-game name, 12 of 12 join by alias. So alias -> ktp.player.id is the key.
 """
 from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))  # scripts/: ktpr_v2
+from ktpr_v2 import KtprV2Config  # noqa: E402
 
 # A player's share of the team's update, before normalisation, is
 # 1 + STRENGTH * (their z-score). At STRENGTH = 0 every share is 1 and the
@@ -60,16 +65,30 @@ def components_by_alias(report_payload):
     ktpr = ((report_payload or {}).get("ratings") or {}).get("ktpr_v2") or {}
     if ktpr.get("status") != "available":
         return {}
+    # The published report carries components on its display index, not as
+    # z-scores, and says so in `display_scale`. Read as z-scores they put every
+    # player past MAX_SHARE, which normalises to an even split. A payload with
+    # no scale is the engine-side report, whose components are z already.
+    scale = (ktpr.get("display_scale") or {}).get("components") or {}
+    center, per_z = scale.get("center", 0.0), scale.get("per_z") or 1.0
     out = {}
     for player in ktpr.get("players") or []:
         alias = normalize_name(player.get("name"))
         if alias is None:
             continue
-        comps = {k: v for k, v in (player.get("components") or {}).items()
+        comps = {k: (v - center) / per_z for k, v in (player.get("components") or {}).items()
                  if isinstance(v, (int, float))}
         if comps:
             out[alias] = comps
     return out
+
+
+def ktpr_blend():
+    """The KTPR blend's weights by component, read from the rating itself so
+    the split and the rating cannot drift apart."""
+    config = KtprV2Config()
+    return {"swing": config.swing_weight, "kast_f": config.kast_weight,
+            "output": config.output_weight, "multikill": config.multikill_weight}
 
 
 def player_scores(components, weights=None):
