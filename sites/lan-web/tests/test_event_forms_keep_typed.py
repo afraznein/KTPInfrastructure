@@ -19,7 +19,7 @@ def _input(html, form_marker, name):
 @pytest.fixture
 def group(event, client):
     event.rules.insert(0, ("FROM lan_schedule WHERE id=%s",
-                           lambda p: {"team_a_id": 105, "team_b_id": 101} if p[0] == 7 else None))
+                           lambda p: {"team_a_id": 105, "team_b_id": 101, "status": "pending"} if p[0] == 7 else None))
     sign_in(client, CAPTAIN)
     return event
 

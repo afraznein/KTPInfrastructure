@@ -11,7 +11,7 @@ from starlette.concurrency import run_in_threadpool
 
 from .. import (admin_audit, admin_registration_view, admin_runsheet, audit, auth, bracket,
                 captain_reach, common, db, dropped, exports, insights, mapskip, notify, paid, parse,
-                placements, seeding)
+                placements, seeding, servers)
 from .. import registration as reg
 from .. import schedule as sched
 from ..config import edition_name, settings
@@ -188,6 +188,8 @@ def admin_home(request: Request):
         published=published,
         stats_edition=edition_name(),
         result_flags=_open_result_flags(),
+        seeds_moved=bracket.seeds_moved_quietly(),
+        stranded=servers.stranded(),
     )
     return templates.TemplateResponse(request, "admin.html", ctx)
 

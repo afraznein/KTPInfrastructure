@@ -705,7 +705,7 @@ def report_result(match_id: int, score_a: int, score_b: int, reporter_discord_id
     """A captain's report, or staff's when `staff_request` is the signed-in
     staff request. Staff may edit after the bracket is drawn, and that edit is
     logged as a staff action beside the result log."""
-    from . import admin_audit, audit, db
+    from . import admin_audit, audit, db, result_flags
     if score_a == score_b:
         raise ValueError(TIE)
     ed = edition()
@@ -718,7 +718,15 @@ def report_result(match_id: int, score_a: int, score_b: int, reporter_discord_id
     locked = results_locked()
     if locked and staff_request is None:
         raise ResultsLocked(LOCKED)
-    guard, guard_params = ("", ()) if staff_request is not None else (UNLOCKED, (ed,))
+    guard, guard_params, logged, logged_params = "", (), "", ()
+    if staff_request is None:
+        if not result_flags.may_report("schedule", match_id, m, score_a, score_b, reporter_discord_id):
+            raise result_flags.AlreadyReported(result_flags.REPORTED)
+        guard = f"{result_flags.UNCHANGED} AND {UNLOCKED}"
+        guard_params = (*result_flags.unchanged_params(m), ed)
+        logged = ("EXISTS (SELECT 1 FROM lan_schedule WHERE id=%s AND score_a=%s AND score_b=%s "
+                  f"AND reported_by=%s) AND {UNLOCKED}")
+        logged_params = (match_id, score_a, score_b, reporter_discord_id, ed)
     winner = m["team_a_id"] if score_a > score_b else m["team_b_id"]
     stmts = [
         ("UPDATE lan_schedule SET score_a=%s, score_b=%s, winner_team_id=%s, status='final', "
@@ -729,7 +737,7 @@ def report_result(match_id: int, score_a: int, score_b: int, reporter_discord_id
                    {"a": m["score_a"], "b": m["score_b"], "winner": m["winner_team_id"],
                     "status": m["status"]},
                    {"a": score_a, "b": score_b, "winner": winner, "status": "final"},
-                   reporter_discord_id, where=guard, where_params=guard_params),
+                   reporter_discord_id, where=logged, where_params=logged_params),
     ]
     if locked:
         before = "pending" if m["score_a"] is None else f"{m['score_a']}-{m['score_b']}"
