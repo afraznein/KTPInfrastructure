@@ -321,6 +321,7 @@ def test_a_junk_photo_id_is_a_400(staff, staff_db, bad):
 
 # ── /admin/station/delete and /admin/stream/delete ────────────────────────
 def test_deleting_a_station_is_recorded(staff, staff_db):
+    staff_db.add("FROM lan_stations WHERE edition=%s ORDER BY", [])
     staff_db.add("FROM lan_stations", {"label": "Station 1", "connect": "10.0.0.5:27015"})
     assert post(staff, "/admin/station/delete", station_id="2").status_code == 303
     _, _, action, target, old, new = one_audit(staff_db)

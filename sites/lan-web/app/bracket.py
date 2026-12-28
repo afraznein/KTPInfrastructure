@@ -700,6 +700,34 @@ def _stored_rank_map() -> dict[int, int]:
     return {int(k): v for k, v in json.loads(raw).items()} if raw else {}
 
 
+def seeds_moved() -> dict | None:
+    """Teams whose group standing no longer matches the seed the bracket was drawn from,
+    and whether a series already has a result. None when there is nothing to decide."""
+    if not bracket_exists():
+        return None
+    drawn = {team: rank for rank, team in _stored_rank_map().items()}
+    if not drawn:
+        return None
+    now, _incomplete = _rank_map_from_standings()
+    moved = [(team, drawn[team], rank) for rank, team in sorted(now.items())
+             if team in drawn and drawn[team] != rank]
+    if not moved:
+        return None
+    from . import db
+    names = {t["id"]: t["name"] for t in db.query_all(
+        "SELECT id, name FROM lan_teams WHERE edition=%s", (edition(),))}
+    return {"played": _played(edition()) > 0,
+            "teams": [{"name": names.get(t, "?"), "seed": was, "rank": rank} for t, was, rank in moved]}
+
+
+def seeds_moved_quietly() -> dict | None:
+    """seeds_moved() for a page that must open even when the check cannot run."""
+    try:
+        return seeds_moved()
+    except Exception:
+        return None
+
+
 _PLAYED = ("SELECT COUNT(*) AS c FROM lan_bracket WHERE edition=%s AND (status<>'pending' "
            "OR score_a IS NOT NULL OR score_b IS NOT NULL OR winner_team_id IS NOT NULL)")
 
@@ -894,7 +922,7 @@ def report_series(mkey: str, sa: int, sb: int, actor=None, staff_request=None):
     """A captain's report, or staff's when `staff_request` is the signed-in
     staff request. Once a series it feeds has a result only staff may change
     it, and that change is also logged as a staff action."""
-    from . import admin_audit, audit, db
+    from . import admin_audit, audit, db, result_flags
     ed = edition()
     row = db.query_one(
         "SELECT team_a_id, team_b_id, score_a, score_b, winner_team_id, status "
@@ -909,7 +937,16 @@ def report_series(mkey: str, sa: int, sb: int, actor=None, staff_request=None):
     locked = series_locked(mkey)
     if locked and staff_request is None:
         raise SeriesLocked(SERIES_LOCKED)
-    guard, guard_params = ("", ()) if staff_request is not None else unlocked(mkey)
+    guard, guard_params, logged, logged_params = "", (), "", ()
+    if staff_request is None:
+        if not result_flags.may_report("bracket", mkey, row, sa, sb, actor):
+            raise result_flags.AlreadyReported(result_flags.REPORTED)
+        free, free_params = unlocked(mkey)
+        guard = f"{result_flags.UNCHANGED} AND {free}"
+        guard_params = (*result_flags.unchanged_params(row), *free_params)
+        logged = ("EXISTS (SELECT 1 FROM lan_bracket WHERE mkey=%s AND edition=%s AND score_a=%s "
+                  f"AND score_b=%s) AND {free}")
+        logged_params = (mkey, ed, sa, sb, *free_params)
     stmts = [
         ("UPDATE lan_bracket SET score_a=%s, score_b=%s, winner_team_id=%s, status=%s "
          "WHERE mkey=%s AND edition=%s" + (f" AND {guard}" if guard else ""),
@@ -918,7 +955,7 @@ def report_series(mkey: str, sa: int, sb: int, actor=None, staff_request=None):
                    {"a": row["score_a"], "b": row["score_b"], "winner": row["winner_team_id"],
                     "status": row["status"]},
                    {"a": sa, "b": sb, "winner": winner, "status": status}, actor,
-                   where=guard, where_params=guard_params),
+                   where=logged, where_params=logged_params),
     ]
     if locked:
         before = "pending" if row["score_a"] is None else f"{row['score_a']}-{row['score_b']}"

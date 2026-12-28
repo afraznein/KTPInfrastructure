@@ -4,14 +4,14 @@ are the running edition's; an id from another edition matches nothing."""
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import RedirectResponse
 
-from .. import admin_audit, auth, common, db, parse, seeding, stations
+from .. import admin_audit, auth, common, db, parse, seeding, servers, stations
 from . import public
 from ..config import edition
 from ..templating import templates
 
 router = APIRouter()
 
-STATUSES = ("idle", "live", "done")
+STATUSES = ("idle", "live", "done", stations.DOWN)
 
 
 @router.get("/stations", name="stations")
@@ -54,6 +54,9 @@ def _stations_view(request: Request, echo: dict | None = None, ask: dict | None 
                    for k in ("station", "stream")},
         stations=rows,
         statuses=STATUSES,
+        n_by_status={s: sum(1 for r in rows if r["status"] == s) for s in STATUSES},
+        no_server_list=not rows,
+        stranded=servers.stranded() if ctx["is_admin"] else [],
         streams=streams,
         logged_in=ctx["session_user"] is not None,
         is_admin=auth.is_admin(request),
@@ -79,6 +82,16 @@ def _same_name(request: Request, f, label: str, but: int = 0) -> dict | None:
         return None
     return common.ask(f"There is already a server called {label}. Players would see two with the same name.",
                       "Save it with that name anyway", request.url.path, request.url_for("stations"), dict(f))
+
+
+def _matches_on(sid: int) -> list[dict]:
+    """Unfinished matches on this server, unless another row carries the same number."""
+    rows = stations.get_stations()
+    numbers = {r["id"]: stations.number(r, i) for i, r in enumerate(rows, 1)}
+    mine = numbers.get(sid)
+    if mine is None or any(n == mine for i, n in numbers.items() if i != sid):
+        return []
+    return servers.unfinished_on(lambda n: n == mine)
 
 
 def _fields(f):
@@ -145,7 +158,9 @@ async def station_edit(request: Request):
             f"{prior['label'] or '?'} / {prior['connect'] or '-'} / {prior['status']}",
             f"{label} / {connect or '-'} / {status}"),
     ])
-    return common.done(request, "stations", f"Saved {label}.", at=f"server-{sid}")
+    left = _matches_on(sid) if status == stations.DOWN else []
+    move = (f" Give another server to {common.listed([x['what'] for x in left])}." if left else "")
+    return common.done(request, "stations", f"Saved {label}.{move}", at=f"server-{sid}")
 
 
 @router.post("/admin/station/delete", name="station_delete")
@@ -159,6 +174,12 @@ async def station_delete(request: Request):
                          (sid, edition()))
     if prior is None:  # already gone; a row would assert a delete that never ran
         return common.done(request, "stations", "That server was already gone.", ok=False)
+    left = [] if f.get("confirmed") else _matches_on(sid)
+    if left:
+        return _stations_view(request, code=409, ask=common.ask(
+            f"{prior['label'] or 'This server'} still has {common.listed([x['what'] for x in left])}. "
+            "Delete it anyway? Those matches will need another server.",
+            "Delete the server", request.url_for("station_delete"), request.url_for("stations"), dict(f)))
     db.execute_all([
         ("DELETE FROM lan_stations WHERE id=%s AND edition=%s", (sid, edition())),
         admin_audit.stmt_request(request, "station_delete", f"station:{sid}",
