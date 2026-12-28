@@ -9,6 +9,10 @@ from `scripts/build_public_report_v1.py` (report contract 1.3.0).
 - **One batch per day, after that day's last match.** Never per match, and
   never while a game is live: the tool refuses if any half is still open on
   the stats box.
+- **`--day` is the date a match started on**, in the stats database's clock. A
+  map that starts after midnight belongs to the next day's batch. In 2027 the
+  Friday rounds and the Saturday-evening Play-in can both run late: check the
+  dry run's list against what was played before releasing.
 - **Official `.ktp` and `.ktpOT` matches only** (types 0 and 4, the league's
   set). A scrim, a 12-man, a draft, a draft overtime, or a match with no type
   recorded is held, not published. `--include <match>` builds one on purpose.
@@ -96,7 +100,12 @@ reports it wrote, whether it is released, and every match it could not build
 with the reason. A report whose names fell back to `Team B` or `Player N`
 says so beside it, and so does one the batch could not tie to a Saturday
 group game or a playoff series (it matches the two rostered teams within the
-edition; the dry run prints the match it chose under each report). A match held for an unfinished half stays held even when
+edition; the dry run prints the match it chose under each report). Two teams that
+met twice, in the groups and again in the Play-in, are told apart by the clock: a
+match belongs to the first of their games whose result was entered after it
+started. When that does not settle it, because a result was taken back and entered
+again around the match, the report is left untied and the dry run and `/reports/`
+say which games it could be. Such a report is complete but lists no demos. A match held for an unfinished half stays held even when
 included, because its numbers are not complete. Fixing the half in the stats
 database is the only way to publish it.
 

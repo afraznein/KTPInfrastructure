@@ -13,9 +13,6 @@ from ..templating import templates
 
 router = APIRouter()
 
-TERM_LABELS = {"registration": "Registration", "closes": "Closes", "roster_max": "Roster max",
-               "team_cap": "Team cap", "seats": "Seats", "entry_fee": "Entry fee"}
-
 
 def _local(dt: datetime.datetime | None, tz) -> str:
     return dt.astimezone(tz).strftime("%Y-%m-%d %H:%M") if dt else ""
@@ -29,6 +26,15 @@ def _closes_shown(raw: str, tz) -> str:
         return _local(datetime.datetime.fromisoformat(raw), tz)
     except ValueError:
         return raw
+
+
+def _format_misfit() -> str:
+    """The warning for dates that cannot hold the edition's weekend format, or ''."""
+    from .. import event_format, ics
+    try:
+        return event_format.misfit(ics.days())
+    except Exception:
+        return ""
 
 
 def _page(request: Request, status_code: int = 200, errors=(), term_form=None, edition_form=None):
@@ -51,7 +57,7 @@ def _page(request: Request, status_code: int = 200, errors=(), term_form=None, e
                term_form=term_form, edition_form=edition_form, record=record, errors=list(errors),
                zone=getattr(tz, "key", None) or tz.tzname(None), edition_key=ed,
                saved=request.query_params.get("saved"), limits=terms,
-               when=admin_registration_view.when)
+               when=admin_registration_view.when, format_misfit=_format_misfit())
     return templates.TemplateResponse(request, "admin_terms.html", ctx, status_code=status_code)
 
 

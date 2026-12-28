@@ -14,7 +14,7 @@
 # Usage: ktp-verify-post-swap.sh
 # Exit:  0 = no leftover .new files (this host's wave fully activated)
 #        1 = one or more leftover .new files found (partial activation)
-#        2 = could not look: no enabled dod-2701* instance under this home
+#        2 = could not look: no enabled dod-27015..27021 instance under this home
 #            (run as the wrong user, most often root)
 #
 # Read-only. Does not move, delete, or otherwise touch anything it finds.
@@ -22,7 +22,8 @@
 FOUND=0
 
 PORTS=()
-for dir in ~/dod-2701*; do
+# Same instance set as ktp-scheduled-restart.sh, or a leftover goes unreported.
+for dir in ~/dod-2701[5-9] ~/dod-2702[01]; do
     [ -d "$dir" ] || continue
     [ -f "$dir/.ktp-disabled" ] && continue
     PORTS+=($(basename "$dir" | sed 's/dod-//'))
@@ -51,7 +52,7 @@ for BASE in "${SWAP_BASES[@]}"; do
 done
 
 if [ "${#PORTS[@]}" -eq 0 ]; then
-    echo "COULD NOT LOOK: no enabled dod-2701* instance under $HOME — nothing was checked." >&2
+    echo "COULD NOT LOOK: no enabled dod-27015..27021 instance under $HOME — nothing was checked." >&2
     echo "                Run this as the game user. This is not an activated wave." >&2
     exit 2
 fi

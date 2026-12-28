@@ -24,7 +24,6 @@ from .config import edition
 from .schedule import MAX_TEAMS, MIN_TEAMS
 
 BEST_OF = 3                       # default series length
-WINS_NEEDED = BEST_OF // 2 + 1    # 2 (kept for callers; report_series uses per-match best_of)
 
 
 def wins_for(best_of: int) -> int:
@@ -168,6 +167,8 @@ _L12 = {
 
 LAYOUTS = {10: _L10, 11: _L11, 12: _L12}
 
+# Used only by an edition with no evening Play-in whose servers cover the
+# hand-built layout; see hand_times().
 # Sunday block timetable — the published Sunday clock. The .ics feed derives from
 # here, so a block time changes in ONE place; each layout's per-match 'times' must
 # agree with it (drift here is what put the old schedule in the calendar feed).
@@ -426,7 +427,7 @@ def _retimed(n: int, capacity: int) -> dict:
 
 def _first_round():
     from . import event_format
-    return event_format.for_edition().first_round
+    return event_format.current().first_round
 
 
 def _has_playin(n: int) -> bool:
@@ -468,7 +469,7 @@ def layout_for(n: int, capacity: int | None = None) -> dict:
     if capacity is None:
         from . import stations
         capacity = stations.seat_capacity()
-    fmt = event_format.for_edition()
+    fmt = event_format.current()
     if fmt.first_round is not None and _has_playin(n):
         return _eve_layout(n, capacity, fmt.first_round, fmt.playoff_buffer)
     if n not in LAYOUTS:
@@ -703,6 +704,18 @@ _PLAYED = ("SELECT COUNT(*) AS c FROM lan_bracket WHERE edition=%s AND (status<>
            "OR score_a IS NOT NULL OR score_b IS NOT NULL OR winner_team_id IS NOT NULL)")
 
 
+def _played(ed: str) -> int:
+    """Series with a result, not counting a dropped team's forfeits: those are written
+    as soon as the bracket is, and are written again after a rebuild."""
+    from . import db, dropped, forfeits
+    n = (db.query_one(_PLAYED, (ed,)) or {}).get("c") or 0
+    gone = dropped.teams() if n else {}
+    if not gone:
+        return n
+    return n - sum(1 for r in get_bracket() if forfeits.is_forfeit(r) and any(
+        t in gone and t != r["winner_team_id"] for t in (r["team_a_id"], r["team_b_id"])))
+
+
 def generate_bracket(staff_request=None, action: str = "bracket_generate"):
     """Freeze the playoff seeding from final standings and lay out the bracket
     for however many teams played Saturday. Generating replaces this edition's
@@ -710,8 +723,7 @@ def generate_bracket(staff_request=None, action: str = "bracket_generate"):
     whichever route asked."""
     from . import admin_audit, db, seeding
     ed = edition()
-    played = db.query_one(_PLAYED, (ed,))
-    if played and played["c"]:
+    if _played(ed):
         raise ValueError(
             "Playoff series already have reported results — regenerating would erase them. "
             "Undo the series results first if you truly mean to rebuild the bracket.")

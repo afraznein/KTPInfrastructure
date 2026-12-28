@@ -138,7 +138,7 @@ def load() -> Settings:
         # What people read. Unset derives it from the key ("philly-2027" ->
         # "Philly 2027"), so a new edition needs no code change.
         edition_name=(os.getenv("LAN_EDITION_NAME") or "").strip(),
-        # The venue's IANA zone, e.g. America/Denver. Unset keeps the fixed
+        # The venue's IANA zone, e.g. America/New_York. Unset keeps the fixed
         # UTC-4 "EDT" stamp the Philly events used.
         timezone=(os.getenv("LAN_TIMEZONE") or "").strip(),
         # Off unless set, so deploying this cannot open sign-ups on a past

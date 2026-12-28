@@ -18,7 +18,7 @@
 # Usage:  bash ktp-monitor-patch-check.sh
 # Exit:   0 = every instance parses AND its old-type check is not armed
 #         1 = at least one instance is broken or dangerous
-#         2 = could not look: no dod-2701* instance under DOD_HOME
+#         2 = could not look: no dod-27015..27021 instance under DOD_HOME
 #
 # DOD_HOME overrides the instance root (tests only). Absolute by default so the
 # audit can run this as root, the way it runs the snapshot.
@@ -60,7 +60,7 @@ lines=()
 versions=()
 instances=0
 
-for d in "$DOD_HOME"/dod-2701*; do
+for d in "$DOD_HOME"/dod-2701[5-9] "$DOD_HOME"/dod-2702[01]; do
     [ -d "$d" ] || continue
     instances=$((instances + 1))
     name="$(basename "$d")"
@@ -113,7 +113,7 @@ fi
 # matched nothing renders as a healthy host, which is the exact shape of the
 # silence this script exists to break.
 if [ "$instances" -eq 0 ]; then
-    echo "no dod-2701* instances under $DOD_HOME" >&2
+    echo "no dod-27015..27021 instances under $DOD_HOME" >&2
     exit 2
 fi
 

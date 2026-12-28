@@ -29,7 +29,7 @@ def _minutes(clock: str) -> int:
 def test_legacy_schedule_and_layout_unchanged(n):
     assert _plain(S.schedule_for(n)) == LEGACY["schedules"][str(n)]
     assert _plain(B.layout_for(n)) == LEGACY["layouts"][str(n)]
-    assert S.saturday_timetable(n) is S.SATURDAY_TIMETABLE
+    assert S._default_timetable(S.slot_plan(n)) is S.SATURDAY_TIMETABLE
     assert B.sunday_timetable(n) is B.SUNDAY_TIMETABLE
     assert B.bye_count(n) == 16 - n
     assert B.first_round_name(n) == "Quarterfinals"
@@ -129,7 +129,7 @@ def test_slots_fit_the_venue_and_keep_round_order(n):
 
 @pytest.mark.parametrize("n", SIZES)
 def test_saturday_timetable_matches_the_slots(n):
-    table = S.saturday_timetable(n)
+    table = [(time, label, kind) for _off, time, label, kind, _slot in S._timetable(n)]
     slots = max(S.slot_plan(n).values())
     assert sum(1 for _t, _l, kind in table if kind == "round") == slots
     ends = []

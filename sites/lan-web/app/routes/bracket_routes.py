@@ -1,17 +1,18 @@
 """Sunday bracket: auto-fed view, BO3 series reporting, admin generate."""
 import json
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Request
 from fastapi.responses import RedirectResponse
 from starlette.concurrency import run_in_threadpool
 
-from .. import admin_audit, auth, bracket, common, db, forfeits, notify, parse, result_flags, seeding, stations
+from .. import admin_audit, auth, bracket, common, db, dropped, forfeits, notify, parse, result_flags, seeding, servers, stations
 from .. import next_match, weekend
 from .. import schedule as sched
 from ..config import edition
 from ..templating import templates
 
 router = APIRouter()
+BRACKET_RESULT = "bracket_result"
 
 
 def _champ(row):
@@ -59,6 +60,7 @@ def bracket_view(request: Request, echo: dict | None = None, code: int = 200):
         rank_map = {int(k): v for k, v in json.loads(seeding.get_setting("playoff_seeds") or "{}").items()}
     except Exception:
         rank_map = {}
+    gone = dropped.teams() if auth.is_admin(request) else {}
     teamrows = {t["id"]: t for t in db.query_all(
         "SELECT id, name FROM lan_teams WHERE edition=%s", (edition(),))}
     seed_of = {tid: rank for rank, tid in rank_map.items()}
@@ -77,7 +79,7 @@ def bracket_view(request: Request, echo: dict | None = None, code: int = 200):
             return {"name": label, "seed": None, "score": None, "win": False, "tbd": True,
                     "team_id": None}
         return {"name": name, "seed": seed_of.get(tid), "score": slot["score_%s" % side],
-                "win": slot["winner_team_id"] == tid, "tbd": False, "team_id": tid}
+                "win": slot["winner_team_id"] == tid, "tbd": False, "team_id": tid, "dropped": tid in gone}
 
     meta = bracket.active_by_key()
     try:
@@ -156,6 +158,10 @@ def bracket_view(request: Request, echo: dict | None = None, code: int = 200):
             return None
         return row["b_name"] if row["winner_team_id"] == row["team_a_id"] else row["a_name"]
 
+    if auth.is_admin(request):
+        for r in upper_rounds + consolation_rounds:
+            r["no_server"] = servers.without_server(
+                servers.PLAYOFF, [m["slot"] for m in (playin if r.get("playin") else r["matches"])])
     matches = sched.get_matches()
     ident = ctx["ident"]
     byes = bracket.bye_count(n)
@@ -192,6 +198,7 @@ def bracket_view(request: Request, echo: dict | None = None, code: int = 200):
             dict(r, ref=k, label=bracket.BY_KEY.get(k, {}).get("label", k))
             for k, r in db_rows.items()], ident),
         echo=echo,
+        result=request.session.pop(BRACKET_RESULT, None) if ctx["is_admin"] else None,
     )
     if echo:
         ctx["auto_refresh"] = None  # a reload would drop the refused form's typed values
@@ -232,6 +239,7 @@ async def report(request: Request):
         raise HTTPException(403, str(e))
     except ValueError as e:
         return bracket_view(request, dict(echo, error=str(e)), 400)
+    dropped.settle_quietly()
     if not staff:
         other = row["team_b_id"] if ident["team_id"] == row["team_a_id"] else row["team_a_id"]
         await run_in_threadpool(result_flags.tell_other_captain, "bracket", mkey, other,
@@ -249,6 +257,19 @@ async def bracket_forfeit(request: Request):
                                (f.get("kind") or "").strip(), request)
     except ValueError as e:
         raise HTTPException(400, str(e))
+    dropped.settle_quietly()
+    return RedirectResponse(url=request.url_for("bracket"), status_code=303)
+
+
+def _drawn(request: Request) -> RedirectResponse:
+    """After a draw: a dropped team kept its seed, so its series are forfeited now."""
+    gone = dropped.settle()
+    if gone:
+        names = {r["id"]: r["name"] for r in db.query_all(
+            "SELECT id, name FROM lan_teams WHERE edition=%s", (edition(),))}
+        text = ", ".join(f"{names.get(t, 'a dropped team')} ({n} series)" for t, n in gone.items())
+        request.session[BRACKET_RESULT] = {"ok": True, "text": (
+            f"Bracket drawn. Forfeited for dropped teams: {text}.")[:300]}
     return RedirectResponse(url=request.url_for("bracket"), status_code=303)
 
 
@@ -259,7 +280,7 @@ def generate(request: Request):
         bracket.generate_bracket(request)
     except ValueError as e:
         raise HTTPException(400, str(e))
-    return RedirectResponse(url=request.url_for("bracket"), status_code=303)
+    return _drawn(request)
 
 
 @router.post("/admin/bracket/regenerate", name="bracket_regenerate")
@@ -271,7 +292,7 @@ def regenerate(request: Request):
         bracket.regenerate_bracket(request)
     except ValueError as e:
         raise HTTPException(400, str(e))
-    return RedirectResponse(url=request.url_for("bracket"), status_code=303)
+    return _drawn(request)
 
 
 @router.post("/admin/bracket/station", name="bracket_set_station")
@@ -282,22 +303,37 @@ async def set_station(request: Request):
     if not db.query_one("SELECT 1 FROM lan_bracket WHERE mkey=%s AND edition=%s",
                         (mkey, edition())):
         raise HTTPException(404, "No such bracket match.")
-    station = parse.bounded(f.get("station"), 1, stations.capacity())
+    try:
+        station = stations.picked(f.get("station"))
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    taken = servers.refusal(servers.PLAYOFF, mkey, station)
+    if taken:
+        request.session[BRACKET_RESULT] = {"ok": False, "text": taken}
+        return RedirectResponse(url=request.url_for("bracket"), status_code=303)
     bracket.set_station(mkey, station)
     admin_audit.log_request(request, "bracket_station", f"bracket:{mkey}", None, station)
     if station:
         row = db.query_one(
-            "SELECT b.team_a_id, b.team_b_id, ta.name a, tb.name b FROM lan_bracket b "
+            "SELECT b.team_a_id, b.team_b_id, ta.name a_name, tb.name b_name FROM lan_bracket b "
             "LEFT JOIN lan_teams ta ON ta.id=b.team_a_id LEFT JOIN lan_teams tb ON tb.id=b.team_b_id "
             "WHERE b.mkey=%s AND b.edition=%s",
             (mkey, edition()),
         )
         if row and row["team_a_id"] and row["team_b_id"]:
-            label = bracket.BY_KEY.get(mkey, {}).get("label", mkey)
-            # notify_captains does blocking urllib I/O — keep it off the event loop.
-            await run_in_threadpool(
-                notify.notify_captains,
-                [row["team_a_id"], row["team_b_id"]],
-                f"\U0001f3ae You're up — {label}: **{row['a']}** vs **{row['b']}** on **Server {station}**. Report to your station.",
-            )
+            await run_in_threadpool(servers.call, bracket.BY_KEY.get(mkey, {}).get("label", mkey),
+                                    row, station)
+    return RedirectResponse(url=request.url_for("bracket"), status_code=303)
+
+
+@router.post("/admin/bracket/round-servers", name="bracket_round_servers")
+async def round_servers(request: Request, background: BackgroundTasks):
+    """Staff: a server for every listed series that has both teams and no server."""
+    auth.require_admin(request)
+    f = await request.form()
+    refs = (f.get("mkeys") or "").split(",")
+    given, left = servers.assign_round(servers.PLAYOFF, refs, request)
+    text, ok = servers.said(given, left, "This round")
+    request.session[BRACKET_RESULT] = {"ok": ok, "text": text[:600]}
+    background.add_task(servers.call_all, given)
     return RedirectResponse(url=request.url_for("bracket"), status_code=303)
