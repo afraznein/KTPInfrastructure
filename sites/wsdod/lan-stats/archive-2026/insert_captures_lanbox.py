@@ -20,7 +20,7 @@ import sys
 import warnings
 
 import paramiko
-sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "scripts"))
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "..", "scripts"))
 from ktp_hostkeys import pinned_host_key_policy  # noqa: E402
 
 warnings.filterwarnings("ignore")
