@@ -116,5 +116,23 @@ class ChallengerThreshold(unittest.TestCase):
         self.assertEqual(loose, ["borderline"])
 
 
+@unittest.skipIf(importlib.util.find_spec("openskill") is None, "openskill not installed")
+class ChallengersRunProductionsSplit(unittest.TestCase):
+    def test_every_arm_takes_the_matches_performance_shares(self):
+        from run_weekly import challengers
+        # Player 1 carries every match, then lines up with new team-mates, so
+        # his rating is what the later predictions turn on.
+        rosters = [([1, 2, 3], [4, 5, 6]), ([1, 5, 6], [4, 2, 3]), ([1, 4, 3], [2, 5, 6])]
+        def matches(shares):
+            return [dict(t1=list(a), t2=list(b), y=1.0 if i % 3 else 0.0, **shares)
+                    for i in range(24) for a, b in [rosters[i % 3]]]
+        even = {r["name"]: r["ll_series"] for r in challengers(matches({}), 0)}
+        split = {r["name"]: r["ll_series"] for r in
+                 challengers(matches({"shares": {1: 2.0, 2: 0.5, 3: 0.5, 5: 0.5, 6: 0.5, 4: 0.5}}), 0)}
+        self.assertEqual(set(even), set(split))
+        for name in even:
+            self.assertNotEqual(even[name], split[name], name)
+
+
 if __name__ == "__main__":
     unittest.main()

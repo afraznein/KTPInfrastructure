@@ -7,7 +7,7 @@ import datetime
 import json
 import statistics
 
-from . import db
+from . import checkin, db
 from . import registration as reg
 from .config import settings
 
@@ -21,7 +21,11 @@ def team_rows() -> list[dict]:
         "TIMESTAMPDIFF(HOUR, t.registered_at, NOW()) AS age_h, "
         "(SELECT COUNT(*) FROM lan_players p WHERE p.team_id = t.id AND p.edition = t.edition) AS players, "
         "(SELECT COUNT(*) FROM lan_invites i WHERE i.team_id = t.id AND i.edition = t.edition "
-        "AND i.accepted_at IS NULL AND i.revoked_at IS NULL) AS open_invites "
+        "AND i.accepted_at IS NULL AND i.revoked_at IS NULL) AS open_invites, "
+        "(SELECT COUNT(*) FROM lan_players p WHERE p.team_id = t.id AND p.edition = t.edition "
+        "AND p.is_sub=0) AS starters, "
+        "(SELECT COUNT(p.checked_in_at) FROM lan_players p WHERE p.team_id = t.id "
+        "AND p.edition = t.edition AND p.is_sub=0) AS starters_here "
         "FROM lan_teams t WHERE t.edition=%s ORDER BY t.registered_at, t.id", (settings.edition,))
 
 
@@ -45,15 +49,15 @@ def _open(inv: dict) -> bool:
 
 def stalled(teams: list[dict] | None = None, invites: list[dict] | None = None) -> dict:
     """Who is waiting on whom: teams awaiting approval, invites nobody answered,
-    and rosters below the seeding minimum. Oldest first."""
-    teams = team_rows() if teams is None else teams
+    and rosters below the seeding minimum. Oldest first. A refused team waits on nobody."""
+    teams = [t for t in reg.mark_refused(team_rows() if teams is None else teams) if t["refused"] is None]
     invites = invite_rows() if invites is None else invites
     names = {t["id"]: reg.shown_name(t["name"], t["tag"]) for t in teams}
     back = _sent_back() if any(t["registered_by"] and not t["approved_at"] for t in teams) else set()
     waiting = [dict(t, team=names[t["id"]], sent_back=f"team:{t['id']}" in back)
                for t in teams if t["registered_by"] and not t["approved_at"]]
     waiting.sort(key=lambda t: -(t["age_h"] or 0))
-    open_inv = [dict(i, team=names.get(i["team_id"], "?")) for i in invites if _open(i)]
+    open_inv = [dict(i, team=names[i["team_id"]]) for i in invites if _open(i) and i["team_id"] in names]
     open_inv.sort(key=lambda i: -(i["age_h"] or 0))
     need = reg.min_roster()
     short = [dict(t, team=names[t["id"]], need=need) for t in teams
@@ -91,7 +95,7 @@ def funnel(teams: list[dict], invites: list[dict]) -> list[tuple[str, int | str]
         "FROM lan_players WHERE edition=%s", (settings.edition,)) or {}
     agents = db.query_one("SELECT COUNT(*) AS n FROM lan_free_agents WHERE edition=%s",
                           (settings.edition,)) or {}
-    self_reg = [t for t in teams if t["registered_by"]]
+    self_reg = [t for t in reg.mark_refused(teams) if t["registered_by"]]
     accepted = [i for i in invites if i["accepted"]]
     waits = [int(i["accept_min"]) for i in accepted if i["accept_min"] is not None]
     need = reg.min_roster()
@@ -109,8 +113,10 @@ def funnel(teams: list[dict], invites: list[dict]) -> list[tuple[str, int | str]
         (f"Teams with {need} or more players" if need else "Teams with players",
          sum(1 for t in teams if int(t["players"]) >= max(need, 1))),
         ("Teams approved", sum(1 for t in self_reg if t["approved_at"])),
-        ("Teams waiting for approval", sum(1 for t in self_reg if not t["approved_at"])),
-        ("Teams checked in", sum(1 for t in teams if t["checked_in_at"])),
+        ("Teams waiting for approval", sum(1 for t in self_reg if not t["approved_at"] and t["refused"] is None)),
+        ("Teams refused", sum(1 for t in self_reg if t["refused"] is not None)),
+        ("Teams checked in", sum(1 for t in teams if checkin.team_in(
+            t["checked_in_at"], int(t.get("starters") or 0), int(t.get("starters_here") or 0)))),
         ("Free agents listed", int(agents.get("n") or 0)),
     ]
 

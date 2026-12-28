@@ -111,19 +111,26 @@ that) and the scoring fit is per map. `momentum_report.py` writes
 `momentum_params.json` — the current values, sample sizes and fit quality
 per map — which is versioned and refit weekly as matches land.
 
-## Open question: Elo orders the league better than OpenSkill
+## Two ladders: Elo predicts, OpenSkill rates
 
-On a one-season walk-forward backtest, Elo picked the winner more often than every
-OpenSkill arm (65.6% against 59.4%), and the OpenSkill figure was identical across
-damping k=2, 6, 12 and off — as `damped_probability` says it must be, since shrinking
-toward 0.5 cannot change which side is favoured. So this is an ordering difference,
-and ordering is what seeding consumes. It is not a reason to switch: Elo would lose
-`seed_from_divisions`, the damping, the performance-weighting plumbing, and the
-OpenSkill-unit `ratings_current.json` / `division_offsets.json`. The question is why.
+Operator ruling 2026-12-28. `ladder.prediction_model()` (Elo, K 30, K 50 for a
+player's first 15 matches) makes every published prediction: the digest's calls,
+the accuracy history and the upsets. OpenSkill still produces
+`ratings_current.json`, the `mmr_openskill` payload and `division_offsets.json`,
+with division seeding, damping and the performance split unchanged.
 
-Already tested and refuted, so do not re-run them: `tau` (0.2–1.6 shifts the
-score by under 0.001) and `beta` (about 0.002). One season is underpowered;
-Elo's log-loss edge was just under 2 SE.
+Why split them: over one season, walk-forward after a 10-match burn-in (96
+matches), the Elo scored 0.6292 log-loss against OpenSkill's 0.6743, a paired
+gap of 0.0451 with standard error 0.0168. The gap held in the second half of
+the season alone. Elo has no uncertainty term, so it cannot say when a rating
+is too thin to show; that is what OpenSkill is kept for.
+
+Why Elo orders better is still not known. Already tested and refuted, so do not
+re-run them: `tau` (0.2–1.6 shifts the score by under 0.001), `beta` (about
+0.002) and division seeding (0.6743 seeded against 0.6744 unseeded).
+
+The OpenSkill arm stays in the challenger table as
+`openskill default (rating model)`, so each digest reports the gap.
 
 ## Known weakness: `min_halves` (ruled — see below)
 

@@ -12,6 +12,7 @@ from ..config import settings
 from ..templating import templates
 
 router = APIRouter()
+STAFF_ALIAS = "Staff"
 _SAFE = re.compile(r"[^A-Za-z0-9._-]+")
 # Per uploader in the running edition; staff are exempt, as they are for photos.
 DEMOS_PER_HOUR = 6
@@ -44,7 +45,11 @@ def demos_page(request: Request, team: int | None = None):
     rows = demos.listing(team)
     ident = auth.approved_identity(request)
     my_matches = (demos.team_matches(ident["team_id"]) + demos.generic_options()) if ident else []
-    ctx["may_upload"] = ident is not None
+    as_staff = ident is None and auth.is_admin(request)
+    if as_staff:
+        my_matches = demos.all_matches() + demos.generic_options()
+    ctx["as_staff"] = as_staff
+    ctx["may_upload"] = ident is not None or as_staff
     ctx["awaiting_approval"] = ident is None and ctx["ident"] is not None
     ctx["demos"] = rows
     ctx["max_mb"] = settings.demo_max_bytes // (1024 * 1024)
@@ -80,11 +85,18 @@ async def demos_upload(
     common.require_running_edition(edition_key)
     # The alias is the player's registered roster name, never typed.
     ident = auth.approved_identity(request)
+    staff = auth.is_admin(request)
+    if not ident and staff:
+        # Filed under no player and no team, so the match is what says whose demo it is.
+        if match not in {m["value"] for m in demos.all_matches() + demos.generic_options()}:
+            raise HTTPException(400, "Pick the match this demo is from.")
+        ident = {"display_name": STAFF_ALIAS, "team_id": None,
+                 "discord_id": auth.session_user(request)["discord_id"]}
     if not ident:
         if auth.current_identity(request):
             raise HTTPException(403, "Demo uploads open once staff approve your team.")
         raise HTTPException(403, "Your Discord must be linked to a roster to upload — ask staff.")
-    if not auth.is_admin(request):
+    if not staff:
         _check_demo_limits(ident["discord_id"])
     alias = ident["display_name"]
     limit_mb = settings.demo_max_bytes // (1024 * 1024)

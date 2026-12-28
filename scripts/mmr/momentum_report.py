@@ -12,12 +12,13 @@ Everything is fitted on officials + 12mans together: 12mans carry the
 capout fit until enough officials exist. The officials-only lift table is
 printed beside it so the two can be compared as the season fills in.
 
-Objective values are scoreboard points where a map has a scoring fit
-(demo-labelled halves via --labels, the #434 backfill SQL), else 1 per cap
-and 1 per capout.
+Objective values are scoreboard points where a map has a scoring fit on
+demo-labelled halves, else 1 per cap and 1 per capout. The labels are the
+team-score observations momentum_fetch.py pulls; --labels reads a backfill
+SQL file instead.
 
 Usage:
-    python momentum_report.py --labels G:/GIT/KTP/ktp_highlights/evidence/observations-s10-official-20260913.sql
+    python momentum_report.py
 """
 from __future__ import annotations
 
@@ -134,7 +135,7 @@ def write_params(by_map, fits, rho, rho_evidence, mk, ob, side, mmap, mtype, rej
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--labels", help="demo team-score backfill SQL (#434); enables per-map scoring")
+    ap.add_argument("--labels", help="demo team-score backfill SQL (#434), instead of the fetched observations")
     args = ap.parse_args()
     frags, flags, caps, lives, matches, players = (
         M.read(n) for n in ("frags", "flags", "captures", "lives", "matches", "players"))
@@ -166,9 +167,10 @@ def main():
 
     # --- scoring: price objectives in points where a map has labelled halves
     fits, rejected = {}, {}
-    if args.labels:
-        labels = D.labels(D.read_backfill_sql(args.labels))
-        fits, rejected = fit_scoring_by_map(labels, ob, mmap)
+    observations = (D.read_backfill_sql(args.labels) if args.labels
+                    else D.rows_from_table(M.read("observations")) if (M.DATA / "observations.tsv").exists() else None)
+    if observations is not None:
+        fits, rejected = fit_scoring_by_map(D.labels(observations), ob, mmap)
     scoring = {mp: coef for mp, (coef, *_) in fits.items()}
     for e in ob:
         e["map"] = mmap.get(e["match"])
@@ -202,12 +204,12 @@ def main():
         lines += ["", f"Maps without a fit pay {M.CAP_VALUE} per cap and {M.CAPOUT_VALUE} per capout.", ""]
     else:
         lines += [f"Credit units: one flag cap = {M.CAP_VALUE}, a capout pays {M.CAPOUT_VALUE} on top "
-                  "(no --labels given, so no scoreboard fit).", ""]
+                  "(no labelled halves, so no scoreboard fit).", ""]
 
     # 1 corpus
     halves = Counter(mtype[m] for m, _ in side)
     lines += ["## Corpus", "",
-              f"- halves with events: {sum(halves.values())} (official {halves.get('0', 0)}, 12man {halves.get('1', 0)})",
+              f"- halves with events: {sum(halves.values())} (official {halves.get('0', 0)}, 12man {halves.get('2', 0)})",
               f"- multikills (>= {M.MULTIKILL_MIN} kills, gap <= {M.MULTIKILL_GAP:.0f}s): {len(mk)} "
               f"({dict(sorted(Counter(m['n'] for m in mk).items()))})",
               f"- caps: {sum(1 for o in ob if o['kind'] == 'cap')} "
