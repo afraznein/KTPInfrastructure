@@ -24,7 +24,7 @@
   {% elif reg.open %}
   <p class="mt8"><a class="btn" href="{{ url_for('free_agent_me') }}">List yourself as a free agent</a></p>
   {% else %}
-  <div class="note-box">{{ reg.reason }}</div>
+  <div class="note-box">{{ reg.reason }}{% include "_reg_late.html" %}</div>
   {% endif %}
 
   {% if agents %}

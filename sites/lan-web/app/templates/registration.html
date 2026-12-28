@@ -11,7 +11,7 @@
   {% if mine %}
   <p class="page-desc" id="mine">You are on <b>{{ mine.team_name }}</b>.</p>
   {% elif not reg.open %}
-  <p class="page-desc" id="closed">{{ reg.reason }}</p>
+  <p class="page-desc" id="closed">{{ reg.reason }}{% include "_reg_late.html" %}</p>
   {% endif %}
   <p class="page-desc" id="field">{{ reg.edition_name }}.
     {% if reg.team_cap %}{{ [taken, reg.team_cap]|min }} of {{ reg.team_cap }} places taken{% else %}{{ taken }} team{{ '' if taken == 1 else 's' }} registered{% endif %}{% if pending %}, {{ pending }} of them waiting for staff approval{% endif %}.</p>

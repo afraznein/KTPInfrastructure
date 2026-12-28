@@ -29,7 +29,7 @@
 <ul class="team-grid">
   {% for team in teams %}
   <li class="card card--sm team-card">
-    <h2 class="card-title"><a href="{{ url_for('team', team_id=team.id) }}">{{ team.name }}</a>{% if team.tag %} <span class="team-tag">[{{ team.tag }}]</span>{% endif %}</h2>
+    <h2 class="card-title"><a href="{{ url_for('team', team_id=team.id) }}">{{ team.name }}</a>{% if team.tag %} <span class="team-tag">{{ team.tag }}</span>{% endif %}</h2>
     <p class="team-count">{% if team.short %}{{ team.short.have }} of {{ team.short.need }} players{% else %}{{ team.players|length }} player{{ '' if team.players|length == 1 else 's' }}{% endif %}{% if team.seed %}, seed {{ team.seed }}{% endif %}</p>
     <ul class="team-roster">
       {% for player in team.players %}
@@ -51,7 +51,7 @@
   <ul class="team-grid">
     {% for team in waiting %}
     <li class="card card--sm team-card team-card--waiting">
-      <h3 class="card-title">{{ team.name }}{% if team.tag %} <span class="team-tag">[{{ team.tag }}]</span>{% endif %}</h3>
+      <h3 class="card-title">{{ team.name }}{% if team.tag %} <span class="team-tag">{{ team.tag }}</span>{% endif %}</h3>
       <p class="team-count"><span class="team-unconfirmed">Not confirmed</span> {{ team.players }} player{{ '' if team.players == 1 else 's' }}</p>
     </li>
     {% endfor %}

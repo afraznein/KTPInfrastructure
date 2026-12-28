@@ -76,7 +76,8 @@ def api_home(request: Request):
                             headers={"Cache-Control": "no-store"})
     news_path = request.url_for("announcements").path
     body = {
-        **{k: snap[k] for k in ("edition", "taken", "cap", "left", "pending")},
+        **{k: snap[k] for k in ("edition", "taken", "cap", "left", "pending",
+                                 "registration_open", "phase", "stage")},
         "teams": [{"name": t["name"], "tag": t["tag"] or None,
                    "url": request.url_for("team", team_id=t["id"]).path}
                   for t in snap["teams"]],

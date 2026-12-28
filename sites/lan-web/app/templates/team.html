@@ -5,7 +5,7 @@
 <p class="tm-back"><a href="{{ url_for('teams') }}">All teams</a></p>
 <header class="page-heading tm-head">
   <div>
-    <h1>{{ team.name }}{% if team.tag %} <span class="team-tag">[{{ team.tag }}]</span>{% endif %}</h1>
+    <h1>{{ team.name }}{% if team.tag %} <span class="team-tag">{{ team.tag }}</span>{% endif %}</h1>
     {% if pending %}<p class="page-desc">Awaiting staff approval.</p>
     {% elif team.seed or wins or losses %}<p class="page-desc">
       {%- if team.seed %}Seed {{ team.seed }}{% endif %}{% if wins or losses %}{{ ', ' if team.seed }}{{ wins }} win{{ '' if wins == 1 else 's' }}, {{ losses }} loss{{ '' if losses == 1 else 'es' }} in the group stage{% endif %}.</p>{% endif %}

@@ -99,7 +99,9 @@ def _captain_page(request: Request, me: int, error: str = "", form: dict | None 
         ctx["team"] = reg.team(mine["team_id"])
         ctx["players"] = reg.players(mine["team_id"])
         ctx["short"] = reg.short_of(len(ctx["players"]))
-        ctx["invites"] = reg.pending_invites(mine["team_id"]) if mine["is_captain"] else []
+        waiting = reg.pending_invites(mine["team_id"])
+        ctx["invited"] = len(waiting)
+        ctx["invites"] = waiting if mine["is_captain"] else []
         # Staff see refused DMs on their page; the captain is the one who can fix it.
         failed = notify.last_failure(me) if mine["is_captain"] else None
         ctx["dm_failed"] = admin_registration_view.when(failed["failed_at"]) if failed else ""

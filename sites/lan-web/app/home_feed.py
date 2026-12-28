@@ -101,6 +101,30 @@ def _event() -> dict:
     }
 
 
+# The home page's timeline, in order. "done" is every step behind us.
+STAGES = ("registration", "field", "group", "playoffs", "done")
+
+
+def _now(now=None) -> dict:
+    """Whether sign-ups are open, the header's phase, and the timeline step we are
+    at. Unknown is None, so the page keeps its built text."""
+    from . import ics, templating
+    try:
+        is_open = bool(registration.status()["open"])
+        phase = templating.event_phase(now)
+        stage = "registration" if is_open else "field"
+        if phase == "results":
+            stage = "done"
+        elif phase == "event":
+            now = now or datetime.datetime.now(datetime.timezone.utc)
+            days = ics.days()
+            stage = "playoffs" if days and now.astimezone(common.event_tz()).date() >= days.playoffs else "group"
+        return {"registration_open": is_open, "phase": phase, "stage": stage}
+    except Exception as e:
+        log.warning("home feed phase unreadable: %s", type(e).__name__)
+        return {"registration_open": None, "phase": None, "stage": None}
+
+
 def _event_or_none() -> dict | None:
     """The event facts, or None when they cannot be read: the page then keeps its
     built text, and the teams and news still answer."""
@@ -127,6 +151,7 @@ def build() -> dict:
         "teams": _listed_teams(),
         "news": _news(),
         "event": _event_or_none(),
+        **_now(),
     }
 
 

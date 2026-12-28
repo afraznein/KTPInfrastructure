@@ -17,7 +17,7 @@
   {% if on_team %}
   <div class="note-box">You are on <b>{{ on_team.team_name }}</b> for {{ reg.edition_name }}, so you cannot list yourself as a free agent.</div>
   {% elif not reg.open and not listing %}
-  <div class="note-box">{{ reg.reason }}</div>
+  <div class="note-box">{{ reg.reason }}{% include "_reg_late.html" %}</div>
   {% else %}
   <div class="panel measure">
     <div class="head">{{ 'Edit your listing' if listing else 'Your listing' }}</div>

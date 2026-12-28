@@ -1,6 +1,8 @@
 """Station board data access. Table-missing returns empty (pre-migration safe)."""
 from __future__ import annotations
 
+import re
+
 # Only a fallback: the seat total staff set on /admin/terms (or LAN_SEATS) wins.
 VENUE_PCS = 90
 PLAYERS_PER_SIDE = 6
@@ -53,6 +55,31 @@ def picked(raw) -> int | None:
     if n is None:
         raise ValueError(f"Pick a server from 1 to {capacity()}, or none.")
     return n
+
+
+def number(row: dict, place: int) -> int:
+    """The server number a board row stands for, as schedule and bracket matches
+    store it: the last number in its name, else its place on the board."""
+    found = re.findall(r"\d+", row.get("label") or "")
+    return int(found[-1]) if found else place
+
+
+def assigned(shown: dict) -> dict[int, str]:
+    """Server number -> "Round 1: Alpha v Bravo", the first match on it with no
+    result yet. shown says whether this visitor may see each schedule."""
+    from . import bracket, schedule
+    out: dict[int, str] = {}
+    if shown.get("schedule"):
+        for m in sorted(schedule.get_matches(), key=lambda m: (m["round"], m["id"])):
+            if m["station"] and m["status"] != "final":
+                out.setdefault(m["station"], f"Round {m['round']}: {m['a_name']} v {m['b_name']}")
+    if shown.get("bracket"):
+        meta = bracket.active_by_key()
+        for s in bracket.get_bracket():
+            if s["station"] and s["status"] != "final" and s["team_a_id"] and s["team_b_id"]:
+                label = meta.get(s["mkey"], {}).get("label", s["mkey"])
+                out.setdefault(s["station"], f"{label}: {s['a_name']} v {s['b_name']}")
+    return out
 
 
 def get_stations() -> list[dict]:

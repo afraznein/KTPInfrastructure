@@ -144,8 +144,8 @@ def checkin_page(request: Request):
         mine = db.query_one("SELECT checked_in_at FROM lan_players WHERE id=%s",
                             (ctx["ident"]["player_id"],))
     ctx["my_checkin"] = receipt_time(mine["checked_in_at"]) if mine and mine["checked_in_at"] else ""
-    ctx["my_team_in"] = bool(ctx["ident"]) and any(
-        t["id"] == ctx["ident"]["team_id"] and t["checked_in_at"] for t in teams)
+    ctx["my_team"] = next((t for t in teams if ctx["ident"] and t["id"] == ctx["ident"]["team_id"]), None)
+    ctx["my_team_in"] = bool(ctx["my_team"] and ctx["my_team"]["checked_in_at"])
     # Keeps the flat export list (and its query) out of the public page. The
     # board above is public by design, so this is tidiness, not confidentiality.
     ctx["draft_pool_on"] = ctx["is_admin"] and draft_pool_on()

@@ -7,7 +7,7 @@
 {% block content %}
 <header class="hero">
   {% if team %}
-  <h1>{{ team.name }}{% if team.tag %} [{{ team.tag }}]{% endif %}</h1>
+  <h1>{{ team.name }}{% if team.tag %} <span class="team-tag">{{ team.tag }}</span>{% endif %}</h1>
   <p class="lede">
     {% if not team.registered_by %}Added by staff.
     {% elif team.approved_at %}<span class="pill ok">approved</span> Staff approved this team. It is listed on the public teams page.
@@ -68,7 +68,7 @@
 {% if not team %}
 <section>
   {% if not reg.open %}
-  <div class="note-box">{{ reg.reason }}</div>
+  <div class="note-box">{{ reg.reason }}{% include "_reg_late.html" %}</div>
   {% elif cap_reached %}
   {% with cap = reg.team_cap %}{% include "_field_full.html" %}{% endwith %}
   {% else %}
@@ -113,7 +113,7 @@
   </div>
   <div class="twocol">
     <div class="panel">
-      <div class="head">Players {% set _by_staff = players|rejectattr('discord_id')|list|length %}<span class="n">{{ players|length - _by_staff }} signed in, {{ _by_staff }} added by staff · {{ invites|length }} invited</span>
+      <div class="head">Players {% set _by_staff = players|rejectattr('discord_id')|list|length %}<span class="n">{{ players|length - _by_staff }} signed in, {{ _by_staff }} added by staff · {{ invited }} invited</span>
         {% if short %}<span class="short-badge reg-short" title="A team needs {{ short.need }} players to be seeded and drawn">short ({{ short.have }} of {{ short.need }})</span>{% endif %}</div>
       <div class="body">
         {{ rh.unavailable_note(history) }}
@@ -182,7 +182,7 @@
               <input type="text" id="name" name="name" maxlength="64" required value="{{ team.name }}"></div>
             <div class="field"><label for="tag">Tag</label>
               <input type="text" id="tag" name="tag" maxlength="16" value="{{ team.tag or '' }}"></div>
-            {% if team.pending_name is not none %}<p class="hint">Waiting for staff: <strong>{{ team.pending_name }}{% if team.pending_tag %} [{{ team.pending_tag }}]{% endif %}</strong>. Save the current name to withdraw it.</p>
+            {% if team.pending_name is not none %}<p class="hint">Waiting for staff: <strong>{{ team.pending_name }}{% if team.pending_tag %}, tag {{ team.pending_tag }}{% endif %}</strong>. Save the current name to withdraw it.</p>
             {% else %}<p class="hint">A new name or tag goes to staff first; the old one stays public until they confirm it.</p>{% endif %}
             <button class="btn ghost mt8" type="submit">Save</button>
           </form>
