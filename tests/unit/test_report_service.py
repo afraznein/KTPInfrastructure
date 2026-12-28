@@ -580,7 +580,8 @@ class AggregatesSynthetic(unittest.TestCase):
              "player_name_at_match": "Four"}]))
         lb = build_aggregates(reps)["leaderboard_ktpr_v22"]
         self.assertTrue(lb["provisional"])
-        self.assertEqual(lb["method_version"], "ktpr_v2.2")
+        self.assertEqual(lb["method_version"], "ktpr_v2.3")
+        self.assertEqual(lb["shrinkage_k"], 4.0)
         self.assertEqual(lb["definition_versions"], [1])
         names = [p["name"] for p in lb["players"]]
         self.assertEqual(names, ["One", "Two"])  # 3-match players only

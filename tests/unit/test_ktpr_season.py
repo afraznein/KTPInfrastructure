@@ -38,6 +38,12 @@ class Synthetic(unittest.TestCase):
         self.assertGreater(by[1]["rating"], by[2]["rating"])
         self.assertEqual(by[1]["matches"], 4)
 
+    def test_a_thin_record_keeps_under_half_of_its_rating(self):
+        """Three maps is the leaderboard's entry bar; it must not read as settled."""
+        reps = [report("m", [(1, 1, 1.0), (2, 2, -1.0)])] * 3
+        for p in build_ktpr_v22(reps)["players"]:
+            self.assertLess(abs(p["rating"]), 0.5 * abs(p["sos_rating"]))
+
     def test_centered_and_shrunk(self):
         reps = [report("m", [(1, 1, 1.0), (2, 2, -1.0)])] * 3
         out = build_ktpr_v22(reps, k=1.3)
