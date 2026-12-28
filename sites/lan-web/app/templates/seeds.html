@@ -78,7 +78,14 @@
       </ol>
 
       {% if show_results %}
-      <h2 class="ev-h2">Seeds so far</h2>
+      {% if locked %}
+      <h2 class="ev-h2">Locked seeds</h2>
+      <p class="ev-hint">{{ 'Published.' if published else 'Only staff see these until they are published.' }} The group draw uses this order.
+        {% if locked.by_staff %}These seeds were set by staff, not by the vote.{% elif locked.from_count %}From the captains' vote; lower score is stronger.{% else %}They are the vote as it stood when the seeds were locked; the ballots have changed since.{% endif %}</p>
+      {% include "_seeds_locked.html" %}
+      {% else %}
+      <h2 class="ev-h2">{{ 'The vote so far' if poll_open else 'Seeds so far' }}</h2>
+      {% if seeds_locked %}<p class="ev-hint">Seeds are already locked, and this count does not change them.</p>{% endif %}
       {% if standing %}
       <p class="ev-hint">{{ 'Published.' if published and not poll_open else 'Only staff see these until they are published.' }} Lower score is stronger.</p>
       <div class="table-wrap">
@@ -93,6 +100,7 @@
       </div>
       {% else %}
       <p class="ev-empty">No ballots yet. The seeds appear as captains vote.</p>
+      {% endif %}
       {% endif %}
 
       {% if submitted %}

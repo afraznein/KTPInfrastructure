@@ -101,6 +101,7 @@ def test_keeping_every_top_four_game_rules_out_an_even_twelve():
 @pytest.fixture
 def seeds_page(client, fake_db, monkeypatch):
     """The Seeds page with an n-team field, seeds locked and published, as staff."""
+    fake_db.add("FROM lan_settings", None)
     def render(n, draw="locked"):
         teams = {100 + s: {"id": 100 + s, "name": f"Team {s}", "tag": f"T{s}", "seed": s}
                  for s in range(1, n + 1)}

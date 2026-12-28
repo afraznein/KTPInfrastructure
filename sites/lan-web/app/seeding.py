@@ -83,6 +83,11 @@ def get_team_ballot(voting_team_id: int) -> dict[int, int]:
     return {r["ranked_team_id"]: r["rank_pos"] for r in rows}
 
 
+def source_key() -> str:
+    """Whether this edition's locked seeds came from the vote or from staff."""
+    return f"seeds_from:{edition()}"
+
+
 def compute_and_store(staff_request=None):
     """Compute seeds from current ballots and write them onto lan_teams.seed.
     Only public teams are seeded; any other team in this edition loses a stale seed."""
@@ -94,6 +99,7 @@ def compute_and_store(staff_request=None):
     stmts = [("UPDATE lan_teams SET seed=NULL WHERE edition=%s", (edition(),))]
     stmts += [("UPDATE lan_teams SET seed=%s WHERE id=%s", (seed, tid))
               for seed, tid in enumerate(standing, 1)]
+    stmts.append(set_setting_stmt(source_key(), "vote"))
     if staff_request is not None:
         stmts.append(admin_audit.stmt_request(staff_request, "seeds_compute", "seeds", None,
                                               ",".join(str(t) for t in standing)))
@@ -110,9 +116,27 @@ def set_by_hand(order: list[int], staff_request):
     old = ",".join(str(r["id"]) for r in before if r["seed"] is not None) or None
     stmts = [("UPDATE lan_teams SET seed=NULL WHERE edition=%s", (edition(),))]
     stmts += [("UPDATE lan_teams SET seed=%s WHERE id=%s", (n, tid)) for n, tid in enumerate(order, 1)]
+    stmts.append(set_setting_stmt(source_key(), "staff"))
     stmts.append(admin_audit.stmt_request(staff_request, "seeds_set", "seeds", old,
                                           ",".join(str(t) for t in order)))
     db.execute_all(stmts)
+
+
+def locked_table(seeds: dict[int, dict], ballots: dict[int, dict[int, int]]) -> dict:
+    """The locked seeds as a table: {rows, by_staff, from_count}. A row carries its
+    vote score only while the stored order is the one these ballots give, so a
+    score never sits beside a seed it did not produce."""
+    order = [seeds[n]["id"] for n in sorted(seeds)]
+    standing, score, _ = compute_seeds(ballots, order) if ballots else ([], {}, {})
+    from_count = bool(ballots) and standing == order
+    source = get_setting(source_key())
+    return {
+        "rows": [{"seed": n, "team": seeds[n],
+                  "score": score[seeds[n]["id"]] if from_count else None} for n in sorted(seeds)],
+        "from_count": from_count,
+        # Seeds locked before the source was recorded are judged by the order alone.
+        "by_staff": source == "staff" if source else not from_count,
+    }
 
 
 # ── poll state (lan_settings) ─────────────────────────────────────────────

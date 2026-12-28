@@ -132,6 +132,22 @@ def clean_text(raw, limit: int) -> str:
     return " ".join((raw or "").split())[:limit]
 
 
+STAFF_RESULT = "staff_result"
+
+
+def say(request: Request, text: str, ok: bool = True, at: str | None = None) -> None:
+    """One result line for the staff page the redirect lands on. `at` is the id of
+    the block it belongs in; without one it shows at the top of the page."""
+    request.session[STAFF_RESULT] = {"text": text[:600], "ok": bool(ok), "at": at}
+
+
+def ask(text: str, yes: str, action: str, back: str, fields: dict) -> dict:
+    """A question the page puts before a staff act that would lose something. The
+    answer is the same form again with confirmed=1, so it needs no script."""
+    kept = [(k, str(v)) for k, v in fields.items() if k != "confirmed" and isinstance(v, str)]
+    return {"text": text, "yes": yes, "action": str(action), "back": str(back), "fields": kept}
+
+
 def typed(value, limit: int = 8) -> str:
     """A refused field's raw text, cut short, to put back in the form it came from."""
     return str(value or "").strip()[:limit]
@@ -170,6 +186,7 @@ def base_ctx(request: Request, active: str = "") -> dict:
         "session_user": auth.session_user(request),
         "ident": auth.current_identity(request),
         "is_admin": auth.is_admin(request),
+        "staff_result": request.session.pop(STAFF_RESULT, None) if auth.is_admin(request) else None,
         "announcement": announcement,
         "schedule_drawn": drawn,
         "open_early": _open_early(drawn),
