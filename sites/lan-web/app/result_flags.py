@@ -9,6 +9,53 @@ from .config import edition
 
 NOTE_MAX = 240
 SCOPES = ("schedule", "bracket")
+REPORTED = ("This result is already reported, and only staff can change it now. "
+            "If it is wrong, flag it to staff.")
+# Held in the write itself: two captains reporting at the same moment both pass the check.
+UNCHANGED = "COALESCE(score_a,-1)=%s AND COALESCE(score_b,-1)=%s AND status=%s"
+
+
+class AlreadyReported(ValueError):
+    """A captain may not write over a score somebody else reported."""
+
+
+def unchanged_params(row: dict) -> tuple:
+    return (*(-1 if row[k] is None else row[k] for k in ("score_a", "score_b")), row["status"])
+
+
+def _only_adds_maps(row: dict, sa: int, sb: int) -> bool:
+    """A series still being played goes on from the score that stands, whoever reported it."""
+    was_a, was_b = row["score_a"], row["score_b"]
+    return (row["status"] not in ("pending", "final") and was_a is not None and was_b is not None
+            and sa >= was_a and sb >= was_b and (sa, sb) != (was_a, was_b))
+
+
+def may_report(scope: str, ref, row: dict, sa: int, sb: int, me) -> bool:
+    """Whether a captain's score replaces nothing, their own report, or an earlier map count."""
+    if row["status"] == "pending":
+        return True
+    return _only_adds_maps(row, sa, sb) or (me is not None and last_reporter(scope, ref) == int(me))
+
+
+def beaten_to_it(scope: str, ref, me) -> bool:
+    """After a captain's write: whether somebody else's report is the one that stands."""
+    try:
+        return last_reporter(scope, ref) not in (None, int(me))
+    except Exception:
+        return False  # the report is saved; a failed read must not say otherwise
+
+
+def closed_to(scope: str, rows: list[dict], ident: dict | None) -> set[str]:
+    """The refs in `rows` whose finished result this captain may only flag."""
+    if not ident or not ident.get("is_captain"):
+        return set()
+    done = [str(r["ref"]) for r in rows if r["status"] == "final"
+            and ident["team_id"] in (r["team_a_id"], r["team_b_id"])]
+    try:
+        reports = last_reports(scope) if done else {}
+    except Exception:
+        reports = {}  # the write refuses too, so an unread log offers no form
+    return {ref for ref in done if (reports.get(ref) or {}).get("actor") != int(ident["discord_id"])}
 
 
 def match(scope: str, ref) -> dict | None:

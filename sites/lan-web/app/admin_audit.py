@@ -165,6 +165,7 @@ LABELS = {
     "stream_delete": "Deleted a stream", "team_add": "Added a team", "team_approve": "Approved team",
     "team_delete": "Deleted a team", "team_drop": "Dropped a team (forfeits)", "team_return": "Took back a team drop",
     "team_edit": "Edited a team", "team_invite": "Made an invite link for a team",
+    "team_refuse": "Refused a team",
     "team_rename_confirm": "Accepted a team rename", "team_rename_reject": "Turned down a team rename",
     "team_unapprove": "Sent a team back", "team_withdraw": "Team withdrew",
     "terms_set": "Changed the registration terms", "veto_reset": "Reset a veto", "veto_undo": "Undid a veto step",

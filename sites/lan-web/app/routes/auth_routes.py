@@ -95,7 +95,7 @@ def _status(ident: dict) -> dict:
     elif ident.get("approved_at"):
         team_state = "approved"
     else:
-        team_state = "pending"
+        team_state = "refused" if registration.refusals([ident["team_id"]]) else "pending"
     try:
         checkin_open = checkin_routes.is_open()
     except Exception:

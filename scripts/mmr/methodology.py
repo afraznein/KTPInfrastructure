@@ -47,7 +47,9 @@ KTPR_V2 = {
     "equation": "z = Σ w_c · z_c over the components available for the match; "
                 "each z_c is the player's per-match z-score on that component "
                 "(mean 0, spread 1 across the players in the match). "
-                "A missing component's weight is redistributed over the rest.",
+                "A missing component's weight is redistributed over the rest. "
+                "The weights are fitted to which team won the map; a component "
+                "at weight 0 is shown but is not in the rating.",
     "components": [
         {"name": "swing", "weight": _W.swing_weight,
          "what": "attributed flag swing: the flag-control probability your kills and caps moved"},

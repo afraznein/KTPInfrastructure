@@ -86,6 +86,8 @@ def test_a_captains_report_is_final_at_once_and_dms_the_other_captain(client, bo
 
 def test_a_series_report_dms_the_other_captain_too(client, board, monkeypatch):
     from app import bracket
+    board.match.update(score_a=None, score_b=None, status="pending", winner_team_id=None)
+    board.reporter = CAP_B
     monkeypatch.setattr(bracket, "resolve_dependents", lambda: None)
     monkeypatch.setattr(bracket, "series_locked", lambda k: False)
     monkeypatch.setattr(bracket, "unlocked", lambda k: ("", ()))

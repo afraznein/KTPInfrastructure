@@ -6,6 +6,7 @@ import re
 # Only a fallback: the seat total staff set on /admin/terms (or LAN_SEATS) wins.
 VENUE_PCS = 90
 PLAYERS_PER_SIDE = 6
+DOWN = "down"
 
 
 def match_capacity(pcs: int = VENUE_PCS, per_side: int = PLAYERS_PER_SIDE) -> int:
@@ -51,9 +52,13 @@ def picked(raw) -> int | None:
     text = (raw or "").strip()
     if not text:
         return None
-    n = parse.bounded(text, 1, capacity())
-    if n is None:
-        raise ValueError(f"Pick a server from 1 to {capacity()}, or none.")
+    known = Choices()
+    n = parse.as_int(text)
+    if n is not None and n in known.down:
+        raise ValueError(f"Server {n} is marked down on the Servers page. Pick another, or none.")
+    if n not in known.usable:
+        listed = ", ".join(map(str, known.usable)) or "none are usable"
+        raise ValueError(f"Pick a server from the Servers page ({listed}), or none.")
     return n
 
 
@@ -62,6 +67,26 @@ def number(row: dict, place: int) -> int:
     store it: the last number in its name, else its place on the board."""
     found = re.findall(r"\d+", row.get("label") or "")
     return int(found[-1]) if found else place
+
+
+class Choices:
+    """The servers a match may be given: the ones on the Servers page that are not down.
+    Until staff list any, the numbers the edition's server count gives."""
+
+    def __init__(self):
+        rows = get_stations()
+        self.listed = bool(rows)
+        up = {number(r, i) for i, r in enumerate(rows, 1) if r.get("status") != DOWN}
+        self.down = {number(r, i) for i, r in enumerate(rows, 1)} - up
+        self.usable = sorted(up) if rows else list(range(1, capacity() + 1))
+
+    def for_match(self, current: int | None) -> list[tuple[int, str]]:
+        """The options for one match; a server it holds but could not be given now says why."""
+        out = [(n, f"Server {n}") for n in self.usable]
+        if current and current not in self.usable:
+            why = "down" if current in self.down else "not on the Servers page"
+            out.append((current, f"Server {current} ({why})"))
+        return sorted(out)
 
 
 def assigned(shown: dict) -> dict[int, str]:
