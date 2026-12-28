@@ -53,6 +53,38 @@ def _group_day_names(d) -> str:
     return " and ".join(x.strftime("%A") for x in days)
 
 
+def _playoff_day_names(d) -> str:
+    """The playoff day, led by the evening before when the first round is played then."""
+    from . import bracket as bkt
+    if not _safe(bkt.eve_rows, []):
+        return d.playoffs.strftime("%A")
+    eve = d.playoffs - _dtm.timedelta(days=1)
+    return f"{eve:%A} evening and {d.playoffs:%A}"
+
+
+def first_match(today=None) -> dict | None:
+    """When group play starts, for people booking travel: {"day", "time"}. Read
+    from the same timetable as the calendar. None until the dates are set, and
+    once that day is past."""
+    from . import ics
+    from . import schedule as sched
+    d = _safe(ics.days, None)
+    label = _safe(sched.round_times, {}).get(1) if d else None
+    if not label:
+        return None
+    chosen = _safe(lambda: sched.round_days(d), {})
+    day = sched.played_on(chosen.get(1, d.group), label)
+    if day < (today or _today()):
+        return None
+    return {"day": day.strftime("%A"), "time": label.split(" – ")[0]}
+
+
+def first_match_line() -> str:
+    """first_match() as the one sentence every page uses, or ""."""
+    m = _safe(first_match, None)
+    return f"Round 1 starts {m['day']} at {m['time']}. Times can still move." if m else ""
+
+
 def round_states(matches: list[dict], group_day=None, today=None, dates=None) -> dict[int, str]:
     """Round number -> "done" | "now" | "next" | "".
 
@@ -114,7 +146,7 @@ def stages(is_admin: bool, matches: list[dict] | None = None) -> list[dict]:
         matches = []
     bracket_up, champion = _safe(lambda: _final(is_admin), (False, None))
     group_day = _group_day_names(days) if days else "Saturday"
-    playoff_day = days.playoffs.strftime("%A") if days else "Sunday"
+    playoff_day = _playoff_day_names(days) if days else "Sunday"
 
     group_done = bool(matches) and all(m["status"] == "final" for m in matches)
     states = round_states(matches, group_day_first(days), dates=round_dates(matches, days)) if matches else {}
