@@ -46,7 +46,11 @@ _VERSION_RE = re.compile(r"\d+\.\d+(?:\.\d+)*(?:[-+\w.]*)?$")
 def inflate(path: str) -> list[bytes]:
     """Decompressed AMX images from an .amxx container. Empty list if not one."""
     with open(path, "rb") as fh:
-        data = fh.read()
+        return inflate_bytes(fh.read())
+
+
+def inflate_bytes(data: bytes) -> list[bytes]:
+    """`inflate` for a container already in memory."""
     if len(data) < 7 or struct.unpack_from("<I", data, 0)[0] != AMXX_MAGIC:
         return []
     images, off = [], 7

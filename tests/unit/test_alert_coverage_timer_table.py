@@ -107,6 +107,14 @@ def test_every_critical_timer_has_a_row():
     )
 
 
+def test_every_timer_this_repo_ships_has_a_row():
+    """Shipping a timer the table never mentions is how two of them went unlisted."""
+    shipped = {p.name for d in ("systemd", "scripts/systemd") for p in (REPO / d).glob("*.timer")}
+    assert len(shipped) >= 10, "found too few timer units to mean anything"
+    missing = sorted(shipped - table_timers())
+    assert not missing, "timer units in the repo with no row in ALERT_COVERAGE.md: %s" % missing
+
+
 def test_the_reverse_is_deliberately_not_asserted():
     """A row for a timer outside the list is the table's whole point.
 

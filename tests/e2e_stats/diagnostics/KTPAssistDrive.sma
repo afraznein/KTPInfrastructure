@@ -234,13 +234,20 @@ public on_textmsg(id) {
 // The kill itself is a dispatched TEAMKILL: no frag_context marker, so no expected no-row diagnostic.
 // A's gun must not have reached it as a pickup: after a round restart the primary is handed out at
 // round-live, DODX reports that as one, and stats_logging then holds the gun as nobody's.
+// First a third player C with A's kind of gun dies where B will take A's, and A dies well away from
+// there, so C's older gun is the nearer one at the pickup. A ledger that goes by position gives B
+// C's gun and logs nothing; one that follows the gun logs A.
 new g_owA, g_owB, g_owWpn, g_owPolls, g_owBits, bool:g_owActive, bool:g_owPicked
 new Float:g_owAOrigin[3], g_owBox, g_owBoxCls[40]
-new Float:g_owADeath[3], g_owRedrops, bool:g_owGodAdded
+new Float:g_owADeath[3], g_owRedrops, bool:g_owGodAdded[33]
+new g_owC, bool:g_owOlder, Float:g_owSpot[3]
 // Guns each player received through dod_client_weaponpickup since its last dod_client_spawn,
 // read from the same two forwards, in the same order, as stats_logging's ledger.
 new g_owLifePick[33], Float:g_owSpawnAt[33]
 #define OW_MAX_REDROPS 2
+#define OW_AWAY 160.0   // A must die at least this far from the spot where B takes the gun
+#define OW_CLEAR 96.0   // C's gun nearer than this to the spot could be the one B touches
+#define OW_WATCHDOG 18.0   // longer than every step together, shorter than the harness waits
 
 stock bool:ow_is_primary(w) {
 	switch (w) {
@@ -270,25 +277,79 @@ stock bool:ow_is_player_held(e) {
 	return owner >= 1 && owner <= get_maxplayers() && owner != g_owA
 }
 
-// Prefer the weaponbox: a gun packed inside one keeps a stale origin.
+// get_entvar reads a removed entity, but set_entvar stops the plugin on one. A removed entity keeps
+// its owner and classname; the engine sets nextthink to -1 on it, which no live gun or box has.
+// Not is_entity(): it makes a CS vtable call and crashes the DoD server.
+stock bool:ow_writable(e) {
+	if (e >= 1 && e <= get_maxplayers())
+		return bool:is_user_connected(e)
+	new ec[4], Float:next
+	ec[0] = 0
+	if (e < 1)
+		return false
+	get_entvar(e, var_classname, ec, charsmax(ec))
+	get_entvar(e, var_nextthink, next)
+	return ec[0] != 0 && next != -1.0
+}
+
+stock ow_box_of(id) {
+	for (new e = get_maxplayers() + 1; e < 900; e++) {
+		new ec[40]
+		if (get_entvar(e, var_owner) != id || !ow_writable(e))
+			continue
+		get_entvar(e, var_classname, ec, charsmax(ec))
+		if (equal(ec, "weaponbox") && !(get_entvar(e, var_flags) & FL_KILLME))
+			return e
+	}
+	return 0
+}
+
+// The box and the gun packed in it, the way the game removes them: both leave together.
+stock ow_remove_box(box) {
+	for (new e = get_maxplayers() + 1; e < 900; e++)
+		if ((e == box || get_entvar(e, var_owner) == box) && ow_writable(e))
+			set_entvar(e, var_flags, get_entvar(e, var_flags) | FL_KILLME)
+}
+
+// A box at rest is not relinked, so a small push up makes the engine move it from here.
+stock bool:ow_move_box(box, const Float:to[3]) {
+	if (!ow_writable(box))
+		return false
+	new Float:v[3]
+	v[2] = 20.0
+	set_entvar(box, var_origin, to)
+	set_entvar(box, var_velocity, v)
+	return true
+}
+
+stock ow_put_still(id, Float:to[3]) {
+	if (!ow_writable(id))
+		return
+	new Float:still[3]
+	dodx_set_user_origin(id, to)
+	set_entvar(id, var_velocity, still)
+}
+
+// Prefer A's own weaponbox: a gun packed inside one keeps a stale origin.
 stock ow_find_box() {
 	new logname[32], wcls[40], best = 0, bool:bestBox = false
 	new Float:bestDist = 512.0
 	xmod_get_wpnlogname(g_owWpn, logname, charsmax(logname))
 	formatex(wcls, charsmax(wcls), "weapon_%s", logname)
+	new own = ow_box_of(g_owA)
 	for (new e = get_maxplayers() + 1; e < 900; e++) {
 		new ec[40]
 		ec[0] = 0
 		get_entvar(e, var_classname, ec, charsmax(ec))
 		new bool:box = bool:equal(ec, "weaponbox")
-		if (!box && !equal(ec, wcls))
+		if ((!box && !equal(ec, wcls)) || !ow_writable(e))
 			continue
 		if (ow_is_player_held(e) || (bestBox && !box))
 			continue
 		new Float:o[3]
 		get_entvar(e, var_origin, o)
 		new Float:d = get_distance_f(o, g_owAOrigin)
-		if ((box && !bestBox) || d < bestDist) {
+		if (own ? (e == own) : ((box && !bestBox) || d < bestDist)) {
 			best = e
 			bestBox = box
 			bestDist = d
@@ -313,7 +374,7 @@ stock ow_put_b_on_gun() {
 		new ec[40]
 		ec[0] = 0
 		get_entvar(g_owBox, var_classname, ec, charsmax(ec))
-		if (equal(ec, g_owBoxCls)) {
+		if (equal(ec, g_owBoxCls) && ow_writable(g_owBox)) {
 			get_entvar(g_owBox, var_origin, o)
 			dodx_set_user_origin(g_owB, o)
 			return
@@ -329,31 +390,57 @@ public dod_client_spawn(id) {
 	g_owSpawnAt[id] = get_gametime()
 }
 
-// Enemy fire must not end B's turn mid-window; only a flag this drive set is cleared again.
-stock ow_shield_b(bool:on) {
-	if (!g_owB || !is_user_connected(g_owB))
+// Enemy fire must not end a turn mid-window; only a flag this drive set is cleared again.
+// The SHIELD lines tell the hit-registration check which hits could not do damage.
+stock ow_shield(id, bool:on) {
+	if (!ow_writable(id)) {
+		if (id >= 1 && id <= 32)
+			g_owGodAdded[id] = false
 		return
-	new flags = get_entvar(g_owB, var_flags)
-	if (on) {
-		g_owGodAdded = !(flags & FL_GODMODE)
-		set_entvar(g_owB, var_flags, flags | FL_GODMODE)
-	} else if (g_owGodAdded) {
-		g_owGodAdded = false
-		set_entvar(g_owB, var_flags, flags & ~FL_GODMODE)
 	}
+	new flags = get_entvar(id, var_flags)
+	if (on == g_owGodAdded[id] || (on && (flags & FL_GODMODE)))
+		return
+	g_owGodAdded[id] = on
+	set_entvar(id, var_flags, on ? (flags | FL_GODMODE) : (flags & ~FL_GODMODE))
+	new name[32]
+	get_user_name(id, name, charsmax(name))
+	log_amx("[OW] SHIELD %s id=%d name=%s t=%.3f", on ? "on" : "off", id, name, get_gametime())
+}
+
+// A step that hits a run time error never schedules the next one, so nothing else would end the window.
+public ow_watchdog() {
+	if (!g_owActive)
+		return
+	remove_task(77302)
+	ow_end_window()
+	log_amx("[OW] ABORT the drive did not finish in %.0f s", OW_WATCHDOG)
 }
 
 stock ow_end_window() {
-	ow_shield_b(false)
+	remove_task(77303)
+	ow_shield(g_owA, false)
+	ow_shield(g_owB, false)
 	g_owActive = false
+}
+
+// Another live player holding the gun it spawned with, of A's kind.
+stock ow_find_c(const players[], num) {
+	for (new i = 0; i < num; i++) {
+		new id = players[i]
+		if (id != g_owA && id != g_owB && ow_primary(id) == g_owWpn && !(g_owLifePick[id] & (1 << g_owWpn)))
+			return id
+	}
+	return 0
 }
 
 public cmd_own_weapon() {
 	new players[32], num
 	get_players(players, num, "a")
-	g_owA = g_owB = 0
+	g_owA = g_owB = g_owC = 0
 	new skipped = 0
-	for (new i = 0; i < num && !g_owB; i++) {
+	// Keep looking past a pair with no third player for it, but take that pair if none has one.
+	for (new i = 0; i < num && !g_owC; i++) {
 		new wa = ow_primary(players[i]), t = get_user_team(players[i])
 		if (!wa || (t != 1 && t != 2))
 			continue
@@ -364,9 +451,16 @@ public cmd_own_weapon() {
 		for (new j = 0; j < num; j++) {
 			new wb = ow_primary(players[j])
 			if (j != i && get_user_team(players[j]) == t && wb && wb != wa) {
+				new a = g_owA, b = g_owB, wpn = g_owWpn
 				g_owA = players[i]
 				g_owB = players[j]
 				g_owWpn = wa
+				g_owC = ow_find_c(players, num)
+				if (!g_owC && b) {
+					g_owA = a
+					g_owB = b
+					g_owWpn = wpn
+				}
 				break
 			}
 		}
@@ -385,12 +479,78 @@ public cmd_own_weapon() {
 	g_owActive = true
 	g_owPicked = false
 	g_owRedrops = 0
-	ow_shield_b(true)
-	// stats_logging grounds A's gun at A's origin inside the death forward, so this is its claim centre.
+	g_owOlder = false
+	set_task(OW_WATCHDOG, "ow_watchdog", 77303)
+	ow_shield(g_owB, true)
+	if (!g_owC) {
+		log_amx("[OW] OLDER off no third player holds that gun")
+		ow_kill_a()
+		return PLUGIN_HANDLED
+	}
+	ow_shield(g_owA, true)
+	new cname[32], Float:push[3]
+	get_user_name(g_owC, cname, charsmax(cname))
+	dodx_get_user_origin(g_owA, g_owSpot)
+	// A dead player's gun leaves with the player's own speed: throw C's clear of the spot.
+	push[0] = 300.0
+	push[2] = 100.0
+	dodx_set_user_origin(g_owC, g_owSpot)
+	if (ow_writable(g_owC))
+		set_entvar(g_owC, var_velocity, push)
+	user_kill(g_owC)
+	g_owOlder = true
+	log_amx("[OW] OLDER c=%d cname=%s at %.0f %.0f %.0f", g_owC, cname, g_owSpot[0], g_owSpot[1], g_owSpot[2])
+	set_task(1.0, "ow_kill_a", 77302)
+	return PLUGIN_HANDLED
+}
+
+stock ow_older_off(const why[]) {
+	g_owOlder = false
+	log_amx("[OW] OLDER off %s", why)
+}
+
+// The live player farthest from the spot marks ground A can stand on.
+stock bool:ow_send_a_away() {
+	new players[32], num, Float:at[3], Float:far[3], Float:dist = OW_AWAY, bool:found = false
+	get_players(players, num, "a")
+	for (new i = 0; i < num; i++) {
+		if (!dodx_get_user_origin(players[i], at))
+			continue
+		new Float:d = get_distance_f(at, g_owSpot)
+		if (d >= dist) {
+			dist = d
+			far = at
+			found = true
+		}
+	}
+	if (found)
+		ow_put_still(g_owA, far)
+	return found
+}
+
+public ow_kill_a() {
+	if (!is_user_alive(g_owA) || !is_user_alive(g_owB) || ow_primary(g_owA) != g_owWpn
+			|| (g_owLifePick[g_owA] & (1 << g_owWpn))) {
+		ow_end_window()
+		log_amx("[OW] ABORT a or b died or changed guns before a's turn")
+		return
+	}
+	if (g_owOlder) {
+		new box = ow_box_of(g_owC), Float:o[3], Float:d = -1.0
+		if (box) {
+			get_entvar(box, var_origin, o)
+			d = get_distance_f(o, g_owSpot)
+			if (d < OW_CLEAR)
+				ow_remove_box(box)
+		}
+		log_amx("[OW] OLDER_GUN ent=%d dist=%.0f lying=%d", box, d, box && d >= OW_CLEAR)
+		if (!ow_send_a_away())
+			ow_older_off("nobody stands far enough from the spot")
+	}
+	ow_shield(g_owA, false)
 	dodx_get_user_origin(g_owA, g_owADeath)
 	user_kill(g_owA)
 	set_task(0.3, "ow_drop", 77302)
-	return PLUGIN_HANDLED
 }
 
 stock ow_press_drop() {
@@ -416,6 +576,10 @@ public ow_drop() {
 	}
 	// Before B's drop, so B's own gun cannot be the one found.
 	g_owBox = ow_find_box()
+	if (g_owOlder) {
+		if (!equal(g_owBoxCls, "weaponbox") || !ow_move_box(g_owBox, g_owSpot))
+			ow_older_off("a's gun was not found to move")
+	}
 	ow_press_drop()
 }
 
@@ -452,7 +616,6 @@ public ow_poll() {
 	}
 	if (!g_owPicked) {
 		log_amx("[OW] SYNTHETIC no real pickup in 8 s")
-		// The ledger claims by distance, so the claim must happen on the gun.
 		ow_put_b_on_gun()
 		if (callfunc_begin("dod_client_weaponpickup", "stats_logging.amxx") == 1) {
 			callfunc_push_int(g_owB)
@@ -479,7 +642,11 @@ public dod_client_weaponpickup(id, weapon, value) {
 		return
 	new Float:at[3]
 	dodx_get_user_origin(id, at)
-	log_amx("[OW] FWD id=%d wpn=%d value=%d from_death=%.0f", id, weapon, value, get_distance_f(at, g_owADeath))
+	if (g_owOlder)
+		log_amx("[OW] FWD id=%d wpn=%d value=%d from_death=%.0f from_older=%.0f", id, weapon, value,
+			get_distance_f(at, g_owADeath), get_distance_f(at, g_owSpot))
+	else
+		log_amx("[OW] FWD id=%d wpn=%d value=%d from_death=%.0f", id, weapon, value, get_distance_f(at, g_owADeath))
 	if (value && weapon == g_owWpn)
 		g_owPicked = true
 }

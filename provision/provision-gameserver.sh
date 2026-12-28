@@ -12,7 +12,8 @@
 #   --num-servers <N>   Number of game server instances (default: 5)
 #   --with-hltv         Set up co-located HLTV proxies + API on the same machine
 #   --hltv-notrack <lo:hi>  Conntrack bypass for an HLTV UDP range that another
-#                       script installs (lan-deploy.sh's dataserver phase)
+#                       script installs (lan-deploy.sh's dataserver phase);
+#                       not together with --with-hltv
 #
 # This script:
 # 1. Creates dodserver user
@@ -102,6 +103,11 @@ GAME_PORT_RANGE="$BASE_PORT:$MAX_PORT"
 
 # HLTV port range (starts after last game port)
 if [ "$WITH_HLTV" = true ]; then
+    # --with-hltv derives its own range and would silently replace the given one.
+    if [ "$HLTV_NOTRACK" = true ]; then
+        echo "--with-hltv and --hltv-notrack cannot be used together"
+        exit 1
+    fi
     HLTV_BASE_PORT=$((MAX_PORT + 1))
     HLTV_MAX_PORT=$((HLTV_BASE_PORT + NUM_SERVERS - 1))
     HLTV_PORT_RANGE="$HLTV_BASE_PORT:$HLTV_MAX_PORT"
