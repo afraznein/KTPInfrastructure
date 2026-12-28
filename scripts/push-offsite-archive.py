@@ -44,7 +44,8 @@ without this script.
 
 CREDENTIALS
 -----------
-Imported from `ktp_hosts.py` at the project root -- never hardcoded. A stale
+Read from `ktp_hosts.py` in $KTP_HOSTS_DIR (default: the directory above this
+checkout) -- never hardcoded. A stale
 copy of a credential surfaces as `AuthenticationException`, which reads like a
 host problem and once hid a broken deploy for ten weeks.
 
@@ -56,8 +57,8 @@ import os
 import sys
 import time
 
-sys.path.insert(0, os.environ.get("KTP_PROJECT_ROOT", r"N:/Nein_/KTP Git Projects"))
-import ktp_hosts as k  # noqa: E402
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import ktp_hosts_connect  # noqa: E402
 
 PROVIDER_DIVERSE = {"chicago-root", "denver-root", "chicago", "denver"}
 
@@ -96,7 +97,8 @@ def main():
     want = local_sha256(src)
     print("%s: pushing %s (%.2f GB), sha256 %s" % (a.host, name, size / 1073741824, want[:16]))
 
-    c = k.connect(a.host, timeout=120)
+    k = ktp_hosts_connect.load()
+    c = ktp_hosts_connect.connect(a.host, timeout=120)
     try:
         k.run(c, "mkdir -p %s && chmod 750 %s" % (a.dest_dir, a.dest_dir))
 

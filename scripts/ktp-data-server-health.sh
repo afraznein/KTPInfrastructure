@@ -184,6 +184,11 @@ RENAMER_EXPECTED_REGIONS="${RENAMER_EXPECTED_REGIONS:-ATL CHI DAL DEN NY}"
 # become perpetual.
 LIVENESS_STATE_FILE="${LIVENESS_STATE_FILE:-/var/lib/ktp-hltv-liveness/state}"
 LIVENESS_SEND_FAIL_SEC="${LIVENESS_SEND_FAIL_SEC:-21600}"
+# ktp-systemd-alert.py appends here when a unit-failure alert could not be posted. That
+# unit's own exit code goes nowhere, so this sweep is the only reader. Same window as the
+# HLTV page above, and for the same reasons.
+SYSTEMD_ALERT_FAILED_LOG="${SYSTEMD_ALERT_FAILED_LOG:-/var/log/ktp-systemd-alert-failed.log}"
+SYSTEMD_ALERT_FAILED_SEC="${SYSTEMD_ALERT_FAILED_SEC:-21600}"
 # Game plugins reach the AC and HLTV APIs through these names, so a lapsed cert stops
 # them fleet-wide. certbot renews at 30 days left, so under 21 means renewal has been
 # failing for over a week, and nothing else here or in certbot's own email says so.
@@ -760,6 +765,16 @@ if [ -r "$LIVENESS_STATE_FILE" ]; then
     fi
 fi
 # <<< ktp-hltv-liveness-page
+
+# >>> ktp-systemd-alert-page -- extracted verbatim by tests/unit/test_health_systemd_alert_page.py
+# Non-empty as well as recent: logrotate recreates the file empty with a fresh mtime.
+if [ -s "$SYSTEMD_ALERT_FAILED_LOG" ]; then
+    systemd_alert_failed=$(stat -c %Y "$SYSTEMD_ALERT_FAILED_LOG" 2>/dev/null || echo 0)
+    if [ $(( $(date +%s) - systemd_alert_failed )) -le "$SYSTEMD_ALERT_FAILED_SEC" ]; then
+        down+=("systemd-alert-page=undelivered")
+    fi
+fi
+# <<< ktp-systemd-alert-page
 
 # >>> ktp-cert-expiry -- extracted verbatim by tests/unit/test_health_cert_expiry.py
 # cert_expiry_rows <now-epoch> <name>... -> `key<TAB>detail` per finding, nothing when fine.

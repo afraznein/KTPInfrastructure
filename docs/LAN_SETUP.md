@@ -669,7 +669,7 @@ patch is applied by hardcoded line range and silently breaks the file's syntax o
 LinuxGSM. Confirm before trusting it:
 
 ```bash
-for d in ~/dod-2701*; do bash -n "$d/lgsm/modules/command_monitor.sh" \
+for d in ~/dod-2701[5-9] ~/dod-2702[01]; do bash -n "$d/lgsm/modules/command_monitor.sh" \
   && echo "OK $(basename $d)" || echo "BROKEN $(basename $d)"; done
 ```
 

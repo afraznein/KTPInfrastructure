@@ -30,6 +30,7 @@ time anyone reads it.
 from __future__ import annotations
 
 from collections import Counter
+from collections.abc import Iterable
 from dataclasses import dataclass
 import math
 import statistics
@@ -1163,7 +1164,8 @@ WHERE sh.player_id IS NULL
 
 
 def check_hit_registration(db, *, match_id: str | None, half: int | None,
-                           floor_pct: float = 98.0, min_clean: int = 50) -> dict:
+                           floor_pct: float = 98.0, min_clean: int = 50,
+                           shielded: Iterable[tuple[str, float, float]] = ()) -> dict:
     """Did the server's own clean trace hits on live enemies turn into damage?
 
     The 2026-09 hitreg investigation (HITREG_PHASE2_REMEASURE_20260918.md)
@@ -1187,6 +1189,10 @@ def check_hit_registration(db, *, match_id: str | None, half: int | None,
     Not exercised when the run carries no target state at all (shot detail
     off for this match type -- pass --shot-detail 1) or too few clean hits
     to judge; unscoped calls skip, same as check_shot_events.
+
+    `shielded` is (name, start, end) in game time for bots a scenario had in god
+    mode. Hits on that bot in that window cannot do damage and are left out, with
+    or without a damage row; the detail says how many. Every other hit counts.
     """
     if match_id is None:
         return {"code": "hit_registration", "status": "not_exercised", "clean": 0,
@@ -1216,26 +1222,38 @@ def check_hit_registration(db, *, match_id: str | None, half: int | None,
                 "no shot row carries target state -- ktp_stats_shot_detail was "
                 "off for this match (pass --shot-detail 1), so registration "
                 "cannot be judged this run."}
+    # A name two players share matches nobody. The marker's clock has two decimals, hence the 0.01.
+    behind_shield = " OR ".join(
+        f"(s.game_time BETWEEN {start - 0.01:.3f} AND {end + 0.01:.3f} AND s.tgt_player_id = "
+        f"(SELECT CASE WHEN COUNT(*) = 1 THEN MIN(p.playerId) END FROM hlstats_Players p "
+        f"WHERE p.lastName = {_sql_literal(name)}))"
+        for name, start, end in shielded) or "0"
     out = db.sql(f"""
-SELECT COUNT(*) AS clean_hits,
-       COALESCE(SUM(EXISTS (
+SELECT COALESCE(SUM(1 - shielded), 0) AS clean_hits,
+       COALESCE(SUM(registered * (1 - shielded)), 0) AS registered,
+       COALESCE(SUM(shielded), 0) AS shielded_hits
+FROM (
+SELECT EXISTS (
            SELECT 1 FROM ktp_damage_events d
            WHERE d.match_id = s.match_id AND d.attacker_id = s.player_id
              AND d.victim_id = s.tgt_player_id
-             AND d.game_time BETWEEN s.game_time - 0.30 AND s.game_time + 0.30)), 0) AS registered
+             AND d.game_time BETWEEN s.game_time - 0.30 AND s.game_time + 0.30) AS registered,
+       COALESCE({behind_shield}, 0) AS shielded
 FROM ktp_shot_events s
 WHERE {scoped_s}
   AND s.tgt_dead = 0 AND s.tgt_player_id IS NOT NULL
   AND s.tgt_team <> s.shooter_team AND (COALESCE(s.trace_flags, 0) & 15) = 0
+) hits
 """).strip().splitlines()
-    clean, registered = (int(v) for v in out[1].split("\t")[:2]) if len(out) >= 2 else (0, 0)
+    clean, registered, skipped = (int(v) for v in out[1].split("\t")) if len(out) >= 2 else (0, 0, 0)
+    left_out = f"; {skipped} hit(s) on a scenario's shielded bot left out" if skipped else ""
     if clean < min_clean:
         return {"code": "hit_registration", "status": "not_exercised", "clean": clean,
                 "registered": registered, "detail":
                 f"{clean} clean live-enemy hit(s) in the match, under the "
                 f"{min_clean} needed to judge a rate; {detail_rows} target-state "
                 f"row(s) present. A longer --play-seconds gives the bots more "
-                f"shots at each other."}
+                f"shots at each other{left_out}."}
     pct = 100.0 * registered / clean
     if pct < floor_pct:
         return {"code": "hit_registration", "status": "pipeline", "clean": clean,
@@ -1245,10 +1263,10 @@ WHERE {scoped_s}
                 f"within 300 ms; floor is {floor_pct:.0f}% (production measures "
                 f"99.9%). The server's own trace says the bullet hit a live "
                 f"enemy and no damage followed -- a hit-registration or "
-                f"damage-pipeline defect, not play style."}
+                f"damage-pipeline defect, not play style{left_out}."}
     return {"code": "hit_registration", "status": "ok", "clean": clean,
             "registered": registered, "detail":
-            f"{registered}/{clean} clean live-enemy hits registered ({pct:.1f}%)"}
+            f"{registered}/{clean} clean live-enemy hits registered ({pct:.1f}%){left_out}"}
 
 
 SCHEMA26_SHOT_COLUMNS = ("hitgroup", "rw_flags", "rw_depth", "rw_want")
