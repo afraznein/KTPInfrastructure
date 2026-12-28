@@ -118,7 +118,7 @@ def test_a_player_reads_the_same_invite_count_as_the_captain(client, sdb, cfg):
 def test_the_board_says_when_a_checked_in_team_is_not_all_here(client, desk):  # noqa: F811
     desk.add("SELECT id, name, tag, checked_in_at, registered_by, approved_at FROM lan_teams WHERE",
              [{"id": 3, "name": "Tourist", "tag": "", "checked_in_at": "2027-06-12 18:00:00"}])
-    desk.add("SELECT id, display_name, is_captain, checked_in_at FROM lan_players WHERE team_id",
+    desk.add("SELECT id, display_name, is_captain, is_sub, checked_in_at FROM lan_players WHERE team_id",
              [{"id": 7, "display_name": "rifle", "is_captain": 1, "checked_in_at": "2027-06-12 18:00:00"},
               {"id": 8, "display_name": "bar", "is_captain": 0, "checked_in_at": None}])
     desk.add("SELECT checked_in_at FROM lan_players WHERE id", {"checked_in_at": "2027-06-12 18:00:00"})
