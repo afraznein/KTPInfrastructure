@@ -387,6 +387,9 @@ class PinnedToSource(unittest.TestCase):
         self.assertEqual(m["performance_weighting"]["strength"], PF.DEFAULT_STRENGTH)
         self.assertFalse(m["performance_weighting"]["enabled"])
 
+    def test_performance_weighting_reports_what_the_run_did(self):
+        self.assertTrue(build(performance_enabled=True)["mmr"]["performance_weighting"]["enabled"])
+
     def test_display_scale_matches_the_dto(self):
         d = build()["ktpr_v2"]["display"]
         self.assertEqual((d["floor"], d["center"], d["scale"]), (50, 100, 15))
