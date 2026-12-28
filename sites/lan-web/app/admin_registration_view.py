@@ -37,7 +37,8 @@ def back_url(base: str, form=None, anchor: str = "") -> str:
 
 
 def waiting(t: dict) -> bool:
-    return bool(t.get("registered_by")) and not t.get("approved_at")
+    """Registered and undecided: a refused team has had its answer."""
+    return bool(t.get("registered_by")) and not t.get("approved_at") and t.get("refused") is None
 
 
 def flags(t: dict, history: dict) -> list[str]:
@@ -59,11 +60,14 @@ def flags(t: dict, history: dict) -> list[str]:
 
 def groups(teams: list[dict]) -> dict:
     """Waiting teams first (oldest first, as the query sorts them), then approved,
-    then staff-added. Renames asked for on a team not waiting are queued too."""
-    out = {"waiting": [], "approved": [], "staff": [], "renames": []}
+    staff-added and refused. Renames asked for on a team not waiting are queued too."""
+    out = {"waiting": [], "approved": [], "staff": [], "refused": [], "renames": []}
     for t in teams:
         if waiting(t):
             out["waiting"].append(t)
+            continue
+        if t.get("refused") is not None:
+            out["refused"].append(t)
             continue
         out["approved" if t.get("registered_by") else "staff"].append(t)
         if t.get("pending_name") is not None:
@@ -75,8 +79,9 @@ def counts(teams: list[dict]) -> dict:
     w = sum(1 for t in teams if waiting(t))
     a = sum(1 for t in teams if t.get("registered_by") and t.get("approved_at"))
     b = sum(1 for t in teams if waiting(t) and t.get("sent_back"))
-    return {"teams": len(teams), "waiting": w, "approved": a, "staff": len(teams) - w - a,
-            "sent_back": b}
+    r = sum(1 for t in teams if t.get("refused") is not None)
+    return {"teams": len(teams), "waiting": w, "approved": a, "staff": len(teams) - w - a - r,
+            "sent_back": b, "refused": r}
 
 
 def when(v) -> str:
@@ -143,10 +148,9 @@ def pick(teams: list[dict], q: str = "", show: str = "all") -> list[dict]:
     q = " ".join((q or "").split()).casefold()[:80]
     out = []
     for t in teams:
-        pending = bool(t.get("registered_by")) and not t.get("approved_at")
-        if show == "pending" and not pending:
+        if show == "pending" and not waiting(t):
             continue
-        if show == "approved" and pending:
+        if show == "approved" and t.get("registered_by") and not t.get("approved_at"):
             continue
         if show == "unpaid" and not (t.get("fee") or {}).get("unpaid"):
             continue

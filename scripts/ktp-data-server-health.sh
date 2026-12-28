@@ -206,6 +206,13 @@ PRECACHE_REPORT_GLOB="${PRECACHE_REPORT_GLOB:-/var/log/ktp-precache-audit-*.md}"
 # missed Sunday -- 14d before the next one -- does.
 PRECACHE_STALE_SEC="${PRECACHE_STALE_SEC:-691200}"
 
+# A timer named ktp-<name>-report writes one report-<YYYY-MM-DD>.txt a day into its state
+# directory, the morning after the day it covers. This is how long after a day began its report must
+# exist: at the default, by 08:00 the next morning.
+DAILY_REPORT_UNIT_DIR="${DAILY_REPORT_UNIT_DIR:-/etc/systemd/system}"
+DAILY_REPORT_STATE_ROOT="${DAILY_REPORT_STATE_ROOT:-/var/lib}"
+DAILY_REPORT_DUE_SEC="${DAILY_REPORT_DUE_SEC:-115200}"
+
 BANLIST_FILE="/home/dod/distribute/addons/ktpamx/configs/ktp_ac_bans.ini"
 BANLIST_UNIT="ktp-render-banlist.service"
 BANLIST_STALE_SEC=900
@@ -848,6 +855,39 @@ precache_freshness() {  # $1 = report glob, $2 = max age seconds, $3 = now epoch
 # <<< ktp-precache-freshness
 precache_item="$(precache_freshness "$PRECACHE_REPORT_GLOB" "$PRECACHE_STALE_SEC" "$(date +%s)")"
 if [ -n "$precache_item" ]; then down+=("$precache_item"); fi
+
+# >>> ktp-daily-reports -- extracted verbatim by tests/unit/test_health_daily_reports.py
+# daily_report_rows <now-epoch> -> `key<TAB>detail` per missing report, nothing when fine.
+# Judged by the day in the newest file's name, never by the unit or the mtime: a stopped timer and
+# a hung run both look fine, and a report rerun for an old day has a fresh mtime.
+daily_report_rows() {
+    local now=$1 timer name dir f day newest due today eastern="EST5EDT,M3.2.0,M11.1.0"
+    due=$(TZ=$eastern date -d "@$(( now - DAILY_REPORT_DUE_SEC ))" +%F)
+    today=$(TZ=$eastern date -d "@$now" +%F)
+    for timer in "$DAILY_REPORT_UNIT_DIR"/ktp-*-report.timer; do
+        [ -f "$timer" ] || continue
+        name=${timer##*/}; name=${name%.timer}
+        dir="$DAILY_REPORT_STATE_ROOT/$name"
+        newest=""
+        for f in "$dir"/report-????-??-??.txt; do
+            [ -s "$f" ] || continue
+            day=${f##*/report-}; day=${day%.txt}
+            # A day that has not come yet would hide every gap before it.
+            if [[ "$day" > "$newest" && ! "$day" > "$today" ]]; then newest=$day; fi
+        done
+        if [[ "$newest" < "$due" ]]; then
+            # Fixed token, never the date: the report is a set-diff.
+            printf 'daily-report:%s=missing\tno report for %s in %s; the newest is for %s\n' \
+                "$name" "$due" "$dir" "${newest:-no day at all}"
+        fi
+    done
+    return 0
+}
+# <<< ktp-daily-reports
+while IFS=$'\t' read -r report_key report_note; do
+    [ -n "$report_key" ] || continue
+    down+=("$report_key"); detail[$report_key]="$report_note"
+done <<< "$(daily_report_rows "$(date +%s)")"
 
 # >>> ktp-run-record-age — extracted verbatim by tests/unit/test_health_run_record_age.py
 # Units wrapped by ktp-run-record.sh write runs/<UTC>.txt, or runs/last-ok.txt, only

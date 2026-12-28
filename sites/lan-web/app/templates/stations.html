@@ -2,9 +2,6 @@
 {% set public_page = "_stations_public.html" %}
 {% block title %}Servers · {{ edition_name() }} · WSDoD{% endblock %}
 {% block staff_tools %}
-  {% set n_live = stations|selectattr('status', 'equalto', 'live')|list|length %}
-  {% set n_idle = stations|selectattr('status', 'equalto', 'idle')|list|length %}
-  {% set n_done = stations|length - n_live - n_idle %}
   <section class="chapter">
     <header class="chapter-head">
       <h1 class="chapter-title">Servers</h1>
@@ -12,13 +9,20 @@
     <div class="chapter-body">
       {% if echo and echo.error %}<p role="alert" class="ev-result ev-result--stay ev-result--error"><strong>Not saved.</strong> {{ echo.error }}</p>{% endif %}
       <p class="ev-state-line">
-        {%- if stations %}{{ stations|length }} server{{ '' if stations|length == 1 else 's' }}. {{ n_live }} live, {{ n_idle }} idle{% if n_done %}, {{ n_done }} done{% endif %}.
+        {%- if stations %}{{ stations|length }} server{{ '' if stations|length == 1 else 's' }}. {% for st in statuses if n_by_status[st] or st in ('live', 'idle') %}{{ n_by_status[st] }} {{ st }}{{ ', ' if not loop.last }}{% endfor %}.
         {%- else %}No servers yet. Add the first one below.{% endif %}</p>
+      <p class="ev-state-line">Matches can only be given a server on this list. Set one to down and it is no longer offered.{% if not stations %} Until one is listed, matches use the edition's server count.{% endif %}</p>
+      {% if stranded %}
+      <div role="alert" class="ev-result ev-result--stay ev-result--error" id="stranded">
+        <strong>These matches need another server:</strong>
+        <ul>{% for x in stranded %}<li><a href="{{ url_for(x.page) }}#{{ x.anchor }}">{{ x.what }}</a>. Server {{ x.server }} {{ x.why }}.</li>{% endfor %}</ul>
+      </div>
+      {% endif %}
 
       {% for s in stations %}
       <form method="post" action="{{ url_for('station_edit') }}" class="sv-row" id="server-{{ s.id }}">
         <input type="hidden" name="station_id" value="{{ s.id }}">
-        <h2 class="sv-name">{{ s.label }}</h2>
+        <h2 class="sv-name">{{ s.label }}{% if s.label|trim|lower != 'server ' ~ s.number %} <span class="sv-connect">Server {{ s.number }} on matches</span>{% endif %}</h2>
         <div class="sv-now">
           <div class="field">
             <label for="sv-status-{{ s.id }}">Status</label>

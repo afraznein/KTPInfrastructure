@@ -45,6 +45,7 @@ def reg_db(audit_db):  # noqa: F811
         ("FROM lan_teams t WHERE t.edition=%s ORDER BY t.registered_at", TEAMS),
         ("FROM lan_invites i WHERE i.edition=%s", INVITES),
         ("action='team_unapprove'", [{"target": "team:3"}]),
+        ("action IN ('team_refuse','team_unapprove')", []),
         ("SUM(accepted_rules_at IS NOT NULL)", {"n": 19, "rules": 15}),
         ("FROM lan_free_agents WHERE edition", {"n": 3}),
     ]

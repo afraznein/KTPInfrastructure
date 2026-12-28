@@ -7,9 +7,9 @@ should hash + verify against expected SHA256s during session collection.
 
 Three sources combined:
   1. .res files on the source server (maps/*.res — custom community map assets)
-  2. KTPFileChecker ktp_file.ini (the engine consistency-check list the plugin
-     actually loads: player models, player sounds — assets NOT referenced by
-     any .res because they ship with stock DoD)
+  2. ktp_file.ini from KTPDoDServerConfig (the engine consistency-check list
+     KTPFileChecker loads: player models, player sounds, skyboxes — mostly assets
+     NOT referenced by any .res because they ship with stock DoD)
   3. Explicit additions (user policy: every stock held (p_) and world (w_)
      weapon model the game binaries load, the lowered/sprint _l set included,
      + grenade viewmodels at severity "review")
@@ -424,8 +424,13 @@ def parse_res_files(ssh, dod_path):
     return references, len(res_files)
 
 
+# The fleet's list, in a KTPDoDServerConfig checkout beside this repo.
+DEFAULT_FILELIST = (Path(__file__).resolve().parent.parent.parent / "KTPDoDServerConfig" /
+                    "serverfiles/dod/addons/ktpamx/configs/ktp_file.ini")
+
+
 def parse_filelist_ini(filelist_path):
-    """Parse local KTPFileChecker ktp_file.ini (or legacy filelist.ini).
+    """Parse a local ktp_file.ini, the list KTPFileChecker loads (or legacy filelist.ini).
     Handles both bare `player/...` and prefixed `sound/player/...` sound paths.
     Drop excluded patterns."""
     paths = []
@@ -1156,9 +1161,9 @@ def main():
                     default="/home/dodserver/dod-27015/serverfiles/dod",
                     help="dod/ directory on the source server")
     ap.add_argument("--filelist",
-                    default=str(Path(__file__).resolve().parent.parent.parent /
-                                "KTPFileChecker" / "ktp_file.ini"),
-                    help="Local path to KTPFileChecker ktp_file.ini (the list the plugin loads)")
+                    default=str(DEFAULT_FILELIST),
+                    help="Local path to the fleet's ktp_file.ini, from KTPDoDServerConfig "
+                         "(the list KTPFileChecker loads)")
     ap.add_argument("--out", default="game_files_manifest.json",
                     help="Output JSON path (default: ./game_files_manifest.json)")
     ap.add_argument("--stock-paths", default=str(STOCK_PATHS_FILE),

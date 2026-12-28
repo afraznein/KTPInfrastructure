@@ -4,12 +4,11 @@
 {% set public_heading = "" %}
 {% block title %}Check-in · {{ edition_name() }} · WSDoD{% endblock %}
 {% block staff_tools %}
-  {% set ns = namespace(players=0, here=0, full=0) %}
+  {% set ns = namespace(players=0, here=0) %}
   {% for t in teams %}
     {% set ns.players = ns.players + t.total %}{% set ns.here = ns.here + t.present %}
-    {% if t.total and t.present == t.total %}{% set ns.full = ns.full + 1 %}{% endif %}
   {% endfor %}
-  {% set teams_in = teams|selectattr('checked_in_at')|list|length %}
+  {% set teams_in = teams|selectattr('is_in')|list|length %}
   <section class="chapter">
     <header class="chapter-head">
       <h1 class="chapter-title">Check-in</h1>
@@ -23,7 +22,7 @@
 
       <div class="ev-state" id="desk">
         {% if checkin_open %}
-        <p class="ev-state-line">Open. {{ ns.here }} of {{ ns.players }} players here, {{ ns.full }} of {{ teams|length }} teams complete.</p>
+        <p class="ev-state-line">Open. {{ ns.here }} of {{ ns.players }} players here, {{ teams_in }} of {{ teams|length }} teams checked in.</p>
         <form method="post" action="{{ url_for('checkin_close') }}"
               data-confirm="Close check-in? Players can no longer check themselves in.">
           <button type="submit" class="btn btn--outline btn--sm">Close check-in</button>
@@ -38,12 +37,19 @@
       </div>
 
       <h2 class="ev-h2">Who is here</h2>
-      <p class="ev-hint">Press a name to check that player in. Press a ticked name to take them off. Teams with everyone in are folded.</p>
+      <p class="ev-hint">Press a name to check that player in. Press a ticked name to take them off. Teams with everyone in are folded. A team is checked in once every player who is not a substitute is here, or its captain confirms it.</p>
       {% for t in teams %}
       <details class="ci-team" id="team-{{ t.id }}"{% if not (t.total and t.present == t.total) %} open{% endif %}>
         <summary><span class="ci-team-name">{{ t.name }}{% if t.tag %} · {{ t.tag }}{% endif %}</span>
           {%- if t.waiting %} <span class="u-fs12 u-alert">not approved yet</span>{% endif %}
-          <span class="ci-count">{{ t.present }} of {{ t.total }}{% if t.checked_in_at %}, team confirmed{% endif %}</span></summary>
+          <span class="ci-count">{{ t.present }} of {{ t.total }}{% if t.is_in %}, checked in{% if t.checked_in_at %} by its captain{% endif %}{% endif %}</span></summary>
+        {% if t.present < t.total %}
+        <form method="post" action="{{ url_for('checkin_staff_team') }}" class="ev-row"
+              data-confirm="Check in the {{ t.total - t.present }} of {{ t.name }} not ticked yet?">
+          <input type="hidden" name="team_id" value="{{ t.id }}">
+          <button type="submit" class="btn btn--outline btn--sm" aria-label="Whole team is here: {{ t.name }}">Whole team is here</button>
+        </form>
+        {% endif %}
         <div class="ci-desk">
           {%- for p in t.roster %}
           <form method="post" action="{{ url_for('checkin_staff') }}"
@@ -52,7 +58,7 @@
             {% if p.checked_in_at %}<input type="hidden" name="undo" value="1">{% endif %}
             <button type="submit" class="ci-name{{ ' is-in' if p.checked_in_at }}"
                     aria-label="{{ ('Undo check-in for ' if p.checked_in_at else 'Check in ') ~ p.display_name }}">
-              {{ '✓ ' if p.checked_in_at }}{{ p.display_name }}{% if p.is_captain %} (captain){% endif %}</button>
+              {{ '✓ ' if p.checked_in_at }}{{ p.display_name }}{% if p.is_captain %} (captain){% elif p.is_sub %} (sub){% endif %}</button>
           </form>
           {%- else %}
           <p class="ev-empty">No players on this roster.</p>

@@ -272,10 +272,10 @@ def roster_used(team_id) -> int:
 
 
 def sent_back_sql(t: str = "t") -> str:
-    """True for a registration staff sent back and have not approved again: it
-    holds no place under the cap until they do."""
+    """True for a registration staff sent back or refused and have not approved
+    since: it holds no place under the cap until they do."""
     return (f"({t}.registered_by IS NOT NULL AND {t}.approved_at IS NULL AND EXISTS ("
-            "SELECT 1 FROM lan_admin_audit a WHERE a.action='team_unapprove' "
+            "SELECT 1 FROM lan_admin_audit a WHERE a.action IN ('team_unapprove','team_refuse') "
             f"AND a.target=CONCAT('team:', {t}.id)))")
 
 
@@ -356,6 +356,33 @@ def is_sent_back(team_id) -> bool:
     return db.query_one(
         f"SELECT t.id FROM lan_teams t WHERE t.id=%s AND t.edition=%s AND {sent_back_sql()}",
         (team_id, settings.edition)) is not None
+
+
+def refusals(team_ids) -> dict[int, str]:
+    """{team id: staff's reason} for each of these unapproved teams whose newest
+    decision is a refusal. Pass only teams that are not approved."""
+    ids = [int(i) for i in team_ids]
+    if not ids:
+        return {}
+    out = {}
+    for r in db.query_all(
+            "SELECT target, action, new_value FROM lan_admin_audit "
+            "WHERE action IN ('team_refuse','team_unapprove') "
+            f"AND target IN ({','.join(['%s'] * len(ids))}) ORDER BY id",
+            tuple(f"team:{i}" for i in ids)):
+        tid = int(r["target"].split(":", 1)[1])
+        out.pop(tid, None)
+        if r["action"] == "team_refuse":
+            out[tid] = (r["new_value"] or "").removeprefix("refused: ")
+    return out
+
+
+def mark_refused(teams: list[dict]) -> list[dict]:
+    """Set t["refused"]: staff's reason for a refused registration, None for any other team."""
+    why = refusals([t["id"] for t in teams if t.get("registered_by") and not t.get("approved_at")])
+    for t in teams:
+        t["refused"] = why.get(t["id"])
+    return teams
 
 
 def seats() -> dict:
@@ -490,7 +517,7 @@ def admin_teams() -> list[dict]:
     for t in rows:
         t["players"] = players(t["id"])
         t["invites"] = pending_invites(t["id"])
-    return rows
+    return mark_refused(rows)
 
 
 # ── export ───────────────────────────────────────────────────────────────
@@ -514,7 +541,8 @@ def export_csv(teams: list[dict], marks: dict | None = None) -> str:
     w = csv.writer(buf, lineterminator="\n")
     w.writerow(EXPORT_HEADER)
     for t in teams:
-        tstat = "approved" if (t["approved_at"] or not t["registered_by"]) else "pending"
+        tstat = ("approved" if (t["approved_at"] or not t["registered_by"]) else
+                 "pending" if t.get("refused") is None else "refused")
         base = [settings.edition, t["name"], t["tag"], tstat]
         team_times = [t.get("registered_at"), t.get("approved_at"), t.get("approved_by")]
         for p in t["players"]:

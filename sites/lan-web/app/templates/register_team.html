@@ -11,6 +11,8 @@
   <p class="lede">
     {% if not team.registered_by %}Added by staff.
     {% elif team.approved_at %}<span class="pill ok">approved</span> Staff approved this team. It is listed on the public teams page.
+    {% elif team.refused is not none %}<span class="pill warn">not accepted</span> Staff did not accept this team, so it is not listed and holds no place.
+      Their reason: <b>{{ team.refused }}</b> If this can be put right, talk to staff: they can still approve it.
     {% else %}<span class="pill warn">awaiting approval</span> Staff review each registration before it is listed.
       This page changes to <b>approved</b> when they do.{% endif %}
   </p>
