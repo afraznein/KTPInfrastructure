@@ -91,6 +91,18 @@
         </form>
       </details>
 {% endmacro %}
+{% macro refuse(t) %}
+      <details class="reg-sendback">
+        <summary>Refuse…</summary>
+        <form method="post" action="{{ url_for('admin_registration_refuse') }}" class="reg-row"
+              data-confirm="Refuse {{ t.name }}? The captain is told your reason and the team holds no place. You can still approve it later.">
+          <input type="hidden" name="team_id" value="{{ t.id }}">{{ keep() }}
+          <label class="reg-grow">Reason, sent to the captain
+            <input name="reason" required maxlength="{{ reason_max }}"></label>
+          <button type="submit" class="btn btn--outline btn--sm">Refuse {{ t.name }}</button>
+        </form>
+      </details>
+{% endmacro %}
 {% macro decided(t) %}
       <details class="reg-team" id="team-{{ t.id }}"{% if opened == t.id %} open{% endif %}>
         <summary><span class="reg-name">{{ t.name }}</span>{% if t.tag %} <span class="reg-faint">[{{ t.tag }}]</span>{% endif %}
@@ -99,7 +111,17 @@
         {% if t.registered_at %}<p class="reg-meta">registered {{ when(t.registered_at) }} by {{ who(t.registered_by) }}</p>{% endif %}
         {{ roster(t) }}
         {{ edit_roster(t) }}
-        {% if t.registered_by %}{{ sendback(t) }}{% endif %}
+        {% if t.refused is not none %}
+        <p class="reg-meta">Refused: {{ t.refused }}</p>
+        {% if field_full %}
+        <p class="reg-error">The field is full, so {{ t.name }} cannot be approved until a place frees up or the team cap is raised.</p>
+        {% else %}
+        <form method="post" action="{{ url_for('admin_registration_approve') }}" class="reg-approve">
+          <input type="hidden" name="team_id" value="{{ t.id }}"><input type="hidden" name="approve" value="1">{{ keep() }}
+          <button type="submit" class="btn btn--outline btn--sm">Approve {{ t.name }} after all</button>
+        </form>
+        {% endif %}
+        {% elif t.registered_by %}{{ sendback(t) }}{% endif %}
       </details>
 {% endmacro %}
   <section class="chapter">
@@ -108,7 +130,7 @@
     </header>
     <div class="chapter-body">
       <p class="reg-status">{% if reg.open %}Open, {{ 'closes ' ~ when(reg.closes_at) if reg.closes_at else 'no close date' }}.{% else %}Closed: {{ reg.reason or 'registration is not open.' }}{% endif %}
-        {{ counts.teams }} team{{ '' if counts.teams == 1 else 's' }} ({{ counts.approved }} approved, {{ counts.waiting }} waiting{% if counts.sent_back %}, {{ counts.sent_back }} of them sent back{% endif %}{% if counts.staff %}, {{ counts.staff }} added by staff{% endif %}),
+        {{ counts.teams }} team{{ '' if counts.teams == 1 else 's' }} ({{ counts.approved }} approved, {{ counts.waiting }} waiting{% if counts.sent_back %}, {{ counts.sent_back }} of them sent back{% endif %}{% if counts.refused %}, {{ counts.refused }} refused{% endif %}{% if counts.staff %}, {{ counts.staff }} added by staff{% endif %}),
         {% if reg.team_cap %}{{ places }} of {{ reg.team_cap }} places taken{% if counts.sent_back %} (a team sent back holds no place){% endif %}{% if field_full %}, full{% endif %},{% endif %}
         {{ seats.taken }} confirmed players of {{ seats.total }} seats{% if seats.full %}, full{% endif %}{% if invited %}, {{ invited }} invite{{ '' if invited == 1 else 's' }} not yet accepted{% endif %}.
         {% if fee_on %}Entry fee {{ reg.entry_fee }}: <strong>{{ fee.paid }}</strong> paid, <strong>{{ fee.unpaid }}</strong> not paid.{% endif %}</p>
@@ -143,6 +165,7 @@
         {% if t.pending_name is not none %}{{ rename(t) }}{% endif %}
         {{ roster(t) }}
         {{ edit_roster(t) }}
+        {{ refuse(t) }}
         {% if t.sent_back and field_full %}
         <p class="reg-error" id="full-{{ t.id }}">The field is full, so {{ t.name }} cannot be approved until a place frees up or the team cap is raised.</p>
         {% else %}
@@ -184,13 +207,18 @@
       {% for t in groups.staff %}{{ decided(t) }}{% endfor %}
       {% endif %}
 
+      {% if groups.refused %}
+      <h2 id="refused">Refused ({{ groups.refused|length }})</h2>
+      {% for t in groups.refused %}{{ decided(t) }}{% endfor %}
+      {% endif %}
+
       <details class="reg-how">
         <summary>How this page works</summary>
         <p>Master staff set the terms, and the event's dates and venue, on
           {% if is_master %}<a href="{{ url_for('admin_terms') }}">Edition and terms</a>{% else %}the Edition and terms page{% endif %};
           the server's environment settings are only the defaults. The roster maximum is {{ reg.roster_max }} (subs included),
           the team cap {{ reg.team_cap or 'not set' }}{% if fee_on %}, the entry fee {{ reg.entry_fee }}{% endif %}.
-          A registered team is public only once approved. Approvals, new links, removals and paid marks go in the
+          A registered team is public only once approved. Approvals, refusals, new links, removals and paid marks go in the
           <a href="{{ url_for('admin_audit_log') }}">Staff log</a>.</p>
         {% if fee_on %}<p>Paid is a flag staff set by hand once a fee is received off-site; no payment details are kept here.</p>
         {% else %}<p>Paid marks appear once an entry fee is saved on Edition and terms.</p>{% endif %}

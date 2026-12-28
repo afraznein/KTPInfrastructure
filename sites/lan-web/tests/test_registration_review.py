@@ -13,7 +13,7 @@ from test_team_registration import (ADMIN, CAPTAIN, OTHER, STEAM_C, cfg, post, r
 
 TEMPLATE = Path(__file__).resolve().parent.parent / "app" / "templates" / "admin_registration.html"
 ACTIONS = {"admin_registration_approve", "admin_registration_rename", "admin_player_paid",
-           "admin_invite_resend", "admin_invite_remove"}
+           "admin_invite_resend", "admin_invite_remove", "admin_registration_refuse"}
 
 
 @pytest.fixture
@@ -98,7 +98,7 @@ def test_approved_teams_are_closed_rows(client, two):
                      page(client, open=str(two["Bravo"])))
 
 
-def test_the_form_actions_are_the_same_five(client, sdb, two, cfg):
+def test_the_form_actions_are_the_known_ones(client, sdb, two, cfg):
     cfg(entry_fee="$40")
     sign_in(client, CAPTAIN, "cap")
     post(client, "/register/invite", label="rifle")
@@ -107,7 +107,7 @@ def test_the_form_actions_are_the_same_five(client, sdb, two, cfg):
     found = actions(page(client))
     names = {"approve": "admin_registration_approve", "rename": "admin_registration_rename",
              "paid": "admin_player_paid", "invite/resend": "admin_invite_resend",
-             "invite/remove": "admin_invite_remove"}
+             "invite/remove": "admin_invite_remove", "refuse": "admin_registration_refuse"}
     assert {names[a] for a in found} == ACTIONS
 
 

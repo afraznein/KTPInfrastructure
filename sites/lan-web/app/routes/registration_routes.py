@@ -97,6 +97,8 @@ def _captain_page(request: Request, me: int, error: str = "", form: dict | None 
         # A rostered player's page edits the roster, so "open" means the roster window.
         ctx["reg"] = {**ctx["reg"], **reg.roster_status()}
         ctx["team"] = reg.team(mine["team_id"])
+        if ctx["team"]:
+            reg.mark_refused([ctx["team"]])
         ctx["players"] = reg.players(mine["team_id"])
         ctx["short"] = reg.short_of(len(ctx["players"]))
         waiting = reg.pending_invites(mine["team_id"])
@@ -661,7 +663,7 @@ async def admin_registration_approve(request: Request):
     def full():
         return _back(request, f, f"Not done: the field is full ({reg.team_count()} of "
                                  f"{reg.terms().team_cap} places taken), and {t['name']} was sent "
-                                 "back, so it holds no place. Approve it once a place frees up, "
+                                 "back or refused, so it holds no place. Approve it once a place frees up, "
                                  "or raise the team cap first.", False, here)
 
     if approve:
@@ -699,6 +701,42 @@ async def admin_registration_approve(request: Request):
         said = (f"Sent {t['name']} back to waiting. The captain was told your reason." if told else
                 f"Sent {t['name']} back to waiting. The captain could not be told on Discord.")
     return _back(request, f, said, True, here)
+
+
+@router.post("/admin/registration/refuse", name="admin_registration_refuse")
+async def admin_registration_refuse(request: Request):
+    """Staff: say no to a waiting team. The team and its roster stay, holding no
+    place, and approving it later still works."""
+    auth.require_admin(request)
+    f = await request.form()
+    tid = parse.as_int(f.get("team_id"))
+    t = reg.team(tid) if tid is not None else None
+    if not t or not t["registered_by"]:
+        raise HTTPException(400, "No such registered team in this edition.")
+    here = f"team-{tid}"
+    if t["approved_at"]:
+        return _back(request, f, f"Not done: {t['name']} is already approved. "
+                                 "Send it back first if that was a mistake.", False, here)
+    if tid in reg.refusals([tid]):
+        return _back(request, f, f"Not done: {t['name']} was already refused.", False, here)
+    why = common.clean_text(f.get("reason"), admin_registration_view.REASON_MAX)
+    if not why:
+        return _back(request, f, f"Not done: say why {t['name']} is refused; the captain is told.",
+                     False, here)
+    # The row is the refusal, so it is written only while the team is still waiting.
+    db.execute_all([admin_audit.guarded_stmt_request(
+        request, "team_refuse", f"team:{tid}", "pending", f"refused: {why}", table="lan_teams",
+        where="id=%s AND edition=%s AND approved_at IS NULL", where_params=(tid, settings.edition))])
+    if tid not in reg.refusals([tid]):
+        return _back(request, f, f"Not done: {t['name']} was approved a moment ago.", False, here)
+    told = await run_in_threadpool(
+        notify.notify_captains, [tid],
+        f"Staff did not accept **{notify.md(t['name'])}** for {config.edition_name(settings)}. "
+        f"They gave this reason: {notify.md(why)}\nThe team holds no place. If this can be put "
+        "right, talk to staff: they can still approve it.")
+    return _back(request, f, f"Refused {t['name']}. " + (
+        "The captain was told your reason." if told else
+        "The captain could not be told on Discord."), True, here)
 
 
 @router.post("/admin/registration/rename", name="admin_registration_rename")

@@ -5,8 +5,8 @@
 #
 # KTPHLStatsX's KTP delta is exactly three files — `hlstats.pl`,
 # `HLstats.plib`, `HLstats_EventHandlers.plib` — the only ones KTP modifies.
-# `deploy.ps1` says as much: it stages just those three into
-# `/opt/hlstatsx/scripts/` alongside whatever is already there.
+# A deploy installs just those three into `/opt/hlstatsx/scripts/` alongside
+# whatever is already there.
 #
 # That is correct for deployment and fatal for a test container, where nothing
 # is already there. `hlstats.pl` requires seven more files by absolute path
@@ -114,8 +114,7 @@ done
 # the daemon configured wrong?" costs a debugging session every time.
 #
 # Safe because printEvent only prints. It has no effect on what is recorded, and
-# this is a scratch tree that is never deployed — `deploy.ps1` stages three files
-# and this is not one of them. Recorded in PROVENANCE so a run is never quietly
+# this is a scratch tree that is never deployed. Recorded in PROVENANCE so a run is never quietly
 # using a modified daemon.
 #
 # Set LANE_B_NO_DIAGNOSTICS=1 to skip, if you want a byte-exact daemon.

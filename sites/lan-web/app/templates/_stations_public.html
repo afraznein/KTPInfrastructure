@@ -28,8 +28,9 @@
             <span class="stn-badge {{ s.status }}">{{ 'assigned' if s.match and s.status == 'idle' else s.status }}</span>
           </div>
           {# What staff typed wins; the match given this server fills an empty line. #}
-          <div class="stn-now {{ 'idle' if not (s.now_playing or s.match) }}">{{ s.now_playing or s.match or 'Idle — no match assigned' }}</div>
-          {% if logged_in %}
+          <div class="stn-now {{ 'idle' if not (s.now_playing or s.match) }}">{% if s.status == 'down' %}Out of use{% if s.match %}. {{ s.match }} is moving to another server{% endif %}{% else %}{{ s.now_playing or s.match or 'Idle — no match assigned' }}{% endif %}</div>
+          {% if s.status == 'down' and not is_admin %}
+          {% elif logged_in %}
             {% if s.connect %}<div class="stn-meta"><span class="lbl">connect</span> {{ s.connect }}</div>{% endif %}
             {% if is_admin and s.password %}<div class="stn-meta"><span class="lbl">password</span> {{ s.password }}</div>{% endif %}
           {% elif s.connect %}

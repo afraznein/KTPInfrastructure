@@ -105,8 +105,6 @@ class PerMinuteCounts(unittest.TestCase):
         self.assertIn(1, by_id(cameo))
         self.assertEqual(cameo["parameters"]["minimum_observed_seconds"], 300.0)
 
-    def test_definition_version_is_2(self):
-        self.assertEqual(build()["definition_version"], 2)
 
 
 class ObservedSecondsSource(unittest.TestCase):

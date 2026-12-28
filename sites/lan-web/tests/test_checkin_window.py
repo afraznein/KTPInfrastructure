@@ -38,7 +38,8 @@ def desk(client, fake_db, monkeypatch):
                 lambda p: [{"id": 3, "name": "Tourist", "tag": "TRS",
                             "checked_in_at": state["team_in"]}])
     fake_db.add("FROM lan_players WHERE team_id=%s",
-                lambda p: [{"display_name": "Cap", "is_captain": 1, "checked_in_at": state["me_in"]}])
+                lambda p: [{"display_name": "Cap", "is_captain": 1, "checked_in_at": state["me_in"]},
+                           *state.get("mates", [])])
     fake_db.add("FROM lan_players WHERE checked_in_at IS NOT NULL", [])
     monkeypatch.setattr(config, "settings", replace(config.settings, timezone="America/Denver"))
     fake_db.state = state
@@ -146,6 +147,7 @@ def test_receipt_time_follows_the_configured_zone(desk, monkeypatch):
 def test_a_checked_in_player_sees_when_and_no_second_button(client, desk):
     open_desk(desk)
     desk.state["me_in"] = datetime.datetime(2027, 6, 12, 0, 42)
+    desk.state["mates"] = [{"display_name": "Rifle", "is_captain": 0, "is_sub": 0, "checked_in_at": None}]
     sign_in(client, PLAYER)
     page = client.get("/checkin")
     assert "You checked in at 6:42 PM MDT on 11 Jun" in text(page)

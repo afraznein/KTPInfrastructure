@@ -13,7 +13,7 @@ from datetime import date
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import RedirectResponse, Response
 
-from .. import admin_audit, auth, common, db, event_field, parse, seeding
+from .. import admin_audit, auth, checkin, common, db, event_field, parse, seeding
 from ..config import edition
 from ..sheet import safe_cell
 from ..templating import templates
@@ -127,7 +127,7 @@ def checkin_page(request: Request):
                          params)
     for t in teams:
         roster = db.query_all(
-            "SELECT id, display_name, is_captain, checked_in_at FROM lan_players "
+            "SELECT id, display_name, is_captain, is_sub, checked_in_at FROM lan_players "
             "WHERE team_id=%s ORDER BY is_captain DESC, display_name",
             (t["id"],),
         )
@@ -136,6 +136,7 @@ def checkin_page(request: Request):
         t["checked_in"] = [p for p in roster if p["checked_in_at"]]
         t["present"] = len(t["checked_in"])
         t["total"] = len(roster)
+        t["is_in"] = checkin.roster_in(t, roster)
     ctx["teams"] = teams
     ctx["checkin_open"] = is_open()
     ctx["notice"] = (CLOSED if request.query_params.get("closed") else
@@ -147,7 +148,7 @@ def checkin_page(request: Request):
                             (ctx["ident"]["player_id"],))
     ctx["my_checkin"] = receipt_time(mine["checked_in_at"]) if mine and mine["checked_in_at"] else ""
     ctx["my_team"] = next((t for t in teams if ctx["ident"] and t["id"] == ctx["ident"]["team_id"]), None)
-    ctx["my_team_in"] = bool(ctx["my_team"] and ctx["my_team"]["checked_in_at"])
+    ctx["my_team_in"] = bool(ctx["my_team"] and ctx["my_team"]["is_in"])
     # Keeps the flat export list (and its query) out of the public page. The
     # board above is public by design, so this is tidiness, not confidentiality.
     ctx["draft_pool_on"] = ctx["is_admin"] and draft_pool_on()
@@ -269,6 +270,32 @@ async def checkin_staff(request: Request):
         "in" if undo else "out", "out" if undo else "in")])
     return common.done(request, "checkin", f"{'Took off' if undo else 'Checked in'} {name}"
                        f"{_team_tally(p.get('team_id'))}", at=at)
+
+
+@router.post("/admin/checkin/team", name="checkin_staff_team")
+async def checkin_staff_team(request: Request):
+    """Staff: everyone on this roster is here. Ticks each player not ticked yet, so a
+    player who turns out to be missing is taken off like any other."""
+    auth.require_admin(request)
+    tid = parse.as_int((await request.form()).get("team_id"))
+    t = db.query_one("SELECT id, name FROM lan_teams WHERE id=%s AND edition=%s",
+                     (tid, edition())) if tid is not None else None
+    if t is None:
+        raise HTTPException(400, "No such team in this edition.")
+    at = f"team-{tid}"
+    left = db.query_all("SELECT id, display_name FROM lan_players WHERE team_id=%s AND edition=%s "
+                        "AND checked_in_at IS NULL ORDER BY display_name", (tid, edition()))
+    if not left:
+        return common.done(request, "checkin", f"Everyone on {t['name']} was already checked in.", at=at)
+    now = _utc_now()
+    stmts = []
+    for p in left:
+        stmts += [("UPDATE lan_players SET checked_in_at=%s WHERE id=%s AND edition=%s "
+                   "AND checked_in_at IS NULL", (now, p["id"], edition())),
+                  admin_audit.stmt_request(request, "checkin_staff", f"player:{p['id']}", "out", "in")]
+    db.execute_all(stmts)
+    return common.done(request, "checkin", f"Checked in all of {t['name']}: "
+                       f"{common.listed([p['display_name'] or '?' for p in left])}.", at=at)
 
 
 @router.post("/admin/checkin/open", name="checkin_open")
