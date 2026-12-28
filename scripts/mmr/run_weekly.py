@@ -154,7 +154,7 @@ def performance_scores(key: str, bindings) -> dict:
         if not report:
             continue
         by_alias = PF.components_by_alias({"ratings": report.get("ratings")})
-        scores = PF.player_scores(by_alias)
+        scores = PF.player_scores(by_alias, PF.ktpr_blend())
         by_id = {alias_to_id[a]: z for a, z in scores.items()
                  if alias_to_id.get(a) is not None}
         if by_id:

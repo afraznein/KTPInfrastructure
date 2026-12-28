@@ -78,6 +78,28 @@ def test_match_reports_are_fetched_a_few_at_a_time(monkeypatch):
     assert sorted(sum(calls, [])) == sorted(b["game_match_id"] for b in bindings.values())
 
 
+def test_the_split_reads_only_the_components_the_rating_weights(monkeypatch):
+    pytest.importorskip("openskill")
+    import run_weekly as RW
+
+    def player(name, kast_f, multikill):
+        return {"name": name, "team": 1, "components":
+                {"swing": 115.0, "output": 100.0, "kast_f": kast_f, "multikill": multikill}}
+
+    ratings = {"ktpr_v2": {"status": "available",
+                           "display_scale": {"components": {"center": 100, "per_z": 15}},
+                           "players": [player("high", 130.0, 130.0), player("low", 70.0, 70.0)]}}
+
+    def fake_fetch(key, table, select, extra="", **_):
+        if table == "player":
+            return [{"id": 1, "alias": "high"}, {"id": 2, "alias": "low"}]
+        return [{"match_id": "gm1", "revision": 1, "ratings": ratings}]
+
+    monkeypatch.setattr(RW, "fetch", fake_fetch)
+    scores = RW.performance_scores("key", {7: {"game_match_id": "gm1"}})[7]
+    assert scores[1] == scores[2] != 0
+
+
 def test_report_chunks_are_sorted_and_cover_every_id():
     pytest.importorskip("openskill")
     import run_weekly as RW
