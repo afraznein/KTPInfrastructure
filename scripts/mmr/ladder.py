@@ -74,9 +74,10 @@ def metrics(preds, ys, bins=5):
 
 # ------------------------------------------------- confidence damping
 # At k matches of evidence a prediction keeps half its distance from 0.5 (the
-# same n/(n+k) shrinkage ktpr_season.py uses). 6 was fitted on nine matches; a
-# full season's holdout and walk-forward both score 2 better, and off worse.
-EVIDENCE_K = 2.0
+# same n/(n+k) shrinkage ktpr_season.py uses). Over a whole season 6 scores
+# better than 2 on every cut, by less than the sample can resolve; 2 is the
+# more confident of the two, so the tie goes to 6.
+EVIDENCE_K = 6.0
 
 
 def damped_probability(p, evidence, k=EVIDENCE_K):
