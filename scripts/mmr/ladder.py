@@ -123,13 +123,15 @@ class Elo:
         d = sum(self.r[p] for p in t1) / len(t1) - sum(self.r[p] for p in t2) / len(t2)
         return 1 / (1 + 10 ** (-d / 400))
 
-    def update(self, t1, t2, y):
+    def update(self, t1, t2, y, shares=None):
+        """`shares` splits each side's movement between team-mates, as in OpenSkill.update."""
         margin = y - self.predict(t1, t2)
+        share = (shares or {}).get
         for p in t1:
-            self.r[p] += self._k(p) * margin
+            self.r[p] += self._k(p) * margin * share(p, 1.0)
             self.games[p] += 1
         for p in t2:
-            self.r[p] -= self._k(p) * margin
+            self.r[p] -= self._k(p) * margin * share(p, 1.0)
             self.games[p] += 1
 
     def ratings(self):
