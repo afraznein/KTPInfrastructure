@@ -17,7 +17,7 @@ import os
 import re
 import sys
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 STATS = os.path.join(HERE, "lan-stats.json")
 PAGE = os.path.normpath(os.path.join(HERE, "..", "design", "prototype.html"))
 BLOCK = re.compile(r'(<script id="lan-data" type="application/json">)(.*?)(</script>)', re.S)

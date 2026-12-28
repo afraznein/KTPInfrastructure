@@ -12,6 +12,7 @@ tested, because an assertion that never fires is the same as no assertion.
 from __future__ import annotations
 
 import re
+import sqlite3
 
 import pytest
 
@@ -1261,7 +1262,7 @@ class HitRegDb(FakeDb):
 
     def sql(self, query):
         self.rate_query = query
-        return "clean_hits\tregistered\n%d\t%d\n" % (self._clean, self._registered)
+        return "clean_hits\tregistered\tshielded_hits\n%d\t%d\t0\n" % (self._clean, self._registered)
 
 
 def _hitreg(db, **kw):
@@ -1306,6 +1307,68 @@ def test_hit_registration_needs_enough_hits_to_judge_a_rate():
     v = _hitreg(HitRegDb(clean=30, registered=28))
     assert v["status"] == "not_exercised" and "under the 50" in v["detail"]
     assert _hitreg(HitRegDb(clean=30, registered=28), min_clean=20)["status"] == "pipeline"
+
+
+class HitRows(FakeDb):
+    """Runs the real rate query over rows: (victim, game_time, did damage land)."""
+
+    def __init__(self, hits, players=((1, "Shooter"), (2, "Shielded"), (3, "Other"))):
+        super().__init__()
+        self.con = sqlite3.connect(":memory:")
+        self.con.executescript("""
+            CREATE TABLE hlstats_Players (playerId INT, lastName TEXT);
+            CREATE TABLE ktp_damage_events (match_id TEXT, attacker_id INT, victim_id INT, game_time REAL);
+            CREATE TABLE ktp_shot_events (match_id TEXT, half INT, player_id INT, tgt_player_id INT, game_time REAL,
+                                          tgt_dead INT, tgt_team INT, shooter_team INT, trace_flags INT);""")
+        self.con.executemany("INSERT INTO hlstats_Players VALUES (?, ?)", players)
+        for victim, at, landed in hits:
+            self.con.execute("INSERT INTO ktp_shot_events VALUES ('1789521063-TEST', 1, 1, ?, ?, 0, 2, 1, 0)", (victim, at))
+            if landed:
+                self.con.execute("INSERT INTO ktp_damage_events VALUES ('1789521063-TEST', 1, ?, ?)", (victim, at))
+
+    def count(self, query):
+        return 1 if "information_schema" in query else self.con.execute(query).fetchone()[0]
+
+    def sql(self, query):
+        cursor = self.con.execute(query)
+        rows = [[c[0] for c in cursor.description], *cursor.fetchall()]
+        return "\n".join("\t".join(str(v) for v in row) for row in rows)
+
+
+GOOD_HITS = [(3, float(t), True) for t in range(100)]
+SHIELD = [("Shielded", 200.0, 210.0)]
+ON_THE_SHIELD = [(2, 200.0 + i / 3, False) for i in range(27)]
+
+
+def test_hits_on_a_shielded_bot_do_not_fail_registration():
+    db = HitRows(GOOD_HITS + ON_THE_SHIELD)
+    assert _hitreg(db)["status"] == "pipeline"  # what the check said before it knew of the shield
+    v = _hitreg(db, shielded=SHIELD)
+    assert (v["status"], v["clean"], v["registered"]) == ("ok", 100, 100), v
+    assert "27 hit(s) on a scenario's shielded bot left out" in v["detail"]
+
+
+@pytest.mark.parametrize("lost", [
+    [(3, 200.0 + i, False) for i in range(10)],    # another victim, inside the window
+    [(2, 211.0 + i, False) for i in range(10)],    # the shielded bot, after the shield came off
+    [(2, 190.0 + i / 2, False) for i in range(10)],  # and before it went on
+])
+def test_a_shield_hides_no_other_lost_hit(lost):
+    v = _hitreg(HitRows(GOOD_HITS + ON_THE_SHIELD + lost), shielded=SHIELD)
+    assert (v["status"], v["clean"], v["registered"]) == ("pipeline", 110, 100), v
+
+
+def test_a_shield_cannot_pad_the_rate_or_the_sample():
+    # Hits that did land inside the window leave with the rest, so they cannot dilute a failure.
+    landed = [(2, 205.0, True)] * 500
+    v = _hitreg(HitRows(GOOD_HITS + landed + [(3, 300.0, False)] * 5), shielded=SHIELD)
+    assert (v["status"], v["clean"]) == ("pipeline", 105), v
+    assert _hitreg(HitRows(GOOD_HITS[:30] + ON_THE_SHIELD), shielded=SHIELD)["status"] == "not_exercised"
+
+
+def test_a_shield_name_two_players_share_covers_neither():
+    twins = ((1, "Shooter"), (2, "Shielded"), (3, "Other"), (4, "Shielded"))
+    assert _hitreg(HitRows(GOOD_HITS + ON_THE_SHIELD, twins), shielded=SHIELD)["status"] == "pipeline"
 
 
 def test_life_events_tolerate_an_unstamped_producer_but_not_a_dead_round():
