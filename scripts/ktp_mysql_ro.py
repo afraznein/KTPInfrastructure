@@ -169,10 +169,10 @@ def run(sql: Optional[str], exec_: Exec, max_ms: int = 10000) -> int:
 
 
 def _ssh_exec_factory() -> Exec:
-    sys.path.insert(0, os.environ.get("KTP_PROJECT_ROOT", r"N:/Nein_/KTP Git Projects"))
-    import ktp_hosts  # noqa: E402
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import ktp_hosts_connect
 
-    client = ktp_hosts.connect("data")
+    client = ktp_hosts_connect.connect("data")
 
     def exec_(command: str, stdin_text: Optional[str]) -> Tuple[str, str, int]:
         i, o, e = client.exec_command(command, timeout=180)

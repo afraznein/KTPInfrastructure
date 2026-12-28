@@ -227,7 +227,7 @@ def test_a_teams_own_match_list_marks_the_forfeit(monkeypatch):
                a_name="A", b_name="B", a_tag="A", b_tag="B", a_seed=1, b_seed=2)
     monkeypatch.setattr(sched, "get_matches", lambda *a: [row])
     monkeypatch.setattr(sched, "slot_plan", lambda *a, **k: {})
-    monkeypatch.setattr(sched, "saturday_timetable", lambda *a, **k: [])
+    monkeypatch.setattr(sched, "slot_times", lambda *a, **k: {})
     monkeypatch.setattr(sched, "round_times", lambda *a, **k: {})
     monkeypatch.setattr(sched, "match_time", lambda *a, **k: None)
     [mine] = sched.team_schedule(TEAM_A)

@@ -56,18 +56,19 @@ def test_every_unplayed_match_is_forfeited_to_the_opponent(staff, sdb, event):
     # U1 is forfeited, which seats them in L1, which is forfeited in turn; L2 never had them.
     assert event["playoff"] == [("U1", "b", "forfeit"), ("L1", "b", "forfeit")]
     assert audit(sdb) == [(ADMIN, "team_drop", f"team:{event['gone']}", None,
-                           "=Blue=: 2 group matches and 2 playoff series forfeited")]
+                           "=Blue=")]
     page = staff.get("/admin/rosters").text
     assert "Dropped =Blue=: 2 group matches and 2 playoff series recorded as forfeit wins" in page
     assert "DROPPED" in page
 
 
-def test_a_series_still_waiting_on_an_opponent_is_reported(staff, sdb, event):
+def test_a_series_still_waiting_on_an_opponent_is_left_for_later(staff, sdb, event):
     event["bracket"][2]["team_a_id"] = event["gone"]
     event["bracket"][2]["team_b_id"] = None
     post(staff, "/admin/team/drop", team_id=event["gone"])
     assert ("L2", "b", "forfeit") not in event["playoff"]
-    assert "still drawn into 1 playoff series without an opponent" in staff.get("/admin/rosters").text
+    page = staff.get("/admin/rosters").text
+    assert "drawn into later is forfeited by itself" in page and "press again" not in page
 
 
 def test_pressing_it_again_forfeits_nothing_twice(staff, sdb, event):

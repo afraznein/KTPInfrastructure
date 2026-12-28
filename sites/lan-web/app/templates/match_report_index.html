@@ -50,7 +50,7 @@
     <h2>{{ day }}</h2>
     <ul>
     {% for r in rows %}
-      <li><a href="{{ url_for('match_report_box', match_key=r.match_key) }}">{{ r.team_a }} vs {{ r.team_b }}</a> · {{ r.map_name|replace('dod_', '') }}{% if is_staff and r.released_at is none %}<span class="tag">unreleased</span>{% endif %}{% if is_staff %}{% set n = notes.get(r.match_key) %}{% if n and n.fallback_names %}<span class="tag" data-fallback>fallback names: {{ n.fallback_names|join(', ') }}</span>{% endif %}{% if n and not n.linked %}<span class="tag" data-unlinked>no schedule or bracket row</span>{% endif %}{% endif %}</li>
+      <li><a href="{{ url_for('match_report_box', match_key=r.match_key) }}">{{ r.team_a }} vs {{ r.team_b }}</a> · {{ r.map_name|replace('dod_', '') }}{% if is_staff and r.released_at is none %}<span class="tag">unreleased</span>{% endif %}{% if is_staff %}{% set n = notes.get(r.match_key) %}{% if n and n.fallback_names %}<span class="tag" data-fallback>fallback names: {{ n.fallback_names|join(', ') }}</span>{% endif %}{% if n and not n.linked %}<span class="tag" data-unlinked>no schedule or bracket row{% if n.why %}: {{ n.why }}{% endif %}</span>{% endif %}{% endif %}</li>
     {% endfor %}
     </ul>
   </section>

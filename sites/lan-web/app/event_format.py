@@ -16,6 +16,7 @@ from __future__ import annotations
 import json
 import logging
 from dataclasses import dataclass, replace
+from datetime import timedelta
 
 log = logging.getLogger(__name__)
 SETTING = "event_format"
@@ -139,9 +140,28 @@ def fits(fmt: Format, days) -> bool:
     return all(d in span for d in fmt.day_offsets())
 
 
+def misfit(days) -> str:
+    """What to tell staff when the edition's dates cannot hold its format, else ''."""
+    fmt = for_edition()
+    if not fmt.day_offsets() or fits(fmt, days):
+        return ""
+    now = ("Until that is fixed the weekend runs the single-day shape: every group round "
+           "on the group day, in one-hour slots")
+    if fmt.first_round is not None:
+        now += ", and the Play-in as a best-of-one on the playoff day"
+    if days is None:
+        return f"The edition has no start and end date, so its weekend format has no days to use. {now}."
+    span = range(-len(days.before), (days.playoffs - days.group).days + 1)
+    missing = sorted(d for d in fmt.day_offsets() if d not in span)
+    names = " and ".join(f"{days.group + timedelta(days=d):%A, %B} {(days.group + timedelta(days=d)).day}"
+                         for d in missing)
+    return (f"The weekend format also needs {names}, which the edition's dates do not include. {now}.")
+
+
 def current(days=None, ics_days=True) -> Format:
     """The running edition's format where its dates hold it, else DEFAULT.
-    The round count and playoff format do not depend on dates; see for_edition."""
+    The group timetable and the playoffs both read this, so an evening Play-in never
+    outlives the timetable it follows. The round count is kept either way."""
     fmt = for_edition()
     if not fmt.day_offsets():
         return fmt

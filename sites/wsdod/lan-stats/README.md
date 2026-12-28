@@ -20,8 +20,8 @@ recovery reads the logs directly instead.
 | `ktp_match_players.tsv` | match roster: steam_id, name, team |
 | `lan-log-events.tsv` | capture + match-boundary lines pulled from the HLDS logs |
 | `recover_captures.py` | parses the above, attributes each capture to match + half |
-| `insert_captures.py` | writes to `hlstatsx_lan` (restored clone, data server) |
-| `insert_captures_lanbox.py` | writes the same rows back to the LAN box |
+| `archive-2026/insert_captures.py` | wrote to `hlstatsx_lan` (restored clone, data server) |
+| `archive-2026/insert_captures_lanbox.py` | wrote the same rows back to the LAN box |
 
 Both targets verified identical: `dod_control_point` 3472 events / 62 players /
 64 matches, `dod_capture_area` 2523 / 62 / 63.

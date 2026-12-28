@@ -874,17 +874,6 @@ def _timetable(n: int | None = None, plan=None) -> list[tuple]:
     return out
 
 
-def saturday_timetable(n: int | None = None, plan=None) -> list[tuple[str, str, str]]:
-    """The group stage's timetable rows, every day of it, in order. An edition whose
-    format sets its own clock gets that; any other runs SATURDAY_TIMETABLE sized to the field."""
-    plan = slot_plan(n) if plan is None else plan
-    days = _event_days()
-    fmt = event_format.current(days)
-    if not (fmt.day_starts and days is not None):
-        return _default_timetable(plan)
-    return [(time, label, kind) for _o, time, label, kind, _s in _timetable(n, plan)]
-
-
 def _default_timetable(plan) -> list[tuple[str, str, str]]:
     """SATURDAY_TIMETABLE sized to the field: fewer rounds drop rows; more slots
     than rounds (a field bigger than the venue) start earlier and still end at 9 PM."""
@@ -905,13 +894,14 @@ def _default_timetable(plan) -> list[tuple[str, str, str]]:
         return out
     start = 21 * 60 - slots * 60 - 120
     before = (slots + 1) // 2
+    word = "Round" if slots == len({r for r, _a, _b in plan}) else "Block"
     rows = [(f"{_clock(start - 30)} – {_clock(start)}", "Player Check In / Setup", "setup")]
     t = start
     for k in range(1, slots + 1):
         if k == before + 1:
             rows.append((f"{_clock(t)} – {_clock(t + 120)}", "Food Break", "break"))
             t += 120
-        rows.append((f"{_clock(t)} – {_clock(t + 60)}", f"Block {k}", "round"))
+        rows.append((f"{_clock(t)} – {_clock(t + 60)}", f"{word} {k}", "round"))
         t += 60
     return rows
 
