@@ -1,32 +1,32 @@
 {
  "kind": "rating_methodology",
  "method_version": "rating_methodology_v1",
- "generated_at": "2026-12-28T14:01:27+00:00",
+ "generated_at": "2026-12-28T22:02:44+00:00",
  "provisional": true,
  "notice": "All values are refit as matches land and may change week to week. Sample sizes and fit quality are shown so the reader can judge each number.",
  "ktpr_v2": {
   "name": "KTPR v2",
   "what": "Per-match performance rating. How well you played in this match, independent of who won.",
-  "equation": "z = Σ w_c · z_c over the components available for the match; each z_c is the player's per-match z-score on that component (mean 0, spread 1 across the players in the match). A missing component's weight is redistributed over the rest.",
+  "equation": "z = Σ w_c · z_c over the components available for the match; each z_c is the player's per-match z-score on that component (mean 0, spread 1 across the players in the match). A missing component's weight is redistributed over the rest. The weights are fitted to which team won the map; a component at weight 0 is shown but is not in the rating.",
   "components": [
    {
     "name": "swing",
-    "weight": 0.4,
+    "weight": 0.55,
     "what": "attributed flag swing: the flag-control probability your kills and caps moved"
    },
    {
     "name": "kast_f",
-    "weight": 0.25,
+    "weight": 0.0,
     "what": "KAST-F: share of your lives with a kill, assist, survival or trade in a flag fight"
    },
    {
     "name": "output",
-    "weight": 0.25,
+    "weight": 0.45,
     "what": "damage per life / 100 + kill/death ratio"
    },
    {
     "name": "multikill",
-    "weight": 0.1,
+    "weight": 0.0,
     "what": "fast 2k + 2·fast 3k + 4·fast 4k+"
    }
   ],
@@ -56,15 +56,26 @@
   },
   "min_matches": 3,
   "prediction": {
-   "equation": "p_damped = 0.5 + (p − 0.5) · n / (n + k)",
-   "k": 2.0,
-   "n": "the thinner side's mean matches played",
-   "what": "a prediction between two barely-rated sides is pulled toward a coin flip; confidence is earned by evidence, not asserted by the model"
+   "model": "Elo over the same results: team strength is the mean of its players' ratings",
+   "equation": "p = 1 / (1 + 10^(−d / 400)), d = home mean − away mean",
+   "initial": 1000.0,
+   "k": {
+    "established": 30,
+    "provisional": 50,
+    "provisional_matches": 15
+   },
+   "what": "match predictions come from a second ladder, not from the ratings shown. Over a season it called results better than the rating model did. It carries no uncertainty, which is why it is not the rating.",
+   "rating_model": {
+    "equation": "p_damped = 0.5 + (p − 0.5) · n / (n + k)",
+    "k": 6.0,
+    "n": "the thinner side's mean matches played",
+    "what": "a prediction between two barely-rated sides is pulled toward a coin flip; confidence is earned by evidence, not asserted by the model"
+   }
   },
   "performance_weighting": {
-   "enabled": false,
+   "enabled": true,
    "strength": 0.35,
-   "what": "when on, a side's rating change is split by each player's KTPR contribution instead of evenly. Off until measured to predict better than even splits."
+   "what": "when on, a side's rating change is split by each player's KTPR contribution instead of evenly."
   },
   "status": "provisional",
   "division_seeding": {
@@ -103,48 +114,237 @@
      "capout": 1.0
     }
    },
-   "min_multikills_for_map_curve": 150
+   "min_multikills_for_map_curve": 150,
+   "min_scoring_halves": 12,
+   "max_scoring_condition": 200.0
   },
-  "fitted_at": "2026-09-19T17:40:47+00:00",
+  "fitted_at": "2026-12-28T15:58:04+00:00",
   "corpus": {
-   "halves": 174,
-   "official_halves": 18,
-   "multikills": 1757,
-   "caps": 5137,
-   "capouts": 180
+   "halves": 1885,
+   "official_halves": 264,
+   "multikills": 23306,
+   "caps": 82051,
+   "capouts": 3833
   },
   "rho": {
-   "value": 0.324,
-   "p_capout_after_cap_with_multikill": 0.1466,
-   "p_capout_after_cap_without": 0.0991,
-   "n_with": 1385,
-   "n_without": 3752
+   "value": 0.251,
+   "p_capout_after_cap_with_multikill": 0.1823,
+   "p_capout_after_cap_without": 0.1366,
+   "n_with": 25386,
+   "n_without": 56665
   },
   "pooled_curves": {
    "cap": {
-    "A": 1.8309,
-    "lam": 0.10592,
-    "n_multikills": 1757,
-    "t_half_s": 6.5
+    "A": 2.3663,
+    "lam": 0.17411,
+    "n_multikills": 23306,
+    "t_half_s": 4.0
    },
    "capout": {
-    "A": 2.8958,
-    "lam": 0.04551,
-    "n_multikills": 1757,
-    "t_half_s": 15.2
+    "A": 5.6334,
+    "lam": 0.07861,
+    "n_multikills": 23306,
+    "t_half_s": 8.8
    }
   },
   "maps": {
+   "dod_anjou_a5": {
+    "sample": {
+     "halves": 24,
+     "official_halves": 14,
+     "multikills": 182,
+     "caps": 1231,
+     "capouts": 73
+    },
+    "momentum_curves": {
+     "cap": {
+      "A": 7.3507,
+      "lam": 0.30907,
+      "n_multikills": 182,
+      "t_half_s": 2.2
+     },
+     "capout": {
+      "A": 1.5723,
+      "lam": 0.02427,
+      "n_multikills": 182,
+      "t_half_s": 28.6
+     }
+    },
+    "scoring": {
+     "uses": "fallback",
+     "fallback": {
+      "cap": 1.0,
+      "capout": 1.0
+     },
+     "rejected": {
+      "reason": "ill_conditioned",
+      "condition_number": 15688.0,
+      "max_condition": 200.0,
+      "absent_features": [],
+      "n_team_halves": 24
+     }
+    }
+   },
+   "dod_anzio": {
+    "sample": {
+     "halves": 193,
+     "official_halves": 24,
+     "multikills": 1863,
+     "caps": 10128,
+     "capouts": 610
+    },
+    "momentum_curves": {
+     "cap": {
+      "A": 1.4162,
+      "lam": 0.10285,
+      "n_multikills": 1863,
+      "t_half_s": 6.7
+     },
+     "capout": {
+      "A": 4.8546,
+      "lam": 0.06452,
+      "n_multikills": 1863,
+      "t_half_s": 10.7
+     }
+    },
+    "scoring": {
+     "coef": {
+      "cap": 2.4892,
+      "hold3": 0.1435,
+      "hold4": 0.1594,
+      "capout": 57.7886
+     },
+     "r2": 0.981,
+     "n_team_halves": 48,
+     "condition_number": 50.1
+    }
+   },
    "dod_armory_b6": {
     "sample": {
-     "halves": 2,
+     "halves": 62,
      "official_halves": 0,
-     "multikills": 13,
-     "caps": 246,
-     "capouts": 0
+     "multikills": 638,
+     "caps": 2206,
+     "capouts": 48
+    },
+    "momentum_curves": {
+     "cap": {
+      "A": 2.8386,
+      "lam": 0.16077,
+      "n_multikills": 638,
+      "t_half_s": 4.3
+     },
+     "capout": {
+      "A": 1.2827,
+      "lam": 0.04074,
+      "n_multikills": 638,
+      "t_half_s": 17.0
+     }
+    },
+    "scoring": {
+     "uses": "fallback",
+     "fallback": {
+      "cap": 1.0,
+      "capout": 1.0
+     }
+    }
+   },
+   "dod_armory_b7": {
+    "sample": {
+     "halves": 272,
+     "official_halves": 42,
+     "multikills": 3377,
+     "caps": 8920,
+     "capouts": 546
+    },
+    "momentum_curves": {
+     "cap": {
+      "A": 0.0,
+      "lam": 0.0,
+      "n_multikills": 3377,
+      "t_half_s": null
+     },
+     "capout": {
+      "A": 1.4878,
+      "lam": 0.0345,
+      "n_multikills": 3377,
+      "t_half_s": 20.1
+     }
+    },
+    "scoring": {
+     "uses": "fallback",
+     "fallback": {
+      "cap": 1.0,
+      "capout": 1.0
+     },
+     "rejected": {
+      "reason": "ill_conditioned",
+      "condition_number": 1258.3,
+      "max_condition": 200.0,
+      "absent_features": [],
+      "n_team_halves": 80
+     }
+    }
+   },
+   "dod_catania_a08": {
+    "sample": {
+     "halves": 4,
+     "official_halves": 0,
+     "multikills": 80,
+     "caps": 273,
+     "capouts": 16
     },
     "momentum_curves": {
      "uses": "pooled"
+    },
+    "scoring": {
+     "uses": "fallback",
+     "fallback": {
+      "cap": 1.0,
+      "capout": 1.0
+     }
+    }
+   },
+   "dod_catania_a3": {
+    "sample": {
+     "halves": 8,
+     "official_halves": 0,
+     "multikills": 106,
+     "caps": 565,
+     "capouts": 23
+    },
+    "momentum_curves": {
+     "uses": "pooled"
+    },
+    "scoring": {
+     "uses": "fallback",
+     "fallback": {
+      "cap": 1.0,
+      "capout": 1.0
+     }
+    }
+   },
+   "dod_halle": {
+    "sample": {
+     "halves": 54,
+     "official_halves": 0,
+     "multikills": 594,
+     "caps": 2149,
+     "capouts": 126
+    },
+    "momentum_curves": {
+     "cap": {
+      "A": 2.1735,
+      "lam": 0.13775,
+      "n_multikills": 594,
+      "t_half_s": 5.0
+     },
+     "capout": {
+      "A": 3.5357,
+      "lam": 0.05093,
+      "n_multikills": 594,
+      "t_half_s": 13.6
+     }
     },
     "scoring": {
      "uses": "fallback",
@@ -156,90 +356,147 @@
    },
    "dod_harrington": {
     "sample": {
-     "halves": 18,
-     "official_halves": 0,
-     "multikills": 210,
-     "caps": 1173,
-     "capouts": 48
+     "halves": 309,
+     "official_halves": 40,
+     "multikills": 3940,
+     "caps": 20987,
+     "capouts": 913
     },
     "momentum_curves": {
      "cap": {
-      "A": 0.3717,
-      "lam": 0.02665,
-      "n_multikills": 210,
-      "t_half_s": 26.0
+      "A": 4.074,
+      "lam": 0.34652,
+      "n_multikills": 3940,
+      "t_half_s": 2.0
      },
      "capout": {
-      "A": 1.5168,
-      "lam": 0.0321,
-      "n_multikills": 210,
-      "t_half_s": 21.6
+      "A": 3.0237,
+      "lam": 0.06709,
+      "n_multikills": 3940,
+      "t_half_s": 10.3
      }
     },
     "scoring": {
-     "uses": "fallback",
-     "fallback": {
-      "cap": 1.0,
-      "capout": 1.0
-     }
-    }
-   },
-   "dod_lennon2": {
-    "sample": {
-     "halves": 2,
-     "official_halves": 0,
-     "multikills": 13,
-     "caps": 34,
-     "capouts": 0
-    },
-    "momentum_curves": {
-     "uses": "pooled"
-    },
-    "scoring": {
-     "uses": "fallback",
-     "fallback": {
-      "cap": 1.0,
-      "capout": 1.0
-     }
+     "coef": {
+      "cap": 1.1994,
+      "hold3": 0.0699,
+      "hold4": 0.1422,
+      "capout": 40.5192
+     },
+     "r2": 0.991,
+     "n_team_halves": 80,
+     "condition_number": 61.4
     }
    },
    "dod_lennon5_b1": {
     "sample": {
-     "halves": 63,
-     "official_halves": 2,
-     "multikills": 666,
-     "caps": 2463,
-     "capouts": 108
+     "halves": 339,
+     "official_halves": 38,
+     "multikills": 4363,
+     "caps": 17035,
+     "capouts": 784
     },
     "momentum_curves": {
      "cap": {
-      "A": 1.3409,
-      "lam": 0.08454,
-      "n_multikills": 666,
-      "t_half_s": 8.2
+      "A": 1.1749,
+      "lam": 0.09709,
+      "n_multikills": 4363,
+      "t_half_s": 7.1
      },
      "capout": {
-      "A": 2.3854,
-      "lam": 0.03459,
-      "n_multikills": 666,
-      "t_half_s": 20.0
+      "A": 5.6145,
+      "lam": 0.07257,
+      "n_multikills": 4363,
+      "t_half_s": 9.6
      }
     },
     "scoring": {
-     "uses": "fallback",
-     "fallback": {
-      "cap": 1.0,
-      "capout": 1.0
+     "coef": {
+      "cap": 2.5674,
+      "hold3": 0.0956,
+      "hold4": 0.1777,
+      "capout": 55.5715
+     },
+     "r2": 0.986,
+     "n_team_halves": 76,
+     "condition_number": 49.1
+    }
+   },
+   "dod_railroad2_s10a": {
+    "sample": {
+     "halves": 24,
+     "official_halves": 6,
+     "multikills": 280,
+     "caps": 1219,
+     "capouts": 55
+    },
+    "momentum_curves": {
+     "cap": {
+      "A": 1.0396,
+      "lam": 0.0985,
+      "n_multikills": 280,
+      "t_half_s": 7.0
+     },
+     "capout": {
+      "A": 3.7175,
+      "lam": 0.0296,
+      "n_multikills": 280,
+      "t_half_s": 23.4
      }
+    },
+    "scoring": {
+     "coef": {
+      "cap": 0.1141,
+      "hold3": 0.0631,
+      "hold4": 0.1827,
+      "capout": 33.9078
+     },
+     "r2": 0.997,
+     "n_team_halves": 12,
+     "condition_number": 55.5
+    }
+   },
+   "dod_railroad2_s10b": {
+    "sample": {
+     "halves": 78,
+     "official_halves": 20,
+     "multikills": 915,
+     "caps": 3751,
+     "capouts": 128
+    },
+    "momentum_curves": {
+     "cap": {
+      "A": 1.2887,
+      "lam": 0.10232,
+      "n_multikills": 915,
+      "t_half_s": 6.8
+     },
+     "capout": {
+      "A": 4.5736,
+      "lam": 0.05211,
+      "n_multikills": 915,
+      "t_half_s": 13.3
+     }
+    },
+    "scoring": {
+     "coef": {
+      "cap": 0.3587,
+      "hold3": 0.0575,
+      "hold4": 0.1635,
+      "capout": 39.5253
+     },
+     "r2": 0.945,
+     "n_team_halves": 40,
+     "condition_number": 19.6
     }
    },
    "dod_railroad2_s9a": {
     "sample": {
-     "halves": 7,
+     "halves": 12,
      "official_halves": 0,
-     "multikills": 37,
-     "caps": 62,
-     "capouts": 0
+     "multikills": 124,
+     "caps": 375,
+     "capouts": 10
     },
     "momentum_curves": {
      "uses": "pooled"
@@ -254,14 +511,25 @@
    },
    "dod_saints2_b3e": {
     "sample": {
-     "halves": 8,
+     "halves": 48,
      "official_halves": 0,
-     "multikills": 61,
-     "caps": 85,
-     "capouts": 0
+     "multikills": 606,
+     "caps": 1193,
+     "capouts": 43
     },
     "momentum_curves": {
-     "uses": "pooled"
+     "cap": {
+      "A": 1.6425,
+      "lam": 0.16648,
+      "n_multikills": 606,
+      "t_half_s": 4.2
+     },
+     "capout": {
+      "A": 4.3231,
+      "lam": 0.0477,
+      "n_multikills": 606,
+      "t_half_s": 14.5
+     }
     },
     "scoring": {
      "uses": "fallback",
@@ -273,10 +541,10 @@
    },
    "dod_saints2_b4e": {
     "sample": {
-     "halves": 2,
+     "halves": 4,
      "official_halves": 0,
-     "multikills": 34,
-     "caps": 90,
+     "multikills": 69,
+     "caps": 97,
      "capouts": 3
     },
     "momentum_curves": {
@@ -290,37 +558,109 @@
      }
     }
    },
-   "dod_thunder2": {
+   "dod_saints2_b5e": {
     "sample": {
-     "halves": 72,
-     "official_halves": 16,
-     "multikills": 723,
-     "caps": 887,
-     "capouts": 21
+     "halves": 292,
+     "official_halves": 36,
+     "multikills": 4384,
+     "caps": 8906,
+     "capouts": 359
     },
     "momentum_curves": {
      "cap": {
-      "A": 10.0227,
-      "lam": 0.24853,
-      "n_multikills": 723,
-      "t_half_s": 2.8
+      "A": 0.0,
+      "lam": 0.0,
+      "n_multikills": 4384,
+      "t_half_s": null
      },
      "capout": {
-      "A": 1.4424,
-      "lam": 0.01948,
-      "n_multikills": 723,
-      "t_half_s": 35.6
+      "A": 5.2998,
+      "lam": 0.06474,
+      "n_multikills": 4384,
+      "t_half_s": 10.7
      }
     },
     "scoring": {
      "coef": {
-      "cap": 2.8149,
-      "hold3": 0.0565,
-      "hold4": 0.3296,
-      "capout": 18.2604
+      "cap": 1.5993,
+      "hold3": 0.0832,
+      "hold4": 0.1877,
+      "capout": 34.163
      },
-     "r2": 0.887,
-     "n_team_halves": 32
+     "r2": 0.911,
+     "n_team_halves": 72,
+     "condition_number": 17.7
+    }
+   },
+   "dod_solitude2": {
+    "sample": {
+     "halves": 29,
+     "official_halves": 8,
+     "multikills": 377,
+     "caps": 699,
+     "capouts": 51
+    },
+    "momentum_curves": {
+     "cap": {
+      "A": 1.4707,
+      "lam": 0.07553,
+      "n_multikills": 377,
+      "t_half_s": 9.2
+     },
+     "capout": {
+      "A": 2.1278,
+      "lam": 0.01932,
+      "n_multikills": 377,
+      "t_half_s": 35.9
+     }
+    },
+    "scoring": {
+     "uses": "fallback",
+     "fallback": {
+      "cap": 1.0,
+      "capout": 1.0
+     },
+     "rejected": {
+      "reason": "ill_conditioned",
+      "condition_number": 1852437.4,
+      "max_condition": 200.0,
+      "absent_features": [],
+      "n_team_halves": 16
+     }
+    }
+   },
+   "dod_thunder2": {
+    "sample": {
+     "halves": 133,
+     "official_halves": 36,
+     "multikills": 1408,
+     "caps": 2250,
+     "capouts": 45
+    },
+    "momentum_curves": {
+     "cap": {
+      "A": 3.165,
+      "lam": 0.10773,
+      "n_multikills": 1408,
+      "t_half_s": 6.4
+     },
+     "capout": {
+      "A": 2.1835,
+      "lam": 0.0156,
+      "n_multikills": 1408,
+      "t_half_s": 44.4
+     }
+    },
+    "scoring": {
+     "coef": {
+      "cap": 2.5431,
+      "hold3": 0.0575,
+      "hold4": 0.3411,
+      "capout": 25.9479
+     },
+     "r2": 0.877,
+     "n_team_halves": 72,
+     "condition_number": 16.4
     }
    }
   }
@@ -473,12 +813,13 @@
   {
    "week": 16,
    "date": "2026-12-28",
-   "accuracy_pct": 58.5,
-   "log_loss": 0.6863,
+   "accuracy_pct": 66.7,
+   "log_loss": 0.6347,
+   "prediction_model": "elo K=30/provisional 15",
    "completed_matches": 106,
-   "upsets": 10,
-   "upsets_pct": 9.4,
-   "headline": "106 matches rated, 58% accuracy, 10 upsets"
+   "upsets": 0,
+   "upsets_pct": 0.0,
+   "headline": "106 matches rated, 67% accuracy"
   }
  ],
  "source_report_count": 87,
