@@ -44,6 +44,7 @@
           <dt>Registration</dt>
           <dd>{% if status.team_state == 'approved' %}<span class="me-ok">Approved</span>: the team is listed on the <a href="{{ url_for('teams') }}">teams page</a>.
               {% elif status.team_state == 'pending' %}<span class="me-wait">Awaiting staff approval</span>: the team is not public yet.
+              {% elif status.team_state == 'refused' %}<span class="me-wait">Not accepted</span>: staff gave a reason on your <a href="{{ url_for('register_team') }}">registration page</a>.
               {% else %}Added by staff.{% endif %}</dd>
           {% endif %}
           <dt>Role</dt>       <dd>{% if ident.is_captain %}Captain: submits the seeding ballot and reports results{% elif status.is_sub %}Substitute{% else %}Player{% endif %}</dd>

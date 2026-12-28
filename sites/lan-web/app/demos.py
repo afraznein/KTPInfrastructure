@@ -63,6 +63,15 @@ def for_report(ed: str, schedule_id: int | None, bracket_id: int | None) -> list
     return []
 
 
+def all_matches() -> list[dict]:
+    """Every match and series with both teams known, for staff, who play for neither."""
+    s_lbl, b_lbl = label_maps()
+    names = {b["mkey"]: f"{b['a_name']} v {b['b_name']}" for b in bracket.get_bracket()
+             if b["team_a_id"] and b["team_b_id"]}
+    return ([{"value": f"sat:{i}", "label": lbl} for i, lbl in s_lbl.items()]
+            + [{"value": f"bkt:{k}", "label": f"{b_lbl[k]}: {pair}"} for k, pair in names.items()])
+
+
 def team_matches(team_id) -> list[dict]:
     """Matches this team played, as the {value, label} pairs the attach dropdown
     and /api/session both offer. 'sat:<id>' / 'bkt:<mkey>' round-trips to
