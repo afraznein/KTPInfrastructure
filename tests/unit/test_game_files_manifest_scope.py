@@ -512,3 +512,21 @@ def test_the_full_kit_is_exactly_the_stock_loaded_set(mod, tmp_path):
         "either the ruling changed or the exclusion table was edited without the sets"
     )
     assert {e["severity"] for e in got.values()} == {"violation"}
+
+
+def test_the_default_file_list_is_the_one_the_fleet_runs(mod):
+    """KTPFileChecker ships no list; a default naming its old copy would find nothing."""
+    parts = mod.DEFAULT_FILELIST.parts
+    assert parts[-7:] == ("KTPDoDServerConfig", "serverfiles", "dod", "addons", "ktpamx",
+                          "configs", "ktp_file.ini")
+    assert mod.DEFAULT_FILELIST.parents[6] == REPO.parent
+
+
+def test_a_skybox_named_only_by_the_file_list_is_report_only(mod, tmp_path):
+    """The fleet's list names sky images; none may enter the manifest as a violation."""
+    sky, control = "gfx/env/listedonlybk.tga", FILELIST[0]
+    ini = tmp_path / "ktp_file.ini"
+    ini.write_text(f"//Skyboxes\n{sky}\n{control}\n", encoding="utf-8")
+    got = _by_path(mod.build_manifest(FakeSSH({}, {p: p for p in (sky, control)}), DOD, str(ini)))
+    assert got[sky]["origin"] == "filelist.ini" and got[sky]["severity"] == "review"
+    assert got[control]["severity"] == "violation"
