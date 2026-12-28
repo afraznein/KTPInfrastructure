@@ -41,6 +41,7 @@ def board(fake_db, monkeypatch):
     monkeypatch.setattr(bracket, "active_by_key", lambda: {"QF1": {"best_of": 3}})
     monkeypatch.setattr(bracket, "resolve_dependents", lambda: None)
     monkeypatch.setattr(bracket, "cascade_stmts", lambda *a, **k: [])
+    monkeypatch.setattr(bracket, "_lost", lambda *a: [])
     return fake_db
 
 

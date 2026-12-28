@@ -148,6 +148,11 @@ def ask(text: str, yes: str, action: str, back: str, fields: dict) -> dict:
     return {"text": text, "yes": yes, "action": str(action), "back": str(back), "fields": kept}
 
 
+def listed(things: list[str]) -> str:
+    """'a', 'a and b', 'a, b and c'."""
+    return " and ".join([", ".join(things[:-1])] * (len(things) > 1) + things[-1:])
+
+
 def typed(value, limit: int = 8) -> str:
     """A refused field's raw text, cut short, to put back in the form it came from."""
     return str(value or "").strip()[:limit]

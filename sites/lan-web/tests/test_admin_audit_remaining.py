@@ -60,7 +60,7 @@ CASES = [
     ("/admin/bracket/regenerate", {}, "bracket_regenerate"),
     ("/admin/bracket/station", {"mkey": "QF1", "station": ""}, "bracket_station"),
     ("/admin/veto/QF1/reset", {}, "veto_reset"),
-    ("/admin/placements/set", {"place_1": "3"}, "placements_set"),
+    ("/admin/placements/set", {"place_1": "3", "confirmed": "1"}, "placements_set"),
     ("/admin/placements/set", {"clear": "1"}, "placements_clear"),
     ("/admin/checkin/reset", {}, "checkin_reset"),
     ("/admin/station/add", {"label": "S9", "connect": "x"}, "station_add"),

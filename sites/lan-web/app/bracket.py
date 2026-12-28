@@ -825,6 +825,71 @@ def series_locked(mkey: str) -> bool:
         "AND status <> 'pending' LIMIT 1", _fed_by(mkey)) is not None
 
 
+def _outcome(row: dict, sa: int, sb: int, best_of: int) -> tuple[int | None, str]:
+    """(winner id, status) a series score gives; refuses one the format cannot produce."""
+    need = wins_for(best_of)
+    if sa > need or sb > need:
+        raise ValueError(f"Best-of-{best_of}: a side can win at most {need}.")
+    if sa >= need and sb >= need:
+        raise ValueError(f"Best-of-{best_of}: only one side can reach {need}. Each map is "
+                         "played to a winner (ruleset §1.10).")
+    if sa >= need or sb >= need:
+        winner = row["team_a_id"] if sa > sb else row["team_b_id"] if sb > sa else None
+        return winner, "final" if winner else "live"
+    return None, "live" if sa or sb else "pending"
+
+
+def lost_by_report(mkey: str, sa: int, sb: int) -> list[str]:
+    """What saving this score would throw away in later series, a phrase each."""
+    row = _decided(mkey)
+    if not row:
+        return []
+    best_of = active_by_key().get(mkey, {}).get("best_of", BEST_OF)
+    winner, status = _outcome(row, sa, sb, best_of)
+    if winner == row["winner_team_id"]:
+        return []
+    return _lost(mkey, {"score_a": sa, "score_b": sb, "winner_team_id": winner, "status": status})
+
+
+def lost_by_forfeit(mkey: str, winner_side: str) -> list[str]:
+    from . import forfeits
+    row = _decided(mkey)
+    winner = forfeits.winner_of(row, winner_side) if row else None
+    if not row or winner == row["winner_team_id"]:
+        return []
+    return _lost(mkey, {"score_a": None, "score_b": None, "status": "final",
+                        "winner_team_id": winner})
+
+
+def _decided(mkey: str) -> dict | None:
+    """The series when it already has a winner: only then has it fed a later one."""
+    from . import db
+    row = db.query_one(
+        "SELECT team_a_id, team_b_id, score_a, score_b, winner_team_id, status "
+        "FROM lan_bracket WHERE mkey=%s AND edition=%s", (mkey, edition()))
+    return row if row and row["status"] == "final" and row["winner_team_id"] else None
+
+
+def _lost(mkey: str, new: dict) -> list[str]:
+    from . import db
+    rows = {r["mkey"]: r for r in db.query_all("SELECT * FROM lan_bracket WHERE edition=%s",
+                                               (edition(),))}
+    rows[mkey] = dict(rows[mkey], **new)
+    plan = plan_dependents(rows, _stored_rank_map(), active_matches())
+    paired = [k for k, p in plan.items() if p["was_paired"]]
+    vetoed = {r["mkey"] for r in db.query_all(
+        "SELECT DISTINCT mkey FROM lan_veto WHERE edition=%s", (edition(),))} if paired else set()
+    out = []
+    for k, p in plan.items():
+        label, r = BY_KEY.get(k, {}).get("label", k), p["before"]
+        if p["reset"]:
+            was = "forfeit" if r["score_a"] is None else f"{r['score_a']}–{r['score_b']}"
+            out.append(f"{label}'s result ({was})")
+        elif k in vetoed and p["was_paired"]:
+            out.append(f"{label}'s map veto")
+    return out
+
+
 def report_series(mkey: str, sa: int, sb: int, actor=None, staff_request=None):
     """A captain's report, or staff's when `staff_request` is the signed-in
     staff request. Once a series it feeds has a result only staff may change
@@ -840,18 +905,7 @@ def report_series(mkey: str, sa: int, sb: int, actor=None, staff_request=None):
     if row["team_a_id"] is None or row["team_b_id"] is None:
         raise ValueError("Both teams for this match aren't determined yet.")
     best_of = active_by_key().get(mkey, {}).get("best_of", BEST_OF)
-    need = wins_for(best_of)
-    if sa > need or sb > need:
-        raise ValueError(f"Best-of-{best_of}: a side can win at most {need}.")
-    if sa >= need and sb >= need:
-        raise ValueError(f"Best-of-{best_of}: only one side can reach {need}. Each map is "
-                         "played to a winner (ruleset §1.10).")
-    winner, status = None, "pending"
-    if sa >= need or sb >= need:
-        winner = row["team_a_id"] if sa > sb else row["team_b_id"] if sb > sa else None
-        status = "final" if winner else "live"
-    elif sa or sb:
-        status = "live"
+    winner, status = _outcome(row, sa, sb, best_of)
     locked = series_locked(mkey)
     if locked and staff_request is None:
         raise SeriesLocked(SERIES_LOCKED)

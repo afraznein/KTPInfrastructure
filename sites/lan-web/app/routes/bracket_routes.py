@@ -26,7 +26,22 @@ def bracket_page(request: Request):
     return bracket_view(request)
 
 
-def bracket_view(request: Request, echo: dict | None = None, code: int = 200):
+def _ask_lost(request: Request, route: str, lost: list[str], form) -> dict:
+    return common.ask(
+        f"This changes who went through. {common.listed(lost)} will be cleared. Continue?",
+        "Save it and clear them" if len(lost) > 1 else "Save it and clear that",
+        request.url_for(route), request.url_for("bracket"), dict(form))
+
+
+def _say_cleared(request: Request, lost: list[str]) -> None:
+    if lost:
+        kept = " The old scores are in the result log." if any("result (" in x for x in lost) else ""
+        request.session[BRACKET_RESULT] = {"ok": True, "text": (
+            f"Saved. {common.listed(lost)} {'were' if len(lost) > 1 else 'was'} cleared, "
+            f"because the teams changed.{kept}")[:600]}
+
+
+def bracket_view(request: Request, echo: dict | None = None, code: int = 200, ask: dict | None = None):
     """The bracket page; `echo` puts a refused form back with what was typed and why."""
     ctx = common.base_ctx(request, "bracket")
     held = common.held_page(request, ctx, "Playoffs", "The playoff bracket", tab="bracket")
@@ -198,9 +213,10 @@ def bracket_view(request: Request, echo: dict | None = None, code: int = 200):
             dict(r, ref=k, label=bracket.BY_KEY.get(k, {}).get("label", k))
             for k, r in db_rows.items()], ident),
         echo=echo,
+        ask=ask,
         result=request.session.pop(BRACKET_RESULT, None) if ctx["is_admin"] else None,
     )
-    if echo:
+    if echo or ask:
         ctx["auto_refresh"] = None  # a reload would drop the refused form's typed values
     return templates.TemplateResponse(request, "bracket.html", ctx, status_code=code)
 
@@ -233,12 +249,16 @@ async def report(request: Request):
         raise HTTPException(403, "Only a captain of one of the two teams (or staff) may report.")
     try:
         actor = request.session.get(auth.SESSION_ID) if staff else ident["discord_id"]
+        lost = bracket.lost_by_report(mkey, sa, sb) if staff else []
+        if lost and not form.get("confirmed"):
+            return bracket_view(request, echo, 409, ask=_ask_lost(request, "bracket_report", lost, form))
         bracket.report_series(mkey, sa, sb, actor=actor,
                               staff_request=request if staff else None)
     except bracket.SeriesLocked as e:
         raise HTTPException(403, str(e))
     except ValueError as e:
         return bracket_view(request, dict(echo, error=str(e)), 400)
+    _say_cleared(request, lost)
     dropped.settle_quietly()
     if not staff:
         other = row["team_b_id"] if ident["team_id"] == row["team_a_id"] else row["team_a_id"]
@@ -252,11 +272,15 @@ async def bracket_forfeit(request: Request):
     """Staff: record a series as a forfeit or a no-show; the winner advances."""
     auth.require_admin(request)
     f = await request.form()
+    mkey, winner = (f.get("mkey") or "").strip(), (f.get("winner") or "").strip()
     try:
-        bracket.record_forfeit((f.get("mkey") or "").strip(), (f.get("winner") or "").strip(),
-                               (f.get("kind") or "").strip(), request)
+        lost = bracket.lost_by_forfeit(mkey, winner)
+        if lost and not f.get("confirmed"):
+            return bracket_view(request, None, 409, ask=_ask_lost(request, "bracket_forfeit", lost, f))
+        bracket.record_forfeit(mkey, winner, (f.get("kind") or "").strip(), request)
     except ValueError as e:
         raise HTTPException(400, str(e))
+    _say_cleared(request, lost)
     dropped.settle_quietly()
     return RedirectResponse(url=request.url_for("bracket"), status_code=303)
 
