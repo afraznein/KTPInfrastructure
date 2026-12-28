@@ -146,6 +146,9 @@ class FakeFleet:
             def get(self, remote, local):
                 shutil.copyfile(fleet.local(self.hk, remote), local)
 
+            def getfo(self, remote, fh):
+                fh.write(fleet.local(self.hk, remote).read_bytes())
+
             def close(self):
                 pass
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """ktp-wave-ledger -- turn the post-activation version-row flip into a gate.
 
-The bump checklist puts the root `CLAUDE.md` row flip AFTER the 03:00 ET swap,
+The bump checklist puts the version-row flip AFTER the 03:00 ET swap,
 so it depends on someone coming back the next morning, and nothing fails when
 they do not. On 2026-09-01 one wave left TWO rows stale at once -- KTPCvarChecker
 said 7.36 while the fleet ran 7.37, KTPMatchHandler said 0.10.168 while the
@@ -12,7 +12,7 @@ That is a process defect, not two mistakes, so the remedy is not a louder
 reminder. The intent is recorded at STAGE time, when the md5 is already known
 (`stage-wave.py --expect NAME=MD5`), and two things consume it:
 
-  * `reconcile` re-reads the fleet and FAILS if CLAUDE.md does not carry the
+  * `reconcile` re-reads the fleet and FAILS if the version row does not carry the
     md5 the fleet is actually running.
   * `stage-wave.py` refuses to stage the NEXT wave while an earlier one has
     activated and its rows still disagree. That is the half that does not rely
@@ -54,8 +54,8 @@ the same one, and each entry records who staged it (`staged_by`).
 
 Usage:
   ktp-wave-ledger.py status                     # what is pending, and what is due
-  ktp-wave-ledger.py check [--no-clear]         # CLAUDE.md only; no fleet, no network -- but it WRITES
-  ktp-wave-ledger.py reconcile                  # read the fleet, then gate on CLAUDE.md
+  ktp-wave-ledger.py check [--no-clear]         # version rows only; no fleet, no network -- but it WRITES
+  ktp-wave-ledger.py reconcile                  # read the fleet, then gate on the version rows
   ktp-wave-ledger.py sweep [--no-ledger]        # the same whole-fleet read, marks nothing (timer)
   ktp-wave-ledger.py record -a NAME=MD5:REMOTE_DIR [-a ...] --hosts a,b --targets 24 \
                             --base NAME=owner/repo@sha
@@ -85,7 +85,7 @@ The unit of reconciliation is the RESTART. The 03:00 swap activates every staged
 stats_logging and ktp_cvar 7.38 while the ledger held stats_logging alone, and a
 2026-09-10 ktp_cvar stage never entered the ledger. So `reconcile` and `sweep`
 read every pinned artifact and every staged `.new` on every instance, and a wave
-is marked reconciled only when the whole fleet agrees with CLAUDE.md:
+is marked reconciled only when the whole fleet agrees with the version rows:
 
   UNLEDGERED_LIVE    live md5 its row does not carry, and no wave staged it
   LIVE_NOT_ON_ROW    live md5 its row does not carry (a wave staged it, or no ledger read)
@@ -97,8 +97,8 @@ is marked reconciled only when the whole fleet agrees with CLAUDE.md:
 
 Exit codes (`check` / `reconcile` / `sweep`):
   0  nothing due, or every due wave's rows agree with the fleet
-  1  a row is STALE -- the fleet moved and CLAUDE.md did not -- or a finding above
-  2  could not check (CLAUDE.md unreadable, fleet unreachable, no ledger, or a
+  1  a row is STALE -- the fleet moved and the row did not -- or a finding above
+  2  could not check (version rows unreadable, fleet unreachable, no ledger, or a
      ledger entry that cannot be parsed). Never a pass.
 """
 
@@ -119,7 +119,7 @@ DEFAULT_LEDGER_DIR = os.path.join("~", ".ktp", "waves")
 # mode never reloads plugins on a map change.
 ACTIVATION_HOUR_ET = 3
 
-# Artifact basename -> the component name in CLAUDE.md's version table, used
+# Artifact basename -> the component name in the version table, used
 # only to NARROW the search to that component's row. An unmapped basename falls
 # back to a file-wide md5 search and SAYS SO; it never passes by default.
 COMPONENT_BY_BASENAME = {
@@ -202,6 +202,14 @@ from ktp_hostkeys import pinned_host_key_policy  # noqa: E402
 from ktp_script_freshness import require_current  # noqa: E402
 
 
+def et_local(epoch: float) -> datetime:
+    """Wall-clock ET for an epoch, with or without a tz database."""
+    if _ET is not None:
+        return datetime.fromtimestamp(epoch, tz=_ET)
+    utc = datetime.fromtimestamp(epoch, tz=timezone.utc)
+    return utc - timedelta(hours=_et_offset_hours(utc))
+
+
 def next_activation(staged_at: float) -> int:
     """Epoch of the first 03:00 ET nightly swap strictly after staged_at."""
     dt = datetime.fromtimestamp(staged_at, tz=timezone.utc)
@@ -221,7 +229,7 @@ def next_activation(staged_at: float) -> int:
 
 
 # --------------------------------------------------------------------------
-# CLAUDE.md row assertions
+# Version-row assertions
 # --------------------------------------------------------------------------
 
 @dataclass
@@ -279,7 +287,7 @@ def row_claim(text: str, basename: str) -> str | None:
 
 
 def check_row(text: str, basename: str, md5: str, version: str | None = None) -> RowFinding:
-    """Does CLAUDE.md carry `md5` for `basename`'s component?"""
+    """Does the version table carry `md5` for `basename`'s component?"""
     md5 = md5.lower()
     component, rows = rows_for(text, basename)
     says = f" (should read {version})" if version else ""
@@ -309,7 +317,7 @@ def check_row(text: str, basename: str, md5: str, version: str | None = None) ->
     found = md5 in text.lower()
     return RowFinding(basename, md5, None, found, "file",
                       f"`{basename}` maps to no component -- WEAK check, file-wide only. "
-                      f"{'md5 present' if found else 'md5 ABSENT from CLAUDE.md'}{says}.")
+                      f"{'md5 present' if found else 'md5 ABSENT from the version rows'}{says}.")
 
 
 # --------------------------------------------------------------------------
@@ -650,7 +658,7 @@ def _gate_finding(text: str, artifact: dict) -> RowFinding:
 
 def gate(claude_md: str | None = None, now: float | None = None,
          auto_clear: bool = True) -> GateResult:
-    """Waves that have already activated but whose CLAUDE.md rows still disagree.
+    """Waves that have already activated but whose version rows still disagree.
 
     A wave whose rows now agree is marked reconciled here, so doing the row flip
     is itself what clears the gate -- there is no second command to remember.
@@ -665,7 +673,7 @@ def gate(claude_md: str | None = None, now: float | None = None,
     if not due:
         pending = len(waves)
         note = (f"{pending} wave(s) staged but not yet activated." if pending
-                else "no wave awaiting a CLAUDE.md row flip.")
+                else "no wave awaiting a version-row flip.")
         return GateResult("clear", [f"Row-flip gate: {note}"])
 
     got = read_claude_md(claude_md)
@@ -703,7 +711,7 @@ def gate(claude_md: str | None = None, now: float | None = None,
 
 
 def format_block(result: GateResult, claude_md: str | None = None) -> list[str]:
-    out = ["FATAL: a previous wave has ACTIVATED and its CLAUDE.md version row is still stale.",
+    out = ["FATAL: a previous wave has ACTIVATED and its version row is still stale.",
            ""]
     for entry, bad in result.blocked:
         when = datetime.fromtimestamp(entry["activates_after"], tz=timezone.utc)
@@ -861,7 +869,7 @@ def fleet_read(basenames: dict[str, str], hosts: list[str] | None = None) -> Fle
 
 
 # --------------------------------------------------------------------------
-# The restart reconcile: the whole fleet against CLAUDE.md and the ledger
+# The restart reconcile: the whole fleet against the version rows and the ledger
 # --------------------------------------------------------------------------
 
 @dataclass
@@ -878,7 +886,7 @@ def _short(insts: list[str], total: int) -> str:
 
 
 def sweep(read: FleetRead, text: str, waves: list[tuple[str, dict]] | None) -> list[SweepFinding]:
-    """Everything the fleet runs or has staged that CLAUDE.md or the ledger cannot account for.
+    """Everything the fleet runs or has staged that the version rows or the ledger cannot account for.
 
     `waves` is every recorded wave, reconciled or not; None means no ledger was read,
     and then provenance is reported as unknown rather than as absent.
@@ -930,7 +938,9 @@ def sweep(read: FleetRead, text: str, waves: list[tuple[str, dict]] | None) -> l
             if waves is None:
                 kind, why = "LIVE_NOT_ON_ROW", "ledger not read, so provenance unknown"
             elif (base, md5) in ledgered:
-                kind, why = "LIVE_NOT_ON_ROW", "a recorded wave staged it; flip the row"
+                kind, why = "LIVE_NOT_ON_ROW", ("a recorded wave staged it; no row flip until every "
+                                             "instance runs it" if len(judged) > 1 else
+                                             "a recorded wave staged it; flip the row")
             else:
                 kind, why = "UNLEDGERED_LIVE", "no wave in the ledger staged it -- it reached the fleet outside stage-wave.py"
             out.append(SweepFinding(kind, base, md5, insts,
@@ -969,6 +979,37 @@ def failing(findings: list[SweepFinding]) -> list[SweepFinding]:
     return [f for f in findings if f.kind not in INFO_KINDS]
 
 
+def closing_lines(findings: list[SweepFinding], path: str, stale: bool = False) -> list[str]:
+    """What to do about a failed reconcile, by kind.
+
+    A row flip fixes only a wrong row. Told to flip one after a partial swap, an
+    operator records a build half the fleet is not running and clears the gate.
+    """
+    def names(kinds, but=frozenset()):
+        return sorted({f.basename for f in findings if f.kind in kinds} - set(but))
+
+    split = names({"NOT_UNIFORM"})
+    unledgered = names({"UNLEDGERED_LIVE"}, but=split)
+    rows = names({"LIVE_NOT_ON_ROW", "ROW_NOT_LIVE"}, but={*split, *unledgered})
+    staged = names({"STAGED_UNLEDGERED"})
+    out = []
+    if rows or stale:
+        out += [f"FAILED: the version rows ({path}) disagree with what the fleet is running.",
+                "The fleet md5 is the truth. Flip the row, then re-run."]
+    if split:
+        out += [f"FAILED: not every instance runs the same build of {', '.join(split)}.",
+                "Do not flip a row to clear this. Find the instance the swap missed or the leftover "
+                "`.new` (`ktp-verify-post-swap.sh`) first."]
+    if unledgered:
+        out += [f"FAILED: {', '.join(unledgered)} reached the fleet with no recorded wave.",
+                "Find out who deployed it and from what source before its row says it is right."]
+    if staged:
+        out += [f"FAILED: a staged `.new` is in no pending wave: {', '.join(staged)}.",
+                "It activates at the next 03:00 ET. Record the wave (`record`) or remove the file; "
+                "there is no row to flip."]
+    return out or ["FAILED: see the findings above. No row flip clears them."]
+
+
 def format_sweep(read: FleetRead, findings: list[SweepFinding], ledger_note: str) -> list[str]:
     insts = {i for seen in read.live.values() for i in seen}
     staged = sum(len(v) for v in read.staged.values())
@@ -977,7 +1018,7 @@ def format_sweep(read: FleetRead, findings: list[SweepFinding], ledger_note: str
     for f in findings:
         lines.append(f"  {f.kind}: {f.basename}" + (f" {f.md5}" if f.md5 else "") + f" -- {f.detail}")
     if not failing(findings):
-        lines.append("  clean: every live pinned md5 is on its CLAUDE.md row, and every staged .new is in a pending wave.")
+        lines.append("  clean: every live pinned md5 is on its version row, and every staged .new is in a pending wave.")
     return lines
 
 
@@ -1165,7 +1206,7 @@ def _cmd_reconcile(args) -> int:
 
     got = read_claude_md(args.claude_md)
     if got is None:
-        print(f"FATAL: cannot read CLAUDE.md at {args.claude_md or default_claude_md()} -- "
+        print(f"FATAL: cannot read the version rows at {args.claude_md or default_claude_md()} -- "
               "set $KTP_CLAUDE_MD. Not a pass.", file=sys.stderr)
         return 2
     path, text = got
@@ -1175,13 +1216,14 @@ def _cmd_reconcile(args) -> int:
         read = fleet_read(sweep_basenames(every))
         if read.errors:
             _print_read_errors(read)
-            print("(--no-fleet checks CLAUDE.md alone, and says so.)", file=sys.stderr)
+            print("(--no-fleet checks the version rows alone, and says so.)", file=sys.stderr)
             return 2
     if not waves:
         print("No activated wave is awaiting a row flip -- sweeping the fleet anyway, because a "
               "stage that skipped the ledger leaves no wave behind.")
 
     rc = 0
+    any_stale = False
     pin_stale: list[PinFinding] = []
     ready, soak_ready = [], []
     overdue: list[str] = []
@@ -1213,22 +1255,23 @@ def _cmd_reconcile(args) -> int:
                 print(f"  {a['basename']}: live {len(matched)}/{len(seen)} on {want}")
             else:
                 print(f"  {a['basename']}: {want} (fleet NOT read -- --no-fleet)")
-            # Quoted here because reconcile is where the CLAUDE.md row gets
+            # Quoted here because reconcile is where the version row gets
             # written, and the row is the only place the base outlives the
             # ledger entry that is about to be marked reconciled.
             print(f"    built from {a['base']}" if a.get("base") else f"    built from {NO_BASE}")
             if soak:
-                print("    CLAUDE.md: not judged -- the rest of the fleet still runs the row's build.")
+                print("    version row: not judged -- the rest of the fleet still runs the row's build.")
                 continue
             # The gate's check, not mere presence: the incoming md5 sits in the
             # row tail from stage time, before anything has activated.
             f = _gate_finding(text, a)
-            print(f"    CLAUDE.md: {'OK' if f.ok else 'STALE'} -- {f.detail}")
+            print(f"    version row: {'OK' if f.ok else 'STALE'} -- {f.detail}")
             if not f.ok:
                 stale.append(f)
 
         if stale:
             rc = 1
+            any_stale = True
         elif unactivated:
             # Every wave here is past activates_after, so a target still on the old build is a
             # swap that did not happen; a uniformly old fleet hides it from the sweep below.
@@ -1241,6 +1284,7 @@ def _cmd_reconcile(args) -> int:
             ready.append((p, entry))
 
     blocking: list[SweepFinding] = []
+    findings: list[SweepFinding] = []
     if read is not None:
         findings = sweep(read, text, every)
         print("\nrestart (the whole fleet, not only the waves above):")
@@ -1272,9 +1316,9 @@ def _cmd_reconcile(args) -> int:
                   "Promote it with a fleet wave, or roll the targets back.")
 
     if rc:
-        print(f"\nFAILED: CLAUDE.md ({path}) disagrees with what the fleet is running.",
-              file=sys.stderr)
-        print("The fleet md5 is the truth. Flip the row, then re-run.", file=sys.stderr)
+        print("", file=sys.stderr)
+        for ln in closing_lines(findings, path, stale=any_stale):
+            print(ln, file=sys.stderr)
     if overdue:
         print(f"\nFAILED: wave(s) past their activation time did not activate on every target: "
               f"{'; '.join(overdue)}. The swap did not run there, or the stage landed after it.",
@@ -1291,7 +1335,7 @@ def _cmd_reconcile(args) -> int:
 def _cmd_sweep(args) -> int:
     got = read_claude_md(args.claude_md)
     if got is None:
-        print(f"FATAL: cannot read CLAUDE.md at {args.claude_md or default_claude_md()} -- "
+        print(f"FATAL: cannot read the version rows at {args.claude_md or default_claude_md()} -- "
               "set $KTP_CLAUDE_MD. Not a pass.", file=sys.stderr)
         return 2
     _path, text = got
@@ -1300,7 +1344,7 @@ def _cmd_sweep(args) -> int:
         waves, note = None, "NOT read (--no-ledger), so provenance and staged .new are unchecked"
     elif not os.path.isdir(ledger_dir()):
         print(f"FATAL: no wave ledger at {ledger_dir()} -- set $KTP_WAVE_LEDGER_DIR, or pass "
-              "--no-ledger to sweep against CLAUDE.md alone.", file=sys.stderr)
+              "--no-ledger to sweep against the version rows alone.", file=sys.stderr)
         return 2
     else:
         waves, bad = scan_ledger()
@@ -1460,22 +1504,22 @@ def main(argv=None) -> int:
     s.add_argument("--all", action="store_true", help="Include reconciled waves.")
     s.set_defaults(func=_cmd_status)
 
-    c = sub.add_parser("check", help="Gate on CLAUDE.md alone. No network -- but it marks a "
+    c = sub.add_parser("check", help="Gate on the version rows alone. No network -- but it marks a "
                                      "satisfied wave reconciled; --no-clear to only report.")
     c.add_argument("--no-clear", action="store_true",
                    help="Report without marking a satisfied wave reconciled.")
     c.set_defaults(func=_cmd_check)
 
-    r = sub.add_parser("reconcile", help="Read the fleet, then gate on CLAUDE.md.")
+    r = sub.add_parser("reconcile", help="Read the fleet, then gate on the version rows.")
     r.add_argument("--no-fleet", action="store_true",
-                   help="Skip the fleet read and check CLAUDE.md against the recorded md5 only. "
+                   help="Skip the fleet read and check the version rows against the recorded md5 only. "
                         "Weaker, and the output says so.")
     r.set_defaults(func=_cmd_reconcile)
 
     sw = sub.add_parser("sweep", help="Read-only restart reconcile for a timer: the whole fleet "
-                                      "against CLAUDE.md and the ledger. Marks nothing.")
+                                      "against the version rows and the ledger. Marks nothing.")
     sw.add_argument("--no-ledger", action="store_true",
-                    help="Sweep against CLAUDE.md alone where no ledger exists. Provenance and staged "
+                    help="Sweep against the version rows alone where no ledger exists. Provenance and staged "
                          ".new are then unchecked, and the output says so.")
     sw.set_defaults(func=_cmd_sweep)
 

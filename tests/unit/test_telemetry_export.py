@@ -121,3 +121,63 @@ def test_dry_run_posts_nothing(mod, monkeypatch, capsys):
     monkeypatch.setattr(mod, "post", lambda *a, **k: pytest.fail("dry run posted"))
     assert mod.main() == 0
     assert '"rows"' in capsys.readouterr().out
+
+
+# -- the database login ------------------------------------------------------
+
+def _recorded_run(mod, monkeypatch, password):
+    """Run one query against a fake mysql; return its argv, option file and mode."""
+    seen = {}
+
+    def fake(argv, **_kw):
+        seen["argv"] = argv
+        for arg in argv:
+            if arg.startswith("--defaults-file="):
+                path = Path(arg.split("=", 1)[1])
+                seen["path"] = path
+                seen["body"] = path.read_text(encoding="utf-8")
+                seen["mode"] = path.stat().st_mode & 0o777
+        return mod.subprocess.CompletedProcess(argv, 0, "1\n", "")
+
+    monkeypatch.setattr(mod.subprocess, "run", fake)
+    mod.Db("reader", password)._run("SELECT 1")
+    return seen
+
+
+def test_the_password_is_read_from_the_option_file(mod, monkeypatch):
+    seen = _recorded_run(mod, monkeypatch, "not-a-real-one")
+    assert not any("not-a-real-one" in a for a in seen["argv"])
+    # mysql only accepts the option as its first argument.
+    assert seen["argv"][1].startswith("--defaults-file=")
+    assert seen["body"] == '[client]\npassword="not-a-real-one"\n'
+    if sys.platform != "win32":
+        assert seen["mode"] == 0o600
+
+
+def test_the_option_file_is_removed_afterwards(mod, monkeypatch):
+    assert not _recorded_run(mod, monkeypatch, "x")["path"].exists()
+
+
+def test_the_option_file_is_removed_when_the_query_fails(mod, monkeypatch):
+    paths = []
+
+    def boom(argv, **_kw):
+        paths.append(Path(argv[1].split("=", 1)[1]))
+        raise OSError("no mysql")
+
+    monkeypatch.setattr(mod.subprocess, "run", boom)
+    with pytest.raises(OSError):
+        mod.Db("reader", "x")._run("SELECT 1")
+    assert paths and not paths[0].exists()
+
+
+def test_no_password_leaves_the_login_to_the_client(mod, monkeypatch):
+    seen = _recorded_run(mod, monkeypatch, "")
+    assert not any(a.startswith(("--defaults", "-p")) for a in seen["argv"])
+
+
+def test_characters_the_option_file_treats_specially(mod):
+    assert mod.option_file("a#b") == '[client]\npassword="a#b"\n'
+    assert mod.option_file("a\\nb") == '[client]\npassword="a\\\\nb"\n'
+    with pytest.raises(SystemExit):
+        mod.option_file("a\nb")

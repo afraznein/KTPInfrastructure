@@ -83,7 +83,7 @@ a paragraph of instructions.
 | 8 | `--pull-live DIR` is optional, and `DIR` is wherever you are | Rollback copies end up scattered across home directories, or never get made at all. |
 | 9 | The row-flip gate is global | One person's unflipped row blocks the **next person's** stage. That is intended, but it now crosses people, so everyone must be able to flip a row. |
 | 10 | paramiko's defaults try the agent and `~/.ssh` before the password | As root on this box, a wrong or empty password still connects through root's keys. A check that should fail passes instead. The new key path turns the fallback off. |
-| 11 | `ktp-verify-deploy.py` (the morning-after check) reads only a password | It is not wrapped yet. Key-only users cannot run it. Follow-up. |
+| 11 | `ktp-verify-deploy.py` (the morning-after check) read only a password | It takes `KTP_FLEET_SSH_KEY` now, so a key-only user can run it. It is still not wrapped by `ktp-deploy`. Follow-up. |
 
 ## The design
 
@@ -304,8 +304,8 @@ zgrep 'Accepted publickey for dodserver' /var/log/auth.log | tail -3
 
 ## Follow-ups (not in this change)
 
-- Wrap `ktp-verify-deploy.py` and give it `fleet_ssh_auth()`, so the
-  morning-after check runs under the same identity as the stage.
+- Wrap `ktp-verify-deploy.py`, so the morning-after check runs under the same
+  identity as the stage without anyone setting `KTP_FLEET_SSH_KEY` by hand.
 - `--expect-runner`: on the box the tier-2 runner is local. Set
   `KTP_TIER2_SSH_HOST` in the wrapper's environment, or read the runner tree
   directly, once D3 is in place.
