@@ -14,6 +14,7 @@ from .. import (admin_audit, admin_registration_view, admin_runsheet, audit, aut
                 placements, seeding, servers)
 from .. import registration as reg
 from .. import schedule as sched
+from ..checkin import roster_in
 from ..config import edition_name, settings
 from ..templating import templates
 from . import checkin_routes, mappoll_routes
@@ -121,24 +122,24 @@ def _open_result_flags() -> list[dict]:
 
 def field_not_checked_in(teams: list[dict], drawn: bool) -> int:
     """Teams the check-in board lists (event_field.where(): the drawn teams once a schedule
-    exists, else every non-pending one) that have not checked in."""
-    field = [t for t in teams if t["scheduled"]] if drawn else [t for t in teams if not t["pending"]]
-    return sum(1 for t in field if not t.get("checked_in_at"))
+    exists, else every approved one) that are not checked in yet."""
+    field = [t for t in teams if (t["scheduled"] if drawn else not (t["pending"] or t.get("refused") is not None))]
+    return sum(1 for t in field if not roster_in(t, t.get("players") or []))
 
 
 def _load_teams(matches: list[dict] | None = None) -> list[dict]:
-    """This edition's teams with their roster rows, each marked pending and scheduled."""
+    """This edition's teams with their roster rows, each marked pending, refused and scheduled."""
     teams = db.query_all(
         "SELECT id, name, tag, seed, registered_by, approved_at, checked_in_at FROM lan_teams "
         "WHERE edition=%s ORDER BY COALESCE(seed, 999), name", (settings.edition,))
     if matches is None:
         matches = sched.get_matches()
     scheduled = {i for m in matches for i in (m["team_a_id"], m["team_b_id"])}
-    for t in teams:
-        t["pending"] = bool(t.get("registered_by")) and not t.get("approved_at")
+    for t in reg.mark_refused(teams):
+        t["pending"] = admin_registration_view.waiting(t)
         t["scheduled"] = t["id"] in scheduled
         t["players"] = db.query_all(
-            "SELECT id, display_name, discord_id, steam_id, is_captain, is_sub "
+            "SELECT id, display_name, discord_id, steam_id, is_captain, is_sub, checked_in_at "
             "FROM lan_players WHERE team_id=%s ORDER BY is_captain DESC, is_sub, display_name",
             (t["id"],),
         )
@@ -166,7 +167,7 @@ def admin_home(request: Request):
         "seeding_results_published", "map_skip_results_published", "schedule_sat_published",
         "schedule_sun_published", "stats_published", "awards_published")}
     run_sheet = admin_runsheet.build(
-        reg=reg.status(), teams=len(teams), pending=sum(1 for t in teams if t["pending"]),
+        reg=reg.status(), teams=sum(1 for t in teams if t["refused"] is None), pending=sum(1 for t in teams if t["pending"]),
         unpaid=fee["unpaid"], checkin_open=checkin_routes.is_open(),
         not_checked_in=field_not_checked_in(teams, drawn=bool(matches)),
         skip_poll_open=mapskip.poll_is_open(), skip_map=mapskip.locked_skip_map(),
