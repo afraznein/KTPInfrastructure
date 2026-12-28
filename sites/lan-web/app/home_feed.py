@@ -119,7 +119,8 @@ def build() -> dict:
         "edition": edition(),
         # Same definitions as /teams: a place is held by every team but a sent-back
         # one; only approved teams are listed.
-        "taken": taken,
+        # Staff may add teams past the cap; "15 of 14 taken" would read as a mistake.
+        "taken": min(taken, cap) if cap else taken,
         "cap": cap,
         "left": max(cap - taken, 0) if cap else None,
         "pending": registration.pending_count(),

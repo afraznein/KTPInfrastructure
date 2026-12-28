@@ -36,7 +36,7 @@
   </aside>
   {% endif %}
 
-  {% if staff_result and not staff_result.at %}{% include "_staff_result.html" %}{% endif %}
+  {% if staff_result %}{% include "_staff_result.html" %}{% endif %}
   {% if ask %}{% include "_ask.html" %}{% endif %}
   {% block content %}{% endblock %}
 </main>

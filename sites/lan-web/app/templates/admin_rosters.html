@@ -8,7 +8,7 @@
     <div class="chapter-body">
 
       <p class="u-fs13 u-faint u-mt0">{{ teams|length }} teams · {{ total_players }} players. Teams usually arrive through <a href="{{ url_for('admin_registration') }}">registration</a>; add one here only for a staff-entered team. Open a team to edit it.</p>
-      {% if result %}<p role="{{ 'status' if result.ok else 'alert' }}" class="{{ 'u-olive' if result.ok else 'u-alert' }}">{{ result.text }}{% if result.link %}<br><code class="u-pick">{{ result.link }}</code>{% endif %}</p>{% endif %}
+      {% if result %}<p role="{{ 'status' if result.ok else 'alert' }}" class="ev-result ev-result--stay{{ '' if result.ok else ' ev-result--error' }}">{{ result.text }}{% if result.link %}<br><code class="u-pick">{{ result.link }}</code>{% endif %}</p>{% endif %}
       {% for t in teams %}
       <details class="unit-card adm-team"{% if t.pending or (result and result.team == t.id) %} open{% endif %}>
         <summary class="adm-team-sum" id="team-{{ t.id }}"><strong>{{ t.name }}</strong>{% if t.tag %} · {{ t.tag }}{% endif %}{% if t.seed %} · seed {{ t.seed }}{% endif %}

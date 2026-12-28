@@ -41,12 +41,13 @@
       <div class="pending-note">No servers yet.</div>
       {% endif %}
 
-      {% if stations and logged_in %}
+      {% set addressed = stations|selectattr('connect')|first %}
+      {% if addressed and logged_in %}
       {# Warmup is deliberately NOT a station row: it must stay out of the grid and out of
-         every match dropdown. IP derived from station 1 so it follows an address change. #}
+         every match dropdown. IP derived from the first server with an address, so it follows an address change. #}
       <div class="stn-warmup">
         <span class="wu-tag">Warmup</span>
-        <span class="wu-connect">connect {{ stations[0].connect.split(':')[0] }}:27050</span>
+        <span class="wu-connect">connect {{ addressed.connect.split(':')[0] }}:27050</span>
         <span class="wu-note">Always open &mdash; free play, never part of the match rotation.</span>
       </div>
       {% endif %}

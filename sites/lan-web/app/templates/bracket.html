@@ -10,12 +10,13 @@
   </div>
 {% endmacro %}
 
-{% macro reportform(m) %}
+{% macro reportform(m, seen='') %}
   {% set s = m.slot %}
   {% set need = ((m.best_of or 3) // 2 + 1) %}
   {% set back = echo if echo and echo.form == 'report:' ~ s.mkey else none %}
   <form class="bkt-rep" method="post" action="{{ url_for('bracket_report') }}">
-    <input type="hidden" name="mkey" value="{{ s.mkey }}">
+    <input type="hidden" name="mkey" value="{{ s.mkey }}">{% if seen %}<input type="hidden" name="seen" value="{{ seen }}">{% endif %}
+
     <input type="number" name="score_a" min="0" max="{{ need }}" value="{{ back.score_a if back else (s.score_a if s.score_a is not none else '') }}" aria-label="{{ m.top.name }} maps won" title="{{ m.top.name }} maps won" required>
     <input type="number" name="score_b" min="0" max="{{ need }}" value="{{ back.score_b if back else (s.score_b if s.score_b is not none else '') }}" aria-label="{{ m.bottom.name }} maps won" title="{{ m.bottom.name }} maps won" required>
     <button type="submit">{{ 'Edit' if s.status == 'final' else 'Report' }}</button>
@@ -67,7 +68,7 @@
 {% macro listmatch(m, is_admin, am_captain, my_team_id) %}
   {% set s = m.slot %}
   <li class="bkt-li">
-    <div class="bkt-li-head">{{ m.label }}{% if m.time %} · {{ m.time }}{% endif %} · Best of {{ m.best_of or 3 }}</div>
+    <div class="bkt-li-head"{% if s %} id="bkt-list-{{ s.mkey }}"{% endif %}>{{ m.label }}{% if m.time %} · {{ m.time }}{% endif %} · Best of {{ m.best_of or 3 }}</div>
     <div class="bkt-card-list">{{ competitor(m.top) }}{{ competitor(m.bottom) }}</div>
     <div class="bkt-li-meta">
       {% if s and s.forfeit %}<strong class="u-alert u-ls08">{{ s.forfeit|upper }}</strong>{% endif %}
@@ -75,7 +76,7 @@
       {% if m.map %}<span>{{ m.map }}</span>{% endif %}
       {% if s and s.team_a_id and s.team_b_id %}<a href="{{ url_for('veto', mkey=s.mkey) }}">{% if m.map %}map veto{% else %}run map veto{% endif %} &rsaquo;</a>{% endif %}
     </div>
-    {% if can_report(m, is_admin, am_captain, my_team_id) %}{{ reportform(m) }}{% endif %}
+    {% if can_report(m, is_admin, am_captain, my_team_id) %}{{ reportform(m, 'list') }}{% endif %}
   </li>
 {% endmacro %}
 
@@ -119,7 +120,7 @@
       {% with sched_tab='bracket' %}{% include "_schedule_head.html" %}{% endwith %}
       {% include "_form_error.html" %}
       {% include "_result_notices.html" %}
-      {% if result %}<p role="{{ 'status' if result.ok else 'alert' }}" class="{{ 'u-olive' if result.ok else 'u-alert' }}">{{ result.text }}</p>{% endif %}
+      {% if result %}<p role="{{ 'status' if result.ok else 'alert' }}" class="ev-result ev-result--stay{{ '' if result.ok else ' ev-result--error' }}">{{ result.text }}</p>{% endif %}
       {% if preview %}<div class="preview-banner">Preview: sample data, not real results</div>{% endif %}
 
       {% if is_admin and generated %}

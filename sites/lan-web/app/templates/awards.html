@@ -21,7 +21,7 @@
       {% endif %}
 
       {% for a in awards %}
-      <div class="awd">
+      <div class="awd" id="award-{{ a.id }}">
         <div class="awd-top">
           <span class="awd-title">{{ a.title }} <span class="u-fs12 u-faint">({{ a.kind }})</span></span>
           <span class="awd-state {{ 'open' if a.is_open }}">{{ 'voting open' if a.is_open else 'closed' }}</span>

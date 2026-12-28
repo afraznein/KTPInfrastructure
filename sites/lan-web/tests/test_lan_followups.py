@@ -147,7 +147,7 @@ def small_roster(client, sdb, cfg, monkeypatch):
 def test_an_add_within_the_max_says_nothing_extra(client, sdb, small_roster):
     tid, add = small_roster
     r = add("second", tr.STEAM_B)
-    assert r.status_code == 303 and "#team-" not in r.headers["location"]
+    assert r.status_code == 303 and "roster max" not in session_of(client)[admin_routes.ROSTERS_RESULT]["text"]
     assert "over roster max" not in sdb.one("SELECT new_value FROM lan_admin_audit "
                                             "WHERE action='player_add'")["new_value"]
 

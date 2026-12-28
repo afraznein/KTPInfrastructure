@@ -29,6 +29,7 @@
 <form method="post" action="{{ url_for('schedule_set_round_time') }}" class="u-flex u-g4 u-aic">
   <input type="hidden" name="round" value="{{ rnum }}">
   <input name="start" type="time" aria-label="Start time for round {{ rnum }}" class="u-fs12">
+  <label class="u-fs11"><input type="checkbox" name="later" value="1"> also move the later rounds that day by the same amount</label>
   <button type="submit" class="u-fs11">Set start</button>
 </form>
 {{ day_form(rnum) }}
@@ -118,7 +119,7 @@
       {% if preview %}<div class="preview-banner">Preview: sample data, not real results</div>{% endif %}
       {% include "_form_error.html" %}
       {% include "_result_notices.html" %}
-      {% if result %}<p role="{{ 'status' if result.ok else 'alert' }}" class="{{ 'u-olive' if result.ok else 'u-alert' }}">{{ result.text }}</p>{% endif %}
+      {% if result %}<p role="{{ 'status' if result.ok else 'alert' }}" class="ev-result ev-result--stay{{ '' if result.ok else ' ev-result--error' }}">{{ result.text }}</p>{% endif %}
 
     {% if format_misfit %}
     <p role="alert" class="u-alert">Staff: {{ format_misfit }} <a href="{{ url_for('admin_terms') }}">Edition and terms</a></p>

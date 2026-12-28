@@ -91,7 +91,7 @@ def edit(client, **over):
 
 
 def test_a_rename_is_recorded_and_the_ids_ride_along_unchanged(staff, staff_db):
-    staff_db.add("SELECT display_name, steam_id, discord_id FROM lan_players", dict(PLAYER))
+    staff_db.add("SELECT display_name, steam_id, discord_id, team_id FROM lan_players", dict(PLAYER))
     assert edit(staff, display_name="nein_").status_code == 303
     _, _, action, target, old, new = one_audit(staff_db)
     assert (action, target) == ("player_edit", "player:1")
@@ -101,13 +101,13 @@ def test_a_rename_is_recorded_and_the_ids_ride_along_unchanged(staff, staff_db):
 @pytest.mark.parametrize("field", ["steam_id", "discord_id"])
 def test_the_old_form_cannot_move_an_identifier(staff, staff_db, field):
     """Re-binding lives on the identity page, behind a reason and a collision check."""
-    staff_db.add("SELECT display_name, steam_id, discord_id FROM lan_players", dict(PLAYER))
+    staff_db.add("SELECT display_name, steam_id, discord_id, team_id FROM lan_players", dict(PLAYER))
     assert edit(staff, **{field: str(OTHER)}).status_code == 400
     assert staff_db.writes == [] and staff_db.txns == []
 
 
 def test_an_edit_that_changes_nothing_records_nothing(staff, staff_db):
-    staff_db.add("SELECT display_name, steam_id, discord_id FROM lan_players", dict(PLAYER))
+    staff_db.add("SELECT display_name, steam_id, discord_id, team_id FROM lan_players", dict(PLAYER))
     assert edit(staff).status_code == 303
     assert audit_rows(staff_db) == []
 
@@ -115,13 +115,13 @@ def test_an_edit_that_changes_nothing_records_nothing(staff, staff_db):
 def test_editing_a_player_that_is_not_there_records_nothing(staff, staff_db):
     """The UPDATE matches no row, so a record would assert a change that never
     happened — the same rule /staff/remove keeps."""
-    staff_db.add("SELECT display_name, steam_id, discord_id FROM lan_players", None)
+    staff_db.add("SELECT display_name, steam_id, discord_id, team_id FROM lan_players", None)
     assert edit(staff, display_name="ghost").status_code == 303
     assert audit_rows(staff_db) == []
 
 
 def test_the_edit_and_its_record_are_one_transaction(staff, staff_db):
-    staff_db.add("SELECT display_name, steam_id, discord_id FROM lan_players", dict(PLAYER))
+    staff_db.add("SELECT display_name, steam_id, discord_id, team_id FROM lan_players", dict(PLAYER))
     edit(staff, display_name="nein_")
     assert len(staff_db.txns) == 1
     assert staff_db.txns[0][0].startswith("UPDATE lan_players")

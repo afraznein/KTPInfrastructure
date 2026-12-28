@@ -174,7 +174,8 @@ def test_a_junk_station_is_refused_not_a_traceback(staff, staff_db, bad):
 
 
 def test_a_real_station_still_lands(staff, staff_db):
-    staff_db.add("SELECT m.round, m.team_a_id", None)
+    staff_db.add("SELECT m.round, m.team_a_id", {"round": 1, "team_a_id": 1, "team_b_id": 2,
+                                                 "a_name": "Alpha", "b_name": "Bravo"})
     r = staff.post("/admin/schedule/station", data={"match_id": "12", "station": "3"},
                    follow_redirects=False)
     assert r.status_code == 303

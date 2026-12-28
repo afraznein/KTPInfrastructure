@@ -39,5 +39,5 @@ def label(row: dict, ref, known: dict[str, str]) -> str:
 
 def winner_of(row: dict, side: str) -> int:
     if side not in ("a", "b"):
-        raise ValueError("Say which team wins: a or b.")
+        raise ValueError("Pick the team that gets the win.")
     return row["team_a_id"] if side == "a" else row["team_b_id"]

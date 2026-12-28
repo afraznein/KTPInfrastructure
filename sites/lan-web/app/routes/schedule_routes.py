@@ -27,6 +27,20 @@ def _schedule_back(request: Request, text: str, ok: bool = True,
     return RedirectResponse(str(request.url_for("schedule")) + anchor, status_code=303)
 
 
+def _round_of(match_id: int) -> int | None:
+    row = db.query_one("SELECT round FROM lan_schedule WHERE id=%s AND edition=%s",
+                       (match_id, edition()))
+    return row.get("round") if row else None
+
+
+def _stands(match_id: int) -> str:
+    """'Alpha 5–2 Bravo' as the match stands now, or '' when it cannot be read."""
+    try:
+        return result_flags.stands("schedule", match_id)
+    except Exception:
+        return ""  # the result is saved; a failed read must not say otherwise
+
+
 @router.get("/schedule", name="schedule")
 def schedule_page(request: Request):
     return _schedule_view(request)
@@ -201,7 +215,7 @@ async def report(request: Request):
     if sa is None or sb is None:
         return _schedule_view(request, dict(
             echo, error=f"Enter both scores as whole numbers from 0 to {SCORE_MAX}."), 400)
-    m = db.query_one("SELECT team_a_id, team_b_id, score_a, score_b, winner_team_id, status "
+    m = db.query_one("SELECT team_a_id, team_b_id, score_a, score_b, winner_team_id, status, round "
                      "FROM lan_schedule WHERE id=%s AND edition=%s", (match_id, edition()))
     if not m:
         raise HTTPException(404, "No such match.")
@@ -210,6 +224,9 @@ async def report(request: Request):
     )
     if not can:
         raise HTTPException(403, "Only a captain of one of the two teams (or staff) may report.")
+    rnd = m.get("round")
+    if staff and m["status"] == "final" and (m["score_a"], m["score_b"]) == (sa, sb):
+        return _schedule_back(request, f"Nothing changed: that score was already {sa}–{sb}.", rnd=rnd)
     # A score that will be refused anyway goes straight to its refusal.
     if sa != sb and not form.get("confirmed") and (staff or not sched.results_locked()):
         question = _ask_about_score(match_id, m, sa, sb)
@@ -225,12 +242,15 @@ async def report(request: Request):
         raise HTTPException(403, str(e))
     except ValueError as e:
         return _schedule_view(request, dict(echo, error=str(e)), 400)
-    if not staff:
-        # The score is final on this captain's word, so the other one is told.
-        other = m["team_b_id"] if ident["team_id"] == m["team_a_id"] else m["team_a_id"]
-        await run_in_threadpool(result_flags.tell_other_captain, "schedule", match_id, other,
-                                sa, sb, common.discord_url(request, "schedule"))
-    return RedirectResponse(url=request.url_for("schedule"), status_code=303)
+    if staff:
+        where = f"Round {rnd}: " if rnd is not None else ""
+        return _schedule_back(request, f"Saved. {where}{_stands(match_id) or f'{sa}–{sb}'}.", rnd=rnd)
+    # The score is final on this captain's word, so the other one is told.
+    other = m["team_b_id"] if ident["team_id"] == m["team_a_id"] else m["team_a_id"]
+    await run_in_threadpool(result_flags.tell_other_captain, "schedule", match_id, other,
+                            sa, sb, common.discord_url(request, "schedule"))
+    anchor = f"#round-{rnd}" if rnd is not None else ""
+    return RedirectResponse(f"{request.url_for('schedule')}{anchor}", status_code=303)
 
 
 @router.post("/admin/schedule/forfeit", name="schedule_forfeit")
@@ -240,13 +260,14 @@ async def schedule_forfeit(request: Request):
     f = await request.form()
     match_id = parse.as_int(f.get("match_id"))
     if match_id is None:
-        raise HTTPException(400, "match id required")
+        raise HTTPException(400, "Which match? Reload the schedule and try again.")
     try:
         sched.record_forfeit(match_id, (f.get("winner") or "").strip(),
                              (f.get("kind") or "").strip(), request)
     except ValueError as e:
         raise HTTPException(400, str(e))
-    return RedirectResponse(url=request.url_for("schedule"), status_code=303)
+    rnd = _round_of(match_id)
+    return _schedule_back(request, f"Saved. Round {rnd}: {_stands(match_id) or 'not played'}.", rnd=rnd)
 
 
 @router.post("/result/flag", name="result_flag")
@@ -313,6 +334,7 @@ async def result_flag_resolve(request: Request):
         ("UPDATE lan_result_flags SET resolved_at=CURRENT_TIMESTAMP, resolved_by=%s "
          f"WHERE {still_open}", (int(actor), flag_id)),
     ])
+    common.say(request, "Flag marked as resolved. The score itself was not changed.")
     return RedirectResponse(request.url_for("admin"), status_code=303)
 
 
@@ -323,7 +345,8 @@ def generate(request: Request):
         sched.materialize_matches(request)
     except ValueError as e:
         raise HTTPException(400, str(e))
-    return RedirectResponse(url=request.url_for("schedule"), status_code=303)
+    return _schedule_back(request, "Group matches generated. They stay staff only until you publish "
+                                   "the schedule.")
 
 
 @router.post("/admin/schedule/set-draw", name="schedule_set_draw")
@@ -344,6 +367,8 @@ async def set_draw(request: Request):
         raise HTTPException(400, "Group matches already have results, so the draw cannot change: "
                                  "the Seeds page would describe a draw nobody is playing.")
     admin_audit.setting_change(request, "schedule_set_draw", sched.draw_setting(n), draw)
+    drawn = " Matches already generated keep the old one." if sched.matches_exist() else ""
+    common.say(request, f"The group draw is now the {draw} one.{drawn}")
     return RedirectResponse(url=request.url_for("seeds"), status_code=303)
 
 
@@ -353,7 +378,7 @@ async def set_station(request: Request):
     f = await request.form()
     match_id = parse.as_int(f.get("match_id"))
     if match_id is None:
-        raise HTTPException(400, "match id required")
+        raise HTTPException(400, "Which match? Reload the schedule and try again.")
     try:
         station = stations.picked(f.get("station"))
     except ValueError as e:
@@ -363,15 +388,19 @@ async def set_station(request: Request):
         "JOIN lan_teams ta ON ta.id=m.team_a_id JOIN lan_teams tb ON tb.id=m.team_b_id "
         "WHERE m.id=%s AND m.edition=%s",
         (match_id, edition()),
-    ) if station else None
+    )
     taken = servers.refusal(servers.GROUP, match_id, station)
     if taken:
         return _schedule_back(request, taken, ok=False, rnd=m["round"] if m else None)
+    if m is None:
+        raise HTTPException(404, "No such match.")
     sched.set_station(match_id, station)
     admin_audit.log_request(request, "schedule_station", f"match:{match_id}", None, station)
-    if m:  # ping both captains: you're up on Server N
+    if station:  # ping both captains: you're up on Server N
         await run_in_threadpool(servers.call, f"Round {m['round']}", m, station)
-    return RedirectResponse(url=request.url_for("schedule"), status_code=303)
+    on = f"is on Server {station}" if station else "has no server now"
+    return _schedule_back(request, f"Round {m['round']}: {m['a_name']} v {m['b_name']} {on}.",
+                          rnd=m["round"])
 
 
 @router.post("/admin/schedule/round-servers", name="schedule_round_servers")
@@ -393,17 +422,19 @@ async def set_round_map(request: Request):
     f = await request.form()
     rnd = parse.as_int(f.get("round"))
     if rnd is None:
-        raise HTTPException(400, "round required")
+        raise HTTPException(400, "Which round? Reload the schedule and try again.")
     map_name = (f.get("map") or "").strip()[:48] or None
     sched.set_round_map(rnd, map_name)
     admin_audit.log_request(request, "schedule_round_map", f"round:{rnd}", None, map_name)
-    return RedirectResponse(url=request.url_for("schedule"), status_code=303)
+    return _schedule_back(request, f"Round {rnd} is on {map_name}." if map_name else
+                          f"Round {rnd} has no map set.", rnd=rnd)
 
 
 @router.post("/admin/schedule/round-time", name="schedule_set_round_time")
 async def set_round_time(request: Request):
     """Staff: move one group round's start. An empty time puts it back on the
-    timetable. Only that round moves; its match times shift with it."""
+    timetable. Its match times shift with it; with `later` ticked, so do the
+    rounds after it that day."""
     auth.require_admin(request)
     f = await request.form()
     rnd = parse.as_int(f.get("round"))
@@ -434,13 +465,56 @@ async def set_round_time(request: Request):
                                   ok=False, rnd=rnd)
         starts[rnd] = start
         now, how = sched.moved_label(base[rnd], start), ""
+    labels = {r: sched.moved_label(base[r], current[r]) if r in current else base[r] for r in base}
+    after = _later_rounds(rnd, labels)
+    logged = [(rnd, was, now)]
+    also = ""
+    if f.get("later") and after:
+        shift = sched.night_minutes(now) - sched.night_minutes(labels[rnd])
+        for r in after:
+            at = sched.night_minutes(labels[r]) + shift
+            # A start is kept as a clock time, so a round pushed off the day has none to keep.
+            if not 0 <= at < 24 * 60 + sched.NIGHT_ENDS:
+                return _schedule_back(request, f"Nothing was moved: Round {r} would start outside "
+                                               "the event day. Move the rounds one at a time.",
+                                      ok=False, rnd=rnd)
+            new = sched.moved_label(base[r], at % (24 * 60))
+            starts.pop(r, None)
+            if new != base[r]:
+                starts[r] = at % (24 * 60)
+            logged.append((r, labels[r], new))
+        many = f"Rounds {after[0]} to {after[-1]}" if len(after) > 1 else f"Round {after[0]}"
+        also = f" {many} moved by {_minutes(shift)} too."
+    else:
+        end = sched.label_span(now)[1]
+        clash = next((r for r in after if sched.night_minutes(labels[r]) < end), None)
+        if clash is not None:
+            also = (f" Round {clash} still starts {labels[clash].split(' – ')[0]}, before Round {rnd} "
+                    "ends.")
     value = json.dumps({str(k): v for k, v in sorted(starts.items())})
     db.execute_all([
         seeding.set_setting_stmt(sched.round_starts_key(), value),
-        admin_audit.stmt_request(request, "schedule_round_time", f"round:{rnd}", was, now),
+        *(admin_audit.stmt_request(request, "schedule_round_time", f"round:{r}", old, new)
+          for r, old, new in logged),
     ])
     return _schedule_back(request, f"Round {rnd} now runs {now}{how}. Its matches moved with "
-                                   "it; post the change in News if teams need telling.", rnd=rnd)
+                                   f"it.{also} Post the change in News if teams need telling.", rnd=rnd)
+
+
+def _later_rounds(rnd: int, labels: dict[int, str]) -> list[int]:
+    """The rounds that start after `rnd` on its event day, in the order they are played."""
+    day_of = _round_event_days()
+    at = {r: sched.night_minutes(label) for r, label in labels.items()}
+    if at.get(rnd) is None:
+        return []
+    later = [r for r in labels if at[r] is not None and at[r] > at[rnd]
+             and day_of.get(r) == day_of.get(rnd)]
+    return sorted(later, key=lambda r: at[r])
+
+
+def _minutes(shift: int) -> str:
+    n = abs(shift)
+    return f"{n} minute{'' if n == 1 else 's'} {'later' if shift > 0 else 'earlier'}"
 
 
 @router.post("/admin/schedule/round-day", name="schedule_set_round_day")
