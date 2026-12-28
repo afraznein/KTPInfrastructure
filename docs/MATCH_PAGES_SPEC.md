@@ -15,7 +15,7 @@ fetched at load. That split is deliberate — the shell has no gated content, an
 everything that *is* gated arrives through an endpoint that can refuse it.
 
 Serving needs no change: the app already mounts `dist/` at `/`, and nested
-directories already work (`dist/2025/`, `dist/next/`).
+directories already work (`dist/2025/`, `dist/2026/`).
 
 ## URLs
 

@@ -433,6 +433,26 @@ def test_the_stats_filters_are_one_row_of_selects(dist):
         "control: both boards' renderers shipped"
 
 
+def test_the_archive_photos_link_nowhere_and_each_shows_once(dist):
+    """The file host no longer has the full-size files, so a link to one is a 404."""
+    page = (dist / "2026" / "photos" / "index.html").read_text(encoding="utf-8")
+    raw = re.search(r'id="uploads"[^>]*>(.*?)</script>', page, re.S).group(1)
+    photos = json.loads(raw)["photos"]
+    assert photos and all(p["thumb"] and "url" not in p for p in photos)
+    captions = [p["c"] for p in photos]
+    assert len(captions) == len(set(captions))
+    js = (dist / "assets" / "site.js").read_text(encoding="utf-8")
+    grid = js[js.index("getElementById('photogrid')"):js.index("getElementById('uploadtable')")]
+    assert "createElement('img')" in grid and "p.url" not in grid
+
+
+def test_no_page_is_built_at_an_old_edition_address(dist):
+    """lan-web answers those with a redirect; a page there would be listed twice."""
+    for old in ("next", "2026/next", "2026/2025"):
+        assert not (dist / old).exists(), old
+    assert (dist / "2025" / "index.html").exists() and (dist / "2026" / "index.html").exists()
+
+
 def test_a_finished_editions_photos_page_offers_no_upload(dist):
     """Uploads file into the running edition, so the 2026 archive keeps its photos
     and demos but loses the two forms that would file new ones under 2027."""

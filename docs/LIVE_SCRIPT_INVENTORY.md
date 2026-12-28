@@ -438,7 +438,7 @@ DRIFT 1, TEMPLATED 1, EXTERNAL 5, MATCH 218 (11 of them RETIRED).
 - `/opt/lan-web/app/ics.py` `a1295244` = `KTPInfrastructure:sites/lan-web/app/ics.py` @ `53949c35b2` (deployed 2026-12-22 06:10 ET by `provision/deploy-lan-web.sh` from `ca77394c78`, read 2026-12-22)
 - `/opt/lan-web/app/identity.py` `2984cf21` = `KTPInfrastructure:sites/lan-web/app/identity.py` @ `05f2331845` (deployed 2026-12-10, read 2026-12-11)
 - `/opt/lan-web/app/insights.py` `2b43ed9c` = `KTPInfrastructure:sites/lan-web/app/insights.py` @ `83e70c9484` (deployed late 2026-12-12 ET from `5cb152d78c`, read the same night; new row)
-- `/opt/lan-web/app/legacy_editions.py` `319c5755` = `KTPInfrastructure:sites/lan-web/app/legacy_editions.py` @ `a7e2164333` (deployed 2026-12-13 from `337dbd4246`, read 2026-12-13)
+- `/opt/lan-web/app/legacy_editions.py` `319c5755` = `KTPInfrastructure:sites/lan-web/app/legacy_editions.py` @ `a7e2164333` SUPERSEDED (deployed 2026-12-13 from `337dbd4246`, read 2026-12-13)
 - `/opt/lan-web/app/main.py` `4325d987` = `KTPInfrastructure:sites/lan-web/app/main.py` @ `83e70c9484` (deployed late 2026-12-12 ET from `5cb152d78c`, read the same night)
 - `/opt/lan-web/app/mapskip.py` `1f8e8fbd` = `KTPInfrastructure:sites/lan-web/app/mapskip.py` @ `318171e49b` SUPERSEDED (deployed 2026-12-07 from `fb3ad2c859`, read 2026-12-07)
 - `/opt/lan-web/app/match_reports.py` `dfe948a9` = `KTPInfrastructure:sites/lan-web/app/match_reports.py` @ `5955fabff6` SUPERSEDED (deployed 2026-12-07 from `ac5c6c60`, read 2026-12-07; new row)
