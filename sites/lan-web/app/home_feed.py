@@ -88,10 +88,12 @@ def _event() -> dict:
     tz = common.event_tz(ed.timezone or getattr(config.settings, "timezone", ""))
     local_close = closes.astimezone(tz) if closes else None
     venue = ed.venue_name.strip()
+    from . import weekend
     return {
         "dates": date_span(ed.starts_on, ed.ends_on),
         "starts_on": ed.starts_on.isoformat() if ed.starts_on else None,
         "ends_on": (ed.ends_on or ed.starts_on).isoformat() if ed.starts_on else None,
+        "first_match": weekend.first_match_line() or None,
         "venue": venue or None,
         "address": address_after(venue, ed.venue_address) or None,
         "entry_fee": t.entry_fee.strip() or None,

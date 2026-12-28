@@ -8,6 +8,9 @@
       and demo uploads, award votes and free agents' Discord handles open to it.
       A new team name shows once staff confirm it.</span></li>
   </ol>
+  {%- set _first = first_match_line() %}
+  {% if _first %}<p class="reg-first"><b>{{ _first }}</b> It is an official round, so plan to be in the building by then.
+    Changes go to the <a href="{{ wsdod_discord }}">WSDoD Discord</a> first.</p>{% endif %}
   {% include "_reg_terms.html" %}
   <p class="reg-ac">Before the event, every player sets up the KTP AntiCheat client and runs it for the
     full match, signed in to their own SteamID (rule 3.3).</p>
