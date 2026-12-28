@@ -4,8 +4,7 @@ import re
 
 import pytest
 
-from app import bracket, seeding, terms
-from app import schedule as sched
+from app import bracket, on_now, seeding, terms
 from app.routes import public
 from conftest import sign_in
 
@@ -91,16 +90,18 @@ def watch(fake_db, monkeypatch):
     fake_db.add("SELECT v FROM lan_settings", None)
     fake_db.add("FROM lan_admins ORDER BY added_at", [])
     monkeypatch.setattr(seeding, "is_published", lambda flag, ed=None: state["published"])
-    monkeypatch.setattr(sched, "get_matches", lambda *a: state["group"])
-    monkeypatch.setattr(bracket, "get_bracket", lambda *a: state["bracket"])
+    # What on_now found under way; how it finds it is test_watch_match_under_way.py.
+    monkeypatch.setattr(on_now, "current", lambda now=None: [
+        *({"kind": on_now.GROUP, "row": m} for m in state["group"]),
+        *({"kind": on_now.PLAYOFF, "row": m} for m in state["bracket"])])
     monkeypatch.setattr(bracket, "active_by_key", lambda: {"QF1": {"label": "Quarterfinal 1"}})
     monkeypatch.setattr(public, "_fetch_hud_servers", lambda: {})
     monkeypatch.setitem(public._hud_cache, "until", 0.0)
     return state
 
 
-def group_match(station=2, status="live"):
-    return {"id": 1, "round": 3, "station": station, "map": "anzio", "status": status,
+def group_match(station=2):
+    return {"id": 1, "round": 3, "station": station, "map": "anzio", "status": "pending",
             "team_a_id": 11, "team_b_id": 12, "a_name": "Alpha", "b_name": "Bravo",
             "score_a": 2, "score_b": 1}
 
@@ -129,8 +130,8 @@ def test_watch_leads_with_the_main_stream_and_plain_names(client, watch):
     assert [h for h in re.findall(r"<th[^>]*>([^<]*)<", head) if h] == ["Server", "Match", "Score", "Spectators"]
 
 
-def test_each_feed_shows_the_match_live_on_its_server(client, watch):
-    watch["group"] = [group_match(), group_match(station=4, status="final")]
+def test_each_feed_shows_the_match_under_way_on_its_server(client, watch):
+    watch["group"] = [group_match(), group_match(station=None)]
     watch["bracket"] = [{"mkey": "QF1", "station": 1, "status": "live", "map": None, "team_a_id": 21,
                          "team_b_id": 22, "a_name": "Charlie", "b_name": "Delta",
                          "score_a": 0, "score_b": 1}]

@@ -167,12 +167,10 @@ def test_adding_a_player_with_a_real_discord_id_stores_it(staff, staff_db):
 
 
 @pytest.mark.parametrize("bad", UNICODE_DIGITS)
-def test_a_junk_station_is_no_station_not_a_traceback(staff, staff_db, bad):
-    staff_db.add("SELECT m.round, m.team_a_id", None)
+def test_a_junk_station_is_refused_not_a_traceback(staff, staff_db, bad):
     r = staff.post("/admin/schedule/station", data={"match_id": "12", "station": bad},
                    follow_redirects=False)
-    assert r.status_code == 303
-    assert staff_db.writes[0][1][0] is None            # station column
+    assert r.status_code == 400 and staff_db.writes == []
 
 
 def test_a_real_station_still_lands(staff, staff_db):
@@ -184,12 +182,11 @@ def test_a_real_station_still_lands(staff, staff_db):
 
 
 @pytest.mark.parametrize("bad", UNICODE_DIGITS)
-def test_a_junk_bracket_station_is_no_station(staff, staff_db, bad):
+def test_a_junk_bracket_station_is_refused(staff, staff_db, bad):
     staff_db.add("SELECT 1 FROM lan_bracket WHERE mkey", {"1": 1})
     r = staff.post("/admin/bracket/station", data={"mkey": "QF1", "station": bad},
                    follow_redirects=False)
-    assert r.status_code == 303
-    assert staff_db.writes[0][1][0] is None
+    assert r.status_code == 400 and staff_db.writes == []
 
 
 @pytest.mark.parametrize("bad", UNICODE_DIGITS)

@@ -215,20 +215,20 @@ python3 nightly_match_monitor.py         # Production mode, writes JSONL
 ```
 
 ### deploy-chrt-service.sh
-Deploys a systemd timer that applies CPU pinning + SCHED_FIFO 50 to all `hlds_linux` processes every 30 seconds. Ensures pinning is automatically reapplied after LinuxGSM restarts crashed servers.
+Deploys a systemd timer that applies CPU pinning + SCHED_FIFO 50 to all `hlds_linux` processes every 5 minutes. Ensures pinning is automatically reapplied after LinuxGSM restarts crashed servers.
 
 **Run as:** root on target game server
 
 **Usage:**
 ```bash
 sudo ./deploy-chrt-service.sh            # Baremetal (8+ CPUs, 5 dedicated game CPUs)
-sudo ./deploy-chrt-service.sh --chicago   # KVM VPS (4 vCPUs, 3 dedicated + 2 shared)
+sudo ./deploy-chrt-service.sh --chicago   # KVM VPS (4 vCPUs: 3 dedicated, 27018 shares vCPU 0 with the system)
 ```
 
 **Creates:**
 - `/usr/local/bin/ktp-apply-chrt.sh` — Pinning script
 - `/etc/systemd/system/ktp-chrt.service` — Oneshot service
-- `/etc/systemd/system/ktp-chrt.timer` — 30-second timer (starts 60s after boot)
+- `/etc/systemd/system/ktp-chrt.timer` — 5-minute timer (starts 60 s after boot)
 
 **Verify:**
 ```bash
@@ -293,24 +293,48 @@ printed `fully activated` and exited 0.
 
 ### stage-wave.py
 **The standard way to push a wave to the fleet — prefer this over calling `deploy-to-fleet.py` directly.**
-It wraps that script (single source of truth for the 24-instance topology and the password-from-env rule)
-and adds the two gates the manual process relied on people remembering:
+It wraps that script (single source of truth for the instance topology and the credential rule) and adds the
+gates the manual process relied on people remembering. The gates, and the flag that overrides each, are
+listed in the script's docstring. The ones met most often:
 
-- **Pre-stage attribution gate** — refuses to stage if any `.new` already sits in the swap globs. That is
-  the one-wave-per-nightly rule made mechanical: if a 03:00 activation produces a core, exactly one new
-  variable tells you what did it. `--allow-existing-new` overrides.
-- **`--expect NAME=MD5` pin** — refuses to ship a binary whose md5 isn't the one you reviewed. KTPAMXX
-  bakes a per-minute build timestamp, so an accidental rebuild silently produces a *different* artifact;
-  this catches it. Verify by md5, never by the console banner.
+- **`--expect NAME=MD5`** refuses a binary whose md5 is not the one that was reviewed. A plugin built by its
+  own repo's `compile.sh` bakes a per-minute build time, so an accidental rebuild is a *different* artifact.
+  Verify by md5, never by the console banner.
+- **`--base NAME=owner/repo@<sha>`** is required. The commit a binary was built from cannot be recovered later.
+- **`--pull-live DIR`** saves the build being replaced. The swap is `mv -f`, so the fleet keeps no copy.
+- **A leftover `.new` refuses the stage**, so one nightly activates one wave.
+- **A Sunday activation is refused**: it is the league match day. `--emergency "<reason>"` is the operator's call.
+- **Nothing is staged or unstaged between 02:50 and 03:15 ET**, around the nightly swap.
+- **A plugin that calls a native the fielded modules do not export is refused.** `--allow-native NAME` lets one
+  name through; `--allow-unresolved-natives` skips the check and is right only when the module that adds the
+  native is in the same wave. Both are recorded in the ledger.
 
-Then stages `<file>.new` to all 24 instances, mode-matches perms to the live file, re-verifies md5 24/24,
-and prints the morning-after `ktp-verify-deploy.py` command (plus a runner-resync reminder for
-module/engine waves). Never restarts a server.
+`--unstage <wave id> --reason "<why>"` takes a staged wave back before it activates.
+
+After the upload it mode-matches each `.new` to the live file, re-verifies the md5 on every instance, records
+the wave, and prints the morning-after `ktp-verify-deploy.py` command (plus a runner-resync reminder for
+module/engine waves). It never restarts a server.
+
+It needs a credential and the version rows, so on a workstation run it through `run-fleet-script.py`:
 
 ```bash
-python3 stage-wave.py --preflight-only        # is the fleet clean to stage into?
-python3 stage-wave.py -f path/to/KTPMatchHandler.amxx --expect KTPMatchHandler.amxx=<md5>
+python scripts/run-fleet-script.py stage-wave.py --preflight-only   # is the fleet clean to stage into?
+python scripts/run-fleet-script.py stage-wave.py --pull-live <rollback dir> \
+    -f <path>/KTPMatchHandler.amxx --expect KTPMatchHandler.amxx=<md5> \
+    --base KTPMatchHandler.amxx=afraznein/KTPMatchHandler@<sha>
 ```
+
+### run-fleet-script.py
+**Runs a fleet script from a workstation with what it needs already set.** It reads the credential from
+`ktp_hosts.py`, points `KTP_CLAUDE_MD` at the version rows, and starts the named script with both in that
+script's environment only. Arguments pass through unchanged, and it adds no deploy logic of its own.
+
+- `python scripts/run-fleet-script.py --list` prints the scripts it will run.
+- `KTP_HOSTS_DIR` is the directory holding `ktp_hosts.py`. It defaults to the directory above the checkout, so
+  set it when running from a worktree somewhere else.
+- `KTP_FLEET_SSH_KEY`, when set, is used instead of the shared password.
+- The freshness check still applies: run it from a checkout that matches `origin/main`. It does not pass
+  `KTP_FRESHNESS_BYPASS` on.
 
 ### ktp-deploy.py
 **The shared entry point to `stage-wave.py` and `ktp-wave-ledger.py` on the data server**, for every
@@ -390,8 +414,7 @@ workstation holds that file byte-identical to a blob that predates the commits w
 its env defaults declare shorter retention than the current ones: shorter for weapon rows and for expired
 tokens, and it sweeps the evidence bundles `origin/main` now deliberately retains by default. Redeploying it
 from that tree, or running it there with the env unset, quietly reinstates the window the current comments
-exist to argue against — and **nothing reports that**. The script prints the same closing line either way,
-and `ktp-ac-retention` carries no alert coverage (`docs/runbooks/ALERT_COVERAGE.md`).
+exist to argue against — and **nothing reports that**. The script prints the same closing line either way.
 
 ➡️ **Read and install these from the ref, never from the working copy**
 (`git show origin/main:scripts/<name>`), and diff the two before anything is installed. ⛔ Do not settle it
@@ -401,7 +424,7 @@ blob you are holding.
 ⚠️ **A green test run says nothing about `origin/main` here.** The retention tests that do exist
 (`tests/unit/test_demo_retention.py`, `tests/unit/test_match_retention.py`) resolve their script by a fixed
 relative walk-up from the test file, so they exercise whichever checkout they happen to sit in: a stale tree
-tests its own stale script and passes. `ktp-ac-retention.sh` has no test at all.
+tests its own stale script and passes.
 
 ### tick-ab-arm.py
 Applies or reverts one arm of the `sys_ticrate` A/B (1500 vs 667) on one named instance, for the

@@ -28,8 +28,8 @@ Refuses, writing nothing, when:
   * it is 02:45-03:15 ET, around the nightly restart.
 
 Only cvar READS go over rcon. The rcon password comes from the instance's dodserver.cfg at
-run time and is never printed; SSH comes from ktp_hosts.py (KTP_PROJECT_ROOT, default the
-workstation's project root). A backup of the current file goes to ~/tick-ab-backups/ on the
+run time and is never printed; SSH comes from ktp_hosts.py (in KTP_HOSTS_DIR, default the
+directory above this checkout). A backup of the current file goes to ~/tick-ab-backups/ on the
 game host, outside the game tree, before the write.
 
 Prints a LEDGER line for the board and NEIN-DEPLOY.md, on a dry run too.
@@ -41,6 +41,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import importlib.util
 import os
 import re
 import shlex
@@ -54,6 +55,7 @@ from typing import Callable, Optional
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from ktp_exit_codes import COULD_NOT_LOOK, FINDING, OK  # noqa: E402
 from ktp_fleet_topology import GAME_HOSTS, host as topology_host  # noqa: E402
+import ktp_hosts_connect  # noqa: E402
 import ktp_mysql_ro  # noqa: E402
 from ktp_script_freshness import require_current  # noqa: E402
 
@@ -367,10 +369,19 @@ class GameHostIO:
 
 # ------------------------------------------------------------------ the run
 
+def _ledger():
+    """ktp-wave-ledger.py, for its ET clock: Windows Python may have no tz database."""
+    name = "ktp_wave_ledger"
+    if name not in sys.modules:
+        spec = importlib.util.spec_from_file_location(name, os.path.join(
+            os.path.dirname(os.path.abspath(__file__)), "ktp-wave-ledger.py"))
+        sys.modules[name] = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(sys.modules[name])
+    return sys.modules[name]
+
+
 def in_window(now: float) -> bool:
-    from datetime import datetime
-    from zoneinfo import ZoneInfo
-    t = datetime.fromtimestamp(now, tz=ZoneInfo("America/New_York"))
+    t = _ledger().et_local(now)
     return WINDOW_ET[0] <= (t.hour, t.minute) < WINDOW_ET[1]
 
 
@@ -465,9 +476,7 @@ def execute(host: str, port: int, arm: str, apply: bool, base_md5: str, deps: De
 
 
 def _connect_game(host: str):
-    sys.path.insert(0, os.environ.get("KTP_PROJECT_ROOT", r"N:/Nein_/KTP Git Projects"))
-    import ktp_hosts  # noqa: E402
-    return GameHostIO(ktp_hosts.connect(host))
+    return GameHostIO(ktp_hosts_connect.connect(host))
 
 
 def main(argv: Optional[list[str]] = None) -> int:
@@ -482,7 +491,8 @@ def main(argv: Optional[list[str]] = None) -> int:
                     help="md5 of the control ab_local.cfg (default: the 2026-12-10 fleet value)")
     args = ap.parse_args(argv)
 
-    require_current(__file__, also=["ktp_fleet_topology.py", "ktp_mysql_ro.py", "ktp_exit_codes.py"],
+    require_current(__file__, also=["ktp_fleet_topology.py", "ktp_mysql_ro.py", "ktp_exit_codes.py",
+                                    "ktp_hosts_connect.py", "ktp_hostkeys.py", "ktp-wave-ledger.py"],
                     purpose="change one instance's sys_ticrate arm")
 
     ip = topology_host(args.host).ip
