@@ -453,7 +453,9 @@ def challengers(matches, holdout_n, division_seed=None):
     `division_seed` is applied to any variant that can take it, because production
     seeds by division -- an unseeded champion in this table is not the champion that
     runs. Elo has no seed_from_divisions, so elo arms stay unseeded; `seeded` on each
-    row records which is which rather than leaving it to be assumed.
+    row records which is which rather than leaving it to be assumed. Every arm takes
+    the match's performance shares for the same reason: without them the champion
+    row is the even-split ladder, which is not what runs when the flag is on.
     """
     if holdout_n:
         if len(matches) < holdout_n + 10:
@@ -479,12 +481,12 @@ def challengers(matches, holdout_n, division_seed=None):
         if seeded:
             model.seed_from_divisions(*division_seed)
         for m in matches[:train_n]:
-            model.update(m["t1"], m["t2"], m["y"])
+            model.update(m["t1"], m["t2"], m["y"], shares=m.get("shares"))
         preds, ys = [], []
         for m in matches[train_n:]:
             preds.append(model.predict(m["t1"], m["t2"]))
             ys.append(m["y"])
-            model.update(m["t1"], m["t2"], m["y"])
+            model.update(m["t1"], m["t2"], m["y"], shares=m.get("shares"))
         # ladder.metrics already returns n.
         results.append(dict(name=name, seeded=seeded,
                             ll_series=_per_match_ll(preds, ys), **L.metrics(preds, ys)))
