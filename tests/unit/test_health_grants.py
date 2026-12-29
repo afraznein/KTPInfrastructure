@@ -139,3 +139,32 @@ def test_review_notes_are_filtered_but_remain_unruled():
     """
     assert unexpected(["ktp_ac_detector_review_notes",
                        "ktp_ac_identity_review_notes"]) == []
+
+
+def unexpected_with_file(names, text, tmp_path):
+    f = tmp_path / "grants-expected.conf"
+    f.write_bytes(text.encode("utf-8"))
+    script = 'GRANTS_EXPECTED_FILE="$1"\n' + block("ktp-grants") + "\ngrants_unexpected\n"
+    out = subprocess.run([BASH, "-c", script, "bash", f.as_posix()],
+                         input="\n".join(names) + "\n",
+                         capture_output=True, text=True, check=True)
+    return [l for l in out.stdout.splitlines() if l.strip()]
+
+
+def test_the_local_file_filters_exact_names_only(tmp_path):
+    text = "# why it is locked\nktp_private_one   # a reason\n\n  ktp_private_two\r\n"
+    names = ["ktp_private_one", "ktp_private_two", "ktp_private_one_v2", "ktp_new"]
+    assert unexpected_with_file(names, text, tmp_path) == ["ktp_private_one_v2", "ktp_new"]
+
+
+@pytest.mark.parametrize("text", ["", "\n\n", "# only a comment\n", ".*\n", "ktp_.*\n"])
+def test_a_local_file_cannot_silence_everything(text, tmp_path):
+    """Blank lines and patterns must not match; only a whole table name does."""
+    assert unexpected_with_file(["ktp_new"], text, tmp_path) == ["ktp_new"]
+
+
+def test_a_missing_local_file_filters_nothing(tmp_path):
+    script = 'GRANTS_EXPECTED_FILE="$1"\n' + block("ktp-grants") + "\ngrants_unexpected\n"
+    out = subprocess.run([BASH, "-c", script, "bash", (tmp_path / "absent").as_posix()],
+                         input="ktp_new\n", capture_output=True, text=True, check=True)
+    assert out.stdout.split() == ["ktp_new"]

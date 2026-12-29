@@ -1500,15 +1500,24 @@ fi
 # copies. Ruling behind that filter: coordination knowledge/access-and-self-service.md.
 # A table that is deliberately locked and NOT matched below will page once; add it
 # there with a reason rather than widening the pattern.
+# If the name itself says too much, put it in GRANTS_EXPECTED_FILE instead.
 
 # >>> ktp-grants -- extracted verbatim by tests/unit/test_health_grants.py
 # Ungranted table names on stdin, one per line; prints only the unexpected ones.
 # Pure text, no database, so the policy is testable without privileges.
 # The evidence-set pair holds per-session file hashes, a cross-account linkage key.
+# Tables locked on purpose whose names should not be in this public repo: exact
+# names, one per line, `#` for a reason. A missing file filters nothing.
+GRANTS_EXPECTED_FILE="${GRANTS_EXPECTED_FILE:-/etc/ktp/grants-expected.conf}"
+grants_expected_local() {
+    [ -r "$GRANTS_EXPECTED_FILE" ] || return 0
+    sed -e 's/#.*//' -e 's/[[:space:]]//g' -e '/^$/d' "$GRANTS_EXPECTED_FILE"
+}
 grants_unexpected() {
     grep -vE '(_bak|_snap|_snapshot|_dups_bak)(_tzfix)?_[0-9]{8}$|_snap_[a-z0-9]+_[0-9]{8}$' \
     | grep -vxE 'ktp_ac_download_tokens|ktp_ac_session_tokens|ktp_ac_web_tokens|ktp_ac_first_login_grants|ktp_ac_players|ktp_ac_detector_review_notes|ktp_ac_identity_review_notes' \
     | grep -vxE 'ktp_ac_session_evidence_sets|ktp_ac_standing_disposition_bindings' \
+    | grep -vxF -f <(grants_expected_local) \
     || true
 }
 # <<< ktp-grants
