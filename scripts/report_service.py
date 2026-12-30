@@ -656,6 +656,125 @@ def build_season_spatial(reports: list[dict]) -> dict:
     }
 
 
+BASELINE_MIN_SECONDS = 300       # a shorter stint is a cameo, not a rate
+BASELINE_LOW_SAMPLE = 60         # player-maps; five matches of twelve
+# Read as published, so a baseline compares with the number the match page
+# shows for the same player.
+BASELINE_PUBLISHED = ("kills_per_minute", "damage_per_minute",
+                      "points_per_minute", "raw_accuracy", "headshot_rate")
+# No published rate exists for these; taken per minute the player was observed.
+BASELINE_PER_OBSERVED_MINUTE = {"deaths_per_minute": "deaths",
+                                "assists_per_minute": "assists",
+                                "capture_credits_per_minute": "capture_credits",
+                                "grenade_damage_per_minute": "grenade_damage"}
+
+
+def _spread(values: list[float]) -> dict:
+    n = len(values)
+    if n < 2:
+        return {"n": n, "mean": round(values[0], 4) if n else None, "sd": None,
+                "p10": None, "p25": None, "p50": None, "p75": None, "p90": None}
+    cuts = statistics.quantiles(values, n=20, method="inclusive")
+    return {"n": n, "mean": round(statistics.fmean(values), 4),
+            "sd": round(statistics.stdev(values), 4),
+            "p10": round(cuts[1], 4), "p25": round(cuts[4], 4),
+            "p50": round(cuts[9], 4), "p75": round(cuts[14], 4),
+            "p90": round(cuts[17], 4)}
+
+
+def _share_explained(pairs: list[tuple[str, float]]) -> float | None:
+    """Adjusted share of a stat's variance that the group mean accounts for.
+    Tells a reader which baseline is worth comparing against: a stat the map
+    does not move gains nothing from a per-map baseline."""
+    groups: dict[str, list[float]] = defaultdict(list)
+    for group, value in pairs:
+        groups[group].append(value)
+    n, k = len(pairs), len(groups)
+    if k < 2 or n <= k:
+        return None
+    mean = statistics.fmean(v for _, v in pairs)
+    total = sum((v - mean) ** 2 for _, v in pairs)
+    if not total:
+        return None
+    within = sum((v - statistics.fmean(vs)) ** 2
+                 for vs in groups.values() for v in vs)
+    return round(1 - (within / (n - k)) / (total / (n - 1)), 3)
+
+
+def build_stat_baselines(reports: list[dict]) -> dict:
+    """What a typical player-map looks like, overall, per map and per class.
+
+    One row per player per match with at least BASELINE_MIN_SECONDS observed.
+    A player's class on a map is the one they spent the most lives on. No
+    names or ids leave this function. Division is not a grouping here: it has
+    to come from the website, and the raw rates barely differ between
+    divisions because each division plays itself."""
+    stats = BASELINE_PUBLISHED + tuple(BASELINE_PER_OBSERVED_MINUTE)
+    rows = []          # (map, class code or None, {stat: value})
+    matches_per_map: dict[str, int] = defaultdict(int)
+    for r in reports:
+        mapname = (r.get("match") or {}).get("map_name") or "?"
+        lives: dict = defaultdict(lambda: defaultdict(int))
+        for c in (r.get("player_classes") or {}).get("rows") or []:
+            if c.get("class_code"):
+                lives[c.get("player_id")][c["class_code"]] += c.get("lives") or 0
+        counted = False
+        for p in r.get("players") or []:
+            seconds = p.get("observed_seconds") or 0
+            if seconds < BASELINE_MIN_SECONDS:
+                continue
+            values = {s: p.get(s) for s in BASELINE_PUBLISHED}
+            for s, field in BASELINE_PER_OBSERVED_MINUTE.items():
+                values[s] = (None if p.get(field) is None
+                             else p[field] * 60.0 / seconds)
+            by_class = lives.get(p.get("player_id"))
+            # Most lives wins; the code breaks a tie so reruns agree.
+            main = (max(by_class.items(), key=lambda kv: (kv[1], kv[0]))[0]
+                    if by_class else None)
+            rows.append((mapname, main, values))
+            counted = True
+        if counted:
+            matches_per_map[mapname] += 1
+
+    def cell(members: list) -> dict:
+        return {s: _spread([v[s] for _, _, v in members if v[s] is not None])
+                for s in stats}
+
+    by_map: dict[str, list] = defaultdict(list)
+    by_class: dict[str, list] = defaultdict(list)
+    for row in rows:
+        by_map[row[0]].append(row)
+        if row[1]:
+            by_class[row[1]].append(row)
+    return {
+        "min_observed_seconds": BASELINE_MIN_SECONDS,
+        "low_sample_below_player_maps": BASELINE_LOW_SAMPLE,
+        "player_maps": len(rows),
+        "stats": {s: {
+            "source": ("published" if s in BASELINE_PUBLISHED
+                       else "per_observed_minute"),
+            "share_explained": {
+                "map": _share_explained(
+                    [(m, v[s]) for m, _, v in rows if v[s] is not None]),
+                "class": _share_explained(
+                    [(c, v[s]) for _, c, v in rows
+                     if c and v[s] is not None])}}
+            for s in stats},
+        "overall": cell(rows),
+        "maps": [{"map": m, "matches": matches_per_map[m],
+                  "player_maps": len(members),
+                  "low_sample": len(members) < BASELINE_LOW_SAMPLE,
+                  "stats": cell(members)}
+                 for m, members in sorted(by_map.items(),
+                                          key=lambda kv: (-len(kv[1]), kv[0]))],
+        "classes": [{"class_code": c, "player_maps": len(members),
+                     "low_sample": len(members) < BASELINE_LOW_SAMPLE,
+                     "stats": cell(members)}
+                    for c, members in sorted(by_class.items(),
+                                             key=lambda kv: (-len(kv[1]), kv[0]))],
+    }
+
+
 def build_aggregates(reports: list[dict]) -> dict[str, dict]:
     per_map = defaultdict(lambda: {"matches": 0, "kills": 0, "trades": 0,
                                    "multikills": 0, "trade_rates": [],
@@ -721,6 +840,7 @@ def build_aggregates(reports: list[dict]) -> dict[str, dict]:
 
     out["season_positional"] = build_season_positional(reports)
     out["season_spatial"] = build_season_spatial(reports)
+    out["stat_baselines"] = build_stat_baselines(reports)
 
     ktpr = build_ktpr_v22(reports)
     out["leaderboard_ktpr_v22"] = {

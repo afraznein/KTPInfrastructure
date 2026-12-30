@@ -692,6 +692,32 @@ The season aggregate (`report_service aggregate`) carries its own
 `display_scale`: `rating` and `sos_rating` are `floored_index` with the same
 numbers, and `se` is `raw_z_score` (a spread in z units, not rescaled).
 
+### Stat baselines (`stat_baselines` season aggregate)
+
+What a typical player-map looks like across the season's pooled reports: one
+row per player per match with at least `min_observed_seconds` observed. It
+holds distributions only, no names and no ids.
+
+| Key | Meaning |
+|---|---|
+| `overall` | One distribution per stat over every row: `n`, `mean`, `sd`, `p10`, `p25`, `p50`, `p75`, `p90`. |
+| `maps[]` | The same distributions for the rows on one map, with `matches`, `player_maps` and `low_sample`. |
+| `classes[]` | The same for rows whose player spent the most lives on `class_code` in that match. |
+| `stats.<stat>.source` | `published`: the value is `players[].<stat>` as the report publishes it. `per_observed_minute`: a count times 60 over `players[].observed_seconds`. |
+| `stats.<stat>.share_explained` | Adjusted share of the stat's variance that the `map` mean and the `class` mean account for, `null` when it cannot be computed. |
+
+Compare a stat against the grouping that moves it. The map moves pace and
+objective stats (points, captures, deaths, kills, damage); the class moves
+accuracy, headshot rate, assists and grenade damage. `share_explained` says
+which, so a page does not present a per-map accuracy comparison as meaningful.
+
+`low_sample` is true below `low_sample_below_player_maps` rows; show such a
+cell as thin or not at all. A player changes class with the side, so
+`classes[]` is the class of the larger half of their lives, not of every life.
+
+There is no per-division grouping. Division is known only to the website, and
+raw rates barely differ between divisions because each division plays itself.
+
 ### Per-minute count components (`definition_version` 2, schema 43)
 
 Operator ruling 2026-11-27: a player who subbed in for part of a match is not
