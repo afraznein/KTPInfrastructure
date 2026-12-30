@@ -57,7 +57,7 @@ DATABASE = "hlstatsx"
 # head_to_head is deliberately absent: its pairs are still pid-keyed.
 SYNCABLE_AGGREGATE_KINDS = {"map_profiles", "leaderboard_ktpr_v22",
                             # Distributions only: no names, no ids.
-                            "stat_baselines",
+                            "stat_baselines", "stat_baselines_division",
                             "season_positional", "season_spatial",
                             # Per-player skill rating for the profile card
                             # (keep-the-prac #760). Aliases only, no ids --
