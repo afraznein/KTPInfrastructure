@@ -52,6 +52,7 @@ whether or not anything stood out.
 | File | What it does |
 |---|---|
 | `run_weekly.py` | The weekly update loop (above). Entry point. |
+| `model_entrant.py` | Dry run of the model entrant for the website's match predictions: the entry the prediction model's favourite would make on each playoff series that takes predictions. Writes nothing. `--replay` shows completed series. |
 | `ladder.py` | Elo + OpenSkill models, metrics, backtest harness. The harness is the durable part; models are disposable. |
 | `division_history.py` | Bridges website player ids to hlstatsx player ids via Steam ID; builds per-player division history across all seasons. |
 | `sandbagging_v2.py` | Screening list: a real division drop **plus** a stat-outlier jump in the lower division. |

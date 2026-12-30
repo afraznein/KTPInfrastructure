@@ -362,7 +362,10 @@ def build_league_matches(key: str) -> tuple[list[dict], dict]:
     return out, dict(pending=pending, total_scheduled=len(matches_raw),
                      rated_on_actual_participants=used_actual, bindings=played,
                      ringer_appearances=ringer_appearances,
-                     division_labels=div_by_pid)
+                     division_labels=div_by_pid,
+                     # Registered rosters by season_team id, in the id space the ladder
+                     # rated on. model_entrant.py forecasts unplayed series from these.
+                     rosters=rosters)
 
 
 def season_rosters(key: str, season_number: int):
