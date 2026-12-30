@@ -164,9 +164,13 @@ jobs:
               "$METHOD" rating_methodology_payload.json
             cp "$METHOD" rating_methodology_payload.json
           fi
+          # Per-division stat baselines: distributions only, same import command.
+          BASELINES="$GITHUB_WORKSPACE/scripts/mmr/stat_baselines_division_payload.json"
+          [ -f "$BASELINES" ] && cp "$BASELINES" stat_baselines_division_payload.json
           git add ratings_current.json
           [ -f mmr_openskill_payload.json ] && git add mmr_openskill_payload.json
           [ -f rating_methodology_payload.json ] && git add rating_methodology_payload.json
+          [ -f stat_baselines_division_payload.json ] && git add stat_baselines_division_payload.json
           if git rev-parse --verify HEAD >/dev/null 2>&1 && git diff --cached --quiet; then
             echo "ratings unchanged this week -- nothing to publish"
             exit 0

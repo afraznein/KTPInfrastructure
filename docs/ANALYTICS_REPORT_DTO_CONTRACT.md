@@ -693,6 +693,50 @@ The season aggregate (`report_service aggregate`) carries its own
 `display_scale`: `rating` and `sos_rating` are `floored_index` with the same
 numbers, and `se` is `raw_z_score` (a spread in z units, not rescaled).
 
+### Stat baselines (`stat_baselines` season aggregate)
+
+What a typical player-map looks like across the season's pooled reports: one
+row per player per match with at least `min_observed_seconds` observed. It
+holds distributions only, no names and no ids.
+
+| Key | Meaning |
+|---|---|
+| `overall` | One distribution per stat over every row: `n`, `mean`, `sd`, `p10`, `p25`, `p50`, `p75`, `p90`. |
+| `maps[]` | The same distributions for the rows on one map, with `matches`, `player_maps` and `low_sample`. |
+| `classes[]` | The same for rows whose player spent the most lives on `class_code` in that match. |
+| `stats.<stat>.source` | `published`: the value is `players[].<stat>` as the report publishes it. `per_observed_minute`: a count times 60 over `players[].observed_seconds`. |
+| `stats.<stat>.share_explained` | Adjusted share of the stat's variance that the `map` mean and the `class` mean account for, `null` when it cannot be computed. |
+
+Compare a stat against the grouping that moves it. The map moves pace and
+objective stats (points, captures, deaths, kills, damage); the class moves
+accuracy, headshot rate, assists and grenade damage. `share_explained` says
+which, so a page does not present a per-map accuracy comparison as meaningful.
+
+`low_sample` is true below `low_sample_below_player_maps` rows; show such a
+cell as thin or not at all. A player changes class with the side, so
+`classes[]` is the class of the larger half of their lives, not of every life.
+
+This kind has no per-division grouping, because the report host does not know
+a match's division. That grouping is its own kind, below.
+
+### Stat baselines by division (`stat_baselines_division` season aggregate)
+
+Built by the weekly MMR job, which reads each fixture's division from the
+website, and imported on the report host with `report_service import-mmr`
+like the ratings. Same rows, same stats and the same distribution shape as
+`stat_baselines`, for one season (`season_number`), regular season and
+playoffs pooled.
+
+| Key | Meaning |
+|---|---|
+| `divisions[]` | One row per division: `division`, `matches`, `player_maps`, `low_sample`, `stats`. |
+| `class_divisions[]` | One row per division and main class: `division`, `class_code`, `player_maps`, `low_sample`, `stats`. Many of these are thin; honour `low_sample`. |
+| `stats.<stat>.share_explained.division` | Share of the stat's variance the division mean accounts for. |
+
+Raw rates barely differ between divisions, because each division plays
+itself. A division row places a player among the people they play against; it
+does not compare the strength of two divisions.
+
 ### Per-minute count components (`definition_version` 2, schema 43)
 
 Operator ruling 2026-11-27: a player who subbed in for part of a match is not
