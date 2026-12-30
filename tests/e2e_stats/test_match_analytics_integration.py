@@ -351,7 +351,15 @@ def test_contract_fixture_generates_complete_private_report(tmp_path):
             assert player["damage_per_life"] is None
     # Literal on purpose: a bump regenerates the whole corpus, so it should
     # cost a deliberate edit here rather than tracking the constant silently.
-    assert report["schema_version"] == 46
+    assert report["schema_version"] == 47
+    # The generator hands KOST-F its two extra feeds, or says which is missing:
+    # a share is published exactly when both are available.
+    fights = report["shadow_explorations"]["flag_fights"]
+    if fights["status"] == "available":
+        coverage = fights["source_coverage"]
+        fed = coverage["damage"]["available"] and coverage["objective_actions"]["available"]
+        assert all((p["kost_f"] is not None) == (fed and p["kast_f"] is not None)
+                   for p in fights["players"])
     # Migration 054 is not in this fixture: the death-group block says the
     # columns are absent and carries no numbers at all.
     assert report["death_group"]["status"] == "unavailable"

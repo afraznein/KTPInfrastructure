@@ -492,7 +492,7 @@ class Sanitize(unittest.TestCase):
         self.assertEqual((ph["status"], ph["rows"]), ("unavailable", []))
 
     def test_contract_is_v1_14_0(self):
-        self.assertEqual(CONTRACT_VERSION, "analytics-report-dto-v1.21.0")
+        self.assertEqual(CONTRACT_VERSION, "analytics-report-dto-v1.22.0")
 
     def test_connection_block_publishes_the_box_and_never_a_player(self):
         rep = internal_report()
@@ -801,9 +801,11 @@ class KastInNaturalUnits(unittest.TestCase):
                         "players": [{"player_id": 123, "player_name_at_match": "kroD-",
                                      "team": 1, "rating": 1.1,
                                      "components": {"kast_f": 1.67}}]},
-            "flag_fights": {"players": [{"player_id": 123, "kast_f": 0.8649}]}}}
+            "flag_fights": {"players": [{"player_id": 123, "kast_f": 0.8649,
+                                         "kost_f": 0.4324}]}}}
         body = json.dumps(self.D.sanitize_report(report))
         self.assertIn('"kast_f_pct": 86.5', body)
+        self.assertIn('"kost_f_pct": 43.2', body)
         # The index is still there, for comparison against the match average.
         self.assertIn('"kast_f"', body)
 
@@ -814,6 +816,14 @@ class KastInNaturalUnits(unittest.TestCase):
         # The note has to say the index is NOT a percentage, because that is the
         # mistake it exists to prevent.
         self.assertIn("not a percentage", meta["kast_f_pct"]["note"])
+        self.assertEqual(meta["kost_f_pct"]["kind"], "percent")
+
+    def test_kost_f_not_measured_is_published_as_null(self):
+        report = {"shadow_explorations": {
+            "ktpr_v2": {"players": [{"player_id": 123, "team": 1, "rating": 1.1}]},
+            "flag_fights": {"players": [{"player_id": 123, "kast_f": 0.5, "kost_f": None}]}}}
+        row = self.D.sanitize_report(report)["ratings"]["ktpr_v2"]["players"][0]
+        self.assertEqual((row["kast_f_pct"], row["kost_f_pct"]), (50.0, None))
 
     def test_it_still_passes_the_publish_gate(self):
         report = {"shadow_explorations": {
