@@ -129,7 +129,7 @@ class MarkerTestCase(unittest.TestCase):
 class UnchangedInputsSkip(MarkerTestCase):
     def test_first_run_is_full_and_records_a_marker(self):
         inserts, reads = self.run_aggregate()
-        self.assertEqual(inserts, 5)
+        self.assertEqual(inserts, 6)
         self.assertGreater(reads, 0)
         self.assertTrue((Path(self.tmp.name) / "aggregate.marker").is_file())
 
@@ -190,7 +190,7 @@ class UnchangedInputsSkip(MarkerTestCase):
         self.assertFalse((Path(self.tmp.name) / "aggregate.marker").exists())
         self.db.fail_insert = False
         inserts, _ = self.run_aggregate()
-        self.assertEqual(inserts, 5)
+        self.assertEqual(inserts, 6)
 
     def test_an_unwritable_marker_costs_a_full_run_not_a_failure(self):
         missing = str(Path(self.tmp.name) / "no" / "such" / "dir")

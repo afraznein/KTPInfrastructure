@@ -40,6 +40,8 @@ from collections import defaultdict
 from pathlib import Path
 
 from scripts.ktpr_season import build_ktpr_v22
+from scripts import stat_baselines
+from scripts.stat_baselines import build as build_stat_baselines
 from scripts.analytics_report_dto import (KTPR_DISPLAY_SCALE, PROVISIONAL_NOTICE,
                                           _name, ktpr_display)
 from scripts.in_game_result import DEFAULT_OBSERVER_ROOT
@@ -721,6 +723,7 @@ def build_aggregates(reports: list[dict]) -> dict[str, dict]:
 
     out["season_positional"] = build_season_positional(reports)
     out["season_spatial"] = build_season_spatial(reports)
+    out["stat_baselines"] = build_stat_baselines(reports)
 
     ktpr = build_ktpr_v22(reports)
     out["leaderboard_ktpr_v22"] = {
@@ -829,10 +832,12 @@ def cmd_import_mmr(args: argparse.Namespace) -> int:
     import mmr_payload as MMRP
 
     payload = json.loads(Path(args.payload).read_text(encoding="utf-8"))
-    # Two documents travel this path: the ratings (player rows, aliases only)
-    # and the methodology (no rows at all). Each has its own guard.
+    # Three documents travel this path: the ratings (player rows, aliases
+    # only), the methodology and the division baselines (neither has player
+    # rows). Each has its own guard.
     validators = {MMRP.AGGREGATE_KIND: MMRP.validate_for_import,
-                  METH.AGGREGATE_KIND: METH.validate_for_import}
+                  METH.AGGREGATE_KIND: METH.validate_for_import,
+                  stat_baselines.DIVISION_KIND: stat_baselines.validate_for_import}
     kind = payload.get("kind") if isinstance(payload, dict) else None
     validate = validators.get(kind)
     problems = validate(payload) if validate else [f"kind is {kind!r}, expected one of {sorted(validators)}"]
