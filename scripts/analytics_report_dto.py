@@ -33,7 +33,7 @@ from scripts.outnumbered_kills import COVERAGE_KEYS as OUTNUMBERED_COVERAGE
 from scripts.outnumbered_kills import DEFINITION as OUTNUMBERED_DEFINITION
 from scripts.outnumbered_kills import DEFINITION_VERSION as OUTNUMBERED_DEFINITION_VERSION
 
-CONTRACT_VERSION = "analytics-report-dto-v1.21.0"  # docs/ANALYTICS_REPORT_DTO_CONTRACT.md
+CONTRACT_VERSION = "analytics-report-dto-v1.22.0"  # docs/ANALYTICS_REPORT_DTO_CONTRACT.md
 
 # hlstatsx DATETIMEs are naive league-local time: the data server runs
 # America/New_York. The website column is timestamptz, which reads a naive
@@ -98,6 +98,15 @@ KTPR_DISPLAY_SCALE = {
                 "useful only as a comparison against the match average -- it is "
                 "not a percentage and reads as a nonsensical one (a KAST of 125 "
                 "is +1.67 sigma, not 125%). null means not measured.",
+    },
+    "kost_f_pct": {
+        "kind": "percent",
+        "note": "KOST-F: the share of flag fights where the player got a kill, "
+                "got an assist, made an objective action (a capture credit or a "
+                "cap break), had their death traded, or survived having dealt "
+                "damage to an enemy. 0-100. Unlike KAST-F, surviving a fight the "
+                "player took no part in earns nothing. Not part of the rating. "
+                "null means not measured.",
     },
     "components": {
         "kind": "floored_index",
@@ -258,6 +267,8 @@ def sanitize_report(report: dict) -> dict:
     _ff = ((se.get("flag_fights") or {}).get("players")) or []
     kast_share_by_pid = {r.get("player_id"): r.get("kast_f") for r in _ff
                          if r.get("kast_f") is not None}
+    kost_share_by_pid = {r.get("player_id"): r.get("kost_f") for r in _ff
+                         if r.get("kost_f") is not None}
     swing = se.get("flag_swing") or {}
     # flag_swing players carry no name; join on the internal id here so
     # only the name crosses.
@@ -389,7 +400,8 @@ def sanitize_report(report: dict) -> dict:
                      # Natural units, NOT on the display index. Render this as
                      # the KAST figure; the index belongs next to it as "vs
                      # match average", never on its own.
-                     "kast_f_pct": _kast_pct(kast_share_by_pid.get(p.get("player_id")))}
+                     "kast_f_pct": _kast_pct(kast_share_by_pid.get(p.get("player_id"))),
+                     "kost_f_pct": _kast_pct(kost_share_by_pid.get(p.get("player_id")))}
                     for p in ktpr.get("players") or []
                 ],
             },

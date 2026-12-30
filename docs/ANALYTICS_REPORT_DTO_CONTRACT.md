@@ -32,6 +32,7 @@ meaning is not obvious from their names.
 | `analytics-report-dto-v1.19.0` | 41 | Adds top-level `outnumbered_kills` (`outnumbered_kill_v1`) and `fight_clutches` (`fight_clutch_v1`), and `players[].outnumbered_kills` / `players[].fight_clutches` with glossary entries: the two clutch definitions ruled 2026-10-05, shown separately and never summed (see below). `fight_clutch_v1` stops censoring a whole half because one roster member was absent from it; an envelope from before schema 41 reads `unavailable` rather than publish that undercount |
 | `analytics-report-dto-v1.20.0` | 42 | `players[].deaths` becomes the scoreboard's deaths column (frag + teamkill + suicide victims, as DoD counts them and as the fixture box score on the site already did); enemy-only moves to the new `players[].enemy_deaths`, with a glossary entry. Kills and deaths also count a frag inside the cap-out freeze (`match_id` NULL, `producer_match_id` set) that the scoreboard credited. A reader that summed the map pages of the S10 finals read 150 deaths where the fixture page read 158 |
 | `analytics-report-dto-v1.21.0` | 43 | Adds `players[].observed_seconds`: seconds the player was observed (each half's first-to-last position sample, summed), `null` when never sampled, with a glossary entry. Not in `box_score_scale`: it is a denominator, not a performance. `ratings.ktpr_v2` moves to `definition_version` 2 -- its `multikill` and `swing` components are per observed minute (see below), and `parameters` gains `minimum_observed_seconds` and `count_components_per` |
+| `analytics-report-dto-v1.22.0` | 47 | Adds `ratings.ktpr_v2.players[].kost_f_pct` with a `display_scale.kost_f_pct` entry: KOST-F, the KAST-F share without credit for surviving a flag fight the player took no part in (see below). `null` when the per-hit damage feed or the cap-break feed is missing for the match. Not part of the rating. |
 Minor versions only add keys. A consumer that matches the
 `analytics-report-dto-v1.` prefix keeps working; one that needs the new blocks
 checks for them, because a v1.0.0 row never has them. A breaking change is a
@@ -714,6 +715,29 @@ the same time rates exactly as v1 did. A season mixes v1 and v2 rows until
 reports regenerate; `definition_versions` on the aggregate lists both. The
 class swing offsets (`config/class_swing_offsets.json`) were fitted on v1
 swing and are owed a refit once reports regenerate at schema 43.
+
+### KOST-F (`kost_f_pct`, schema 47)
+
+KAST-F counts a flag fight for every player who did not die in its window,
+so a player at the other end of the map is credited for each one. KOST-F
+closes that. A fight counts for a player who, inside the fight's window:
+
+- got a kill, or
+- got an assist, or
+- made an objective action (a capture credit or a cap break), or
+- died and was traded, or
+- survived and dealt damage to an enemy.
+
+Team damage and self damage do not count as damage dealt. An objective action
+counts even when the player then dies untraded.
+
+Both figures are published on every rated player row, so a refit can compare
+them on the same matches. KOST-F is in no rating: `kast_f` stays the KTPR
+component, at weight 0.
+
+`kost_f_pct` is `null` when KAST-F is, and also when the match has no per-hit
+damage feed or no cap-break feed. A missing feed would read as "took no
+part", which is a penalty, not missing data.
 
 ### Fitted weights (`definition_version` 3, schema 46)
 

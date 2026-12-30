@@ -5,6 +5,12 @@ Segments a match into flag fights — one objective-attempt window per
 kills, per-fight kills/deaths/assists, traded deaths, and KAST-F (the
 share of fights where a player killed, assisted, survived, or was traded).
 
+KAST-F credits every player who did not die in a window, including one who
+was nowhere near the flag. KOST-F is the same share with that closed: an
+objective action earns credit on its own, and surviving earns it only with
+damage dealt to an enemy inside the window. Both are reported, so a refit can
+compare them on the same matches.
+
 Private shadow only: no database writes, no public API output, no rating
 impact. All membership uses the producer clock (half + game_time), the
 same domain the objective-attempt ledger records, so daemon receipt delay
@@ -459,6 +465,8 @@ def build_flag_fight_shadow(
     *,
     source_available: bool | Mapping[str, bool] = True,
     temporal_valid: bool = True,
+    damage_timeline: Sequence[dict[str, Any]] | None = None,
+    objective_actions: Sequence[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Aggregate flag-fight windows and per-player fight stats.
 
@@ -468,6 +476,11 @@ def build_flag_fight_shadow(
     frag or attempt source suppresses everything; missing assists or
     trades suppress only KAST-F, because treating an absent component as
     zero contribution would understate coverage.
+
+    ``damage_timeline`` is the per-hit feed and ``objective_actions`` is rows
+    of ``half``, ``game_time`` and ``player_id`` (capture credits and cap
+    breaks). KOST-F needs both as well as everything KAST-F needs; without
+    either it is suppressed, for the same reason.
     """
     config = config or FlagFightConfig()
     config.validate()
@@ -479,6 +492,13 @@ def build_flag_fight_shadow(
     }
     available = _availability(source_available, supplied)
     materialized = {name: _rows(rows) for name, rows in supplied.items()}
+    kost_supplied = {"damage": damage_timeline, "objective_actions": objective_actions}
+    kost_sources = {
+        name: rows is not None and bool(
+            source_available.get(name, True)
+            if isinstance(source_available, Mapping) else source_available)
+        for name, rows in kost_supplied.items()
+    }
 
     envelope: dict[str, Any] = {
         "definition": "flag_fight_windows_v1",
@@ -489,6 +509,9 @@ def build_flag_fight_shadow(
             "clock": "producer_game_time",
             "survival_component": True,
             "covered_if_any": ["kill", "assist", "survived", "death_was_traded"],
+            "kost_covered_if_any": ["kill", "assist", "objective_action",
+                                    "death_was_traded",
+                                    "survived_with_enemy_damage_dealt"],
             "opening": "first_frag_in_membership_window",
             "overlapping_windows": "events_may_count_in_each",
         },
@@ -500,6 +523,10 @@ def build_flag_fight_shadow(
                                   if supplied[name] is not None else None),
             }
             for name in _SOURCE_NAMES
+        } | {
+            name: {"available": kost_sources[name],
+                   "rows_received": (len(rows) if rows is not None else None)}
+            for name, rows in kost_supplied.items()
         },
         "visibility": "private_shadow_only",
         "writes": False,
@@ -543,6 +570,30 @@ def build_flag_fight_shadow(
         envelope["caveats"].append(
             "KAST-F suppressed: assist or trade source unavailable.")
 
+    kost_available = kast_available and all(kost_sources.values())
+    if kast_available and not kost_available:
+        envelope["caveats"].append(
+            "KOST-F suppressed: per-hit damage or objective-action source unavailable.")
+
+    def _by_half(rows, player_key, keep=lambda row: True):
+        """{half: [(game_time, player_id)]} for rows with a clock and a player."""
+        out: dict[int, list[tuple[float, int]]] = {}
+        for row in rows or []:
+            half, at = _int_or_none(row.get("half")), _game_time(row)
+            pid = _int_or_none(row.get(player_key))
+            if half is not None and at is not None and pid is not None and keep(row):
+                out.setdefault(half, []).append((at, pid))
+        return out
+
+    # Team damage and self damage are not a contribution to the fight.
+    enemy_hits = _by_half(
+        damage_timeline, "attacker_id",
+        lambda row: (_int_or_none(row.get("attacker_team")) is not None
+                     and _int_or_none(row.get("victim_team")) is not None
+                     and _int_or_none(row.get("attacker_team"))
+                     != _int_or_none(row.get("victim_team"))))
+    objective_acts = _by_half(objective_actions, "player_id")
+
     traded_death_ids = {
         _int_or_none(row.get("death_event_id"))
         for row in materialized["basic_trades"]
@@ -552,6 +603,7 @@ def build_flag_fight_shadow(
     per_player: dict[int, dict[str, Any]] = {
         pid: {
             "player_id": pid, "fights": 0, "fights_covered": 0,
+            "fights_covered_kost": 0,
             "kills": 0, "deaths": 0, "assists": 0, "deaths_traded": 0,
             "openings_won": 0, "openings_lost": 0,
         }
@@ -608,6 +660,10 @@ def build_flag_fight_shadow(
             assister = _int_or_none(row.get("assister_id"))
             if assister is not None:
                 assisted.add(assister)
+        dealt_damage, acted = (
+            {pid for at, pid in feed.get(half, [])
+             if window["membership_start"] <= at <= window["membership_end"]}
+            for feed in (enemy_hits, objective_acts))
 
         for pid, stats in per_player.items():
             stats["fights"] += 1
@@ -624,6 +680,11 @@ def build_flag_fight_shadow(
                 kills > 0 or pid in assisted or not death_ids or traded
             ):
                 stats["fights_covered"] += 1
+            if kost_available and (
+                kills > 0 or pid in assisted or pid in acted or traded
+                or (not death_ids and pid in dealt_damage)
+            ):
+                stats["fights_covered_kost"] += 1
         if window["opening"] is not None:
             opener = window["opening"]["killer"]["player_id"]
             fallen = window["opening"]["victim"]["player_id"]
@@ -639,6 +700,12 @@ def build_flag_fight_shadow(
         )
         if not kast_available:
             stats["fights_covered"] = None
+        stats["kost_f"] = (
+            round(stats["fights_covered_kost"] / stats["fights"], 4)
+            if kost_available and stats["fights"] else None
+        )
+        if not kost_available:
+            stats["fights_covered_kost"] = None
 
     envelope["windows"] = windows
     envelope["players"] = [per_player[pid] for pid in roster]

@@ -104,6 +104,75 @@ def test_kast_f_counts_kill_assist_survival_and_traded_death():
     assert {p["player_id"]: p for p in result2["players"]}[2]["kast_f"] == 0.0
 
 
+def hit(half, game_time, attacker, victim, *, attacker_team=2, victim_team=1):
+    return {"half": half, "game_time": game_time, "attacker_id": attacker,
+            "victim_id": victim, "attacker_team": attacker_team,
+            "victim_team": victim_team}
+
+
+def act(half, game_time, player):
+    return {"half": half, "game_time": game_time, "player_id": player}
+
+
+def kost(frags, assists, trades, roster, hits, acts):
+    result = build_flag_fight_shadow(ONE_WINDOW, frags, assists, trades, roster,
+                                     damage_timeline=hits, objective_actions=acts)
+    return {p["player_id"]: p for p in result["players"]}, result
+
+
+def test_kost_f_gives_nothing_for_surviving_a_fight_you_were_not_in():
+    frags = [frag(51, 1, 101.0, killer=1, victim=9, killer_team=2, victim_team=1)]
+    hits = [hit(1, 105.0, attacker=2, victim=9),
+            hit(1, 105.0, attacker=3, victim=4, victim_team=2),   # team damage
+            hit(1, 105.0, attacker=5, victim=9, victim_team=None),  # team unknown
+            hit(1, 300.0, attacker=6, victim=9)]                  # outside the window
+    players, result = kost(frags, [], [], [1, 2, 3, 5, 6, 7], hits, [])
+    assert players[1]["kost_f"] == 1.0   # killed
+    assert players[2]["kost_f"] == 1.0   # survived, hit an enemy
+    assert [players[p]["kost_f"] for p in (3, 5, 6, 7)] == [0.0] * 4
+    # KAST-F is unchanged: all six survived, so all six are covered.
+    assert [p["kast_f"] for p in players.values()] == [1.0] * 6
+    assert result["parameters"]["kost_covered_if_any"][-1] == "survived_with_enemy_damage_dealt"
+
+
+def test_kost_f_credits_an_objective_action_even_when_the_player_dies():
+    frags = [frag(61, 1, 110.0, killer=9, victim=1, killer_team=1, victim_team=2),
+             frag(62, 1, 111.0, killer=9, victim=2, killer_team=1, victim_team=2)]
+    hits = [hit(1, 109.0, attacker=2, victim=9)]
+    players, _ = kost(frags, [], [], [1, 2], hits, [act(1, 108.0, player=1)])
+    assert players[1]["kost_f"] == 1.0   # made the objective action, then died
+    assert players[2]["kost_f"] == 0.0   # damage alone does not cover a death
+    assert players[1]["kast_f"] == players[2]["kast_f"] == 0.0
+
+
+def test_kost_f_keeps_kill_assist_and_traded_death():
+    frags = [frag(71, 1, 101.0, killer=1, victim=2, killer_team=2, victim_team=1)]
+    players, _ = kost(frags, [assist(1, 102.0, assister=4, victim=2)],
+                      [{"death_event_id": 71}], [1, 2, 4], [], [])
+    assert [players[p]["kost_f"] for p in (1, 2, 4)] == [1.0, 1.0, 1.0]
+
+
+@pytest.mark.parametrize("missing", [
+    {"damage_timeline": None, "objective_actions": []},
+    {"damage_timeline": [], "objective_actions": None},
+])
+def test_kost_f_is_suppressed_without_its_sources(missing):
+    frags = [frag(81, 1, 101.0, killer=1, victim=2)]
+    result = build_flag_fight_shadow(ONE_WINDOW, frags, [], [], [1, 2], **missing)
+    players = {p["player_id"]: p for p in result["players"]}
+    assert players[1]["kost_f"] is None and players[1]["fights_covered_kost"] is None
+    assert players[1]["kast_f"] == 1.0
+    assert any("KOST-F suppressed" in c for c in result["caveats"])
+
+
+def test_kost_f_is_suppressed_when_a_source_is_declared_unavailable():
+    result = build_flag_fight_shadow(
+        ONE_WINDOW, [], [], [], [1], damage_timeline=[], objective_actions=[],
+        source_available={"damage": False})
+    assert result["players"][0]["kost_f"] is None
+    assert result["source_coverage"]["damage"] == {"available": False, "rows_received": 0}
+
+
 def test_missing_assist_source_suppresses_kast_only():
     frags = [frag(41, 1, 101.0, killer=1, victim=2)]
     result = build_flag_fight_shadow(
