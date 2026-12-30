@@ -492,7 +492,7 @@ class Sanitize(unittest.TestCase):
         self.assertEqual((ph["status"], ph["rows"]), ("unavailable", []))
 
     def test_contract_is_v1_14_0(self):
-        self.assertEqual(CONTRACT_VERSION, "analytics-report-dto-v1.22.0")
+        self.assertEqual(CONTRACT_VERSION, "analytics-report-dto-v1.23.0")
 
     def test_connection_block_publishes_the_box_and_never_a_player(self):
         rep = internal_report()
@@ -664,6 +664,46 @@ class Sanitize(unittest.TestCase):
         body = json.dumps(fc)
         for bad in ("player_id", "attempt_id", "visibility"):
             self.assertNotIn(bad, body)
+
+    def test_kill_detail_whitelisted(self):
+        rep = internal_report()
+        profile = {"kills_observed": 3, "separation_eligible_kills": 2,
+                   "median_kill_time_separation_units": 650.0,
+                   "mean_kill_time_separation_units": 650.0,
+                   "separation_bands": {"close": {"kills": 1, "share": 0.5},
+                                        "medium": {"kills": 1, "share": 0.5}}}
+        rep["shadow_explorations"]["weapon_engagement"] = {
+            "status": "partial", "unit": "goldsrc_map_units",
+            "parameters": {"separation_bands": [
+                {"label": "close", "lower_inclusive_units": 0.0, "upper_exclusive_units": 512.0},
+                {"label": "medium", "lower_inclusive_units": 512.0, "upper_exclusive_units": None}]},
+            "player_profiles": [{"player_id": 7, "player_name_at_match": "raw", **profile}]}
+        rep["shadow_explorations"]["kill_hit_location"] = {
+            "status": "available", "players": [
+                {"player_id": 7, "kills_observed": 3, "located_kills": 2,
+                 "unlocated_kills": 1, "unmatched_kills": 0,
+                 "hit_groups": {"head": 1, "chest": 1, "stomach": 0, "arms": 0, "legs": 0}}]}
+        dto = sanitize_report(rep)
+        kd = dto["kill_detail"]
+        self.assertEqual((kd["status"], kd["distance_status"], kd["hit_location_status"]),
+                         ("partial", "partial", "available"))
+        self.assertEqual(kd["distance_bands"], [
+            {"label": "close", "from": 0.0, "below": 512.0},
+            {"label": "medium", "from": 512.0, "below": None}])
+        self.assertEqual(kd["players"], [{
+            "name": "A", "kills": 3, "distance_kills": 2, "median_distance": 650.0,
+            "distance_band_kills": {"close": 1, "medium": 1},
+            "hit_located_kills": 2, "hit_unlocated_kills": 1,
+            "hit_group_kills": {"head": 1, "chest": 1, "stomach": 0, "arms": 0, "legs": 0}}])
+        assert_sanitized(dto)
+
+    def test_kill_detail_from_before_schema_48_reads_unavailable(self):
+        rep = internal_report()
+        rep["shadow_explorations"]["weapon_engagement"] = {
+            "status": "available", "player_weapon_profiles": []}
+        kd = sanitize_report(rep)["kill_detail"]
+        self.assertEqual((kd["status"], kd["flags"], kd["players"]),
+                         ("unavailable", ["not-in-report"], []))
 
     def test_the_two_clutch_stats_stay_separate(self):
         """Ruled 2026-10-05: two keys, never one summed "clutches" total."""
