@@ -44,6 +44,7 @@ import ladder as L
 import match_binding as MB
 import performance as PF
 import dossier as DOSSIER
+import ktpr_bands as KB
 import mmr_payload as MMRP
 import website_rest as WR
 
@@ -170,10 +171,11 @@ def performance_scores(key: str, bindings) -> dict:
     return out
 
 
-def division_baselines(key: str, season: dict) -> dict:
-    """Per-division stat baselines for one season, from the published reports.
+def division_reports(key: str, season: dict) -> tuple[list[dict], int]:
+    """One season's published reports, each with its division, and the newest
+    report schema among them.
 
-    Built here and not on the report host because the division is a property
+    Read here and not on the report host because the division is a property
     of the fixture, which only the website holds. Every game linked to a
     fixture of the season counts, so a series contributes each of its maps.
     """
@@ -190,18 +192,18 @@ def division_baselines(key: str, season: dict) -> dict:
         quoted = ",".join(f'"{m}"' for m in chunk)
         # A few matches per request, for the reason performance_scores gives.
         for r in fetch(key, "match_report",
-                       "id,match_id,report_schema_version,revision,players:payload->players,"
-                       "classes:payload->player_classes->rows",
+                       "id,match_id,started_at,report_schema_version,revision,"
+                       "players:payload->players,"
+                       "classes:payload->player_classes->rows,"
+                       "ktpr:payload->ratings->ktpr_v2",
                        f"&match_id=in.({quoted})",
                        order="report_schema_version,revision,id"):
             latest[r["match_id"]] = r      # the site's pick: newest schema, then revision
-    reports = [{"division": division_of[m], "players": r.get("players"),
-                "player_classes": {"rows": r.get("classes")}}
+    reports = [{"division": division_of[m], "started_at": r.get("started_at"),
+                "players": r.get("players"),
+                "player_classes": {"rows": r.get("classes")}, "ktpr": r.get("ktpr")}
                for m, r in sorted(latest.items())]
-    return SB.build_by_division(
-        reports, season_number=season["number"],
-        report_schema_version=max(
-            (r["report_schema_version"] for r in latest.values()), default=0))
+    return reports, max((r["report_schema_version"] for r in latest.values()), default=0)
 
 
 def upset_dossiers(key, upsets, bindings, matches):
@@ -806,19 +808,27 @@ def main():
     except (RuntimeError, OSError, KeyError) as exc:
         print(f"  methodology payload unavailable: {exc}")
 
-    # Optional like the two above: a failure here must not cost the ratings.
+    # Optional like the two above: a failure here must not cost the ratings,
+    # and one division document failing must not cost the other.
     try:
-        baselines = division_baselines(args.key, season)
-        problems = SB.validate_for_import(baselines)
-        if problems:
-            raise RuntimeError("; ".join(problems))
-        (HERE / "stat_baselines_division_payload.json").write_text(
-            json.dumps(baselines, ensure_ascii=False, indent=1), encoding="utf-8")
-        print(f"wrote stat_baselines_division_payload.json ({baselines['player_maps']} "
-              f"player-maps in {len(baselines['divisions'])} divisions, "
-              f"season {baselines['season_number']})")
-    except (RuntimeError, OSError, KeyError) as exc:
-        print(f"  division baselines unavailable: {exc}")
+        reports, schema = division_reports(args.key, season)
+    except RuntimeError as exc:
+        reports = None
+        print(f"  division documents unavailable: {exc}")
+    for kind, module, count in ((SB.DIVISION_KIND, SB, "player_maps"),
+                                (KB.AGGREGATE_KIND, KB, "placed_players")) if reports else ():
+        try:
+            document = module.build_by_division(reports, season_number=season["number"],
+                                                report_schema_version=schema)
+            problems = module.validate_for_import(document)
+            if problems:
+                raise RuntimeError("; ".join(problems))
+            (HERE / f"{kind}_payload.json").write_text(
+                json.dumps(document, ensure_ascii=False, indent=1), encoding="utf-8")
+            print(f"wrote {kind}_payload.json ({document[count]} {count} in "
+                  f"{len(document['divisions'])} divisions, season {document['season_number']})")
+        except (RuntimeError, OSError, KeyError) as exc:
+            print(f"  {kind} unavailable: {exc}")
 
 
 if __name__ == "__main__":

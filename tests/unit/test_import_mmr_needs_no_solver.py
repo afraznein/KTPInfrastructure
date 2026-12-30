@@ -113,8 +113,9 @@ def test_the_import_command_runs_where_no_solver_is_installed():
         "lets the ladder stay in CI. Move whatever the command needs into a module that "
         "does not import `ladder`." % (names, result["error"]))
 
-    assert sorted(result["guarded_kinds"]) == ["mmr_openskill", "rating_methodology"], (
-        "both aggregate kinds' guards must be reachable without the solver; reached %s"
+    assert sorted(result["guarded_kinds"]) == [
+        "ktpr_division_bands", "mmr_openskill", "rating_methodology"], (
+        "every imported kind's guard must be reachable without the solver; reached %s"
         % result["guarded_kinds"])
 
     assert not result["toothless_guards"], (

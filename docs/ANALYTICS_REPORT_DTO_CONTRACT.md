@@ -787,6 +787,46 @@ Raw rates barely differ between divisions, because each division plays
 itself. A division row places a player among the people they play against; it
 does not compare the strength of two divisions.
 
+### KTPR placement by division (`ktpr_division_bands` season aggregate)
+
+Built by the weekly MMR job and imported with `report_service import-mmr`,
+like the division baselines. It places each player's season KTPR among the
+players of their division. The season value is the leaderboard's own method
+(`method_version`) run over the per-map ratings in the published reports, so
+it is the `leaderboard_ktpr_v22` rating, not a second one.
+
+| Key | Meaning |
+|---|---|
+| `min_maps` | Maps a player needs in a division to be placed there. |
+| `labels[]` | The named groups, highest first: `label` and the `min_percentile` that earns it. Only top groups are named. |
+| `rated_players`, `placed_players` | Players with a season value, and how many of them are placed in a division. |
+| `divisions[]` | One row per division: `name`, `played` (players with a rated map there), `players` (placed), `withheld` (under `min_maps`), `rows`. |
+| `rows[]` | Placed players, best first: `name`, `maps` (in this division), `rating` (display scale, as `display_scale.rating`), `rank`, `percentile`, `label` or `null`, `recent_rating` or `null`. |
+| `recent_maps` | How many of a player's latest maps in the division `recent_rating` averages. |
+| `recent_margin` | What an average of `recent_maps` maps moves by on luck alone, in rating points: one standard error, from the spread of a single map's rating around its player's own mean. `null` when `recent_rating` is withheld. |
+
+- `name` is the name the match reports publish: the league alias, or the
+  in-game name of a player the league does not know. No ids.
+- `percentile` is the share of the division's placed players the player rates
+  above, with ties counted half. The best of 50 reads 99, never 100.
+- A player with maps in two divisions is placed in each one where they reach
+  `min_maps`.
+- Show the percentile inside the division only. A division's teams play only
+  each other, so the season value does not rank a Gold player against a
+  Bronze player, and neither does this.
+- Provisional, like the leaderboard: recomputed from the whole season on
+  every weekly run.
+- `recent_rating` is the plain average of the per-map ratings the reports
+  publish for the player's latest `recent_maps` maps in the division, ordered
+  by the report's start time. It is not the season method: no opponent
+  adjustment and no shrinkage, so do not subtract one from the other.
+- Show `recent_rating` with `recent_margin`, and do not derive a direction
+  from it. On a full season the last five maps predicted the next map worse
+  than all earlier maps did, and a rise or fall against a player's earlier
+  maps was as common as chance makes it. It describes the last five maps and
+  nothing after them.
+- `recent_rating` is `null` for every row when any report lacks a start time.
+
 ### Per-minute count components (`definition_version` 2, schema 43)
 
 Operator ruling 2026-11-27: a player who subbed in for part of a match is not

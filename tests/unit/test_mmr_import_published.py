@@ -174,5 +174,6 @@ def test_timer_fires_after_the_weekly_ci_run():
 def test_imported_kinds_are_ones_report_sync_publishes():
     src = (ROOT / "scripts/report_sync.py").read_text(encoding="utf-8")
     block = re.search(r"SYNCABLE_AGGREGATE_KINDS = \{(.*?)\}", src, re.S).group(1)
-    for kind in ("mmr_openskill", "rating_methodology", "stat_baselines_division"):
+    for kind in ("mmr_openskill", "rating_methodology", "stat_baselines_division",
+                 "ktpr_division_bands"):
         assert f'"{kind}"' in block

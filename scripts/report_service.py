@@ -828,14 +828,16 @@ def cmd_import_mmr(args: argparse.Namespace) -> int:
     # The schema module, not methodology itself -- that one builds the document
     # out of the ladder's own constants and so imports the OpenSkill solver,
     # which this box has never had and needs none of to insert a finished file.
+    import ktpr_bands as BANDS
     import methodology_schema as METH
     import mmr_payload as MMRP
 
     payload = json.loads(Path(args.payload).read_text(encoding="utf-8"))
-    # Three documents travel this path: the ratings (player rows, aliases
-    # only), the methodology and the division baselines (neither has player
-    # rows). Each has its own guard.
+    # Four documents travel this path: the ratings and the division bands
+    # (player rows, names only), and the methodology and the division
+    # baselines (no player rows). Each has its own guard.
     validators = {MMRP.AGGREGATE_KIND: MMRP.validate_for_import,
+                  BANDS.AGGREGATE_KIND: BANDS.validate_for_import,
                   METH.AGGREGATE_KIND: METH.validate_for_import,
                   stat_baselines.DIVISION_KIND: stat_baselines.validate_for_import}
     kind = payload.get("kind") if isinstance(payload, dict) else None
