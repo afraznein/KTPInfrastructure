@@ -351,7 +351,7 @@ def test_contract_fixture_generates_complete_private_report(tmp_path):
             assert player["damage_per_life"] is None
     # Literal on purpose: a bump regenerates the whole corpus, so it should
     # cost a deliberate edit here rather than tracking the constant silently.
-    assert report["schema_version"] == 47
+    assert report["schema_version"] == 48
     # The generator hands KOST-F its two extra feeds, or says which is missing:
     # a share is published exactly when both are available.
     fights = report["shadow_explorations"]["flag_fights"]
@@ -408,6 +408,12 @@ def test_contract_fixture_generates_complete_private_report(tmp_path):
     assert explorations["life_kat"]["aggregate"]["eligible_lives"] == 12
     assert explorations["life_kat"]["raw_timelines_included"] is False
     assert explorations["weapon_engagement"]["raw_timelines_included"] is False
+    engagement_players = explorations["weapon_engagement"]["player_profiles"]
+    assert sum(p["kills_observed"] for p in engagement_players) == \
+        explorations["weapon_engagement"]["summary"]["kills_observed"]
+    hit_location = explorations["kill_hit_location"]
+    assert hit_location["summary"]["kills_observed"] == \
+        sum(p["kills_observed"] for p in hit_location["players"])
     _assert_no_raw_position_payload(report)
 
 

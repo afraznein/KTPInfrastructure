@@ -33,7 +33,7 @@ from scripts.outnumbered_kills import COVERAGE_KEYS as OUTNUMBERED_COVERAGE
 from scripts.outnumbered_kills import DEFINITION as OUTNUMBERED_DEFINITION
 from scripts.outnumbered_kills import DEFINITION_VERSION as OUTNUMBERED_DEFINITION_VERSION
 
-CONTRACT_VERSION = "analytics-report-dto-v1.22.0"  # docs/ANALYTICS_REPORT_DTO_CONTRACT.md
+CONTRACT_VERSION = "analytics-report-dto-v1.23.0"  # docs/ANALYTICS_REPORT_DTO_CONTRACT.md
 
 # hlstatsx DATETIMEs are naive league-local time: the data server runs
 # America/New_York. The website column is timestamptz, which reads a naive
@@ -435,6 +435,7 @@ def sanitize_report(report: dict) -> dict:
         # presented together as one "clutches" total.
         "outnumbered_kills": _outnumbered_kills_block(report),
         "fight_clutches": _fight_clutches_block(se, names_by_id),
+        "kill_detail": _kill_detail_block(se, names_by_id),
         "weapon_sides": _weapon_sides_block(report),
         "duels_by_side": _duels_by_side_block(report),
         "player_classes": _player_classes_block(report),
@@ -1033,6 +1034,55 @@ def _fight_clutches_block(se: dict, names_by_id: dict) -> dict:
              "fight_clutches": _num(p.get("clutches"))}
             for p in fc.get("players") or []
         ],
+    }
+
+
+KILL_DETAIL_HIT_GROUPS = ("head", "chest", "stomach", "arms", "legs")
+
+
+def _kill_detail_block(se: dict, names_by_id: dict) -> dict:
+    """Per player: how far away their kills were, and where the killing hit
+    landed. Counts and one median only, so no kill can be placed on the map
+    or on the clock from this block."""
+    engagement = se.get("weapon_engagement") or {}
+    hits = se.get("kill_hit_location")
+    if "player_profiles" not in engagement or hits is None:
+        return {"unit": None, "distance_bands": [],
+                "hit_groups": list(KILL_DETAIL_HIT_GROUPS)} | _not_in_report("players")
+    distance_by_id = {p.get("player_id"): p for p in engagement.get("player_profiles") or []}
+    hit_by_id = {p.get("player_id"): p for p in hits.get("players") or []}
+    rows = []
+    for player_id in sorted(set(distance_by_id) | set(hit_by_id), key=str):
+        d = distance_by_id.get(player_id) or {}
+        h = hit_by_id.get(player_id) or {}
+        groups = h.get("hit_groups") or {}
+        rows.append({
+            "name": names_by_id.get(player_id),
+            "kills": _num(d.get("kills_observed", h.get("kills_observed"))),
+            "distance_kills": _num(d.get("separation_eligible_kills")),
+            "median_distance": _num(d.get("median_kill_time_separation_units")),
+            "distance_band_kills": {
+                label: _num(band.get("kills"))
+                for label, band in (d.get("separation_bands") or {}).items()},
+            "hit_located_kills": _num(h.get("located_kills")),
+            "hit_unlocated_kills": _num(h.get("unlocated_kills")),
+            "hit_group_kills": {g: _num(groups.get(g)) for g in KILL_DETAIL_HIT_GROUPS},
+        })
+    statuses = {engagement.get("status"), hits.get("status")}
+    return {
+        # Each half has its own source: distance needs kill coordinates, hit
+        # location needs the per-hit feed. A page gates each on its own status.
+        "status": statuses.pop() if len(statuses) == 1 else "partial",
+        "distance_status": engagement.get("status"),
+        "hit_location_status": hits.get("status"),
+        "flags": [],
+        "unit": engagement.get("unit"),
+        "distance_bands": [
+            {"label": b.get("label"), "from": _num(b.get("lower_inclusive_units")),
+             "below": _num(b.get("upper_exclusive_units"))}
+            for b in (engagement.get("parameters") or {}).get("separation_bands") or []],
+        "hit_groups": list(KILL_DETAIL_HIT_GROUPS),
+        "players": rows,
     }
 
 
