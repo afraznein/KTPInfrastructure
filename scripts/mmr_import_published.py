@@ -4,9 +4,9 @@ Runs ON the data server (ktp-mmr-import.timer), from the serving checkout:
   python3 -m scripts.mmr_import_published --repo .
 
 The ladder runs in CI, which holds no write credential for this box, and must
-not get one. So CI publishes `mmr_openskill_payload.json` and
-`rating_methodology_payload.json` to the public `mmr-ratings` branch, and this
-pulls them and hands each to `report_service import-mmr` -- the same guarded
+not get one. So CI publishes `mmr_openskill_payload.json`,
+`rating_methodology_payload.json` and `stat_baselines_division_payload.json`
+to the public `mmr-ratings` branch, and this pulls them and hands each to `report_service import-mmr` -- the same guarded
 insert the operator used to run by hand. ktp-reports' report_sync step then
 publishes the new revision to the website on its next 15-minute tick.
 
@@ -32,7 +32,8 @@ DEFAULT_BASE = ("https://raw.githubusercontent.com/afraznein/KTPInfrastructure/"
 # The ratings payload must exist; the methodology document predates nothing
 # the card needs, so a branch without it is skipped rather than failed.
 PAYLOADS = (("mmr_openskill_payload.json", True),
-            ("rating_methodology_payload.json", False))
+            ("rating_methodology_payload.json", False),
+            ("stat_baselines_division_payload.json", False))
 # Both files are tens of KB; a body this large is not one of them.
 MAX_BYTES = 5 * 1024 * 1024
 FETCH_TIMEOUT = 60

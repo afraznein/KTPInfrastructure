@@ -625,3 +625,72 @@ class AggregatesCorpus(unittest.TestCase):
         body = json.dumps(aggs)
         self.assertNotIn("player_id", body)
         self.assertNotIn("Â¬", body)
+
+
+class StatBaselines(unittest.TestCase):
+    def _report(self, mapname, players, lives):
+        """players: (player_id, observed_seconds, kills_per_minute, deaths);
+        lives: (player_id, class_code, lives)."""
+        return {
+            "match": {"map_name": mapname},
+            "players": [{"player_id": pid, "player_name_at_match": f"n{pid}",
+                         "observed_seconds": seconds, "kills_per_minute": kpm,
+                         "deaths": deaths}
+                        for pid, seconds, kpm, deaths in players],
+            "player_classes": {"rows": [
+                {"player_id": pid, "class_code": code, "lives": n}
+                for pid, code, n in lives]},
+        }
+
+    def test_groups_by_map_and_by_the_class_with_most_lives(self):
+        b = report_service.build_stat_baselines([
+            self._report("dod_anzio",
+                         [(1, 600, 1.0, 10), (2, 600, 2.0, 20), (3, 299, 9.0, 9)],
+                         [(1, "garand", 3), (1, "bar", 5), (2, "garand", 4)]),
+            self._report("dod_harrington", [(1, 1200, 3.0, 10)], [(1, "bar", 2)]),
+        ])
+        self.assertEqual(b["player_maps"], 3)          # the 299 s stint is out
+        maps = {m["map"]: m for m in b["maps"]}
+        self.assertEqual(maps["dod_anzio"]["matches"], 1)
+        self.assertEqual(maps["dod_anzio"]["stats"]["kills_per_minute"]["mean"], 1.5)
+        # 10 deaths in 600 s and 20 in 600 s: per observed minute, not per match
+        self.assertEqual(maps["dod_anzio"]["stats"]["deaths_per_minute"]["mean"], 1.5)
+        self.assertEqual(maps["dod_harrington"]["stats"]["deaths_per_minute"]["mean"], 0.5)
+        classes = {c["class_code"]: c for c in b["classes"]}
+        self.assertEqual(classes["bar"]["player_maps"], 2)     # player 1, both maps
+        self.assertEqual(classes["garand"]["player_maps"], 1)
+        self.assertTrue(all(m["low_sample"] for m in b["maps"]))
+        self.assertEqual(b["stats"]["kills_per_minute"]["source"], "published")
+        self.assertEqual(b["stats"]["deaths_per_minute"]["source"],
+                         "per_observed_minute")
+
+    def test_share_explained_separates_a_map_driven_stat(self):
+        fast = [(i, 600, 2.0 + 0.01 * i, 10 + i) for i in range(1, 7)]
+        slow = [(i, 600, 1.0 + 0.01 * i, 10 + i) for i in range(1, 7)]
+        b = report_service.build_stat_baselines([
+            self._report("dod_a", fast, []), self._report("dod_b", slow, [])])
+        share = b["stats"]["kills_per_minute"]["share_explained"]
+        self.assertGreater(share["map"], 0.95)
+        self.assertIsNone(share["class"])              # no class rows at all
+        self.assertLess(
+            b["stats"]["deaths_per_minute"]["share_explained"]["map"], 0.05)
+
+    def test_carries_no_player_identity(self):
+        b = report_service.build_stat_baselines([
+            self._report("dod_anzio", [(77, 600, 1.0, 10)], [(77, "garand", 3)])])
+        body = json.dumps(b)
+        self.assertNotIn("n77", body)
+        self.assertNotIn("player_id", body)
+
+    def test_reports_without_player_rows_give_an_empty_baseline(self):
+        b = build_aggregates([{
+            "schema_version": 7, "match": {"map_name": "dod_anzio"},
+            "players": [{"kills": 10}], "duel_matrix": {"cells": []},
+            "shadow_timelines": {"trades": [], "fast_multikills": [],
+                                 "trade_analysis": {"teams": []}},
+            "shadow_explorations": {"recap_speed": {"teams": []},
+                                    "ktpr_v2": {"players": []}},
+        }])["stat_baselines"]
+        self.assertEqual(b["player_maps"], 0)
+        self.assertEqual(b["maps"], [])
+        self.assertEqual(b["overall"]["kills_per_minute"]["n"], 0)
