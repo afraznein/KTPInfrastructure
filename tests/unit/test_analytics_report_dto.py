@@ -492,7 +492,7 @@ class Sanitize(unittest.TestCase):
         self.assertEqual((ph["status"], ph["rows"]), ("unavailable", []))
 
     def test_contract_is_v1_14_0(self):
-        self.assertEqual(CONTRACT_VERSION, "analytics-report-dto-v1.21.0")
+        self.assertEqual(CONTRACT_VERSION, "analytics-report-dto-v1.23.0")
 
     def test_connection_block_publishes_the_box_and_never_a_player(self):
         rep = internal_report()
@@ -665,6 +665,46 @@ class Sanitize(unittest.TestCase):
         for bad in ("player_id", "attempt_id", "visibility"):
             self.assertNotIn(bad, body)
 
+    def test_kill_detail_whitelisted(self):
+        rep = internal_report()
+        profile = {"kills_observed": 3, "separation_eligible_kills": 2,
+                   "median_kill_time_separation_units": 650.0,
+                   "mean_kill_time_separation_units": 650.0,
+                   "separation_bands": {"close": {"kills": 1, "share": 0.5},
+                                        "medium": {"kills": 1, "share": 0.5}}}
+        rep["shadow_explorations"]["weapon_engagement"] = {
+            "status": "partial", "unit": "goldsrc_map_units",
+            "parameters": {"separation_bands": [
+                {"label": "close", "lower_inclusive_units": 0.0, "upper_exclusive_units": 512.0},
+                {"label": "medium", "lower_inclusive_units": 512.0, "upper_exclusive_units": None}]},
+            "player_profiles": [{"player_id": 7, "player_name_at_match": "raw", **profile}]}
+        rep["shadow_explorations"]["kill_hit_location"] = {
+            "status": "available", "players": [
+                {"player_id": 7, "kills_observed": 3, "located_kills": 2,
+                 "unlocated_kills": 1, "unmatched_kills": 0,
+                 "hit_groups": {"head": 1, "chest": 1, "stomach": 0, "arms": 0, "legs": 0}}]}
+        dto = sanitize_report(rep)
+        kd = dto["kill_detail"]
+        self.assertEqual((kd["status"], kd["distance_status"], kd["hit_location_status"]),
+                         ("partial", "partial", "available"))
+        self.assertEqual(kd["distance_bands"], [
+            {"label": "close", "from": 0.0, "below": 512.0},
+            {"label": "medium", "from": 512.0, "below": None}])
+        self.assertEqual(kd["players"], [{
+            "name": "A", "kills": 3, "distance_kills": 2, "median_distance": 650.0,
+            "distance_band_kills": {"close": 1, "medium": 1},
+            "hit_located_kills": 2, "hit_unlocated_kills": 1,
+            "hit_group_kills": {"head": 1, "chest": 1, "stomach": 0, "arms": 0, "legs": 0}}])
+        assert_sanitized(dto)
+
+    def test_kill_detail_from_before_schema_48_reads_unavailable(self):
+        rep = internal_report()
+        rep["shadow_explorations"]["weapon_engagement"] = {
+            "status": "available", "player_weapon_profiles": []}
+        kd = sanitize_report(rep)["kill_detail"]
+        self.assertEqual((kd["status"], kd["flags"], kd["players"]),
+                         ("unavailable", ["not-in-report"], []))
+
     def test_the_two_clutch_stats_stay_separate(self):
         """Ruled 2026-10-05: two keys, never one summed "clutches" total."""
         dto = sanitize_report(internal_report())
@@ -801,9 +841,11 @@ class KastInNaturalUnits(unittest.TestCase):
                         "players": [{"player_id": 123, "player_name_at_match": "kroD-",
                                      "team": 1, "rating": 1.1,
                                      "components": {"kast_f": 1.67}}]},
-            "flag_fights": {"players": [{"player_id": 123, "kast_f": 0.8649}]}}}
+            "flag_fights": {"players": [{"player_id": 123, "kast_f": 0.8649,
+                                         "kost_f": 0.4324}]}}}
         body = json.dumps(self.D.sanitize_report(report))
         self.assertIn('"kast_f_pct": 86.5', body)
+        self.assertIn('"kost_f_pct": 43.2', body)
         # The index is still there, for comparison against the match average.
         self.assertIn('"kast_f"', body)
 
@@ -814,6 +856,14 @@ class KastInNaturalUnits(unittest.TestCase):
         # The note has to say the index is NOT a percentage, because that is the
         # mistake it exists to prevent.
         self.assertIn("not a percentage", meta["kast_f_pct"]["note"])
+        self.assertEqual(meta["kost_f_pct"]["kind"], "percent")
+
+    def test_kost_f_not_measured_is_published_as_null(self):
+        report = {"shadow_explorations": {
+            "ktpr_v2": {"players": [{"player_id": 123, "team": 1, "rating": 1.1}]},
+            "flag_fights": {"players": [{"player_id": 123, "kast_f": 0.5, "kost_f": None}]}}}
+        row = self.D.sanitize_report(report)["ratings"]["ktpr_v2"]["players"][0]
+        self.assertEqual((row["kast_f_pct"], row["kost_f_pct"]), (50.0, None))
 
     def test_it_still_passes_the_publish_gate(self):
         report = {"shadow_explorations": {

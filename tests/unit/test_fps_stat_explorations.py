@@ -6,6 +6,7 @@ from scripts.fps_stat_explorations import (
     EngagementDistanceConfig,
     ObjectivePressureConfig,
     build_objective_pressure_shadow,
+    build_kill_hit_location_shadow,
     build_weapon_engagement_shadow,
 )
 
@@ -249,6 +250,15 @@ def test_weapon_profiles_measure_3d_distance_and_keep_missing_context_visible():
     assert garand["prone_kills"] == 1
     assert garand["profile_confidence"] == "low"
 
+    # One line per killer across weapons; its median is over that player's own
+    # distances, not an average of the per-weapon medians.
+    by_player = {row["player_id"]: row for row in report["player_profiles"]}
+    assert sorted(by_player) == [1, 2]
+    assert by_player[1]["kills_observed"] == 4
+    assert by_player[1]["separation_eligible_kills"] == 2
+    assert by_player[1]["median_kill_time_separation_units"] == 650.0
+    assert by_player[2]["separation_bands"]["medium"]["kills"] == 1
+
     mp40 = next(row for row in report["weapon_profiles"] if row["weapon"] == "mp40")
     assert mp40["separation_bands"]["close"]["kills"] == 0
     assert mp40["separation_bands"]["medium"]["kills"] == 1
@@ -324,3 +334,55 @@ def test_weapon_profile_empty_and_invalid_config_are_explicit():
         build_weapon_engagement_shadow(
             [], EngagementDistanceConfig(distance_bands=(("close", 512.0),))
         )
+
+
+def kill(half, clock, killer, victim, killer_team=1, victim_team=2):
+    return {"half": half, "game_time": clock, "killer_id": killer, "victim_id": victim,
+            "killer_team": killer_team, "victim_team": victim_team}
+
+
+def hit(half, clock, attacker, victim, hitplace):
+    return {"half": half, "game_time": clock, "attacker_id": attacker,
+            "victim_id": victim, "hitplace": hitplace}
+
+
+def test_kill_hit_location_takes_the_hit_nearest_the_kill():
+    frags = [
+        kill(1, 10.00, 1, 2),            # chest hit first, head hit kills
+        kill(1, 20.00, 1, 3),            # grenade: a hit with no body location
+        kill(1, 30.00, 1, 4),            # the only hit is 5 s earlier: no match
+        kill(2, 10.00, 1, 2),            # same clock, other half: right leg
+        kill(1, 40.00, 5, 5),            # self kill
+        kill(1, 41.00, 6, 7, 2, 2),      # team kill
+    ]
+    hits = [
+        hit(1, 9.40, 1, 2, 2), hit(1, 9.98, 1, 2, 1),
+        hit(1, 20.01, 1, 3, 0),
+        hit(1, 25.00, 1, 4, 3),
+        hit(2, 10.00, 1, 2, 7),
+        hit(1, 10.00, 9, 2, 3),          # another attacker on the same victim
+    ]
+    report = build_kill_hit_location_shadow(frags, hits)
+
+    assert report["status"] == "partial"
+    assert report["players"] == [{
+        "player_id": 1, "kills_observed": 4, "located_kills": 2,
+        "unlocated_kills": 1, "unmatched_kills": 1,
+        "hit_groups": {"head": 1, "chest": 0, "stomach": 0, "arms": 0, "legs": 1},
+    }]
+    assert report["summary"]["kills_observed"] == 4
+    assert report["rating_effect"] is False
+    assert_no_raw_locations(report)
+
+
+def test_kill_hit_location_without_the_hit_feed_is_unavailable():
+    frags = [kill(1, 10.0, 1, 2)]
+    missing = build_kill_hit_location_shadow(frags, None)
+    assert missing["status"] == "unavailable"
+    assert missing["summary"]["unmatched_kills"] == 1
+    # A kill row with no game clock cannot be matched to a hit.
+    frags[0]["game_time"] = None
+    assert build_kill_hit_location_shadow(
+        frags, [hit(1, 10.0, 1, 2, 1)])["status"] == "unavailable"
+    assert build_kill_hit_location_shadow(
+        [kill(1, 10.0, 1, 2)], [hit(1, 10.0, 1, 2, 4)])["status"] == "available"

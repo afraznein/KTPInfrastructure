@@ -23,6 +23,7 @@ from typing import Any, Iterable, Mapping
 __all__ = [
     "EngagementDistanceConfig",
     "ObjectivePressureConfig",
+    "build_kill_hit_location_shadow",
     "build_objective_pressure_shadow",
     "build_weapon_engagement_shadow",
 ]
@@ -826,6 +827,7 @@ def build_weapon_engagement_shadow(
     by_player_weapon: dict[tuple[Any, str], dict[str, Any]] = defaultdict(
         _engagement_state
     )
+    by_player: dict[Any, dict[str, Any]] = defaultdict(_engagement_state)
     player_names: dict[Any, str] = {}
 
     excluded_self = 0
@@ -917,6 +919,7 @@ def build_weapon_engagement_shadow(
         if killer_id is not None:
             identified_kills += 1
             states.append(by_player_weapon[(killer_id, weapon)])
+            states.append(by_player[killer_id])
             observed_name = _name(
                 row, "killer_name", "player_name_at_match", "player_name"
             )
@@ -998,6 +1001,16 @@ def build_weapon_engagement_shadow(
         for (player_id, weapon), state in sorted(
             by_player_weapon.items(), key=lambda item: (str(item[0][0]), item[0][1])
         )
+    ]
+    # A median cannot be rebuilt from per-weapon medians, so the all-weapon
+    # line per player is rendered from its own distances.
+    player_profiles = [
+        {
+            "player_id": player_id,
+            "player_name_at_match": player_names.get(player_id),
+            **_render_engagement_profile(state, config),
+        }
+        for player_id, state in sorted(by_player.items(), key=lambda item: str(item[0]))
     ]
     aggregate_profile = _render_engagement_profile(aggregate, config)
     observed = int(aggregate["kills_observed"])
@@ -1101,6 +1114,115 @@ def build_weapon_engagement_shadow(
         "raw_timelines_included": False,
         "summary": aggregate_profile,
         "weapon_profiles": weapon_profiles,
+        "player_profiles": player_profiles,
         "player_weapon_profiles": player_weapon_profiles,
         "caveats": caveats,
+    }
+
+
+HIT_GROUPS = ("head", "chest", "stomach", "arms", "legs")
+# Engine hit locations: left and right limbs are one group each.
+_HIT_GROUP_BY_HITPLACE = {
+    1: "head", 2: "chest", 3: "stomach", 4: "arms", 5: "arms", 6: "legs", 7: "legs",
+}
+# The hit and the kill it causes are logged on the same server frame; the two
+# feeds round the game clock differently, so an exact match is too strict.
+KILL_HIT_MATCH_SECONDS = 0.25
+
+
+def _hit_location_state() -> dict[str, Any]:
+    return {"kills": 0, "unmatched": 0, "unlocated": 0,
+            "groups": {group: 0 for group in HIT_GROUPS}}
+
+
+def _render_hit_location(state: Mapping[str, Any]) -> dict[str, Any]:
+    located = sum(state["groups"].values())
+    return {
+        "kills_observed": state["kills"],
+        "located_kills": located,
+        "unlocated_kills": state["unlocated"],
+        "unmatched_kills": state["unmatched"],
+        "hit_groups": dict(state["groups"]),
+    }
+
+
+def build_kill_hit_location_shadow(
+    frag_rows: Iterable[Mapping[str, Any]],
+    damage_rows: Iterable[Mapping[str, Any]] | None,
+) -> dict[str, Any]:
+    """Count, per killer, where the hit that killed landed.
+
+    A frag row carries only a headshot flag.  The killing hit is the hit by
+    the same attacker on the same victim in the same half that is nearest the
+    kill on the game clock.  A killing hit with no body location (a grenade
+    blast, for one) is ``unlocated``; a kill with no hit in reach is
+    ``unmatched``.  ``damage_rows`` of ``None`` means the per-hit feed is not
+    available for this match.
+    """
+
+    hits: dict[tuple[int, str, str], list[tuple[float, int | None]]] = defaultdict(list)
+    for row in damage_rows or ():
+        half = _integer(row.get("half"))
+        clock = _finite_number(row.get("game_time"))
+        if half is None or half <= 0 or clock is None:
+            continue
+        key = (half, str(row.get("attacker_id")), str(row.get("victim_id")))
+        hits[key].append((clock, _integer(row.get("hitplace"))))
+
+    total = _hit_location_state()
+    by_player: dict[Any, dict[str, Any]] = defaultdict(_hit_location_state)
+    for row in frag_rows:
+        killer_id = _first(row, "killer_id", "killerId")
+        victim_id = _first(row, "victim_id", "victimId")
+        if killer_id is None or victim_id is None or str(killer_id) == str(victim_id):
+            continue
+        killer_team = _team(row.get("killer_team"))
+        victim_team = _team(row.get("victim_team"))
+        if killer_team is not None and killer_team == victim_team:
+            continue
+        half = _integer(row.get("half"))
+        clock = _finite_number(row.get("game_time"))
+        series = hits.get((half, str(killer_id), str(victim_id))) if clock is not None else None
+        # Latest first, so two hits equally near the kill resolve to the later.
+        nearest = min(
+            reversed(series), key=lambda hit: abs(hit[0] - clock)
+        ) if series else None
+        matched = nearest is not None and abs(nearest[0] - clock) <= KILL_HIT_MATCH_SECONDS
+        group = _HIT_GROUP_BY_HITPLACE.get(nearest[1]) if matched else None
+        for state in (total, by_player[killer_id]):
+            state["kills"] += 1
+            if not matched:
+                state["unmatched"] += 1
+            elif group is None:
+                state["unlocated"] += 1
+            else:
+                state["groups"][group] += 1
+
+    matched_kills = total["kills"] - total["unmatched"]
+    if damage_rows is None or matched_kills == 0:
+        status = "unavailable"
+    elif total["unmatched"]:
+        status = "partial"
+    else:
+        status = "available"
+    return {
+        "metric": "kill_hit_location",
+        "definition_version": 1,
+        "status": status,
+        "parameters": {
+            "hit_groups": list(HIT_GROUPS),
+            "kill_hit_match_seconds": KILL_HIT_MATCH_SECONDS,
+        },
+        "visibility": "private_shadow_only",
+        "rating_effect": False,
+        "raw_timelines_included": False,
+        "summary": _render_hit_location(total),
+        "players": [
+            {"player_id": player_id, **_render_hit_location(state)}
+            for player_id, state in sorted(by_player.items(), key=lambda item: str(item[0]))
+        ],
+        "caveats": [
+            "A killing hit is one hit; it says nothing about the hits that came before it.",
+            "Unlocated killing hits are mostly explosions, which have no body location.",
+        ],
     }

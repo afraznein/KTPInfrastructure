@@ -32,6 +32,8 @@ meaning is not obvious from their names.
 | `analytics-report-dto-v1.19.0` | 41 | Adds top-level `outnumbered_kills` (`outnumbered_kill_v1`) and `fight_clutches` (`fight_clutch_v1`), and `players[].outnumbered_kills` / `players[].fight_clutches` with glossary entries: the two clutch definitions ruled 2026-10-05, shown separately and never summed (see below). `fight_clutch_v1` stops censoring a whole half because one roster member was absent from it; an envelope from before schema 41 reads `unavailable` rather than publish that undercount |
 | `analytics-report-dto-v1.20.0` | 42 | `players[].deaths` becomes the scoreboard's deaths column (frag + teamkill + suicide victims, as DoD counts them and as the fixture box score on the site already did); enemy-only moves to the new `players[].enemy_deaths`, with a glossary entry. Kills and deaths also count a frag inside the cap-out freeze (`match_id` NULL, `producer_match_id` set) that the scoreboard credited. A reader that summed the map pages of the S10 finals read 150 deaths where the fixture page read 158 |
 | `analytics-report-dto-v1.21.0` | 43 | Adds `players[].observed_seconds`: seconds the player was observed (each half's first-to-last position sample, summed), `null` when never sampled, with a glossary entry. Not in `box_score_scale`: it is a denominator, not a performance. `ratings.ktpr_v2` moves to `definition_version` 2 -- its `multikill` and `swing` components are per observed minute (see below), and `parameters` gains `minimum_observed_seconds` and `count_components_per` |
+| `analytics-report-dto-v1.22.0` | 47 | Adds `ratings.ktpr_v2.players[].kost_f_pct` with a `display_scale.kost_f_pct` entry: KOST-F, the KAST-F share without credit for surviving a flag fight the player took no part in (see below). `null` when the per-hit damage feed or the cap-break feed is missing for the match. Not part of the rating. |
+| `analytics-report-dto-v1.23.0` | 48 | Adds top-level `kill_detail`: per player, how far away their kills were (median and a count per distance band) and where the killing hit landed (a count per body group). Counts only; no kill position, time or victim. A report built before schema 48 reads `status: unavailable`, flag `not-in-report`. Not part of any rating. |
 Minor versions only add keys. A consumer that matches the
 `analytics-report-dto-v1.` prefix keeps working; one that needs the new blocks
 checks for them, because a v1.0.0 row never has them. A breaking change is a
@@ -630,6 +632,55 @@ defenders on a stop.
 `players[].fight_clutches` in the box score is `0` for a player the producer
 evaluated and did not credit, and `null` when it could not run.
 
+## `kill_detail` (v1.23.0)
+
+Per player, two facts about the kills they made on an enemy: how far away the
+victim was, and where the hit that killed landed. It is a stat line. It is in
+no rating.
+
+- **Distance** is the straight line between killer and victim when the kill
+  was recorded, in map units (`scripts/fps_stat_explorations.py::build_weapon_engagement_shadow`,
+  `player_profiles`). For a grenade it is the distance at the explosion, not at
+  the throw.
+- **Hit location** comes from the per-hit feed, not from the kill row, which
+  holds only a headshot flag. The killing hit is the hit by the same attacker
+  on the same victim in the same half nearest the kill on the game clock, at
+  most 0.25 s away (`build_kill_hit_location_shadow`). On Season 10 officials
+  78,191 of 78,256 kills match a hit, and the `head` count (11,354) agrees with
+  the headshot flag (11,358).
+- `arms` is the largest group in this game: 44% of located killing hits. A
+  player holds the weapon across the chest, so the left arm covers the torso.
+  Three stored sources agree on that split. It is not a sign of poor aim, and
+  a page should not present it as one.
+- A killing hit with no body location is almost always an explosion (a
+  grenade or a mortar). It is counted in `hit_unlocated_kills`, outside every
+  group.
+
+| Key | Meaning |
+|---|---|
+| `status` | `available`, `partial` or `unavailable` for the block. The two halves have separate sources, so gate each on its own status |
+| `distance_status` | Needs kill coordinates on the kill row |
+| `hit_location_status` | Needs the per-hit damage feed with its game clock. `partial` when some kills matched no hit |
+| `flags` | `not-in-report` for a report built before schema 48 |
+| `unit` | `goldsrc_map_units` |
+| `distance_bands[]` | `label`, `from` (inclusive), `below` (exclusive; `null` for the last band): `close` under 512, `medium` under 1024, `long` under 2048, `very_long` |
+| `hit_groups[]` | `head`, `chest`, `stomach`, `arms`, `legs`, in display order |
+| `players[]` | One per player with an enemy kill, below |
+
+| `players[]` key | Meaning |
+|---|---|
+| `name` | Player name at the match |
+| `kills` | Enemy kills counted. Self kills and team kills are left out |
+| `distance_kills` | Kills with a usable distance; the denominator for the bands |
+| `median_distance` | Median over `distance_kills`. `null` with none |
+| `distance_band_kills` | Kills per band label |
+| `hit_located_kills` | Kills whose killing hit has a body location; the denominator for the groups |
+| `hit_unlocated_kills` | Kills by a hit with no body location |
+| `hit_group_kills` | Kills per group. `kills` minus located minus unlocated is the kills that matched no hit |
+
+Counts are published, not shares, so a season total is a sum over maps. A
+median is not: build a season distance line from the band counts.
+
 ## `weapon_sides`
 
 Kills, headshot kills, shots, hits and opponent damage per player per half per
@@ -798,6 +849,29 @@ the same time rates exactly as v1 did. A season mixes v1 and v2 rows until
 reports regenerate; `definition_versions` on the aggregate lists both. The
 class swing offsets (`config/class_swing_offsets.json`) were fitted on v1
 swing and are owed a refit once reports regenerate at schema 43.
+
+### KOST-F (`kost_f_pct`, schema 47)
+
+KAST-F counts a flag fight for every player who did not die in its window,
+so a player at the other end of the map is credited for each one. KOST-F
+closes that. A fight counts for a player who, inside the fight's window:
+
+- got a kill, or
+- got an assist, or
+- made an objective action (a capture credit or a cap break), or
+- died and was traded, or
+- survived and dealt damage to an enemy.
+
+Team damage and self damage do not count as damage dealt. An objective action
+counts even when the player then dies untraded.
+
+Both figures are published on every rated player row, so a refit can compare
+them on the same matches. KOST-F is in no rating: `kast_f` stays the KTPR
+component, at weight 0.
+
+`kost_f_pct` is `null` when KAST-F is, and also when the match has no per-hit
+damage feed or no cap-break feed. A missing feed would read as "took no
+part", which is a penalty, not missing data.
 
 ### Fitted weights (`definition_version` 3, schema 46)
 
