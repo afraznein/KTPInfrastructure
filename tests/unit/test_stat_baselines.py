@@ -126,7 +126,8 @@ def test_weekly_job_takes_the_season_and_the_newest_revision(monkeypatch):
                  "players": row("a", 2.0), "classes": []}]
 
     monkeypatch.setattr(RW, "fetch", fake_fetch)
-    doc = RW.division_baselines("k", {"id": 2, "number": 10})
+    reports, schema = RW.division_reports("k", {"id": 2, "number": 10})
+    doc = SB.build_by_division(reports, season_number=10, report_schema_version=schema)
     assert doc["season_number"] == 10 and doc["report_schema_version"] == 46
     assert doc["player_maps"] == 1
     assert doc["divisions"][0]["stats"]["kills_per_minute"]["mean"] == 2.0

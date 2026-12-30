@@ -64,6 +64,10 @@ SYNCABLE_AGGREGATE_KINDS = {"map_profiles", "leaderboard_ktpr_v22",
                             # report_service.py import-mmr refuses a payload
                             # carrying identifiers.
                             "mmr_openskill",
+                            # Where a season KTPR sits inside the player's
+                            # division. Published names only, no ids; the
+                            # same import refuses any other row field.
+                            "ktpr_division_bands",
                             # How the ratings are computed: equations,
                             # variables, current per-map values. About
                             # nobody; the website shows it under Stats.
