@@ -22,8 +22,8 @@ TEAMS = (("A1", 1, 130.0), ("A2", 1, 115.0), ("A3", 1, 100.0),
          ("B1", 2, 110.0), ("B2", 2, 90.0), ("B3", 2, 70.0))
 
 
-def report(division, players=TEAMS):
-    return {"division": division,
+def report(division, players=TEAMS, started_at=None):
+    return {"division": division, "started_at": started_at,
             "ktpr": {"status": "available", "definition_version": 3,
                      "display_scale": {"rating": dict(SCALE)},
                      "players": [{"name": n, "team": t, "rating": r} for n, t, r in players]}}
@@ -81,6 +81,29 @@ def test_a_report_without_a_rating_block_is_skipped():
     assert doc["source_report_count"] == 5
 
 
+def test_the_recent_average_is_the_last_five_maps_by_start_time():
+    # A1 rates 100 on the first two days and 130 on the last five. The reports
+    # arrive newest first, so list order would average the wrong five.
+    def day(n):
+        a1 = 130.0 if n > 2 else 100.0
+        return report("Gold", (("A1", 1, a1),) + TEAMS[1:], started_at=f"2026-10-{n:02d}T19:00:00+00:00")
+    doc = document([day(n) for n in range(7, 0, -1)])
+    rows = {r["name"]: r for r in doc["divisions"][0]["rows"]}
+    assert rows["A1"]["recent_rating"] == 130.0
+    assert rows["B3"]["recent_rating"] == 70.0
+    # Only A1 varies: 1285.71 over 36 degrees of freedom, for a five-map mean.
+    assert (doc["recent_maps"], doc["recent_margin"]) == (5, 2.67)
+    assert KB.validate_for_import(doc) == []
+
+
+def test_without_a_start_time_on_every_map_the_recent_average_is_withheld():
+    dated = [report("Gold", started_at=f"2026-10-0{n}T19:00:00+00:00") for n in range(1, 6)]
+    doc = document(dated + [report("Gold")])
+    assert doc["recent_margin"] is None
+    assert {r["recent_rating"] for r in doc["divisions"][0]["rows"]} == {None}
+    assert KB.validate_for_import(doc) == []
+
+
 def test_the_import_guard_accepts_what_the_builder_writes():
     assert KB.validate_for_import(document()) == []
 
@@ -92,6 +115,9 @@ def test_the_import_guard_accepts_what_the_builder_writes():
     lambda d: d["divisions"][0]["rows"][0].update(steam_id64="76561198000000000"),
     lambda d: d["divisions"][0]["rows"][0].update(rating="130"),
     lambda d: d["divisions"][0]["rows"][0].update(label="bottom_10"),
+    lambda d: d["divisions"][0]["rows"][0].update(recent_rating="118"),
+    lambda d: d["divisions"][0]["rows"][0].update(trend="down"),
+    lambda d: d.update(recent_margin="4.75"),
     lambda d: d["divisions"][0]["rows"][0].update(name=""),
     lambda d: d["divisions"][0].update(players=99),
     lambda d: d.update(divisions=[]),
@@ -145,12 +171,14 @@ def test_weekly_job_hands_the_rating_block_to_the_builder(monkeypatch):
         if table == "match_game_link":
             return [{"match": {"season_id": 2, "division": {"name": "Gold"}},
                      "game": {"game_match_id": f"g{i}"}} for i in range(5)]
-        assert "ktpr:payload->ratings->ktpr_v2" in select
+        assert "ktpr:payload->ratings->ktpr_v2" in select and "started_at" in select
         return [{"match_id": f"g{i}", "report_schema_version": 46, "revision": 1,
+                 "started_at": f"2026-10-0{i + 1}T19:00:00+00:00",
                  "players": [], "classes": [], "ktpr": report("Gold")["ktpr"]} for i in range(5)]
 
     monkeypatch.setattr(RW, "fetch", fake_fetch)
     reports, schema = RW.division_reports("k", {"id": 2, "number": 10})
     doc = KB.build_by_division(reports, season_number=10, report_schema_version=schema)
     assert schema == 46 and doc["placed_players"] == 6
+    assert doc["divisions"][0]["rows"][0]["recent_rating"] == 130.0
     assert KB.validate_for_import(doc) == []

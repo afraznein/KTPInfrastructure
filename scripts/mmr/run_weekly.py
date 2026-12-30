@@ -192,13 +192,15 @@ def division_reports(key: str, season: dict) -> tuple[list[dict], int]:
         quoted = ",".join(f'"{m}"' for m in chunk)
         # A few matches per request, for the reason performance_scores gives.
         for r in fetch(key, "match_report",
-                       "id,match_id,report_schema_version,revision,players:payload->players,"
+                       "id,match_id,started_at,report_schema_version,revision,"
+                       "players:payload->players,"
                        "classes:payload->player_classes->rows,"
                        "ktpr:payload->ratings->ktpr_v2",
                        f"&match_id=in.({quoted})",
                        order="report_schema_version,revision,id"):
             latest[r["match_id"]] = r      # the site's pick: newest schema, then revision
-    reports = [{"division": division_of[m], "players": r.get("players"),
+    reports = [{"division": division_of[m], "started_at": r.get("started_at"),
+                "players": r.get("players"),
                 "player_classes": {"rows": r.get("classes")}, "ktpr": r.get("ktpr")}
                for m, r in sorted(latest.items())]
     return reports, max((r["report_schema_version"] for r in latest.values()), default=0)

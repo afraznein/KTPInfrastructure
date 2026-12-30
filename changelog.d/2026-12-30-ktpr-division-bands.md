@@ -8,5 +8,8 @@
   the leaderboard rating and not a second one. Rows carry the published name, never an id.
 - The file is published on `mmr-ratings`, imported by `mmr_import_published` through the same guarded
   `import-mmr` command, and published to the website by `report_sync`. Nothing on the website reads it yet.
+- Each placed row also carries `recent_rating`: the plain average of the player's last five per-map ratings in
+  the division, with `recent_margin` for what such an average moves by on luck alone. No direction is published;
+  on a full season a rise or fall was as common as chance makes it.
 - The weekly job now reads the season's reports once for both division documents.
 - Takes effect once the report host pulls this change, after the next weekly run publishes the file.
