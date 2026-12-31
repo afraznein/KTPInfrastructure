@@ -130,6 +130,28 @@ class PerMap(unittest.TestCase):
         got = M.curves_by_map(mk, objs, {("A", 1): (0.0, 100.0)}, {"A": "dod_thin"}, min_multikills=50)
         self.assertEqual(set(got), {"*"})
 
+    def test_lift_in_the_first_bin_alone_takes_the_pooled_curve_not_a_zero_one(self):
+        """Map "sharp" caps 5 s after every multikill and never otherwise: its
+        only bin above baseline is the first, which one point cannot fit."""
+        mk, objs, spans = [], [], {}
+        for h in range(1, 5):
+            spans[("S", h)] = spans[("P", h)] = (0.0, 4000.0)
+            for i in range(10):
+                t = 400.0 * i
+                for match, lags in (("S", (5.0,)), ("P", (5.0, 20.0))):
+                    mk.append({"match": match, "half": h, "t": t, "kind": "multikill", "team": 1, "player": 1, "n": 3})
+                    objs += [{"match": match, "half": h, "t": t + lag, "kind": "cap", "team": 1} for lag in lags]
+        mmap = {"S": "dod_sharp", "P": "dod_plain"}
+        sharp = [m for m in mk if m["match"] == "S"]
+        rows = M.lag_lift(sharp, [o for o in objs if o["match"] == "S"], {k: v for k, v in spans.items() if k[0] == "S"})
+        self.assertGreater(rows[0]["lift"], 1.0)
+        self.assertEqual(M.fit_lift(rows), (0.0, 0.0))        # the fit alone cannot see it
+        got = M.curves_by_map(mk, objs, spans, mmap, min_multikills=10)
+        self.assertGreater(got["*"]["cap"][0], 0.0)
+        self.assertEqual(got["dod_sharp"]["cap"], got["*"]["cap"][:2] + (40, "pooled"))
+        self.assertEqual(len(got["dod_plain"]["cap"]), 3)     # a map that fits keeps its own
+        self.assertEqual(got["dod_sharp"]["capout"], (0.0, 0.0, 40))   # no lift at all stays zero
+
     def test_credit_uses_the_map_curve_over_the_pooled_one(self):
         events = [
             {"match": "M", "half": 1, "t": 0.0, "kind": "multikill", "team": 1, "player": 1, "n": 4, "map": "dod_x"},
