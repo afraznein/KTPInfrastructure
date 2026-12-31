@@ -34,6 +34,7 @@ meaning is not obvious from their names.
 | `analytics-report-dto-v1.21.0` | 43 | Adds `players[].observed_seconds`: seconds the player was observed (each half's first-to-last position sample, summed), `null` when never sampled, with a glossary entry. Not in `box_score_scale`: it is a denominator, not a performance. `ratings.ktpr_v2` moves to `definition_version` 2 -- its `multikill` and `swing` components are per observed minute (see below), and `parameters` gains `minimum_observed_seconds` and `count_components_per` |
 | `analytics-report-dto-v1.22.0` | 47 | Adds `ratings.ktpr_v2.players[].kost_f_pct` with a `display_scale.kost_f_pct` entry: KOST-F, the KAST-F share without credit for surviving a flag fight the player took no part in (see below). `null` when the per-hit damage feed or the cap-break feed is missing for the match. Not part of the rating. |
 | `analytics-report-dto-v1.23.0` | 48 | Adds top-level `kill_detail`: per player, how far away their kills were (median and a count per distance band) and where the killing hit landed (a count per body group). Counts only; no kill position, time or victim. A report built before schema 48 reads `status: unavailable`, flag `not-in-report`. Not part of any rating. |
+| `analytics-report-dto-v1.24.0` | 49 | Adds `spatial.grenade_detonations`: where every grenade went off, as `cells` on the fine grid (`detonations`, `team1`, `team2`, `frag`, `stick`) and as unattributed `points` (`half`, `game_time`, `grenade` frag/stick/other, `team` = thrower's engine side 1 Allies / 2 Axis, `x`, `y`). Read from the `removed` row of `ktp_grenade_entity_events`, which is the detonation (542 of 601 on the specimen sit at the 5.0 s fuse). The season aggregate's `season_spatial.maps[].grenade_detonations` pools the cells per map. |
 Minor versions only add keys. A consumer that matches the
 `analytics-report-dto-v1.` prefix keeps working; one that needs the new blocks
 checks for them, because a v1.0.0 row never has them. A breaking change is a
@@ -276,11 +277,12 @@ instance against your own team is not counted in either (it lands in
 `_taken` columns are `null` wherever `damage_taken` is (legacy matches with
 no per-hit damage).
 
-Grenade-kill *locations* are not a new field here: `spatial_layers.frag_vectors`
-already carries `weapon` per line and has been public since 2026-09-09 --
-filter it to the three grenade weapon names for a kill-location map, using
-the same attacker/victim coordinates and team/half/game_time every other
-frag vector carries.
+Grenade *detonation* locations are `spatial.grenade_detonations` (v1.24.0,
+schema 49): the server records every grenade entity leaving the world with its
+position, and that removal is the detonation. Grenade *kill* locations were
+already public through `spatial_layers.frag_vectors` (`weapon` per line) since
+2026-09-09. The two answer different questions: where grenades go off, and
+where they killed.
 
 ## What `damage_dealt` is not comparable to
 

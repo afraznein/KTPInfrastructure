@@ -583,6 +583,7 @@ def build_season_spatial(reports: list[dict]) -> dict:
     per_map: dict[str, dict] = defaultdict(lambda: {
         "matches": 0, "occ": defaultdict(lambda: [0, 0]), "kills": defaultdict(int),
         "deaths": defaultdict(int), "lanes": defaultdict(lambda: [0, 0.0, 0.0, None]),
+        "nades": defaultdict(lambda: [0, 0, 0, 0, 0]),
         "flags": {}, "sample_seconds": 2.0, "grid": 128.0})
     versions = set()
     for r in reports:
@@ -612,6 +613,12 @@ def build_season_spatial(reports: list[dict]) -> dict:
             lane[1] += v["count"] * v["mean_distance"]
             lane[2] += v["count"] * v["headshot_rate"]
             lane[3] = lane[3] or (v["origin"], v["destination"])  # lane-grid centers, world units
+        # Grenade detonations are counts, so they add; no floor, the renderer
+        # scales the alpha and a lone cell reads as faint rather than absent.
+        for c in (layers.get("grenade_detonations") or {}).get("cells") or []:
+            t = m["nades"][(c["col"], c["row"])]
+            for i, k in enumerate(("detonations", "team1", "team2", "frag", "stick")):
+                t[i] += c.get(k) or 0
         for f in sp.get("flags") or []:
             m["flags"].setdefault(f["flag_index"], f)
 
@@ -633,9 +640,11 @@ def build_season_spatial(reports: list[dict]) -> dict:
             for (n, dist, hs, ends) in m["lanes"].values()),
             key=lambda v: -v["count"])
         flags = sorted(m["flags"].values(), key=lambda f: f["flag_index"])
+        nades = [{"col": c, "row": r, "detonations": t[0], "team1": t[1], "team2": t[2],
+                  "frag": t[3], "stick": t[4]} for (c, r), t in sorted(m["nades"].items())]
         # Lanes live on the coarser lane grid; bound the fine lattice by their
         # endpoint coordinates rather than their coarse cell indices.
-        keys = ({(c["col"], c["row"]) for c in occupancy + kills + deaths}
+        keys = ({(c["col"], c["row"]) for c in occupancy + kills + deaths + nades}
                 | {(f["col"], f["row"]) for f in flags}
                 | {(math.floor(v[e]["x"] / grid), math.floor(v[e]["y"] / grid))
                    for v in lanes for e in ("origin", "destination")})
@@ -648,7 +657,8 @@ def build_season_spatial(reports: list[dict]) -> dict:
                        "rows": max(r for _, r in keys) - rmin + 1}
         maps.append({"map": mapname, "matches": m["matches"], "lattice": lattice,
                      "flags": flags, "occupancy": occupancy, "kill_hotspots": kills,
-                     "death_hotspots": deaths, "recurring_lanes": lanes})
+                     "death_hotspots": deaths, "recurring_lanes": lanes,
+                     "grenade_detonations": nades})
     return {
         "provisional": True,
         "notice": PROVISIONAL_NOTICE,
