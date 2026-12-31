@@ -340,6 +340,42 @@ def test_detail_sql_quotes_match_ids():
     assert "'a''b'" in sql and "'c\\\\d'" in sql
 
 
+def _website(match, members, steam):
+    alias = {1: "ace", 2: "bee", 3: "cee"}
+    tables = {"match": match, "season_team_member": [{"player_id": p} for p in members],
+              "player": [{"id": p, "alias": alias[p]} for p in members],
+              "player_steam": [{"player_id": p, "steam_id64": s} for p, s in steam.items()]}
+    return lambda table, query: tables[table]
+
+
+def test_fixture_players_maps_steam64_to_the_hlstats_id_and_names_the_unlinked():
+    read = _website([{"home_season_team_id": 7, "away_season_team_id": 8}], [1, 2, 3],
+                    {1: str(wo.STEAM64_BASE + 2 * 4242 + 1), 2: wo.STEAM64_BASE + 2 * 77})
+    linked, unlinked = wo.fixture_players(1040, read)
+    assert linked == {"1:4242": "ace", "0:77": "bee"}
+    assert unlinked == ["cee"]
+
+
+@pytest.mark.parametrize("match", [[], [{"home_season_team_id": 7, "away_season_team_id": None}]])
+def test_fixture_players_refuses_a_fixture_it_cannot_roster(match):
+    with pytest.raises(SystemExit):
+        wo.fixture_players(1040, _website(match, [1], {}))
+
+
+def test_pick_fixture_ranks_the_rostered_and_names_who_it_left_out(monkeypatch, capsys):
+    monkeypatch.setattr(wo, "fixture_players", lambda mid: ({"1:4242": "ace", "0:77": "bee"}, ["cee"]))
+
+    def q(sql, db, label=None):
+        if "hlstats_PlayerUniqueIds" in sql:
+            return [["501", "1:4242"]]  # bee has a Steam link and no history
+        return [["501", "10", "NY1", "40.0", "9"]]
+    monkeypatch.setattr(wo, "q", q)
+    assert wo.pick_fixture("hlstatsx", "2026-09-13", 1040) == 0
+    out = capsys.readouterr()
+    assert "NY1" in out.out and "ace" in out.out
+    assert "left out: cee" in out.err and "left out: bee" in out.err
+
+
 def _with_roster_stub():
     # 1797213436-CHI1: a substitute's row for the half he did not play is all zeros with no
     # fires, and deaths=0 against a ~23-death baseline ranked it at z=-5.1.

@@ -43,6 +43,8 @@ Four more sections answer the questions a per-half rank cannot:
 `--pick-server a,b,c` is the per-roster question: rank the servers by those players' own
 measured ping history, worst player first. League-wide the boxes sit within 2 ms of each
 other within-player, so "best location" only has an answer per roster.
+`--pick-fixture ID` asks it for a scheduled website fixture before it is played: the two
+registered rosters of website match ID, named by league alias.
 
 Shots come from the AC fires ledger rather than ktp_shot_events because the fires exist for
 every official match and the counts are identical where both exist; shot_events are absent on
@@ -68,6 +70,7 @@ traceback or a MySQL error), so the unit must not date latest.md as this week's 
 from __future__ import annotations
 
 import argparse
+import json
 import math
 import statistics
 import os
@@ -75,6 +78,7 @@ import subprocess
 import sys
 import time
 import traceback
+import urllib.request
 from collections import defaultdict
 
 TYPES = "(0,1,2,4)"  # official, scrim, 12-man, official; --types narrows it
@@ -726,6 +730,63 @@ def report(rows: list[dict], window: list[dict], top: int, alert_z: float, min_p
     return "\n".join(L) + "\n"
 
 
+STEAM64_BASE = 76561197960265728
+
+
+def website(table: str, query: str) -> list[dict]:
+    """One read of the website's public `ktp` tables, with the env the report service has."""
+    base = os.environ.get("KTP_SUPABASE_URL", "").rstrip("/")
+    key = os.environ.get("KTP_SUPABASE_SECRET_KEY") or os.environ.get("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", "")
+    if not base or not key:
+        raise SystemExit("--pick-fixture needs KTP_SUPABASE_URL and KTP_SUPABASE_SECRET_KEY (or the publishable key) in the environment")
+    req = urllib.request.Request(f"{base}/rest/v1/{table}?{query}",
+                                 headers={"apikey": key, "Authorization": f"Bearer {key}", "Accept-Profile": "ktp"})
+    with urllib.request.urlopen(req, timeout=30) as resp:
+        return json.loads(resp.read())
+
+
+def fixture_players(match_id: int, read=website) -> tuple[dict[str, str], list[str]]:
+    """A website fixture's two registered rosters: ({hlstats uniqueId "Y:Z": league alias},
+    [aliases with no current Steam link]). Members who left a roster are not on it."""
+    m = read("match", f"select=home_season_team_id,away_season_team_id&id=eq.{match_id}")
+    if not m:
+        raise SystemExit(f"match {match_id}: not on the website")
+    sides = [m[0]["home_season_team_id"], m[0]["away_season_team_id"]]
+    if None in sides:
+        raise SystemExit(f"match {match_id}: a side is not seeded yet")
+    members = sorted({r["player_id"] for r in read(
+        "season_team_member", f"select=player_id&left_at=is.null&season_team_id=in.({sides[0]},{sides[1]})")})
+    if not members:
+        raise SystemExit(f"match {match_id}: both rosters are empty")
+    ids = ",".join(str(i) for i in members)
+    alias = {r["id"]: r["alias"] for r in read("player", f"select=id,alias&id=in.({ids})")}
+    steam = {r["player_id"]: int(r["steam_id64"]) - STEAM64_BASE
+             for r in read("player_steam", f"select=player_id,steam_id64&status=eq.current&player_id=in.({ids})")}
+    linked = {f"{n % 2}:{n // 2}": alias.get(pid, str(pid)) for pid, n in steam.items()}
+    return linked, [alias.get(pid, str(pid)) for pid in members if pid not in steam]
+
+
+def pick_fixture(db: str, since: str, match_id: int) -> int:
+    """--pick-fixture: the --pick-server question for a scheduled fixture, asked before it is
+    played. A rostered player with no Steam link or no history on the game servers is named,
+    not dropped: a missing number is not a good number."""
+    linked, unlinked = fixture_players(match_id)
+    label: dict[int, str] = {}
+    if linked:
+        uniq = ",".join(f"'{u}'" for u in linked)  # built above from integers: digits and a colon
+        label = {int(pid): linked[u] for pid, u in
+                 q(f"SELECT playerId, uniqueId FROM hlstats_PlayerUniqueIds WHERE uniqueId IN ({uniq})", db)}
+    unseen = sorted(set(linked.values()) - set(label.values()))
+    if unlinked:
+        print(f"no current Steam link on the website, left out: {', '.join(unlinked)}", file=sys.stderr)
+    if unseen:
+        print(f"never seen on the game servers, left out: {', '.join(unseen)}", file=sys.stderr)
+    if not label:
+        print(f"match {match_id}: no rostered player has history on the game servers", file=sys.stderr)
+        return 2
+    return print_ranking(db, since, list(label), label)
+
+
 def pick_server(db: str, since: str, names: list[str]) -> int:
     """--pick-server: which box is fairest for THESE players, from their own ping history.
     League-wide the boxes sit within 2 ms of each other within-player; the same box is 15-28 ms
@@ -743,6 +804,10 @@ def pick_server(db: str, since: str, names: list[str]) -> int:
             print(f"{name}: ambiguous, taking the most recent of: " + "; ".join(f"{h[0]}={h[1]}" for h in hits), file=sys.stderr)
         ids.append(int(hits[0][0]))
         label[int(hits[0][0])] = name
+    return print_ranking(db, since, ids, label)
+
+
+def print_ranking(db: str, since: str, ids: list[int], label: dict[int, str]) -> int:
     pings: dict[tuple[int, int], float] = {}
     server_name: dict[int, str] = {}
     for pid, sid, sname, ping, n in q(pick_server_sql(ids, since), db):
@@ -774,8 +839,12 @@ def main() -> int:
     ap.add_argument("--change-days", type=int, default=14, help="window for the short-term movers section")
     ap.add_argument("--pick-server", metavar="NAMES",
                     help="comma-separated player names (substring match); rank servers by those players' own measured ping and exit")
+    ap.add_argument("--pick-fixture", metavar="MATCH_ID", type=int,
+                    help="website match id; rank servers for that fixture's two registered rosters and exit")
     a = ap.parse_args()
 
+    if a.pick_fixture:
+        return pick_fixture(a.db, a.since, a.pick_fixture)
     if a.pick_server:
         return pick_server(a.db, a.since, [n.strip() for n in a.pick_server.split(",") if n.strip()])
 
