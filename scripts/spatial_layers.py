@@ -14,6 +14,9 @@ layers the website explorer draws:
   frag_vectors     one line per coordinate-complete frag: attacker/victim
                    name + team, endpoints, weapon, headshot, half, game_time
   flags            flag origins (map facts)
+  grenade_detonations
+                   cells (fine grid) + points: where grenades went off,
+                   unattributed (grenade kind, thrower's engine side, half)
 
 `frag_vectors` is public by the operator's ruling of 2026-09-09 ("I would
 like all kill paths included") — the 2026-08-29 handover had held per-frag
@@ -39,6 +42,9 @@ from typing import Any, Sequence
 
 DEFINITION_VERSION = 2
 LATTICE_SCHEME = "world_grid_v2"
+# Producer weapon_type -> the two kinds a reader knows. Anything else is "other".
+GRENADE_KINDS = {"handgrenade": "frag", "mills_bomb": "frag", "millsbomb": "frag",
+                 "stickgrenade": "stick"}
 
 
 @dataclass(frozen=True)
@@ -85,7 +91,8 @@ def _envelope(cfg: SpatialLayersConfig) -> dict[str, Any]:
         "flags": [],
         "coverage": {"samples_total": 0, "samples_used": 0, "frags_total": 0,
                      "frags_with_endpoints": 0, "frags_used": 0,
-                     "cells_total": 0, "cells_censored": 0},
+                     "cells_total": 0, "cells_censored": 0,
+                     "detonations_total": 0, "detonations_used": 0},
         "layers": {
             "occupancy": {"cells": []},
             "kill_hotspots": {"cells": []},
@@ -94,6 +101,7 @@ def _envelope(cfg: SpatialLayersConfig) -> dict[str, Any]:
             "halves": {},
             "windows": {"window_seconds": cfg.window_seconds, "columns": ["col", "row", "team1", "team2"], "rows": []},
             "frag_vectors": {"published": cfg.publish_frag_vectors, "vectors": []},
+            "grenade_detonations": {"cells": [], "points": []},
         },
         "private_frag_vectors": {"visibility": "private_shadow_only", "vectors": []},
     }
@@ -131,6 +139,7 @@ def build_spatial_layers(
     *,
     source_available: bool = True,
     temporal_valid: bool = True,
+    grenade_entities: Sequence[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     cfg = config or SpatialLayersConfig()
     block = _envelope(cfg)
@@ -215,6 +224,41 @@ def build_spatial_layers(
         })
     vectors.sort(key=lambda v: (v["half"], v["game_time"] if v["game_time"] is not None else -1))
 
+    # Grenade detonations. The producer's `removed` entity row is the grenade
+    # leaving the world, which is the detonation: on 1795405573-DAL1, 542 of
+    # 601 removals sit 5.0 s (the fuse) after the thrower's last throw and the
+    # rest are a pick-up and re-throw. The thrower's side is the engine team
+    # their own position samples put them on in that half, so Allies/Axis here
+    # means the side on the map, never the report-team convention. No ids, no
+    # names: the layer is unattributed like the hotspots.
+    side: dict[tuple[int, Any], dict[int, int]] = defaultdict(lambda: defaultdict(int))
+    for r in position_samples:
+        if r.get("team") in (1, 2) and r.get("half") and r.get("player_id") is not None:
+            side[(int(r["half"]), r["player_id"])][int(r["team"])] += 1
+    det_cells: dict[tuple[int, int], dict[str, int]] = defaultdict(
+        lambda: {"detonations": 0, "team1": 0, "team2": 0, "frag": 0, "stick": 0})
+    det_points: list[dict[str, Any]] = []
+    detonations_total = 0
+    for r in grenade_entities or []:
+        if str(r.get("entity_kind")) != "removed":
+            continue
+        detonations_total += 1
+        x, y, half = _f(r.get("pos_x")), _f(r.get("pos_y")), r.get("half")
+        if x is None or y is None or not half:
+            continue
+        kind = GRENADE_KINDS.get(str(r.get("weapon_type") or "").lower(), "other")
+        votes = side.get((int(half), r.get("owner_player_id")), {})
+        team = max(votes, key=votes.get) if votes else None
+        c = det_cells[cell_index(x, y, grid)]
+        c["detonations"] += 1
+        if team in (1, 2):
+            c[f"team{team}"] += 1
+        if kind in ("frag", "stick"):
+            c[kind] += 1
+        det_points.append({"half": int(half), "game_time": _f(r.get("game_time")),
+                           "grenade": kind, "team": team, "x": x, "y": y})
+    det_points.sort(key=lambda p: (p["half"], p["game_time"] if p["game_time"] is not None else -1))
+
     flags = []
     for r in flag_positions or []:
         x, y = _f(r.get("origin_x")), _f(r.get("origin_y"))
@@ -229,6 +273,7 @@ def build_spatial_layers(
     for v in vectors:
         keys.add(cell_index(v["origin"]["x"], v["origin"]["y"], grid))
         keys.add(cell_index(v["destination"]["x"], v["destination"]["y"], grid))
+    keys |= set(det_cells)
     if not keys:
         block["coverage"].update(samples_total=samples_total, frags_total=frags_total)
         return _closed(block, "insufficient_samples", "No located samples, frags or flags.")
@@ -293,14 +338,19 @@ def build_spatial_layers(
         layers["frag_vectors"]["vectors"] = vectors
     else:
         block["private_frag_vectors"]["vectors"] = vectors
+    layers["grenade_detonations"]["cells"] = [
+        {"col": c, "row": r, **v} for (c, r), v in sorted(det_cells.items())]
+    layers["grenade_detonations"]["points"] = det_points
 
     block["coverage"] = {
         "samples_total": samples_total, "samples_used": samples_used,
         "frags_total": frags_total, "frags_with_endpoints": frags_with_endpoints,
         "frags_used": frags_used,
         "cells_total": len(occ), "cells_censored": censored,
+        "detonations_total": detonations_total, "detonations_used": len(det_points),
     }
-    if not layers["occupancy"]["cells"] and not lane_rows and not flags and not vectors:
+    if (not layers["occupancy"]["cells"] and not lane_rows and not flags and not vectors
+            and not det_points):
         return _closed(block, "insufficient_samples", "Every cell fell below the occupancy floor.")
     if frag_context is None:
         block["caveats"].append("Producer frag context unavailable; hotspot, lane and kill-path layers are empty.")

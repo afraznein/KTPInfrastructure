@@ -351,7 +351,7 @@ def test_contract_fixture_generates_complete_private_report(tmp_path):
             assert player["damage_per_life"] is None
     # Literal on purpose: a bump regenerates the whole corpus, so it should
     # cost a deliberate edit here rather than tracking the constant silently.
-    assert report["schema_version"] == 48
+    assert report["schema_version"] == 49
     # The generator hands KOST-F its two extra feeds, or says which is missing:
     # a share is published exactly when both are available.
     fights = report["shadow_explorations"]["flag_fights"]

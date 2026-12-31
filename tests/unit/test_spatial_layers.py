@@ -196,3 +196,48 @@ class CorpusSmoke(unittest.TestCase):
         self.assertGreater(len(L["windows"]["rows"]), 100)
         self.assertEqual(len(L["frag_vectors"]["vectors"]), out["coverage"]["frags_used"])
         self.assertLessEqual(out["coverage"]["frags_used"], out["coverage"]["frags_with_endpoints"])
+
+
+def removal(pid, x, y, kind="handgrenade", half=1, t=30.0, entity_kind="removed"):
+    return {"entity_kind": entity_kind, "half": half, "owner_player_id": pid, "weapon_type": kind,
+            "pos_x": x, "pos_y": y, "game_time": t}
+
+
+class GrenadeDetonations(unittest.TestCase):
+    def test_cells_and_points_from_removed_rows_only(self):
+        # p1 is Allies (team 1) by its samples in half 1; p8 is Axis (team 2).
+        rows = samples(8, 100.0, 100.0, 1, pid=1) + samples(8, 700.0, 100.0, 2, pid=8)
+        nades = [removal(1, 40.0, 50.0), removal(1, 60.0, 70.0, t=35.0),
+                 removal(8, 50.0, 60.0, kind="stickgrenade", t=31.0),
+                 removal(8, 50.0, 60.0, kind="stickgrenade", entity_kind="tracked"),  # not a detonation
+                 removal(3, 900.0, 900.0, kind="mills_bomb", half=2, t=5.0),         # no samples: side unknown
+                 removal(1, None, 5.0)]                                              # unlocated
+        out = build_spatial_layers(rows, FLAGS, [], PLAYERS, grenade_entities=nades)
+        layer = out["layers"]["grenade_detonations"]
+        self.assertEqual(layer["cells"], [
+            {"col": 0, "row": 0, "detonations": 3, "team1": 2, "team2": 1, "frag": 2, "stick": 1},
+            {"col": 7, "row": 7, "detonations": 1, "team1": 0, "team2": 0, "frag": 1, "stick": 0}])
+        self.assertEqual(layer["points"][0],
+                         {"half": 1, "game_time": 30.0, "grenade": "frag", "team": 1, "x": 40.0, "y": 50.0})
+        # Sorted by half then game_time: 30.0 frag, 31.0 stick, 35.0 frag, then half 2.
+        self.assertEqual((layer["points"][1]["grenade"], layer["points"][1]["team"]), ("stick", 2))
+        self.assertEqual((layer["points"][3]["half"], layer["points"][3]["grenade"], layer["points"][3]["team"]),
+                         (2, "frag", None))
+        self.assertEqual(out["coverage"]["detonations_total"], 5)
+        self.assertEqual(out["coverage"]["detonations_used"], 4)
+        # The far cell is in the lattice even though nothing else reached it.
+        self.assertGreaterEqual(out["lattice"]["columns"], 8)
+        body = json.dumps(layer)
+        for leak in ("player", "name", "weapon", "steam", "pos_"):
+            self.assertNotIn(leak, body)
+
+    def test_absent_or_empty_stream_leaves_the_layer_empty(self):
+        rows = samples(8, 100.0, 100.0, 1)
+        for nades in (None, []):
+            out = build_spatial_layers(rows, FLAGS, [], PLAYERS, grenade_entities=nades)
+            self.assertEqual(out["layers"]["grenade_detonations"], {"cells": [], "points": []})
+            self.assertEqual(out["coverage"]["detonations_total"], 0)
+        # Detonations alone are enough to open the block.
+        out = build_spatial_layers([], [], [], PLAYERS, grenade_entities=[removal(1, 10.0, 10.0)])
+        self.assertEqual(out["status"], "available")
+        self.assertEqual(out["layers"]["grenade_detonations"]["points"][0]["team"], None)
