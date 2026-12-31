@@ -1,6 +1,6 @@
 {
  "method_version": "momentum_ledger_v1",
- "generated_at": "2026-12-28T15:58:04+00:00",
+ "generated_at": "2026-12-31T04:19:28+00:00",
  "definitions": {
   "multikill": ">= 3 kills by one player, each within 10s of the last",
   "lift": "P(objective within d s of a multikill) / the same team's own rate in that half",
@@ -138,10 +138,11 @@
    "capouts": 546,
    "curves": {
     "cap": {
-     "A": 0.0,
-     "lam": 0.0,
+     "A": 2.3663,
+     "lam": 0.17411,
      "n_multikills": 3377,
-     "t_half_s": null
+     "t_half_s": 4.0,
+     "uses": "pooled"
     },
     "capout": {
      "A": 1.4878,
@@ -375,10 +376,11 @@
    "capouts": 359,
    "curves": {
     "cap": {
-     "A": 0.0,
-     "lam": 0.0,
+     "A": 2.3663,
+     "lam": 0.17411,
      "n_multikills": 4384,
-     "t_half_s": null
+     "t_half_s": 4.0,
+     "uses": "pooled"
     },
     "capout": {
      "A": 5.2998,

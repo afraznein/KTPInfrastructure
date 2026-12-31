@@ -87,9 +87,10 @@ def write_params(by_map, fits, rho, rho_evidence, mk, ob, side, mmap, mtype, rej
     reading the repo) sees the current values, sample sizes and fit quality.
     Carries no player data.
     """
-    def curve(A, lam, n):
+    def curve(A, lam, n, uses=None):
         return {"A": round(A, 4), "lam": round(lam, 5), "n_multikills": n,
-                "t_half_s": round(math.log(2) / lam, 1) if lam > 0 else None}
+                "t_half_s": round(math.log(2) / lam, 1) if lam > 0 else None,
+                **({"uses": uses} if uses else {})}
     p_with, p_without, n_with, n_without = rho_evidence
     maps = {}
     for mp in sorted({mmap[m] for m, _ in side}):
@@ -239,12 +240,16 @@ def main():
 
     # 2b per-map curves
     lines += ["## Per-map curves", "",
-              f"A map with >= {M.MIN_MULTIKILLS_FOR_MAP_CURVE} multikills gets its own fit; others use pooled.", "",
+              f"A map with >= {M.MIN_MULTIKILLS_FOR_MAP_CURVE} multikills gets its own fit; others use pooled. "
+              "A curve marked * is the pooled one: that map's lift sits in the first lag bin alone, "
+              "which gives no decay rate to fit.", "",
               "| map | multikills | cap A | cap λ | cap t½ | capout A | capout λ | capout t½ |", "|---|---|---|---|---|---|---|---|"]
     for mp, cv in sorted(by_map.items()):
         c, o = cv["cap"], cv["capout"]
         hl = lambda lam: f"{math.log(2) / lam:.0f}s" if lam > 0 else "—"  # noqa: E731
-        lines.append(f"| {mp} | {c[2]} | {c[0]:.2f} | {c[1]:.4f} | {hl(c[1])} | {o[0]:.2f} | {o[1]:.4f} | {hl(o[1])} |")
+        star = lambda v: "*" if len(v) > 3 else ""  # noqa: E731
+        lines.append(f"| {mp} | {c[2]} | {c[0]:.2f}{star(c)} | {c[1]:.4f} | {hl(c[1])} | "
+                     f"{o[0]:.2f}{star(o)} | {o[1]:.4f} | {hl(o[1])} |")
     lines.append("")
 
     # 3 rho

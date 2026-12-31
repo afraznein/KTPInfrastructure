@@ -274,6 +274,11 @@ def curves_by_map(multis, objs, spans, mmap, min_multikills=MIN_MULTIKILLS_FOR_M
     Maps play at different paces -- some capout constantly, some almost
     never -- so a map with enough multikills gets its own lift curves. A
     thin map falls back to the pooled curve rather than to a noisy one.
+
+    A kind whose lift is above baseline in the first lag bin alone takes the
+    pooled curve too, as (A, lam, n, "pooled"). The lift is real but decays
+    inside one bin, and one point gives no decay rate; a zero curve there
+    would pay nothing on the maps where the lift is sharpest.
     """
     out = {"*": {}}
     for kind in ("cap", "capout"):
@@ -289,8 +294,12 @@ def curves_by_map(multis, objs, spans, mmap, min_multikills=MIN_MULTIKILLS_FOR_M
         sp = {k: v for k, v in spans.items() if mmap.get(k[0]) == mp}
         out[mp] = {}
         for kind in ("cap", "capout"):
-            A, lam = fit_lift(lag_lift(mk, ob, sp, kind=kind))
-            out[mp][kind] = (A, lam, len(mk))
+            rows = lag_lift(mk, ob, sp, kind=kind)
+            A, lam = fit_lift(rows)
+            if not A and rows[0]["lift"] > 1.0:
+                out[mp][kind] = out["*"][kind][:2] + (len(mk), "pooled")
+            else:
+                out[mp][kind] = (A, lam, len(mk))
     return out
 
 
