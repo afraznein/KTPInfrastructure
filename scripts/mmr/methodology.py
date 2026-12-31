@@ -233,6 +233,11 @@ def week_entry(summary, season_start):
         **({"prediction_model": summary["prediction_model"]}
            if summary.get("prediction_model") else {}),
         "completed_matches": matches,
+        # `upsets` are the confident calls that were wrong. Absent on weeks
+        # published before the calls were counted: there a 0 may mean the
+        # model never made a confident call, not that every one was right.
+        **({"confident_calls": summary["confident_calls"]}
+           if summary.get("confident_calls") is not None else {}),
         "upsets": upsets,
         "upsets_pct": round(upsets / matches * 100, 1),
         "headline": summary.get("headline", ""),
