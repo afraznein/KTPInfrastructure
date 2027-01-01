@@ -42,7 +42,7 @@ jobs:
   config-tests:
     name: Config parse + assertions
     runs-on: ubuntu-latest
-    # Green runs take 4-5 min; at 5 the push run was cancelled on otherwise passing commits.
+    # Sized for a serial run, so a runner that gives pytest one core still finishes.
     timeout-minutes: 12
 
     steps:
@@ -64,10 +64,12 @@ jobs:
         # without it, so a thin runner still reports something; installing it
         # here is what makes the model-level tests actually execute rather than
         # skip silently in the one gate that would catch a regression.
-        run: python -m pip install pytest "jsonschema>=4.18" paramiko "openskill==6.2.0"
+        run: python -m pip install pytest "jsonschema>=4.18" paramiko "openskill==6.2.0" "pytest-xdist==3.9.0"
 
+      # One worker per core. loadfile keeps a file in one worker, so module
+      # fixtures and in-file order behave as they do in a serial run.
       - name: Run config-parse + harness unit tests
-        run: python -m pytest tests/config_parse/ tests/smoke/test_parse.py tests/smoke/test_asserts.py tests/smoke/test_gate_attribution.py tests/ops_config/ tests/unit/ -v --tb=short
+        run: python -m pytest tests/config_parse/ tests/smoke/test_parse.py tests/smoke/test_asserts.py tests/smoke/test_gate_attribution.py tests/ops_config/ tests/unit/ -v --tb=short -n auto --dist loadfile
 
       # Its own process: the poller's package is named `app`, which would collide
       # with other trees in one session.
