@@ -280,3 +280,70 @@ def test_include_ignored_does_not_change_the_drift_count(audit):
     _, on = audit.render_drift_section("t", drift, include_ignored=True)
     assert off == on
     assert len(off) == 1
+
+
+# ------------------------------------------------------- declared differences
+
+SYSCTL_CONF = "/etc/sysctl.conf (non-comment, sorted)"
+SHIPPED = REPO / "provision" / "known-host-differences.conf"
+
+
+def _items(audit, known, **hosts):
+    snaps = {h: _snap(**{SYSCTL_CONF: lines}) for h, lines in hosts.items()}
+    lines, items = audit.render_drift_section("t", audit.compute_drift(snaps), known=known)
+    return [key for _, key, _ in items], lines[-2]
+
+
+def test_a_declared_difference_is_counted_not_reported(audit):
+    known = {f"{SYSCTL_CONF} > a = 1": {"Denver"}}
+    found, tail = _items(audit, known, Atlanta=[], Dallas=[], Denver=["a = 1"])
+    assert found == []
+    assert "Declared in `known-host-differences.conf`: 1" in tail
+    assert _items(audit, {}, Atlanta=[], Dallas=[], Denver=["a = 1"])[0] == ["a = 1"]
+
+
+def test_a_declared_line_on_another_host_is_a_finding(audit):
+    known = {f"{SYSCTL_CONF} > a = 1": {"Denver"}}
+    assert _items(audit, known, Atlanta=["a = 1"], Dallas=[], Denver=["a = 1"])[0] == ["a = 1"]
+    assert _items(audit, known, Atlanta=["a = 1"], Dallas=[], Denver=[])[0] == ["a = 1"]
+
+
+def test_a_declared_line_with_another_value_is_a_finding(audit):
+    known = {f"{SYSCTL_CONF} > a = 1": {"Denver"}}
+    assert _items(audit, known, Atlanta=[], Dallas=[], Denver=["a = 2"])[0] == ["a = 2"]
+
+
+def test_a_declaration_without_a_host_is_refused(audit, tmp_path):
+    f = tmp_path / "known.conf"
+    f.write_text(f"{SYSCTL_CONF} > a = 1\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="known.conf:1"):
+        audit.load_known_differences(f)
+
+
+def test_the_shipped_declarations_take_effect_in_the_report(audit):
+    """Through render_report, so an unwired or misspelt file fails here."""
+    known = audit.load_known_differences(SHIPPED)
+    assert known and all(hosts == {"Denver"} for hosts in known.values())
+    sections = {}
+    for entry in known:
+        section, line = entry.split(" > ", 1)
+        assert section in audit.LIST_SECTIONS, section
+        sections.setdefault(section, []).append(line)
+    plain = {name: [] for name in sections}
+    snaps = {"Atlanta": _snap(**plain), "Dallas": _snap(**plain), "Denver": _snap(**sections),
+             "Chicago": _snap(**plain)}
+    _, _, fleet_items, _ = audit.render_report(snaps, {})
+    assert fleet_items == []
+    snaps["Dallas"] = _snap(**sections)
+    _, _, fleet_items, _ = audit.render_report(snaps, {})
+    assert len(fleet_items) == len(known)
+
+
+def test_no_tuning_flag_is_declared_as_a_difference(audit):
+    """Declaring one would hide a host that lost, or alone kept, its CPU isolation."""
+    expected = {line for lines in audit.load_expected_list(audit.EXPECTED_CMDLINE).values() for line in lines}
+    sysctls = {key for group in audit.load_expected_sysctls(audit.EXPECTED_SYSCTLS).values() for key in group}
+    assert expected and sysctls
+    for entry in audit.load_known_differences(SHIPPED):
+        line = entry.split(" > ", 1)[1]
+        assert line not in expected and line.split(" = ")[0] not in sysctls, line
