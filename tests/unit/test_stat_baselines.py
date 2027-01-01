@@ -132,3 +132,13 @@ def test_weekly_job_takes_the_season_and_the_newest_revision(monkeypatch):
     assert doc["player_maps"] == 1
     assert doc["divisions"][0]["stats"]["kills_per_minute"]["mean"] == 2.0
     assert SB.validate_for_import(doc) == []
+
+
+def test_rates_stored_as_text_are_read_as_numbers():
+    report = {"match": {"map_name": "dod_anzio"},
+              "players": [{"player_id": i, "observed_seconds": 600, "deaths": 10,
+                           "kills_per_minute": k, "points_per_minute": None}
+                          for i, k in enumerate(("0.500", "1.500"))]}
+    stats = SB.build([report, report])["maps"][0]["stats"]
+    assert (stats["kills_per_minute"]["n"], stats["kills_per_minute"]["mean"]) == (4, 1.0)
+    assert stats["points_per_minute"]["n"] == 0
