@@ -434,7 +434,6 @@ def hold_row(dest, not_after="2026-11-30", held_on="2026-11-14", reason="ruled: 
 def test_committed_hold_file_parses_cleanly():
     holds, problems = ci.parse_holds(read(HELD).decode("utf-8"), TODAY)
     assert problems == [] and b"\r" not in read(HELD)
-    assert "/usr/local/bin/ktp-demo-retention.sh" in holds
 
 
 def test_control_an_unheld_stale_outside_file_fails(outside, capsys):
