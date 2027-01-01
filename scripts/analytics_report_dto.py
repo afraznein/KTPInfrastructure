@@ -33,7 +33,7 @@ from scripts.outnumbered_kills import COVERAGE_KEYS as OUTNUMBERED_COVERAGE
 from scripts.outnumbered_kills import DEFINITION as OUTNUMBERED_DEFINITION
 from scripts.outnumbered_kills import DEFINITION_VERSION as OUTNUMBERED_DEFINITION_VERSION
 
-CONTRACT_VERSION = "analytics-report-dto-v1.23.0"  # docs/ANALYTICS_REPORT_DTO_CONTRACT.md
+CONTRACT_VERSION = "analytics-report-dto-v1.24.0"  # docs/ANALYTICS_REPORT_DTO_CONTRACT.md
 
 # hlstatsx DATETIMEs are naive league-local time: the data server runs
 # America/New_York. The website column is timestamptz, which reads a naive
@@ -1233,6 +1233,7 @@ SPATIAL_PARAMETERS = (
     "lane_minimum_occurrences", "lane_minimum_contributors", "lattice",
 )
 OCCUPANCY_FIELDS = ("col", "row", "samples", "seconds", "team1_samples", "team2_samples", "control")
+GRENADE_CELL_FIELDS = ("col", "row", "detonations", "team1", "team2", "frag", "stick")
 
 
 def _spatial_block(report: dict) -> dict:
@@ -1272,6 +1273,16 @@ def _spatial_block(report: dict) -> dict:
          "distance": _num(v.get("distance")), "angle_degrees": _num(v.get("angle_degrees"))}
         for v in (frag_layer.get("vectors") or []) if frag_layer.get("published")
     ]
+    nades = layers.get("grenade_detonations") or {}
+    detonations = {
+        "cells": cell_rows(nades.get("cells"), GRENADE_CELL_FIELDS),
+        "points": [
+            {"half": _num(p.get("half")), "game_time": _num(p.get("game_time")),
+             "grenade": p.get("grenade"), "team": _num(p.get("team")),
+             "x": _num(p.get("x")), "y": _num(p.get("y"))}
+            for p in nades.get("points") or []
+        ],
+    }
 
     return {
         "halves": halves,
@@ -1282,6 +1293,7 @@ def _spatial_block(report: dict) -> dict:
             "rows": [[_num(x) for x in row] for row in windows.get("rows") or []],
         },
         "kill_paths": {"published": bool(frag_layer.get("published")), "vectors": paths},
+        "grenade_detonations": detonations,
         "status": sp.get("status", "unavailable"),
         "definition": sp.get("definition"),
         "definition_version": sp.get("definition_version"),
