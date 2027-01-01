@@ -65,7 +65,10 @@ permissions:
 
 jobs:
   check:
-    runs-on: ubuntu-latest
+    # Shell, git over ssh and gh only, all finished in seconds: the one-core
+    # runner is enough, and a private caller is charged less for each minute of it.
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
     steps:
       - name: Extract workstream slug from PR body
         id: slug
