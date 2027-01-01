@@ -243,3 +243,189 @@ def test_pr_runs_cancel_each_other_and_nothing_else_does():
     assert m
     assert "github.event.pull_request.number" in m.group(1) and "github.run_id" in m.group(1)
     assert m.group(2) == "${{ github.event_name == 'pull_request' }}"
+
+
+# ── a push to main ───────────────────────────────────────────────────────────
+
+def _push(repo: Path, out: Path, before: str, after: str | None = None, forced: str = "false"):
+    return subprocess.run([sys.executable, str(SCRIPT), "--push", "--base", before, "--head",
+                           _git(repo, "rev-parse", "HEAD") if after is None else after,
+                           "--forced", forced, "--github-output", str(out)],
+                          cwd=repo, capture_output=True, text=True)
+
+
+def _commit(repo: Path, path: str, text: str) -> str:
+    (repo / path).write_text(text, encoding="utf-8")
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-qm", path)
+    return _git(repo, "rev-parse", "HEAD")
+
+
+def _land(repo: Path, *changes: tuple[str, str]) -> str:
+    """Merge a branch holding one commit per change; returns the tip before the merge."""
+    before = _git(repo, "rev-parse", "HEAD")
+    branch = _git(repo, "rev-parse", "--abbrev-ref", "HEAD")
+    _git(repo, "checkout", "-qb", "feature")
+    for path, text in changes:
+        _commit(repo, path, text)
+    _git(repo, "checkout", "-q", branch)
+    _git(repo, "merge", "-q", "--no-ff", "-m", "merge", "feature")
+    _git(repo, "branch", "-qD", "feature")
+    return before
+
+
+def _ran(r, out: Path, why: str) -> None:
+    assert r.returncode == 0, r.stderr
+    assert not out.exists(), out.read_text(encoding="utf-8")
+    assert why in r.stdout, r.stdout
+
+
+def test_push_of_one_unrelated_commit_skips(repo, tmp_path):
+    before = _git(repo, "rev-parse", "HEAD")
+    _commit(repo, "docs/a.md", "b\n")
+    out = tmp_path / "out"
+    assert _push(repo, out, before).returncode == 0
+    assert out.read_text(encoding="utf-8") == "skip_tier2=1\n"
+
+
+def test_push_of_a_merge_holding_one_unrelated_commit_skips(repo, tmp_path):
+    before = _land(repo, ("docs/a.md", "b\n"))
+    out = tmp_path / "out"
+    assert _push(repo, out, before).returncode == 0
+    assert out.read_text(encoding="utf-8") == "skip_tier2=1\n"
+
+
+def test_push_of_a_branch_that_was_updated_from_main_skips(repo, tmp_path):
+    branch = _git(repo, "rev-parse", "--abbrev-ref", "HEAD")
+    _git(repo, "checkout", "-qb", "feature")
+    _commit(repo, "docs/a.md", "b\n")
+    _git(repo, "checkout", "-q", branch)
+    before = _commit(repo, "tests/integration/helper.py", "X = 3\n")
+    _git(repo, "checkout", "-q", "feature")
+    _git(repo, "merge", "-q", "-m", "update from main", branch)
+    _git(repo, "checkout", "-q", branch)
+    _git(repo, "merge", "-q", "--no-ff", "-m", "merge", "feature")
+    out = tmp_path / "out"
+    assert _push(repo, out, before).returncode == 0
+    assert out.read_text(encoding="utf-8") == "skip_tier2=1\n"
+
+
+def test_push_of_a_merge_touching_the_suite_runs(repo, tmp_path):
+    before = _land(repo, ("tests/integration/helper.py", "X = 2\n"))
+    out = tmp_path / "out"
+    _ran(_push(repo, out, before), out, "Tier 2 relevant")
+
+
+def test_push_of_a_merge_holding_several_commits_runs(repo, tmp_path):
+    before = _land(repo, ("docs/a.md", "b\n"), ("docs/b.md", "c\n"))
+    out = tmp_path / "out"
+    _ran(_push(repo, out, before), out, "lands 2 commits")
+
+
+def test_push_of_several_merges_at_once_runs(repo, tmp_path):
+    before = _land(repo, ("docs/a.md", "b\n"))
+    _land(repo, ("docs/b.md", "c\n"))
+    out = tmp_path / "out"
+    _ran(_push(repo, out, before), out, "not one step")
+
+
+def test_first_push_runs(repo, tmp_path):
+    out = tmp_path / "out"
+    _ran(_push(repo, out, "0" * 40), out, "no earlier commit")
+    _ran(_push(repo, out, ""), out, "no earlier commit")
+
+
+def test_force_push_runs_even_when_it_looks_like_one_step(repo, tmp_path):
+    before = _git(repo, "rev-parse", "HEAD")
+    _commit(repo, "docs/a.md", "b\n")
+    out = tmp_path / "out"
+    _ran(_push(repo, out, before, forced="true"), out, "force push")
+
+
+def test_a_rewritten_history_runs_without_the_forced_flag(repo, tmp_path):
+    before = _commit(repo, "docs/a.md", "b\n")
+    _git(repo, "reset", "-q", "--hard", "HEAD~1")
+    _commit(repo, "docs/a.md", "c\n")
+    out = tmp_path / "out"
+    _ran(_push(repo, out, before, forced=""), out, "not one step")
+
+
+def test_push_with_an_unreadable_commit_runs(repo, tmp_path):
+    out = tmp_path / "out"
+    _ran(_push(repo, out, "1" * 40, after="2" * 40), out, "running Tier 2")
+
+
+def test_push_outside_a_repository_runs(tmp_path):
+    empty = tmp_path / "empty"
+    empty.mkdir()
+    out = tmp_path / "out"
+    _ran(_push(empty, out, "1" * 40, after="2" * 40), out, "running Tier 2")
+
+
+# ── what the workflow does with the answer, per event ────────────────────────
+
+def _evaluate(expr: str, event: str, skip: str, run_id: str) -> str:
+    """Evaluate one of this file's `${{ }}` strings. Python's and/or return operands as GitHub's do."""
+    ref = "refs/pull/7/merge" if event == "pull_request" else "refs/heads/main"
+
+    def one(m):
+        code = m.group(1).replace("&&", " and ").replace("||", " or ")
+        for name, value in {"needs.changes.outputs.skip_tier2": skip, "github.event_name": event,
+                            "github.run_id": run_id, "github.ref": ref, "matrix.target_ref": "main"}.items():
+            code = re.sub(re.escape(name) + r"(?![\w.])", repr(value), code)
+        return str(eval(code, {"__builtins__": {}}, {  # noqa: S307 -- text from this repo
+            "format": lambda f, *a: f.format(*a), "fromJSON": lambda s: s}))
+
+    return re.sub(r"\$\{\{(.+?)\}\}", one, expr)
+
+
+def _line(pattern: str) -> str:
+    m = re.search(pattern, _job("integration"), re.M)
+    assert m, pattern
+    return m.group(1)
+
+
+def _shape(event: str, skip: str, run_id: str = "100") -> tuple[str, str, str]:
+    return tuple(_evaluate(_line(p), event, skip, run_id) for p in
+                 (r"^    name: (.+)$", r"^    runs-on: (.+)$", r"^      group: (.+)$"))
+
+
+SELF_HOSTED = '["self-hosted", "ktp-tier2"]'
+NIGHTLY_GROUP = "tier2-refs/heads/main-main"
+
+
+def test_the_nightly_keeps_its_name_runner_and_group():
+    assert _shape("schedule", "") == ("integration (main)", SELF_HOSTED, NIGHTLY_GROUP)
+
+
+def test_a_skipped_push_shares_no_group_with_the_nightly_or_another_push():
+    name, runner, group = _shape("push", "1", "100")
+    assert runner == "ubuntu-latest"
+    assert name == "integration (not run)"
+    assert group != NIGHTLY_GROUP
+    assert group != _shape("push", "1", "101")[2]
+
+
+def test_a_push_with_no_answer_runs_on_the_real_runner_in_the_shared_group():
+    assert _shape("push", "") == ("integration", SELF_HOSTED, NIGHTLY_GROUP)
+
+
+@pytest.mark.parametrize("skip,runner", [("1", "ubuntu-latest"), ("", SELF_HOSTED)])
+def test_a_pull_request_always_reports_the_required_context(skip, runner):
+    assert _shape("pull_request", skip) == ("integration", runner, "tier2-refs/pull/7/merge-main")
+
+
+def test_the_push_step_passes_the_event_and_only_runs_on_push():
+    job = _job("changes")
+    step = job.split("      - name: Decide (push)\n", 1)[1]
+    assert "        if: github.event_name == 'push'\n" in step
+    for part in ("--push", "github.event.before", "github.event.after", "github.event.forced"):
+        assert part in step
+    assert "steps.decide.outputs.skip_tier2 || steps.decide_push.outputs.skip_tier2" in job
+
+
+def test_a_skipped_run_writes_no_heartbeat_marker():
+    step = _job("integration").split("      - name: Record Tier 2 last-run marker", 1)[1]
+    cond = re.search(r"^        if: >-\n((?:          .*\n)+)", step, re.M)
+    assert cond and "steps.changes.outputs.run == '1' &&" in cond.group(1)
+    assert "tier2-last-run.json" in step

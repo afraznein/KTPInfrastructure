@@ -124,6 +124,24 @@ def list_runs_for_commit(
     ]
 
 
+def tier2_note(repo_root: Path, runs: list[WorkflowRun]) -> str:
+    """What the OK line must add when Tier 2 reported green without running its suite.
+
+    A skipped merge leaves the workflow run `success`; only the job name says it
+    did not run. Not a failure: the nightly covers those commits.
+    """
+    for run in (r for r in runs if r.name == "Tier 2 Integration"):
+        try:
+            shown = _run(["gh", "run", "view", run.url.rstrip("/").split("/")[-1], "--json", "jobs"],
+                         cwd=repo_root).stdout
+            names = [job["name"] for job in json.loads(shown)["jobs"]]
+        except (subprocess.CalledProcessError, OSError, ValueError, KeyError, TypeError):
+            return "; could not tell whether the Tier 2 suite ran"
+        if "integration (not run)" in names:
+            return "; the Tier 2 suite was NOT RUN on this commit"
+    return ""
+
+
 def assert_ci_passing(
     repo_root: Path | str = ".",
     *,
@@ -174,7 +192,8 @@ def assert_ci_passing(
         raise PreflightError(msg)
 
     print(
-        f"preflight: OK — {len(runs)} workflow run(s) green on {sha[:8]}",
+        f"preflight: OK — {len(runs)} workflow run(s) green on {sha[:8]}"
+        f"{tier2_note(repo_root, runs)}",
         file=sys.stderr,
     )
     return runs
