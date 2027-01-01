@@ -206,6 +206,17 @@ def division_reports(key: str, season: dict) -> tuple[list[dict], int]:
     return reports, max((r["report_schema_version"] for r in latest.values()), default=0)
 
 
+def confident_calls(rows):
+    """(calls, misses): rows called at more than CONFIDENT_MISS, and those of them that were wrong.
+
+    The misses are the upsets. They are counted against the calls and not the
+    matches: a model that never reaches the threshold has no upsets by
+    construction, and a bare 0 cannot tell that from a model that was right.
+    """
+    calls = [r for r in rows if max(r["p_home"], 1 - r["p_home"]) > CONFIDENT_MISS]
+    return calls, [r for r in calls if abs(r["p_home"] - r["y"]) > CONFIDENT_MISS]
+
+
 def upset_dossiers(key, upsets, bindings, matches):
     """Markdown explaining each confident miss in terms of who played how.
 
@@ -362,7 +373,10 @@ def build_league_matches(key: str) -> tuple[list[dict], dict]:
     return out, dict(pending=pending, total_scheduled=len(matches_raw),
                      rated_on_actual_participants=used_actual, bindings=played,
                      ringer_appearances=ringer_appearances,
-                     division_labels=div_by_pid)
+                     division_labels=div_by_pid,
+                     # Registered rosters by season_team id, in the id space the ladder
+                     # rated on. model_entrant.py forecasts unplayed series from these.
+                     rosters=rosters)
 
 
 def season_rosters(key: str, season_number: int):
@@ -673,7 +687,7 @@ def main():
     except RuntimeError as exc:      # publishing aid must never fail the run
         print(f"  mmr payload unavailable: {exc}")
 
-    upsets = [r for r in rows if abs(r["p_home"] - r["y"]) > CONFIDENT_MISS]
+    confident, upsets = confident_calls(rows)
     cand = challengers(matches, args.holdout, division_seed=seed)
     beat_champion = beats_champion(cand)
 
@@ -717,8 +731,8 @@ def main():
                       f"{winner} {r['home_score']}-{r['away_score']} | {called} |")
     dossier_span = (0, 0)
     if upsets:
-        digest += ["", f"## Upsets worth a look ({len(upsets)})\n",
-                   f"Matches the model called at {CONFIDENT_MISS:.0%} or more and got wrong. Each is "
+        digest += ["", f"## Upsets worth a look ({len(upsets)} of {len(confident)} confident calls)\n",
+                   f"Matches the model called at more than {CONFIDENT_MISS:.0%} and got wrong. Each is "
                    "either a real signal the rating is missing or a genuine surprise.\n",
                    "| Match | Lean | Confidence | Actually won | Margin |", "|---|---|---|---|---|"]
         for r in upsets[-8:]:
@@ -729,8 +743,8 @@ def main():
         digest += upset_dossiers(args.key, upsets[-8:], counts.get("bindings") or {}, matches)
         dossier_span = (start, len(digest))
     elif not beat_champion:
-        digest += ["", f"Nothing stood out: no call at {CONFIDENT_MISS:.0%} or more was wrong, "
-                       "and no challenger beat the champion."]
+        digest += ["", f"Nothing stood out: none of the {len(confident)} call(s) at more than "
+                       f"{CONFIDENT_MISS:.0%} was wrong, and no challenger beat the champion."]
     if cand:
         scored = cand[0]["n"] if cand else 0
         how = (f"trained on the first {WALK_FORWARD_BURN_IN} matches, then scored on every one of "
@@ -764,7 +778,8 @@ def main():
         accuracy=metrics["acc"], calls=metrics["calls"],
         log_loss=metrics["log_loss"], brier=metrics["brier"], ece=metrics["ece"],
         rating_model_accuracy=rating_metrics["acc"], rating_model_log_loss=rating_metrics["log_loss"],
-        upsets=len(upsets), challenger_beat_champion=bool(beat_champion),
+        upsets=len(upsets), confident_calls=len(confident),
+        challenger_beat_champion=bool(beat_champion),
         challenger_name=beat_champion[0]["name"] if beat_champion else None,
         has_findings=bool(upsets or beat_champion),
         division_seeded=seed_state["enabled"],

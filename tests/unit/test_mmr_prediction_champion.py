@@ -45,6 +45,23 @@ class PredictionChampion(unittest.TestCase):
         self.assertNotEqual([r["p_home"] for r in rows],
                             [r["p_home"] for r in run(matches(), L.OpenSkill)[1]])
 
+    def test_upsets_are_counted_against_the_confident_calls(self):
+        from run_weekly import CONFIDENT_MISS, confident_calls
+        self.assertEqual(CONFIDENT_MISS, 0.70)
+        rows = [dict(p_home=0.72, y=1.0), dict(p_home=0.72, y=0.0), dict(p_home=0.28, y=0.0),
+                dict(p_home=0.28, y=1.0), dict(p_home=0.70, y=0.0), dict(p_home=0.5, y=1.0)]
+        calls, misses = confident_calls(rows)
+        self.assertEqual(calls, rows[:4])               # exactly 70% is not a confident call
+        self.assertEqual(misses, [rows[1], rows[3]])
+
+    def test_the_history_row_carries_the_confident_calls_only_when_they_were_counted(self):
+        import methodology as METH
+        week = dict(generated_at="2026-09-21 14:00 UTC", completed_matches=8, accuracy=0.5,
+                    log_loss=0.69, upsets=0)
+        self.assertNotIn("confident_calls", METH.week_entry(week, "2026-09-13"))
+        counted = METH.week_entry({**week, "confident_calls": 0}, "2026-09-13")
+        self.assertEqual((counted["confident_calls"], counted["upsets"]), (0, 0))
+
     def test_the_history_row_names_the_model_that_scored_the_week(self):
         import methodology as METH
         week = dict(generated_at="2026-09-21 14:00 UTC", completed_matches=8, accuracy=0.5,

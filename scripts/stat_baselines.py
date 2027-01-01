@@ -76,7 +76,8 @@ def player_rows(report: dict, player_key: str = "player_id") -> list[tuple]:
         seconds = p.get("observed_seconds") or 0
         if seconds < MIN_SECONDS:
             continue
-        values = {s: p.get(s) for s in PUBLISHED}
+        # The stored report holds MySQL decimals as text.
+        values = {s: None if p.get(s) is None else float(p[s]) for s in PUBLISHED}
         for s, field in PER_OBSERVED_MINUTE.items():
             values[s] = (None if p.get(field) is None
                          else p[field] * 60.0 / seconds)
