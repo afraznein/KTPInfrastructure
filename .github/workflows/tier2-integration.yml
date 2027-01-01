@@ -31,14 +31,14 @@
 #     the branch list below is inert since that branch was retired; nothing can
 #     target it, and it is left in place only to keep this change to the leg
 #     that was actually failing.
-#   - On every push to main — the post-merge signal. A PR run self-skips pytest
-#     whenever the diff misses the relevance filter, so a change that breaks the
-#     suite indirectly merges green and nothing re-checks it until the nightly.
-#     Push is a non-PR event, so it skips that filter and always runs pytest
-#     (see the `changes` job); that is deliberate and load-bearing —
-#     a push run that cancels the nightly's main leg via the shared concurrency
-#     group must also write the last-run marker the heartbeat watches, or
-#     silencing the nightly would look like a dead runner.
+#   - On every push to main — the post-merge signal. It asks the same relevance
+#     question as a PR, and only a push landing one commit that misses the filter
+#     is skipped; every other push runs pytest. A change that breaks the suite
+#     indirectly is therefore caught by the nightly, not by its own merge.
+#     A push that RUNS shares the nightly's concurrency group and may cancel it,
+#     so it must also write the last-run marker the heartbeat watches. A push that
+#     SKIPS writes no marker, so it must stay out of that group: it is given a
+#     group of its own, and is named `integration (not run)`.
 #   - Nightly via schedule (09:00 UTC), main only — this repo retired `preprod`
 #     on 2026-09-19 (see the strategy.matrix comment). Paired with
 #     scripts/ktp-tier2-heartbeat.sh (data-server cron) which alerts on a
@@ -113,10 +113,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
-      skip_tier2: ${{ steps.decide.outputs.skip_tier2 }}
+      skip_tier2: ${{ steps.decide.outputs.skip_tier2 || steps.decide_push.outputs.skip_tier2 }}
     steps:
       - name: Checkout
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' || github.event_name == 'push'
         uses: actions/checkout@v6
         with:
           fetch-depth: 0
@@ -124,18 +124,30 @@ jobs:
       - name: Decide
         id: decide
         if: github.event_name == 'pull_request'
-        # Non-PR events never get here, so they never emit skip_tier2 and always run.
+        # Scheduled and manual runs reach neither Decide step, so they never emit
+        # skip_tier2 and always run.
         run: |
           python3 scripts/tier2_relevance.py \
             --base "${{ github.event.pull_request.base.sha }}" \
             --head "${{ github.event.pull_request.head.sha }}" \
             --github-output "$GITHUB_OUTPUT"
 
+      - name: Decide (push)
+        id: decide_push
+        if: github.event_name == 'push'
+        run: |
+          python3 scripts/tier2_relevance.py --push \
+            --base "${{ github.event.before }}" \
+            --head "${{ github.event.after }}" \
+            --forced "${{ github.event.forced }}" \
+            --github-output "$GITHUB_OUTPUT"
+
   integration:
     # Keep the PR check context stable for branch protection. Scheduled runs
     # need the target suffix so their ref is explicit; PR/manual runs
-    # remain exactly `Tier 2 Integration / integration`.
-    name: ${{ github.event_name == 'schedule' && format('integration ({0})', matrix.target_ref) || 'integration' }}
+    # remain exactly `Tier 2 Integration / integration`. A skipped push says so
+    # in its name, so a green tick on main is not read as the suite having passed.
+    name: ${{ github.event_name == 'schedule' && format('integration ({0})', matrix.target_ref) || (github.event_name == 'push' && needs.changes.outputs.skip_tier2 && 'integration (not run)') || 'integration' }}
     needs: changes
     # Only an explicit skip from `changes` leaves the self-hosted runner; an empty
     # or missing output (the job failed or was cancelled) runs the real suite.
@@ -182,8 +194,10 @@ jobs:
     # Concurrency: only one Tier 2 run at a time per (triggering ref, matrix
     # target). Job-level (not workflow-level) because it needs `matrix`,
     # which workflow-level concurrency blocks can't see.
+    # A skipped push takes a group of its own: in the shared one it would cancel a
+    # running nightly, or a real post-merge run, and put no result in its place.
     concurrency:
-      group: tier2-${{ github.ref }}-${{ matrix.target_ref }}
+      group: tier2-${{ github.ref }}-${{ matrix.target_ref }}${{ github.event_name == 'push' && needs.changes.outputs.skip_tier2 && format('-not-run-{0}', github.run_id) || '' }}
       cancel-in-progress: true
 
     env:
@@ -237,7 +251,7 @@ jobs:
           # explicit say-so from a successful run; every other case runs pytest.
           if [ "${{ needs.changes.result }}" = "success" ] && [ "${{ needs.changes.outputs.skip_tier2 }}" = "1" ]; then
             echo "run=0" >> "$GITHUB_OUTPUT"
-            echo "::notice::No change in this PR can affect Tier 2; skipping pytest (job still passes so the required check is satisfied)."
+            echo "::notice::No change here can affect Tier 2; skipping pytest (job still passes so the required check is satisfied)."
           else
             echo "run=1" >> "$GITHUB_OUTPUT"
             echo "Running Tier 2 (event ${{ github.event_name }}, relevance job ${{ needs.changes.result }})."

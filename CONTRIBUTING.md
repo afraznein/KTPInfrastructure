@@ -231,6 +231,7 @@ Two things about this that trip people up:
 - Both workflows fire on **every** push and PR with no `paths:` filter, and each job decides for
   itself whether to run pytest. A job that self-skips still reports green so the required check
   is satisfied. So a green check does not always mean tests ran — read the job log if it matters.
+  After a merge, `integration (not run)` on `main` means the Tier 2 suite was skipped, not passed.
 - Tier 2 boots a real game server on a **self-hosted** runner that only maintainers control. On a
   fork PR it may not run until a maintainer approves the workflow run. A check that never
   reported is not a check that passed; do not read a missing Tier 2 as a green one.
