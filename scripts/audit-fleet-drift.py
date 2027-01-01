@@ -95,6 +95,7 @@ EXPECTED_BINARIES = Path(__file__).resolve().parent.parent / 'provision' / 'expe
 EXPECTED_CMDLINE = Path(__file__).resolve().parent.parent / 'provision' / 'expected-cmdline.conf'
 EXPECTED_TIMERS = Path(__file__).resolve().parent.parent / 'provision' / 'expected-timers.conf'
 EXPECTED_RC_LOCAL = Path(__file__).resolve().parent.parent / 'provision' / 'expected-rc-local.conf'
+KNOWN_DIFFERENCES = Path(__file__).resolve().parent.parent / 'provision' / 'known-host-differences.conf'
 
 # Fleet config is loaded from an external JSON file at runtime (never
 # committed — see `scripts/audit-fleet.json.example` for the schema).
@@ -453,6 +454,36 @@ def load_expected_list(path):
     return groups
 
 
+def load_known_differences(path):
+    """`provision/known-host-differences.conf` as {'SECTION > line': {host, ...}}.
+
+    A line before any [host] header is an error: it would name no host and
+    suppress nothing, which reads the same as a declaration that works.
+    """
+    known = defaultdict(set)
+    if not path.exists():
+        return {}
+    host = None
+    for n, raw in enumerate(path.read_text(encoding='utf-8').splitlines(), 1):
+        line = raw.strip()
+        if not line or line.startswith('#'):
+            continue
+        if line.startswith('[') and line.endswith(']'):
+            host = line[1:-1].strip()
+        elif host and ' > ' in line:
+            known[line].add(host)
+        else:
+            raise ValueError(f'{path.name}:{n}: want `SECTION > line` under a [host] header')
+    return dict(known)
+
+
+def is_declared(qualified_key, value_map, known):
+    """True while every host that has this line is a host it is declared for."""
+    return (set(value_map) <= {'<present>', '<absent>'}
+            and bool(value_map.get('<present>'))
+            and set(value_map['<present>']) <= known.get(qualified_key, set()))
+
+
 def compute_repo_list_drift(host_snapshots, host_groups, expected_by_group, section_name):
     """For list-section snapshots (GRUB CMDLINE, KTP SYSTEMD TIMERS, etc.),
     check each expected line is present on each host of the matching group.
@@ -723,7 +754,7 @@ def render_repo_drift_section(title, intro, drift_items, expected_by_group, expe
     return out
 
 
-def render_drift_section(title, drift, intro=None, include_ignored=False):
+def render_drift_section(title, drift, intro=None, include_ignored=False, known=None):
     """Render a markdown section for one drift computation."""
     out = [f'## {title}']
     if intro:
@@ -732,11 +763,15 @@ def render_drift_section(title, drift, intro=None, include_ignored=False):
 
     drift_items = []
     ignored_items = []
+    declared = 0
     for section, key_map in drift.items():
         for key, value_map in key_map.items():
             if len(value_map) > 1:
                 qualified_key = f'{section} > {key}'
                 if is_ignored_key(qualified_key):
+                    ignored_items.append((section, key, value_map))
+                elif is_declared(qualified_key, value_map, known or {}):
+                    declared += 1
                     ignored_items.append((section, key, value_map))
                 else:
                     drift_items.append((section, key, value_map))
@@ -775,7 +810,8 @@ def render_drift_section(title, drift, intro=None, include_ignored=False):
 
     total_keys = sum(len(key_map) for key_map in drift.values())
     matching = total_keys - len(drift_items) - len(ignored_items)
-    out.append(f'_Matching: {matching} / {total_keys}. Ignored-by-rule: {len(ignored_items)}._')
+    out.append(f'_Matching: {matching} / {total_keys}. Ignored-by-rule: {len(ignored_items) - declared}. '
+               f'Declared in `{KNOWN_DIFFERENCES.name}`: {declared}._')
     out.append('')
 
     return out, drift_items
@@ -807,12 +843,13 @@ def render_report(host_snapshots, errors, include_ignored=False, hltv=None):
 
     # 1. Baremetal-only drift — the high-signal comparison
     baremetals = [h['name'] for h in HOSTS if h['group'] == 'baremetal']
+    known = load_known_differences(KNOWN_DIFFERENCES)
     bm_drift = compute_drift(host_snapshots, baremetals)
     bm_lines, bm_items = render_drift_section(
         f'Baremetal-only drift ({len(baremetals)} hosts)',
         bm_drift,
         intro=f'Comparing baremetals only: {", ".join(baremetals)}. This is the primary signal — baremetals should be tuned identically. /etc/rc.local facts are shown normalised (NIC name -> $IFACE, quoting and indentation collapsed), so a line here may not be byte-identical to the file.',
-        include_ignored=include_ignored,
+        include_ignored=include_ignored, known=known,
     )
     out.extend(bm_lines)
 
@@ -822,7 +859,7 @@ def render_report(host_snapshots, errors, include_ignored=False, hltv=None):
         'Fleet-wide drift (includes VPS vs baremetal topology differences)',
         fleet_drift,
         intro='Includes Chicago VPS, which has expected topology differences from the baremetals (no isolcpus, different kernel params, eth0 vs enpNsNfN NIC naming, etc). Useful for completeness but most items here are not actionable.',
-        include_ignored=include_ignored,
+        include_ignored=include_ignored, known=known,
     )
     out.extend(fleet_lines)
 
