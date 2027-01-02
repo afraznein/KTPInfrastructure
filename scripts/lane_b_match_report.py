@@ -23,6 +23,7 @@ from scripts.match_analytics import (
     objective_attempt_summary,
     sql_literal,
     tsv_rows,
+    without_abandoned_attempts,
 )
 from scripts.momentum_v5 import derive_momentum
 from scripts.points_timeline import (
@@ -397,6 +398,7 @@ def build_facts(
     spatial_catalog_dir: Path | None = DEFAULT_SPATIAL_CATALOG,
 ) -> tuple[dict[str, Any], dict[str, Any]]:
     """Extract one match and return shareable facts plus private audit metadata."""
+    db = without_abandoned_attempts(db, match_id)
     match = sql_literal(match_id)
     match_rows = _rows(db, "match", f"""
 SELECT match_id, MAX(server_id) AS server_id, MAX(map_name) AS map_name,

@@ -105,6 +105,8 @@ def _tsv(columns, rows):
 
 class ExtractorDb:
     def sql(self, query):
+        if "lane_b_v5_" not in query:
+            return ""  # the replayed-half lookup: this match has none
         marker = query.split("lane_b_v5_", 1)[1].split(" ", 1)[0]
         if marker == "match":
             return _tsv(
