@@ -90,15 +90,15 @@ def test_real_fixture_covers_both_halves_and_both_sides():
     assert all(first[name] != second[name] for name in first)
 
 
-def test_config_values_are_stored_in_hud_order(tmp_path):
+def test_config_digits_are_kept_as_written(tmp_path):
+    # The config cannot say which flag a digit pays, so it must not claim a flag order.
     cfg = tmp_path / "ktp_demo.cfg"
     cfg.write_text("mp_clan_scoring_values_allies 22200\n"
                    "mp_clan_scoring_values_axis 00222\n"
                    "mp_clan_scoring_delay 15\n", encoding="utf-8")
     entry = facts.parse_config(cfg, dict(facts.BASE_DEFAULTS))
-    # The config string is reversed against the HUD; flag 1 must come first.
-    assert entry["tick_value_allies"] == [0, 0, 2, 2, 2]
-    assert entry["tick_value_axis"] == [2, 2, 2, 0, 0]
+    assert entry["config_digits_allies"] == "22200"
+    assert entry["config_digits_axis"] == "00222"
     assert entry["scoring_delay_seconds"] == 15
     assert entry["capout_bonus_allies"] == facts.BASE_DEFAULTS["capout_bonus_allies"]
 
@@ -111,7 +111,7 @@ def test_commented_out_values_do_not_win(tmp_path):
                    "mp_clan_scoring_values_allies 21120\n"
                    "mp_clan_scoring_values_axis 21021\n", encoding="utf-8")
     entry = facts.parse_config(cfg, dict(facts.BASE_DEFAULTS))
-    assert entry["tick_value_allies"] == [0, 2, 1, 1, 2]
+    assert entry["config_digits_allies"] == "21120"
 
 
 def test_curated_flag_facts_match_the_shipped_file():

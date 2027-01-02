@@ -54,6 +54,9 @@ AUTHORED_NEUTRAL = [
     "dod_lennon2",
     "dod_railyard_s9a",
     "dod_saints2_b2",
+    "dod_catania_a8",
+    "dod_chimelle_b1c",
+    "dod_salerno_a505",
 ]
 
 

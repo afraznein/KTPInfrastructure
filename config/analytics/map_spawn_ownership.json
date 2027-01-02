@@ -1,5 +1,5 @@
 {
-  "generated_utc": "2026-09-10T12:16:47Z",
+  "generated_utc": "2027-01-02T04:51:58Z",
   "source": "BSP entity lump, point_default_owner key",
   "authority": "authored map data \u2014 not inferred from play. Supersedes any possession-derived table.",
   "maps": {
@@ -135,6 +135,74 @@
           "flag_name": "Axis First",
           "spawn_owner": 2,
           "spawn_owner_name": "axis",
+          "flag_index": 3
+        }
+      ]
+    },
+    "dod_catania_a8": {
+      "cp_count": 5,
+      "index_source": "bsp_point_index",
+      "home_flag_count": 0,
+      "flags": [
+        {
+          "flag_name": "Smoke Mortar",
+          "spawn_owner": 0,
+          "spawn_owner_name": "neutral",
+          "flag_index": 0
+        },
+        {
+          "flag_name": "Flak 88",
+          "spawn_owner": 0,
+          "spawn_owner_name": "neutral",
+          "flag_index": 1
+        },
+        {
+          "flag_name": "Wine Cellar",
+          "spawn_owner": 0,
+          "spawn_owner_name": "neutral",
+          "flag_index": 2
+        },
+        {
+          "flag_name": "Plaza",
+          "spawn_owner": 0,
+          "spawn_owner_name": "neutral",
+          "flag_index": 3
+        },
+        {
+          "flag_name": "Church Well",
+          "spawn_owner": 0,
+          "spawn_owner_name": "neutral",
+          "flag_index": 4
+        }
+      ]
+    },
+    "dod_chimelle_b1c": {
+      "cp_count": 4,
+      "index_source": "bsp_point_index",
+      "home_flag_count": 0,
+      "flags": [
+        {
+          "flag_name": "POINT_CHEMILLE_DESTROYEDHOUSE",
+          "spawn_owner": 0,
+          "spawn_owner_name": "neutral",
+          "flag_index": 0
+        },
+        {
+          "flag_name": "POINT_CHEMILLE_OVERPASS",
+          "spawn_owner": 0,
+          "spawn_owner_name": "neutral",
+          "flag_index": 1
+        },
+        {
+          "flag_name": "POINT_CHEMILLE_DESTROYEDFACTORY",
+          "spawn_owner": 0,
+          "spawn_owner_name": "neutral",
+          "flag_index": 2
+        },
+        {
+          "flag_name": "POINT_CHURCH",
+          "spawn_owner": 0,
+          "spawn_owner_name": "neutral",
           "flag_index": 3
         }
       ]
@@ -517,6 +585,43 @@
           "flag_name": "Axis 1st",
           "spawn_owner": 2,
           "spawn_owner_name": "axis"
+        }
+      ]
+    },
+    "dod_salerno_a505": {
+      "cp_count": 5,
+      "index_source": "bsp_point_index",
+      "home_flag_count": 0,
+      "flags": [
+        {
+          "flag_name": "Allied Backalley",
+          "spawn_owner": 0,
+          "spawn_owner_name": "neutral",
+          "flag_index": 0
+        },
+        {
+          "flag_name": "Allied oceanfront",
+          "spawn_owner": 0,
+          "spawn_owner_name": "neutral",
+          "flag_index": 1
+        },
+        {
+          "flag_name": "Central courtyard",
+          "spawn_owner": 0,
+          "spawn_owner_name": "neutral",
+          "flag_index": 2
+        },
+        {
+          "flag_name": "Axis walkway",
+          "spawn_owner": 0,
+          "spawn_owner_name": "neutral",
+          "flag_index": 3
+        },
+        {
+          "flag_name": "Axis seafront",
+          "spawn_owner": 0,
+          "spawn_owner_name": "neutral",
+          "flag_index": 4
         }
       ]
     },

@@ -8,708 +8,335 @@
     {
       "capout_bonus_allies": 40,
       "capout_bonus_axis": 40,
+      "config_digits_allies": "12011",
+      "config_digits_axis": "02111",
       "flags": 5,
       "map_config": "aleutian",
-      "scoring_delay_seconds": 30,
-      "tick_value_allies": [
-        1,
-        1,
-        0,
-        2,
-        1
-      ],
-      "tick_value_axis": [
-        1,
-        1,
-        1,
-        2,
-        0
-      ]
+      "scoring_delay_seconds": 30
     },
     {
       "capout_bonus_allies": 60,
       "capout_bonus_axis": 60,
+      "config_digits_allies": "10221",
+      "config_digits_axis": "01221",
       "flags": 5,
       "map_config": "aleutian2",
-      "scoring_delay_seconds": 30,
-      "tick_value_allies": [
-        1,
-        2,
-        2,
-        0,
-        1
-      ],
-      "tick_value_axis": [
-        1,
-        2,
-        2,
-        1,
-        0
-      ]
+      "scoring_delay_seconds": 30
     },
     {
       "capout_bonus_allies": 40,
       "capout_bonus_axis": 40,
+      "config_digits_allies": "0211",
+      "config_digits_axis": "2011",
       "flags": 4,
       "map_config": "anjou",
-      "scoring_delay_seconds": 30,
-      "tick_value_allies": [
-        1,
-        1,
-        2,
-        0
-      ],
-      "tick_value_axis": [
-        1,
-        1,
-        0,
-        2
-      ]
+      "scoring_delay_seconds": 30
     },
     {
       "capout_bonus_allies": 60,
       "capout_bonus_axis": 60,
+      "config_digits_allies": "21120",
+      "config_digits_axis": "21021",
       "flags": 5,
       "map_config": "anzio",
-      "scoring_delay_seconds": 30,
-      "tick_value_allies": [
-        0,
-        2,
-        1,
-        1,
-        2
-      ],
-      "tick_value_axis": [
-        1,
-        2,
-        0,
-        1,
-        2
-      ]
+      "scoring_delay_seconds": 30
     },
     {
       "capout_bonus_allies": 40,
       "capout_bonus_axis": 40,
+      "config_digits_allies": "0121",
+      "config_digits_axis": "1021",
       "flags": 4,
       "map_config": "armory",
-      "scoring_delay_seconds": 30,
-      "tick_value_allies": [
-        1,
-        2,
-        1,
-        0
-      ],
-      "tick_value_axis": [
-        1,
-        2,
-        0,
-        1
-      ]
+      "scoring_delay_seconds": 30
     },
     {
       "capout_bonus_allies": 40,
       "capout_bonus_axis": 40,
+      "config_digits_allies": "21020",
+      "config_digits_axis": "01202",
       "flags": 5,
       "map_config": "avalanche",
-      "scoring_delay_seconds": 30,
-      "tick_value_allies": [
-        0,
-        2,
-        0,
-        1,
-        2
-      ],
-      "tick_value_axis": [
-        2,
-        0,
-        2,
-        1,
-        0
-      ]
+      "scoring_delay_seconds": 30
     },
     {
       "capout_bonus_allies": 40,
       "capout_bonus_axis": 40,
+      "config_digits_allies": "12200",
+      "config_digits_axis": "10022",
       "flags": 5,
       "map_config": "cal_sherman2",
-      "scoring_delay_seconds": 15,
-      "tick_value_allies": [
-        0,
-        0,
-        2,
-        2,
-        1
-      ],
-      "tick_value_axis": [
-        2,
-        2,
-        0,
-        0,
-        1
-      ]
+      "scoring_delay_seconds": 15
     },
     {
       "capout_bonus_allies": 40,
       "capout_bonus_axis": 40,
+      "config_digits_allies": "02121",
+      "config_digits_axis": "12120",
+      "flags": 5,
+      "map_config": "catania",
+      "scoring_delay_seconds": 30
+    },
+    {
+      "capout_bonus_allies": 40,
+      "capout_bonus_axis": 40,
+      "config_digits_allies": "0121",
+      "config_digits_axis": "2101",
       "flags": 4,
       "map_config": "chemille",
-      "scoring_delay_seconds": 30,
-      "tick_value_allies": [
-        1,
-        2,
-        1,
-        0
-      ],
-      "tick_value_axis": [
-        1,
-        0,
-        1,
-        2
-      ]
+      "scoring_delay_seconds": 30
     },
     {
       "capout_bonus_allies": 40,
       "capout_bonus_axis": 40,
+      "config_digits_allies": "0211",
+      "config_digits_axis": "2011",
+      "flags": 4,
+      "map_config": "chimelle",
+      "scoring_delay_seconds": 30
+    },
+    {
+      "capout_bonus_allies": 40,
+      "capout_bonus_axis": 40,
+      "config_digits_allies": "111000",
+      "config_digits_axis": "000111",
       "flags": 6,
       "map_config": "classic_caen",
-      "scoring_delay_seconds": 30,
-      "tick_value_allies": [
-        0,
-        0,
-        0,
-        1,
-        1,
-        1
-      ],
-      "tick_value_axis": [
-        1,
-        1,
-        1,
-        0,
-        0,
-        0
-      ]
+      "scoring_delay_seconds": 30
     },
     {
       "capout_bonus_allies": 40,
       "capout_bonus_axis": 40,
+      "config_digits_allies": "21020",
+      "config_digits_axis": "01202",
       "flags": 5,
       "map_config": "classic_merderet",
-      "scoring_delay_seconds": 30,
-      "tick_value_allies": [
-        0,
-        2,
-        0,
-        1,
-        2
-      ],
-      "tick_value_axis": [
-        2,
-        0,
-        2,
-        1,
-        0
-      ]
+      "scoring_delay_seconds": 30
     },
     {
       "capout_bonus_allies": 40,
       "capout_bonus_axis": 40,
+      "config_digits_allies": "10202",
+      "config_digits_axis": "12020",
       "flags": 5,
       "map_config": "classic_railroad1",
-      "scoring_delay_seconds": 30,
-      "tick_value_allies": [
-        2,
-        0,
-        2,
-        0,
-        1
-      ],
-      "tick_value_axis": [
-        0,
-        2,
-        0,
-        2,
-        1
-      ]
+      "scoring_delay_seconds": 30
     },
     {
       "capout_bonus_allies": 40,
       "capout_bonus_axis": 40,
+      "config_digits_allies": "10210",
+      "config_digits_axis": "01201",
       "flags": 5,
       "map_config": "classic_zafod",
-      "scoring_delay_seconds": 30,
-      "tick_value_allies": [
-        0,
-        1,
-        2,
-        0,
-        1
-      ],
-      "tick_value_axis": [
-        1,
-        0,
-        2,
-        1,
-        0
-      ]
+      "scoring_delay_seconds": 30
     },
     {
       "capout_bonus_allies": 40,
       "capout_bonus_axis": 40,
+      "config_digits_allies": "22001",
+      "config_digits_axis": "00221",
       "flags": 5,
       "map_config": "donner",
-      "scoring_delay_seconds": 30,
-      "tick_value_allies": [
-        1,
-        0,
-        0,
-        2,
-        2
-      ],
-      "tick_value_axis": [
-        1,
-        2,
-        2,
-        0,
-        0
-      ]
+      "scoring_delay_seconds": 30
     },
     {
       "capout_bonus_allies": 40,
       "capout_bonus_axis": 40,
+      "config_digits_allies": "21010",
+      "config_digits_axis": "20101",
       "flags": 5,
       "map_config": "emmanuel",
-      "scoring_delay_seconds": 30,
-      "tick_value_allies": [
-        0,
-        1,
-        0,
-        1,
-        2
-      ],
-      "tick_value_axis": [
-        1,
-        0,
-        1,
-        0,
-        2
-      ]
+      "scoring_delay_seconds": 30
     },
     {
       "capout_bonus_allies": 40,
       "capout_bonus_axis": 40,
+      "config_digits_allies": "22100",
+      "config_digits_axis": "00122",
       "flags": 5,
       "map_config": "emmanuel_b1",
-      "scoring_delay_seconds": 30,
-      "tick_value_allies": [
-        0,
-        0,
-        1,
-        2,
-        2
-      ],
-      "tick_value_axis": [
-        2,
-        2,
-        1,
-        0,
-        0
-      ]
+      "scoring_delay_seconds": 30
     },
     {
       "capout_bonus_allies": 40,
       "capout_bonus_axis": 40,
+      "config_digits_allies": "1012",
+      "config_digits_axis": "1102",
       "flags": 4,
       "map_config": "halle",
-      "scoring_delay_seconds": 30,
-      "tick_value_allies": [
-        2,
-        1,
-        0,
-        1
-      ],
-      "tick_value_axis": [
-        2,
-        0,
-        1,
-        1
-      ]
+      "scoring_delay_seconds": 30
     },
     {
       "capout_bonus_allies": 40,
       "capout_bonus_axis": 40,
+      "config_digits_allies": "10012",
+      "config_digits_axis": "01102",
       "flags": 5,
       "map_config": "harrington",
-      "scoring_delay_seconds": 30,
-      "tick_value_allies": [
-        2,
-        1,
-        0,
-        0,
-        1
-      ],
-      "tick_value_axis": [
-        2,
-        0,
-        1,
-        1,
-        0
-      ]
+      "scoring_delay_seconds": 30
     },
     {
       "capout_bonus_allies": 40,
       "capout_bonus_axis": 40,
+      "config_digits_allies": "22001",
+      "config_digits_axis": "00221",
       "flags": 5,
       "map_config": "kalt",
-      "scoring_delay_seconds": 30,
-      "tick_value_allies": [
-        1,
-        0,
-        0,
-        2,
-        2
-      ],
-      "tick_value_axis": [
-        1,
-        2,
-        2,
-        0,
-        0
-      ]
+      "scoring_delay_seconds": 30
     },
     {
       "capout_bonus_allies": 60,
       "capout_bonus_axis": 60,
+      "config_digits_allies": "02121",
+      "config_digits_axis": "12120",
       "flags": 5,
       "map_config": "lennon",
-      "scoring_delay_seconds": 30,
-      "tick_value_allies": [
-        1,
-        2,
-        1,
-        2,
-        0
-      ],
-      "tick_value_axis": [
-        0,
-        2,
-        1,
-        2,
-        1
-      ]
+      "scoring_delay_seconds": 30
     },
     {
       "capout_bonus_allies": 40,
       "capout_bonus_axis": 40,
+      "config_digits_allies": "20021",
+      "config_digits_axis": "02201",
       "flags": 5,
       "map_config": "lindbergh_b1",
-      "scoring_delay_seconds": 30,
-      "tick_value_allies": [
-        1,
-        2,
-        0,
-        0,
-        2
-      ],
-      "tick_value_axis": [
-        1,
-        0,
-        2,
-        2,
-        0
-      ]
+      "scoring_delay_seconds": 30
     },
     {
       "capout_bonus_allies": 40,
       "capout_bonus_axis": 40,
+      "config_digits_allies": "21020",
+      "config_digits_axis": "01202",
       "flags": 5,
       "map_config": "merderet",
-      "scoring_delay_seconds": 30,
-      "tick_value_allies": [
-        0,
-        2,
-        0,
-        1,
-        2
-      ],
-      "tick_value_axis": [
-        2,
-        0,
-        2,
-        1,
-        0
-      ]
+      "scoring_delay_seconds": 30
     },
     {
       "capout_bonus_allies": 40,
       "capout_bonus_axis": 40,
+      "config_digits_allies": "01122",
+      "config_digits_axis": "10122",
       "flags": 5,
       "map_config": "muhle",
-      "scoring_delay_seconds": 30,
-      "tick_value_allies": [
-        2,
-        2,
-        1,
-        1,
-        0
-      ],
-      "tick_value_axis": [
-        2,
-        2,
-        1,
-        0,
-        1
-      ]
+      "scoring_delay_seconds": 30
     },
     {
       "capout_bonus_allies": 40,
       "capout_bonus_axis": 40,
+      "config_digits_allies": "11210",
+      "config_digits_axis": "11012",
       "flags": 5,
       "map_config": "muhle_b2",
-      "scoring_delay_seconds": 30,
-      "tick_value_allies": [
-        0,
-        1,
-        2,
-        1,
-        1
-      ],
-      "tick_value_axis": [
-        2,
-        1,
-        0,
-        1,
-        1
-      ]
+      "scoring_delay_seconds": 30
     },
     {
       "capout_bonus_allies": 40,
       "capout_bonus_axis": 40,
+      "config_digits_allies": "00212",
+      "config_digits_axis": "21200",
       "flags": 5,
       "map_config": "northbound",
-      "scoring_delay_seconds": 30,
-      "tick_value_allies": [
-        2,
-        1,
-        2,
-        0,
-        0
-      ],
-      "tick_value_axis": [
-        0,
-        0,
-        2,
-        1,
-        2
-      ]
+      "scoring_delay_seconds": 30
     },
     {
       "capout_bonus_allies": 40,
       "capout_bonus_axis": 40,
+      "config_digits_allies": "20101",
+      "config_digits_axis": "21010",
       "flags": 5,
       "map_config": "railroad1",
-      "scoring_delay_seconds": 30,
-      "tick_value_allies": [
-        1,
-        0,
-        1,
-        0,
-        2
-      ],
-      "tick_value_axis": [
-        0,
-        1,
-        0,
-        1,
-        2
-      ]
+      "scoring_delay_seconds": 30
     },
     {
       "capout_bonus_allies": 40,
       "capout_bonus_axis": 40,
+      "config_digits_allies": "21001",
+      "config_digits_axis": "20110",
       "flags": 5,
       "map_config": "railroad2",
-      "scoring_delay_seconds": 30,
-      "tick_value_allies": [
-        1,
-        0,
-        0,
-        1,
-        2
-      ],
-      "tick_value_axis": [
-        0,
-        1,
-        1,
-        0,
-        2
-      ]
+      "scoring_delay_seconds": 30
     },
     {
       "capout_bonus_allies": 40,
       "capout_bonus_axis": 40,
+      "config_digits_allies": "01120",
+      "config_digits_axis": "10021",
       "flags": 5,
       "map_config": "railyard",
-      "scoring_delay_seconds": 30,
-      "tick_value_allies": [
-        0,
-        2,
-        1,
-        1,
-        0
-      ],
-      "tick_value_axis": [
-        1,
-        2,
-        0,
-        0,
-        1
-      ]
+      "scoring_delay_seconds": 30
     },
     {
       "capout_bonus_allies": 40,
       "capout_bonus_axis": 40,
+      "config_digits_allies": "01012",
+      "config_digits_axis": "10102",
       "flags": 5,
       "map_config": "railyard_b6",
-      "scoring_delay_seconds": 30,
-      "tick_value_allies": [
-        2,
-        1,
-        0,
-        1,
-        0
-      ],
-      "tick_value_axis": [
-        2,
-        0,
-        1,
-        0,
-        1
-      ]
+      "scoring_delay_seconds": 30
     },
     {
       "capout_bonus_allies": 40,
       "capout_bonus_axis": 40,
+      "config_digits_allies": "20011",
+      "config_digits_axis": "21100",
       "flags": 5,
       "map_config": "saints",
-      "scoring_delay_seconds": 30,
-      "tick_value_allies": [
-        1,
-        1,
-        0,
-        0,
-        2
-      ],
-      "tick_value_axis": [
-        0,
-        0,
-        1,
-        1,
-        2
-      ]
+      "scoring_delay_seconds": 30
     },
     {
       "capout_bonus_allies": 40,
       "capout_bonus_axis": 40,
+      "config_digits_allies": "10202",
+      "config_digits_axis": "12020",
       "flags": 5,
       "map_config": "saints_b1",
-      "scoring_delay_seconds": 30,
-      "tick_value_allies": [
-        2,
-        0,
-        2,
-        0,
-        1
-      ],
-      "tick_value_axis": [
-        0,
-        2,
-        0,
-        2,
-        1
-      ]
+      "scoring_delay_seconds": 30
+    },
+    {
+      "capout_bonus_allies": 40,
+      "capout_bonus_axis": 40,
+      "config_digits_allies": "10012",
+      "config_digits_axis": "01102",
+      "flags": 5,
+      "map_config": "salerno",
+      "scoring_delay_seconds": 30
     },
     {
       "capout_bonus_allies": 60,
       "capout_bonus_axis": 60,
+      "config_digits_allies": "12012",
+      "config_digits_axis": "12102",
       "flags": 5,
       "map_config": "siena_test",
-      "scoring_delay_seconds": 30,
-      "tick_value_allies": [
-        2,
-        1,
-        0,
-        2,
-        1
-      ],
-      "tick_value_axis": [
-        2,
-        0,
-        1,
-        2,
-        1
-      ]
+      "scoring_delay_seconds": 30
     },
     {
       "capout_bonus_allies": 40,
       "capout_bonus_axis": 40,
+      "config_digits_allies": "00112",
+      "config_digits_axis": "11002",
       "flags": 5,
       "map_config": "solitude",
-      "scoring_delay_seconds": 30,
-      "tick_value_allies": [
-        2,
-        1,
-        1,
-        0,
-        0
-      ],
-      "tick_value_axis": [
-        2,
-        0,
-        0,
-        1,
-        1
-      ]
+      "scoring_delay_seconds": 30
     },
     {
       "capout_bonus_allies": 40,
       "capout_bonus_axis": 40,
+      "config_digits_allies": "2101",
+      "config_digits_axis": "2110",
       "flags": 4,
       "map_config": "solitude2",
-      "scoring_delay_seconds": 30,
-      "tick_value_allies": [
-        1,
-        0,
-        1,
-        2
-      ],
-      "tick_value_axis": [
-        0,
-        1,
-        1,
-        2
-      ]
+      "scoring_delay_seconds": 30
     },
     {
       "capout_bonus_allies": 40,
       "capout_bonus_axis": 40,
+      "config_digits_allies": "22200",
+      "config_digits_axis": "00222",
       "flags": 5,
       "map_config": "thunder2",
-      "scoring_delay_seconds": 30,
-      "tick_value_allies": [
-        0,
-        0,
-        2,
-        2,
-        2
-      ],
-      "tick_value_axis": [
-        2,
-        2,
-        2,
-        0,
-        0
-      ]
+      "scoring_delay_seconds": 30
     }
   ],
   "maps_by_name": [
@@ -747,16 +374,16 @@
       "map_name": "dod_anjou_a5",
       "scoring_delay_seconds": 30,
       "tick_value_allies": [
+        0,
         1,
         1,
-        2,
-        0
+        2
       ],
       "tick_value_axis": [
+        2,
         1,
         1,
-        0,
-        2
+        0
       ]
     },
     {
@@ -802,15 +429,15 @@
         0,
         2,
         1,
-        1,
-        2
+        2,
+        1
       ],
       "tick_value_axis": [
         1,
         2,
-        0,
         1,
-        2
+        2,
+        0
       ]
     },
     {
@@ -854,16 +481,16 @@
       "scoring_delay_seconds": 30,
       "tick_value_allies": [
         0,
+        1,
+        1,
         2,
-        1,
-        1,
         2
       ],
       "tick_value_axis": [
         1,
-        2,
-        0,
         1,
+        0,
+        2,
         2
       ]
     },
@@ -901,16 +528,16 @@
       "map_name": "dod_armory_b6",
       "scoring_delay_seconds": 30,
       "tick_value_allies": [
-        1,
+        0,
         2,
         1,
-        0
+        1
       ],
       "tick_value_axis": [
         1,
         2,
-        0,
-        1
+        1,
+        0
       ]
     },
     {
@@ -947,16 +574,116 @@
       "map_name": "dod_armory_b7",
       "scoring_delay_seconds": 30,
       "tick_value_allies": [
-        1,
+        0,
         2,
         1,
-        0
+        1
       ],
       "tick_value_axis": [
         1,
         2,
+        1,
+        0
+      ]
+    },
+    {
+      "capout_bonus_allies": 40,
+      "capout_bonus_axis": 40,
+      "flag_facts_source": "read from the map file 2027-01-01 (dod_control_point entities) -- not yet observed in production",
+      "flags": [
+        {
+          "cap_points": 1,
+          "flag_index": 0,
+          "flag_name": "Smoke Mortar",
+          "initial_owner": 0
+        },
+        {
+          "cap_points": 1,
+          "flag_index": 1,
+          "flag_name": "Flak 88",
+          "initial_owner": 0
+        },
+        {
+          "cap_points": 1,
+          "flag_index": 2,
+          "flag_name": "Wine Cellar",
+          "initial_owner": 0
+        },
+        {
+          "cap_points": 1,
+          "flag_index": 3,
+          "flag_name": "Plaza",
+          "initial_owner": 0
+        },
+        {
+          "cap_points": 1,
+          "flag_index": 4,
+          "flag_name": "Church Well",
+          "initial_owner": 0
+        }
+      ],
+      "map_config": "catania",
+      "map_name": "dod_catania_a8",
+      "scoring_delay_seconds": 30,
+      "tick_value_allies": [
         0,
+        2,
+        1,
+        2,
         1
+      ],
+      "tick_value_axis": [
+        1,
+        2,
+        1,
+        2,
+        0
+      ]
+    },
+    {
+      "capout_bonus_allies": 40,
+      "capout_bonus_axis": 40,
+      "flag_facts_source": "read from the map file 2027-01-01 (dod_control_point entities) -- not yet observed in production",
+      "flags": [
+        {
+          "cap_points": 1,
+          "flag_index": 0,
+          "flag_name": "POINT_CHEMILLE_DESTROYEDHOUSE",
+          "initial_owner": 0
+        },
+        {
+          "cap_points": 1,
+          "flag_index": 1,
+          "flag_name": "POINT_CHEMILLE_OVERPASS",
+          "initial_owner": 0
+        },
+        {
+          "cap_points": 1,
+          "flag_index": 2,
+          "flag_name": "POINT_CHEMILLE_DESTROYEDFACTORY",
+          "initial_owner": 0
+        },
+        {
+          "cap_points": 1,
+          "flag_index": 3,
+          "flag_name": "POINT_CHURCH",
+          "initial_owner": 0
+        }
+      ],
+      "map_config": "chimelle",
+      "map_name": "dod_chimelle_b1c",
+      "scoring_delay_seconds": 30,
+      "tick_value_allies": [
+        0,
+        1,
+        1,
+        2
+      ],
+      "tick_value_axis": [
+        2,
+        1,
+        1,
+        0
       ]
     },
     {
@@ -999,17 +726,17 @@
       "map_name": "dod_harrington",
       "scoring_delay_seconds": 30,
       "tick_value_allies": [
+        0,
+        0,
         2,
         1,
-        0,
-        0,
         1
       ],
       "tick_value_axis": [
+        1,
+        1,
         2,
         0,
-        1,
-        1,
         0
       ]
     },
@@ -1053,18 +780,18 @@
       "map_name": "dod_lennon5_b1",
       "scoring_delay_seconds": 30,
       "tick_value_allies": [
-        1,
-        2,
-        1,
-        2,
-        0
-      ],
-      "tick_value_axis": [
         0,
         2,
         1,
         2,
         1
+      ],
+      "tick_value_axis": [
+        1,
+        2,
+        1,
+        2,
+        0
       ]
     },
     {
@@ -1149,18 +876,18 @@
       "map_name": "dod_railroad2_s10a",
       "scoring_delay_seconds": 30,
       "tick_value_allies": [
-        1,
         0,
         0,
+        2,
         1,
-        2
+        1
       ],
       "tick_value_axis": [
-        0,
         1,
         1,
+        2,
         0,
-        2
+        0
       ]
     },
     {
@@ -1203,18 +930,18 @@
       "map_name": "dod_railroad2_s10b",
       "scoring_delay_seconds": 30,
       "tick_value_allies": [
-        1,
         0,
         0,
+        2,
         1,
-        2
+        1
       ],
       "tick_value_axis": [
-        0,
         1,
         1,
+        2,
         0,
-        2
+        0
       ]
     },
     {
@@ -1257,18 +984,18 @@
       "map_name": "dod_saints2_b2",
       "scoring_delay_seconds": 30,
       "tick_value_allies": [
-        1,
-        1,
         0,
         0,
-        2
+        2,
+        1,
+        1
       ],
       "tick_value_axis": [
-        0,
-        0,
         1,
         1,
-        2
+        2,
+        0,
+        0
       ]
     },
     {
@@ -1311,18 +1038,18 @@
       "map_name": "dod_saints2_b3e",
       "scoring_delay_seconds": 30,
       "tick_value_allies": [
-        1,
-        1,
         0,
         0,
-        2
+        2,
+        1,
+        1
       ],
       "tick_value_axis": [
-        0,
-        0,
         1,
         1,
-        2
+        2,
+        0,
+        0
       ]
     },
     {
@@ -1365,18 +1092,18 @@
       "map_name": "dod_saints2_b4e",
       "scoring_delay_seconds": 30,
       "tick_value_allies": [
-        1,
-        1,
         0,
         0,
-        2
+        2,
+        1,
+        1
       ],
       "tick_value_axis": [
-        0,
-        0,
         1,
         1,
-        2
+        2,
+        0,
+        0
       ]
     },
     {
@@ -1419,18 +1146,72 @@
       "map_name": "dod_saints2_b5e",
       "scoring_delay_seconds": 30,
       "tick_value_allies": [
-        1,
-        1,
         0,
         0,
-        2
+        2,
+        1,
+        1
       ],
       "tick_value_axis": [
-        0,
-        0,
         1,
         1,
-        2
+        2,
+        0,
+        0
+      ]
+    },
+    {
+      "capout_bonus_allies": 40,
+      "capout_bonus_axis": 40,
+      "flag_facts_source": "read from the map file 2027-01-01 (dod_control_point entities) -- not yet observed in production",
+      "flags": [
+        {
+          "cap_points": 1,
+          "flag_index": 0,
+          "flag_name": "Allied Backalley",
+          "initial_owner": 0
+        },
+        {
+          "cap_points": 1,
+          "flag_index": 1,
+          "flag_name": "Allied oceanfront",
+          "initial_owner": 0
+        },
+        {
+          "cap_points": 2,
+          "flag_index": 2,
+          "flag_name": "Central courtyard",
+          "initial_owner": 0
+        },
+        {
+          "cap_points": 1,
+          "flag_index": 3,
+          "flag_name": "Axis walkway",
+          "initial_owner": 0
+        },
+        {
+          "cap_points": 1,
+          "flag_index": 4,
+          "flag_name": "Axis seafront",
+          "initial_owner": 0
+        }
+      ],
+      "map_config": "salerno",
+      "map_name": "dod_salerno_a505",
+      "scoring_delay_seconds": 30,
+      "tick_value_allies": [
+        0,
+        0,
+        2,
+        1,
+        1
+      ],
+      "tick_value_axis": [
+        1,
+        1,
+        2,
+        0,
+        0
       ]
     },
     {
@@ -1467,16 +1248,16 @@
       "map_name": "dod_solitude2",
       "scoring_delay_seconds": 30,
       "tick_value_allies": [
-        1,
         0,
         1,
-        2
+        2,
+        1
       ],
       "tick_value_axis": [
-        0,
         1,
         1,
-        2
+        2,
+        0
       ]
     },
     {
@@ -1534,7 +1315,7 @@
       ]
     }
   ],
-  "note": "tick values are HUD order; the configs store them reversed",
+  "note": "config_digits are in the map file's control point order, which differs per map; maps_by_name has them per flag, in HUD order",
   "source": "KTPDoDServerConfig/serverfiles/dod/configs",
-  "source_revision": "575353ffd371f12f02764fb5a1861353c10d2d8b"
+  "source_revision": "b88ba342c55521b63a0a746dcc0bba5cd85c347d"
 }
