@@ -30,6 +30,12 @@ def test_missing_line_is_a_pipeline_failure():
     assert v["status"] == "pipeline" and "saw 0" in v["detail"]
 
 
+def test_a_gun_in_hand_with_no_pickup_report_is_a_pipeline_failure():
+    for lines in ([], [LINE]):
+        v = ow.judge(body(*lines, mode="unreported"))
+        assert v["status"] == "pipeline" and "never reported the pickup" in v["detail"], v
+
+
 def test_two_lines_is_a_pipeline_failure():
     assert ow.judge(body(LINE, LINE))["status"] == "pipeline"
 
@@ -142,6 +148,13 @@ def test_run_without_an_error_still_reports_the_timeout(tmp_path, monkeypatch):
     assert run_with(f"{BEGIN}\n", tmp_path, monkeypatch)["detail"] == "no [OW] END within 30 s"
 
 
+def test_a_run_with_the_line_removed_fails_the_lane(tmp_path, monkeypatch):
+    log = body(OLDER, pickup(410, 12) + " a_gun=1", LINE) + "\n"
+    assert run_with(log, tmp_path, monkeypatch)["status"] == "ok"
+    v = run_with(log.replace(LINE + "\n", ""), tmp_path, monkeypatch)
+    assert v["status"] == "pipeline" and "saw 0" in v["detail"], v
+
+
 def shield(state, at, name="BotB", slot=5):
     return f"L 12/27/2026 - 21:06:31: [KTPAssistDrive.amxx] [OW] SHIELD {state} id={slot} name={name} t={at:.3f}\n"
 
@@ -171,6 +184,31 @@ def test_the_drive_checks_an_entity_before_every_write():
     for name, text in writers:
         for write in re.finditer(r"\bset_entvar\((\w+),", text):
             assert f"ow_writable({write.group(1)})" in text[:write.start()], f"{name} writes to {write.group(1)} unchecked"
+
+
+def test_a_gun_is_known_by_its_entity_before_its_owner_dies():
+    code = dict(functions("(?:ow_|cmd_own)"))
+    a, c = code["ow_kill_a"], code["cmd_own_weapon"]
+    assert a.index("g_owGunA = ow_held_gun(g_owA, g_owWpn)") < a.index("user_kill(g_owA)")
+    assert c.index("g_owGunC = ow_held_gun(g_owC, g_owWpn)") < c.index("user_kill(g_owC)")
+    for step in ("ow_drop", "ow_put_b_on_gun", "ow_poll"):
+        assert "ow_box_with(g_owGunA)" in code[step], step
+
+
+def test_only_as_own_gun_in_bs_hands_counts_as_the_pickup():
+    forward = dict(functions("dod_client_weaponpickup"))["dod_client_weaponpickup"]
+    assert re.search(r"if \(value && weapon == g_owWpn && ow_b_has_a_gun\(\)\)\s+g_owPicked = true", forward)
+    assert DRIVE.count("g_owPicked = true") == 1
+
+
+def test_b_finds_no_other_gun_before_or_after_its_drop():
+    code = dict(functions("ow_"))
+    drop = code["ow_press_drop"]
+    assert drop.index("ow_clear_guns(at)") < drop.index('amxclient_cmd(g_owB, "drop", cls)') < drop.rindex("ow_clear_guns(at)")
+    assert "ow_clear_guns(o)" in code["ow_drop"]
+    assert "e == keep" in code["ow_clear_guns"] and "keep = ow_box_with(g_owGunA)" in code["ow_clear_guns"]
+    for step in ("ow_touch", "ow_poll"):
+        assert code[step].index("ow_redrop()") < code[step].index("ow_put_b_on_gun()"), step
 
 
 def test_the_watchdog_is_armed_before_the_first_shield_and_ends_in_time():
