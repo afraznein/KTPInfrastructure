@@ -16,13 +16,15 @@ a third player holding that gun the plant is skipped, and the verdict says so.
 
 The fixture also guards the ways the bots used to spoil it. A's gun must not have reached it as a
 pickup: after a round restart the primary can be reported as one, and the ledger then holds the gun
-as nobody's. A and B are in god mode until their part is done. And if B's drop lands it on another gun
-that it takes at once, B drops that one too.
+as nobody's. A and B are in god mode until their part is done. A's gun is followed as the entity A held,
+because a box A left in its last life has the same owner and kind and can vanish under B. Every other
+gun near B is removed, and B drops any it still took, because a player holding one cannot take A's.
 
 Verdicts:
   ok              the game's own pickup reached the forward and B logged exactly one own_weapon_kill,
                   naming A and A's gun
-  pipeline        B logged none, more than one, or one naming the wrong victim or gun
+  pipeline        B logged none, more than one, or one naming the wrong victim or gun, or B holds A's
+                  gun and the forward never said so
   not_exercised   no suitable teammates, or the game never handed B the gun
 
 A run time error in the drive is a pipeline verdict naming the error. The drive's watchdog then takes
@@ -37,7 +39,7 @@ import time
 
 CODE = "own_weapon_kill_scenario"
 _BEGIN = re.compile(r"\[OW\] BEGIN a=\d+ aname=(\S+) b=\d+ bname=(\S+) wpn=(\S+)")
-_END = re.compile(r"\[OW\] END mode=(real|synthetic)")
+_END = re.compile(r"\[OW\] END mode=(real|synthetic|unreported)")
 _ABORT = "[OW] ABORT"
 _OLDER = re.compile(r"\[OW\] OLDER c=\d+ cname=(\S+)")
 _OLDER_OFF = re.compile(r"\[OW\] OLDER off (.+)")
@@ -100,6 +102,9 @@ def judge(body: str) -> dict:
     if not begin or not end:
         return {"code": CODE, "status": "pipeline", "detail": "own-weapon drive did not produce a complete BEGIN..END window"}
     aname, bname, wpn = begin.groups()
+    if end.group(1) == "unreported":
+        return {"code": CODE, "status": "pipeline",
+                "detail": f"{bname} holds {aname}'s {wpn}, but dod_client_weaponpickup never reported the pickup"}
     # The other bots keep fighting, and one of them can really be killed with its own gun.
     lines = [line for line in _LINE.findall(body) if line[0] == bname]
     if end.group(1) == "synthetic" and lines in ([], [(bname, aname, wpn)]):
