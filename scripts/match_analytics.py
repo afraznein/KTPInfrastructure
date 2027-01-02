@@ -37,6 +37,11 @@ DEFAULT_SPAWN_OWNERSHIP = (
 )
 
 from tests.e2e_stats.ephemeral_mysql import EphemeralMysql  # noqa: E402
+from scripts.abandoned_attempt import (  # noqa: E402
+    WithoutAbandoned,
+    abandoned_windows,
+    halves_sql,
+)
 from scripts.damage_conversion import (  # noqa: E402
     DamageConversionConfig,
     build_damage_conversion,
@@ -299,6 +304,21 @@ def tsv_rows(output: str) -> list[dict[str, Any]]:
 def query_rows(db: EphemeralMysql, name: str, match_id: str,
                sources: dict[str, bool] | None = None) -> list[dict[str, Any]]:
     return tsv_rows(db.sql(read_query(name, match_id, sources)))
+
+
+def without_abandoned_attempts(db: EphemeralMysql, match_id: str) -> Any:
+    """`db`, or a handle that skips the rows of an attempt this match replaced."""
+    # An archive cut before created_at was kept cannot say, and reads as before.
+    known = tsv_rows(db.sql(
+        "SELECT DATABASE() AS name FROM information_schema.columns "
+        "WHERE table_schema = DATABASE() AND table_name = 'ktp_matches' "
+        "AND column_name = 'created_at'"))
+    if not known:
+        return db
+    windows = abandoned_windows(tsv_rows(db.sql(halves_sql(sql_literal(match_id)))))
+    if not windows:
+        return db
+    return WithoutAbandoned(db, sql_literal(match_id), windows, str(known[0]["name"]))
 
 
 def load_fixture(db: EphemeralMysql, fixture: Path) -> None:
@@ -1023,8 +1043,13 @@ def evaluate_quality(
     sources: dict[str, bool] | None = None,
     source_mode: str = "database",
     legacy_damage: dict[str, Any] | None = None,
+    replayed: bool = False,
 ) -> dict[str, Any]:
-    """Return transparent checks; never repair a source mismatch here."""
+    """Return transparent checks; never repair a source mismatch here.
+
+    `replayed`: the facts leave out an abandoned attempt the ingest totals may
+    still count, so a disagreement with them is expected and only warns.
+    """
     checks: list[dict[str, Any]] = []
     sources = sources or {
         "per_hit_damage": True, "capture_credits": True, "positions": True,
@@ -1102,9 +1127,13 @@ def evaluate_quality(
         matches = (fact_kills == inventory["cached_kills"] + untagged
                    and fact_deaths == inventory["cached_deaths"] + untagged)
         checks.append(check(
-            "PASS" if matches else "FAIL", "aggregate_reconciliation",
+            "PASS" if matches else "WARN" if replayed else "FAIL",
+            "aggregate_reconciliation",
             "Raw frag totals reconcile with ktp_match_stats half=0."
-            if matches else "Raw frag totals disagree with ktp_match_stats half=0.",
+            if matches else
+            "A half was abandoned and replayed; ktp_match_stats half=0 may "
+            "still count the abandoned attempt." if replayed else
+            "Raw frag totals disagree with ktp_match_stats half=0.",
             fact_kills=fact_kills, cached_kills=inventory["cached_kills"],
             fact_deaths=fact_deaths, cached_deaths=inventory["cached_deaths"],
             untagged_frags=untagged,
@@ -1189,10 +1218,13 @@ def evaluate_quality(
             cached_damage = inventory.get("cached_damage", 0)
             reconciles = partitioned == cached_damage
             checks.append(check(
-                "PASS" if reconciles else "FAIL", "damage_reconciliation",
+                "PASS" if reconciles else "WARN" if replayed else "FAIL",
+                "damage_reconciliation",
                 "Opponent, friendly-fire and self damage together reconcile "
                 "with ktp_match_stats half=0."
                 if reconciles else
+                "A half was abandoned and replayed; ktp_match_stats half=0 may "
+                "still count the abandoned attempt's damage." if replayed else
                 "Opponent, friendly-fire and self damage together disagree "
                 "with ktp_match_stats half=0.",
                 fact_damage=partitioned, cached_damage=cached_damage,
@@ -2289,6 +2321,8 @@ def build_report(
     observer_root: Path | None = None,
 ) -> dict[str, Any]:
     sources = sources or source_capabilities(db)
+    db = without_abandoned_attempts(db, match_id)
+    replayed = isinstance(db, WithoutAbandoned)
     capture_authorization = match_capture_authorization(
         db, match_id,
         capture_tables_available=bool(sources.get("capture_health", False)),
@@ -2447,7 +2481,7 @@ def build_report(
             player["observed_seconds"] = None
     quality = evaluate_quality(
         match_id, match, players, inventory, sources, source_mode,
-        legacy_damage=legacy_damage,
+        legacy_damage=legacy_damage, replayed=replayed,
     )
     players_public = public_players(players)
     # DoD swaps Allies/Axis at halftime; report team 1 is the roster's

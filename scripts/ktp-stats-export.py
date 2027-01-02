@@ -36,6 +36,7 @@ import hashlib
 import http.client
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -507,8 +508,103 @@ def fetch_players(db: Db, mid: str) -> list[dict]:
     )
 
 
+# A half reset and replayed on another map keeps its id, and the daemon moves
+# start_time to the replay, so the first attempt's rows are dated before it.
+# `scripts/abandoned_attempt.py` has the report's copy, not importable from here;
+# `tests/unit/test_abandoned_attempt.py` fails if they pick different rows.
+MOVED_START_SECONDS = 30
+CLOCK_SLACK_SECONDS = 10
+EVENT_CLOCKS = {
+    "hlstats_Events_Frags": "eventTime",
+    "hlstats_Events_Teamkills": "eventTime",
+    "hlstats_Events_Suicides": "eventTime",
+    "ktp_flag_captures": "event_time",
+    "ktp_life_events": "event_time",
+}
+
+
+def abandoned_windows(halves: list[dict]) -> list[tuple[int, int]]:
+    """[from, until) epochs in which every row of the match is a dropped attempt's."""
+    rows = [(int(r["start_epoch"]), int(r["created_epoch"])) for r in halves
+            if r.get("start_epoch") is not None and r.get("created_epoch") is not None]
+    windows = []
+    for start, created in rows:
+        if start - created <= MOVED_START_SECONDS:
+            continue
+        begin = created - CLOCK_SLACK_SECONDS
+        windows.append((begin, min(other for other, _ in rows if other > begin)))
+    return sorted(windows)
+
+
+def without_abandoned(sql: str, literal: str, windows: list[tuple[int, int]],
+                      database: str) -> str:
+    """`sql` reading the event tables without the rows dated inside `windows`."""
+    if not windows:
+        return sql
+
+    def inside(clock: str) -> str:
+        return "(" + " OR ".join(
+            f"({clock} >= FROM_UNIXTIME({begin}) AND {clock} < FROM_UNIXTIME({until}))"
+            for begin, until in windows) + ")"
+
+    def named(table: str) -> bool:
+        return re.search(rf"\b(?:FROM|JOIN)\s+{table}\b", sql, re.IGNORECASE) is not None
+
+    # Every query here reads one match, and says so to the index in the view:
+    # through a view, the COLLATE in the query's own filter scans the table.
+    views = []
+    for table, clock in EVENT_CLOCKS.items():
+        if not named(table):
+            continue
+        scopes = [f"match_id = {literal}"]
+        if table == "hlstats_Events_Frags":
+            scopes.append(f"match_id IS NULL AND producer_match_id = {literal}")
+        views.append(f"{table} AS (" + " UNION ALL ".join(
+            f"SELECT * FROM {database}.{table} "
+            f"WHERE {scope} AND {inside(clock)} IS NOT TRUE" for scope in scopes) + ")")
+    if named("ktp_match_players"):
+        # A player who came back is known by a kill or death outside the attempt.
+        views.append(
+            f"ktp_match_players AS (SELECT p.* FROM {database}.ktp_match_players p "
+            f"WHERE p.match_id = {literal} AND ({inside('p.joined_at')} "
+            f"AND NOT EXISTS (SELECT 1 FROM {database}.hlstats_Events_Frags f "
+            f"WHERE f.match_id = {literal} "
+            "AND (f.killerId = p.player_id OR f.victimId = p.player_id) "
+            f"AND {inside('f.eventTime')} IS NOT TRUE)) IS NOT TRUE)")
+    if not views:
+        return sql
+    prefix = "WITH " + ",\n".join(views)
+    opening = re.match(r"(WITH|SELECT)\b(\s+RECURSIVE\b)?", sql, re.IGNORECASE)
+    if opening is None or opening.group(2):
+        raise ValueError("cannot leave an abandoned attempt out of this statement")
+    if opening.group(1).upper() == "WITH":
+        return f"{prefix},\n{sql[opening.end():]}"
+    return f"{prefix}\n{sql}"
+
+
+class WithoutAbandoned:
+    """A `Db` whose reads skip one match's abandoned attempts."""
+
+    def __init__(self, db: Db, mid: str, windows: list[tuple[int, int]]):
+        self.db, self.mid, self.windows = db, mid, windows
+
+    def json_rows(self, sql: str) -> list:
+        return self.db.json_rows(
+            without_abandoned(sql, sql_str(self.mid), self.windows, DB_NAME))
+
+
+def without_abandoned_attempts(db: Db, mid: str) -> Db | WithoutAbandoned:
+    windows = abandoned_windows(db.json_rows(
+        "select json_arrayagg(json_object("
+        "  'start_epoch', unix_timestamp(start_time),"
+        "  'created_epoch', unix_timestamp(created_at))) "
+        f"from ktp_matches where match_id = {sql_str(mid)}"))
+    return WithoutAbandoned(db, mid, windows) if windows else db
+
+
 def build_match(db: Db, m: dict, quiet: bool) -> dict | None:
     mid = m["gameMatchId"]
+    db = without_abandoned_attempts(db, mid)
     roster = fetch_players(db, mid)
     if not roster:
         return None
