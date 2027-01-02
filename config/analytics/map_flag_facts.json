@@ -6,12 +6,21 @@
     "scripts/map_scoring_facts.py --verify-flags <export>; a mismatch means the map changed and this",
     "file needs a review, not a silent overwrite.",
     "initial_owner: 0 neutral (first capture is new ground), 1 allies, 2 axis (a flip of known ground).",
-    "cap_points: player ObjScore per capture of that flag; also the team's points for the capture."
+    "cap_points: player ObjScore per capture of that flag; also the team's points for the capture.",
+    "scoring_digit_order: the flag_index each digit of the config's mp_clan_scoring_values strings pays, in",
+    "digit order. It is the order of the dod_control_point entities in the map file, so a re-cut of a map can",
+    "change it while the config stays the same. Read it from the .bsp; it is not HUD order, reversed or not."
   ],
   "maps": {
     "dod_anjou_a5": {
       "config": "anjou",
       "source": "observed 2026-09-22",
+      "scoring_digit_order": [
+        0,
+        3,
+        2,
+        1
+      ],
       "flags": [
         {
           "flag_index": 0,
@@ -42,6 +51,13 @@
     "dod_anzio": {
       "config": "anzio",
       "source": "observed 2026-09-22",
+      "scoring_digit_order": [
+        3,
+        2,
+        4,
+        1,
+        0
+      ],
       "flags": [
         {
           "flag_index": 0,
@@ -78,6 +94,13 @@
     "dod_anzio3_b1": {
       "config": "anzio",
       "source": "observed 2026-09-22",
+      "scoring_digit_order": [
+        4,
+        1,
+        2,
+        3,
+        0
+      ],
       "flags": [
         {
           "flag_index": 0,
@@ -114,6 +137,12 @@
     "dod_armory_b6": {
       "config": "armory",
       "source": "observed 2026-09-22",
+      "scoring_digit_order": [
+        0,
+        3,
+        1,
+        2
+      ],
       "flags": [
         {
           "flag_index": 0,
@@ -144,6 +173,12 @@
     "dod_armory_b7": {
       "config": "armory",
       "source": "observed 2026-09-22",
+      "scoring_digit_order": [
+        0,
+        3,
+        1,
+        2
+      ],
       "flags": [
         {
           "flag_index": 0,
@@ -171,9 +206,95 @@
         }
       ]
     },
+    "dod_catania_a8": {
+      "config": "catania",
+      "source": "read from the map file 2027-01-01 (dod_control_point entities) -- not yet observed in production",
+      "scoring_digit_order": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "flags": [
+        {
+          "flag_index": 0,
+          "flag_name": "Smoke Mortar",
+          "initial_owner": 0,
+          "cap_points": 1
+        },
+        {
+          "flag_index": 1,
+          "flag_name": "Flak 88",
+          "initial_owner": 0,
+          "cap_points": 1
+        },
+        {
+          "flag_index": 2,
+          "flag_name": "Wine Cellar",
+          "initial_owner": 0,
+          "cap_points": 1
+        },
+        {
+          "flag_index": 3,
+          "flag_name": "Plaza",
+          "initial_owner": 0,
+          "cap_points": 1
+        },
+        {
+          "flag_index": 4,
+          "flag_name": "Church Well",
+          "initial_owner": 0,
+          "cap_points": 1
+        }
+      ]
+    },
+    "dod_chimelle_b1c": {
+      "config": "chimelle",
+      "source": "read from the map file 2027-01-01 (dod_control_point entities) -- not yet observed in production",
+      "scoring_digit_order": [
+        0,
+        3,
+        2,
+        1
+      ],
+      "flags": [
+        {
+          "flag_index": 0,
+          "flag_name": "POINT_CHEMILLE_DESTROYEDHOUSE",
+          "initial_owner": 0,
+          "cap_points": 1
+        },
+        {
+          "flag_index": 1,
+          "flag_name": "POINT_CHEMILLE_OVERPASS",
+          "initial_owner": 0,
+          "cap_points": 1
+        },
+        {
+          "flag_index": 2,
+          "flag_name": "POINT_CHEMILLE_DESTROYEDFACTORY",
+          "initial_owner": 0,
+          "cap_points": 1
+        },
+        {
+          "flag_index": 3,
+          "flag_name": "POINT_CHURCH",
+          "initial_owner": 0,
+          "cap_points": 1
+        }
+      ]
+    },
     "dod_harrington": {
       "config": "harrington",
       "source": "observed 2026-09-22",
+      "scoring_digit_order": [
+        3,
+        1,
+        0,
+        4,
+        2
+      ],
       "flags": [
         {
           "flag_index": 0,
@@ -210,6 +331,13 @@
     "dod_lennon5_b1": {
       "config": "lennon",
       "source": "observed 2026-09-22",
+      "scoring_digit_order": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
       "flags": [
         {
           "flag_index": 0,
@@ -246,6 +374,13 @@
     "dod_orange": {
       "config": null,
       "source": "observed 2026-09-22",
+      "scoring_digit_order": [
+        0,
+        4,
+        3,
+        2,
+        1
+      ],
       "flags": [
         {
           "flag_index": 0,
@@ -282,6 +417,13 @@
     "dod_railroad2_s10a": {
       "config": "railroad2",
       "source": "observed 2026-09-22",
+      "scoring_digit_order": [
+        2,
+        3,
+        0,
+        1,
+        4
+      ],
       "flags": [
         {
           "flag_index": 0,
@@ -318,6 +460,13 @@
     "dod_railroad2_s10b": {
       "config": "railroad2",
       "source": "carried from dod_railroad2_s10a 2026-10-20 -- identical control-point geometry, not yet observed in production",
+      "scoring_digit_order": [
+        2,
+        3,
+        0,
+        1,
+        4
+      ],
       "flags": [
         {
           "flag_index": 0,
@@ -354,6 +503,13 @@
     "dod_saints2_b2": {
       "config": "saints",
       "source": "observed 2026-09-22",
+      "scoring_digit_order": [
+        2,
+        0,
+        1,
+        3,
+        4
+      ],
       "flags": [
         {
           "flag_index": 0,
@@ -390,6 +546,13 @@
     "dod_saints2_b3e": {
       "config": "saints",
       "source": "observed 2026-09-22",
+      "scoring_digit_order": [
+        2,
+        0,
+        1,
+        3,
+        4
+      ],
       "flags": [
         {
           "flag_index": 0,
@@ -426,6 +589,13 @@
     "dod_saints2_b4e": {
       "config": "saints",
       "source": "observed 2026-09-22",
+      "scoring_digit_order": [
+        2,
+        0,
+        1,
+        3,
+        4
+      ],
       "flags": [
         {
           "flag_index": 0,
@@ -462,6 +632,13 @@
     "dod_saints2_b5e": {
       "config": "saints",
       "source": "observed 2026-10-01",
+      "scoring_digit_order": [
+        2,
+        0,
+        1,
+        3,
+        4
+      ],
       "flags": [
         {
           "flag_index": 0,
@@ -495,9 +672,58 @@
         }
       ]
     },
+    "dod_salerno_a505": {
+      "config": "salerno",
+      "source": "read from the map file 2027-01-01 (dod_control_point entities) -- not yet observed in production",
+      "scoring_digit_order": [
+        4,
+        0,
+        1,
+        3,
+        2
+      ],
+      "flags": [
+        {
+          "flag_index": 0,
+          "flag_name": "Allied Backalley",
+          "initial_owner": 0,
+          "cap_points": 1
+        },
+        {
+          "flag_index": 1,
+          "flag_name": "Allied oceanfront",
+          "initial_owner": 0,
+          "cap_points": 1
+        },
+        {
+          "flag_index": 2,
+          "flag_name": "Central courtyard",
+          "initial_owner": 0,
+          "cap_points": 2
+        },
+        {
+          "flag_index": 3,
+          "flag_name": "Axis walkway",
+          "initial_owner": 0,
+          "cap_points": 1
+        },
+        {
+          "flag_index": 4,
+          "flag_name": "Axis seafront",
+          "initial_owner": 0,
+          "cap_points": 1
+        }
+      ]
+    },
     "dod_solitude2": {
       "config": "solitude2",
       "source": "observed 2026-09-22",
+      "scoring_digit_order": [
+        2,
+        1,
+        0,
+        3
+      ],
       "flags": [
         {
           "flag_index": 0,
@@ -528,6 +754,13 @@
     "dod_thunder2": {
       "config": "thunder2",
       "source": "observed 2026-09-22",
+      "scoring_digit_order": [
+        3,
+        4,
+        2,
+        1,
+        0
+      ],
       "flags": [
         {
           "flag_index": 0,

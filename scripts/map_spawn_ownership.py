@@ -68,6 +68,8 @@ DEFAULT_MAPS = [
     "dod_anzio",
     "dod_anzio2_test3",
     "dod_armory_b6",
+    "dod_catania_a8",
+    "dod_chimelle_b1c",
     "dod_donner",
     "dod_flash",
     "dod_halle",
@@ -79,6 +81,7 @@ DEFAULT_MAPS = [
     "dod_railyard_s9d",
     "dod_saints2_b2",
     "dod_saints2_b3e",
+    "dod_salerno_a505",
     "dod_solitude2",
     "dod_thunder2",
 ]
@@ -256,7 +259,7 @@ def main() -> int:
     text = json.dumps(result, indent=2) + "\n"
     if args.out:
         args.out.parent.mkdir(parents=True, exist_ok=True)
-        args.out.write_text(text, encoding="utf-8")
+        args.out.write_text(text, encoding="utf-8", newline="\n")
         print(f"\nwrote {args.out}")
     else:
         print(text)

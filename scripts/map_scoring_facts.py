@@ -10,9 +10,14 @@ What each map contributes (see `ktpbasic.cfg` for the defaults it overrides):
 
   mp_clan_scoring_values_allies/_axis   one digit per flag, the per-tick point
                                         value that flag is worth to that side.
-                                        ⚠️ The string is REVERSED against HUD
-                                        order — the config says so itself. This
-                                        script stores HUD order (flag 1 first).
+                                        ⚠️ Digit N pays the Nth control point
+                                        in the MAP FILE, which is neither HUD
+                                        order nor its reverse. The config alone
+                                        cannot say which flag that is, so the
+                                        per-config entries keep the raw string
+                                        and only `maps_by_name` has per-flag
+                                        values, in HUD order, through the map's
+                                        `scoring_digit_order`.
   mp_clan_scoring_delay                 seconds per tick (30 default; 15 on
                                         cal_sherman2).
   mp_clan_scoring_bonus_allies/_axis    the capout bonus, awarded for holding
@@ -95,12 +100,11 @@ def parse_config(path: Path, defaults: dict) -> dict | None:
         raw = read_cvar(text, CVARS[key])
         return int(raw) if raw is not None and raw.lstrip("-").isdigit() else defaults[key]
 
-    # Stored in HUD order. The config writes them reversed.
     return {
         "map_config": map_config_name(path.name),
         "flags": len(allies),
-        "tick_value_allies": [int(c) for c in reversed(allies)],
-        "tick_value_axis": [int(c) for c in reversed(axis)],
+        "config_digits_allies": allies,
+        "config_digits_axis": axis,
         "scoring_delay_seconds": number("scoring_delay_seconds"),
         "capout_bonus_allies": number("capout_bonus_allies"),
         "capout_bonus_axis": number("capout_bonus_axis"),
@@ -129,7 +133,8 @@ def build(config_root: Path) -> dict:
         "source": "KTPDoDServerConfig/serverfiles/dod/configs",
         "source_revision": git_revision(config_root),
         "defaults": defaults,
-        "note": "tick values are HUD order; the configs store them reversed",
+        "note": ("config_digits are in the map file's control point order, which differs per map; "
+                 "maps_by_name has them per flag, in HUD order"),
         "maps": maps,
     }
 
@@ -142,6 +147,17 @@ def git_revision(path: Path) -> str | None:
     except (OSError, subprocess.SubprocessError):
         return None
     return out.stdout.strip() or None
+
+
+def tick_values(digits: str, order: list[int], map_name: str) -> list[int]:
+    """Config digits as per-flag values in HUD order, through the map's own file order."""
+    if sorted(order) != list(range(len(digits))):
+        raise SystemExit(f"{map_name}: scoring_digit_order {order} does not cover the "
+                         f"{len(digits)} digits of its config")
+    values = [0] * len(digits)
+    for digit, flag_index in zip(digits, order):
+        values[flag_index] = int(digit)
+    return values
 
 
 def merge_flag_facts(facts: dict, flag_path: Path) -> dict:
@@ -158,15 +174,19 @@ def merge_flag_facts(facts: dict, flag_path: Path) -> dict:
     merged = []
     for map_name, entry in sorted(curated["maps"].items()):
         scoring = by_config.get(entry.get("config") or "", None)
+        order = entry.get("scoring_digit_order")
         merged.append({
             "map_name": map_name,
             "map_config": entry.get("config"),
             "flags": entry["flags"],
             "flag_facts_source": entry.get("source"),
             # Null when no config is mapped: the team-line tick model is then
-            # unavailable for that map, which is a stated gap, not a zero.
-            "tick_value_allies": scoring["tick_value_allies"] if scoring else None,
-            "tick_value_axis": scoring["tick_value_axis"] if scoring else None,
+            # unavailable for that map, which is a stated gap, not a zero. The same
+            # goes for a map whose file order nobody has read.
+            "tick_value_allies": (tick_values(scoring["config_digits_allies"], order, map_name)
+                                  if scoring and order else None),
+            "tick_value_axis": (tick_values(scoring["config_digits_axis"], order, map_name)
+                                if scoring and order else None),
             "scoring_delay_seconds": scoring["scoring_delay_seconds"] if scoring else None,
             "capout_bonus_allies": scoring["capout_bonus_allies"] if scoring else None,
             "capout_bonus_axis": scoring["capout_bonus_axis"] if scoring else None,
@@ -249,12 +269,12 @@ def main(argv: list[str] | None = None) -> int:
         facts = merge_flag_facts(facts, args.flags)
 
     if args.markdown:
-        print("| map | flags | allies per tick (HUD order) | axis per tick | tick s | capout A/X |")
+        print("| map | flags | allies digits (map file order) | axis digits | tick s | capout A/X |")
         print("|---|---|---|---|---|---|")
         for m in facts["maps"]:
             print(f"| {m['map_config']} | {m['flags']} | "
-                  f"{'.'.join(str(v) for v in m['tick_value_allies'])} | "
-                  f"{'.'.join(str(v) for v in m['tick_value_axis'])} | "
+                  f"{m['config_digits_allies']} | "
+                  f"{m['config_digits_axis']} | "
                   f"{m['scoring_delay_seconds']} | "
                   f"{m['capout_bonus_allies']}/{m['capout_bonus_axis']} |")
         return 0
@@ -283,7 +303,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.out:
-        args.out.write_text(rendered, encoding="utf-8")
+        args.out.write_text(rendered, encoding="utf-8", newline="\n")
         print(f"wrote {args.out} ({len(facts['maps'])} maps)")
     else:
         sys.stdout.write(rendered)
