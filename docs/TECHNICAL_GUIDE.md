@@ -2115,7 +2115,7 @@ Trie lookup (v7.21) replaced a linear `equal()` scan over the whole cvar list th
 | `m_pitch` | Exact `0.022` or `-0.022` | Inverted mouse allowed |
 | `cl_pitchdown` / `cl_pitchup` | Exact `89` | |
 | `cl_updaterate` | Range `100-120` | Ceiling matches `sv_maxupdaterate 120` in the shipped server config; stock clients are reported to cap near 102 on the receive side (closed-source client, not verified here) |
-| `cl_cmdrate` | Range `100-1000` | Ceiling raised from 500 in 7.25 |
+| `cl_cmdrate` | Range `500-1000` | Floor raised from 100 in 7.54; ceiling raised from 500 in 7.25 |
 | `rate` | Exact `100000` | Locked (was a range, narrowed in 7.22) |
 | `ex_interp` | Range `0.01-0.05` | Floor is one packet interval at the `cl_updaterate` floor; ceiling accommodates SA/EU 140-160ms ping. A sub-floor value is corrected but never escalates to a block (7.42) |
 

@@ -235,7 +235,7 @@ html{scrollbar-gutter:stable}
 <div class="cfgblock" id="cfg">
 <div class="line"><span class="cmd">rate 100000</span><span class="cmt">          // locked by the server; anything else is auto-corrected</span></div>
 <div class="line"><span class="cmd">cl_updaterate 102</span><span class="cmt">    // the true client maximum (the game caps at 102 internally)</span></div>
-<div class="line"><span class="cmd">cl_cmdrate 105</span><span class="cmt">       // at or above fps_max, a little above is safest: 144 → 150, 250 → 260</span></div>
+<div class="line"><span class="cmd">cl_cmdrate 500</span><span class="cmt">       // the minimum; sends an update every frame up to 500 fps</span></div>
 <div class="line"><span class="cmd">ex_interp 0.01</span><span class="cmt">       // one update interval of buffer, shows enemies closest to true position</span></div>
 <div class="line"><span class="cmd">fps_max 100</span><span class="cmt">          // full physics fidelity; use your monitor refresh (144/240) if higher</span></div>
 <div class="line"><span class="cmd">cl_lc 1</span><span class="cmt">              // lag compensation for your shots; 0 means leading by your full ping</span></div>
@@ -245,7 +245,7 @@ html{scrollbar-gutter:stable}
 <button class="copybtn" id="copybtn" onclick="copyCfg()">Copy</button>
 </div>
 
-<p class="dim">If you run a frame cap above 100, raise <code>cl_cmdrate</code> with it: set it at or above your <code>fps_max</code>, and a little above is safest (<code>cl_cmdrate 150</code> with <code>fps_max 144</code>, <code>cl_cmdrate 260</code> with <code>fps_max 250</code>). <code>rate</code> and <code>cl_updaterate</code> are fine as they are.</p>
+<p class="dim"><code>cl_cmdrate 500</code> covers any frame cap up to about 500. If yours is higher, set <code>cl_cmdrate</code> a little above it. <code>rate</code> and <code>cl_updaterate</code> are fine as they are.</p>
 
 <div class="note"><b>Heads up:</b> <code>cl_filterstuffcmd</code> must be <code>0</code> so the server can correct your cvars. Locked values like <code>rate</code> are enforced by KTPCvarChecker; fighting them in your config just causes correction churn.</div>
 
@@ -265,11 +265,37 @@ html{scrollbar-gutter:stable}
 
 <div class="card">
   <h3>cl_cmdrate</h3>
-  <div class="meta"><span class="pill">default 30</span><span class="pill">allowed 100-1000</span><span class="pill rec">set 105 (at or above your fps_max)</span></div>
-  <p>How many command packets (your movement, aim, and button presses) you send per second. <b>This is a ceiling, not a scheduler:</b> the client sends at most one packet per rendered frame, so your real send rate is always <i>min(your fps, cl_cmdrate)</i>. Below your frame rate it throttles input; above it, the excess does nothing. The floor of 100 keeps input latency at &le;10&nbsp;ms per packet.</p>
-  <p><b>Set <code>cl_cmdrate</code> at or above your <code>fps_max</code>. A little above is safest.</b> If your fps runs higher than <code>cl_cmdrate</code>, the game packs several frames of input into one packet, so the server hears from you less often than your settings suggest. Going over costs nothing, so leave a small margin: <code>fps_max 100 &rarr; cl_cmdrate 105</code>, <code>fps_max 144 &rarr; 150</code>, <code>fps_max 250 &rarr; 260</code>.</p>
-  <p><b>Why a little above rather than exactly equal?</b> The frame limiter's off-by-one (see the fps_max card) means a cap of 250 actually renders about 251&nbsp;fps, so <code>cl_cmdrate 250</code> sits just under your real frame rate. A few points of margin takes that off the table.</p>
-  <p><b>To check:</b> type <code>cl_cmdrate</code> and <code>fps_max</code> in console. If cmdrate is the lower number, raise it. <code>rate</code> and <code>cl_updaterate</code> are fine as they are.</p>
+  <div class="meta"><span class="pill">default 30</span><span class="pill">allowed 500-1000</span><span class="pill rec">set 500</span></div>
+  <p>The most updates per second (your movement, aim, and button presses) your game may send to the server. <b>It is a ceiling, not a guarantee:</b> the game sends at most one update per frame, and only on a whole frame. If your fps is higher than <code>cl_cmdrate</code>, it skips frames and packs their input into the next update, so your real rate is rounded down: <i>fps &divide; (fps &divide; cl_cmdrate, rounded up)</i>.</p>
+  <div class="tablewrap">
+  <table>
+    <tr><th>Your fps</th><th><code>cl_cmdrate</code></th><th>Sends</th><th>Real updates per second</th></tr>
+    <tr><td>250</td><td>101</td><td>every 3rd frame</td><td>83</td></tr>
+    <tr><td>144</td><td>101</td><td>every 2nd frame</td><td>72</td></tr>
+    <tr><td>144</td><td>150</td><td>every frame</td><td>144</td></tr>
+  </table>
+  </div>
+  <p><b>Why the minimum is now 500.</b> It used to be 100, which was too low for anyone running more than 100&nbsp;fps. We used players' real match settings from December 20, 2026 to January 1, 2027 to predict how much match time would be spent under 90 updates a second with each minimum:</p>
+  <div class="tablewrap">
+  <table>
+    <tr><th>Minimum</th><th>Match time under 90 updates a second (predicted)</th></tr>
+    <tr><td>100 (the old minimum)</td><td>22%</td></tr>
+    <tr><td>150</td><td>2.7%</td></tr>
+    <tr><td>200 to 310</td><td>0.7%</td></tr>
+    <tr><td>500 (now)</td><td>0.7%</td></tr>
+  </table>
+  </div>
+  <p>500 does no better than 310 on that measure, but it leaves more room for high frame rates. When <code>cl_cmdrate</code> is very close to your fps, small changes in frame timing can make the game skip updates.</p>
+  <div class="tablewrap">
+  <table>
+    <tr><th>Your fps</th><th>Minimum of 310</th><th>Minimum of 500</th></tr>
+    <tr><td>Up to about 250</td><td>Every frame</td><td>Every frame, no difference</td></tr>
+    <tr><td>About 300</td><td>Every frame, but little room</td><td>Every frame, with room to spare</td></tr>
+    <tr><td>400</td><td>200 a second</td><td>400 a second</td></tr>
+  </table>
+  </div>
+  <p><b>A "frame" here is a frame on your PC, not a server tick.</b> The server's tick rate does not change how often you send. <code>cl_updaterate</code> does not limit it either, because that setting covers the other direction: what the server sends to you.</p>
+  <p><b>Going over your fps costs nothing.</b> At 144&nbsp;fps you send 144 updates a second whether this is 150 or 500. If you run more than 500&nbsp;fps, set it a little above your <code>fps_max</code>. Anything below 500 is raised automatically when you join.</p>
 </div>
 
 <div class="card">
@@ -293,7 +319,7 @@ html{scrollbar-gutter:stable}
 <div class="card">
   <h3>fps_max</h3>
   <div class="meta"><span class="pill">default 72</span><span class="pill">allowed 60-750</span><span class="pill rec">set 100 (or monitor refresh)</span></div>
-  <p>Client frame cap. GoldSrc's internal physics processing tops out around ~100&nbsp;fps; frames above that buy rendering smoothness on high-refresh monitors, not physics fidelity, and the server's 1000&nbsp;Hz lag compensation is authoritative regardless. <b>100</b> is full competitive fidelity. On a 144/240&nbsp;Hz display, match your refresh and set <code>cl_cmdrate</code> at or above it.</p>
+  <p>Client frame cap. GoldSrc's internal physics processing tops out around ~100&nbsp;fps; frames above that buy rendering smoothness on high-refresh monitors, not physics fidelity, and the server's 1000&nbsp;Hz lag compensation is authoritative regardless. <b>100</b> is full competitive fidelity. On a 144/240&nbsp;Hz display, match your refresh; <code>cl_cmdrate 500</code> already covers it.</p>
   <p><b>Why not 99.5?</b> The old convention comes from an off-by-one in GoldSrc's frame limiter: it gates frames at 1/(fps_max&nbsp;+&nbsp;1), so asking for 100 actually runs about 101. Back when leagues required staying at or under 100&nbsp;fps, players set 99.5 so the overshoot landed on a true 100. Neither reason survives on KTP servers: the allowed range goes to 750, and nothing in the game cares whether your client renders 100 or 101 when the server simulates at 1000&nbsp;Hz and its lag compensation decides what hits. A plain <code>100</code> is fine.</p>
   <p><b>One exception — automatic-weapon stutter:</b> separately from the 99.5 history, round fps caps are reported to interact badly with automatic-weapon fire timing on some setups. If your autos stutter, try a non-round cap (<code>143.5</code> instead of <code>144</code>) together with the <code>cl_fixtimerate</code> guidance below.</p>
 </div>
@@ -352,7 +378,7 @@ html{scrollbar-gutter:stable}
 </div>
 
 <h2>Player configs</h2>
-<p class="dim">What specific KTP players actually run. The recommended block above is the baseline; these show the personal variations experienced players make inside the allowed ranges — mostly frame caps matched to monitors, with <code>cl_cmdrate</code> raised alongside. They are copied as their owners run them, so a few have <code>fps_max</code> above <code>cl_cmdrate</code>; if you borrow one, set <code>cl_cmdrate</code> at or above your own <code>fps_max</code> as described above.</p>
+<p class="dim">What specific KTP players actually run. The recommended block above is the baseline; these show the personal variations experienced players make inside the allowed ranges — mostly frame caps matched to monitors. They are copied as their owners ran them, so some have a <code>cl_cmdrate</code> below today's minimum of 500; the server raises it when you join. If you borrow one, use <code>cl_cmdrate 500</code>.</p>
 
 <div class="card">
   <h3>Nein_</h3>
@@ -391,7 +417,7 @@ html{scrollbar-gutter:stable}
 <div class="cfgblock">
 <div class="line"><span class="cmd">rate 100000</span></div>
 <div class="line"><span class="cmd">cl_updaterate 101</span></div>
-<div class="line"><span class="cmd">cl_cmdrate 725</span><span class="cmt">   // a little above the frame cap, per the guidance above</span></div>
+<div class="line"><span class="cmd">cl_cmdrate 725</span><span class="cmt">   // a little above the frame cap</span></div>
 <div class="line"><span class="cmd">ex_interp 0.01</span></div>
 <div class="line"><span class="cmd">fps_max 719</span></div>
 <div class="line"><span class="cmd">cl_lc 1</span></div>
@@ -423,7 +449,7 @@ html{scrollbar-gutter:stable}
     <li>Verify <code>cl_lc 1</code> and <code>cl_lw 1</code>; without them you're leading shots by your full ping.</li>
     <li>Check <code>ex_interp 0.01</code>; above that you're aiming at older positions than you need to.</li>
     <li>Check your ping; lag compensation works to 300 ms but degrades above ~150 ms.</li>
-    <li>Make sure <code>cl_cmdrate</code> is at least 100 and at or above your <code>fps_max</code>, since a low cmdrate delays the server seeing your click.</li>
+    <li>Make sure <code>cl_cmdrate</code> is at least 500, and above your <code>fps_max</code> if that is higher. A low cmdrate delays the server seeing your click.</li>
   </ul>
 </details>
 
