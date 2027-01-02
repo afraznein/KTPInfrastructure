@@ -443,6 +443,8 @@ Never `distribute/`, and never an rcon set.
 - rcon is used for cvar reads only, with the password read from the instance's `dodserver.cfg` and never
   printed. Backup goes to `~/tick-ab-backups/` on the game host, outside the game tree.
 - The value takes effect at the next map change; the 03:00 nightly starts the instance on it.
+- Scheduled switches run at about 02:35 ET: late enough that play is over, and before the 02:45 refusal. The test
+  ends at the Season 11 cutoff with a last write back to 1500.
 
 ```bash
 python scripts/tick-ab-arm.py --host denver --port 27015 --arm 667            # dry run
